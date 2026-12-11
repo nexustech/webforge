@@ -1,36 +1,47 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import {
   ACTION_BAR,
   COMPONENT_ATTRIBUTE,
   OVERLAY,
   SELECTED_COMPONENT,
 } from "@webforge/engine/puck-dom";
-import {
-  APP_START_TIMEOUT_MS,
-  launchDesktopApp,
-  removeWhenFree,
-  type WebforgeApp,
-  waitForCanvas,
-} from "./launch.js";
+import { APP_START_TIMEOUT_MS, removeWhenFree, waitForCanvas } from "./launch.js";
+import { CANVAS_FRAME, LEFT_PANELS } from "./selectors.js";
 import { clickSettled } from "./settled.js";
 import { stubFileDialogs } from "./sites.js";
 import { createFromTemplate, TEMPLATES } from "./templates.js";
+import { expect, test as fixture } from "./test.js";
 
 // The selected element's bar (#1177, the UX/UI review's F5): wherever an element on the Café's
 // home page is, at Desktop and Mobile widths and at any scroll, its bar stays inside the canvas and
 // off the element's own text.
 
+// The folder the Café is saved in.
 let dir: string;
-let app: WebforgeApp | undefined;
 let page: Page;
 
-test.beforeEach(async () => {
-  dir = mkdtempSync(join(tmpdir(), "webforge-selection-bar-"));
-  app = await launchDesktopApp({ userDataDir: join(dir, "user-data"), site: false });
-  page = await app.firstWindow();
+// The fixture's app starts with no site, at Get started (test.ts), and the folder the site is
+// saved in is removed only once that app has closed, which holds the site open there: the folder
+// hangs off the launch, which the app's run is built from, so it goes after it (#2342).
+const test = fixture.extend<{ ownFolder: string }>({
+  // biome-ignore lint/correctness/noEmptyPattern: Playwright reads a fixture's needs from its first parameter, and this one needs none.
+  ownFolder: async ({}, use) => {
+    const made = mkdtempSync(join(tmpdir(), "webforge-selection-bar-"));
+    dir = made;
+    await use(made);
+    void removeWhenFree(made);
+  },
+  launch: async ({ ownFolder: _ }, use) => {
+    await use({ site: false });
+  },
+});
+
+// The fixture's window, the Café made in it from its template.
+test.beforeEach(async ({ app, page: window }) => {
+  page = window;
   await expect(page.getByRole("heading", { name: "Get started" })).toBeVisible({
     timeout: APP_START_TIMEOUT_MS,
   });
@@ -40,13 +51,7 @@ test.beforeEach(async () => {
   await expect(canvas().locator("h1")).toHaveText(TEMPLATES[0].heading);
 });
 
-test.afterEach(async () => {
-  await app?.close();
-  app = undefined;
-  void removeWhenFree(dir);
-});
-
-const canvas = () => page.frameLocator(".editor__canvas iframe");
+const canvas = () => page.frameLocator(CANVAS_FRAME);
 
 /** Where the selected element is scrolled to: as shown, or its top or bottom at the view's edge. */
 type Scroll = "as shown" | "top at the top" | "top above the view" | "bottom at the bottom";
@@ -213,7 +218,7 @@ const barProblem = () =>
 
 /** The Layers panel's rows, every element's, opened. */
 async function layers() {
-  const left = page.getByRole("region", { name: "Left panels" });
+  const left = page.getByRole("region", { name: LEFT_PANELS });
   await left.getByRole("tab", { name: "Layers" }).click();
   await left.getByRole("button", { name: "Expand all" }).click();
   const rows = left.getByRole("tree", { name: "Layers" }).getByRole("treeitem");

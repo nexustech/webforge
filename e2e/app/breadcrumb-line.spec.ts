@@ -1,28 +1,23 @@
-import { type ElectronApplication, expect, type Locator, type Page, test } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { openBothColumns, sizeWindow } from "./fits.js";
-import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import { CANVAS_AREA, LEFT_PANELS } from "./selectors.js";
+import { expect, test } from "./test.js";
 
 // The breadcrumb line holds the selected element's own toolbar at its end (UI5b, #1458): no empty
 // band between the canvas toolbar and the crumbs, the canvas never moving as a toolbar comes and
 // goes, and each toolbar fitting the one line, however small the window (#1577).
 
-let app: ElectronApplication;
 let page: Page;
 
-test.beforeEach(async () => {
-  app = await launchDesktopApp();
-  page = await app.firstWindow();
-  await waitForCanvas(page);
-});
-
-test.afterEach(async () => {
-  await app.close();
+// The fixture's window, its app launched and closed for each test (test.ts).
+test.beforeEach(({ page: window }) => {
+  page = window;
 });
 
 const canvasToolbar = () => page.getByRole("toolbar", { name: "Canvas" });
 const crumbs = () => page.getByRole("navigation", { name: "Where the selection is" });
 const elementToolbar = () => page.getByRole("toolbar", { name: "Selected element" });
-const left = () => page.getByRole("region", { name: "Left panels" });
+const left = () => page.getByRole("region", { name: LEFT_PANELS });
 
 async function boxOf(locator: Locator) {
   const box = await locator.boundingBox();
@@ -61,7 +56,7 @@ async function expectFitsTheLine() {
 }
 
 test("has no band between the canvas toolbar and the crumbs, and the canvas keeps still (#1458)", async () => {
-  const canvas = page.locator(".editor__canvas");
+  const canvas = page.locator(CANVAS_AREA);
   // Nothing selected: the crumbs straight under the canvas toolbar.
   const toolbar = await boxOf(canvasToolbar());
   const line = await boxOf(crumbs().locator(".."));
@@ -75,7 +70,9 @@ test("has no band between the canvas toolbar and the crumbs, and the canvas keep
   expect((await boxOf(crumbs().locator(".."))).y).toBe(line.y);
 });
 
-test("fits each element's toolbar on the line in the smallest window (#1458, #1577)", async () => {
+test("fits each element's toolbar on the line in the smallest window (#1458, #1577)", async ({
+  app,
+}) => {
   await sizeWindow(app, page, { width: 960, height: 600 });
   await openBothColumns(page);
 
