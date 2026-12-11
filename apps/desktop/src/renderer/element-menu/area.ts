@@ -1,9 +1,9 @@
-import { createStore } from "zustand/vanilla";
 import type { Area, EditorContext } from "../editor/areas.js";
 import { disposers } from "../editor/disposers.js";
 import type { Layer } from "../editor/layers.js";
 import { provide } from "../editor/services.js";
 import { LayerRenaming } from "../editor/window-services.js";
+import { createDialogRequest } from "../shell/dialog-request.js";
 import { canvasElementMenuOverlay } from "./CanvasElementMenu.js";
 
 /**
@@ -12,13 +12,17 @@ import { canvasElementMenuOverlay } from "./CanvasElementMenu.js";
  */
 export const elementMenuArea: Area<EditorContext> = {
   id: "elementMenu",
-  provides: [provide(LayerRenaming, () => createStore<Layer | null>(() => null))],
+  provides: [provide(LayerRenaming, () => createDialogRequest<Layer>())],
   register: ({ overlays, use }) => {
     const renaming = use(LayerRenaming);
     return disposers(
-      overlays.register({ id: "elementMenu", component: canvasElementMenuOverlay(renaming) }),
+      overlays.register({
+        id: "elementMenu",
+        component: canvasElementMenuOverlay(renaming),
+        close: renaming.close,
+      }),
       // The store outlives the editor: an editor drawn again asks for no name it didn't ask for.
-      () => renaming.setState(null, true),
+      () => renaming.close(),
     ).dispose;
   },
 };

@@ -1,36 +1,33 @@
 import { t } from "@webforge/i18n";
 import type { PageId } from "@webforge/model";
-import { useStore } from "zustand";
-import { createStore, type StoreApi } from "zustand/vanilla";
 import { disposers } from "../editor/disposers.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { useDocument } from "../editor/use-document.js";
 import type { PageSettingsOpener, PageSettingsTab } from "../editor/window-services.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import type { CommandRegistry } from "../shell/commands.js";
+import { createDialogRequest, type DialogRequest } from "../shell/dialog-request.js";
 import type { WindowDialogRegistry } from "../shell/window-dialogs.js";
 import { PageSettingsDialog } from "./PageSettingsDialog.js";
 import { changePageSettings, type PagesSession } from "./page-actions.js";
 
 /** The page whose settings the window's dialog shows, while it's open, and the tab it opens on. */
 type Opened = {
-  readonly open: boolean;
   readonly pageId: PageId | undefined;
   readonly tab: PageSettingsTab;
 };
 
 /** Each window's Page Settings opener, and the dialog's state it opens. */
-const openedBy = new WeakMap<PageSettingsOpener, StoreApi<Opened>>();
+const openedBy = new WeakMap<PageSettingsOpener, DialogRequest<Opened>>();
 
 /**
  * The window's Page Settings opener (#1443), its `PageSettings` service: `show(tab)` opens Page Settings for the page
  * shown, on `tab` (General when left out). The Site area provides it; Site Check and Find use it.
  */
 export function createPageSettings(session: Pick<EditorSession, "ui">) {
-  const opened = createStore<Opened>(() => ({ open: false, pageId: undefined, tab: "general" }));
+  const opened = createDialogRequest<Opened>();
   const service: PageSettingsOpener = {
-    show: (tab = "general") =>
-      opened.setState({ open: true, pageId: session.ui.getState().pageId, tab }),
+    show: (tab = "general") => opened.open({ pageId: session.ui.getState().pageId, tab }),
   };
   openedBy.set(service, opened);
   return service;
@@ -53,13 +50,13 @@ export function registerPageSettingsCommand(
 ): () => void {
   const made = openedBy.get(pageSettings);
   if (made === undefined) throw new Error("Page Settings' opener wasn't made here");
-  const opened: StoreApi<Opened> = made;
-  const close = () => opened.setState({ open: false });
+  const opened: DialogRequest<Opened> = made;
+  const close = () => opened.close();
 
   function PageSettingsWindowDialog() {
-    const { open, pageId, tab } = useStore(opened);
+    const asked = opened.useOpen();
     // Closed, it follows nothing of the document, which every keystroke on the canvas changes (R9).
-    return open ? <OpenPageSettings pageId={pageId} tab={tab} /> : null;
+    return asked === null ? null : <OpenPageSettings {...asked.value} />;
   }
 
   /** The dialog while it's open, on the site as it is. */
