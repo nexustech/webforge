@@ -173,7 +173,8 @@ export const test = base.extend<Options & Fixtures & { readonly session: Session
         // A failed test keeps what the window showed: the relaunched app's after a relaunch, else
         // the first app's. Kept whether or not the failure was expected.
         if (testInfo.status === "failed" || testInfo.status === "timedOut") {
-          const shown = window ?? (await first?.firstWindow().catch(() => undefined));
+          // The first app's window if it's still open: firstWindow() would wait for one to come.
+          const shown = window ?? first?.windows()[0];
           if (shown !== undefined) await attachWindowShot(shown, testInfo, "window");
         }
         await running?.close();
