@@ -65,7 +65,7 @@ needsKeychain("the sign-in is kept in the OS keychain, Windows' and macOS's (ADR
 const rosasWithAddress = (build: (site: SiteDoc) => void) => ({
   name: "Rosa's Bakery",
   build: (site: SiteDoc) => {
-    site.settings.address.url = "https://rosasWithAddress-bakery.netlify.app";
+    site.settings.address.url = "https://rosas-bakery.netlify.app";
     build(site);
   },
 });
@@ -90,7 +90,7 @@ async function addNetlify(page: Page, mock: MockNetlify, siteId: string) {
       if (signedIn.handle === undefined) throw new Error(`not signed in: ${signedIn.status}`);
       const saved = await calls.saveDestination(
         sessionId,
-        { name: "Netlify", site: { id, name: "rosasWithAddress-bakery" } },
+        { name: "Netlify", site: { id, name: "rosas-bakery" } },
         { handle: signedIn.handle },
       );
       if (saved.destination === undefined) throw new Error(`not saved: ${saved.status}`);
@@ -123,7 +123,7 @@ test("publishes to Netlify sending only what changed, with its forms named, and 
   page,
   netlify,
 }) => {
-  const siteId = await netlify.addSite("rosasWithAddress-bakery");
+  const siteId = await netlify.addSite("rosas-bakery");
   await publishable(page);
   const { sessionId, destinationId } = await addNetlify(page, netlify, siteId);
 
@@ -132,7 +132,7 @@ test("publishes to Netlify sending only what changed, with its forms named, and 
   const sentFirst = netlify.uploads();
   expect(first).toEqual({
     status: "published",
-    url: netlify.addressOf("rosasWithAddress-bakery"),
+    url: netlify.addressOf("rosas-bakery"),
     check: "live",
     uploaded: sentFirst.length,
     unchanged: 0,
@@ -203,7 +203,7 @@ test("says whether visitors reach the Netlify site or Netlify's login (4.4b's wa
   page,
   netlify,
 }) => {
-  const siteId = await netlify.addSite("rosasWithAddress-bakery");
+  const siteId = await netlify.addSite("rosas-bakery");
   await publishable(page);
   const { sessionId, destinationId } = await addNetlify(page, netlify, siteId);
   const check = () =>
@@ -230,7 +230,7 @@ test.describe(() => {
     page,
     netlify,
   }) => {
-    const siteId = await netlify.addSite("rosasWithAddress-bakery");
+    const siteId = await netlify.addSite("rosas-bakery");
     await publishable(page);
     const { sessionId, destinationId } = await addNetlify(page, netlify, siteId);
     expect(await publish(page, sessionId, destinationId)).toMatchObject({ status: "published" });
@@ -255,7 +255,7 @@ test.describe(() => {
       '<meta http-equiv="refresh" content="0; url=about.html">',
     );
     expect(netlify.file(siteId, "about-us.html")).toContain(
-      '<link rel="canonical" href="https://rosasWithAddress-bakery.netlify.app/about.html">',
+      '<link rel="canonical" href="https://rosas-bakery.netlify.app/about.html">',
     );
     expect(netlify.file(siteId, "_redirects")).toContain("/about-us.html /about.html 301!");
   });
