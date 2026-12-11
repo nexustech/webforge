@@ -247,8 +247,9 @@ async function showStory(page: Page, build: Build, id: string, theme: string): P
   await page.goto(
     `http://127.0.0.1:${build.port}/iframe.html?id=${id}&viewMode=story&globals=theme:${theme}`,
   );
-  // Wait until Storybook has rendered the story and run its play function (the ContextMenu
-  // story opens its menu there); dialogs render outside #storybook-root, so don't look there.
+  // Wait until Storybook has rendered the story and run its play function (the Edit panel's
+  // menu stories open their menus there); dialogs render outside #storybook-root, so don't look
+  // there.
   await page.waitForFunction(
     () =>
       (window as { __STORYBOOK_PREVIEW__?: { currentRender?: { phase?: string } } })

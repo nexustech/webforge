@@ -1,8 +1,8 @@
 import { type AssistantApi, assistantEvents } from "../../shared/ipc/assistant.js";
-import type { Call, Subscribe } from "./call.js";
+import type { Call, Listen } from "./call.js";
 
 /** `window.webforge.assistant` (ADR 0026 §7). */
-export const assistantApi = (call: Call, subscribe: Subscribe): AssistantApi => ({
+export const assistantApi = (call: Call, listen: Listen): AssistantApi => ({
   status: () => call("assistantStatus"),
   setEnabled: (enabled, version) => call("assistantSetEnabled", enabled, version),
   update: (settings) => call("assistantUpdate", settings),
@@ -33,9 +33,5 @@ export const assistantApi = (call: Call, subscribe: Subscribe): AssistantApi => 
   answer: (session, replyId, callId, answer) =>
     call("assistantAnswer", session, replyId, callId, answer),
   openLink: (session, replyId, href) => call("assistantOpenLink", session, replyId, href),
-  onEvent: (listener) =>
-    subscribe(assistantEvents.event.channel, (...args) => {
-      const parsed = assistantEvents.event.args.safeParse(args);
-      if (parsed.success) listener(parsed.data[0]);
-    }),
+  onEvent: (listener) => listen(assistantEvents.event, listener),
 });

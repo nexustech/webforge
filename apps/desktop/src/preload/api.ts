@@ -2,7 +2,13 @@ import type { WebforgeApi } from "../shared/webforge-api.js";
 import { aiApi } from "./api/ai.js";
 import { appApi } from "./api/app.js";
 import { assistantApi } from "./api/assistant.js";
-import { createCall, type Invoke, type Subscribe } from "./api/call.js";
+import {
+  createCall,
+  createListen,
+  type Invoke,
+  logDroppedEvent,
+  type Subscribe,
+} from "./api/call.js";
 import { canvasApi } from "./api/canvas.js";
 import { clipboardApi } from "./api/clipboard.js";
 import { fontsApi } from "./api/fonts.js";
@@ -35,27 +41,29 @@ export function createWebforgeApi(
   pathOf: PathOfFile = () => "",
 ): WebforgeApi {
   const call = createCall(invoke);
+  // An event that fails its schema goes into the failure log by its channel (#1986).
+  const listen = createListen(subscribe, logDroppedEvent(call));
   return {
-    ai: aiApi(call, subscribe),
-    app: appApi(call, subscribe),
+    ai: aiApi(call, listen),
+    app: appApi(call, listen),
     canvas: canvasApi(call),
     clipboard: clipboardApi(call),
     fonts: fontsApi(call),
     media: mediaApi(call, pathOf),
     prefs: prefsApi(call),
-    project: projectApi(call, subscribe),
-    site: siteApi(call, subscribe),
+    project: projectApi(call, listen),
+    site: siteApi(call, listen),
     templates: templatesApi(call),
     themes: themesApi(call),
-    preview: previewApi(call, subscribe),
-    publish: publishApi(call, subscribe),
+    preview: previewApi(call, listen),
+    publish: publishApi(call, listen),
     trust: trustApi(call),
-    versions: versionsApi(call, subscribe),
+    versions: versionsApi(call, listen),
     mcp: mcpApi(call),
     help: helpApi(call),
     netlify: netlifyApi(call),
-    updates: updatesApi(call, subscribe),
+    updates: updatesApi(call, listen),
     posts: postsApi(call),
-    assistant: assistantApi(call, subscribe),
+    assistant: assistantApi(call, listen),
   };
 }
