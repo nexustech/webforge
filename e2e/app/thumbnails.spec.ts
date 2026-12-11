@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { BACKGROUND_WAIT, timeForRun } from "./budget.js";
+import { editor } from "./editor.js";
 import { APP_START_TIMEOUT_MS, type WebforgeApp, waitForCanvas } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
 import { stubFileDialogs } from "./sites.js";
@@ -134,10 +135,7 @@ test("shows Media's thumbnails opened the instant the page shows", async ({ app,
   await newCafe(app, page);
 
   const media = await timeThumbnails(page, 'section[aria-label="Media"]', 8, () =>
-    page
-      .getByRole("region", { name: "Right panels" })
-      .getByRole("tab", { name: "Media", exact: true })
-      .click(),
+    editor(page).right.getByRole("tab", { name: "Media", exact: true }).click(),
   );
   report("Media, the instant the page shows", media);
 });

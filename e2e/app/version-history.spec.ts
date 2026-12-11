@@ -159,8 +159,8 @@ test("a version's picture is the page alone, without the canvas's marks (#1561)"
   const store = ProjectStore.create(marked, { name: "Bakery" });
   store.saveSite(site);
   store.close();
-  // Started again on the same user data, on Marked, its canvas waited for (test.ts).
-  ({ app, page } = await relaunch({ args: [marked] }));
+  // Started again on Marked, on new user data, its canvas waited for (test.ts).
+  ({ app, page } = await relaunch({ args: [marked], freshUserData: true }));
   const canvas = editor(page).canvas;
   await canvas.getByText("Fresh bread daily").click();
   await expect(canvas.locator('.wf-outline[data-state="selected"]')).toHaveCount(1);
@@ -192,9 +192,14 @@ test("a version's picture is the page alone, without the canvas's marks (#1561)"
   await expect(canvas.locator('.wf-outline[data-state="selected"]')).toHaveCount(1);
 });
 
-/** The app opened again on the site, as after closing it, with `relaunch` (test.ts). */
-async function reopen(relaunch: () => Promise<{ readonly page: Page }>): Promise<void> {
-  ({ page } = await relaunch());
+/**
+ * The app opened again on the site, as after closing it, with `relaunch` (test.ts), on new user
+ * data: what it shows of the site's versions can only come from the site file.
+ */
+async function reopen(
+  relaunch: (options: { readonly freshUserData: true }) => Promise<{ readonly page: Page }>,
+): Promise<void> {
+  ({ page } = await relaunch({ freshUserData: true }));
   await left().getByRole("tab", { name: "Version History" }).click();
 }
 
@@ -209,7 +214,8 @@ test("renames a version and keeps one Webforge saved, both there once the site o
   store.saveVersion("", "daily");
   store.saveVersion("Mine", "manual");
   store.close();
-  ({ page } = await relaunch());
+  // On new user data: the versions shown can only come from the site file.
+  ({ page } = await relaunch({ freshUserData: true }));
   await left().getByRole("tab", { name: "Version History" }).click();
   const row = (name: string) => versions().getByRole("listitem").filter({ hasText: name });
 

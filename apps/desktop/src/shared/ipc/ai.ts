@@ -172,10 +172,14 @@ const BRIEF_OUTCOMES = ["created", "declined", "refused", "busy"] as const;
 /** One of {@link BRIEF_OUTCOMES}. */
 export type BriefOutcome = (typeof BRIEF_OUTCOMES)[number];
 
-/** IPC channels of the `ai` domain (`ai:*`). Each one's arguments are checked. */
-export const aiChannels = {
+/**
+ * The calls `window.webforge.ai`'s hand-written methods make (`ai:*`, #1987): its answers to main's
+ * requests and briefs, never calls of the renderer's own, so they're `internalChannels`' and not
+ * methods of the API. Each one's arguments are checked.
+ */
+export const aiInternalChannels = {
   /** The renderer's answer to the `ai:request` sent with this id. */
-  aiAnswer: {
+  answer: {
     channel: "ai:answer",
     request: z.tuple([requestIdSchema, aiResponseSchema]),
     response: z.null(),
@@ -184,7 +188,7 @@ export const aiChannels = {
    * The `ai:request` sent with this id now waits on the person's answer to a question (5.34,
    * UA-1): it has no time limit from here, as walking away is no refusal.
    */
-  aiAsking: {
+  asking: {
     channel: "ai:asking",
     request: z.tuple([requestIdSchema]),
     response: z.null(),
@@ -194,7 +198,7 @@ export const aiChannels = {
    * that site is open in it (#663). Main sends none once another site has opened, or while the
    * window reloads.
    */
-  aiListening: {
+  listening: {
     channel: "ai:listening",
     request: z.tuple([sessionIdSchema, z.boolean()]),
     response: z.null(),
@@ -203,7 +207,7 @@ export const aiChannels = {
    * What became of the brief sent with this id (4.12a): sent before the window starts over with a
    * site it created, so it arrives.
    */
-  aiBriefAnswer: {
+  briefAnswer: {
     channel: "ai:brief-answer",
     request: z.tuple([requestIdSchema, z.enum(BRIEF_OUTCOMES)]),
     response: z.null(),

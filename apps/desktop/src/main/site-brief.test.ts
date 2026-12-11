@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ANSWER_WITHIN_MS } from "../shared/ipc/ai.js";
-import { type IpcRequest, ipcContract } from "../shared/ipc-contract.js";
+import { ANSWER_WITHIN_MS, aiInternalChannels, type BriefOutcome } from "../shared/ipc/ai.js";
 import type { AiWindow } from "./ai-ipc.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { type BriefTemplate, briefProblem, createSiteBriefs, siteChoices } from "./site-brief.js";
@@ -47,9 +46,9 @@ function setUp(options: { window?: boolean; timeoutMs?: number; answerWithinMs?:
   const fake = fakeIpc();
   briefs.register(fake.ipc, trustedSender);
   /** The window says what became of brief `id`, an id main sent it (#1981). */
-  const answer = (id: unknown, outcome: IpcRequest<"aiBriefAnswer">[1]) => {
+  const answer = (id: unknown, outcome: BriefOutcome) => {
     if (typeof id !== "number") throw new Error(`Not a brief's id: ${String(id)}`);
-    return fake.invoke(ipcContract.aiBriefAnswer, id, outcome);
+    return fake.invoke(aiInternalChannels.briefAnswer, id, outcome);
   };
   return {
     briefs,

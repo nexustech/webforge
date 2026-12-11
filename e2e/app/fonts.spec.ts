@@ -143,7 +143,8 @@ test.beforeEach(({ folder }) => {
 });
 
 test.describe(() => {
-  // In place before the window asks for anything, as the font's requests are counted from launch.
+  // In place as the app starts, before anything waits on its window: the font's requests are
+  // counted from launch.
   test.use({ siteFile: IN_TEST_SCRIPT, launch: { afterStart: standInForFontsource } });
 
   test("a downloaded font shows and exports offline, after a restart", async ({
@@ -167,7 +168,7 @@ test.describe(() => {
     });
 
     // Started again on the same user data and site (test.ts), its window waited for.
-    // Cut off as it starts, before the window asks for anything.
+    // Cut off as it starts, before anything waits on its window.
     ({ app, page } = await relaunch({ afterStart: cutOffTheNetwork }));
 
     await expect(canvas(page).locator(".site-hero h1")).toHaveCSS("font-family", /Test Script/);
@@ -194,10 +195,7 @@ test.describe(() => {
     app,
     page,
   }) => {
-    await page
-      .getByRole("region", { name: "Right panels" })
-      .getByRole("tab", { name: "Theme", exact: true })
-      .click();
+    await editor(page).right.getByRole("tab", { name: "Theme", exact: true }).click();
     await page.getByRole("button", { name: "Headings Inter" }).click();
     const picker = page.getByRole("dialog", { name: "Choose a font" });
     await expect(picker.getByRole("option", { name: /Inter/ }).first()).toBeVisible();

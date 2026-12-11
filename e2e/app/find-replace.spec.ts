@@ -21,7 +21,7 @@ test("finds text on the page from Ctrl+F, selects it, and replaces it all as one
   await drawer()
     .getByRole("button", { name: /^Text · Text: Tell visitors/ })
     .click();
-  const panel = page.getByRole("region", { name: "Right panels" });
+  const panel = editor(page).right;
   await expect(panel.getByRole("heading", { name: "Text", exact: true })).toBeVisible();
 
   await drawer().getByRole("textbox", { name: "Replace with" }).fill("customers");

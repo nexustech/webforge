@@ -1,9 +1,9 @@
-import { createStore } from "zustand/vanilla";
 import type { Area, EditorContext } from "../editor/areas.js";
 import { disposers } from "../editor/disposers.js";
 import { provide } from "../editor/services.js";
 import type { SharedSectionNaming as Naming } from "../editor/shared-sections.js";
 import { SharedSectionNamingRequest, SiteWide } from "../editor/window-services.js";
+import { createDialogRequest } from "../shell/dialog-request.js";
 import { followLayoutLock } from "../shell/preferences-store.js";
 import {
   registerSharedSectionCommands,
@@ -17,19 +17,23 @@ import {
 export const sharedSectionCommandsArea: Area<EditorContext> = {
   id: "sharedSectionCommands",
   uses: [SiteWide],
-  provides: [provide(SharedSectionNamingRequest, () => createStore<Naming | null>(() => null))],
+  provides: [provide(SharedSectionNamingRequest, () => createDialogRequest<Naming>())],
   register: ({ engine, session, commands, preferences, overlays, use }) => {
     const naming = use(SharedSectionNamingRequest);
     return disposers(
-      overlays.register({ id: "sharedSectionName", component: sharedSectionNameOverlay(naming) }),
+      overlays.register({
+        id: "sharedSectionName",
+        component: sharedSectionNameOverlay(naming),
+        close: naming.close,
+      }),
       // The store outlives the editor: an editor drawn again asks for no name it didn't ask for.
-      () => naming.setState(null, true),
+      () => naming.close(),
       engine.whileMounted(({ connection }) => {
         const sharedCommands = registerSharedSectionCommands(
           commands,
           session,
           connection.flush,
-          (asked) => naming.setState(asked, true),
+          (asked) => naming.open(asked),
           use(SiteWide),
         );
         const stopLock = followLayoutLock(preferences, sharedCommands.setLayoutLocked);

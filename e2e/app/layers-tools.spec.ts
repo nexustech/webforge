@@ -1,7 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { COMPONENT, componentSelector } from "@webforge/engine/puck-dom";
 import { OPEN_WAIT, timeForRun } from "./budget.js";
-import { settledFit } from "./canvas-click.js";
+import { clickOnCanvas, settledFit } from "./canvas-click.js";
 import { editor } from "./editor.js";
 import { openBothColumns, sizeWindow } from "./fits.js";
 import { reasonlessItems } from "./menu-reasons.js";
@@ -18,11 +18,12 @@ const STARTER_HEADING = "Welcome to our business";
 
 let page: Page;
 
-// The fixture's window (test.ts), its app launched and closed for each test, the canvas waited for.
+// The fixture's window (test.ts), its app launched and closed for each test, the canvas waited for:
+// its cover gone before anything is clicked on it (#2340).
 test.beforeEach(async ({ page: window }) => {
   page = window;
-  // A launch's first page, which a busy runner can take longer to draw (ADR 0014).
-  await expect(canvas().locator("h1")).toHaveText(STARTER_HEADING, { timeout: OPEN_WAIT });
+  // The heading's text is there before the site's styles, so it's checked once the cover has gone.
+  await expect(canvas().locator("h1")).toHaveText(STARTER_HEADING);
 });
 
 const canvas = () => editor(page).canvas;
@@ -82,7 +83,7 @@ async function rightClickOnCanvas(
         { capture: true, once: true },
       ),
     );
-  await target.click({ button: "right", position });
+  await clickOnCanvas(target, { button: "right", position });
   const [x = 0, y = 0] = ((await canvas().locator("html").getAttribute("data-test-pointer")) ?? "")
     .split(",")
     .map(Number);
@@ -97,7 +98,7 @@ async function showLayers(): Promise<void> {
 test("opens the same menu on the canvas and in Layers, acting on what was right-clicked", async () => {
   await showLayers();
 
-  await canvas().locator("h1").click({ button: "right" });
+  await clickOnCanvas(canvas().locator("h1"), { button: "right" });
   await expect(menu()).toBeVisible();
   const onCanvas = await menuItems();
   await page.keyboard.press("Escape");
@@ -142,7 +143,7 @@ test("opens the same menu on the canvas and in Layers, acting on what was right-
   await expect(canvas().locator("h1")).toHaveCount(2);
 
   // Rename on the canvas asks for the name; Layers shows it.
-  await canvas().locator(".site-text").click({ button: "right" });
+  await clickOnCanvas(canvas().locator(".site-text"), { button: "right" });
   await menu().getByRole("menuitem", { name: "Rename" }).click();
   const dialog = page.getByRole("dialog", { name: "Rename Text" });
   await dialog.getByRole("textbox").fill("Intro");
@@ -188,7 +189,7 @@ async function dragRow(from: string, to: string, keys: readonly string[]): Promi
 
 test("Select similar selects every element of the kind on the page, from the menu (1.35)", async () => {
   await showLayers();
-  await canvas().locator("h1").click({ button: "right" });
+  await clickOnCanvas(canvas().locator("h1"), { button: "right" });
   await menu()
     .getByRole("menuitem", { name: /Duplicate/ })
     .click();
@@ -200,7 +201,7 @@ test("Select similar selects every element of the kind on the page, from the men
   // it was gone before the click): open it again until Select similar takes the click.
   await expect(async () => {
     await page.keyboard.press("Escape");
-    await canvas().locator("h1").last().click({ button: "right", timeout: 2_000 });
+    await clickOnCanvas(canvas().locator("h1").last(), { button: "right", timeout: 2_000 });
     await menu().getByRole("menuitem", { name: "Select Similar" }).click({ timeout: 2_000 });
   }).toPass({ timeout: 20_000 });
 
@@ -280,7 +281,7 @@ test("in Content mode, leaves the canvas's right-clicks alone and Layers' menu t
     Menu.prototype.popup = () => undefined;
   });
 
-  await canvas().locator("h1").click({ button: "right" });
+  await clickOnCanvas(canvas().locator("h1"), { button: "right" });
   await expect(menu()).toHaveCount(0);
 
   await row("Heading").click({ button: "right" });
@@ -319,10 +320,10 @@ test("scrolls where it's taller than the room, and the keyboard reaches its end 
   // text: taller than the room even under the title bar, where it opens (#1713), so it scrolls
   // (LF-14). At 100% it fits there now.
   await sizeWindow(app, page, { width: 960, height: 600, zoom: 1.25 });
-  await canvas()
-    .locator(componentSelector("header"))
-    .first()
-    .click({ button: "right", position: { x: 40, y: 10 } });
+  await clickOnCanvas(canvas().locator(componentSelector("header")).first(), {
+    button: "right",
+    position: { x: 40, y: 10 },
+  });
   await expect(menu()).toBeVisible();
   const scrolls = () =>
     menu().evaluate((root) => ({
@@ -470,10 +471,7 @@ test("opens a lifted menu on the pointer's left near the window's right edge, cl
   // The canvas out to the window's right edge, and the Footer right-clicked near its right end:
   // no room for the menu on the pointer's right, so it opens on its left.
   await sizeWindow(app, page, { width: 960, height: 600 });
-  await page
-    .getByRole("region", { name: "Right panels" })
-    .getByRole("button", { name: "Hide Right Panels" })
-    .click();
+  await editor(page).right.getByRole("button", { name: "Hide Right Panels" }).click();
   const footer = canvas().locator(componentSelector("footer")).first();
   // Where it is once the canvas has fitted the page to the new room (anti-pattern 19).
   const box = await settled(footer, "the Footer", { at: false });
@@ -494,9 +492,7 @@ test("opens the keyboard's menu inside the window for an element whose foot is b
   // foot, so the point is moved into the window first.
   await sizeWindow(app, page, { width: 960, height: 600 });
   await openBothColumns(page);
-  const zoom = page
-    .getByRole("toolbar", { name: "Canvas" })
-    .getByRole("combobox", { name: "Zoom" });
+  const zoom = editor(page).toolbar.getByRole("combobox", { name: "Zoom" });
   // Once the editor has laid out at the new size: a zoom chosen while the canvas column still
   // changes size goes back to Fit (#1806).
   await settledFit(page);

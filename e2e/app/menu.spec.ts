@@ -10,14 +10,8 @@ let page: Page;
 // The fixture's window (test.ts), its app launched and closed for each test, the canvas waited for.
 test.beforeEach(async ({ page: window }) => {
   page = window;
-  await page
-    .getByRole("region", { name: "Left panels" })
-    .getByRole("tab", { name: "Undo History" })
-    .click();
-  await page
-    .getByRole("region", { name: "Right panels" })
-    .getByRole("tab", { name: "Site" })
-    .click();
+  await editor(page).left.getByRole("tab", { name: "Undo History" }).click();
+  await editor(page).right.getByRole("tab", { name: "Site" }).click();
 });
 
 const menu = () => page.getByRole("region", { name: "Menu" });

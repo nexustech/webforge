@@ -1,12 +1,12 @@
 import { DEFAULT_THEME } from "@webforge/model";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
+import { appChannels } from "../shared/ipc/app.js";
 import { canvasChannels } from "../shared/ipc/canvas.js";
 import { clipboardChannels } from "../shared/ipc/clipboard.js";
 import type { IpcChannels } from "../shared/ipc-api.js";
-import { ipcContract } from "../shared/ipc-contract.js";
 import { fakeIpc, TEST_APP_URL } from "./fake-ipc.test-helper.js";
-import { IPC_FAILED, registerDomain, registerIpcHandler } from "./ipc.js";
+import { IPC_FAILED, registerDomain } from "./ipc.js";
 
 /**
  * These tests are of the registration itself, so each passes it a sender check of its own: the
@@ -15,21 +15,21 @@ import { IPC_FAILED, registerDomain, registerIpcHandler } from "./ipc.js";
 const isTrusted = (url: string) => url === TEST_APP_URL;
 const appInfo = { name: "Webforge", version: "1.0.0" };
 
-describe("registerIpcHandler", () => {
+describe("a registered call", () => {
   it("returns the validated response to a trusted sender", async () => {
     const { ipc, invoke } = fakeIpc();
-    registerIpcHandler(ipc, "getAppInfo", isTrusted, () => appInfo);
+    registerDomain(ipc, isTrusted, { getInfo: appChannels.getInfo }, { getInfo: () => appInfo });
 
-    await expect(invoke(ipcContract.getAppInfo)).resolves.toEqual(appInfo);
+    await expect(invoke(appChannels.getInfo)).resolves.toEqual(appInfo);
   });
 
   it("rejects calls from untrusted frames without running the handler", async () => {
     const { ipc, invokeFrom } = fakeIpc();
     const impl = vi.fn(() => appInfo);
-    registerIpcHandler(ipc, "getAppInfo", isTrusted, impl);
+    registerDomain(ipc, isTrusted, { getInfo: appChannels.getInfo }, { getInfo: impl });
 
     const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    await expect(invokeFrom("https://example.com/", ipcContract.getAppInfo)).rejects.toThrow(
+    await expect(invokeFrom("https://example.com/", appChannels.getInfo)).rejects.toThrow(
       IPC_FAILED,
     );
     expect(log).toHaveBeenCalledWith(
@@ -41,12 +41,12 @@ describe("registerIpcHandler", () => {
 
   it("rejects requests that do not match the contract", async () => {
     const { ipc, invokeRaw } = fakeIpc();
-    registerIpcHandler(ipc, "getAppInfo", isTrusted, () => appInfo);
+    registerDomain(ipc, isTrusted, { getInfo: appChannels.getInfo }, { getInfo: () => appInfo });
 
     const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
     // Zod's message would describe what was sent: only the fixed message crosses (R4).
     // A request the contract refuses, sent as it is.
-    const failure = await invokeRaw(ipcContract.getAppInfo, "/home/rosa/x").catch(
+    const failure = await invokeRaw(appChannels.getInfo, "/home/rosa/x").catch(
       (error: unknown) => error,
     );
     expect((failure as Error).message).toBe(IPC_FAILED);
@@ -59,13 +59,18 @@ describe("registerIpcHandler", () => {
 
   it("rejects responses that do not match the contract", async () => {
     const { ipc, invoke } = fakeIpc();
-    registerIpcHandler(ipc, "getAppInfo", isTrusted, () => ({ name: "", version: "1.0.0" }));
+    registerDomain(
+      ipc,
+      isTrusted,
+      { getInfo: appChannels.getInfo },
+      { getInfo: () => ({ name: "", version: "1.0.0" }) },
+    );
 
-    await expect(invoke(ipcContract.getAppInfo)).rejects.toThrow(IPC_FAILED);
+    await expect(invoke(appChannels.getInfo)).rejects.toThrow(IPC_FAILED);
   });
 });
 
-describe("a failed call, registered by name or by domain (R4, #237)", () => {
+describe("a failed call (R4, #237)", () => {
   const PATH = "/home/rosa/Sites/Bakery";
   /** A Node fs error, which names the path it failed on. */
   const fsError = () =>
@@ -77,11 +82,18 @@ describe("a failed call, registered by name or by domain (R4, #237)", () => {
   it("never passes an error's own message or a path to the renderer, and logs only its kind", async () => {
     const { ipc, invoke } = fakeIpc();
     const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    registerIpcHandler(ipc, "getAppInfo", isTrusted, () => {
-      throw fsError();
-    });
+    registerDomain(
+      ipc,
+      isTrusted,
+      { getInfo: appChannels.getInfo },
+      {
+        getInfo: () => {
+          throw fsError();
+        },
+      },
+    );
 
-    const failure = await invoke(ipcContract.getAppInfo).catch((error: unknown) => error);
+    const failure = await invoke(appChannels.getInfo).catch((error: unknown) => error);
 
     expect(failure).toBeInstanceOf(Error);
     expect((failure as Error).message).toBe(IPC_FAILED);
@@ -121,11 +133,18 @@ describe("a failed call, registered by name or by domain (R4, #237)", () => {
   it("logs a thrown value that isn't an Error by its type only", async () => {
     const { ipc, invoke } = fakeIpc();
     const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    registerIpcHandler(ipc, "getAppInfo", isTrusted, () => {
-      throw PATH;
-    });
+    registerDomain(
+      ipc,
+      isTrusted,
+      { getInfo: appChannels.getInfo },
+      {
+        getInfo: () => {
+          throw PATH;
+        },
+      },
+    );
 
-    await expect(invoke(ipcContract.getAppInfo)).rejects.toThrow(IPC_FAILED);
+    await expect(invoke(appChannels.getInfo)).rejects.toThrow(IPC_FAILED);
     expect(log).toHaveBeenCalledWith(
       "Webforge IPC call failed (channel=app:get-info, code=string)",
     );

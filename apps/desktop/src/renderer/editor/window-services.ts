@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import type { StoreApi } from "zustand/vanilla";
 import type { CanvasView as CanvasViewStore } from "../shell/canvas-view.js";
 import type { SiteWideConfirm } from "../shell/confirm-site-wide.js";
+import type { DialogRequest } from "../shell/dialog-request.js";
+import type { PanelControls as PanelControlsApi } from "../shell/panel-commands.js";
 import type { AddItem } from "./add-item.js";
 import type { WindowContext } from "./areas.js";
 import type { CanvasPointerHost } from "./canvas-pointer.js";
@@ -30,6 +32,13 @@ export type PageSettingsOpener = { readonly show: (tab?: PageSettingsTab) => voi
 
 /** The window's {@link PageSettingsOpener}, which the Site area provides. */
 export const PageSettings = defineService<PageSettingsOpener>("pageSettings");
+
+/**
+ * Between the panel commands and the layout that draws the panels (#2007): the layout attaches
+ * what it does and says what it shows. The shell's panel commands provide it; App gives it to the
+ * layout.
+ */
+export const PanelControls = defineService<PanelControlsApi>("panelControls");
 
 /**
  * The year the open site was last published in (F-CM-8), `undefined` when it hasn't been: as its
@@ -129,14 +138,14 @@ export const EDITOR_SERVICES: ServiceNeeds<WindowContext> = {
 };
 
 /**
- * The shared-section name the editor asks for (1.29), saving one or renaming one: `null` while it
- * asks for none. Setting it opens the dialog; the dialog sets it back. Shared sections provide it.
+ * The shared-section name the editor asks for (1.29), saving one or renaming one: `open(naming)`
+ * opens the dialog, which closes itself. Shared sections provide it.
  */
 export const SharedSectionNamingRequest =
-  defineService<StoreApi<Naming | null>>("sharedSectionNaming");
+  defineService<DialogRequest<Naming>>("sharedSectionNaming");
 
 /**
- * The layer whose new name the editor asks for (F2, or the element menu's Rename), `null` while it
- * asks for none: setting it opens the dialog. The element menu provides it.
+ * The layer whose new name the editor asks for (F2, or the element menu's Rename): `open(layer)`
+ * opens the dialog, which closes itself. The element menu provides it.
  */
-export const LayerRenaming = defineService<StoreApi<Layer | null>>("layerRenaming");
+export const LayerRenaming = defineService<DialogRequest<Layer>>("layerRenaming");

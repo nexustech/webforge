@@ -20,7 +20,7 @@ import {
   textToolbarsArea,
 } from "./editor/editor-areas.js";
 import { createServices, type ServiceNeeds, type Services } from "./editor/services.js";
-import { CanvasView, EDITOR_SERVICES, SiteWide } from "./editor/window-services.js";
+import { CanvasView, EDITOR_SERVICES, PanelControls } from "./editor/window-services.js";
 import { elementMenuArea } from "./element-menu/area.js";
 import { exportCommandArea } from "./export/area.js";
 import { findReplacePanelArea } from "./find/area.js";
@@ -35,7 +35,14 @@ import { previewArea } from "./preview/area.js";
 import { publishArea } from "./publish/area.js";
 import { settingsArea } from "./settings/area.js";
 import { sharedSectionCommandsArea } from "./shared-sections/area.js";
-import { siteWideArea, viewCommandsArea } from "./shell/area.js";
+import {
+  panelCommandsArea,
+  reportProblemArea,
+  siteWideArea,
+  viewCommandsArea,
+  viewTogglesArea,
+} from "./shell/area.js";
+import { shellArea } from "./shell/shell-area.js";
 import { canvasItemArea, pageCommandsArea, sitePanelArea } from "./site/area.js";
 import { siteCheckArea } from "./site-check/area.js";
 import { canvasSettingsArea, siteCodeArea, siteSettingsArea } from "./site-settings/area.js";
@@ -99,6 +106,9 @@ export const EDITOR_AREAS: readonly Area<EditorContext>[] = [
 export const WINDOW_AREAS: readonly Area<WindowContext>[] = [
   // First: what changes more than the page shown asks, and holds the commands meanwhile (D7).
   siteWideArea,
+  // The Help menu's own items, there with no site open, which the start screen has too (#2007).
+  shellArea,
+  reportProblemArea,
   sitePanelArea,
   pageCommandsArea,
   layersPanelArea,
@@ -129,16 +139,19 @@ export const WINDOW_AREAS: readonly Area<WindowContext>[] = [
   stylesheetPanelArea,
   // Last in File (#1016).
   closeSiteArea,
+  // View's appearance, mode and level, and the panels', after the window's other commands, as App
+  // and ShellLayout registered them.
+  viewTogglesArea,
+  panelCommandsArea,
 ];
 
 /**
  * The services the window reads itself (#2006), listed as an area lists its own: the canvas
- * toolbar's readout and the question before what changes more than the page shown (D7), whose
- * dialog it draws.
+ * toolbar's readout, and the panel commands' controls, which the layout attaches to (#2007).
  */
 export const APP_SERVICES: ServiceNeeds<WindowContext> = {
   id: "app",
-  uses: [CanvasView, SiteWide],
+  uses: [CanvasView, PanelControls],
 };
 
 /**

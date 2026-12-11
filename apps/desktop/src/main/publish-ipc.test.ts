@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { usablePort } from "@webforge/publish/ports";
 import { tempDirForFile } from "@webforge/test-utils/vitest";
 import { describe, expect, it } from "vitest";
-import { ipcContract } from "../shared/ipc-contract.js";
+import { publishChannels } from "../shared/ipc/publish.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { IPC_FAILED } from "./ipc.js";
 import {
@@ -104,7 +104,7 @@ describe("Test connection (4.3)", () => {
     // The renderer can't send a key's text instead of its handle.
     await expect(
       setUp().invokeRaw(
-        ipcContract.publishTestConnection,
+        publishChannels.testConnection,
         { protocol: "sftp", host: "127.0.0.1", user: "baker", folder: "/site", signIn: "key" },
         { privateKey: rsa().privateKey },
         {},
@@ -129,7 +129,7 @@ describe("Test connection (4.3)", () => {
 
     expect(
       await invoke(
-        ipcContract.publishTestConnection,
+        publishChannels.testConnection,
         { protocol: "ftps", host: "127.0.0.1", port, user: "baker", folder: "/site" },
         { password: "test-only-password" },
         {},
@@ -138,7 +138,7 @@ describe("Test connection (4.3)", () => {
     // What the renderer sends is checked: no destination without a host.
     await expect(
       invokeRaw(
-        ipcContract.publishTestConnection,
+        publishChannels.testConnection,
         { protocol: "ftps", host: "", user: "baker", folder: "/site" },
         { password: "x" },
         {},
@@ -184,9 +184,9 @@ describe("the private key file (4.3)", () => {
   });
 
   it("is cancelled with the dialog, and read once chosen", async () => {
-    expect(await setUp().invoke(ipcContract.publishChooseKeyFile)).toEqual({ status: "cancelled" });
+    expect(await setUp().invoke(publishChannels.chooseKeyFile)).toEqual({ status: "cancelled" });
     const path = file("chosen", rsa().privateKey);
-    expect(await setUp(async () => path).invoke(ipcContract.publishChooseKeyFile)).toMatchObject({
+    expect(await setUp(async () => path).invoke(publishChannels.chooseKeyFile)).toMatchObject({
       status: "chosen",
       name: "chosen",
     });
@@ -194,7 +194,7 @@ describe("the private key file (4.3)", () => {
 
   it("refuses a renderer it does not trust", async () => {
     await expect(
-      setUp().invokeFrom("https://elsewhere.example/", ipcContract.publishChooseKeyFile),
+      setUp().invokeFrom("https://elsewhere.example/", publishChannels.chooseKeyFile),
     ).rejects.toThrow(IPC_FAILED);
   });
 });

@@ -108,6 +108,6 @@ const NO_ASSISTANT: DraftApi = {
   status: () => new Promise(() => undefined),
   onEvent: () => () => undefined,
   siteConsent: async () => ({ asked: false, allowed: false }),
-  setSiteConsent: async () => undefined,
+  setSiteConsent: async () => null,
   draft: async () => ({ status: "failed" }),
 };

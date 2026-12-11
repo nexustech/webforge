@@ -3,18 +3,19 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { appChannels } from "../shared/ipc/app.js";
 import { MEDIA_SCHEME } from "../shared/ipc/media.js";
 import { prefsChannels } from "../shared/ipc/prefs.js";
 import type { ProjectSummary } from "../shared/ipc/project.js";
 import { updatesChannels } from "../shared/ipc/updates.js";
-import { allChannels, ipcContract } from "../shared/ipc-contract.js";
+import { allChannels } from "../shared/ipc-contract.js";
 import { startApp } from "./app.js";
 import type { AppElectron, AppParts } from "./app-parts.js";
 import { captureWindows } from "./capture-windows.js";
 import { fakeIpc } from "./fake-ipc.test-helper.js";
 import { fakeWorker } from "./fake-worker.test-helper.js";
 import { FONT_SCHEME } from "./fonts.js";
-import { registerIpcHandler } from "./ipc.js";
+import { registerDomain } from "./ipc.js";
 import { ProjectSession } from "./project-session.js";
 import type { RecoveryDialogs } from "./recovery.js";
 
@@ -179,30 +180,30 @@ function fakeElectron(options: { primary?: boolean } = {}) {
   const crashReports = {
     // The real ones (crash-wiring.ts) register Help → Open Crash Reports Folder, the window's
     // crash notice and the renderer's error reports.
-    registerHandlers: vi.fn((ipc: Parameters<typeof registerIpcHandler>[0]) => {
-      registerIpcHandler(
+    registerHandlers: vi.fn((ipc: Parameters<typeof registerDomain>[0]) => {
+      registerDomain(
         ipc,
-        "openCrashReports",
         () => true,
-        () => null,
+        { openCrashReports: appChannels.openCrashReports },
+        { openCrashReports: () => null },
       );
-      registerIpcHandler(
+      registerDomain(
         ipc,
-        "hasCrashNotice",
         () => true,
-        () => false,
+        { hasCrashNotice: appChannels.hasCrashNotice },
+        { hasCrashNotice: () => false },
       );
-      registerIpcHandler(
+      registerDomain(
         ipc,
-        "markCrashNoticeSeen",
         () => true,
-        () => null,
+        { markCrashNoticeSeen: appChannels.markCrashNoticeSeen },
+        { markCrashNoticeSeen: () => null },
       );
-      registerIpcHandler(
+      registerDomain(
         ipc,
-        "reportError",
         () => true,
-        () => null,
+        { reportError: appChannels.reportError },
+        { reportError: () => null },
       );
     }),
     watchWorker: <W>(worker: W) => worker,
@@ -373,7 +374,7 @@ describe("startApp", () => {
     await fake.start();
     const [window] = fake.windows;
 
-    await expect(fake.invoke(ipcContract.getAppInfo)).resolves.toEqual({
+    await expect(fake.invoke(appChannels.getInfo)).resolves.toEqual({
       name: "Webforge",
       version: "1.2.3",
     });
@@ -609,7 +610,7 @@ describe("startApp", () => {
     expect((await respond("webforge-app", "webforge-app://editor/../main/index.js")).ok).toBe(
       false,
     );
-    await expect(fake.invoke(ipcContract.setNativeMenus, [])).resolves.toBeNull();
+    await expect(fake.invoke(appChannels.setNativeMenus, [])).resolves.toBeNull();
   });
 
   it("opens a window again for a site handed over while none is open", async () => {

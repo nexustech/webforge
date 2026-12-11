@@ -80,7 +80,7 @@ test.describe("section previews", () => {
     await hoverUntilShown(
       left().getByRole("button", { name: "Hero", exact: true }),
       preview,
-      page.getByRole("region", { name: "Right panels" }),
+      editor(page).right,
     );
     // The canvas shows the page in the site's theme: the preview has the same colours.
     const pageColours = await canvas()
@@ -127,7 +127,7 @@ test.describe("the Contact buttons' preview", () => {
     await hoverUntilShown(
       left().getByRole("button", { name: "Contact buttons", exact: true }),
       preview,
-      page.getByRole("region", { name: "Right panels" }),
+      editor(page).right,
     );
     // Each button as drawn: at a third of its size it was about 16 px.
     await expect
@@ -146,7 +146,7 @@ test.describe("the Contact buttons' preview", () => {
 test.describe("every section's preview", () => {
   test("is at least 120 px tall and shows what the section holds, and no card is empty (#1175)", async () => {
     const preview = page.locator('[data-slot="hover-card-content"] > div');
-    const away = page.getByRole("region", { name: "Right panels" });
+    const away = editor(page).right;
     const rows = left().getByRole("list", { name: "All sections" }).getByRole("button");
     // Each row's label, its own text: the drag handle inside it has labels of its own.
     const names = await rows.evaluateAll((buttons) =>

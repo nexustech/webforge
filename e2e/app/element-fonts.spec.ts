@@ -41,7 +41,7 @@ test.beforeEach(({ folder }) => {
 });
 
 const canvas = (page: Page) => editor(page).canvas;
-const panel = (page: Page) => page.getByRole("region", { name: "Right panels" });
+const panel = (page: Page) => editor(page).right;
 
 /** The status of each of the canvas's faces of `family` ("loaded"…): none until it asks for one. */
 const statusesOf = (page: Page, family: string) =>

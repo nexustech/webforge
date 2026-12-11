@@ -1,14 +1,14 @@
 import { dirname } from "node:path";
 import { t } from "@webforge/i18n/main";
 import type { App, BrowserWindow, Menu, Session, Shell, WebContents } from "electron";
-import { appEvents } from "../shared/ipc/app.js";
+import { appChannels, appEvents } from "../shared/ipc/app.js";
 import type { AppFeature } from "./app-feature.js";
 import { applicationMenu, runMenuCommand } from "./app-menu.js";
 import { registerFailureLog } from "./failure-ipc.js";
 import { registerGuideHandlers } from "./guides.js";
 import { registerHelpHandlers } from "./help-ipc.js";
 import type { HelpWindows } from "./help-window.js";
-import { registerIpcHandler } from "./ipc.js";
+import { registerDomain } from "./ipc.js";
 import { licenceFiles, registerLicenceHandlers } from "./licences.js";
 import { registerReportHandlers } from "./report-ipc.js";
 import type { ReportCalls } from "./report-problem.js";
@@ -48,28 +48,37 @@ export type AppCallsDeps = {
 export function appCallsFeature(deps: AppCallsDeps): AppFeature {
   return {
     register(ipc, isTrustedSender) {
-      registerIpcHandler(ipc, "getAppInfo", isTrustedSender, () => ({
-        name: t("app.name"),
-        version: deps.app.getVersion(),
-      }));
-      // On macOS the editor's menus are the menu bar's (LF-13): rebuilt as its commands change.
-      registerIpcHandler(ipc, "setNativeMenus", isTrustedSender, (menus) => {
-        if (deps.platform !== "darwin") return null;
-        const template = applicationMenu(deps.platform, deps.development, {
-          menus,
-          // Undo and Redo, whose keys the menu bar takes, act on the Help window when it's in front.
-          run: (id) =>
-            runMenuCommand(id, {
-              focused: deps.focusedWindow,
-              isOther: (window) => deps.helpWindows.is(window),
-              runInEditor: (command) => sendEvent(deps.mainWindow(), appEvents.runCommand, command),
-            }),
-        });
-        deps.menu.setApplicationMenu(
-          template === null ? null : deps.menu.buildFromTemplate(template),
-        );
-        return null;
-      });
+      registerDomain(
+        ipc,
+        isTrustedSender,
+        { getInfo: appChannels.getInfo, setNativeMenus: appChannels.setNativeMenus },
+        {
+          getInfo: () => ({
+            name: t("app.name"),
+            version: deps.app.getVersion(),
+          }),
+          // On macOS the editor's menus are the menu bar's (LF-13): rebuilt as its commands change.
+          setNativeMenus: (menus) => {
+            if (deps.platform !== "darwin") return null;
+            const template = applicationMenu(deps.platform, deps.development, {
+              menus,
+              // Undo and Redo, whose keys the menu bar takes, act on the Help window when it's
+              // in front.
+              run: (id) =>
+                runMenuCommand(id, {
+                  focused: deps.focusedWindow,
+                  isOther: (window) => deps.helpWindows.is(window),
+                  runInEditor: (command) =>
+                    sendEvent(deps.mainWindow(), appEvents.runCommand, command),
+                }),
+            });
+            deps.menu.setApplicationMenu(
+              template === null ? null : deps.menu.buildFromTemplate(template),
+            );
+            return null;
+          },
+        },
+      );
       registerSpellCheckHandlers(
         ipc,
         isTrustedSender,

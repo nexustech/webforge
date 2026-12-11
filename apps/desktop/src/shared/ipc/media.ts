@@ -77,7 +77,10 @@ export function mediaImageUrl(item: { readonly hash: string }, size: "thumbnail"
 
 /** IPC channels of the `media` domain (`media:*`). */
 export const mediaChannels = {
-  /** Imports files dropped on Webforge (F-ED-5). */
+  /**
+   * Imports files dropped on Webforge (F-ED-5) into the open site's file, if it is still the
+   * opening `sessionId` names.
+   */
   import: {
     channel: "media:import",
     request: z.tuple([
@@ -94,7 +97,10 @@ export const mediaChannels = {
     ]),
     response: importResultSchema,
   },
-  /** Asks for images or PDFs with a native dialog, then imports them, as `import` does. */
+  /**
+   * Asks for images or PDFs with a native dialog, then imports them, as `import` does: only if the
+   * open site is still the opening `sessionId` names.
+   */
   choose: {
     channel: "media:choose",
     request: z.tuple([sessionIdSchema]),

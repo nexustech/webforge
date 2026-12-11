@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import { aiChannels } from "./ipc/ai.js";
+import { aiInternalChannels } from "./ipc/ai.js";
 import { appChannels } from "./ipc/app.js";
 import { assistantChannels } from "./ipc/assistant.js";
 import { canvasChannels } from "./ipc/canvas.js";
@@ -49,14 +49,7 @@ export type { ExportResult } from "./ipc/site.js";
  * prefix = `window.webforge` key), so a new domain adds a file and one line in each object below.
  */
 export const ipcContract = {
-  ...appChannels,
   ...projectChannels,
-  ...siteChannels,
-  ...aiChannels,
-  ...previewChannels,
-  ...publishChannels,
-  ...versionsChannels,
-  ...assistantChannels,
 } as const;
 
 /** The channels of each domain, keyed by domain; the tests check none overwrites another. */
@@ -70,7 +63,6 @@ export const ipcDomains = {
   project: projectChannels,
   site: siteChannels,
   templates: templatesChannels,
-  ai: aiChannels,
   themes: themesChannels,
   preview: previewChannels,
   publish: publishChannels,
@@ -86,10 +78,12 @@ export const ipcDomains = {
 
 /**
  * Calls a domain's hand-written methods make (#1987), keyed by domain as {@link ipcDomains} is:
- * registered and checked like the rest, but not methods of the API themselves (media's file paths,
- * which its `importFiles` reads in the preload first).
+ * registered and checked like the rest, but not methods of the API themselves: media's file paths,
+ * which its `importFiles` reads in the preload first, and all of `ai`'s, whose API is only
+ * hand-written methods answering main's requests and briefs.
  */
 export const internalChannels = {
+  ai: aiInternalChannels,
   media: mediaInternalChannels,
 } as const;
 

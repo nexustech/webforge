@@ -69,7 +69,7 @@ test("starts the Footer from Full, adds to a column from the Add panel, on every
 
   // A Heading dragged from the Add panel onto the lower half of the first column's title, into that
   // column after it.
-  const left = page.getByRole("region", { name: "Left panels" });
+  const left = editor(page).left;
   await left.getByRole("tab", { name: "Add" }).click();
   await left.getByRole("tab", { name: "Elements" }).click();
   // With the Footer still selected, the line saying a change reaches every page stays while the
@@ -119,7 +119,7 @@ test("drops a Heading at the foot of a Footer column, after its links (#1393)", 
   const column = canvas().locator(".site-footer-column").first();
   const links = column.getByRole("navigation", { name: "Footer navigation" });
   await expect(links).toBeVisible();
-  const left = page.getByRole("region", { name: "Left panels" });
+  const left = editor(page).left;
   await left.getByRole("tab", { name: "Add" }).click();
   await left.getByRole("tab", { name: "Elements" }).click();
 
@@ -155,7 +155,7 @@ test("says how far a change reaches, edits the Footer in the Edit panel, and hid
   // Its edge, not its text: clicking the text edits it.
   await clickOnCanvas(canvas().locator(".site-footer"), { position: { x: 4, y: 4 } });
   await expect(banner).toHaveText("Editing shared Footer: changes apply to all 2 pages");
-  const panel = page.getByRole("region", { name: "Right panels" });
+  const panel = editor(page).right;
   await panel.getByRole("textbox", { name: "Text" }).fill("See you soon");
   await expect(footer()).toHaveText("See you soon");
   await expect(steps().first()).toHaveText("Edited shared Footer text");
