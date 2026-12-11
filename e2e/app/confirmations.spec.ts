@@ -1,72 +1,65 @@
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { OVERLAY, SELECTED_OUTLINE } from "@webforge/engine/puck-dom";
-import { createSite, type PageId } from "@webforge/model";
-import { ProjectStore } from "@webforge/storage";
+import type { PageId } from "@webforge/model";
 import { UNTIL_SAVED } from "./budget.js";
 import { clickOnCanvas } from "./canvas-click.js";
 import { placeCaret } from "./caret.js";
+import { editor } from "./editor.js";
 import { expectGone } from "./gone.js";
-import { launchDesktopApp, removeWhenFree, waitForCanvas } from "./launch.js";
+import { CANVAS_AREA } from "./selectors.js";
+import { expect, test } from "./test.js";
 
 // Site-wide confirmations (1.26, D7, F-ED-14): deleting a page, or an element of the shared Footer,
 // says how many pages it changes first, and stays one undo step. Nothing else changes the site
 // while the question is open.
 
-let dir: string;
-let app: ElectronApplication;
+/** The test's window: the fixture's (test.ts), its canvas waited for. */
 let page: Page;
 
-test.beforeEach(async () => {
-  dir = mkdtempSync(join(tmpdir(), "webforge-confirm-"));
-  const sitePath = join(dir, "Confirm.wforge");
-  const site = createSite({
+// Bakery, which the fixture's app opens, launched and closed for each test.
+test.use({
+  siteFile: {
     name: "Bakery",
-    language: "en",
-    homeTitle: "Home",
-    notFoundTitle: "Not found",
-  });
-  const home = site.pages[site.homePageId];
-  if (home === undefined) throw new Error("no home page");
-  // An About page in the menu, so every page links to it.
-  const about = "page-about" as PageId;
-  site.pages[about] = { ...structuredClone(home), id: about, slug: "about", title: "About" };
-  site.pageOrder.splice(1, 0, about);
-  site.menu.items.push({ id: "about-item" as never, kind: "page", pageId: about, hidden: false });
-  // A Section in the shared Footer, with two Headings every page shows.
-  const heading = (id: string, text: string) => ({
-    type: "Heading",
-    props: { id, text, size: "medium", color: "default" },
-  });
-  site.layout.footer.push({
-    type: "Section",
-    props: {
-      id: "footer-section",
-      padding: { top: "m", bottom: "m" },
-      gap: "medium",
-      contentWidth: "medium",
-      content: [heading("footer-hours", "Opening hours"), heading("footer-open", "Open daily")],
+    build: (site) => {
+      const home = site.pages[site.homePageId];
+      if (home === undefined) throw new Error("no home page");
+      // An About page in the menu, so every page links to it.
+      const about = "page-about" as PageId;
+      site.pages[about] = { ...structuredClone(home), id: about, slug: "about", title: "About" };
+      site.pageOrder.splice(1, 0, about);
+      site.menu.items.push({
+        id: "about-item" as never,
+        kind: "page",
+        pageId: about,
+        hidden: false,
+      });
+      // A Section in the shared Footer, with two Headings every page shows.
+      const heading = (id: string, text: string) => ({
+        type: "Heading",
+        props: { id, text, size: "medium", color: "default" },
+      });
+      site.layout.footer.push({
+        type: "Section",
+        props: {
+          id: "footer-section",
+          padding: { top: "m", bottom: "m" },
+          gap: "medium",
+          contentWidth: "medium",
+          content: [heading("footer-hours", "Opening hours"), heading("footer-open", "Open daily")],
+        },
+      });
     },
-  });
-  const store = ProjectStore.create(sitePath, { name: "Bakery" });
-  store.saveSite(site);
-  store.close();
-  app = await launchDesktopApp({ args: [sitePath] });
-  page = await app.firstWindow();
-  await waitForCanvas(page);
+  },
 });
 
-test.afterEach(async () => {
-  await app.close();
-  void removeWhenFree(dir);
+test.beforeEach(({ page: window }) => {
+  page = window;
 });
 
-const canvas = () => page.frameLocator(".editor__canvas iframe");
+const canvas = () => editor(page).canvas;
 const confirmation = () => page.getByRole("alertdialog");
-const right = () => page.getByRole("region", { name: "Right panels" });
-const steps = () => page.locator(".undo-history__step");
+const right = () => editor(page).right;
+const steps = () => editor(page).undoSteps;
 /** A quick action of the selected element (a hovered element shows a bar of its own too). */
 const quickAction = (title: string) =>
   canvas()
@@ -82,7 +75,7 @@ test("deleting a page says how many pages change, and undo brings it back", asyn
     .click();
   await page.getByRole("menuitem", { name: "Delete…" }).click();
 
-  // About is in the menu every page shows: Home, About and "Not found".
+  // About is in the menu every page shows: Home, About and "Page not found".
   await expect(confirmation()).toHaveAccessibleName("Delete Page “About”?");
   await expect(confirmation()).toContainText(
     "3 pages of your site will change. You can undo it afterwards.",
@@ -101,10 +94,7 @@ test("deleting a page says how many pages change, and undo brings it back", asyn
 });
 
 test("deleting an element of the shared Footer asks first; undo waits for the answer", async () => {
-  await page
-    .getByRole("region", { name: "Left panels" })
-    .getByRole("tab", { name: "Undo History" })
-    .click();
+  await editor(page).left.getByRole("tab", { name: "Undo History" }).click();
   const hours = canvas().getByRole("heading", { name: "Opening hours" });
   const open = canvas().getByRole("heading", { name: /^Open daily/ });
 
@@ -140,7 +130,7 @@ test("deleting an element of the shared Footer asks first; undo waits for the an
   );
 
   // Two undo steps, and both redo.
-  await page.locator(".editor__canvas").focus();
+  await page.locator(CANVAS_AREA).focus();
   await page.keyboard.press("ControlOrMeta+z");
   await expect(hours).toHaveCount(1);
   await expect(open).toHaveText("Open daily 8-6");

@@ -1,45 +1,43 @@
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { OVERLAY, SELECTED_OUTLINE } from "@webforge/engine/puck-dom";
 import { UNTIL_SAVED } from "./budget.js";
 import { selectSection } from "./canvas-click.js";
-import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import { editor } from "./editor.js";
+import type { WebforgeApp } from "./launch.js";
 import { chooseFromMenu, chooseFromSubmenu } from "./menus.js";
+import { CANVAS_FRAME } from "./selectors.js";
+import { expect, test } from "./test.js";
 
 // Shared sections in the panels (1.29, F-ED-23): the Add panel places linked copies, Layers marks
 // them, and deleting inside a copy asks first, as it changes every copy (D7).
 
-let app: ElectronApplication;
+/** The test's window: the fixture's (test.ts), its canvas waited for. */
 let page: Page;
 
-test.beforeEach(async () => {
-  app = await launchDesktopApp();
-  page = await app.firstWindow();
+// The fixture's window, its app launched and closed for each test.
+test.beforeEach(async ({ page: window }) => {
+  page = window;
   // Undo History is the left column's second tab, after Add.
   await left().getByRole("tab", { name: "Undo History" }).click();
-  await waitForCanvas(page);
 });
 
-test.afterEach(async () => {
-  await app.close();
-});
-
-const canvas = () => page.frameLocator(".editor__canvas iframe");
-const left = () => page.getByRole("region", { name: "Left panels" });
-const panel = () => page.getByRole("region", { name: "Right panels" });
-const steps = () => page.locator(".undo-history__step");
+const canvas = () => editor(page).canvas;
+const left = () => editor(page).left;
+const panel = () => editor(page).right;
+const steps = () => editor(page).undoSteps;
 const headings = () => canvas().locator(".site-heading");
 const confirmation = () => page.getByRole("alertdialog");
 
 /** The Edit menu's Delete, not Edit › Shared Section › Delete…. */
 const DELETE = /^Delete(?! shared)/;
 
-/** Runs an Edit menu command. */
-async function editMenu(name: string | RegExp): Promise<void> {
+/** Runs an Edit menu command in `app`. */
+async function editMenu(app: WebforgeApp, name: string | RegExp): Promise<void> {
   await chooseFromMenu(app, page, "Edit", name);
 }
 
-/** Runs a command in Edit › Shared Section (#1016). */
-async function sharedSectionMenu(name: string): Promise<void> {
+/** Runs a command in Edit › Shared Section (#1016) in `app`. */
+async function sharedSectionMenu(app: WebforgeApp, name: string): Promise<void> {
   await chooseFromSubmenu(app, page, "Edit", "Shared Section", name);
 }
 
@@ -47,15 +45,17 @@ async function sharedSectionMenu(name: string): Promise<void> {
  * Deletes heading `index` through the Edit menu: a click on its text selects it (and edits it, so
  * the Delete key would go to the text).
  */
-async function deleteHeading(index: number): Promise<void> {
+async function deleteHeading(app: WebforgeApp, index: number): Promise<void> {
   await headings().nth(index).click();
   await expect(panel().getByRole("heading", { name: "Heading", exact: true })).toBeVisible();
-  await editMenu(DELETE);
+  await editMenu(app, DELETE);
 }
 
-test("places a copy from the Add panel, asks before deleting inside one, marks copies in Layers, and deletes whole copies without asking", async () => {
+test("places a copy from the Add panel, asks before deleting inside one, marks copies in Layers, and deletes whole copies without asking", async ({
+  app,
+}) => {
   await selectSection(page);
-  await sharedSectionMenu("Save as Shared Section…");
+  await sharedSectionMenu(app, "Save as Shared Section…");
   const dialog = page.getByRole("dialog", { name: "Save as shared section" });
   await dialog.getByRole("textbox", { name: "Name" }).fill("Welcome");
   await dialog.getByRole("button", { name: "Save" }).click();
@@ -72,7 +72,7 @@ test("places a copy from the Add panel, asks before deleting inside one, marks c
   await expect(steps().first()).toHaveText("Added a copy of “Welcome”");
 
   // Deleting a Heading inside a copy deletes it from every copy: asked first.
-  await deleteHeading(1);
+  await deleteHeading(app, 1);
   await expect(confirmation()).toHaveAccessibleName(
     "Delete Heading from the Shared Section “Welcome”?",
   );
@@ -84,7 +84,7 @@ test("places a copy from the Add panel, asks before deleting inside one, marks c
   await expect(confirmation()).toHaveCount(0);
   await expect(headings()).toHaveCount(2);
 
-  await deleteHeading(1);
+  await deleteHeading(app, 1);
   await confirmation().getByRole("button", { name: "Delete" }).click();
   // The canvas drew them gone as Delete was chosen; the step is recorded once Version History's
   // version is saved (4.6), which can be after the question has faded out.
@@ -94,7 +94,7 @@ test("places a copy from the Add panel, asks before deleting inside one, marks c
   // Undo on the canvas, where macOS' menu bar leaves the focus, on every OS, without waiting for
   // the step: pressed before it's recorded, Undo waits for it rather than being lost (#1344).
   await page
-    .locator(".editor__canvas iframe")
+    .locator(CANVAS_FRAME)
     .evaluate((frame: HTMLIFrameElement) => frame.contentWindow?.focus());
   await page.keyboard.press("ControlOrMeta+z");
   await expect(headings()).toHaveCount(2, UNTIL_SAVED);

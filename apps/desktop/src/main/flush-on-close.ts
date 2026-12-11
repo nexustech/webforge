@@ -1,6 +1,7 @@
 import type { IpcMain } from "electron";
 import { appEvents } from "../shared/ipc/app.js";
-import { registerIpcHandler } from "./ipc.js";
+import { projectInternalChannels } from "../shared/ipc/project.js";
+import { registerDomain } from "./ipc.js";
 import { sendEvent } from "./send-event.js";
 
 /** How long a closing window waits for the renderer's last save before it closes anyway. */
@@ -67,10 +68,16 @@ export function createFlushOnClose(
   const waiting = new Map<number, () => void>();
   let nextId = 1;
 
-  registerIpcHandler(ipc, "projectFlushed", isTrustedSender, (id) => {
-    waiting.get(id)?.();
-    return null;
-  });
+  registerDomain(
+    ipc,
+    isTrustedSender,
+    { flushed: projectInternalChannels.flushed },
+    {
+      flushed: (id) => {
+        waiting.get(id)?.();
+      },
+    },
+  );
 
   /** Sends `app:flush` and resolves when the renderer answers or the timeout passes. */
   const requestFlush = (window: ClosableWindow): Promise<void> =>

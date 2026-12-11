@@ -1,4 +1,3 @@
-import type { z } from "zod";
 import { aiInternalChannels } from "./ipc/ai.js";
 import { appChannels } from "./ipc/app.js";
 import { assistantChannels } from "./ipc/assistant.js";
@@ -12,7 +11,7 @@ import { netlifyChannels } from "./ipc/netlify.js";
 import { postsChannels } from "./ipc/posts.js";
 import { prefsChannels } from "./ipc/prefs.js";
 import { previewChannels } from "./ipc/preview.js";
-import { projectChannels } from "./ipc/project.js";
+import { projectChannels, projectInternalChannels } from "./ipc/project.js";
 import { publishChannels } from "./ipc/publish.js";
 import { siteChannels } from "./ipc/site.js";
 import { templatesChannels } from "./ipc/templates.js";
@@ -39,18 +38,17 @@ export type {
 } from "./ipc/project.js";
 export type { ExportResult } from "./ipc/site.js";
 
-/**
- * The IPC channels of the domains still keyed by their old names, until #1987's last part moves
- * them: `allChannels` (below) is the full list. Each entry names its channel and the zod schemas for
- * the request arguments and the response. The main process validates every incoming request against
- * `request`; no channel exists outside `ipcDomains`, `windowChannels` and `internalChannels`.
+/*
+ * The IPC contract (#1987): each domain's calls, keyed by the method name its API gives each, in
+ * `ipcDomains`; the Help window's in `windowChannels`; and the calls only a hand-written method
+ * makes in `internalChannels`. `allChannels` (below) is the full list. Each entry names its channel
+ * and the zod schemas for the request arguments and the response. The main process validates every
+ * incoming request against `request`; no channel exists outside these three.
  *
  * Each domain keeps its schemas and channels in its own file under `./ipc/` (file name = channel
- * prefix = `window.webforge` key), so a new domain adds a file and one line in each object below.
+ * prefix = `window.webforge` key), so a new domain adds a file and a line in `ipcDomains`
+ * (`pnpm scaffold ipc-domain <Name>` writes them).
  */
-export const ipcContract = {
-  ...projectChannels,
-} as const;
 
 /** The channels of each domain, keyed by domain; the tests check none overwrites another. */
 export const ipcDomains = {
@@ -79,12 +77,14 @@ export const ipcDomains = {
 /**
  * Calls a domain's hand-written methods make (#1987), keyed by domain as {@link ipcDomains} is:
  * registered and checked like the rest, but not methods of the API themselves: media's file paths,
- * which its `importFiles` reads in the preload first, and all of `ai`'s, whose API is only
- * hand-written methods answering main's requests and briefs.
+ * which its `importFiles` reads in the preload first; all of `ai`'s, whose API is only
+ * hand-written methods answering main's requests and briefs; and `project`'s two answers to `app`'s
+ * events, which `app`'s `onFlushRequest` and `onSitePicture` make.
  */
 export const internalChannels = {
   ai: aiInternalChannels,
   media: mediaInternalChannels,
+  project: projectInternalChannels,
 } as const;
 
 /**
@@ -97,20 +97,10 @@ export const windowChannels = {
 
 /**
  * Every call's contract entry, of every domain (#1987): what the wire-level checks go through (every
- * channel handled, each one's session). `ipcContract` keys the domains not yet keyed by method
- * name, by their old names, until the last moves.
+ * channel handled, each one's session).
  */
 export const allChannels: readonly IpcEntry[] = [
   ...Object.values(ipcDomains),
   ...Object.values(windowChannels),
   ...Object.values(internalChannels),
 ].flatMap((channels): IpcEntry[] => Object.values(channels));
-
-/** Name of an entry in {@link ipcContract}. */
-export type IpcName = keyof typeof ipcContract;
-
-/** Arguments the renderer sends for an IPC call. */
-export type IpcRequest<N extends IpcName> = z.infer<(typeof ipcContract)[N]["request"]>;
-
-/** Value the main process returns for an IPC call. */
-export type IpcResponse<N extends IpcName> = z.infer<(typeof ipcContract)[N]["response"]>;

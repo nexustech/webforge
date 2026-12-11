@@ -184,26 +184,18 @@ function fakeElectron(options: { primary?: boolean } = {}) {
       registerDomain(
         ipc,
         () => true,
-        { openCrashReports: appChannels.openCrashReports },
-        { openCrashReports: () => null },
-      );
-      registerDomain(
-        ipc,
-        () => true,
-        { hasCrashNotice: appChannels.hasCrashNotice },
-        { hasCrashNotice: () => false },
-      );
-      registerDomain(
-        ipc,
-        () => true,
-        { markCrashNoticeSeen: appChannels.markCrashNoticeSeen },
-        { markCrashNoticeSeen: () => null },
-      );
-      registerDomain(
-        ipc,
-        () => true,
-        { reportError: appChannels.reportError },
-        { reportError: () => null },
+        {
+          openCrashReports: appChannels.openCrashReports,
+          hasCrashNotice: appChannels.hasCrashNotice,
+          markCrashNoticeSeen: appChannels.markCrashNoticeSeen,
+          reportError: appChannels.reportError,
+        },
+        {
+          openCrashReports: () => null,
+          hasCrashNotice: () => false,
+          markCrashNoticeSeen: () => null,
+          reportError: () => null,
+        },
       );
     }),
     watchWorker: <W>(worker: W) => worker,

@@ -1,6 +1,6 @@
 import type { NativeImage } from "electron";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ipcContract } from "../shared/ipc-contract.js";
+import { projectInternalChannels } from "../shared/ipc/project.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import {
   createSitePicture,
@@ -28,7 +28,7 @@ function setUp(
   const pictures = createSitePicture(fake.ipc, trustedSender);
   // From the app's page, typed; from another frame, refused (the handler rejects), and nothing
   // is answered (#1981).
-  const entry = ipcContract.sitePictureDrawn;
+  const entry = projectInternalChannels.sitePictureDrawn;
   const answer: Answer = (id, drawn, senderUrl) =>
     void (
       senderUrl === undefined
