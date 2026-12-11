@@ -115,5 +115,15 @@ describe("the IPC contracts' test kit", () => {
         refusedForCapOnly(address.safeParse(`https://a.io/${"a".repeat(9)}`).error?.issues ?? []),
       ).toBe(true);
     });
+
+    it("doesn't take a union refused by every option for its format as refused for a cap", () => {
+      const union = z.union([z.url().max(30), z.string().regex(/^x+$/)]);
+      const nested = z.tuple([z.strictObject({ u: union })]);
+      const tooLong = "a".repeat(31);
+
+      expect(refusedForCapOnly(union.safeParse(tooLong).error?.issues ?? [])).toBe(false);
+      // Refused at [0, "u"], as a call's argument is.
+      expect(refusedForCapOnly(nested.safeParse([{ u: tooLong }]).error?.issues ?? [])).toBe(false);
+    });
   });
 });
