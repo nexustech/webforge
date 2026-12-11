@@ -12,11 +12,12 @@ import type { ProjectStore, VersionManifest } from "@webforge/storage";
 import type { IpcMain } from "electron";
 import type { PublishOutcome } from "../shared/export-worker-protocol.js";
 import type { PublishProgress, PublishResult } from "../shared/ipc/publish.js";
+import { publishChannels } from "../shared/ipc/publish.js";
 import type { HOST_KINDS } from "../shared/usage.js";
 import type { AppFeature } from "./app-feature.js";
 import type { TrustedCode } from "./code-trust.js";
 import type { ExportRunner } from "./export-worker-client.js";
-import { registerIpcHandler } from "./ipc.js";
+import { registerDomain } from "./ipc.js";
 import { logFailure } from "./log.js";
 import { createOperations, readMediaOrAbort } from "./operations.js";
 import type { SessionSite } from "./project-session.js";
@@ -337,41 +338,44 @@ export function registerPublishRun(
     );
   };
 
-  registerIpcHandler(
+  registerDomain(
     ipc,
-    "publishSite",
     isTrustedSender,
-    async (sessionId, destinationId, operationId, choices) => {
-      let host: (typeof HOST_KINDS)[number] | undefined;
-      const result = await publishOnce(sessionId, destinationId, operationId, choices, (kind) => {
-        host = kind;
-      });
-      // Counted in the usage summary (5.40): where it went, or why it failed, by code only.
-      if (result.status === "published" && host !== undefined) {
-        recordUsage({ kind: "published", host });
-      } else if (result.status === "failed") {
-        recordUsage({ kind: "publishFailed", reason: result.reason });
-      }
-      return result;
+    {
+      publish: publishChannels.publish,
+      cancel: publishChannels.cancel,
+      openLive: publishChannels.openLive,
+    },
+    {
+      publish: async (sessionId, destinationId, operationId, choices) => {
+        let host: (typeof HOST_KINDS)[number] | undefined;
+        const result = await publishOnce(sessionId, destinationId, operationId, choices, (kind) => {
+          host = kind;
+        });
+        // Counted in the usage summary (5.40): where it went, or why it failed, by code only.
+        if (result.status === "published" && host !== undefined) {
+          recordUsage({ kind: "published", host });
+        } else if (result.status === "failed") {
+          recordUsage({ kind: "publishFailed", reason: result.reason });
+        }
+        return result;
+      },
+      cancel: (operationId) => {
+        operations.cancel(operationId);
+      },
+      openLive: async (operationId) => {
+        const url = live.get(operationId);
+        if (url === undefined) return false;
+        try {
+          await deps.openExternal(url);
+          return true;
+        } catch (error) {
+          logFailure("Webforge could not open the published site", error);
+          return false;
+        }
+      },
     },
   );
-
-  registerIpcHandler(ipc, "publishCancel", isTrustedSender, (operationId) => {
-    operations.cancel(operationId);
-    return null;
-  });
-
-  registerIpcHandler(ipc, "publishOpenLive", isTrustedSender, async (operationId) => {
-    const url = live.get(operationId);
-    if (url === undefined) return false;
-    try {
-      await deps.openExternal(url);
-      return true;
-    } catch (error) {
-      logFailure("Webforge could not open the published site", error);
-      return false;
-    }
-  });
 }
 
 /** Publish as a feature of the app (4.5, A12). */

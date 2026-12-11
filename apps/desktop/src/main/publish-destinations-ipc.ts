@@ -15,9 +15,10 @@ import type {
   RemoveDestinationResult,
   SaveDestinationResult,
 } from "../shared/ipc/publish.js";
+import { publishChannels } from "../shared/ipc/publish.js";
 import type { AppFeature } from "./app-feature.js";
 import { CredentialError } from "./credential-store.js";
-import { registerIpcHandler } from "./ipc.js";
+import { registerDomain } from "./ipc.js";
 import { logFailure } from "./log.js";
 import { type KeyFiles, signInOf } from "./publish-ipc.js";
 import type { PublishSecrets } from "./publish-secrets.js";
@@ -76,106 +77,103 @@ export function registerDestinationHandlers(
 ): void {
   const { secrets } = deps;
 
-  registerIpcHandler(ipc, "publishDestinations", isTrustedSender, (sessionId) =>
-    deps.site(sessionId).withStore<DestinationsResult>(
-      "shared",
-      async (store) => {
-        const { projectId } = store.info;
-        // Its Publish is the dialog's one primary (#1744).
-        const last = lastPublishedTo(store);
-        const listed = store.readMeta("publishDestinations").map(async (destination) => ({
-          destination,
-          ...(await secrets.state(projectId, destination)),
-          ...(destination.id === last ? { lastPublished: true as const } : {}),
-        }));
-        return { status: "listed", destinations: await Promise.all(listed) } as const;
-      },
-      gone,
-    ),
-  );
-
-  registerIpcHandler(
+  registerDomain(
     ipc,
-    "publishSaveDestination",
     isTrustedSender,
-    (sessionId, draft, ref, trust) =>
-      deps.site(sessionId).withStore<SaveDestinationResult>(
-        "shared",
-        (store) =>
-          saveDestination(
-            store,
-            secrets,
-            draft.id,
-            (id) => ({ id, name: draft.name, kind: "file-transfer", settings: draft.settings }),
-            async (destination, existing) => {
-              // Kept only for the destination it was typed for, as it still is (S2).
-              const signIn =
-                "keep" in ref
-                  ? existing
-                    ? (await secrets.signInFor(store.info.projectId, destination, trust))?.signIn
-                    : undefined
-                  : signInOf(ref, deps.keys);
-              if (signIn !== undefined) return signIn;
-              return "keep" in ref
-                ? ({ status: "sign-in-needed" } as const)
-                : ({ status: "failed", reason: "bad-key" } as const);
-            },
-            trust,
-          ),
-        gone,
-      ),
-  );
-
-  registerIpcHandler(ipc, "publishRemoveDestination", isTrustedSender, (sessionId, id) =>
-    deps.site(sessionId).withStore<RemoveDestinationResult>(
-      "shared",
-      async (store) => {
-        const before = store.readMeta("publishDestinations");
-        try {
-          store.writeMeta(
-            "publishDestinations",
-            before.filter((each) => each.id !== id),
-          );
-        } catch (error) {
-          return failure(error, "Webforge could not remove a publish destination");
-        }
-        try {
-          await secrets.remove(store.info.projectId, id);
-        } catch (error) {
-          // The destination has gone: its sign-in can't be given to anything now.
-          logFailure("Webforge could not forget a publish destination's sign-in", error);
-        }
-        return { status: "removed" } as const;
-      },
-      gone,
-    ),
-  );
-
-  registerIpcHandler(
-    ipc,
-    "publishTestSavedDestination",
-    isTrustedSender,
-    async (sessionId, id, settings, trust) => {
-      // Read with the site, and tested once the gate is free: a test may take a while.
-      const found = await deps
-        .site(sessionId)
-        .withStore<PublishSignIn | ReturnType<typeof gone> | undefined>(
+    {
+      destinations: publishChannels.destinations,
+      saveDestination: publishChannels.saveDestination,
+      removeDestination: publishChannels.removeDestination,
+      testSavedDestination: publishChannels.testSavedDestination,
+    },
+    {
+      destinations: (sessionId) =>
+        deps.site(sessionId).withStore<DestinationsResult>(
           "shared",
           async (store) => {
-            const existing = store.readMeta("publishDestinations").find((each) => each.id === id);
-            if (existing === undefined) return undefined;
-            const destination: PublishDestination = {
-              ...existing,
-              kind: "file-transfer",
-              settings,
-            };
-            return (await secrets.signInFor(store.info.projectId, destination, trust))?.signIn;
+            const { projectId } = store.info;
+            // Its Publish is the dialog's one primary (#1744).
+            const last = lastPublishedTo(store);
+            const listed = store.readMeta("publishDestinations").map(async (destination) => ({
+              destination,
+              ...(await secrets.state(projectId, destination)),
+              ...(destination.id === last ? { lastPublished: true as const } : {}),
+            }));
+            return { status: "listed", destinations: await Promise.all(listed) } as const;
           },
           gone,
-        );
-      if (found !== undefined && "status" in found) return found;
-      if (found === undefined || "token" in found) return { ok: false, code: "unauthorized" };
-      return deps.test(settings, found, trust);
+        ),
+      saveDestination: (sessionId, draft, ref, trust) =>
+        deps.site(sessionId).withStore<SaveDestinationResult>(
+          "shared",
+          (store) =>
+            saveDestination(
+              store,
+              secrets,
+              draft.id,
+              (id) => ({ id, name: draft.name, kind: "file-transfer", settings: draft.settings }),
+              async (destination, existing) => {
+                // Kept only for the destination it was typed for, as it still is (S2).
+                const signIn =
+                  "keep" in ref
+                    ? existing
+                      ? (await secrets.signInFor(store.info.projectId, destination, trust))?.signIn
+                      : undefined
+                    : signInOf(ref, deps.keys);
+                if (signIn !== undefined) return signIn;
+                return "keep" in ref
+                  ? ({ status: "sign-in-needed" } as const)
+                  : ({ status: "failed", reason: "bad-key" } as const);
+              },
+              trust,
+            ),
+          gone,
+        ),
+      removeDestination: (sessionId, id) =>
+        deps.site(sessionId).withStore<RemoveDestinationResult>(
+          "shared",
+          async (store) => {
+            const before = store.readMeta("publishDestinations");
+            try {
+              store.writeMeta(
+                "publishDestinations",
+                before.filter((each) => each.id !== id),
+              );
+            } catch (error) {
+              return failure(error, "Webforge could not remove a publish destination");
+            }
+            try {
+              await secrets.remove(store.info.projectId, id);
+            } catch (error) {
+              // The destination has gone: its sign-in can't be given to anything now.
+              logFailure("Webforge could not forget a publish destination's sign-in", error);
+            }
+            return { status: "removed" } as const;
+          },
+          gone,
+        ),
+      testSavedDestination: async (sessionId, id, settings, trust) => {
+        // Read with the site, and tested once the gate is free: a test may take a while.
+        const found = await deps
+          .site(sessionId)
+          .withStore<PublishSignIn | ReturnType<typeof gone> | undefined>(
+            "shared",
+            async (store) => {
+              const existing = store.readMeta("publishDestinations").find((each) => each.id === id);
+              if (existing === undefined) return undefined;
+              const destination: PublishDestination = {
+                ...existing,
+                kind: "file-transfer",
+                settings,
+              };
+              return (await secrets.signInFor(store.info.projectId, destination, trust))?.signIn;
+            },
+            gone,
+          );
+        if (found !== undefined && "status" in found) return found;
+        if (found === undefined || "token" in found) return { ok: false, code: "unauthorized" };
+        return deps.test(settings, found, trust);
+      },
     },
   );
 }
