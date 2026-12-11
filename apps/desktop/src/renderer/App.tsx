@@ -22,7 +22,6 @@ import { useDocument } from "./editor/use-document.js";
 import { CanvasView, PanelControls } from "./editor/window-services.js";
 import { HelpProvider, openHelpWith } from "./help/index.js";
 import { reportFailure } from "./log.js";
-import { SettingsHost } from "./settings/SettingsHost.js";
 import { AdvancedModeMark } from "./shell/AdvancedModeMark.js";
 import { CanvasToolbarHost } from "./shell/CanvasToolbarHost.js";
 import { CommandButton } from "./shell/CommandButton.js";
@@ -258,7 +257,6 @@ export function App({
                 {/* While another site opens, from File › Open or the like, a second does nothing:
                   this says why, after the one delay (#1745). */}
                 <SiteOpeningNotice className="fixed top-14 left-1/2 -translate-x-1/2" />
-                <SettingsHost registry={settings} />
                 <WindowDialogs registry={windowDialogs} />
                 <Toaster theme={theme} />
               </EditorLevelProvider>

@@ -26,7 +26,6 @@ import type { WebforgeApi } from "../../shared/webforge-api.js";
 import { createSettingsRegistry } from "../editor/settings-registry.js";
 import { openHelpWith } from "../help/index.js";
 import { reportFailure } from "../log.js";
-import { SettingsHost } from "../settings/index.js";
 import { AppMark } from "../shell/AppMark.js";
 import {
   CommandRegistryProvider,
@@ -317,7 +316,6 @@ export function StartScreen({ info, preferences, api, restart, locale }: StartSc
           recent={{ sites: recent, changed: relist }}
           {...(restart === undefined ? {} : { restart })}
         />
-        <SettingsHost registry={settings} site={false} />
         <WindowDialogs registry={windowDialogs} />
         <Toaster theme={theme} />
       </TooltipProvider>
