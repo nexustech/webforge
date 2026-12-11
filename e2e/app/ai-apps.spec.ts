@@ -6,10 +6,9 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { chromium, type Page } from "@playwright/test";
 import { heroPhoto } from "@webforge/test-utils";
 import { unzipSync } from "fflate";
-import { editor } from "./editor.js";
+import { editor, showUndoHistoryAtStart } from "./editor.js";
 import { needsKeychain, type WebforgeApp, waitForCanvas } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
-import { LEFT_PANELS } from "./selectors.js";
 import { openPreview, stubFileDialogs } from "./sites.js";
 import { expect, test } from "./test.js";
 
@@ -18,17 +17,8 @@ import { expect, test } from "./test.js";
 // its changes are undo steps named after it. Removing it cuts it off. Claude Desktop connects
 // through the extension AI apps… writes for it (ADR 0021), with the key pasted into its settings.
 
-test.use({
-  launch: {
-    // The Undo History panel shown as the app starts, before the canvas is waited for.
-    afterStart: async (app) => {
-      await (await app.firstWindow())
-        .getByRole("region", { name: LEFT_PANELS })
-        .getByRole("tab", { name: "Undo History" })
-        .click();
-    },
-  },
-});
+// The Undo History panel shown as the app starts, before the canvas is waited for.
+test.use({ launch: { afterStart: showUndoHistoryAtStart } });
 
 /** The fixture's window (test.ts), its app launched and closed for each test. */
 let page: Page;

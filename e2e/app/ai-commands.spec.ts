@@ -1,23 +1,13 @@
 import type { Page } from "@playwright/test";
-import { editor } from "./editor.js";
+import { editor, showUndoHistoryAtStart } from "./editor.js";
 import type { WebforgeApp } from "./launch.js";
-import { LEFT_PANELS } from "./selectors.js";
 import { expect, test } from "./test.js";
 
 // AI apps' commands (F-AI-1, 4.8): main forwards a tool call to the window, which runs it through
 // the command layer as one undo step labelled for the app; a change to every page asks first (D7).
 
-test.use({
-  launch: {
-    // The Undo History panel shown as the app starts, before the canvas is waited for.
-    afterStart: async (app) => {
-      await (await app.firstWindow())
-        .getByRole("region", { name: LEFT_PANELS })
-        .getByRole("tab", { name: "Undo History" })
-        .click();
-    },
-  },
-});
+// The Undo History panel shown as the app starts, before the canvas is waited for.
+test.use({ launch: { afterStart: showUndoHistoryAtStart } });
 
 const canvas = (page: Page) => editor(page).canvas;
 const step = (page: Page, label: string) =>

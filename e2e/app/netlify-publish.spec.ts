@@ -2,8 +2,8 @@ import type { Page } from "@playwright/test";
 import { insertPage, newId, type SiteDoc } from "@webforge/model";
 import { editor } from "./editor.js";
 import { needsKeychain } from "./launch.js";
-import { type MockNetlify, withMockNetlify } from "./netlify-mock.js";
-import { expect, test as fixture } from "./test.js";
+import { type MockNetlify, netlifyTest, publishable } from "./netlify-mock.js";
+import { expect } from "./test.js";
 
 // Publishing to Netlify (4.2, #70) through 4.5's flow, against a mock of Netlify's API on this
 // computer (`netlify-mock.ts`), which only an unpackaged app is pointed at. The destination is
@@ -55,43 +55,30 @@ type Webforge = {
  * stopped after the app has closed. Its sign-in is kept in the OS keychain, so a system without one
  * skips the test before anything starts.
  */
-const test = fixture.extend<{ readonly netlify: MockNetlify }>({
-  // biome-ignore lint/correctness/noEmptyPattern: Playwright reads a fixture's needs from its first parameter, and this one needs none.
-  netlify: ({}, use) => withMockNetlify(use),
-  launch: async ({ launch, netlify }, use) => {
-    await use({ ...launch, env: { ...launch.env, WEBFORGE_E2E_NETLIFY_API: netlify.apiBase } });
-  },
-});
+const test = netlifyTest;
 
 // Its sign-in is kept in the OS keychain, so a system without one skips the file before
 // anything starts.
 needsKeychain("the sign-in is kept in the OS keychain, Windows' and macOS's (ADR 0006 §5)");
 
 /** Rosa's Bakery, with its web address, as `build` changes it (the fixture's `siteFile`). */
-const rosas = (build: (site: SiteDoc) => void) => ({
+const rosasWithAddress = (build: (site: SiteDoc) => void) => ({
   name: "Rosa's Bakery",
   build: (site: SiteDoc) => {
-    site.settings.address.url = "https://rosas-bakery.netlify.app";
+    site.settings.address.url = "https://rosasWithAddress-bakery.netlify.app";
     build(site);
   },
 });
 
 // A site with a contact form sending through Netlify Forms.
 test.use({
-  siteFile: rosas((site) => {
+  siteFile: rosasWithAddress((site) => {
     site.settings.forms.service = { kind: "netlify" };
     const home = site.pages[site.homePageId];
     if (home === undefined) throw new Error("no home page");
     home.doc.content.push({ type: "ContactForm", props: { id: "write", title: "Write to us" } });
   }),
 });
-
-/** Waits for the app's window, open on the site, to let the person publish. */
-async function publishable(page: Page): Promise<void> {
-  await expect(
-    page.getByRole("banner").getByRole("button", { name: "Publish", exact: true }),
-  ).toBeEnabled();
-}
 
 /** Saves the mock's site `siteId` as destination "Netlify", signed in with its token. */
 async function addNetlify(page: Page, mock: MockNetlify, siteId: string) {
@@ -103,7 +90,7 @@ async function addNetlify(page: Page, mock: MockNetlify, siteId: string) {
       if (signedIn.handle === undefined) throw new Error(`not signed in: ${signedIn.status}`);
       const saved = await calls.saveDestination(
         sessionId,
-        { name: "Netlify", site: { id, name: "rosas-bakery" } },
+        { name: "Netlify", site: { id, name: "rosasWithAddress-bakery" } },
         { handle: signedIn.handle },
       );
       if (saved.destination === undefined) throw new Error(`not saved: ${saved.status}`);
@@ -136,7 +123,7 @@ test("publishes to Netlify sending only what changed, with its forms named, and 
   page,
   netlify,
 }) => {
-  const siteId = await netlify.addSite("rosas-bakery");
+  const siteId = await netlify.addSite("rosasWithAddress-bakery");
   await publishable(page);
   const { sessionId, destinationId } = await addNetlify(page, netlify, siteId);
 
@@ -145,7 +132,7 @@ test("publishes to Netlify sending only what changed, with its forms named, and 
   const sentFirst = netlify.uploads();
   expect(first).toEqual({
     status: "published",
-    url: netlify.addressOf("rosas-bakery"),
+    url: netlify.addressOf("rosasWithAddress-bakery"),
     check: "live",
     uploaded: sentFirst.length,
     unchanged: 0,
@@ -216,7 +203,7 @@ test("says whether visitors reach the Netlify site or Netlify's login (4.4b's wa
   page,
   netlify,
 }) => {
-  const siteId = await netlify.addSite("rosas-bakery");
+  const siteId = await netlify.addSite("rosasWithAddress-bakery");
   await publishable(page);
   const { sessionId, destinationId } = await addNetlify(page, netlify, siteId);
   const check = () =>
@@ -237,13 +224,13 @@ test("says whether visitors reach the Netlify site or Netlify's login (4.4b's wa
 
 test.describe(() => {
   // A site with an About us page.
-  test.use({ siteFile: rosas((site) => insertPage(site, newId("page"), "About us")) });
+  test.use({ siteFile: rosasWithAddress((site) => insertPage(site, newId("page"), "About us")) });
 
   test("keeps a renamed page's old address working on Netlify, as one undo step with the rename (#862)", async ({
     page,
     netlify,
   }) => {
-    const siteId = await netlify.addSite("rosas-bakery");
+    const siteId = await netlify.addSite("rosasWithAddress-bakery");
     await publishable(page);
     const { sessionId, destinationId } = await addNetlify(page, netlify, siteId);
     expect(await publish(page, sessionId, destinationId)).toMatchObject({ status: "published" });
@@ -268,7 +255,7 @@ test.describe(() => {
       '<meta http-equiv="refresh" content="0; url=about.html">',
     );
     expect(netlify.file(siteId, "about-us.html")).toContain(
-      '<link rel="canonical" href="https://rosas-bakery.netlify.app/about.html">',
+      '<link rel="canonical" href="https://rosasWithAddress-bakery.netlify.app/about.html">',
     );
     expect(netlify.file(siteId, "_redirects")).toContain("/about-us.html /about.html 301!");
   });

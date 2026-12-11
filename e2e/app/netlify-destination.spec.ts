@@ -6,8 +6,8 @@ import { createSite } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { needsKeychain, removeWhenFree, type WebforgeApp } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
-import { type MockNetlify, withMockNetlify } from "./netlify-mock.js";
-import { expect, test as fixture } from "./test.js";
+import { type MockNetlify, netlifyTest, publishable } from "./netlify-mock.js";
+import { expect } from "./test.js";
 
 // A Netlify destination added in the Publish dialog (4.4b, #723), against the mock of Netlify's
 // API on this computer (`netlify-mock.ts`, 4.2 part 3): signed in with a pasted token, its site
@@ -42,17 +42,14 @@ function siteWithContactForm(dir: string): string {
  * stopped after the app has closed. Its sign-in is kept in the OS keychain, so a system without one
  * skips the test before anything starts.
  */
-const test = fixture.extend<{ readonly netlify: MockNetlify }>({
-  // biome-ignore lint/correctness/noEmptyPattern: Playwright reads a fixture's needs from its first parameter, and this one needs none.
-  netlify: ({}, use) => withMockNetlify(use),
-  launch: async ({ launch, netlify }, use) => {
+const test = netlifyTest.extend({
+  launch: async ({ launch }, use) => {
     const dir = mkdtempSync(join(tmpdir(), "webforge-netlify-ui-"));
     try {
       sitePath = siteWithContactForm(dir);
       await use({
         ...launch,
         args: [...(launch.args ?? []), sitePath],
-        env: { ...launch.env, WEBFORGE_E2E_NETLIFY_API: netlify.apiBase },
       });
     } finally {
       void removeWhenFree(dir);
@@ -63,13 +60,6 @@ const test = fixture.extend<{ readonly netlify: MockNetlify }>({
 // Its sign-in is kept in the OS keychain, so a system without one skips the file before
 // anything starts.
 needsKeychain("the sign-in is kept in the OS keychain, Windows' and macOS's (ADR 0006 §5)");
-
-/** Waits for the app's window, open on the site, to let the person publish. */
-async function publishable(page: Page): Promise<void> {
-  await expect(
-    page.getByRole("banner").getByRole("button", { name: "Publish", exact: true }),
-  ).toBeEnabled();
-}
 
 /** Site Settings' Forms section, open on `page`. */
 async function formSettings(app: WebforgeApp, page: Page) {
