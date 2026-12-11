@@ -39,6 +39,9 @@ const AREA = [
   "apps/desktop/src/renderer/help/help-links.json",
 ];
 
+/** Commands': every command's id (#2002). */
+const COMMANDS = ["apps/desktop/src/shared/command-ids.ts"];
+
 /** A panel's: an area's, and the editor's test that lists the panels. */
 const PANEL = [...AREA, "apps/desktop/src/renderer/editor/Editor.test.tsx"];
 
@@ -193,7 +196,7 @@ describe("scaffold on the repository's files", () => {
 
 describe("scaffold", () => {
   it("writes an area, its panel and commands, each listed, with their strings", () => {
-    const root = copyOfRepo(PANEL);
+    const root = copyOfRepo([...PANEL, ...COMMANDS]);
 
     const area = scaffold(planFor("area", "Bookings", { root }), root, false);
     const panel = scaffold(planFor("panel", "Bookings", { root, folder: "bookings" }), root, false);
@@ -255,13 +258,18 @@ describe("scaffold", () => {
     expect(strings).toContain('"bookings.panelTitle": "Bookings",');
     expect(strings).toContain('"command.showBookings": "Show bookings",');
     expect(read(root, "apps/desktop/src/renderer/bookings/show-bookings-commands.ts")).toContain(
-      'id: "bookings.showBookings",',
+      "id: COMMAND_IDS.showBookings,",
     );
+    // Its id is a constant (#2002), which the usage summary counts, as every command (BD-1).
+    expect(read(root, "apps/desktop/src/shared/command-ids.ts")).toContain(
+      'showBookings: "bookings.showBookings",',
+    );
+    expect(commands.written).not.toContain("apps/desktop/src/shared/usage.ts");
     expect(area.formatted).toBe(false);
   });
 
   it("adds the window's commands to an area there is, with its strings", () => {
-    const root = copyOfRepo([...AREA, ...SITE]);
+    const root = copyOfRepo([...AREA, ...SITE, ...COMMANDS]);
 
     const result = scaffold(
       planFor("commands", "JumpHome", { root, folder: "site", scope: "window" }),
@@ -490,6 +498,16 @@ describe("scaffold's refusals", () => {
       /what every area builds on/,
     );
     expect(() => planFor("panel", "Editor", { root: REPO })).toThrow(/what every area builds on/);
+  });
+
+  it("refuses commands whose id or name COMMAND_IDS has already (#2002)", () => {
+    // `site.open` is Open Site…'s: a new command can't take it.
+    expect(() => planFor("commands", "Open", { root: REPO, folder: "site" })).toThrow(
+      /has the id site\.open already/,
+    );
+    expect(() =>
+      planFor("commands", "StylesheetTarget", { root: REPO, folder: "bookings" }),
+    ).toThrow(/has stylesheetTarget already/);
   });
 
   it("puts a panel in the name's own folder when no area is given (#322's pnpm scaffold panel Notes)", () => {

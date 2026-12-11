@@ -21,17 +21,10 @@ import {
   savableSection,
   saveAsSharedSection,
 } from "../editor/shared-sections.js";
+import { COMMAND_IDS } from "../shell/command-ids.js";
 import { availability, type CommandRegistry, untilFirstUpdate } from "../shell/commands.js";
 import type { SiteWideConfirm } from "../shell/confirm-site-wide.js";
 import { NameDialog } from "../shell/NameDialog.js";
-
-/** The commands' ids, for the Edit menu and the command box. */
-const SHARED_SECTION_COMMANDS = {
-  save: "edit.saveSharedSection",
-  rename: "edit.renameSharedSection",
-  detach: "edit.detachSharedSection",
-  delete: "edit.deleteSharedSection",
-} as const;
 
 /**
  * Why Save as Shared Section is off for the selection, while it is (UR-11, #1773): nothing
@@ -110,7 +103,7 @@ export function registerSharedSectionCommands(
   };
   const removers = disposers(
     registry.register({
-      id: SHARED_SECTION_COMMANDS.save,
+      id: COMMAND_IDS.saveSharedSection,
       label: t("canvas.saveSharedSection"),
       menu: "edit",
       ...untilFirstUpdate(),
@@ -124,7 +117,7 @@ export function registerSharedSectionCommands(
       },
     }),
     registry.register({
-      id: SHARED_SECTION_COMMANDS.rename,
+      id: COMMAND_IDS.renameSharedSection,
       label: t("canvas.renameSharedSection"),
       menu: "edit",
       ...untilFirstUpdate(),
@@ -136,7 +129,7 @@ export function registerSharedSectionCommands(
       },
     }),
     registry.register({
-      id: SHARED_SECTION_COMMANDS.detach,
+      id: COMMAND_IDS.detachSharedSection,
       label: t("canvas.detachSharedSection"),
       menu: "edit",
       ...untilFirstUpdate(),
@@ -146,7 +139,7 @@ export function registerSharedSectionCommands(
       },
     }),
     registry.register({
-      id: SHARED_SECTION_COMMANDS.delete,
+      id: COMMAND_IDS.deleteSharedSection,
       label: t("canvas.deleteSharedSection"),
       menu: "edit",
       ...untilFirstUpdate(),
@@ -167,7 +160,7 @@ export function registerSharedSectionCommands(
         ? reason("canvas.sharedSection.selectOne")
         : undefined;
     registry.update(
-      SHARED_SECTION_COMMANDS.save,
+      COMMAND_IDS.saveSharedSection,
       availability(notOne ?? saveRefusal(site, pageId, nodeId, selectedCopy() !== undefined)),
     );
     const inCopy = availability(
@@ -175,9 +168,9 @@ export function registerSharedSectionCommands(
         (selectedCopy() === undefined ? reason("canvas.sharedSection.selectCopy") : undefined),
     );
     for (const id of [
-      SHARED_SECTION_COMMANDS.rename,
-      SHARED_SECTION_COMMANDS.detach,
-      SHARED_SECTION_COMMANDS.delete,
+      COMMAND_IDS.renameSharedSection,
+      COMMAND_IDS.detachSharedSection,
+      COMMAND_IDS.deleteSharedSection,
     ]) {
       registry.update(id, inCopy);
     }

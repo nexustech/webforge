@@ -4,6 +4,7 @@ import { use } from "react";
 import { CARD_ROWS } from "../card-rows.js";
 import { contentWidthClass, defineSection } from "../frame.js";
 import { type ComponentDef, dateText, stringValue } from "../library.js";
+import { optionsOf } from "../options.js";
 import type { RenderContext } from "../schema.js";
 import { PageHeadingHere, SectionTitle } from "../typography.js";
 
@@ -101,7 +102,7 @@ const latestPosts = defineSection({
   label: t("section.latestPosts"),
   name: "latest-posts",
   category: t("category.blog"),
-  variants: LAYOUTS.map((value) => ({ label: t(`field.latestPostsLayout.${value}`), value })),
+  variants: optionsOf("field.latestPostsLayout.", LAYOUTS),
   fields: {
     title: { kind: "text", label: t("field.title"), inline: true },
     count: {

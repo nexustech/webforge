@@ -17,6 +17,7 @@ import {
   entranceBehaviours,
   entranceClasses,
 } from "../motion.js";
+import { optionsOf } from "../options.js";
 import { BODY_TEXT_CLASSES, TITLE_CLASSES } from "../typography.js";
 
 const SIZES = ["large", "medium", "small"] as const;
@@ -53,7 +54,7 @@ const section = defineSection({
       kind: "slider",
       label: t("field.gap"),
       responsive: true,
-      steps: GAPS.map((value) => ({ label: t(`field.gap.${value}`), value })),
+      steps: optionsOf("field.gap.", GAPS),
     },
     // Every element, those of families added later too (createLibrary lists them).
     content: { kind: "slot", label: t("field.content"), accepts: "element" },
@@ -116,7 +117,7 @@ const heading = defineComponent({
     color: {
       kind: "color",
       label: t("field.color"),
-      options: COLOURS.map((value) => ({ label: t(`field.color.${value}`), value })),
+      options: optionsOf("field.color.", COLOURS),
     },
     margin: MARGIN_FIELD,
     ...ENTRANCE_FIELDS,

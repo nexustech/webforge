@@ -6,6 +6,7 @@ import { defineComponent } from "../define.js";
 import { contentWidthClass, defineSection } from "../frame.js";
 import type { ComponentDef } from "../library.js";
 import { CARD_HOVER_FIELDS, hoverClasses } from "../motion.js";
+import { optionsOf } from "../options.js";
 import { Picture } from "../picture.js";
 import type { RenderContext } from "../schema.js";
 import { BodyText, SectionIntro, SectionTitle } from "../typography.js";
@@ -36,7 +37,7 @@ const team = defineSection({
   label: t("section.team"),
   name: "team",
   category: t("category.team"),
-  variants: TEAM_LAYOUTS.map((value) => ({ label: t(`field.teamLayout.${value}`), value })),
+  variants: optionsOf("field.teamLayout.", TEAM_LAYOUTS),
   fields: {
     title: { kind: "text", label: t("field.title"), inline: true },
     text: { kind: "richtext", label: t("field.text"), inline: true },

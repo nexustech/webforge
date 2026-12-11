@@ -293,8 +293,14 @@ export function renderPage(
   context: RenderContext,
 ): RenderedPage {
   const first = regions.content.find((node) => node.props.hidden !== true)?.props.id;
-  // A page with no main heading of its own writes its first section title as one (#1173).
-  const { joinedHeader: _was, ...shown } = withPageHeading(regions, library, context);
+  // A page with no main heading of its own writes its first section title as one (#1173). What
+  // the page's Header and first section are is found here, for this page, never taken from the
+  // context: one the canvas made for the page it shows would be another page's (#2311).
+  const {
+    joinedHeader: _was,
+    belowHeader: _below,
+    ...shown
+  } = withPageHeading(regions, library, context);
   // The Header on its first section (HH-1): both draw it.
   const joined = joinedHeaderOf(regions, library, context.looks);
   // A first section filling the window under the Header's own band (HH-4): both draw it too.

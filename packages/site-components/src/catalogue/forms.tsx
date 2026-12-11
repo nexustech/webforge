@@ -28,6 +28,7 @@ import {
   entranceBehaviours,
   entranceClasses,
 } from "../motion.js";
+import { optionsOf } from "../options.js";
 import type { FormUnset, RenderContext } from "../schema.js";
 import { SectionIntro, SectionTitle } from "../typography.js";
 
@@ -397,10 +398,7 @@ const formField = defineComponent({
     kind: {
       kind: "select",
       label: t("field.formFieldKind"),
-      options: FORM_FIELD_KINDS.map((value) => ({
-        label: t(`field.formFieldKind.${value}`),
-        value,
-      })),
+      options: optionsOf("field.formFieldKind.", FORM_FIELD_KINDS),
     },
     label: { kind: "text", label: t("field.formFieldLabel") },
     required: { kind: "toggle", label: t("field.formFieldRequired") },

@@ -19,7 +19,7 @@ import { Fragment, type ReactNode } from "react";
 import { CommandLabel, commandItemProps, reasonOf } from "./CommandLabel.js";
 import { useCommandRegistry, useCommands } from "./command-context.js";
 import { type Command, type MenuId, menuEntries } from "./commands.js";
-import { inGroups } from "./menu-groups.js";
+import { entryId, inGroups, isOwnSubmenu } from "./menu-groups.js";
 
 const MENUS: readonly MenuId[] = ["file", "edit", "view", "site", "help"];
 
@@ -78,20 +78,26 @@ export function AppMenu() {
     // A run of items sharing one reason shows it once, under the last (#2187; product owner).
     const shown = reasonsShown(
       entries,
-      (entry) => reasonOf(entry.command),
+      (entry) => (isOwnSubmenu(entry) ? undefined : reasonOf(entry.command)),
       (entry) => entry.separated === true,
     );
-    const content: ReactNode = entries.map(({ command, submenu, separated }, index) => (
-      <Fragment key={command.id}>
-        {separated && <MenubarSeparator />}
-        {submenu.length === 0 ? (
-          item(command, shown[index] === true)
+    const content: ReactNode = entries.map((entry, index) => (
+      <Fragment key={entryId(entry)}>
+        {entry.separated && <MenubarSeparator />}
+        {isOwnSubmenu(entry) ? (
+          // One of the menu's own (Edit › Style): never off, so its commands' reasons can be read.
+          <MenubarSub>
+            <MenubarSubTrigger>{entry.label}</MenubarSubTrigger>
+            <MenubarSubContent>{submenuItems(entry.submenu)}</MenubarSubContent>
+          </MenubarSub>
+        ) : entry.submenu.length === 0 ? (
+          item(entry.command, shown[index] === true)
         ) : (
           <MenubarSub>
-            <MenubarSubTrigger {...commandItemProps(command, shown[index] === true)}>
-              <CommandLabel command={command} reasonShown={shown[index] === true} />
+            <MenubarSubTrigger {...commandItemProps(entry.command, shown[index] === true)}>
+              <CommandLabel command={entry.command} reasonShown={shown[index] === true} />
             </MenubarSubTrigger>
-            <MenubarSubContent>{submenuItems(submenu)}</MenubarSubContent>
+            <MenubarSubContent>{submenuItems(entry.submenu)}</MenubarSubContent>
           </MenubarSub>
         )}
       </Fragment>

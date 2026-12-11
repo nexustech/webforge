@@ -40,7 +40,7 @@ describe("macOS's menu bar (LF-13)", () => {
       run: settings,
     });
     registry.register({ id: "view.zoomIn", label: "Zoom In", menu: "view", run: vi.fn() });
-    registry.register({ id: "edit.hidden", label: "Not in a menu", run: vi.fn() });
+    registry.register({ id: COMMAND_IDS.clearText, label: "Not in a menu", run: vi.fn() });
     let chosen: (id: string) => void = () => undefined;
     const app = {
       setNativeMenus: vi.fn(async (_menus: NativeMenus) => null),
@@ -115,7 +115,7 @@ describe("macOS's menu bar (LF-13)", () => {
   it("shows a run's shared reason once, under its last item, as the title bar does (#2187)", () => {
     const registry = createCommandRegistry();
     const none = reason("shell.disabled.noSelection");
-    for (const id of ["edit.cut", "edit.copy"]) {
+    for (const id of [COMMAND_IDS.cut, COMMAND_IDS.copy]) {
       registry.register({ id, label: id, menu: "edit", ...availability(none), run: vi.fn() });
     }
 

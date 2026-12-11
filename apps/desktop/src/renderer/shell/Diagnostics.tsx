@@ -28,7 +28,7 @@ import type { Diagnostics } from "../../shared/diagnostics.js";
 import type { AppApi } from "../../shared/ipc/app.js";
 import { reportFailure } from "../log.js";
 import { useCommandRegistry } from "./command-context.js";
-import { COMMAND_IDS } from "./command-ids.js";
+import { COMMAND_IDS, isCommandId } from "./command-ids.js";
 import { nameWords } from "./diagnostic-names.js";
 
 /** The summary's sections, in the order the window shows them: note 22 §4's groups. */
@@ -292,7 +292,8 @@ export function DiagnosticsWindow({ api }: DiagnosticsWindowProps) {
       onOpenChange={setOpen}
       diagnostics={diagnostics}
       status={status}
-      commandLabel={(id) => registry.get(id)?.label}
+      // A logged name, so text: one that names no command has no label (#2002).
+      commandLabel={(id) => (isCommandId(id) ? registry.get(id)?.label : undefined)}
       onSave={() => {
         void api.saveDiagnostics().then(
           (saved) => {
