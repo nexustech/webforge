@@ -3,6 +3,8 @@
 name: ux-review
 description: Carry out an evidence-led UX and UI review of webforge as it runs today, as a first-time small-business owner would use it, and deliver a prioritised report. It walks a fixed task matrix in the running app, measures each task, and labels every finding as observed, from source, or a hypothesis. It changes nothing and files nothing. Use when asked for a UX, UI, usability or accessibility review of the app or of one area of it. For a single pull request against the UI rules, use ui-review instead.
 argument-hint: "[area to review, e.g. 'publishing'; empty = the whole task matrix]"
+model: claude-opus-5-5
+effort: high
 ---
 
 # UX/UI review of webforge
@@ -13,7 +15,7 @@ Before starting:
 
 - Use the running desktop app where you can. If you can't run it, ask for screenshots or recordings, with the build and system they show, and mark the rest **not tested**.
 - Starting the app builds it, and `pnpm e2e` or `pnpm visual` are heavy runs: check `pnpm machine-busy` first.
-- Work at high effort. A review from source alone isn't this review.
+- Run it on Opus 5.5 at high effort (product owner, 2026-12-11); this skill's front matter asks for both. If the session can't switch to them, say which model and effort the review ran on. A review from source alone isn't this review.
 - Give the report in your reply. Save it under `docs/reviews/` only when asked, and file no issues from it unless asked.
 
 The brief follows.
