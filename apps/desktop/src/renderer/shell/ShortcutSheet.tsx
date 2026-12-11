@@ -10,42 +10,71 @@ import {
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { SearchIcon } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { createElement, useEffect, useId, useRef, useState } from "react";
 import { useCommandRegistry, useCommands } from "./command-context.js";
+import { type CommandDialogContext, registerCommandDialog } from "./command-dialog.js";
 import { COMMAND_IDS } from "./command-ids.js";
 import { SheetGroups } from "./SheetGroups.js";
 import { OTHER_SHORTCUTS } from "./shortcut-standard.js";
 
+/** Help › Keyboard Shortcuts' command, without what it runs. */
+const shortcutsCommand = () => ({
+  id: COMMAND_IDS.shortcuts,
+  label: t("command.shortcuts"),
+  menu: "help" as const,
+});
+
 /**
- * Help → Keyboard Shortcuts, and `?` (F-ED-27): every shortcut, by what it is for, generated from
- * the command registry and the shortcut standard so it can't disagree with the menus. Registers its
- * own command. Without the editor (the start screen), only the commands' keys: saving, text and
- * Layers aren't there. A search box at the top filters it by a shortcut's name or keys (#1410).
+ * Help › Keyboard Shortcuts, and `?` (F-ED-27), as the editor's window registers it (#2007): its
+ * shortcuts and the editor's own keys, saving, text and Layers.
  */
-export function ShortcutSheet({ editor = true }: { readonly editor?: boolean }) {
+export function registerShortcutSheet(ctx: CommandDialogContext) {
+  return registerCommandDialog(ctx, {
+    id: "shortcuts",
+    command: shortcutsCommand(),
+    render: ({ open, onOpenChange }) =>
+      createElement(ShortcutSheetDialog, { open, onOpenChange, others: OTHER_SHORTCUTS }),
+  });
+}
+
+/**
+ * The shortcut sheet as the start screen draws it, registering its own command until the start
+ * screen takes the shell's (#2008): only the commands' keys, as saving, text and Layers aren't there.
+ */
+export function ShortcutSheet() {
   const registry = useCommandRegistry();
-  const commands = useCommands();
   const [open, setOpen] = useState(false);
+  useEffect(
+    () => registry.register({ ...shortcutsCommand(), run: () => setOpen(true) }),
+    [registry],
+  );
+  return <ShortcutSheetDialog open={open} onOpenChange={setOpen} others={[]} />;
+}
+
+/**
+ * Every shortcut, by what it is for, generated from the command registry and the shortcut standard
+ * so it can't disagree with the menus, and `others`, the keys that aren't commands. A search box at
+ * the top filters it by a shortcut's name or keys (#1410).
+ */
+function ShortcutSheetDialog({
+  open,
+  onOpenChange,
+  others,
+}: {
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+  readonly others: typeof OTHER_SHORTCUTS;
+}) {
+  const commands = useCommands();
   const [search, setSearch] = useState("");
   const field = useRef<HTMLInputElement>(null);
   const id = useId();
-
-  useEffect(
-    () =>
-      registry.register({
-        id: COMMAND_IDS.shortcuts,
-        label: t("command.shortcuts"),
-        menu: "help",
-        run: () => setOpen(true),
-      }),
-    [registry],
-  );
 
   return (
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        setOpen(next);
+        onOpenChange(next);
         // Opened again, it lists every shortcut.
         if (!next) setSearch("");
       }}
@@ -86,12 +115,7 @@ export function ShortcutSheet({ editor = true }: { readonly editor?: boolean }) 
         </div>
         {open && (
           <div id={`${id}-groups`}>
-            <SheetGroups
-              commands={commands}
-              idPrefix={id}
-              others={editor ? OTHER_SHORTCUTS : []}
-              search={search}
-            />
+            <SheetGroups commands={commands} idPrefix={id} others={others} search={search} />
           </div>
         )}
         {/* Nothing to save: one Close (#1444). */}

@@ -1,0 +1,29 @@
+import type { AppInfo } from "../../shared/ipc-contract.js";
+import type { WebforgeApi } from "../../shared/webforge-api.js";
+import type { CommandRegistry } from "./commands.js";
+import type { WindowDialogRegistry } from "./window-dialogs.js";
+
+/**
+ * What the shell's own areas need (#2007): a window's way to main, its commands and dialogs, and
+ * the app's name and version. No site, session or panels, so the start screen can give it too
+ * (#2008's StartContext), and nothing `shellArea` imports pulls in the editor (#896): the
+ * dependency rule `renderer-shell-area-no-editor` holds it, so this file names no editor type.
+ */
+export type ShellContext = {
+  readonly api: WebforgeApi;
+  readonly commands: CommandRegistry;
+  readonly windowDialogs: WindowDialogRegistry;
+  readonly info: AppInfo;
+};
+
+/**
+ * An area of the shell's own (#2007), as an editor area is (`Area` in `editor/areas.ts`) but on
+ * {@link ShellContext} alone: it provides and uses no service, so it goes in the window's list as it
+ * is, and the start screen's (#2008).
+ */
+export type ShellArea = {
+  /** A name for the area, unique in its list. */
+  readonly id: string;
+  /** Registers the area on `ctx`; returns how to remove what it registered. */
+  readonly register: (ctx: ShellContext) => () => void;
+};

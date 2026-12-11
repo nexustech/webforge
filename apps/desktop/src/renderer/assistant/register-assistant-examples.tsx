@@ -27,12 +27,8 @@ export function registerAssistantExamples(
         menu: "help",
       },
       request,
-      render: ({ open, close }) => (
-        <AssistantExamplesDialog
-          open={open}
-          onOpenChange={(next) => (next ? request.open() : close())}
-          onTry={tryExample}
-        />
+      render: ({ open, onOpenChange }) => (
+        <AssistantExamplesDialog open={open} onOpenChange={onOpenChange} onTry={tryExample} />
       ),
     },
   );

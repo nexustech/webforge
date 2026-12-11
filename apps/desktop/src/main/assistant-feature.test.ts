@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
+import { assistantChannels } from "../shared/ipc/assistant.js";
 import type { SaveVersionResult } from "../shared/ipc/versions.js";
-import { ipcContract } from "../shared/ipc-contract.js";
 import type { AssistantServiceOptions } from "./assistant/assistant-service.js";
 import { assistantFeature } from "./assistant-feature.js";
 import type { CredentialStore } from "./credential-store.js";
@@ -35,9 +35,7 @@ function registered(saved: SaveVersionResult) {
 
 describe("assistantFeature (6.9a, #985)", () => {
   it("registers the assistant's calls once Electron is ready", () => {
-    expect(registered({ status: "skipped" }).channels).toContain(
-      ipcContract.assistantStatus.channel,
-    );
+    expect(registered({ status: "skipped" }).channels).toContain(assistantChannels.status.channel);
   });
 
   it("gives the conversation's safety version's id, or says one was held or failed", async () => {

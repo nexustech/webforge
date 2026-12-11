@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
 import { disposers } from "../editor/disposers.js";
 import type { CommandRegistry } from "./commands.js";
 import { createDialogRequest, type DialogRequest } from "./dialog-request.js";
@@ -16,6 +16,20 @@ export type CommandDialogProps = {
   readonly open: boolean;
   /** Closes it, as its own Cancel or Escape does. */
   readonly close: () => void;
+  /** Opens or closes it, as a dialog's `onOpenChange` says. */
+  readonly onOpenChange: (open: boolean) => void;
+  /**
+   * This opening, a new one each time it's opened, its command run again while it's open
+   * included, or `null` while it's closed: what a dialog that reads something as it opens keys
+   * on, with {@link useEachOpen}.
+   */
+  readonly opened: object | null;
+};
+
+/** Where {@link registerCommandDialog} registers the dialog and its command. */
+export type CommandDialogContext = {
+  readonly commands: Pick<CommandRegistry, "register">;
+  readonly windowDialogs: Pick<WindowDialogRegistry, "register">;
 };
 
 /**
@@ -25,10 +39,7 @@ export type CommandDialogProps = {
  * from somewhere else (a toast's button); one is made if not.
  */
 export function registerCommandDialog(
-  ctx: {
-    readonly commands: Pick<CommandRegistry, "register">;
-    readonly windowDialogs: Pick<WindowDialogRegistry, "register">;
-  },
+  ctx: CommandDialogContext,
   {
     id,
     command,
@@ -46,13 +57,39 @@ export function registerCommandDialog(
   },
 ): () => void {
   const close = () => request.close();
+  const onOpenChange = (open: boolean) => (open ? request.open() : request.close());
   function CommandDialog() {
-    const open = request.useOpen() !== null;
-    return render({ open, close });
+    const opened = request.useOpen();
+    return render({ open: opened !== null, close, onOpenChange, opened });
   }
   CommandDialog.displayName = `CommandDialog(${id})`;
   return disposers(
     ctx.windowDialogs.register({ id, component: CommandDialog, close }),
     ctx.commands.register({ ...command, run: () => request.open() }),
   ).dispose;
+}
+
+/**
+ * What a dialog does each time it's opened (#2007), keyed on `opened` ({@link CommandDialogProps}):
+ * `reset`, as it's drawn, so it shows nothing from before, then `read` once drawn, whose answer it
+ * keeps only while `current()` says this opening is still the one shown.
+ */
+export function useEachOpen(
+  opened: object | null,
+  { reset, read }: { readonly reset: () => void; readonly read: (current: () => boolean) => void },
+): void {
+  const [seen, setSeen] = useState(opened);
+  if (seen !== opened) {
+    setSeen(opened);
+    if (opened !== null) reset();
+  }
+  const start = useEffectEvent(read);
+  useEffect(() => {
+    if (opened === null) return;
+    let current = true;
+    start(() => current);
+    return () => {
+      current = false;
+    };
+  }, [opened]);
 }
