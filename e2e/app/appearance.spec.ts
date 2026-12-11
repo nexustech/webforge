@@ -1,49 +1,28 @@
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { expect, test } from "@playwright/test";
-import { launchDesktopApp, removeWhenFree, type WebforgeApp, waitForCanvas } from "./launch.js";
+import { expect, test } from "./test.js";
 
 // The editor's appearance follows the computer's light or dark setting by default (#1169), as it
 // changes, without a restart; the computer's setting is Chromium's `prefers-color-scheme`, which
-// Playwright emulates.
+// Playwright emulates. Each test's app is the fixture's (test.ts), launched for someone with the
+// appearance its group sets, as a new install has it.
 
-let app: WebforgeApp | undefined;
-let dir: string;
+test.describe(() => {
+  test.use({ launch: { theme: "system" } });
 
-test.beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "webforge-appearance-"));
+  test("follows the computer's light or dark setting as it changes (#1169)", async ({ page }) => {
+    const html = page.locator("html");
+
+    await page.emulateMedia({ colorScheme: "dark" });
+    await expect(html).toHaveAttribute("data-theme", "dark");
+    await page.emulateMedia({ colorScheme: "light" });
+    await expect(html).toHaveAttribute("data-theme", "light");
+  });
 });
 
-test.afterEach(async () => {
-  await app?.close();
-  app = undefined;
-  // Once the app lets go of its files, not waited for (#1112).
-  void removeWhenFree(dir);
-});
+test.describe(() => {
+  test.use({ launch: { theme: "dark" } });
 
-/** Launches the app for someone with `theme` as their appearance, as a new install has it. */
-async function launchWith(theme: "system" | "dark"): Promise<WebforgeApp> {
-  return launchDesktopApp({ userDataDir: join(dir, "user-data"), theme });
-}
-
-test("follows the computer's light or dark setting as it changes (#1169)", async () => {
-  app = await launchWith("system");
-  const page = await app.firstWindow();
-  await waitForCanvas(page);
-  const html = page.locator("html");
-
-  await page.emulateMedia({ colorScheme: "dark" });
-  await expect(html).toHaveAttribute("data-theme", "dark");
-  await page.emulateMedia({ colorScheme: "light" });
-  await expect(html).toHaveAttribute("data-theme", "light");
-});
-
-test("keeps Dark, chosen before, whatever the computer's setting (#1169)", async () => {
-  app = await launchWith("dark");
-  const page = await app.firstWindow();
-  await waitForCanvas(page);
-
-  await page.emulateMedia({ colorScheme: "light" });
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  test("keeps Dark, chosen before, whatever the computer's setting (#1169)", async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "light" });
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  });
 });

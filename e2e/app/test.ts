@@ -52,9 +52,17 @@ type Options = {
  * Its preferences carry over in the user data, so `theme` and `tips`, which only a first launch
  * writes, aren't taken. The site it opens is the test's `siteFile` again, or one in `args` the test
  * keeps itself; without either it's a new, empty site, as the first's was removed as it closed.
+ *
+ * With `freshUserData`, it starts instead on user data of its own, new, as on another computer:
+ * nothing the person's app kept carries over (preferences, their own themes, recent sites), so what
+ * it shows of a site comes from the site file alone. The launch's `theme` and `tips` are written
+ * there again. That user data is removed with the test's, once its app has closed. A `relaunch()`
+ * after it, without `freshUserData`, starts on the test's first user data again.
  */
 type Relaunch = (
-  options?: Omit<LaunchOptions, "userDataDir" | "theme" | "tips">,
+  options?: Omit<LaunchOptions, "userDataDir" | "theme" | "tips"> & {
+    readonly freshUserData?: boolean;
+  },
 ) => Promise<{ readonly app: WebforgeApp; readonly page: Page }>;
 
 /** Throws if `options` would have the app open `siteFile`'s site and another, or none. */
@@ -206,6 +214,8 @@ export const test = base.extend<Options & Fixtures & { readonly session: Session
     const folder = mkdtempSync(join(tmpdir(), "webforge-e2e-test-"));
     // Every app the test launched, by process: none may still run as its folders go.
     const launched: Launched[] = [];
+    // The user data of relaunches on new user data, removed with the test's.
+    const freshUserData: string[] = [];
     let running: WebforgeApp | undefined;
     let window: Page | undefined;
     let first: WebforgeApp | undefined;
@@ -214,6 +224,7 @@ export const test = base.extend<Options & Fixtures & { readonly session: Session
       removeOnceGone(launched, folder, [
         ...(written === undefined ? [] : [written.folder]),
         ...(launch.userDataDir === undefined ? [userDataDir] : []),
+        ...freshUserData,
       ]);
     /** Keeps `app`'s process to check at the end, if Playwright still has one. */
     const track = (app: WebforgeApp) => {
@@ -228,14 +239,19 @@ export const test = base.extend<Options & Fixtures & { readonly session: Session
     const endSession = async () => {
       // The close's own error, kept to throw after the folders: the guard's would hide it.
       let closing: { readonly error: unknown } | undefined;
-      try {
-        // A failed test keeps what the window showed: the relaunched app's after a relaunch, else
-        // the first app's. Kept whether or not the failure was expected.
-        if (testInfo.status === "failed" || testInfo.status === "timedOut") {
+      // A failed test keeps what the window showed: the relaunched app's after a relaunch, else
+      // the first app's. Kept whether or not the failure was expected. A shot that fails doesn't
+      // stop the close.
+      if (testInfo.status === "failed" || testInfo.status === "timedOut") {
+        try {
           // The first app's window if it's still open: firstWindow() would wait for one to come.
           const shown = window ?? first?.windows()[0];
           if (shown !== undefined) await attachWindowShot(shown, testInfo, "window");
+        } catch {
+          // The test's own failure is the one to report.
         }
+      }
+      try {
         await running?.close();
       } catch (error) {
         closing = { error };
@@ -258,14 +274,15 @@ export const test = base.extend<Options & Fixtures & { readonly session: Session
       running = await launchDesktopApp(given);
       track(running);
       first = running;
-      const relaunch: Relaunch = async (options = {}) => {
+      const relaunch: Relaunch = async ({ freshUserData: fresh = false, ...options } = {}) => {
         checkSiteFile(siteFile, options);
         // Closed first: its single-instance lock, which the user data folder keys, would end the
         // next app at once.
         await running?.close();
         running = undefined;
         window = undefined;
-        const next = { ...given, ...options, userDataDir };
+        const next = { ...given, ...options, userDataDir: fresh ? newUserDataDir() : userDataDir };
+        if (fresh) freshUserData.push(next.userDataDir);
         const app = await launchDesktopApp(next);
         track(app);
         let page: Page | undefined;
