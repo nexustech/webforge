@@ -1,9 +1,14 @@
+import { createElement } from "react";
 import type { Area, WindowContext } from "../editor/areas.js";
 import { disposers } from "../editor/disposers.js";
 import { provide } from "../editor/services.js";
 import { CanvasView, SiteWide } from "../editor/window-services.js";
 import { createCanvasView } from "./canvas-view.js";
-import { createSiteWideConfirm, pauseCommandsWhileAsking } from "./confirm-site-wide.js";
+import {
+  createSiteWideConfirm,
+  pauseCommandsWhileAsking,
+  SiteWideConfirmDialog,
+} from "./confirm-site-wide.js";
 import { registerRegionCommands } from "./regions.js";
 import {
   registerInterfaceZoomCommands,
@@ -29,11 +34,24 @@ export const viewCommandsArea: Area<WindowContext> = {
 };
 
 /**
- * Asking before what changes more than the page shown (D7): one question for the window, which
- * the window draws, and the commands held while it's asked (#2006).
+ * Asking before what changes more than the page shown (D7): one question for the window, drawn
+ * above any other dialog (Theme Studio asks it too, #2007), and the commands held while it's asked
+ * (#2006). Closing its error's message answers no.
  */
 export const siteWideArea: Area<WindowContext> = {
   id: "siteWide",
   provides: [provide(SiteWide, () => createSiteWideConfirm())],
-  register: ({ commands, use }) => pauseCommandsWhileAsking(use(SiteWide), commands),
+  register: ({ commands, windowDialogs, use }) => {
+    const confirm = use(SiteWide);
+    const SiteWideQuestion = () => createElement(SiteWideConfirmDialog, { confirm });
+    return disposers(
+      pauseCommandsWhileAsking(confirm, commands),
+      windowDialogs.register({
+        id: "siteWide",
+        component: SiteWideQuestion,
+        close: () => confirm.answer(false),
+        layer: "top",
+      }),
+    ).dispose;
+  },
 };

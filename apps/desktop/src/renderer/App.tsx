@@ -19,7 +19,7 @@ import { Editor, type EditorProps } from "./editor/Editor.js";
 import { createEditorSession, type EditorSession } from "./editor/editor-session.js";
 import { createSettingsRegistry } from "./editor/settings-registry.js";
 import { useDocument } from "./editor/use-document.js";
-import { CanvasView, SiteWide } from "./editor/window-services.js";
+import { CanvasView } from "./editor/window-services.js";
 import { HelpCommands, HelpProvider, openHelpWith } from "./help/index.js";
 import { reportFailure } from "./log.js";
 import { SettingsHost } from "./settings/SettingsHost.js";
@@ -30,7 +30,6 @@ import { CommandButton } from "./shell/CommandButton.js";
 import { CommandRegistryProvider } from "./shell/command-context.js";
 import { COMMAND_IDS } from "./shell/command-ids.js";
 import { createCommandRegistry, installCommandShortcuts } from "./shell/commands.js";
-import { SiteWideConfirmDialog } from "./shell/confirm-site-wide.js";
 import { ContextualToolbarsProvider } from "./shell/contextual-toolbar-context.js";
 import { createContextualToolbars } from "./shell/contextual-toolbars.js";
 import { DiagnosticsWindow } from "./shell/Diagnostics.js";
@@ -149,46 +148,6 @@ export function App({
   const [services] = useState(() => createWindowServices(windowContext));
   const use = services.forArea(APP_SERVICES);
   useEffect(() => connectAreas(WINDOW_AREAS, windowContext, services), [windowContext, services]);
-
-  // View → Use Light/Dark Appearance (the editor's look, not the site's theme), labelled for the
-  // theme shown: registered again as that changes, so `theme` is the one shown when it runs.
-  useEffect(
-    () =>
-      registry.register({
-        id: COMMAND_IDS.theme,
-        label: theme === "dark" ? t("command.lightAppearance") : t("command.darkAppearance"),
-        menu: "view",
-        // The other of the two shown, chosen: a person following the computer leaves it (#1169).
-        run: () => preferences.change({ theme: theme === "dark" ? "light" : "dark" }),
-      }),
-    [registry, preferences, theme],
-  );
-
-  // View → Switch to Design/Content Mode, and Use Simple/Advanced Mode (T2: per person).
-  useEffect(
-    () =>
-      registry.register({
-        id: COMMAND_IDS.editorMode,
-        label: mode === "design" ? t("command.contentMode") : t("command.designMode"),
-        menu: "view",
-        run: () =>
-          preferences.changeMode(preferences.getState().mode === "design" ? "content" : "design"),
-      }),
-    [registry, preferences, mode],
-  );
-  useEffect(
-    () =>
-      registry.register({
-        id: COMMAND_IDS.editorLevel,
-        label: editorLevel === "simple" ? t("command.advancedMode") : t("command.simpleMode"),
-        menu: "view",
-        run: () => {
-          const shown = preferences.getState().preferences.editorLevel;
-          preferences.change({ editorLevel: shown === "simple" ? "advanced" : "simple" });
-        },
-      }),
-    [registry, preferences, editorLevel],
-  );
 
   useEffect(() => {
     // Vite replaces MODE at build time, so normal builds drop this branch and the module with it.
@@ -314,7 +273,6 @@ export function App({
                 <SiteOpeningNotice className="fixed top-14 left-1/2 -translate-x-1/2" />
                 <SettingsHost registry={settings} />
                 <WindowDialogs registry={windowDialogs} />
-                <SiteWideConfirmDialog confirm={use(SiteWide)} />
                 <Toaster theme={theme} />
               </EditorLevelProvider>
             </TooltipProvider>
