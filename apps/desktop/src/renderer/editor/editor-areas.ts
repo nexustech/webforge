@@ -1,9 +1,11 @@
 import { toast } from "@webforge/editor-ui";
+import { connectCanvasView } from "../shell/canvas-view.js";
 import { followLayoutLock } from "../shell/preferences-store.js";
 import type { Area, EditorContext } from "./areas.js";
 import { deleteSelected, duplicateSelected, moveSelected } from "./bulk-layers.js";
 import { columnsToolbar } from "./ColumnsToolbar.js";
 import { type BulkCanvasAction, registerCanvasCommands } from "./canvas-commands.js";
+import { createCanvasPointer } from "./canvas-pointer.js";
 import { disposers } from "./disposers.js";
 import { registerElementCommands } from "./element-commands.js";
 import { footerToolbar } from "./FooterToolbar.js";
@@ -11,7 +13,9 @@ import { connectFieldDrags } from "./field-drag.js";
 import { headerToolbar } from "./HeaderToolbar.js";
 import { headingToolbar } from "./HeadingToolbar.js";
 import { listToolbar } from "./ListToolbar.js";
+import { provide } from "./services.js";
 import { connectSiteCss } from "./site-css.js";
+import { CanvasPointer, CanvasView } from "./window-services.js";
 
 // The editor's own areas (2.20, B1): what it registers around the canvas besides the other areas'.
 
@@ -133,4 +137,34 @@ export const footerToolbarArea: Area<EditorContext> = {
   id: "footerToolbar",
   register: ({ toolbars, session, engine }) =>
     toolbars.register(footerToolbar({ session, flush: engine.flush })),
+};
+
+/**
+ * What a panel points at on the canvas (SP-8, SP-10): an element Layers outlines, a drop point. Made
+ * here, as the editor's canvas shows it, and connected to each engine as it mounts (#2006).
+ */
+export const canvasPointerArea: Area<EditorContext> = {
+  id: "canvasPointer",
+  provides: [provide(CanvasPointer, () => createCanvasPointer())],
+  register: ({ engine, use }) =>
+    engine.whileMounted(({ engine: canvas }) => use(CanvasPointer).connect(canvas)),
+};
+
+/**
+ * The canvas toolbar's zoom and size readout (1.15), kept in step with each engine as it mounts:
+ * its zoom, and its size as the device shown changes (#2006).
+ */
+export const canvasViewArea: Area<EditorContext> = {
+  id: "canvasView",
+  uses: [CanvasView],
+  register: ({ engine, session, use }) =>
+    engine.whileMounted(({ engine: canvas }) =>
+      connectCanvasView(canvas, use(CanvasView), {
+        // The same changes the session shows the engine (`engine.setViewport`).
+        onViewport: (listener) =>
+          session.ui.subscribe((state, previous) => {
+            if (state.viewport !== previous.viewport) listener();
+          }),
+      }),
+    ),
 };

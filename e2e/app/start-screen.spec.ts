@@ -446,10 +446,19 @@ test("opens a site from File › Open Recent, and Clear Recent keeps the pinned 
       { label: "Older", enabled: true },
       { label: "Clear Recent…", enabled: true },
     ]);
-  // The window starts over with the site chosen, the open one saved first.
+  // The window starts over with the site chosen, the open one saved first: a renderer of its own,
+  // so nothing the first site's editor kept (its services, made once per window, #2006) carries
+  // over. A mark left on the first site's page is gone from the second's. The new page has loaded
+  // before anything is asked of it: until then, the old one still answers.
+  await page.evaluate(() => {
+    document.documentElement.dataset.firstSiteMark = "";
+  });
+  const reloaded = page.waitForEvent("load", { timeout: OPEN_WAIT });
   await chooseFromSubmenu(running(), page, "File", "Open Recent", "Older");
+  await reloaded;
   await expect.poll(current, { timeout: OPEN_WAIT }).toBe("Older");
   await waitForCanvas(page);
+  expect(await page.evaluate(() => document.documentElement.dataset.firstSiteMark)).toBeUndefined();
 
   // Clear Recent asks, then keeps the pinned site only, in the menu and on the start screen.
   await chooseFromSubmenu(running(), page, "File", "Open Recent", "Clear Recent…");
