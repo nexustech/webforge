@@ -1,0 +1,16 @@
+// #2008: the start screen reaches main only through the one `api` it's given (#668), as the editor
+// does: `main.tsx` passes `window.webforge`, and tests pass `fakePreloadApi()`. biome.json gives
+// this to renderer/start's product code, its tests and stories left out. It reports
+// `window.webforge` and `window?.webforge`, alone or with what follows them. A syntactic guard
+// can't follow what isn't written out, and review catches these: `window` under another name, or
+// `globalThis.webforge`.
+language js
+
+or {
+  `window.webforge` as $use where {
+    register_diagnostic(span=$use, severity="error", message="Reach main through the api the start screen is given (#2008), never window.webforge: main.tsx passes it, and tests pass fakePreloadApi().")
+  },
+  `window?.webforge` as $use where {
+    register_diagnostic(span=$use, severity="error", message="Reach main through the api the start screen is given (#2008), never window.webforge: main.tsx passes it, and tests pass fakePreloadApi().")
+  }
+}
