@@ -5,7 +5,7 @@ import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { MEDIA_SCHEME } from "../shared/ipc/media.js";
 import type { ProjectSummary } from "../shared/ipc/project.js";
-import { ipcContract } from "../shared/ipc-contract.js";
+import { allChannels, ipcContract } from "../shared/ipc-contract.js";
 import { startApp } from "./app.js";
 import type { AppElectron, AppParts } from "./app-parts.js";
 import { captureWindows } from "./capture-windows.js";
@@ -256,11 +256,7 @@ describe("startApp", () => {
 
     await fake.start();
 
-    expect(fake.channels()).toEqual(
-      Object.values(ipcContract)
-        .map((entry) => entry.channel)
-        .sort(),
-    );
+    expect(fake.channels()).toEqual(allChannels.map((entry) => entry.channel).sort());
   });
 
   it("sets Webforge up before Electron is ready: one instance, crash reports, sandbox", () => {

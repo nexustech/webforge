@@ -11,12 +11,9 @@ import {
   HOVER_FIELDS,
   hoverClasses,
 } from "../motion.js";
-import { Picture } from "../picture.js";
+import { Picture, placedPicture } from "../picture.js";
 import { BUTTON_CLASSES } from "../typography.js";
-import { ALIGNMENT_FIELD, BUTTON_ALIGN_CLASS } from "./elements.js";
-
-/** Its items across its section, as its button sits: the Button's alignment, in a column. */
-const ITEMS_ALIGN_CLASS = { left: "items-start", centre: "items-center", right: "items-end" };
+import { ALIGNMENT_FIELD, BUTTON_ALIGN_CLASS, ITEMS_ALIGN_CLASS } from "./elements.js";
 
 /**
  * A Buy button (F-CM-2, M1): what's for sale, its price, an image of it if there is one, and a
@@ -58,7 +55,7 @@ const buyButton = defineComponent({
     const price = values.price.trim();
     const link = httpsAddress(values.link);
     const placed = values.image;
-    const image = placed === undefined ? null : context.image(placed.mediaId);
+    const image = placedPicture(placed, context);
     const hint = link === undefined ? context.elementHint?.("paymentLink") : undefined;
     const button = `${BUTTON_CLASSES.primary}${hoverClasses(values)}`;
     // What the link is for, after its text ("Buy now"): the price, and the image's alt text.

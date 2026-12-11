@@ -6,6 +6,7 @@ import { contentWidthClass, defineSection } from "../frame.js";
 import { LucideIcon } from "../icons.js";
 import type { ComponentDef } from "../library.js";
 import { CARD_HOVER_FIELDS, hoverClasses } from "../motion.js";
+import { optionsOf } from "../options.js";
 import { BodyText, SectionIntro, SectionTitle } from "../typography.js";
 
 const FEATURES_LAYOUTS = ["cards", "centred", "list"] as const;
@@ -48,7 +49,7 @@ const features = defineSection({
   themeControls: ["cardStyle"],
   name: "features",
   category: t("category.features"),
-  variants: FEATURES_LAYOUTS.map((value) => ({ label: t(`field.featuresLayout.${value}`), value })),
+  variants: optionsOf("field.featuresLayout.", FEATURES_LAYOUTS),
   fields: {
     title: { kind: "text", label: t("field.title"), inline: true },
     text: { kind: "richtext", label: t("field.text"), inline: true },
@@ -57,7 +58,7 @@ const features = defineSection({
       kind: "select",
       label: t("field.cardHeight"),
       help: t("field.cardHeight.help"),
-      options: CARD_HEIGHTS.map((value) => ({ label: t(`field.cardHeight.${value}`), value })),
+      options: optionsOf("field.cardHeight.", CARD_HEIGHTS),
       // Only cards have a box whose height shows.
       shownWhen: (values) => values.variant === "cards",
     },

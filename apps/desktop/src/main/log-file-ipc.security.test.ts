@@ -2,7 +2,7 @@
 // the log file registers no ipcMain channel outside the IPC contract.
 import Module from "node:module";
 import { afterEach, describe, expect, it } from "vitest";
-import { ipcContract } from "../shared/ipc-contract.js";
+import { allChannels } from "../shared/ipc-contract.js";
 
 type Loader = (request: string, parent: unknown, isMain: boolean) => unknown;
 const moduleWithLoad = Module as unknown as { _load: Loader };
@@ -38,7 +38,7 @@ describe("security review ipc-2: electron-log IPC channels", () => {
 
     await import("./log-file.js");
 
-    const allowed = new Set<string>(Object.values(ipcContract).map((entry) => entry.channel));
+    const allowed = new Set<string>(allChannels.map((entry) => entry.channel));
     const outside = registered.filter((r) => !allowed.has(r.slice(r.indexOf(":") + 1)));
     expect(outside).toEqual([]);
   });

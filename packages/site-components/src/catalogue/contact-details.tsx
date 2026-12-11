@@ -5,6 +5,7 @@ import { FooterColumnTitle } from "../footer-column.js";
 import { contentWidthClass, defineSection } from "../frame.js";
 import type { ComponentDef } from "../library.js";
 import { openingHoursLines } from "../opening-hours.js";
+import { optionsOf } from "../options.js";
 import type { RenderContext } from "../schema.js";
 import { SectionIntro, SectionTitle } from "../typography.js";
 
@@ -140,7 +141,7 @@ const contactDetails = defineSection({
   ],
   name: "contact",
   category: t("category.contact"),
-  variants: CONTACT_LAYOUTS.map((value) => ({ label: t(`field.contactLayout.${value}`), value })),
+  variants: optionsOf("field.contactLayout.", CONTACT_LAYOUTS),
   fields: {
     title: { kind: "text", label: t("field.title"), inline: true },
     text: { kind: "richtext", label: t("field.text"), inline: true },
