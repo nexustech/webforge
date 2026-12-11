@@ -46,7 +46,7 @@ const statusSchema = z.strictObject({
   apps: z.array(pairedAppSchema),
 });
 
-/** See {@link mcpChannels}' `mcpStatus`. */
+/** See {@link mcpChannels}' `status`. */
 export type McpStatus = z.infer<typeof statusSchema>;
 
 /**
@@ -63,7 +63,7 @@ const addResultSchema = z.discriminatedUnion("status", [
   z.strictObject({ status: z.enum(["name-empty", "name-taken", "off", "failed"]) }),
 ]);
 
-/** See {@link mcpChannels}' `mcpAdd`. */
+/** See {@link mcpChannels}' `add`. */
 export type McpAddResult = z.infer<typeof addResultSchema>;
 
 /**
@@ -75,7 +75,7 @@ const installResultSchema = z.strictObject({
   status: z.enum(["opened", "shown", "off", "unknown", "failed"]),
 });
 
-/** See {@link mcpChannels}' `mcpInstall`. */
+/** See {@link mcpChannels}' `install`. */
 export type McpInstallResult = z.infer<typeof installResultSchema>;
 
 /** IPC channels of the `mcp` domain (`mcp:*`). Each one's arguments are checked. */

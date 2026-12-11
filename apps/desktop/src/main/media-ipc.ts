@@ -40,6 +40,8 @@ export function registerMediaHandlers(
   session: Pick<ProjectSession, "staleReason" | "forSession">,
   dialogs: MediaDialogs,
 ): void {
+  // `media` is registered in two pieces: these calls here, and `prepareThumbnails` with the media
+  // feature (media-feature.ts), which keeps the thumbnails' work.
   // Into the site the renderer was loaded for only (R6), checked again as each file is stored.
   registerDomain(
     ipc,

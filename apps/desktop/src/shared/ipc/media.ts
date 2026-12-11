@@ -94,7 +94,7 @@ export const mediaChannels = {
     ]),
     response: importResultSchema,
   },
-  /** Asks for images or PDFs with a native dialog, then imports them, as `importMedia` does. */
+  /** Asks for images or PDFs with a native dialog, then imports them, as `import` does. */
   choose: {
     channel: "media:choose",
     request: z.tuple([sessionIdSchema]),

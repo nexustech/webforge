@@ -62,7 +62,9 @@ const undefinedButNotOptional = (entry: IpcEntry): number[] => {
   for (let index = items.length - 1; index >= 0; index -= 1) {
     const item = items[index];
     if (item === undefined || !z.safeParse(item, undefined).success) break;
-    if (item._zod.optin !== "optional") found.push(index);
+    // Zod's own rule for a tuple's trailing elements: absent is allowed where `optin` is set
+    // (`.optional()`, `.default()`).
+    if (item._zod.optin === undefined) found.push(index);
   }
   return found;
 };
@@ -77,6 +79,8 @@ describe("the requests the preload sends (#1987)", () => {
     expect(undefinedButNotOptional(entry)).toEqual([1]);
     const optional = { ...entry, request: z.tuple([z.string(), z.string().optional()]) };
     expect(undefinedButNotOptional(optional)).toEqual([]);
+    const defaulted = { ...entry, request: z.tuple([z.string(), z.string().default("x")]) };
+    expect(undefinedButNotOptional(defaulted)).toEqual([]);
   });
 
   it("makes every trailing element that takes undefined optional, so leaving it out is the same", () => {
