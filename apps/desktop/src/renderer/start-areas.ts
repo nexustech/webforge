@@ -2,14 +2,14 @@ import { aiAppsArea } from "./ai-apps/area.js";
 import { disposers } from "./editor/disposers.js";
 import { settingsArea } from "./settings/area.js";
 import { shellArea } from "./shell/shell-area.js";
-import type { StartArea, StartContext } from "./shell/shell-context.js";
+import type { ShellArea, StartContext } from "./shell/shell-context.js";
 
 /**
  * The start screen's areas (#2008), its composition root as `areas.ts` is the editor's window's: the
  * same objects that lists, so each is wired once. Nothing here may pull in the editor (#896): the
  * dependency rule `renderer-shell-area-no-editor` holds this file as it does `shellArea`'s.
  */
-export const START_AREAS: readonly StartArea[] = [
+export const START_AREAS: readonly ShellArea<StartContext>[] = [
   // First, so Help and its pages head the Help menu and the command box's Help group (5.4b).
   shellArea,
   // AI apps, connected from here before any site exists, ahead of asking one for a site (#1244).

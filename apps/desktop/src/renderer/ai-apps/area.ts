@@ -17,17 +17,19 @@ export const aiAppsArea: ShellArea = {
   id: "aiApps",
   register: ({ api, commands, windowDialogs, siteOpen }) => {
     const request = createDialogRequest();
+    // Until it's removed: an area registered again (StrictMode, a story drawn again) says it once.
+    let current = true;
     // The address moved since AI apps was last open (S27): said as the window starts, until seen.
     void api.mcp
       .status()
       .then((status) => {
-        if (!status.moved) return;
+        if (!current || !status.moved) return;
         toast(t("aiApps.movedToast"), {
           action: { label: t("aiApps.command"), onClick: () => request.open() },
         });
       })
       .catch((error: unknown) => reportFailure("aiApps.status", error));
-    return registerCommandDialog(
+    const removeDialog = registerCommandDialog(
       { commands, windowDialogs },
       {
         id: "aiApps",
@@ -46,5 +48,9 @@ export const aiAppsArea: ShellArea = {
           }),
       },
     );
+    return () => {
+      current = false;
+      removeDialog();
+    };
   },
 };
