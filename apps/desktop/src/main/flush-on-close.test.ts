@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ipcContract } from "../shared/ipc-contract.js";
+import { projectInternalChannels } from "../shared/ipc/project.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { type ClosableWindow, createFlushOnClose } from "./flush-on-close.js";
 import { IPC_FAILED } from "./ipc.js";
@@ -41,7 +41,7 @@ function setUp(beforeClose?: () => Promise<void>, crashed = false) {
     return event;
   };
   // The window's answer that it has saved, from the app's page (#1981).
-  const answer = (id: number) => fake.invoke(ipcContract.projectFlushed, id);
+  const answer = (id: number) => fake.invoke(projectInternalChannels.flushed, id);
   const press = (input: Record<string, unknown>) => {
     const event = { preventDefault: vi.fn() };
     inputListener?.(event, {
@@ -126,10 +126,10 @@ describe("createFlushOnClose", () => {
 
     await answer(2);
     await expect(
-      fake.invokeFrom("https://example.com/", ipcContract.projectFlushed, 1),
+      fake.invokeFrom("https://example.com/", projectInternalChannels.flushed, 1),
     ).rejects.toThrow(IPC_FAILED);
     // A request the contract refuses, sent as it is.
-    await expect(fake.invokeRaw(ipcContract.projectFlushed, "1")).rejects.toThrow(IPC_FAILED);
+    await expect(fake.invokeRaw(projectInternalChannels.flushed, "1")).rejects.toThrow(IPC_FAILED);
     await vi.advanceTimersByTimeAsync(0);
 
     expect(window.close).not.toHaveBeenCalled();

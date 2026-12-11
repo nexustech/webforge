@@ -234,7 +234,7 @@ The examples are the ones the reviews gave; most have been fixed since, and they
   - an export request fixture whose read-only arrays the contract doesn't take;
   - a sign-in kind widened to `string`;
   - a list's answer read without checking that it was the success.
-- **Instead:** take the typed path (`invoke(ipcContract.<call>, …)`, a fixture typed by `IpcRequest<…>`, an answer narrowed on its `status`) wherever it compiles. Keep the escape hatch for the case the types refuse on purpose: a request outside the contract, sent to show it refused, which is `invokeRaw`'s one use. Say so beside it. A helper that has to serve both offers a typed call and a separate raw one, never one untyped call for both.
+- **Instead:** take the typed path (`invoke(<domain>Channels.<method>, …)`, a fixture typed by the request's exported type or the API's `Parameters<…>`, an answer narrowed on its `status`) wherever it compiles. Keep the escape hatch for the case the types refuse on purpose: a request outside the contract, sent to show it refused, which is `invokeRaw`'s one use. Say so beside it. A helper that has to serve both offers a typed call and a separate raw one, never one untyped call for both.
 - **Found by:** merge review of PR 2259 (`themes-ipc.test.ts`), 10 Dec 2026; merge review of PR 2268 (six of main's IPC tests), 10 Dec 2026.
 
 ### 30. A refusal test that another check would pass too

@@ -23,7 +23,7 @@ const eventFrom = (senderUrl: string) =>
 
 /**
  * A fake of Electron's `ipcMain` for main's tests (#1981): `ipc` is what main's `register…`
- * functions are given, and they register through main's real `registerIpcHandler`, so a call made
+ * functions are given, and they register through main's real `registerDomain`, so a call made
  * here is checked as the app checks it: who sent it, and its request against the contract.
  * `appUrl` is the app's page, which `invoke` and `invokeRaw` call from: `TEST_APP_URL`, which
  * `trustedSender` trusts, unless a test starts the whole app, which trusts a page of its own

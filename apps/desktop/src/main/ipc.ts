@@ -2,17 +2,7 @@ import { keysOf } from "@webforge/model";
 import type { IpcMain, IpcMainInvokeEvent } from "electron";
 import type { z } from "zod";
 import type { HandlerOf, ImplOf, IpcChannels, IpcEntry } from "../shared/ipc-api.js";
-import {
-  type IpcName,
-  type IpcRequest,
-  type IpcResponse,
-  ipcContract,
-} from "../shared/ipc-contract.js";
 import { log, logFailure } from "./log.js";
-
-type IpcHandlerImpl<N extends IpcName> = (
-  ...args: IpcRequest<N>
-) => IpcResponse<N> | Promise<IpcResponse<N>>;
 
 /**
  * The only message a call that failed in the main process rejects with (R4): never the error's
@@ -25,31 +15,7 @@ export const IPC_FAILED = "ipc-failed";
 const FAILED_ANSWERS = [{ status: "failed", reason: "unknown" }, { status: "failed" }] as const;
 
 /**
- * Registers the main-process implementation of one IPC contract entry.
- * Requests from frames other than the app's own page are rejected, and both the request arguments
- * and the response are validated against the contract's zod schemas; a refused request rejects
- * with {@link IPC_FAILED} too, its reason only logged. When the implementation
- * throws, or answers outside the contract, only the error's kind is logged, and the renderer gets
- * the contract's failed answer where it has one (`{ status: "failed", reason: "unknown" }`), else
- * a rejection with {@link IPC_FAILED}. An implementation that answers `undefined` answers `null`.
- */
-export function registerIpcHandler<N extends IpcName>(
-  ipc: Pick<IpcMain, "handle">,
-  name: N,
-  isTrustedSender: (senderUrl: string) => boolean,
-  impl: IpcHandlerImpl<N>,
-): void {
-  const entry = ipcContract[name];
-  handleEntry(ipc, entry, isTrustedSender, (rawArgs) => {
-    const request = entry.request.safeParse(rawArgs);
-    // TypeScript can't narrow the contract's union of schemas by N. `registerIpcHandler` goes
-    // when `project`, the last domain registered by name, is converted (#1987).
-    return request.success ? () => impl(...(request.data as IpcRequest<N>)) : undefined;
-  });
-}
-
-/**
- * Registers main's handler for one contract entry, as {@link registerIpcHandler} describes (#1987).
+ * Registers main's handler for one contract entry, as {@link registerDomain} describes (#1987).
  * A handler for a call that answers `null` may give back nothing: main sends the `null`.
  */
 function registerEntry<E extends IpcEntry>(
@@ -111,7 +77,13 @@ const parsedRequest = <Q extends z.ZodTuple>(schema: Q, rawArgs: unknown[]) =>
 
 /**
  * Registers a domain's calls (#1987): `impl` has a handler for each of `channels`, so a call left
- * out, or a handler of the wrong type, fails to compile.
+ * out, or a handler of the wrong type, fails to compile. Requests from frames other than the app's
+ * own page are rejected, and both the request arguments and the response are validated against the
+ * contract's zod schemas; a refused request rejects with {@link IPC_FAILED} too, its reason only
+ * logged. When a handler throws, or answers outside the contract, only the error's kind is logged,
+ * and the renderer gets the contract's failed answer where it has one (`{ status: "failed",
+ * reason: "unknown" }`), else a rejection with {@link IPC_FAILED}. A handler that answers
+ * `undefined` answers `null`.
  */
 export function registerDomain<C extends IpcChannels>(
   ipc: Pick<IpcMain, "handle">,

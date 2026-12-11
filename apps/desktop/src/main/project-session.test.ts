@@ -18,6 +18,7 @@ import {
   type MediaId,
   OLDEST_SITE_FORMAT,
   pageDocumentId,
+  type SiteDocumentChange,
   siteDocuments,
 } from "@webforge/model";
 import {
@@ -31,7 +32,7 @@ import { TEMPLATES_DIR } from "@webforge/templates/node";
 import { heroPhoto } from "@webforge/test-utils";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { type IpcRequest, ipcContract } from "../shared/ipc-contract.js";
+import { projectChannels } from "../shared/ipc/project.js";
 import { writerOutcome } from "../shared/storage-writer-protocol.js";
 import { createWriterJobs } from "../worker/writer-jobs.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
@@ -532,8 +533,8 @@ describe("ProjectSession sessions (R6, #239)", () => {
       },
       { queue: createOpenQueue() },
     );
-    const commit = (sessionId: string, changes: IpcRequest<"commitSite">[1]) =>
-      fake.invoke(ipcContract.commitSite, sessionId, changes);
+    const commit = (sessionId: string, changes: SiteDocumentChange[]) =>
+      fake.invoke(projectChannels.commit, sessionId, changes);
     const a = join(dir, "a.wforge");
     const fromA = idOf(await session.create(a));
     expect(await commit(fromA, changedDocuments(undefined, site))).toEqual({ status: "saved" });
@@ -543,7 +544,7 @@ describe("ProjectSession sessions (R6, #239)", () => {
     await session.create(b);
     const page = site.pages[site.homePageId];
     if (page === undefined) throw new Error("no home page");
-    const late: IpcRequest<"commitSite">[1] = [
+    const late: SiteDocumentChange[] = [
       { type: "put", id: pageDocumentId(page.id), kind: "page", content: page },
     ];
 

@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { clipboardChannels } from "../shared/ipc/clipboard.js";
 import { postsChannels } from "../shared/ipc/posts.js";
+import { projectChannels } from "../shared/ipc/project.js";
 import { siteChannels } from "../shared/ipc/site.js";
-import { ipcContract } from "../shared/ipc-contract.js";
 import type { ElementClipboard } from "./clipboard.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { createOpenQueue } from "./open-queue.js";
@@ -30,7 +30,7 @@ describe("siteCallsFeature (#985)", () => {
 
     expect(fake.channels()).toEqual(
       expect.arrayContaining([
-        ipcContract.openProject.channel,
+        projectChannels.open.channel,
         siteChannels.bundleFile.channel,
         clipboardChannels.write.channel,
         postsChannels.chooseFiles.channel,
