@@ -1,26 +1,15 @@
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
-import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import { editor } from "./editor.js";
+import { expect, test } from "./test.js";
 
 // Find and Replace (6.2): Ctrl+F opens its panel in the bottom drawer with the cursor in Find; a
 // match selects its element; Replace All changes every match as one undo step.
 
-let app: ElectronApplication;
-let page: Page;
-
-test.beforeEach(async () => {
-  app = await launchDesktopApp();
-  page = await app.firstWindow();
-  await waitForCanvas(page);
-});
-
-test.afterEach(async () => {
-  await app.close();
-});
-
-const drawer = () => page.getByRole("region", { name: "Bottom panel" });
-const canvas = () => page.frameLocator(".editor__canvas iframe");
-
-test("finds text on the page from Ctrl+F, selects it, and replaces it all as one step", async () => {
+// The fixture's window (test.ts), its app launched and closed for each test, the canvas waited for.
+test("finds text on the page from Ctrl+F, selects it, and replaces it all as one step", async ({
+  page,
+}) => {
+  const drawer = () => editor(page).drawer;
+  const canvas = () => editor(page).canvas;
   await page.keyboard.press("ControlOrMeta+F");
 
   const find = drawer().getByRole("searchbox", { name: "Find" });

@@ -1,30 +1,26 @@
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { dontPublish } from "./dont-publish.js";
-import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import { editor } from "./editor.js";
+import { expect, test } from "./test.js";
 
 // Elements set to Don't Publish (#1512): the canvas's badge, Layers, Preview's message, the Publish
 // dialog and Site Check name the same ones, the outermost only, so a section left out with
 // elements left out inside it counts once. Show, from Preview, Publish or Site Check, selects it,
 // from another page too, and in Content mode, where showing it again stays the layout's.
 
-let app: ElectronApplication;
+/** The fixture's window (test.ts), which the helpers below use. */
 let page: Page;
 
-test.beforeEach(async () => {
-  app = await launchDesktopApp();
-  page = await app.firstWindow();
-  await waitForCanvas(page);
+// Once the canvas has loaded, as before the fixture.
+test.beforeEach(async ({ app, page: window }) => {
+  page = window;
   // The addresses Preview would open in the default browser, instead of opening them.
   await app.evaluate(({ shell }) => {
     Object.assign(shell, { openExternal: async () => undefined });
   });
 });
 
-test.afterEach(async () => {
-  await app.close();
-});
-
-const canvas = () => page.frameLocator(".editor__canvas iframe");
+const canvas = () => editor(page).canvas;
 const left = () => page.getByRole("region", { name: "Left panels" });
 const tree = () => left().getByRole("tree", { name: "Layers" });
 const row = (name: string) => tree().getByRole("treeitem", { name: new RegExp(`^${name}`) });

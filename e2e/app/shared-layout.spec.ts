@@ -1,38 +1,29 @@
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { clickOnCanvas } from "./canvas-click.js";
 import { placeCaret } from "./caret.js";
 import { drag, lowerHalf } from "./drag.js";
-import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import { editor } from "./editor.js";
+import { CANVAS_AREA } from "./selectors.js";
+import { expect, test } from "./test.js";
 
 // The shared Header and Footer (1.20, F-ED-7, C5): stored once, shown on every page; an edit on one
 // page shows on all of them, and one undo reverts it everywhere.
 
-let app: ElectronApplication;
+/** The test's window: the fixture's (test.ts), its canvas waited for. */
 let page: Page;
 
-test.beforeEach(async () => {
-  app = await launchDesktopApp();
-  page = await app.firstWindow();
+// The fixture's window, its app launched and closed for each test.
+test.beforeEach(async ({ page: window }) => {
+  page = window;
   // Undo History is the left column's second tab, after Add.
-  await page
-    .getByRole("region", { name: "Left panels" })
-    .getByRole("tab", { name: "Undo History" })
-    .click();
-  await waitForCanvas(page);
+  await editor(page).left.getByRole("tab", { name: "Undo History" }).click();
 });
 
-test.afterEach(async () => {
-  await app.close();
-});
-
-const canvas = () => page.frameLocator(".editor__canvas iframe");
+const canvas = () => editor(page).canvas;
 const footer = () => canvas().locator(".site-footer p");
-const steps = () => page.locator(".undo-history__step");
+const steps = () => editor(page).undoSteps;
 const showPage = (title: string) =>
-  page
-    .getByRole("toolbar", { name: "Canvas" })
-    .getByRole("combobox", { name: "Page shown" })
-    .selectOption(title);
+  editor(page).toolbar.getByRole("combobox", { name: "Page shown" }).selectOption(title);
 
 test("edits the Footer on one page, shows it on another, and undoes it everywhere", async () => {
   await expect(canvas().locator(".site-header")).toBeVisible();
@@ -53,7 +44,7 @@ test("edits the Footer on one page, shows it on another, and undoes it everywher
   await expect(footer()).toHaveText("Thanks for visiting. Come again!");
   await expect(steps().first()).toHaveText("Edited shared Footer text");
 
-  await page.locator(".editor__canvas").focus();
+  await page.locator(CANVAS_AREA).focus();
   await page.keyboard.press("ControlOrMeta+z");
   await expect(footer()).toHaveText("Thanks for visiting.");
   await showPage("My site");

@@ -1,34 +1,30 @@
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { notTitleCase } from "@webforge/test-utils";
+import { editor } from "./editor.js";
 import { hoverUntilShown } from "./hover.js";
-import { launchDesktopApp, newUserDataDir, removeWhenFree, waitForCanvas } from "./launch.js";
+import { expect, test } from "./test.js";
 
 // Command palette and Add panel favourites (1.34, F-ED-26, UX-10, UX-11): Ctrl/Cmd+P finds
 // commands, pages to go to and things to add; an Add from it is one undo step; the person's
 // favourite sections lead the Add panel, after a restart too.
 
-let app: ElectronApplication;
+/** The test's window: the fixture's (test.ts), or the relaunched app's after a restart. */
 let page: Page;
 
-const canvas = () => page.frameLocator(".editor__canvas iframe");
-const left = () => page.getByRole("region", { name: "Left panels" });
+test.beforeEach(({ page: window }) => {
+  page = window;
+});
+
+const canvas = () => editor(page).canvas;
+const left = () => editor(page).left;
 const palette = () => page.getByRole("dialog", { name: "Commands" });
-const steps = () => page.locator(".undo-history__step");
+const steps = () => editor(page).undoSteps;
 const groups = () =>
   left()
     .getByRole("list")
     .filter({ has: page.getByRole("button") });
 
-async function launch(userDataDir?: string) {
-  app = await launchDesktopApp(userDataDir === undefined ? {} : { userDataDir });
-  page = await app.firstWindow();
-  await waitForCanvas(page);
-}
-
 test.describe("command palette", () => {
-  test.beforeEach(() => launch());
-  test.afterEach(() => app.close());
-
   test("adds a section from the keyboard, as one undo step", async () => {
     await page.keyboard.press("ControlOrMeta+p");
     await page.getByRole("combobox").pressSequentially("add hero");
@@ -78,9 +74,6 @@ test.describe("command palette", () => {
 });
 
 test.describe("section previews", () => {
-  test.beforeEach(() => launch());
-  test.afterEach(() => app.close());
-
   test("show a section in the site's theme colours and font (UX-10)", async () => {
     const preview = page.locator('[data-slot="hover-card-content"] > div');
     // Off onto the right panels, which have no section previews.
@@ -129,9 +122,6 @@ test.describe("section previews", () => {
 });
 
 test.describe("the Contact buttons' preview", () => {
-  test.beforeEach(() => launch());
-  test.afterEach(() => app.close());
-
   test("draws them at their own size, as they float on a site, not a third of it (#1725)", async () => {
     const preview = page.locator('[data-slot="hover-card-content"] > div');
     await hoverUntilShown(
@@ -154,9 +144,6 @@ test.describe("the Contact buttons' preview", () => {
 });
 
 test.describe("every section's preview", () => {
-  test.beforeEach(() => launch());
-  test.afterEach(() => app.close());
-
   test("is at least 120 px tall and shows what the section holds, and no card is empty (#1175)", async () => {
     const preview = page.locator('[data-slot="hover-card-content"] > div');
     const away = page.getByRole("region", { name: "Right panels" });
@@ -199,21 +186,14 @@ test.describe("every section's preview", () => {
   });
 });
 
-test("keeps the person's favourite sections first, after a restart", async () => {
-  const userData = newUserDataDir();
-  try {
-    await launch(userData);
-    await left().getByRole("button", { name: "FAQ", exact: true }).click({ button: "right" });
-    await page.getByRole("menuitem", { name: "Add to Favourites" }).click();
-    await expect(groups().first()).toHaveAccessibleName("Favourites");
-    await app.close();
+test("keeps the person's favourite sections first, after a restart", async ({ relaunch }) => {
+  await left().getByRole("button", { name: "FAQ", exact: true }).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Add to Favourites" }).click();
+  await expect(groups().first()).toHaveAccessibleName("Favourites");
 
-    await launch(userData);
-    await expect(groups().first()).toHaveAccessibleName("Favourites");
-    // By name: the button also holds the canvas's drag handle, with its own label.
-    await expect(groups().first().getByRole("button")).toHaveAccessibleName("FAQ");
-  } finally {
-    await app.close();
-    void removeWhenFree(userData);
-  }
+  // Started again on the same user data (test.ts), its window's canvas waited for.
+  page = (await relaunch()).page;
+  await expect(groups().first()).toHaveAccessibleName("Favourites");
+  // By name: the button also holds the canvas's drag handle, with its own label.
+  await expect(groups().first().getByRole("button")).toHaveAccessibleName("FAQ");
 });

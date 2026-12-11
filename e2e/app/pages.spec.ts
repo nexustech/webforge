@@ -1,20 +1,20 @@
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { UNTIL_SAVED } from "./budget.js";
+import { editor } from "./editor.js";
 import { expectGone } from "./gone.js";
-import { launchDesktopApp } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
+import { expect, test } from "./test.js";
 
 // Pages panel (1.18, F-ED-13, D5): adding a page shows it on the canvas; deleting one asks first,
 // and undo brings it back.
 
 const STARTER_HEADING = "Welcome to our business";
 
-let app: ElectronApplication;
 let page: Page;
 
-test.beforeEach(async () => {
-  app = await launchDesktopApp();
-  page = await app.firstWindow();
+// The fixture's window (test.ts), its app launched and closed for each test, the canvas waited for.
+test.beforeEach(async ({ page: window }) => {
+  page = window;
   // Undo History is the left column's second tab, after Add.
   await page
     .getByRole("region", { name: "Left panels" })
@@ -28,11 +28,7 @@ test.beforeEach(async () => {
     .click();
 });
 
-test.afterEach(async () => {
-  await app.close();
-});
-
-const canvas = () => page.frameLocator(".editor__canvas iframe");
+const canvas = () => editor(page).canvas;
 const pages = () => page.getByRole("list", { name: "Pages" });
 const pageButton = (name: string) => pages().getByRole("button", { name: new RegExp(`^${name}`) });
 
@@ -140,7 +136,7 @@ test.describe("Pages panel", () => {
     await expect(page.getByRole("menuitem", { name: "Delete…" })).toHaveCount(0);
   });
 
-  test("changes a page's settings as one undo step (F-SET-2)", async () => {
+  test("changes a page's settings as one undo step (F-SET-2)", async ({ app }) => {
     // Its file is Advanced mode's to set (#1738).
     await chooseFromMenu(app, page, "View", "Use Advanced Mode");
     await page.getByRole("button", { name: "Add Page" }).click();

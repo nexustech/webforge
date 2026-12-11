@@ -1,56 +1,52 @@
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
+import type { ElectronApplication, Page } from "@playwright/test";
 import { UNTIL_SAVED } from "./budget.js";
 import { clickOnCanvas, selectSection } from "./canvas-click.js";
 import { type Box, below, boxOf, drag } from "./drag.js";
-import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import { editor } from "./editor.js";
 import { chooseFromMenu, chooseFromSubmenu } from "./menus.js";
 import { settled } from "./settled.js";
+import { expect, test } from "./test.js";
 
 // Shared sections (1.29, F-ED-23): a section saved once and placed as linked copies; editing any
 // copy changes them all in one undo step, and Detach makes one copy a normal section again.
 
-let app: ElectronApplication;
+/** The test's window: the fixture's (test.ts), its canvas waited for. */
 let page: Page;
 
-test.beforeEach(async () => {
-  app = await launchDesktopApp();
-  page = await app.firstWindow();
+// The fixture's window, its app launched and closed for each test.
+test.beforeEach(async ({ page: window }) => {
+  page = window;
   // Undo History is the left column's second tab, after Add.
-  await page
-    .getByRole("region", { name: "Left panels" })
-    .getByRole("tab", { name: "Undo History" })
-    .click();
-  await waitForCanvas(page);
+  await editor(page).left.getByRole("tab", { name: "Undo History" }).click();
 });
 
-test.afterEach(async () => {
-  await app.close();
-});
-
-const canvas = () => page.frameLocator(".editor__canvas iframe");
-const panel = () => page.getByRole("region", { name: "Right panels" });
-const steps = () => page.locator(".undo-history__step");
+const canvas = () => editor(page).canvas;
+const panel = () => editor(page).right;
+const steps = () => editor(page).undoSteps;
 const banner = () => page.locator(".editor > [role='status']");
 const headings = () => canvas().locator(".site-heading");
 
-/** Runs an Edit menu command, once the menu a previous command closed has gone. */
-async function editMenu(name: string | RegExp): Promise<void> {
+/** Runs an Edit menu command in `app`, once the menu a previous command closed has gone. */
+async function editMenu(app: ElectronApplication, name: string | RegExp): Promise<void> {
   await expect(page.getByRole("menu")).toHaveCount(0);
   await chooseFromMenu(app, page, "Edit", name);
 }
 
-/** Runs a command in Edit › Shared Section (#1016), once the menu a previous one closed has gone. */
-async function sharedSectionMenu(name: string): Promise<void> {
+/**
+ * Runs a command in Edit › Shared Section (#1016) in `app`, once the menu a previous one closed has
+ * gone.
+ */
+async function sharedSectionMenu(app: ElectronApplication, name: string): Promise<void> {
   await expect(page.getByRole("menu")).toHaveCount(0);
   await chooseFromSubmenu(app, page, "Edit", "Shared Section", name);
 }
 
 /**
- * Saves the selected section as shared section `name`, from its dialog, and waits for the dialog to
- * go: it fades out over the canvas, which takes no clicks or drags meanwhile (#1478).
+ * Saves the selected section as shared section `name`, from its dialog in `app`, and waits for the
+ * dialog to go: it fades out over the canvas, which takes no clicks or drags meanwhile (#1478).
  */
-async function saveAsShared(name: string): Promise<void> {
-  await sharedSectionMenu("Save as Shared Section…");
+async function saveAsShared(app: ElectronApplication, name: string): Promise<void> {
+  await sharedSectionMenu(app, "Save as Shared Section…");
   const dialog = page.getByRole("dialog", { name: "Save as shared section" });
   await dialog.getByRole("textbox", { name: "Name" }).fill(name);
   await dialog.getByRole("button", { name: "Save" }).click();
@@ -67,9 +63,11 @@ async function selectHeading(index: number): Promise<void> {
   await expect(panel().getByRole("heading", { name: "Heading", exact: true })).toBeVisible();
 }
 
-test("saves a shared section, edits every copy at once, undoes it, and detaches one", async () => {
+test("saves a shared section, edits every copy at once, undoes it, and detaches one", async ({
+  app,
+}) => {
   await selectSection(page);
-  await saveAsShared("Welcome");
+  await saveAsShared(app, "Welcome");
 
   await expect(steps().first()).toHaveText("Saved “Welcome” as a shared section");
   await expect(banner()).toHaveText(
@@ -77,7 +75,7 @@ test("saves a shared section, edits every copy at once, undoes it, and detaches 
   );
 
   // Duplicating a copy places another linked copy.
-  await editMenu("Duplicate");
+  await editMenu(app, "Duplicate");
   await expect(steps().first()).toHaveText("Added a copy of “Welcome”");
   await expect(headings()).toHaveCount(2);
   await expect(banner()).toHaveText(
@@ -94,7 +92,7 @@ test("saves a shared section, edits every copy at once, undoes it, and detaches 
 
   // Detached, the second copy is a normal section: its edits stay its own.
   await selectHeading(1);
-  await sharedSectionMenu("Detach");
+  await sharedSectionMenu(app, "Detach");
   await expect(steps().first()).toHaveText("Detached “Welcome”");
   await expect(banner()).toHaveCount(0);
   await selectHeading(1);
@@ -103,10 +101,12 @@ test("saves a shared section, edits every copy at once, undoes it, and detaches 
   await expect(steps().first()).toHaveText("Edited Heading text");
 });
 
-test("draws a shared section's own classes on the canvas, a px side's too, as it changes (#1956)", async () => {
+test("draws a shared section's own classes on the canvas, a px side's too, as it changes (#1956)", async ({
+  app,
+}) => {
   await chooseFromMenu(app, page, "View", "Use Advanced Mode");
   await selectSection(page);
-  await saveAsShared("Welcome");
+  await saveAsShared(app, "Welcome");
   // The page holds a copy of it: the section the canvas draws is the shared section's.
   const section = canvas().locator(".site-section").first();
   /** The rules laid over the canvas's CSS until it's compiled with them (#1944): none once it is. */
@@ -137,9 +137,11 @@ test("draws a shared section's own classes on the canvas, a px side's too, as it
   await expect(steps().first()).toHaveText("Edited shared section “Welcome”");
 });
 
-test("Ctrl/Cmd+V pastes a copied linked copy as the page's own; Ctrl/Cmd+Shift+V places another linked copy (F-ED-23)", async () => {
+test("Ctrl/Cmd+V pastes a copied linked copy as the page's own; Ctrl/Cmd+Shift+V places another linked copy (F-ED-23)", async ({
+  app,
+}) => {
   await selectSection(page);
-  await saveAsShared("Welcome");
+  await saveAsShared(app, "Welcome");
   await expect(banner()).toHaveText(
     "Editing shared section “Welcome”: changes apply to 1 copy on 1 page",
   );
@@ -170,13 +172,15 @@ test("Ctrl/Cmd+V pastes a copied linked copy as the page's own; Ctrl/Cmd+Shift+V
   await expect(headings()).toHaveCount(3);
 });
 
-test("renames a shared section, then deletes it after asking, its copies staying", async () => {
+test("renames a shared section, then deletes it after asking, its copies staying", async ({
+  app,
+}) => {
   await selectSection(page);
-  await saveAsShared("Welcome");
-  await editMenu("Duplicate");
+  await saveAsShared(app, "Welcome");
+  await editMenu(app, "Duplicate");
   await expect(headings()).toHaveCount(2);
 
-  await sharedSectionMenu("Rename…");
+  await sharedSectionMenu(app, "Rename…");
   const rename = page.getByRole("dialog", { name: "Rename shared section" });
   const name = rename.getByRole("textbox", { name: "Name" });
   // Its own name, in other capitals, is allowed (another section's isn't: unit tests).
@@ -191,7 +195,7 @@ test("renames a shared section, then deletes it after asking, its copies staying
   );
 
   // Deleting asks first (D7); its copies stay as normal sections.
-  await sharedSectionMenu("Delete");
+  await sharedSectionMenu(app, "Delete");
   const ask = page.getByRole("alertdialog", { name: "Delete shared section “Opening hours”?" });
   await expect(ask).toContainText("1 page of your site will change.");
   await ask.getByRole("button", { name: "Delete Shared Section" }).click();
@@ -211,11 +215,13 @@ test("renames a shared section, then deletes it after asking, its copies staying
   );
 });
 
-test("renames and deletes a shared section on no page from the Add panel, and undoes the delete", async () => {
+test("renames and deletes a shared section on no page from the Add panel, and undoes the delete", async ({
+  app,
+}) => {
   await selectSection(page);
-  await saveAsShared("Welcome");
+  await saveAsShared(app, "Welcome");
   // Its only copy deleted: the shared section is on no page, so only the Add panel reaches it.
-  await editMenu(/^Delete(?! shared)/);
+  await editMenu(app, /^Delete(?! shared)/);
   await expect(headings()).toHaveCount(0);
 
   const left = page.getByRole("region", { name: "Left panels" });
@@ -236,7 +242,7 @@ test("renames and deletes a shared section on no page from the Add panel, and un
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await expect(shared).toHaveCount(0);
 
-  await editMenu("Undo");
+  await editMenu(app, "Undo");
   await expect(shared.getByRole("button", { name: "Opening hours", exact: true })).toBeVisible();
   await left.getByRole("tab", { name: "Undo History" }).click();
   await expect(steps()).toContainText([
@@ -258,9 +264,11 @@ const padding = (box: Box, fromBottom = 6) => ({
   y: box.y + box.height - fromBottom,
 });
 
-test("Ctrl/Cmd+Shift-drag of a copy places another linked copy; Ctrl/Cmd-drag a section of the page's own (1.30)", async () => {
+test("Ctrl/Cmd+Shift-drag of a copy places another linked copy; Ctrl/Cmd-drag a section of the page's own (1.30)", async ({
+  app,
+}) => {
   await selectSection(page);
-  await saveAsShared("Welcome");
+  await saveAsShared(app, "Welcome");
   await expect(steps().first()).toHaveText("Saved “Welcome” as a shared section");
   const sections = canvas().locator(".site-section");
   const first = sections.first();

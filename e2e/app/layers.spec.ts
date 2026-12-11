@@ -1,12 +1,14 @@
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { ACTION_BAR_LABEL, SELECTED_COMPONENT } from "@webforge/engine/puck-dom";
 import { clickOnCanvas } from "./canvas-click.js";
-import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import { editor } from "./editor.js";
+import type { WebforgeApp } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
 import { exportFromEditor, stubFileDialogs } from "./sites.js";
+import { expect, test } from "./test.js";
 
 // Layers (1.24, F-ED-12): always shown under Add and Undo History, in Simple and Advanced mode
 // (ADR 0011), read-only in Content mode; selection in step with the canvas both ways; a move or a
@@ -15,28 +17,22 @@ import { exportFromEditor, stubFileDialogs } from "./sites.js";
 const STARTER_HEADING = "Welcome to our business";
 const STARTER_TEXT = "Tell visitors what you do and why they will love it.";
 
-let app: ElectronApplication;
 let page: Page;
 
-test.beforeEach(async () => {
-  app = await launchDesktopApp();
-  page = await app.firstWindow();
-  await waitForCanvas(page);
+// The fixture's window (test.ts), its app launched and closed for each test, the canvas waited for.
+test.beforeEach(async ({ page: window }) => {
+  page = window;
   await expect(canvas().locator("h1")).toHaveText(STARTER_HEADING);
 });
 
-test.afterEach(async () => {
-  await app.close();
-});
-
-const canvas = () => page.frameLocator(".editor__canvas iframe");
-const left = () => page.getByRole("region", { name: "Left panels" });
+const canvas = () => editor(page).canvas;
+const left = () => editor(page).left;
 const tree = () => left().getByRole("tree", { name: "Layers" });
 const row = (name: string) => tree().getByRole("treeitem", { name: new RegExp(`^${name}`) });
 /** The label of Puck's action bar, which names the selected element. */
 // The selected element's name, in its bar: a hovered element's chip is a label too (SP-1).
 const selected = () => canvas().locator(`${SELECTED_COMPONENT} ${ACTION_BAR_LABEL}`);
-const steps = () => page.locator(".undo-history__step");
+const steps = () => editor(page).undoSteps;
 
 /** How a layer shows, as its eye says, for each of the menu's choices. */
 const NOW: Readonly<Record<string, string>> = {
@@ -57,21 +53,23 @@ async function setShown(item: string, now: string, choice: string, on = row(item
   await page.getByRole("menuitemradio", { name: choice }).click();
 }
 
-/** Runs a View menu command, once a menu an earlier one closed has gone. */
-async function viewMenu(name: string): Promise<void> {
+/** Runs `app`'s View menu command `name`, once a menu an earlier one closed has gone. */
+async function viewMenu(app: WebforgeApp, name: string): Promise<void> {
   await expect(page.getByRole("menu")).toHaveCount(0);
   await chooseFromMenu(app, page, "View", name);
 }
 
-test("Layers shows with Add in Simple mode, and selects in step with the canvas", async () => {
+test("Layers shows with Add in Simple mode, and selects in step with the canvas", async ({
+  app,
+}) => {
   // A new window, in Simple mode: Layers and the Add panel at the same time (ADR 0011).
   await expect(row("Section")).toBeVisible();
   await expect(left().getByRole("tab", { name: "Add" })).toHaveAttribute("aria-selected", "true");
   await expect(left().getByRole("tabpanel", { name: "Add" })).toBeVisible();
   // Through Advanced mode and back, it stays.
-  await viewMenu("Use Advanced Mode");
+  await viewMenu(app, "Use Advanced Mode");
   await expect(row("Section")).toBeVisible();
-  await viewMenu("Use Simple Mode");
+  await viewMenu(app, "Use Simple Mode");
   await expect(row("Section")).toBeVisible();
 
   // Canvas → Layers, first: with nothing selected yet, no action bar covers the text.
@@ -131,7 +129,9 @@ test("lists the shared Header first and Footer last; the Header's eye hides it o
   await expect(canvas().locator(".site-header")).toHaveCount(1);
 });
 
-test("leaves out of the export a layer not published, and a draft page, but not one hidden while editing (UX-23, G37)", async () => {
+test("leaves out of the export a layer not published, and a draft page, but not one hidden while editing (UX-23, G37)", async ({
+  app,
+}) => {
   const parent = mkdtempSync(join(tmpdir(), "webforge-e2e-layers-"));
   try {
     await expect(row("Section")).toBeVisible();

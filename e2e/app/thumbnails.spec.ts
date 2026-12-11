@@ -1,18 +1,13 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { BACKGROUND_WAIT, timeForRun } from "./budget.js";
-import {
-  APP_START_TIMEOUT_MS,
-  launchDesktopApp,
-  removeWhenFree,
-  type WebforgeApp,
-  waitForCanvas,
-} from "./launch.js";
+import { APP_START_TIMEOUT_MS, removeWhenFree, type WebforgeApp, waitForCanvas } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
 import { stubFileDialogs } from "./sites.js";
 import { createFromTemplate, TEMPLATES } from "./templates.js";
+import { expect, test } from "./test.js";
 
 // Media's thumbnails come when they're wanted (#1682): on a new Café site, Settings › General's
 // Logo picker showed its eight pictures over a second after it opened (PR 1681's screenshots).
@@ -28,31 +23,28 @@ const A_MOMENT_MS = 5_000;
 /** The issue's limit: the Logo picker's last thumbnail drawn within this of Settings opening. */
 const THUMBNAILS_SHOWN_MS = 300;
 
+// The folder the Café is saved in.
 let dir: string;
-let app: WebforgeApp | undefined;
+
+// The fixture's app starts with no site, at Get started (test.ts).
+test.use({ launch: { site: false } });
 
 test.beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "webforge-thumbnails-"));
 });
 
-test.afterEach(async () => {
-  await app?.close();
-  app = undefined;
+test.afterEach(() => {
   void removeWhenFree(dir);
 });
 
-/** A new site from the Café template, its page drawn on the canvas. */
-async function newCafe(): Promise<{ readonly app: WebforgeApp; readonly page: Page }> {
-  const launched = await launchDesktopApp({ userDataDir: join(dir, "user-data"), site: false });
-  app = launched;
-  const page = await launched.firstWindow();
+/** A new site from the Café template, made in the fixture's window, its page drawn on the canvas. */
+async function newCafe(app: WebforgeApp, page: Page): Promise<void> {
   await expect(page.getByRole("heading", { name: "Get started" })).toBeVisible({
     timeout: APP_START_TIMEOUT_MS,
   });
-  await stubFileDialogs(launched, join(dir, "Café.wforge"));
+  await stubFileDialogs(app, join(dir, "Café.wforge"));
   await createFromTemplate(page, TEMPLATES[0]);
   await waitForCanvas(page);
-  return { app: launched, page };
 }
 
 /**
@@ -108,8 +100,11 @@ const report = (what: string, ms: number) => {
   console.log(`[thumbnails] ${what}: ${ms} ms`);
 };
 
-test("shows Settings' Logo picker's thumbnails at once, opened a moment after a new site", async () => {
-  const { app, page } = await newCafe();
+test("shows Settings' Logo picker's thumbnails at once, opened a moment after a new site", async ({
+  app,
+  page,
+}) => {
+  await newCafe(app, page);
   // As a person would: not in the same instant the page shows. A pause, which is what's measured,
   // not a wait for something to happen.
   // biome-ignore lint/suspicious/noPlaywrightWaitForTimeout: a person's pause, the case measured.
@@ -131,8 +126,8 @@ test("shows Settings' Logo picker's thumbnails at once, opened a moment after a 
   expect(ms).toBeLessThanOrEqual(timeForRun(THUMBNAILS_SHOWN_MS));
 });
 
-test("shows Settings' thumbnails opened the instant the page shows", async () => {
-  const { app, page } = await newCafe();
+test("shows Settings' thumbnails opened the instant the page shows", async ({ app, page }) => {
+  await newCafe(app, page);
 
   const ms = await timeThumbnails(page, '[role="dialog"]', 8, () =>
     chooseFromMenu(app, page, "Site", "Site Settings…"),
@@ -140,8 +135,8 @@ test("shows Settings' thumbnails opened the instant the page shows", async () =>
   report("Settings › General, the instant the page shows", ms);
 });
 
-test("shows Media's thumbnails opened the instant the page shows", async () => {
-  const { page } = await newCafe();
+test("shows Media's thumbnails opened the instant the page shows", async ({ app, page }) => {
+  await newCafe(app, page);
 
   const media = await timeThumbnails(page, 'section[aria-label="Media"]', 8, () =>
     page

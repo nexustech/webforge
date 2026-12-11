@@ -1,15 +1,15 @@
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
-import { launchDesktopApp } from "./launch.js";
+import type { Page } from "@playwright/test";
+import { editor } from "./editor.js";
+import { expect, test } from "./test.js";
 
 // Menu editor (1.21, F-ED-17): the menu follows the pages until edited; items are added with a
 // label and a link, reordered by keyboard or drag, and every change is one undo step.
 
-let app: ElectronApplication;
 let page: Page;
 
-test.beforeEach(async () => {
-  app = await launchDesktopApp();
-  page = await app.firstWindow();
+// The fixture's window (test.ts), its app launched and closed for each test, the canvas waited for.
+test.beforeEach(async ({ page: window }) => {
+  page = window;
   await page
     .getByRole("region", { name: "Left panels" })
     .getByRole("tab", { name: "Undo History" })
@@ -20,14 +20,10 @@ test.beforeEach(async () => {
     .click();
 });
 
-test.afterEach(async () => {
-  await app.close();
-});
-
 const menu = () => page.getByRole("region", { name: "Menu" });
 /** The menu's items, by the text they show. */
 const rows = () => menu().locator("[data-menu-item]");
-const steps = () => page.locator(".undo-history__step");
+const steps = () => editor(page).undoSteps;
 
 test("adds a button, reorders by keyboard and drag, and undoes it all", async () => {
   // A new page joins the menu while it follows the pages.
@@ -45,7 +41,7 @@ test("adds a button, reorders by keyboard and drag, and undoes it all", async ()
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(rows()).toHaveText(["My site", "New page", "Book now"]);
   // The canvas's Header shows the menu as the export will (1.21).
-  const canvasNav = page.frameLocator(".editor__canvas iframe").getByRole("navigation");
+  const canvasNav = editor(page).canvas.getByRole("navigation");
   await expect(canvasNav.getByRole("link")).toHaveText(["My site", "New page", "Book now"]);
 
   await menu().getByRole("button", { name: "Book now, button" }).focus();
