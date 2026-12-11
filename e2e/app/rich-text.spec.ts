@@ -2,7 +2,8 @@ import type { Page } from "@playwright/test";
 import { RICH_TEXT, RICH_TEXT_MENU } from "@webforge/engine/puck-dom";
 import { selectSection } from "./canvas-click.js";
 import { placeCaret, selectText } from "./caret.js";
-import { CANVAS_AREA, CANVAS_FRAME } from "./selectors.js";
+import { editor as editorOf } from "./editor.js";
+import { CANVAS_AREA, CANVAS_FRAME, LEFT_PANELS } from "./selectors.js";
 import { expect, test } from "./test.js";
 
 // Rich text on the canvas (1.23, F-ED-3): the format toolbar offers only the formatting a site
@@ -17,14 +18,14 @@ test.beforeEach(async ({ page: window }) => {
   page = window;
   // Undo History is the left column's second tab, after Add.
   await page
-    .getByRole("region", { name: "Left panels" })
+    .getByRole("region", { name: LEFT_PANELS })
     .getByRole("tab", { name: "Undo History" })
     .click();
 });
 
 const canvas = () => page.frameLocator(CANVAS_FRAME);
 const editor = () => canvas().locator(`.site-text ${RICH_TEXT}`);
-const steps = () => page.locator(".undo-history__step");
+const steps = () => editorOf(page).undoSteps;
 
 /**
  * Leaves the text, ending its editing session: the Section selected by its own padding, at a point

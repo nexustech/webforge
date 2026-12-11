@@ -76,7 +76,7 @@ test("narrows an Image by dragging a grip on its edge, snapping to a width, as o
   await expect.poll(width).toBe(448);
 
   await left.getByRole("tab", { name: "Undo History" }).click();
-  await expect(page.locator(".undo-history__step")).toHaveText([
+  await expect(editor(page).undoSteps).toHaveText([
     "Changed Image width",
     "Changed Image width",
     "Added Image",

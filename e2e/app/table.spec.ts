@@ -9,7 +9,8 @@ import {
 import { OPEN_WAIT } from "./budget.js";
 import { clickOnCanvas, editOnCanvas } from "./canvas-click.js";
 import { drag } from "./drag.js";
-import { CANVAS_FRAME } from "./selectors.js";
+import { editor } from "./editor.js";
+import { CANVAS_FRAME, LEFT_PANELS, RIGHT_PANELS } from "./selectors.js";
 import { settled } from "./settled.js";
 import { expect, test } from "./test.js";
 
@@ -25,8 +26,8 @@ test.beforeEach(({ page: window }) => {
 });
 
 const canvas = () => page.frameLocator(CANVAS_FRAME);
-const left = () => page.getByRole("region", { name: "Left panels" });
-const right = () => page.getByRole("region", { name: "Right panels" });
+const left = () => page.getByRole("region", { name: LEFT_PANELS });
+const right = () => page.getByRole("region", { name: RIGHT_PANELS });
 
 /**
  * How long a poll waits for the Table to be laid out, or outlined, as it should be (#1209). The
@@ -393,7 +394,7 @@ test("moves a row dragged over another, as one undoable step (#1144)", async () 
   const firsts = () => canvas().locator("tr.site-table-row > td:first-child");
   await expect(firsts()).toHaveText(["One", "Two", "Three"]);
   await left().getByRole("tab", { name: "Undo History" }).click();
-  const steps = page.locator(".undo-history__step");
+  const steps = editor(page).undoSteps;
 
   // The third row, pressed on its edge (its first cell's padding, not its text, which edits),
   // dragged above the first: the drop preview shows there before it is let go.

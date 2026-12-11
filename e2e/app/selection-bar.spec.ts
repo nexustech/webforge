@@ -7,7 +7,7 @@ import {
   SELECTED_COMPONENT,
 } from "@webforge/engine/puck-dom";
 import { APP_START_TIMEOUT_MS, waitForCanvas } from "./launch.js";
-import { CANVAS_FRAME } from "./selectors.js";
+import { CANVAS_FRAME, LEFT_PANELS } from "./selectors.js";
 import { clickSettled } from "./settled.js";
 import { stubFileDialogs } from "./sites.js";
 import { createFromTemplate, TEMPLATES } from "./templates.js";
@@ -205,7 +205,7 @@ const barProblem = () =>
 
 /** The Layers panel's rows, every element's, opened. */
 async function layers() {
-  const left = page.getByRole("region", { name: "Left panels" });
+  const left = page.getByRole("region", { name: LEFT_PANELS });
   await left.getByRole("tab", { name: "Layers" }).click();
   await left.getByRole("button", { name: "Expand all" }).click();
   const rows = left.getByRole("tree", { name: "Layers" }).getByRole("treeitem");
