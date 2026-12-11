@@ -18,7 +18,6 @@ const SESSION = "0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f";
 const HOST_KEY = `SHA256:${"a".repeat(43)}`;
 const PASSWORD = "test-only-hunter2";
 
-// A stand-in for safeStorage: reversible, and visibly not plain text.
 const sftp: FileTransferDestination = {
   protocol: "sftp",
   host: "ftp.example.com",

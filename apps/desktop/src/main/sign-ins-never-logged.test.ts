@@ -8,20 +8,25 @@ import { publishChannels } from "../shared/ipc/publish.js";
 import type { IpcEntry } from "../shared/ipc-api.js";
 import { createCredentialStore } from "./credential-store.js";
 import { reversingCipher } from "./credential-store.test-helper.js";
+import type { ExportRunner } from "./export-worker-client.js";
 import { fakeIpc } from "./fake-ipc.test-helper.js";
 import { loggedLines, MARKER } from "./log-capture.test-helper.js";
 import { netlifyApiFor, ROSAS } from "./netlify.test-helper.js";
 import { createNetlifySignIns } from "./netlify-auth.js";
 import { registerNetlifyHandlers } from "./netlify-ipc.js";
 import { registerDestinationHandlers } from "./publish-destinations-ipc.js";
-import { registerPublishHandlers } from "./publish-ipc.js";
+import { createKeyFiles, registerPublishHandlers } from "./publish-ipc.js";
 import { registerPublishRun } from "./publish-run.js";
+import { LIVE, publishableSite } from "./publish-run.test-helper.js";
 import { createPublishSecrets } from "./publish-secrets.js";
 import type { SiteStore } from "./site-store.js";
+import { saveVersion } from "./site-versions.js";
 
 // Every publish and netlify handler carries a sign-in (#2357, ADR 0018 §1): a password, a key's
-// passphrase, a Netlify token. None may reach a log line, an answer or an event: not when what it
-// calls throws with the sign-in in its message, nor when what it calls hands the sign-in back.
+// passphrase and the key, a Netlify token. None may reach a log line, an answer or an event. Three
+// passes: every call with every dependency throwing the sign-in; every flow over a real site file
+// and keychain, each handing the sign-in back; and that again with one dependency at a time
+// throwing it, so each handler's own `catch` meets it.
 
 /** Field names that hold a secret, in the requests' schemas. */
 const SECRET_FIELDS: ReadonlySet<string> = new Set([
@@ -49,20 +54,24 @@ const CARRY_A_SECRET = [
   "netlify:sign-in-with-token",
 ];
 
-/** The calls that reach a server: sent to this computer's closed port, so they fail at once. */
-const NOWHERE = { host: "127.0.0.1", port: 9 };
+/** Where a call that reaches a server goes: this computer's closed port, so it fails at once. */
+const NOWHERE = { host: "127.0.0.1", port: 9 } as const;
 
 const SESSION = "0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f";
 const OPERATION = "5d6e7f80-1a2b-4c3d-8e4f-5a6b7c8d9e0f";
+const SECOND_OPERATION = "6e7f8091-2b3c-4d4e-9f50-6b7c8d9e0f10";
 
-/** A file-transfer destination's settings, signing in with a password. */
+/** An SFTP destination signing in with a password, sent nowhere. */
 const SFTP = {
   protocol: "sftp",
-  host: "ftp.example.com",
   user: "rosa",
   folder: "/www",
   signIn: "password",
+  ...NOWHERE,
 } as const;
+
+/** The same, signing in with a private key. */
+const SFTP_KEY = { ...SFTP, signIn: "key" } as const;
 
 /** The host key the person trusts for {@link SFTP}. */
 const TRUST = { hostKey: `SHA256:${"a".repeat(43)}` };
@@ -73,23 +82,23 @@ afterEach(() => {
   for (const store of open.splice(0)) store.close();
 });
 
-/** `value` with every secret in it the marker, and how many it marked. */
+/** `args` with every secret in them the marker, every host sent nowhere, and how many it marked. */
 function marked(channel: string, args: readonly unknown[]): { args: unknown[]; count: number } {
   let count = 0;
   const walk = (value: unknown): unknown => {
     if (Array.isArray(value)) return value.map(walk);
     if (typeof value !== "object" || value === null) return value;
-    return Object.fromEntries(
-      Object.entries(value).map(([key, field]) => {
-        if (key === "host") return [key, NOWHERE.host];
-        if (key === "port") return [key, NOWHERE.port];
-        if (SECRET_FIELDS.has(key) && typeof field === "string") {
-          count += 1;
-          return [key, MARKER];
-        }
-        return [key, walk(field)];
-      }),
-    );
+    const fields = Object.entries(value).map(([key, field]) => {
+      if (SECRET_FIELDS.has(key) && typeof field === "string") {
+        count += 1;
+        return [key, MARKER];
+      }
+      return [key, walk(field)];
+    });
+    // A host's port is optional, so a sample has none: the protocol's own would be a real one.
+    return "host" in value
+      ? { ...Object.fromEntries(fields), ...NOWHERE }
+      : Object.fromEntries(fields);
   };
   const secret = SECRET_ARGUMENTS[channel] ?? [];
   const sent = args.map((arg, at) => {
@@ -104,16 +113,18 @@ function marked(channel: string, args: readonly unknown[]): { args: unknown[]; c
   return { args: sent, count };
 }
 
-/** What any dependency is in the failure pass: whatever it's asked, it throws with the marker. */
+/** What a dependency that fails throws: the marker alone, as a password is one word. */
+const failure = () => new Error(MARKER);
+
+/** What any dependency is in the first pass: whatever it's asked, it throws with the marker. */
 function throwing(): unknown {
   return new Proxy(() => undefined, {
     // `then` undefined, so `await` takes it as a value and not a promise.
     get: (_target, property) => (property === "then" ? undefined : throwing()),
     apply: () => {
-      // The marker alone, as a password is one word: the log redacts a sentence, not a token. In
-      // its message only: a code is a fixed token of the library's (`ENOENT`), which the log
+      // In its message only: a code is a fixed token of the library's (`ENOENT`), which the log
       // keeps by design (`errorCode`), never something a sign-in reaches.
-      throw new Error(MARKER);
+      throw failure();
     },
   });
 }
@@ -130,38 +141,48 @@ function dependencies(stand: () => unknown, own: Readonly<Record<string, unknown
   });
 }
 
-/** A call's answer, or what it failed with, within a second; a call that waits is left. */
+/**
+ * What a call that hasn't answered within five seconds leaves: the test fails on it. Windows takes
+ * about two to report a connection refused on this computer's own closed port.
+ */
+const WAITING = "still waiting";
+
+/** A call's answer, or what it failed with, within five seconds. */
 async function settled(call: Promise<unknown>): Promise<unknown> {
-  const timeout = new Promise((resolve) => setTimeout(() => resolve("still waiting"), 1_000));
-  return Promise.race([call.catch((error: unknown) => String(error)), timeout]);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise((resolve) => {
+    timer = setTimeout(() => resolve(WAITING), 5_000);
+  });
+  try {
+    return await Promise.race([call.catch((error: unknown) => String(error)), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
-/**
- * Every publish and netlify call, made with `stand`'s dependencies: what was logged, answered and
- * sent.
- */
-async function everyCall(stand: () => unknown) {
+/** Every publish and netlify call, each dependency throwing: what was logged, answered and sent. */
+async function everyCall() {
   const lines = loggedLines();
   const events: unknown[] = [];
   const fake = fakeIpc();
-  // Each takes its dependencies as `stand` makes them; a number or a callback the test needs is
-  // its own. The casts are the stand-ins'.
+  // Each takes its dependencies as stand-ins; a number or a callback the test needs is its own.
+  // The casts are the stand-ins'.
   registerPublishHandlers(
     fake.ipc,
     fake.trustedSender,
-    dependencies(stand, { timeoutMs: 200 }) as never,
-    stand() as never,
+    dependencies(throwing, { timeoutMs: 200 }) as never,
+    throwing() as never,
   );
-  registerDestinationHandlers(fake.ipc, fake.trustedSender, stand() as never);
+  registerDestinationHandlers(fake.ipc, fake.trustedSender, throwing() as never);
   registerPublishRun(
     fake.ipc,
     fake.trustedSender,
-    dependencies(stand, { sendProgress: (...sent: unknown[]) => events.push(sent) }) as never,
+    dependencies(throwing, { sendProgress: (...sent: unknown[]) => events.push(sent) }) as never,
   );
   registerNetlifyHandlers(
     fake.ipc,
     fake.trustedSender,
-    dependencies(stand, { accessTimeoutMs: 200 }) as never,
+    dependencies(throwing, { accessTimeoutMs: 200 }) as never,
   );
 
   const entries: readonly IpcEntry[] = [
@@ -181,129 +202,278 @@ async function everyCall(stand: () => unknown) {
   return { lines, events, answers, markedIn, entries, registered: fake.channels() };
 }
 
+/**
+ * `target` with a method throwing the marker instead whenever `fault` names it (`<name>.<method>`,
+ * asked as it's called), and every throw recorded in `hit`. A method of `wrap`'s gives back an
+ * object faulted the same way, under the name `wrap` gives it (`signIns.client` hands out
+ * `client`).
+ */
+function faulted<T extends object>(
+  target: T,
+  name: string,
+  fault: (method: string) => string | undefined,
+  hit: string[],
+  wrap: Readonly<Record<string, string>> = {},
+): T {
+  return new Proxy(target, {
+    get: (object, property) => {
+      const value: unknown = Reflect.get(object, property, object);
+      if (typeof value !== "function" || typeof property !== "string") return value;
+      const method = `${name}.${property}`;
+      const inner = wrap[method];
+      return (...args: unknown[]) => {
+        const thrown = fault(method);
+        if (thrown !== undefined) {
+          hit.push(thrown);
+          throw failure();
+        }
+        const result: unknown = Reflect.apply(value, object, args);
+        return inner !== undefined && typeof result === "object" && result !== null
+          ? faulted(result, inner, fault, hit)
+          : result;
+      };
+    },
+  });
+}
+
+/**
+ * Every publish and netlify flow over a real site file and keychain, with `faults` thrown: Netlify
+ * signing in (by its own sign-in and a pasted token), listing, making and checking sites, saving
+ * a destination and testing it; a file-transfer destination saved with a password and with a key
+ * and its passphrase, listed, tested and removed; and both published, and opened live. Every
+ * secret is the marker: the password, the passphrase, the key's text and Netlify's token.
+ */
+async function everyFlow(faults: ReadonlySet<string> = new Set()) {
+  const lines = loggedLines();
+  const hit: string[] = [];
+  /**
+   * The stage the flows are at: a fault named `<stage>/<method>` throws only then, so a call that
+   * needs what an earlier one made (a destination to remove) is reached with it.
+   */
+  let stage = "flows";
+  const fault = (method: string): string | undefined =>
+    [method, `${stage}/${method}`].find((each) => faults.has(each));
+  const events: unknown[] = [];
+  const tested: unknown[] = [];
+  const published: unknown[] = [];
+  const dir = tempDir();
+  const path = join(dir, "site.wforge");
+  ProjectStore.create(path, { name: "Rosa's Bakery" }).close();
+  const store = ProjectStore.open(path);
+  open.push(store);
+  store.saveSite(publishableSite());
+  const stored = faulted(store, "store", fault, hit);
+  const site: Pick<SiteStore, "withStore"> = { withStore: async (_kind, work) => work(stored) };
+  // The keychain as the app has it, over a stand-in for safeStorage.
+  const secrets = faulted(
+    createPublishSecrets(createCredentialStore(join(dir, "credentials.json"), reversingCipher())),
+    "secrets",
+    fault,
+    hit,
+  );
+  // Netlify hands back the marker as its token, as a sign-in and as a pasted token checked.
+  const netlify = netlifyApiFor(MARKER);
+  const signIns = faulted(
+    createNetlifySignIns({
+      clientId: "client",
+      fetch: netlify,
+      openExternal: async () => undefined,
+    }),
+    "signIns",
+    fault,
+    hit,
+    { "signIns.client": "client", "signIns.clientWith": "client" },
+  );
+  // A key whose text is the marker, as the person's private key file would be read.
+  const keys = createKeyFiles();
+  const keyHandle = keys.hold(MARKER);
+  const runner: Pick<ExportRunner, "publish"> = {
+    publish: async (job, options) => {
+      published.push(job);
+      options.onProgress?.({ stage: "uploading", done: 1, total: 12 });
+      return LIVE;
+    },
+  };
+  const live = { openExternal: async (_url: string) => undefined };
+
+  const fake = fakeIpc();
+  registerNetlifyHandlers(fake.ipc, fake.trustedSender, {
+    signIns,
+    site: () => site,
+    secrets,
+    fetchSite: netlify,
+    accessTimeoutMs: 200,
+  });
+  registerDestinationHandlers(fake.ipc, fake.trustedSender, {
+    site: () => site,
+    secrets,
+    keys,
+    test: async (...given) => {
+      tested.push(given);
+      return { ok: false, code: "network" };
+    },
+  });
+  registerPublishHandlers(
+    fake.ipc,
+    fake.trustedSender,
+    { chooseKeyFile: async () => undefined, timeoutMs: 200 },
+    keys,
+  );
+  registerPublishRun(fake.ipc, fake.trustedSender, {
+    site: () => ({
+      ...site,
+      staleReason: () => undefined,
+      readMedia: async () => undefined,
+      saveVersion: (version) => saveVersion(site as SiteStore, version),
+    }),
+    secrets,
+    trusted: async () => () => true,
+    fontsOf: async () => ({ fonts: [], families: [] }),
+    runner: faulted(runner, "runner", fault, hit),
+    sendProgress: (...sent: unknown[]) => events.push(sent),
+    versionsKept: () => 30,
+    flush: async () => undefined,
+    holdManifest: () => () => undefined,
+    openExternal: faulted(live, "live", fault, hit).openExternal,
+  });
+
+  const answers: unknown[] = [];
+  /** A call's answer, kept to check; one that fails is kept as what it failed with. */
+  const call = async (entry: IpcEntry, ...args: unknown[]): Promise<unknown> => {
+    // invokeRaw: the flows' arguments are built here, typed loosely; the contract checks them.
+    const answer = await settled(fake.invokeRaw(entry, ...args));
+    answers.push(answer);
+    return answer;
+  };
+  /** A field of an answer, or undefined: a fault may have made it fail. */
+  const field = (answer: unknown, ...path: string[]): string | undefined => {
+    let value: unknown = answer;
+    for (const key of path) {
+      value = typeof value === "object" && value !== null ? Reflect.get(value, key) : undefined;
+    }
+    return typeof value === "string" ? value : undefined;
+  };
+
+  // Netlify.
+  const handle = field(await call(netlifyChannels.signIn, OPERATION), "handle") ?? OPERATION;
+  await call(netlifyChannels.signInWithToken, MARKER);
+  await call(netlifyChannels.sites, SESSION, { handle });
+  await call(netlifyChannels.createSite, SESSION, { handle }, "rosas-new");
+  await call(netlifyChannels.checkAccess, SESSION, { handle }, ROSAS);
+  const rosas = { id: ROSAS, name: "rosas-bakery", url: "https://rosas-bakery.netlify.app" };
+  const netlifyId = field(
+    await call(netlifyChannels.saveDestination, SESSION, { name: "Live", site: rosas }, { handle }),
+    "destination",
+    "id",
+  );
+  if (netlifyId !== undefined) {
+    await call(netlifyChannels.testSaved, SESSION, netlifyId);
+    await call(netlifyChannels.sites, SESSION, { saved: netlifyId });
+  }
+
+  // File transfer: with a password, and with a key and its passphrase.
+  const withKey = { keyHandle, passphrase: MARKER };
+  await call(publishChannels.testConnection, SFTP, { password: MARKER }, TRUST);
+  await call(publishChannels.testConnection, SFTP_KEY, withKey, TRUST);
+  await call(publishChannels.readHostKey, NOWHERE.host, NOWHERE.port);
+  const save = (name: string, settings: typeof SFTP | typeof SFTP_KEY, signIn: object) =>
+    call(publishChannels.saveDestination, SESSION, { name, settings }, signIn, TRUST);
+  const passwordId = field(await save("Host", SFTP, { password: MARKER }), "destination", "id");
+  const keyId = field(await save("Key host", SFTP_KEY, withKey), "destination", "id");
+  await call(publishChannels.destinations, SESSION);
+  if (passwordId !== undefined) {
+    await call(publishChannels.testSavedDestination, SESSION, passwordId, SFTP, TRUST);
+  }
+  if (keyId !== undefined) {
+    await call(publishChannels.testSavedDestination, SESSION, keyId, SFTP_KEY, TRUST);
+  }
+
+  // Publishing to each, then opening what went live.
+  for (const [id, operation] of [
+    [passwordId, OPERATION],
+    [netlifyId, SECOND_OPERATION],
+  ] as const) {
+    if (id === undefined) continue;
+    await call(publishChannels.publish, SESSION, id, operation, { replaceOtherSite: false });
+    await call(publishChannels.openLive, operation);
+  }
+  stage = "removing";
+  if (keyId !== undefined) await call(publishChannels.removeDestination, SESSION, keyId);
+
+  return { lines, answers, events, hit, tested, published };
+}
+
+/** That nothing in `found` holds the marker, and that every call answered. */
+function expectNoSignIn(found: {
+  readonly lines: readonly string[];
+  readonly answers: readonly unknown[];
+  readonly events: readonly unknown[];
+}): void {
+  expect(found.answers).not.toContain(WAITING);
+  expect(found.lines.join("\n")).not.toContain(MARKER);
+  expect(JSON.stringify(found.answers)).not.toContain(MARKER);
+  expect(JSON.stringify(found.events)).not.toContain(MARKER);
+}
+
+/**
+ * One dependency's method at a time, thrown with the marker over {@link everyFlow}: what each
+ * handler's own `catch` meets. Each must be reached (`hit`), or the run checks nothing.
+ */
+const FAULTS = [
+  "signIns.signIn",
+  "signIns.signInWithToken",
+  "client.listSites",
+  "client.createSite",
+  "client.getSite",
+  "store.readMeta",
+  "store.writeMeta",
+  "secrets.state",
+  "secrets.signInFor",
+  "secrets.save",
+  "secrets.remove",
+  // Its saves first, so there's a destination to remove.
+  "removing/store.writeMeta",
+  "runner.publish",
+  "live.openExternal",
+] as const;
+
 describe("a sign-in reaches no log, answer or event (#2357)", () => {
-  it("from any publish or netlify call, when what it calls throws with it", {
+  it("from any publish or netlify call, when every dependency throws with it", {
     timeout: 60_000,
   }, async () => {
-    const { lines, events, answers, markedIn, entries, registered } = await everyCall(throwing);
+    const found = await everyCall();
 
     // Every call of both records has its handler, and each was made.
     expect(
-      entries.map(({ channel }) => channel).filter((channel) => !registered.includes(channel)),
+      found.entries
+        .map(({ channel }) => channel)
+        .filter((channel) => !found.registered.includes(channel)),
     ).toEqual([]);
     // Each request that carries a secret had it marked.
-    expect(markedIn.sort()).toEqual([...CARRY_A_SECRET].sort());
-    expect(lines.join("\n")).not.toContain(MARKER);
-    expect(JSON.stringify(answers)).not.toContain(MARKER);
-    expect(JSON.stringify(events)).not.toContain(MARKER);
+    expect(found.markedIn.sort()).toEqual([...CARRY_A_SECRET].sort());
+    expectNoSignIn(found);
   });
 
-  it("from the keychain's reads and Netlify's sign-ins, when they hand it back", {
+  it("from every publish and netlify flow, when the keychain and Netlify hand it back", {
     timeout: 60_000,
   }, async () => {
-    const lines = loggedLines();
-    const dir = tempDir();
-    const path = join(dir, "site.wforge");
-    ProjectStore.create(path, { name: "Rosa's Bakery" }).close();
-    const store = ProjectStore.open(path);
-    open.push(store);
-    // The keychain as the app has it, over a stand-in for safeStorage.
-    const secrets = createPublishSecrets(
-      createCredentialStore(join(dir, "credentials.json"), reversingCipher()),
-    );
-    const site: Pick<SiteStore, "withStore"> = { withStore: async (_kind, work) => work(store) };
-    // Netlify hands back the marker as its token, as a sign-in and as a pasted token checked.
-    const netlify = netlifyApiFor(MARKER);
-    const tested: unknown[] = [];
-    const fake = fakeIpc();
-    registerNetlifyHandlers(fake.ipc, fake.trustedSender, {
-      signIns: createNetlifySignIns({
-        clientId: "client",
-        fetch: netlify,
-        openExternal: async () => undefined,
-      }),
-      site: () => site,
-      secrets,
-      fetchSite: netlify,
-      accessTimeoutMs: 200,
-    });
-    registerDestinationHandlers(fake.ipc, fake.trustedSender, {
-      site: () => site,
-      secrets,
-      keys: { get: () => undefined },
-      test: async (...given) => {
-        tested.push(given);
-        return { ok: false, code: "network" };
-      },
-    });
-    registerPublishHandlers(fake.ipc, fake.trustedSender, {
-      chooseKeyFile: async () => undefined,
-      timeoutMs: 200,
-    });
-    const { invoke } = fake;
-    const answers: unknown[] = [];
-    const answered = async <T>(answer: Promise<T>): Promise<T> => {
-      const value = await answer;
-      answers.push(value);
-      return value;
-    };
+    const found = await everyFlow();
 
-    // Netlify: a sign-in, a pasted token, a destination saved with it, then read back.
-    const signedIn = await answered(invoke(netlifyChannels.signIn, OPERATION));
-    if (signedIn.status !== "signed-in") throw new Error(`not signed in: ${signedIn.status}`);
-    const pasted = await answered(invoke(netlifyChannels.signInWithToken, MARKER));
-    expect(pasted.status).toBe("signed-in");
-    const rosas = { id: ROSAS, name: "rosas-bakery", url: "https://rosas-bakery.netlify.app" };
-    await answered(invoke(netlifyChannels.sites, SESSION, { handle: signedIn.handle }));
-    await answered(
-      invoke(netlifyChannels.checkAccess, SESSION, { handle: signedIn.handle }, ROSAS),
-    );
-    const savedNetlify = await answered(
-      invoke(
-        netlifyChannels.saveDestination,
-        SESSION,
-        { name: "Live", site: rosas },
-        {
-          handle: signedIn.handle,
-        },
-      ),
-    );
-    if (savedNetlify.status !== "saved") throw new Error(`not saved: ${savedNetlify.status}`);
-    // The keychain read: its token reaches Netlify, and nothing else.
-    expect(
-      await answered(invoke(netlifyChannels.testSaved, SESSION, savedNetlify.destination.id)),
-    ).toEqual({ ok: true });
-    await answered(invoke(netlifyChannels.sites, SESSION, { saved: savedNetlify.destination.id }));
+    // The secrets went where they're meant to: the password, the passphrase and the key to the
+    // connection test, the saved sign-ins to the publishes, and progress came back.
+    for (const secret of ["password", "passphrase", "privateKey"]) {
+      expect(JSON.stringify(found.tested), secret).toContain(`"${secret}":"${MARKER}"`);
+    }
+    expect(found.published).toHaveLength(2);
+    expect(JSON.stringify(found.published)).toContain(MARKER);
+    expect(found.events).toHaveLength(2);
+    expectNoSignIn(found);
+  });
 
-    // A file-transfer destination: saved with its password, listed, then tested with it.
-    const settings = { ...SFTP, host: NOWHERE.host };
-    const savedFtp = await answered(
-      invoke(
-        publishChannels.saveDestination,
-        SESSION,
-        { name: "Host", settings },
-        {
-          password: MARKER,
-        },
-        TRUST,
-      ),
-    );
-    if (savedFtp.status !== "saved") throw new Error(`not saved: ${savedFtp.status}`);
-    await answered(invoke(publishChannels.destinations, SESSION));
-    await answered(
-      invoke(
-        publishChannels.testSavedDestination,
-        SESSION,
-        savedFtp.destination.id,
-        settings,
-        TRUST,
-      ),
-    );
-    // The keychain read: the password reached the test, where it's meant to go.
-    expect(JSON.stringify(tested)).toContain(MARKER);
-    await answered(invoke(publishChannels.testConnection, settings, { password: MARKER }, TRUST));
+  it.each(FAULTS)("from every flow, when %s throws with it", { timeout: 60_000 }, async (fault) => {
+    const found = await everyFlow(new Set([fault]));
 
-    expect(lines.join("\n")).not.toContain(MARKER);
-    expect(JSON.stringify(answers)).not.toContain(MARKER);
+    expect(found.hit).toContain(fault);
+    expectNoSignIn(found);
   });
 });
