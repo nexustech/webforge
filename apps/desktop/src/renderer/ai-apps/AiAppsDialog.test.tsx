@@ -36,7 +36,7 @@ function fakeMcp(start: Partial<McpStatus> = {}) {
       status = { ...status, enabled, address: enabled ? ADDRESS : null };
       return status;
     }),
-    seenMoved: vi.fn<McpApi["seenMoved"]>(async () => undefined),
+    seenMoved: vi.fn<McpApi["seenMoved"]>(async () => null),
     setUnasked: vi.fn(async (id: string, minutes: number | null) => {
       const until = minutes === null ? null : 1_000_000 + minutes * 60_000;
       status = {

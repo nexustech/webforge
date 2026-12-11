@@ -2,6 +2,8 @@ import { canvasChannels } from "../shared/ipc/canvas.js";
 import { clipboardChannels } from "../shared/ipc/clipboard.js";
 import { fontsChannels } from "../shared/ipc/fonts.js";
 import { helpChannels } from "../shared/ipc/help.js";
+import { mcpChannels } from "../shared/ipc/mcp.js";
+import { netlifyChannels } from "../shared/ipc/netlify.js";
 import { postsChannels } from "../shared/ipc/posts.js";
 import { prefsChannels } from "../shared/ipc/prefs.js";
 import { templatesChannels } from "../shared/ipc/templates.js";
@@ -20,9 +22,7 @@ import {
   logDroppedEvent,
   type Subscribe,
 } from "./api/call.js";
-import { mcpApi } from "./api/mcp.js";
 import { mediaApi, type PathOfFile } from "./api/media.js";
-import { netlifyApi } from "./api/netlify.js";
 import { previewApi } from "./api/preview.js";
 import { projectApi } from "./api/project.js";
 import { publishApi } from "./api/publish.js";
@@ -52,7 +52,7 @@ export function createWebforgeApi(
     canvas: callsOf(callEntry, canvasChannels),
     clipboard: callsOf(callEntry, clipboardChannels),
     fonts: callsOf(callEntry, fontsChannels),
-    media: mediaApi(call, pathOf),
+    media: mediaApi(callEntry, pathOf),
     prefs: callsOf(callEntry, prefsChannels),
     project: projectApi(call, listen),
     site: siteApi(call, listen),
@@ -62,9 +62,9 @@ export function createWebforgeApi(
     publish: publishApi(call, listen),
     trust: callsOf(callEntry, trustChannels),
     versions: versionsApi(call, listen),
-    mcp: mcpApi(call),
+    mcp: callsOf(callEntry, mcpChannels),
     help: callsOf(callEntry, helpChannels),
-    netlify: netlifyApi(call),
+    netlify: callsOf(callEntry, netlifyChannels),
     updates: updatesApi(callEntry, listen),
     posts: callsOf(callEntry, postsChannels),
     assistant: assistantApi(call, listen),

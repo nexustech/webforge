@@ -4,6 +4,7 @@ import { DEFAULT_THEME, type SiteSnapshot } from "@webforge/model";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ExportOutcome } from "../shared/export-worker-protocol.js";
+import { mediaChannels } from "../shared/ipc/media.js";
 import { type IpcRequest, ipcContract } from "../shared/ipc-contract.js";
 import { registerExportHandlers } from "./export-ipc.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
@@ -203,7 +204,7 @@ describe("the usage summary holds nothing of a site (BD-1)", () => {
       } as never,
       { chooseMediaFiles: async () => undefined },
     );
-    await invoke(ipcContract.importMedia, SESSION, [
+    await invoke(mediaChannels.import, SESSION, [
       { fileName: `${MARKER}.png`, data: new Uint8Array([1, 2, 3, 4]) },
     ]);
 
