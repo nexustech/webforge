@@ -29,7 +29,7 @@ function shown(provider: AssistantStatus["provider"] = { kind: "openrouter", sig
     update: vi.fn<AssistantApi["update"]>(async () => status),
     signIn: vi.fn<AssistantApi["signIn"]>(),
     finishSignIn: vi.fn<AssistantApi["finishSignIn"]>(),
-    cancelSignIn: vi.fn<AssistantApi["cancelSignIn"]>(async () => undefined),
+    cancelSignIn: vi.fn<AssistantApi["cancelSignIn"]>(async () => null),
     setKey: vi.fn<AssistantApi["setKey"]>(),
   };
   render(<ProviderSection status={status} api={api} onStatus={vi.fn()} />);
@@ -181,7 +181,7 @@ describe("what Assistant settings asks about before closing (#1439)", () => {
       update: vi.fn<AssistantApi["update"]>(async () => ({ ...FAKE_STATUS, provider })),
       signIn: vi.fn<AssistantApi["signIn"]>(),
       finishSignIn: vi.fn<AssistantApi["finishSignIn"]>(),
-      cancelSignIn: vi.fn<AssistantApi["cancelSignIn"]>(async () => undefined),
+      cancelSignIn: vi.fn<AssistantApi["cancelSignIn"]>(async () => null),
       setKey: vi.fn<AssistantApi["setKey"]>(),
     };
     const draw = (now: AssistantStatus["provider"]) => (

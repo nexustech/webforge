@@ -294,9 +294,9 @@ The renderer reaches the main process only through `window.webforge`, the preloa
 - **its contract,** in `shared/ipc/<domain>.ts`: each call's channel (`<domain>:<call>`) and its request and response as zod schemas, which main checks on every call;
 - **listed** in `shared/ipc-contract.ts` (`ipcContract` and `ipcDomains`) and in `WebforgeApi`;
 - **the preload's builder,** `preload/api/<domain>.ts`, listed in `preload/api.ts`;
-- **main's handlers,** `main/<domain>-ipc.ts`, registered with `registerIpcHandler` (which refuses a renderer it doesn't trust), as a feature (`<domain>Feature`) listed last in `startApp`'s `features` (`main/app.ts`, #985).
+- **main's handlers,** `main/<domain>-ipc.ts`, registered with `registerDomain`, one handler for each entry of the domain's record, which refuses a renderer it doesn't trust (`registerIpcHandler` for a domain not yet converted, #1987), as a feature (`<domain>Feature`) listed last in `startApp`'s `features` (`main/app.ts`, #985).
 
-**One definition per call** (#1987, under way: `themes`, `trust`, `canvas`, `clipboard`, `fonts`, `posts`, `prefs`, `templates`, `updates`, `help`, `mcp`, `media`, `netlify`, `preview`, `publish`, `site` and `versions` so far). A converted domain keys its channels by the method name its API gives each (`themesChannels.list`), and the rest comes from that record:
+**One definition per call** (#1987, under way: `themes`, `trust`, `canvas`, `clipboard`, `fonts`, `posts`, `prefs`, `templates`, `updates`, `help`, `mcp`, `media`, `netlify`, `preview`, `publish`, `site`, `versions`, `ai` and `assistant` so far). A converted domain keys its channels by the method name its API gives each (`themesChannels.list`), and the rest comes from that record:
 
 - its API is `ApiOf<typeof themesChannels>` (`shared/ipc-api.ts`), so there's no interface to write;
 - the preload builds it with `callsOf(callEntry, themesChannels)`;
@@ -304,7 +304,7 @@ The renderer reaches the main process only through `window.webforge`, the preloa
 
 A domain with events, or a call with logic of its own, adds them by hand with `DomainApi<typeof xChannels, Extras>`: an extra can't share a name with a generated method, which fails to compile, so a hand-written one can't replace it (`updates`' `onStatus`). A method's array and tuple arguments are readonly to the renderer, as it holds them, an optional or nullable one's too. A window other than the editor has its own calls apart, in `windowChannels` (the Help window's `helpWindowChannels`), registered for that window's page only.
 
-A call that only a hand-written method makes, and isn't a method itself, goes in `internalChannels` (`media`'s `importPaths`, which its `importFiles` makes once the preload has read the files' paths). The preload leaves trailing `undefined` arguments out of a request, so an optional argument a caller doesn't have isn't sent. A request's trailing element that takes `undefined` must therefore be `.optional()`, which `ipc-contract.test.ts` checks.
+A call that only a hand-written method makes, and isn't a method itself, goes in `internalChannels` (`media`'s `importPaths`, which its `importFiles` makes once the preload has read the files' paths). A domain whose API is all hand-written, as `ai`'s is (`onRequest` and `onBrief`, which answer main's requests and briefs), keeps all its calls there and isn't in `ipcDomains`. The preload leaves trailing `undefined` arguments out of a request, so an optional argument a caller doesn't have isn't sent. A request's trailing element that takes `undefined` must therefore be `.optional()`, which `ipc-contract.test.ts` checks.
 
 `allChannels` lists every domain's entries, every window's, and the internal calls, for the wire-level checks. `ipcContract` keeps the domains not yet converted, by their old names, until the last one moves.
 

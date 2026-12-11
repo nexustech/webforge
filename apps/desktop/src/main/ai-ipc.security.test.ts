@@ -1,7 +1,6 @@
 // Security review S21 (docs/reviews/2026-10-30-security-review.md), restored by #658.
 import { describe, expect, it } from "vitest";
-import { AI_INPUT_MAX_CHARS, type AiRequest } from "../shared/ipc/ai.js";
-import { ipcContract } from "../shared/ipc-contract.js";
+import { AI_INPUT_MAX_CHARS, type AiRequest, aiInternalChannels } from "../shared/ipc/ai.js";
 import { type AiWindow, registerAiHandlers } from "./ai-ipc.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 
@@ -30,7 +29,7 @@ function bridge() {
 describe("security review ai-4: AiBridge.ask validates and bounds requests", () => {
   it("refuses a malformed request at once without forwarding it", async () => {
     const { ai, sent, invoke } = bridge();
-    await invoke(ipcContract.aiListening, SESSION, true);
+    await invoke(aiInternalChannels.listening, SESSION, true);
     for (const malformed of [
       { kind: "command", name: "x y", input: {}, app: "" },
       { kind: "query", name: "outline", input: "x".repeat(AI_INPUT_MAX_CHARS) },
@@ -47,7 +46,7 @@ describe("security review ai-4: AiBridge.ask validates and bounds requests", () 
 
   it("caps the number of requests waiting for the renderer", async () => {
     const { ai, sent, invoke } = bridge();
-    await invoke(ipcContract.aiListening, SESSION, true);
+    await invoke(aiInternalChannels.listening, SESSION, true);
     const outline: AiRequest = { kind: "query", name: "outline", input: {} };
     const extra = [];
     for (let i = 0; i < 1_000; i++) extra.push(ai.ask(outline));

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { AiRequest, AiResponse } from "../../shared/ipc/ai.js";
 import { aiApi } from "./ai.js";
-import { createCall, createListen } from "./call.js";
+import { createCallEntry, createListen } from "./call.js";
 import { fakeSubscribe } from "./call.test-helper.js";
 
 const SESSION = "11111111-1111-4111-8111-111111111111";
@@ -16,7 +16,7 @@ describe("the ai API's requests (4.8, 6.9b)", () => {
   it("calls the cancel of a request main cancels, and of no other", async () => {
     const { subscribe, listeners } = fakeSubscribe();
     const invoke = vi.fn(async () => null);
-    const api = aiApi(createCall(invoke), createListen(subscribe, vi.fn()));
+    const api = aiApi(createCallEntry(invoke), createListen(subscribe, vi.fn()));
     const cancelled = new Set<number>();
     const answers = new Map<number, (response: AiResponse) => void>();
     let next = 1;
