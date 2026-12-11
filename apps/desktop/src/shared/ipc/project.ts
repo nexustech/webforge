@@ -375,15 +375,15 @@ export const projectChannels = {
     response: readSiteResultSchema,
   },
   /**
-   * Saves changed documents of the open site in one transaction (autosave). The main process
-   * applies them to the site it holds and saves only if the result is a valid site.
+   * Saves changed documents of the open site in one transaction (autosave), if it is still the
+   * opening `sessionId` names. The main process applies them to the site it holds and saves only
+   * if the result is a valid site.
    */
   commit: {
     channel: "project:commit",
     request: z.tuple([sessionIdSchema, z.array(siteDocumentChangeSchema).max(10_000)]),
     response: commitResultSchema,
   },
-  /** The open site's editor state (Design or Content mode), or `null` without an open site. */
   /** The Recent list, most recently opened first. */
   listRecent: {
     channel: "project:list-recent",
@@ -414,12 +414,15 @@ export const projectChannels = {
     request: z.tuple([]),
     response: z.null(),
   },
+  /** The open site's editor state (Design or Content mode), or `null` without an open site. */
   getUiState: {
     channel: "project:get-ui-state",
     request: z.tuple([]),
     response: siteUiStateSchema.nullable(),
   },
-  /** Remembers the editor state with the open site. */
+  /**
+   * Remembers the editor state with the open site, if it is still the opening `sessionId` names.
+   */
   setUiState: {
     channel: "project:set-ui-state",
     request: z.tuple([sessionIdSchema, siteUiChangeSchema]),
