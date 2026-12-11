@@ -6,6 +6,7 @@ import { createSite, type SiteDoc } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import {
   closedIfItThrows,
+  isRunning,
   launchDesktopApp,
   newUserDataDir,
   removeWhenFree,
@@ -75,13 +76,32 @@ type Fixtures = {
   readonly page: Page;
   /** Starts the app again, on the same user data: see {@link Relaunch}. */
   readonly relaunch: Relaunch;
+  /**
+   * A folder of the test's own in the system's temporary folder, for the files it makes (a site it
+   * saves, an export): removed after the test, only once its app has closed (#2342).
+   */
+  readonly folder: string;
 };
 
-/** The app's run for a test: its first launch, and how to start it again. */
+/** The app's run for a test: its first launch, how to start it again, and its folder. */
 type Session = {
   readonly first: WebforgeApp;
   readonly relaunch: Relaunch;
+  readonly folder: string;
 };
+
+/** How long a process the test closed may still be listed as running: Windows takes a moment. */
+const GONE_WITHIN_MS = 10_000;
+
+/** Those of `ids` still running after up to {@link GONE_WITHIN_MS}. */
+async function stillRunning(ids: readonly (number | undefined)[]): Promise<readonly number[]> {
+  const until = Date.now() + GONE_WITHIN_MS;
+  for (;;) {
+    const left = ids.filter((id): id is number => isRunning(id));
+    if (left.length === 0 || Date.now() >= until) return left;
+    await new Promise((settled) => setTimeout(settled, 200));
+  }
+}
 
 /** How long a failed test's screenshot of the window may take: a hung renderer never gives one. */
 const SCREENSHOT_TIMEOUT_MS = 5_000;
@@ -142,11 +162,33 @@ export const test = base.extend<Options & Fixtures & { readonly session: Session
       userDataDir,
       args: [...(launch.args ?? []), ...(written === undefined ? [] : [written.path])],
     };
+    // Never inside the repository, whose folders lint and the checks read.
+    const folder = mkdtempSync(join(tmpdir(), "webforge-e2e-test-"));
+    // Every app the test launched, by process: none may still run as its folders go.
+    const launched: (number | undefined)[] = [];
     let running: WebforgeApp | undefined;
     let window: Page | undefined;
     let first: WebforgeApp | undefined;
+    /**
+     * Removes the test's folders, only once its apps have gone (#2342): removed under a running
+     * app, a site file could go before its last save. Called after the close has been awaited, so
+     * it checks the order, not the timing; Windows may list a closed process for a moment, so it
+     * waits a little before it says so, and then throws rather than remove anything.
+     */
+    const removeFolders = async () => {
+      const left = await stillRunning(launched);
+      if (left.length > 0) {
+        throw new Error(
+          `the test's folder ${folder} would be removed while its app still runs (process ${left.join(", ")}, #2342)`,
+        );
+      }
+      void removeWhenFree(folder);
+      if (written !== undefined) void removeWhenFree(written.folder);
+      if (launch.userDataDir === undefined) void removeWhenFree(userDataDir);
+    };
     try {
       running = await launchDesktopApp(given);
+      launched.push(running.process().pid);
       first = running;
       const relaunch: Relaunch = async (options = {}) => {
         checkSiteFile(siteFile, options);
@@ -157,6 +199,7 @@ export const test = base.extend<Options & Fixtures & { readonly session: Session
         window = undefined;
         const next = { ...given, ...options, userDataDir };
         const app = await launchDesktopApp(next);
+        launched.push(app.process().pid);
         let page: Page | undefined;
         await closedIfItThrows(app, async () => {
           page = await app.firstWindow();
@@ -167,7 +210,7 @@ export const test = base.extend<Options & Fixtures & { readonly session: Session
         window = page;
         return { app, page };
       };
-      await use({ first, relaunch });
+      await use({ first, relaunch, folder });
     } finally {
       try {
         // A failed test keeps what the window showed: the relaunched app's after a relaunch, else
@@ -179,8 +222,7 @@ export const test = base.extend<Options & Fixtures & { readonly session: Session
         }
         await running?.close();
       } finally {
-        if (written !== undefined) void removeWhenFree(written.folder);
-        if (launch.userDataDir === undefined) void removeWhenFree(userDataDir);
+        await removeFolders();
       }
     }
   },
@@ -191,6 +233,10 @@ export const test = base.extend<Options & Fixtures & { readonly session: Session
 
   relaunch: async ({ session }, use) => {
     await use(session.relaunch);
+  },
+
+  folder: async ({ session }, use) => {
+    await use(session.folder);
   },
 
   page: async ({ app, launch }, use) => {

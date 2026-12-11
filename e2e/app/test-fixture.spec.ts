@@ -1,5 +1,5 @@
-import { existsSync } from "node:fs";
-import { dirname } from "node:path";
+import { existsSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { isRunning, REMOVE_POLL_MS } from "./launch.js";
 import { expect, test } from "./test.js";
 
@@ -13,6 +13,7 @@ const left: {
   pid?: number | undefined;
   folder?: string | undefined;
   userData?: string | undefined;
+  testFolder?: string | undefined;
   attachments?: readonly string[];
 } = {};
 
@@ -33,12 +34,15 @@ checked.use({ siteFile: { name: "Fixture", build: () => undefined } });
 
 checked(
   "a failing test is failed, with the app and its site file up (expected to fail)",
-  async ({ app, page }) => {
+  async ({ app, page, folder }) => {
     checked.fail();
     left.pid = app.process().pid;
     const site = (await app.evaluate(() => process.argv)).find((arg) => arg.endsWith(".wforge"));
     left.folder = site === undefined ? undefined : dirname(site);
     left.userData = await app.evaluate(({ app: electron }) => electron.getPath("userData"));
+    // A file of the test's own in its folder (#2342), which must go once its app has.
+    writeFileSync(join(folder, "made.txt"), "the test's own");
+    left.testFolder = folder;
     await expect(page.getByRole("banner")).toBeVisible();
     expect("a failure", "on purpose").toBe("the fixture's to clean up after");
   },
@@ -50,11 +54,15 @@ checked("closed the failed test's app, removed its folder and kept a screenshot"
   await expect.poll(() => isRunning(left.pid), { timeout: 30_000 }).toBe(false);
   expect(left.folder, "the failing test's site folder").toBeDefined();
   expect(left.userData, "the failing test's user data folder").toBeDefined();
+  expect(left.testFolder, "the failing test's own folder").toBeDefined();
   // As long as removeWhenFree may take on a busy Windows runner (#1112): 40 tries, 200 ms more
   // between each, about 164 s.
   checked.setTimeout(REMOVE_POLL_MS + 30_000);
   await expect.poll(() => existsSync(left.folder ?? ""), { timeout: REMOVE_POLL_MS }).toBe(false);
   await expect.poll(() => existsSync(left.userData ?? ""), { timeout: REMOVE_POLL_MS }).toBe(false);
+  await expect
+    .poll(() => existsSync(left.testFolder ?? ""), { timeout: REMOVE_POLL_MS })
+    .toBe(false);
   expect(left.attachments).toContain("window");
 });
 
