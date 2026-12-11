@@ -1,30 +1,26 @@
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { DRAWER_ITEM } from "@webforge/engine/puck-dom";
 import { clickOnCanvas } from "./canvas-click.js";
 import { below, boxOf, drag } from "./drag.js";
-import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import { editor } from "./editor.js";
+import { CANVAS_FRAME } from "./selectors.js";
+import { expect, test } from "./test.js";
 
 // Add panel (1.13, F-ED-1): sections and elements added by click or drag, each one "Added …"
 // step; never the Header, Footer or an FAQ's questions; the canvas's + opens it at its place;
 // hidden in Content mode.
 
-let app: ElectronApplication;
 let page: Page;
 
-test.beforeEach(async () => {
-  app = await launchDesktopApp();
-  page = await app.firstWindow();
-  await waitForCanvas(page);
+// The fixture's window (test.ts), its app launched and closed for each test, the canvas waited for.
+test.beforeEach(({ page: window }) => {
+  page = window;
 });
 
-test.afterEach(async () => {
-  await app.close();
-});
-
-const canvas = () => page.frameLocator(".editor__canvas iframe");
-const left = () => page.getByRole("region", { name: "Left panels" });
+const canvas = () => editor(page).canvas;
+const left = () => editor(page).left;
 const item = (name: string) => left().getByRole("button", { name, exact: true });
-const steps = () => page.locator(".undo-history__step");
+const steps = () => editor(page).undoSteps;
 
 test("adds sections and elements by click, never the Header, Footer or a question", async () => {
   await expect(left().getByRole("tab", { name: "Add" })).toHaveAttribute("aria-selected", "true");
@@ -127,11 +123,11 @@ for (const how of ["a right-click", "a Ctrl+click on macOS"] as const) {
     await expect(menu).toHaveCount(0);
     // Gone, having faded: the focus stays on the page pressed, not taken back to the item, and
     // still does two frames later, past the closing menu's own handling as its content goes.
-    await expect(page.locator(".editor__canvas iframe")).toBeFocused();
+    await expect(page.locator(CANVAS_FRAME)).toBeFocused();
     await page.evaluate(
       () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
     );
-    await expect(page.locator(".editor__canvas iframe")).toBeFocused();
+    await expect(page.locator(CANVAS_FRAME)).toBeFocused();
     await expect(item("Hero")).not.toBeFocused();
 
     await expect(canvas().locator(".site-hero")).toHaveCount(0);
