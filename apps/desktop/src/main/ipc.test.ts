@@ -1,6 +1,8 @@
 import { DEFAULT_THEME } from "@webforge/model";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
+import { canvasChannels } from "../shared/ipc/canvas.js";
+import { clipboardChannels } from "../shared/ipc/clipboard.js";
 import type { IpcChannels } from "../shared/ipc-api.js";
 import { ipcContract } from "../shared/ipc-contract.js";
 import { fakeIpc, TEST_APP_URL } from "./fake-ipc.test-helper.js";
@@ -97,18 +99,19 @@ describe("registerIpcHandler's failures (R4, #237)", () => {
     const fail = async () => {
       throw fsError();
     };
-    registerIpcHandler(ipc, "readClipboard", isTrusted, fail);
-    registerIpcHandler(ipc, "compileCanvasCss", isTrusted, fail);
+    // Each call alone, as a domain of one.
+    registerDomain(ipc, isTrusted, { read: clipboardChannels.read }, { read: fail });
+    registerDomain(ipc, isTrusted, { compileCss: canvasChannels.compileCss }, { compileCss: fail });
 
     await expect(
-      invoke(ipcContract.readClipboard, "9b2f6c1e-4d3a-4f7b-8e21-5c6d7a8b9c0d"),
+      invoke(clipboardChannels.read, "9b2f6c1e-4d3a-4f7b-8e21-5c6d7a8b9c0d"),
     ).resolves.toEqual({
       status: "failed",
       reason: "unknown",
     });
     // A contract whose failed answer has no reason.
     const request = { theme: DEFAULT_THEME, candidates: [] };
-    await expect(invoke(ipcContract.compileCanvasCss, request)).resolves.toEqual({
+    await expect(invoke(canvasChannels.compileCss, request)).resolves.toEqual({
       status: "failed",
     });
     expect(JSON.stringify(log.mock.calls)).not.toContain(PATH);

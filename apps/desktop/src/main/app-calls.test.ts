@@ -1,5 +1,6 @@
 import type { Session } from "electron";
 import { describe, expect, it, vi } from "vitest";
+import { helpChannels } from "../shared/ipc/help.js";
 import { ipcContract } from "../shared/ipc-contract.js";
 import { type AppCallsDeps, appCallsFeature } from "./app-calls.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
@@ -59,7 +60,7 @@ describe("appCallsFeature (#985)", () => {
         ipcContract.setSpellCheckLanguage.channel,
         ipcContract.openGuide.channel,
         ipcContract.listLicences.channel,
-        ipcContract.helpOpen.channel,
+        helpChannels.open.channel,
       ]),
     );
   });

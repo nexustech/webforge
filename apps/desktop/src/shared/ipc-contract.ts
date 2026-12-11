@@ -5,7 +5,7 @@ import { assistantChannels } from "./ipc/assistant.js";
 import { canvasChannels } from "./ipc/canvas.js";
 import { clipboardChannels } from "./ipc/clipboard.js";
 import { fontsChannels } from "./ipc/fonts.js";
-import { helpChannels } from "./ipc/help.js";
+import { helpChannels, helpWindowChannels } from "./ipc/help.js";
 import { mcpChannels } from "./ipc/mcp.js";
 import { mediaChannels } from "./ipc/media.js";
 import { netlifyChannels } from "./ipc/netlify.js";
@@ -50,24 +50,15 @@ export type { ExportResult } from "./ipc/site.js";
  */
 export const ipcContract = {
   ...appChannels,
-  ...canvasChannels,
-  ...clipboardChannels,
-  ...fontsChannels,
   ...mediaChannels,
-  ...prefsChannels,
   ...projectChannels,
   ...siteChannels,
-  ...templatesChannels,
   ...aiChannels,
   ...previewChannels,
   ...publishChannels,
-  ...trustChannels,
   ...versionsChannels,
   ...mcpChannels,
-  ...helpChannels,
   ...netlifyChannels,
-  ...updatesChannels,
-  ...postsChannels,
   ...assistantChannels,
 } as const;
 
@@ -97,13 +88,22 @@ export const ipcDomains = {
 } as const;
 
 /**
+ * The calls of windows other than the editor (#1987), keyed by domain as {@link ipcDomains} is: the
+ * Help window's, which main registers for that window only.
+ */
+export const windowChannels = {
+  help: helpWindowChannels,
+} as const;
+
+/**
  * Every call's contract entry, of every domain (#1987): what the wire-level checks go through (every
  * channel handled, each one's session). `ipcContract` keys the domains not yet keyed by method
  * name, by their old names, until the last moves.
  */
-export const allChannels: readonly IpcEntry[] = Object.values(ipcDomains).flatMap(
-  (channels): IpcEntry[] => Object.values(channels),
-);
+export const allChannels: readonly IpcEntry[] = [
+  ...Object.values(ipcDomains),
+  ...Object.values(windowChannels),
+].flatMap((channels): IpcEntry[] => Object.values(channels));
 
 /** Name of an entry in {@link ipcContract}. */
 export type IpcName = keyof typeof ipcContract;

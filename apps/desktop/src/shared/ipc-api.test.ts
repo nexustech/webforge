@@ -1,5 +1,6 @@
 import { describe, expectTypeOf, it } from "vitest";
 import { z } from "zod";
+import type { UpdatesApi, updatesChannels } from "./ipc/updates.js";
 import type { ApiOf, DomainApi, IpcChannels } from "./ipc-api.js";
 
 /** A domain of the tests' own: one call, which takes a list. */
@@ -21,5 +22,6 @@ describe("a domain's API (#1987)", () => {
     >();
     // @ts-expect-error: `count` is a generated method, so a hand-written one can't replace it.
     expectTypeOf<DomainApi<typeof testChannels, { readonly count: () => Promise<number> }>>();
+    expectTypeOf<keyof UpdatesApi>().toEqualTypeOf<keyof typeof updatesChannels | "onStatus">();
   });
 });
