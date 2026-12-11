@@ -127,6 +127,8 @@ test("the new user data folder goes with the test's, once its app has closed", a
 // and the test that would remove it fails, naming both; the site file's and user data's folders go
 // either way, once nothing holds them. Once it has exited, the folder goes too.
 test("keeps a test's folder while an app it launched still runs, and says so (#2342)", async () => {
+  // Two removals waited for, each up to REMOVE_POLL_MS.
+  test.setTimeout(2 * REMOVE_POLL_MS + 30_000);
   const folder = mkdtempSync(join(tmpdir(), "webforge-guard-test-"));
   const other = mkdtempSync(join(tmpdir(), "webforge-guard-other-"));
   const running = { pid: 4242, exitCode: null, signalCode: null };
