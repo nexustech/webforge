@@ -9,12 +9,13 @@ import {
   type AiResponse,
   ANSWER_WITHIN_MS,
   aiEvents,
+  aiInternalChannels,
   type BriefOutcome,
   type SiteBrief,
   siteBriefSchema,
 } from "../shared/ipc/ai.js";
 import type { AiWindow } from "./ai-ipc.js";
-import { registerIpcHandler } from "./ipc.js";
+import { registerDomain } from "./ipc.js";
 import { businessKindKey, categoryKey, templateNameKey } from "./main-strings.js";
 import { sendEvent } from "./send-event.js";
 
@@ -208,10 +209,13 @@ export function createSiteBriefs(options: SiteBriefsOptions) {
 
   return {
     register(ipc: Pick<IpcMain, "handle">, isTrustedSender: (senderUrl: string) => boolean): void {
-      registerIpcHandler(ipc, "aiBriefAnswer", isTrustedSender, (id, outcome) => {
-        decide(id, outcome);
-        return null;
-      });
+      // `ai`'s one call that isn't ai-ipc.ts's: the window's answer to a brief it was sent.
+      registerDomain(
+        ipc,
+        isTrustedSender,
+        { briefAnswer: aiInternalChannels.briefAnswer },
+        { briefAnswer: (id, outcome) => decide(id, outcome) },
+      );
     },
 
     /** The choices a brief has, for the `siteChoices` tool. */

@@ -374,7 +374,7 @@ export type ChannelSamples = {
 };
 
 /**
- * Checks each of `channels`, a `shared/ipc` module's (`aiChannels`): a request and a response
+ * Checks each of `channels`, a `shared/ipc` module's (`themesChannels`): a request and a response
  * round-trip; the request refuses an argument too many, a wrong type and a string or list over its
  * limit; and a strict object refuses a key it doesn't know. `samples` gives what the kit can't make.
  *
