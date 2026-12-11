@@ -3,7 +3,7 @@ import { ChevronRightIcon, TriangleAlertIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { cn } from "../../lib/cn.js";
 import { DropdownMenuItem } from "../ui/dropdown-menu.js";
-import { PointMenu, useRowMenus } from "../ui/row-actions.js";
+import { PointMenu, type RowMenu } from "../ui/row-actions.js";
 import { WithTooltip } from "../ui/tooltip.js";
 import type {
   DeviceValue,
@@ -162,6 +162,7 @@ export function FieldRow({
   device,
   onReset,
   onResetToDefault,
+  resetMenu,
   query,
 }: {
   readonly idPrefix: string;
@@ -174,6 +175,8 @@ export function FieldRow({
   readonly device: string | undefined;
   readonly onReset: EditPanelProps["onReset"] | undefined;
   readonly onResetToDefault: EditPanelProps["onResetToDefault"] | undefined;
+  /** Its label's right-click menu, from the list's `useRowMenus`: one open at a time. */
+  readonly resetMenu: RowMenu;
 }) {
   const renderers = useFieldRenderers();
   const id = `${idPrefix}-${field.name}`;
@@ -192,7 +195,6 @@ export function FieldRow({
       : undefined;
   // The label's right-click menu, with Reset, only where the panel can reset: never an item that's
   // on and does nothing, nor a menu with nothing in it.
-  const resetMenu = useRowMenus().of(field.name);
   const resetMenuOpener = onResetToDefault === undefined ? undefined : resetMenu.onContextMenu;
   const wide = isWide(field);
   // Its rows per device, open or not (SP-5).

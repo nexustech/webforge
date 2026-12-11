@@ -125,6 +125,9 @@ for (const how of ["a right-click", "a Ctrl+click on macOS"] as const) {
     await page.mouse.down();
     await page.mouse.up();
     await expect(menu).toHaveCount(0);
+    // Gone, having faded: the focus stays on the page pressed, not taken back to the item.
+    await expect(page.locator(".editor__canvas iframe")).toBeFocused();
+    await expect(item("Hero")).not.toBeFocused();
 
     await expect(canvas().locator(".site-hero")).toHaveCount(0);
     await left().getByRole("tab", { name: "Undo History" }).click();

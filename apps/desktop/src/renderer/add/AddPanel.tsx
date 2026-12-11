@@ -10,6 +10,7 @@ import {
   LiveEmptyState,
   PointMenu,
   RowActions,
+  type RowMenu,
   ScrollArea,
   Tabs,
   TabsContent,
@@ -104,6 +105,7 @@ function AddButton({
   dragSource,
   withMenu,
   favourites,
+  favouriteMenu,
   preview,
 }: {
   readonly item: AddItem;
@@ -118,6 +120,8 @@ function AddButton({
   /** Leaves room for the item's "…" menu. */
   readonly withMenu: boolean;
   readonly favourites: AddPanelProps["favourites"];
+  /** Its right-click menu, from the list's `useRowMenus`: one open at a time across the panel. */
+  readonly favouriteMenu: RowMenu;
   readonly preview: AddPanelProps["preview"];
 }) {
   const ref = useRef<HTMLButtonElement>(null);
@@ -167,7 +171,6 @@ function AddButton({
   // A suggested item is offered only under Suggested, so it can't be a favourite.
   const canFavour = favourites !== undefined && item.suggested !== true;
   // Right-click, or the keyboard's context-menu key (Shift+F10) on the focused item.
-  const favouriteMenu = useRowMenus().of(item.type);
   let trigger: ReactNode = (
     // A plain row (LF-6): no outline, its kind's icon, the hover colour of a list.
     <Button
@@ -285,6 +288,8 @@ export function AddPanel({
   const [closed, setClosed] = useState<ReadonlySet<string>>(() => new Set());
   const searching = query.trim() !== "";
   // A shared section's dialog opens once its menu has closed, so focus stays in the dialog.
+  // The items' right-click menus, one open at a time.
+  const itemMenus = useRowMenus();
   const menuDialog = useMenuDialog(
     (next: { readonly kind: keyof SharedSectionActions; readonly id: SharedSectionId }) =>
       sharedActions?.[next.kind](next.id),
@@ -347,6 +352,8 @@ export function AddPanel({
                         dragSource={dragSource}
                         withMenu={shared !== undefined}
                         favourites={favourites}
+                        // By its group too: Favourites lists an item its category lists as well.
+                        favouriteMenu={itemMenus.of(`${key}:${item.type}`)}
                         preview={preview}
                       />
                       {shared !== undefined && (

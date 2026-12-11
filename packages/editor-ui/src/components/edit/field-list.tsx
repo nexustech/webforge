@@ -160,8 +160,8 @@ export function FieldList({
   onCopy,
   stickyHeadings,
 }: FieldListProps) {
-  // Each group heading's right-click menu, one open at a time.
-  const headingMenus = useRowMenus();
+  // The right-click menus of its group headings and field labels, one open at a time.
+  const menus = useRowMenus();
   const searching = query !== "";
   if (fields.length === 0 && !searching) {
     return <EmptyState>{t("editPanel.noFields")}</EmptyState>;
@@ -273,7 +273,7 @@ export function FieldList({
                 data-changed={changed.length > 0 ? "" : undefined}
                 aria-describedby={dotted ? `${bodyId}-changed` : undefined}
                 onClick={() => onToggle(key)}
-                onContextMenu={headingMenus.of(key).onContextMenu}
+                onContextMenu={menus.of(`group:${key}`).onContextMenu}
                 onKeyDown={(event) => {
                   if (!(event.ctrlKey || event.metaKey)) return;
                   // Ctrl/Cmd + Enter opens or closes every group, Cmd + Esc resets this one
@@ -304,7 +304,7 @@ export function FieldList({
                 ) : null}
               </button>
               <PointMenu
-                menu={headingMenus.of(key)}
+                menu={menus.of(`group:${key}`)}
                 label={name}
                 items={() => (
                   <>
@@ -383,6 +383,7 @@ export function FieldList({
                     device={device}
                     onReset={onReset}
                     onResetToDefault={onResetToDefault}
+                    resetMenu={menus.of(`field:${field.name}`)}
                     query={query}
                   />
                 ))}

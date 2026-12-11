@@ -71,17 +71,18 @@ export function useMenuClosing<
 }
 
 /**
- * Whether something outside the menu bar took the focus while the menu faded out: a field the
- * chosen command focused, or one the person clicked (the Stylesheet's editor, 6.8). The focus then
- * stays there rather than going back to the menu's title.
+ * Whether something outside the menu took the focus while it faded out: a field the chosen command
+ * focused, or one the person clicked (the Stylesheet's editor, 6.8; the Add panel's search after a
+ * right-click, #1975). The focus then stays there rather than going back to where the menu opened
+ * from (a menu bar's title, a right-clicked row). `menu` matches the menu's own elements: by
+ * default a menu bar's.
  */
-export function focusMovedAway(event: Event): boolean {
+export function focusMovedAway(
+  event: Event,
+  menu = '[data-slot="menubar"], [data-slot="menubar-content"]',
+): boolean {
   const target = event.currentTarget;
   const document = (target instanceof Node ? target.ownerDocument : null) ?? globalThis.document;
   const active = document.activeElement;
-  return (
-    active !== null &&
-    active !== document.body &&
-    active.closest('[data-slot="menubar"], [data-slot="menubar-content"]') === null
-  );
+  return active !== null && active !== document.body && active.closest(menu) === null;
 }

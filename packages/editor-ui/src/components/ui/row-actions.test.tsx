@@ -150,6 +150,7 @@ function Items({ onFavour = () => {} }: { readonly onFavour?: (name: string) => 
   const menus = useRowMenus();
   return (
     <>
+      <input aria-label="Search" />
       {["FAQ", "Hero"].map((name) => (
         <div key={name}>
           <button type="button" onContextMenu={menus.of(name).onContextMenu}>
@@ -208,5 +209,25 @@ describe("a right-click's menu with no button (#1975)", () => {
 
     expect(screen.queryByRole("menu")).toBeNull();
     expect(document.activeElement).toBe(faq);
+  });
+
+  it("leaves the focus where a press outside put it, rather than taking it back (#1975)", async () => {
+    const user = userEvent.setup();
+    const onFavour = vi.fn();
+    render(<Items onFavour={onFavour} />);
+    const hero = screen.getByRole("button", { name: "Hero" });
+    hero.focus();
+    fireEvent.contextMenu(hero, { button: 2, clientX: 40, clientY: 12 });
+    expect(screen.getByRole("menu", { name: "Hero" })).toBeTruthy();
+
+    // A click in the search box closes the menu, and the typing goes there.
+    const search = screen.getByRole("textbox", { name: "Search" });
+    await user.click(search);
+    await user.keyboard("faq");
+
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(document.activeElement).toBe(search);
+    expect((search as HTMLInputElement).value).toBe("faq");
+    expect(onFavour).not.toHaveBeenCalled();
   });
 });

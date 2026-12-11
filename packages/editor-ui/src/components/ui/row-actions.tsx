@@ -4,6 +4,7 @@ import { type MouseEvent, type ReactNode, useRef, useState } from "react";
 import { cn } from "../../lib/cn.js";
 import { Button } from "./button.js";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "./dropdown-menu.js";
+import { focusMovedAway } from "./menu-closing.js";
 
 /** Where a menu opens, in the window's coordinates. */
 export type MenuPoint = { readonly x: number; readonly y: number };
@@ -199,12 +200,16 @@ export type PointMenuProps = {
   readonly onCloseAutoFocus?: (event: Event) => void;
 };
 
+/** A dropdown menu's own elements, which the focus can be in as it closes (an item chosen). */
+const MENU_CONTENT = '[data-slot="dropdown-menu-content"], [data-slot="dropdown-menu-sub-content"]';
+
 /**
- * A right-click's menu with no "…" button (#1975): the Add panel's items, the Edit panel's groups
- * and fields. It opens at the pointer, or below the thing from the keyboard (Shift+F10, the Menu
- * key), as a `DropdownMenu`, so it closes as every other menu does (`useMenuClosing`, #689), and
- * gives the focus back to what had it. The editor's one way to open a menu at a point: a row with
- * a "…" button too uses {@link RowActions}, which draws this.
+ * The right-click menu of something with no "…" button (#1975): the Add panel's items, the Edit
+ * panel's groups and fields. It opens at the pointer, or below the thing from the keyboard
+ * (Shift+F10, the Menu key), as a `DropdownMenu`, so it closes as every other menu does
+ * (`useMenuClosing`, #689). It gives the focus back to what had it, unless a press or the focus
+ * outside closed it, which keeps the focus where it went. A row with a "…" button uses
+ * {@link RowActions}, which draws this for its right-click.
  */
 export function PointMenu({ menu, label, items, onCloseAutoFocus }: PointMenuProps) {
   return (
@@ -224,6 +229,8 @@ export function PointMenu({ menu, label, items, onCloseAutoFocus }: PointMenuPro
           onCloseAutoFocus?.(event);
           if (event.defaultPrevented) return;
           event.preventDefault();
+          // Closed by a press or the focus elsewhere, which keeps it (a field clicked, #1975).
+          if (focusMovedAway(event, MENU_CONTENT)) return;
           menu.restoreFocus();
         }}
       >
