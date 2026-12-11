@@ -332,7 +332,7 @@ export {
   publishDestinationsSchema,
 } from "./publish-destinations.js";
 export { isDraftPage, previewedSite, publishedSite } from "./published-site.js";
-export { entriesOf, isKeyOf, keysOf } from "./records.js";
+export { entriesOf, isKeyOf, keysOf, mapEntriesOf } from "./records.js";
 export type { Breakpoint, Responsive, ResponsiveValue } from "./responsive.js";
 export {
   breakpointForWidth,
