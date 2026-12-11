@@ -1,7 +1,8 @@
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { isRunning, REMOVE_POLL_MS } from "./launch.js";
-import { expect, test } from "./test.js";
+import { expect, removeOnceGone, test } from "./test.js";
 
 // The app's specs' fixture (#1978, test.ts) checks itself: after a test that fails, the app it
 // launched is closed, the site file it wrote is gone with its folder, so is the test's own user data
@@ -90,4 +91,31 @@ test("relaunch closes the app first, then starts it again on the same user data"
     userData,
   );
   await expect(again.page.getByRole("banner")).toBeVisible();
+});
+
+// The guard (#2342): a test's own folder is never removed while an app it launched still runs.
+// Given processes as Node keeps them, no app is launched: one that hasn't exited keeps the folder,
+// and the test that would remove it fails, naming both; the site file's and user data's folders go
+// either way, once nothing holds them. Once it has exited, the folder goes too.
+test("keeps a test's folder while an app it launched still runs, and says so (#2342)", async () => {
+  const folder = mkdtempSync(join(tmpdir(), "webforge-guard-test-"));
+  const other = mkdtempSync(join(tmpdir(), "webforge-guard-other-"));
+  const running = { pid: 4242, exitCode: null, signalCode: null };
+
+  await expect(removeOnceGone([running], folder, [other], 300)).rejects.toThrow(
+    `the test's folder ${folder} would be removed while its app still runs (process 4242, #2342)`,
+  );
+  expect(existsSync(folder), "the test's folder, kept").toBe(true);
+  await expect.poll(() => existsSync(other), { timeout: REMOVE_POLL_MS }).toBe(false);
+
+  await removeOnceGone(
+    [
+      { ...running, exitCode: 0 },
+      { ...running, signalCode: "SIGTERM" },
+    ],
+    folder,
+    [],
+    300,
+  );
+  await expect.poll(() => existsSync(folder), { timeout: REMOVE_POLL_MS }).toBe(false);
 });
