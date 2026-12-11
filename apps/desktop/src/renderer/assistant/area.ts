@@ -1,8 +1,10 @@
 import { toast } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
-import type { Area, WindowContext } from "../editor/areas.js";
+import type { Area, EditorContext, WindowContext } from "../editor/areas.js";
+import { disposers } from "../editor/disposers.js";
 import { reportFailure } from "../log.js";
 import { siteSession } from "../storage/index.js";
+import { businessDraftOverlay, rewriteOverlay } from "./assistant-overlays.js";
 import { registerAssistantExamples } from "./register-assistant-examples.js";
 import { registerAssistantPanel } from "./register-assistant-panel.js";
 import { registerAssistantSettings } from "./register-assistant-settings.js";
@@ -41,4 +43,17 @@ export const assistantPanelArea: Area<WindowContext> = {
       assistantSettings.remove();
     };
   },
+};
+
+/**
+ * The writing help on the canvas (#873) and the business details' draft (5.20): what the editor
+ * draws for the assistant, with its engine (#2006).
+ */
+export const assistantOverlaysArea: Area<EditorContext> = {
+  id: "assistantOverlays",
+  register: ({ api, overlays }) =>
+    disposers(
+      overlays.register({ id: "rewrite", component: rewriteOverlay(api) }),
+      overlays.register({ id: "businessDraft", component: businessDraftOverlay(api) }),
+    ).dispose,
 };
