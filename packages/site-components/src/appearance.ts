@@ -29,7 +29,7 @@ const FONTS = ["default", "heading", "body", "accent"] as const;
 const SIZES = ["default", "small", "body", "h6", "h5", "h4", "h3", "h2", "h1"] as const;
 const WEIGHTS = ["default", "normal", "medium", "semibold", "bold"] as const;
 const CASES = ["default", "normal", "uppercase", "lowercase", "capitalize"] as const;
-const ALIGNMENTS = ["default", "left", "centre", "right"] as const;
+const LOOK_ALIGNMENTS = ["default", "left", "centre", "right"] as const;
 /**
  * Text colours: the theme's, Text and Brand to Second accent, with shades (ADR 0009's hex in
  * Advanced mode). `theme` leaves the item's own colour: the colour field offers it as *Theme's*.
@@ -138,7 +138,7 @@ export const APPEARANCE_FIELDS = {
     kind: "select",
     label: t("field.look.align"),
     ...IN_GROUP,
-    options: optionsOf("field.look.align.", ALIGNMENTS),
+    options: optionsOf("field.look.align.", LOOK_ALIGNMENTS),
   },
   lookColor: {
     kind: "color",
@@ -392,7 +392,7 @@ export const DIALOG_TITLE_FIELDS = {
   lookSubtitleAlign: select(
     t("field.look.subtitleAlign"),
     STYLE_GROUPS.title,
-    optionsOf("field.look.align.", ALIGNMENTS),
+    optionsOf("field.look.align.", LOOK_ALIGNMENTS),
   ),
 } as const satisfies Readonly<Record<string, FieldDef>>;
 
@@ -428,7 +428,7 @@ const CASE_CLASSES: Readonly<Record<(typeof CASES)[number], string>> = {
   lowercase: "lowercase!",
   capitalize: "capitalize!",
 };
-const ALIGN_CLASSES: Readonly<Record<(typeof ALIGNMENTS)[number], string>> = {
+const ALIGN_CLASSES: Readonly<Record<(typeof LOOK_ALIGNMENTS)[number], string>> = {
   default: "",
   left: "text-left!",
   centre: "text-center!",

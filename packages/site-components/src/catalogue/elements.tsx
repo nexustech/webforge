@@ -48,12 +48,13 @@ import {
 } from "./column-layouts.js";
 import { IMAGE_SHAPE, IMAGE_SHAPES, type ImageShape } from "./image-shapes.js";
 
-const ALIGNMENTS = ["left", "centre", "right"] as const;
+/** Where an element can sit across its section. */
+const ELEMENT_ALIGNMENTS = ["left", "centre", "right"] as const;
 /** Where an element sits across its section: Left, Centre or Right. */
 export const ALIGNMENT_FIELD = {
   kind: "select",
   label: t("field.alignment"),
-  options: optionsOf("field.alignment.", ALIGNMENTS),
+  options: optionsOf("field.alignment.", ELEMENT_ALIGNMENTS),
 } as const satisfies FieldDef;
 
 const IMAGE_WIDTHS = ["small", "medium", "large", "full"] as const;
@@ -343,8 +344,15 @@ export const BUTTON_ALIGN_CLASS = {
   right: "justify-end",
 } as const;
 
-/** A Button's alignment, with its hint under it on the canvas (#1256). */
-const HINT_ALIGN_CLASS = { left: "items-start", centre: "items-center", right: "items-end" };
+/**
+ * An element's items in a column across its section, by its alignment: a Button with its hint
+ * under it on the canvas (#1256), and the Buy button's items.
+ */
+export const ITEMS_ALIGN_CLASS = {
+  left: "items-start",
+  centre: "items-center",
+  right: "items-end",
+} as const;
 
 /** An Outline button's look at rest, held when hovered: no fill, its border and text its colour. */
 const OUTLINE_HELD =
@@ -419,7 +427,7 @@ const button = defineComponent({
     const hinted = hint !== undefined && hint !== null;
     return (
       <div
-        className={`site-button flex ${hinted ? `flex-col gap-2 ${HINT_ALIGN_CLASS[values.alignment]}` : BUTTON_ALIGN_CLASS[values.alignment]}${marginClasses(values.margin)}${entranceClasses(values)}`}
+        className={`site-button flex ${hinted ? `flex-col gap-2 ${ITEMS_ALIGN_CLASS[values.alignment]}` : BUTTON_ALIGN_CLASS[values.alignment]}${marginClasses(values.margin)}${entranceClasses(values)}`}
         {...entranceAttributes(values)}
       >
         {label === "" || (!linked && !hinted) ? null : linked ? (

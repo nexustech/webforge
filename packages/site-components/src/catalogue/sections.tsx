@@ -16,7 +16,8 @@ import { optionsOf } from "../options.js";
 import { Picture, placedPicture } from "../picture.js";
 import { BodyText, ButtonLink, SectionIntro, SectionLead, SectionTitle } from "../typography.js";
 
-const ALIGNMENTS = ["centre", "left"] as const;
+/** Where a Hero's text sits: centred, or on the left. */
+const HERO_ALIGNMENTS = ["centre", "left"] as const;
 const HERO_LAYOUTS = ["split", "centred", "background", "minimal"] as const;
 /** How tall the Hero is (HH-4): as its content, most of the window, or all of it. */
 const HERO_HEIGHTS = ["fit", "tall", "screen"] as const;
@@ -171,7 +172,7 @@ const hero = defineSection({
     alignment: {
       kind: "select",
       label: t("field.alignment"),
-      options: optionsOf("field.alignment.", ALIGNMENTS),
+      options: optionsOf("field.alignment.", HERO_ALIGNMENTS),
     },
     image: { kind: "media", label: t("field.image") },
     height: {
