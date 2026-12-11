@@ -48,6 +48,8 @@ The brief never carries the plan you critiqued or the author's reasoning.
 
 - The same reviewer checks the new head (continue it with SendMessage). If a restart or compaction ended it, a fresh one gets the findings and the head they were made on.
 - **A push that only merges `main`** you check yourself: its combined diff settles conflicts and adds nothing neither side had. Scan `git diff --stat origin/main...origin/<branch>` for files that recently landed on `main` and are now deleted (PR 161 reverted another PR's file this way).
+- **The Merge queue's update of a reviewed PR onto `main`** is a `main` merge too, and needs no new review.
+- **A description-only edit** leaves the head unchanged, so it needs no new review. Have the author confirm the head didn't move.
 - Any other push after the review goes back to a reviewer. If the PR is armed, turn auto-merge off first (`gh pr merge <n> --disable-auto`).
 
 ## 5. Arm, in two separate calls
@@ -67,13 +69,15 @@ gh api repos/{owner}/{repo}/compare/main...<head> --jq .behind_by
 gh run list --workflow ci.yml --commit <head> --event pull_request
 ```
 
-A code PR is in flight when it has auto-merge on, is up to date with `main`, and its CI is running or held. If one is, and this PR is up to date too (a docs PR usually is), hold it until that PR merges, fails or conflicts.
+A code PR is in flight when it has auto-merge on, is up to date with `main`, and its CI is running or held. If one is, and this PR is up to date too (CLEAN; a docs PR usually is), hold it until that PR merges, fails or conflicts. A PR that is behind `main` can be armed while another is in flight: the queue brings it up to date afterwards.
 
 **Call two: arm.**
 
 ```
-gh pr merge <n> --auto --squash
+gh pr merge <n> --auto --squash --match-head-commit <reviewed sha>
 ```
+
+`--match-head-commit` lets auto-merge fire only on the head the reviewer passed.
 
 Never chain the two. Chained on 1 Dec, PR 1836 merged over PR 1837's run.
 
@@ -85,6 +89,7 @@ If auto mode refuses the arm, leave that PR, arm the others, and ask the owner i
 
 - The PR's author watches for the merge. Check that it started its watcher.
 - **A re-run on an armed PR:** the flaky-test issue is filed first, or auto-merge is turned off first. A passing re-run merges at once (PR 2152). See `ci-failure`.
+- **A failure on the head the queue updated** follows `ci-failure` the same way: the issue first, then a re-run of that head (PR 2328).
 - **The review passed before CI did:** say so; the author messages again when "CI passed" is green.
 
 ## Never
