@@ -254,8 +254,8 @@ export function registerProjectHandlers(
         options.chosen?.();
         return open(path);
       },
-      // Save a Copy as ZIP… (4.7): the site with its last changes, where the person chooses.
-      // A copy of the site the renderer was loaded for: never of one a hand-off opened meanwhile (#663).
+      // Save a Copy as ZIP… (4.7): the site with its last changes, where the person chooses. A copy
+      // of the site the renderer was loaded for: never of one a hand-off opened meanwhile (#663).
       saveZip: async (sessionId) => {
         const site = session.forSession(sessionId);
         const stale = site.staleReason();
@@ -310,8 +310,8 @@ export function registerProjectHandlers(
           size: kept.size,
         };
       },
-      // Save the Copy from Before the Update… (#1525): the kept file, byte for byte, where the person
-      // chooses; never opened or migrated, so the older Webforge opens it.
+      // Save the Copy from Before the Update… (#1525): the kept file, byte for byte, where the
+      // person chooses; never opened or migrated, so the older Webforge opens it.
       saveKeptCopy: async (sessionId) => {
         if (session.staleReason(sessionId) === "stale-session") return { status: "canceled" };
         const current = session.current();
@@ -346,8 +346,8 @@ export function registerProjectHandlers(
           return { status: "failed", reason: "unknown" };
         }
       },
-      // Open Site from ZIP… (4.7): the ZIP checked before anything else is asked, then saved as a new
-      // site where the person chooses, named as it was.
+      // Open Site from ZIP… (4.7): the ZIP checked before anything else is asked, then saved as a
+      // new site where the person chooses, named as it was.
       openZip: async () => {
         const zipPath = await dialogs.chooseSiteZipToOpen();
         if (zipPath === undefined) return { status: "canceled" };
@@ -391,7 +391,8 @@ export function registerProjectHandlers(
         await recent?.clearUnpinned();
       },
       // File › Close Site (#1016): saved and its canvas kept for Recent, as before a switch, then
-      // closed. Only by the editor loaded for the site open now: one a hand-off replaced closes nothing.
+      // closed. Only by the editor loaded for the site open now: one a hand-off replaced closes
+      // nothing.
       close: (sessionId) =>
         queue.run(
           async () => {
@@ -406,16 +407,16 @@ export function registerProjectHandlers(
         ),
       getCurrent: () => session.current(),
       readSite: () => session.readSite(),
-      // Only from a renderer loaded for the site open now (R6): a save on its way while another site
-      // replaced it is refused, now and again once the store gate lets it in (R13b).
+      // Only from a renderer loaded for the site open now (R6): a save on its way while another
+      // site replaced it is refused, now and again once the store gate lets it in (R13b).
       commit: async (sessionId, changes) => {
         const reason = session.staleReason(sessionId);
         const result =
           reason === undefined
             ? await session.commit(changes, sessionId)
             : ({ status: "failed", reason } as const);
-        // Why a save failed, by its reason, in the usage summary (5.40). Another site opening meanwhile
-        // isn't a failure of saving.
+        // Why a save failed, by its reason, in the usage summary (5.40). Another site opening
+        // meanwhile isn't a failure of saving.
         if (result.status === "failed" && result.reason !== "stale-session") {
           recordUsage({ kind: "saveFailed", reason: result.reason });
         }
