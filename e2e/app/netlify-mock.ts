@@ -177,3 +177,16 @@ export async function startMockNetlify(): Promise<MockNetlify> {
     close: () => new Promise((resolve) => server.close(() => resolve())),
   };
 }
+
+/**
+ * Runs `use` with a mock of Netlify's API started, and stops it after: the `netlify` fixture both
+ * Netlify specs give their tests, the mock started before the app and stopped once it has closed.
+ */
+export async function withMockNetlify(use: (mock: MockNetlify) => Promise<void>): Promise<void> {
+  const mock = await startMockNetlify();
+  try {
+    await use(mock);
+  } finally {
+    await mock.close();
+  }
+}

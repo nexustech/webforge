@@ -1,25 +1,18 @@
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
-import { createSite, newId, type PageId } from "@webforge/model";
-import { ProjectStore } from "@webforge/storage";
-import { launchDesktopApp, removeWhenFree, waitForCanvas } from "./launch.js";
+import type { ElectronApplication, Page } from "@playwright/test";
+import { newId, type PageId, type SiteDoc } from "@webforge/model";
+import { editor } from "./editor.js";
+import type { WebforgeApp } from "./launch.js";
 import { exportFromEditor, stubFileDialogs } from "./sites.js";
+import { expect, test } from "./test.js";
 
 // Export from the editor (3.3): the web address prompt, the export dialog, the site built in the
 // export utility process and written to the folder or ZIP chosen in the (stubbed) dialog, and the
 // report, whose Open Site button opens the export from disk (stubbed, so no browser opens).
 
-let app: ElectronApplication;
-let page: Page;
-const parent = mkdtempSync(join(tmpdir(), "webforge-e2e-export-"));
-
-test.beforeAll(async () => {
-  app = await launchDesktopApp();
-  page = await app.firstWindow();
-  await page.waitForLoadState("domcontentloaded");
-  // What Open Site and Show ZIP File would open, instead of opening it.
+/** Has Open Site and Show ZIP File note what they would open, instead of opening it. */
+async function stubShell(app: ElectronApplication): Promise<void> {
   await app.evaluate(({ shell }) => {
     const opened: string[] = [];
     Object.assign(globalThis, { opened });
@@ -33,19 +26,14 @@ test.beforeAll(async () => {
       },
     });
   });
-});
-
-test.afterAll(async () => {
-  await app.close();
-  void removeWhenFree(parent);
-});
+}
 
 /** What Open Site and Show ZIP File asked the system to open. */
-const opened = () =>
+const opened = (app: WebforgeApp) =>
   app.evaluate(() => (globalThis as unknown as { opened: string[] }).opened.slice());
 
 /** File → Export Site…, past the web address prompt while the site has none (X3). */
-async function startExport(webAddress: "skip" | "skip-always" | "not-asked") {
+async function startExport(page: Page, webAddress: "skip" | "skip-always" | "not-asked") {
   await page.getByRole("banner").getByRole("button", { name: "Export", exact: true }).click();
   if (webAddress === "not-asked") return;
   const prompt = page.getByRole("alertdialog", { name: "Add your site's web address?" });
@@ -56,12 +44,23 @@ async function startExport(webAddress: "skip" | "skip-always" | "not-asked") {
   await prompt.getByRole("button", { name: "Export without it" }).click();
 }
 
-test.describe("Export site", () => {
-  test("builds the open site into a self-contained folder, and reports it", async () => {
-    const folder = join(parent, "my-site");
-    await stubFileDialogs(app, folder);
+/** Rosa's Bakery, as `build` changes it: the site the fixture opens (`siteFile`, test.ts). */
+const rosas = (build: (site: SiteDoc) => void) => ({ name: "Rosa's Bakery", build });
 
-    await startExport("skip");
+test.describe("Export site", () => {
+  // The shell stubbed as the app starts, before anything is exported.
+  test.use({ launch: { afterStart: stubShell } });
+
+  test("builds the open site into a self-contained folder, and reports it", async ({
+    app,
+    page,
+    folder,
+  }) => {
+    // In the test's own folder (test.ts), removed once the app has closed (#2342).
+    const exported = join(folder, "my-site");
+    await stubFileDialogs(app, exported);
+
+    await startExport(page, "skip");
     const options = page.getByRole("dialog", { name: "Export Site" });
     await expect(options.getByRole("radio", { name: "A folder" })).toBeChecked();
     await options.getByRole("button", { name: "Export…" }).click();
@@ -70,7 +69,7 @@ test.describe("Export site", () => {
     await expect(report).toBeVisible({ timeout: 30_000 });
     await expect(report).toContainText("Saved in the folder “my-site”.");
     // Its full path, to find it by (#1171).
-    await expect(report).toContainText(folder);
+    await expect(report).toContainText(exported);
     // The pages and their files and robots.txt; no llms.txt or Markdown copies, which a new site
     // leaves off (3.15, SEO-12).
     await expect(report).toContainText(/Pages: \d+ · Files: 9 · Size: \d+/);
@@ -80,30 +79,32 @@ test.describe("Export site", () => {
       page.locator("[data-sonner-toast]").getByRole("button", { name: "Cancel" }),
     ).toHaveCount(0);
     await report.getByRole("button", { name: "Open in Browser" }).click();
-    await expect.poll(opened).toEqual([`open ${join(folder, "index.html")}`]);
+    await expect.poll(() => opened(app)).toEqual([`open ${join(exported, "index.html")}`]);
     await report.getByRole("button", { name: "Show the Folder" }).click();
-    await expect.poll(opened).toEqual([`open ${join(folder, "index.html")}`, `open ${folder}`]);
+    await expect
+      .poll(() => opened(app))
+      .toEqual([`open ${join(exported, "index.html")}`, `open ${exported}`]);
     await report.getByRole("button", { name: "Done" }).click();
     await expect(report).toBeHidden();
 
-    const index = readFileSync(join(folder, "index.html"), "utf8");
+    const index = readFileSync(join(exported, "index.html"), "utf8");
     expect(index).toContain("<!doctype html>");
     expect(index).toContain("Welcome to our business");
     expect(index).toMatch(/<script defer src="assets\/js\/webforge\.[0-9a-f]{10}\.js">/);
-    expect(readFileSync(join(folder, "404.html"), "utf8")).toContain("<title>Page not found");
-    expect(existsSync(join(folder, "llms.txt"))).toBe(false);
-    expect(existsSync(join(folder, "index.md"))).toBe(false);
-    expect(existsSync(join(folder, "robots.txt"))).toBe(true);
-    expect(readdirSync(join(folder, "assets")).sort()).toEqual(["css", "fonts", "js"]);
-    expect(existsSync(join(folder, ".webforge-export"))).toBe(true);
+    expect(readFileSync(join(exported, "404.html"), "utf8")).toContain("<title>Page not found");
+    expect(existsSync(join(exported, "llms.txt"))).toBe(false);
+    expect(existsSync(join(exported, "index.md"))).toBe(false);
+    expect(existsSync(join(exported, "robots.txt"))).toBe(true);
+    expect(readdirSync(join(exported, "assets")).sort()).toEqual(["css", "fonts", "js"]);
+    expect(existsSync(join(exported, ".webforge-export"))).toBe(true);
   });
 
-  test("refuses a folder with other files and changes nothing", async () => {
-    const folder = mkdtempSync(join(parent, "documents-"));
-    writeFileSync(join(folder, "notes.txt"), "mine");
-    await stubFileDialogs(app, folder);
+  test("refuses a folder with other files and changes nothing", async ({ app, page, folder }) => {
+    const documents = mkdtempSync(join(folder, "documents-"));
+    writeFileSync(join(documents, "notes.txt"), "mine");
+    await stubFileDialogs(app, documents);
 
-    await startExport("skip");
+    await startExport(page, "skip");
     await page
       .getByRole("dialog", { name: "Export Site" })
       .getByRole("button", { name: "Export…" })
@@ -112,14 +113,18 @@ test.describe("Export site", () => {
     await expect(
       page.getByText("That folder already contains other files. Choose an empty folder"),
     ).toBeVisible({ timeout: 30_000 });
-    expect(readdirSync(folder)).toEqual(["notes.txt"]);
+    expect(readdirSync(documents)).toEqual(["notes.txt"]);
   });
 
-  test("saves a minified ZIP, and remembers the choices for the next export", async () => {
-    const zip = join(parent, "my-site.zip");
+  test("saves a minified ZIP, and remembers the choices for the next export", async ({
+    app,
+    page,
+    folder,
+  }) => {
+    const zip = join(folder, "my-site.zip");
     await stubFileDialogs(app, zip);
 
-    await startExport("skip-always");
+    await startExport(page, "skip-always");
     const options = page.getByRole("dialog", { name: "Export Site" });
     await options.getByRole("radio", { name: "A ZIP file" }).check();
     await options.getByRole("checkbox", { name: "Make the files smaller" }).check();
@@ -130,7 +135,7 @@ test.describe("Export site", () => {
     // A ZIP: its local file header's signature.
     expect(readFileSync(zip).subarray(0, 4)).toEqual(Buffer.from([0x50, 0x4b, 0x03, 0x04]));
     await report.getByRole("button", { name: "Show ZIP File" }).click();
-    await expect.poll(async () => (await opened()).at(-1)).toBe(`show ${zip}`);
+    await expect.poll(async () => (await opened(app)).at(-1)).toBe(`show ${zip}`);
     // Moved or deleted since: it says so, rather than showing nothing.
     rmSync(zip);
     await report.getByRole("button", { name: "Show ZIP File" }).click();
@@ -138,7 +143,7 @@ test.describe("Export site", () => {
     await report.getByRole("button", { name: "Done" }).click();
 
     // Not asked again for the web address, and the dialog starts from the last choices.
-    await startExport("not-asked");
+    await startExport(page, "not-asked");
     const again = page.getByRole("dialog", { name: "Export Site" });
     await expect(again.getByRole("radio", { name: "A ZIP file" })).toBeChecked();
     await expect(again.getByRole("checkbox", { name: "Make the files smaller" })).toBeChecked();
@@ -148,51 +153,42 @@ test.describe("Export site", () => {
 });
 
 test.describe("Export site with Site Check (3.6, X5)", () => {
-  test("stops for a Must fix and writes nothing; once fixed, exports with a Should fix still open", async () => {
+  test.describe(() => {
     // A site whose About page is called "con", a name Windows keeps for a device (Must fix), and
     // with a page without a title (Should fix, which only publishing must have fixed).
-    const dir = mkdtempSync(join(parent, "checked-"));
-    const site = createSite({
-      name: "Rosa's Bakery",
-      language: "en",
-      homeTitle: "Home",
-      notFoundTitle: "Page not found",
+    test.use({
+      siteFile: rosas((site) => {
+        const home = site.pages[site.homePageId];
+        if (home === undefined) throw new Error("no home page");
+        const page = (slug: string, title: string) => {
+          const id = newId("page") as PageId;
+          site.pages[id] = { ...structuredClone(home), id, slug, title };
+          site.pageOrder.splice(1, 0, id);
+        };
+        page("con", "About us");
+        page("menu", "");
+      }),
     });
-    const home = site.pages[site.homePageId];
-    if (home === undefined) throw new Error("no home page");
-    const page = (slug: string, title: string) => {
-      const id = newId("page") as PageId;
-      site.pages[id] = { ...structuredClone(home), id, slug, title };
-      site.pageOrder.splice(1, 0, id);
-    };
-    page("con", "About us");
-    page("menu", "");
-    const sitePath = join(dir, "Rosa's Bakery.wforge");
-    const store = ProjectStore.create(sitePath, { name: "Rosa's Bakery" });
-    store.saveSite(site);
-    store.close();
-    const checked = await launchDesktopApp({
-      userDataDir: join(dir, "user-data"),
-      args: [sitePath],
-    });
-    try {
-      const editor = await checked.firstWindow();
-      await waitForCanvas(editor);
-      const folder = join(dir, "exported");
-      await stubFileDialogs(checked, folder);
-      const rule = (id: string) =>
-        editor.getByRole("region", { name: "Bottom panel" }).locator(`[data-rule="${id}"]`);
+
+    test("stops for a Must fix and writes nothing; once fixed, exports with a Should fix still open", async ({
+      app,
+      page,
+      folder,
+    }) => {
+      const exported = join(folder, "exported");
+      await stubFileDialogs(app, exported);
+      const rule = (id: string) => editor(page).drawer.locator(`[data-rule="${id}"]`);
 
       // Stopped before anything is asked or written, with Site Check shown at what to fix.
-      await editor.getByRole("banner").getByRole("button", { name: "Export", exact: true }).click();
+      await page.getByRole("banner").getByRole("button", { name: "Export", exact: true }).click();
       await expect(
-        editor.getByText(
+        page.getByText(
           "1 thing must be fixed before exporting: fix it in Site Check, then export.",
         ),
       ).toBeVisible();
       await expect(rule("deviceNames")).toHaveAttribute("data-status", "fail");
-      await expect(editor.getByRole("dialog", { name: "Export Site" })).toBeHidden();
-      expect(existsSync(folder)).toBe(false);
+      await expect(page.getByRole("dialog", { name: "Export Site" })).toBeHidden();
+      expect(existsSync(exported)).toBe(false);
 
       // Fixed: the page renamed. The page without a title is still to look at.
       await rule("deviceNames").getByRole("button", { name: "Fix" }).click();
@@ -200,116 +196,93 @@ test.describe("Export site with Site Check (3.6, X5)", () => {
       await expect(rule("pageTitles")).toHaveAttribute("data-status", "warn");
 
       // Now it exports, every page written, the one without a title too.
-      await exportFromEditor(editor);
-      expect(existsSync(join(folder, "index.html"))).toBe(true);
-      expect(readdirSync(folder).filter((name) => name.endsWith(".html")).length).toBe(4);
-      expect(readdirSync(folder)).not.toContain("con.html");
-    } finally {
-      await checked.close();
-    }
+      await exportFromEditor(page);
+      expect(existsSync(join(exported, "index.html"))).toBe(true);
+      expect(readdirSync(exported).filter((name) => name.endsWith(".html")).length).toBe(4);
+      expect(readdirSync(exported)).not.toContain("con.html");
+    });
   });
 
-  test("lists an empty page, and the report says how many things Site Check lists, opening it (#1171)", async () => {
+  test.describe(() => {
     // A site with an empty Catering page, in its menu as every page is.
-    const dir = mkdtempSync(join(parent, "empty-"));
-    const site = createSite({
-      name: "Rosa's Bakery",
-      language: "en",
-      homeTitle: "Home",
-      notFoundTitle: "Page not found",
+    test.use({
+      siteFile: rosas((site) => {
+        const home = site.pages[site.homePageId];
+        if (home === undefined) throw new Error("no home page");
+        home.doc.content.push({ type: "Section", props: { id: "intro" } });
+        const catering = newId("page") as PageId;
+        site.pages[catering] = {
+          ...structuredClone(home),
+          id: catering,
+          slug: "catering",
+          title: "Catering",
+          doc: { root: { props: {} }, content: [] },
+        };
+        site.pageOrder.splice(1, 0, catering);
+      }),
     });
-    const home = site.pages[site.homePageId];
-    if (home === undefined) throw new Error("no home page");
-    home.doc.content.push({ type: "Section", props: { id: "intro" } });
-    const catering = newId("page") as PageId;
-    site.pages[catering] = {
-      ...structuredClone(home),
-      id: catering,
-      slug: "catering",
-      title: "Catering",
-      doc: { root: { props: {} }, content: [] },
-    };
-    site.pageOrder.splice(1, 0, catering);
-    const sitePath = join(dir, "Rosa's Bakery.wforge");
-    const store = ProjectStore.create(sitePath, { name: "Rosa's Bakery" });
-    store.saveSite(site);
-    store.close();
-    const opened = await launchDesktopApp({
-      userDataDir: join(dir, "user-data"),
-      args: [sitePath],
-    });
-    try {
-      const editor = await opened.firstWindow();
-      await waitForCanvas(editor);
-      const folder = join(dir, "exported");
-      await stubFileDialogs(opened, folder);
 
-      await editor.getByRole("banner").getByRole("button", { name: "Export", exact: true }).click();
-      await editor
+    test("lists an empty page, and the report says how many things Site Check lists, opening it (#1171)", async ({
+      app,
+      page,
+      folder,
+    }) => {
+      const exported = join(folder, "exported");
+      await stubFileDialogs(app, exported);
+
+      await page.getByRole("banner").getByRole("button", { name: "Export", exact: true }).click();
+      await page
         .getByRole("alertdialog", { name: "Add your site's web address?" })
         .getByRole("button", { name: "Export without it" })
         .click();
-      await editor
+      await page
         .getByRole("dialog", { name: "Export Site" })
         .getByRole("button", { name: "Export…" })
         .click();
-      const report = editor.getByRole("dialog", { name: "Site exported" });
+      const report = page.getByRole("dialog", { name: "Site exported" });
       await expect(report).toBeVisible({ timeout: 30_000 });
-      await expect(report).toContainText(folder);
+      await expect(report).toContainText(exported);
       await expect(report).toContainText(/Site Check lists \d+ things to fix\./);
-      expect(existsSync(join(folder, "catering.html"))).toBe(true);
+      expect(existsSync(join(exported, "catering.html"))).toBe(true);
 
       // From the report to Site Check, where the empty page is, by its name.
       await report.getByRole("button", { name: "Show in Site Check" }).click();
       await expect(report).toBeHidden();
-      const drawer = editor.getByRole("region", { name: "Bottom panel" });
+      const drawer = editor(page).drawer;
       await expect(drawer.getByRole("tab", { name: "Site Check", selected: true })).toBeVisible();
       const empty = drawer.locator('[data-rule="emptyPages"]');
       await expect(empty).toHaveAttribute("data-status", "warn");
       await expect(empty.getByRole("button", { name: "Show Catering" })).toBeVisible();
-    } finally {
-      await opened.close();
-    }
+    });
   });
 
-  test("asks before exporting code from someone else's site file; Leave it out asks again (#649)", async () => {
+  test.describe(() => {
     // A site file from someone else: a script in Settings' Custom Code, and a Custom Code element.
-    const dir = mkdtempSync(join(parent, "code-"));
-    const site = createSite({
-      name: "Rosa's Bakery",
-      language: "en",
-      homeTitle: "Home",
-      notFoundTitle: "Page not found",
+    test.use({
+      siteFile: rosas((site) => {
+        site.code.js = "window.handedOver = true;";
+        const home = site.pages[site.homePageId];
+        if (home === undefined) throw new Error("no home page");
+        home.doc.content.push({
+          type: "CustomCode",
+          props: { id: "widget", code: "<p>Hours</p><script>window.widget = 1;</script>" },
+        });
+      }),
     });
-    site.code.js = "window.handedOver = true;";
-    const home = site.pages[site.homePageId];
-    if (home === undefined) throw new Error("no home page");
-    home.doc.content.push({
-      type: "CustomCode",
-      props: { id: "widget", code: "<p>Hours</p><script>window.widget = 1;</script>" },
-    });
-    const sitePath = join(dir, "Rosa's Bakery.wforge");
-    const store = ProjectStore.create(sitePath, { name: "Rosa's Bakery" });
-    store.saveSite(site);
-    store.close();
-    const opened = await launchDesktopApp({
-      userDataDir: join(dir, "user-data"),
-      args: [sitePath],
-    });
-    try {
-      const editor = await opened.firstWindow();
-      await waitForCanvas(editor);
-      const prompt = editor.getByRole("alertdialog", {
+
+    test("asks before exporting code from someone else's site file; Leave it out asks again (#649)", async ({
+      app,
+      page,
+      folder,
+    }) => {
+      const prompt = page.getByRole("alertdialog", {
         name: "This site contains code that will run for your visitors",
       });
       /** Exports to a new folder `name`, answering the code prompt with `answer` if it asks. */
       const exportAnswering = async (name: string, answer?: "Leave it out" | "Keep the code") => {
-        const folder = join(dir, name);
-        await stubFileDialogs(opened, folder);
-        await editor
-          .getByRole("banner")
-          .getByRole("button", { name: "Export", exact: true })
-          .click();
+        const exported = join(folder, name);
+        await stubFileDialogs(app, exported);
+        await page.getByRole("banner").getByRole("button", { name: "Export", exact: true }).click();
         if (answer !== undefined) {
           await expect(prompt).toBeVisible();
           await expect(prompt.getByRole("listitem")).toHaveText([
@@ -319,19 +292,19 @@ test.describe("Export site with Site Check (3.6, X5)", () => {
           ]);
           await prompt.getByRole("button", { name: answer }).click();
         }
-        const address = editor.getByRole("alertdialog", { name: "Add your site's web address?" });
+        const address = page.getByRole("alertdialog", { name: "Add your site's web address?" });
         await address.getByRole("button", { name: "Export without it" }).click();
-        await editor
+        await page
           .getByRole("dialog", { name: "Export Site" })
           .getByRole("button", { name: "Export…" })
           .click();
-        const report = editor.getByRole("dialog", { name: "Site exported" });
+        const report = page.getByRole("dialog", { name: "Site exported" });
         await expect(report).toBeVisible({ timeout: 30_000 });
         await report.getByRole("button", { name: "Done" }).click();
-        const js = join(folder, "assets", "js");
+        const js = join(exported, "assets", "js");
         const scripts = existsSync(js) ? readdirSync(js) : [];
         return {
-          html: readFileSync(join(folder, "index.html"), "utf8"),
+          html: readFileSync(join(exported, "index.html"), "utf8"),
           custom: scripts.filter((file) => file.startsWith("custom.")),
         };
       };
@@ -348,8 +321,6 @@ test.describe("Export site with Site Check (3.6, X5)", () => {
       const again = await exportAnswering("again");
       expect(again.custom).toHaveLength(1);
       await expect(prompt).toBeHidden();
-    } finally {
-      await opened.close();
-    }
+    });
   });
 });

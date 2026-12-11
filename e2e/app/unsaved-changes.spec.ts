@@ -1,29 +1,22 @@
-import { type ElectronApplication, expect, type Locator, type Page, test } from "@playwright/test";
-import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import type { Locator, Page } from "@playwright/test";
+import { editor } from "./editor.js";
+import type { WebforgeApp } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
+import { expect, test } from "./test.js";
 
 // A dialog with changes (#1439, MVP §7 item 66): a click outside leaves it open; Esc and its X
 // ask "Discard your changes?", Keep Editing first; with nothing changed, all three close it at once.
 
-let app: ElectronApplication;
-let page: Page;
-
-test.beforeEach(async () => {
-  app = await launchDesktopApp();
-  page = await app.firstWindow();
-  // The canvas as it's ready, up to its 30 s: 5 s wasn't enough once on Windows (#1674).
-  await waitForCanvas(page);
-  await expect(page.frameLocator(".editor__canvas iframe").locator("h1")).toBeVisible();
+// The fixture's app (test.ts), its canvas waited for up to its 30 s (5 s wasn't enough once on
+// Windows, #1674), and then the page's heading.
+test.beforeEach(async ({ page }) => {
+  await expect(editor(page).canvas.locator("h1")).toBeVisible();
 });
 
-test.afterEach(async () => {
-  await app.close();
-});
-
-const question = () => page.getByRole("alertdialog", { name: "Discard your changes?" });
+const question = (page: Page) => page.getByRole("alertdialog", { name: "Discard your changes?" });
 
 /** A click on the dimmed area, in the window's bottom left corner, clear of every dialog. */
-async function clickOutside() {
+async function clickOutside(page: Page) {
   const size = page.viewportSize() ?? { width: 1280, height: 800 };
   // Once the menu it was opened from has gone: until then a click outside is the menu's.
   await expect(page.getByRole("menu")).toHaveCount(0);
@@ -33,14 +26,14 @@ async function clickOutside() {
 /** One dialog to try: how to open it, and how to change something in it. */
 type Case = {
   readonly name: string;
-  readonly open: () => Promise<Locator>;
+  readonly open: (app: WebforgeApp, page: Page) => Promise<Locator>;
   readonly change: (dialog: Locator) => Promise<void>;
 };
 
 const CASES: readonly Case[] = [
   {
     name: "Start a Site",
-    open: async () => {
+    open: async (app, page) => {
       await chooseFromMenu(app, page, "File", "Start a Site…");
       return page.getByRole("dialog", { name: "Start a site" });
     },
@@ -50,7 +43,7 @@ const CASES: readonly Case[] = [
   {
     name: "Settings",
     // On the site's own section, where its name is.
-    open: async () => {
+    open: async (app, page) => {
       await chooseFromMenu(app, page, "Site", "Site Settings…");
       return page.getByRole("dialog", { name: "Settings", exact: true });
     },
@@ -58,8 +51,8 @@ const CASES: readonly Case[] = [
   },
   {
     name: "Page Settings",
-    open: async () => {
-      const panel = page.getByRole("region", { name: "Right panels" });
+    open: async (_app, page) => {
+      const panel = editor(page).right;
       await panel.getByRole("tab", { name: "Site", exact: true }).click();
       await panel
         .getByRole("list", { name: "Pages" })
@@ -76,44 +69,50 @@ const CASES: readonly Case[] = [
 
 for (const each of CASES) {
   test.describe(each.name, () => {
-    test("closes at once with nothing changed: from a click outside, Esc and its X", async () => {
-      let dialog = await each.open();
+    test("closes at once with nothing changed: from a click outside, Esc and its X", async ({
+      app,
+      page,
+    }) => {
+      let dialog = await each.open(app, page);
       await expect(dialog).toBeVisible();
-      await clickOutside();
+      await clickOutside(page);
       await expect(dialog).toHaveCount(0);
 
-      dialog = await each.open();
+      dialog = await each.open(app, page);
       await expect(dialog).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(dialog).toHaveCount(0);
 
-      dialog = await each.open();
+      dialog = await each.open(app, page);
       await expect(dialog).toBeVisible();
       await dialog.getByRole("button", { name: "Close", exact: true }).click();
       await expect(dialog).toHaveCount(0);
-      await expect(question()).toHaveCount(0);
+      await expect(question(page)).toHaveCount(0);
     });
 
-    test("with a change, stays open on a click outside, and asks on Esc and its X", async () => {
-      const dialog = await each.open();
+    test("with a change, stays open on a click outside, and asks on Esc and its X", async ({
+      app,
+      page,
+    }) => {
+      const dialog = await each.open(app, page);
       await expect(dialog).toBeVisible();
       await each.change(dialog);
 
-      await clickOutside();
+      await clickOutside(page);
       await expect(dialog).toBeVisible();
-      await expect(question()).toHaveCount(0);
+      await expect(question(page)).toHaveCount(0);
 
       await page.keyboard.press("Escape");
-      await expect(question()).toBeVisible();
-      await expect(question().getByRole("button", { name: "Keep Editing" })).toBeFocused();
-      await question().getByRole("button", { name: "Keep Editing" }).click();
-      await expect(question()).toHaveCount(0);
+      await expect(question(page)).toBeVisible();
+      await expect(question(page).getByRole("button", { name: "Keep Editing" })).toBeFocused();
+      await question(page).getByRole("button", { name: "Keep Editing" }).click();
+      await expect(question(page)).toHaveCount(0);
       await expect(dialog).toBeVisible();
 
       await dialog.getByRole("button", { name: "Close", exact: true }).click();
-      await expect(question()).toBeVisible();
-      await question().getByRole("button", { name: "Discard" }).click();
-      await expect(question()).toHaveCount(0);
+      await expect(question(page)).toBeVisible();
+      await question(page).getByRole("button", { name: "Discard" }).click();
+      await expect(question(page)).toHaveCount(0);
       await expect(dialog).toHaveCount(0);
     });
   });

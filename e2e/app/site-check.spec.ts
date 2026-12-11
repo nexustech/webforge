@@ -1,24 +1,19 @@
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
-import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import type { Page } from "@playwright/test";
+import { editor } from "./editor.js";
+import { expect, test } from "./test.js";
 
 // Site Check (3.6, F-CHK-1): the bottom drawer's panel checks the open site as it changes. A
 // finding jumps to where it is; some have a Fix; Should fix and Tips can be ignored for the site.
 
-let app: ElectronApplication;
+/** The fixture's window (test.ts), its app launched and closed for each test. */
 let page: Page;
 
-test.beforeEach(async () => {
-  app = await launchDesktopApp();
-  page = await app.firstWindow();
-  await waitForCanvas(page);
+test.beforeEach(async ({ page: window }) => {
+  page = window;
   await page.getByRole("button", { name: "Show or Hide Bottom Panel" }).click();
 });
 
-test.afterEach(async () => {
-  await app.close();
-});
-
-const drawer = () => page.getByRole("region", { name: "Bottom panel" });
+const drawer = () => editor(page).drawer;
 const rule = (id: string) => drawer().locator(`[data-rule="${id}"]`);
 
 test("lists the new site's placeholder text, and selects it from there", async () => {
@@ -29,7 +24,7 @@ test("lists the new site's placeholder text, and selects it from there", async (
   await expect(rule("placeholders")).toHaveAttribute("data-status", "warn");
   await expect(rule("deviceNames")).toHaveAttribute("data-status", "pass");
 
-  const panel = page.getByRole("region", { name: "Right panels" });
+  const panel = editor(page).right;
   await expect(
     panel.getByText("Select an element on the page, or in Layers, to edit it."),
   ).toBeVisible();
@@ -42,9 +37,8 @@ test("lists the new site's placeholder text, and selects it from there", async (
 });
 
 test("names in words each element added since the site opened, never by its id (#1170)", async () => {
-  const left = page.getByRole("region", { name: "Left panels" });
+  const { left, canvas } = editor(page);
   const item = (name: string) => left.getByRole("button", { name, exact: true });
-  const canvas = page.frameLocator(".editor__canvas iframe");
   await item("FAQ").click();
   await expect(canvas.locator(".site-faq")).toHaveCount(1);
   await item("Section").click();
@@ -86,7 +80,9 @@ for (const [width, height] of [
   [1366, 768],
   [960, 600],
 ] as const) {
-  test(`opens from the title bar's count at a height to read, problems first, at ${width} × ${height} (#1164)`, async () => {
+  test(`opens from the title bar's count at a height to read, problems first, at ${width} × ${height} (#1164)`, async ({
+    app,
+  }) => {
     // The drawer closed, as a new person's is, and the window this size.
     await page.getByRole("button", { name: "Show or Hide Bottom Panel" }).click();
     await expect(drawer()).toBeHidden();
@@ -139,11 +135,8 @@ for (const [width, height] of [
 
 test("says what a Fix did, and undoes it from there (#1164)", async () => {
   // A Contact form collects details, so the site needs a privacy page; its Fix adds one.
-  await page.getByRole("region", { name: "Left panels" }).getByRole("tab", { name: "Add" }).click();
-  await page
-    .getByRole("region", { name: "Left panels" })
-    .getByRole("button", { name: "Contact form", exact: true })
-    .click();
+  await editor(page).left.getByRole("tab", { name: "Add" }).click();
+  await editor(page).left.getByRole("button", { name: "Contact form", exact: true }).click();
   await rule("privacyPage")
     .getByRole("button", { name: /^Fix: / })
     .click();
@@ -201,11 +194,9 @@ test("opens Page Settings on a page without a description, in Being found (3.17)
 });
 
 test("lists a note added from the element menu as a tip, outlined on the page, until it's resolved (UX-17)", async () => {
-  const tree = page
-    .getByRole("region", { name: "Left panels" })
-    .getByRole("tree", { name: "Layers" });
+  const { left, canvas } = editor(page);
+  const tree = left.getByRole("tree", { name: "Layers" });
   const heading = tree.getByRole("treeitem", { name: /^Heading/ });
-  const canvas = page.frameLocator(".editor__canvas iframe");
   await expect(rule("notes")).toHaveAttribute("data-status", "pass");
 
   await heading.click({ button: "right" });

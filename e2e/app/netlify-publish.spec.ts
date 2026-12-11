@@ -1,11 +1,9 @@
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
-import { createSite, insertPage, newId } from "@webforge/model";
-import { ProjectStore } from "@webforge/storage";
-import { launchDesktopApp, needsKeychain, newUserDataDir, removeWhenFree } from "./launch.js";
-import { type MockNetlify, startMockNetlify } from "./netlify-mock.js";
+import type { Page } from "@playwright/test";
+import { insertPage, newId, type SiteDoc } from "@webforge/model";
+import { editor } from "./editor.js";
+import { needsKeychain } from "./launch.js";
+import { type MockNetlify, withMockNetlify } from "./netlify-mock.js";
+import { expect, test as fixture } from "./test.js";
 
 // Publishing to Netlify (4.2, #70) through 4.5's flow, against a mock of Netlify's API on this
 // computer (`netlify-mock.ts`), which only an unpackaged app is pointed at. The destination is
@@ -52,43 +50,47 @@ type Webforge = {
   };
 };
 
-let app: ElectronApplication | undefined;
-let netlify: MockNetlify | undefined;
-let dir: string;
-let userData: string;
-
-test.beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "webforge-netlify-"));
-  userData = newUserDataDir();
+/**
+ * The fixture (test.ts), each test given the mock of Netlify's API, which the app is pointed at,
+ * stopped after the app has closed. Its sign-in is kept in the OS keychain, so a system without one
+ * skips the test before anything starts.
+ */
+const test = fixture.extend<{ readonly netlify: MockNetlify }>({
+  // biome-ignore lint/correctness/noEmptyPattern: Playwright reads a fixture's needs from its first parameter, and this one needs none.
+  netlify: ({}, use) => withMockNetlify(use),
+  launch: async ({ launch, netlify }, use) => {
+    await use({ ...launch, env: { ...launch.env, WEBFORGE_E2E_NETLIFY_API: netlify.apiBase } });
+  },
 });
 
-test.afterEach(async () => {
-  await app?.close();
-  app = undefined;
-  await netlify?.close();
-  netlify = undefined;
-  void removeWhenFree(dir);
-  void removeWhenFree(userData);
+// Its sign-in is kept in the OS keychain, so a system without one skips the file before
+// anything starts.
+needsKeychain("the sign-in is kept in the OS keychain, Windows' and macOS's (ADR 0006 §5)");
+
+/** Rosa's Bakery, with its web address, as `build` changes it (the fixture's `siteFile`). */
+const rosas = (build: (site: SiteDoc) => void) => ({
+  name: "Rosa's Bakery",
+  build: (site: SiteDoc) => {
+    site.settings.address.url = "https://rosas-bakery.netlify.app";
+    build(site);
+  },
 });
 
-/** A site with a contact form sending through Netlify Forms, saved at a new path. */
-function siteWithNetlifyForms(): string {
-  const path = join(dir, "Rosa's Bakery.wforge");
-  const created = ProjectStore.create(path, { name: "Rosa's Bakery" });
-  const site = createSite({
-    name: "Rosa's Bakery",
-    language: "en",
-    homeTitle: "Home",
-    notFoundTitle: "Not found",
-  });
-  site.settings.address.url = "https://rosas-bakery.netlify.app";
-  site.settings.forms.service = { kind: "netlify" };
-  const home = site.pages[site.homePageId];
-  if (home === undefined) throw new Error("no home page");
-  home.doc.content.push({ type: "ContactForm", props: { id: "write", title: "Write to us" } });
-  created.saveSite(site);
-  created.close();
-  return path;
+// A site with a contact form sending through Netlify Forms.
+test.use({
+  siteFile: rosas((site) => {
+    site.settings.forms.service = { kind: "netlify" };
+    const home = site.pages[site.homePageId];
+    if (home === undefined) throw new Error("no home page");
+    home.doc.content.push({ type: "ContactForm", props: { id: "write", title: "Write to us" } });
+  }),
+});
+
+/** Waits for the app's window, open on the site, to let the person publish. */
+async function publishable(page: Page): Promise<void> {
+  await expect(
+    page.getByRole("banner").getByRole("button", { name: "Publish", exact: true }),
+  ).toBeEnabled();
 }
 
 /** Saves the mock's site `siteId` as destination "Netlify", signed in with its token. */
@@ -130,21 +132,12 @@ function publish(page: Page, sessionId: string, destinationId: string, versionId
   );
 }
 
-test("publishes to Netlify sending only what changed, with its forms named, and republishes by restoring a deploy it keeps (4.2)", async () => {
-  needsKeychain("the sign-in is kept in the OS keychain, Windows' and macOS's (ADR 0006 §5)");
-  netlify = await startMockNetlify();
+test("publishes to Netlify sending only what changed, with its forms named, and republishes by restoring a deploy it keeps (4.2)", async ({
+  page,
+  netlify,
+}) => {
   const siteId = await netlify.addSite("rosas-bakery");
-  const path = siteWithNetlifyForms();
-  app = await launchDesktopApp({
-    userDataDir: userData,
-    args: [path],
-    env: { WEBFORGE_E2E_NETLIFY_API: netlify.apiBase },
-  });
-  const page = await app.firstWindow();
-  await page.waitForLoadState("domcontentloaded");
-  await expect(
-    page.getByRole("banner").getByRole("button", { name: "Publish", exact: true }),
-  ).toBeEnabled();
+  await publishable(page);
   const { sessionId, destinationId } = await addNetlify(page, netlify, siteId);
 
   // The first publish sends every file, and Netlify finds the contact form by its name.
@@ -166,10 +159,7 @@ test("publishes to Netlify sending only what changed, with its forms named, and 
   expect((await netlify.forms(siteId)).map(({ name }) => name)).toEqual(["Contact form"]);
 
   // A change to the home page alone, its description: only what it changed goes up again.
-  await page
-    .getByRole("region", { name: "Right panels" })
-    .getByRole("tab", { name: "Site" })
-    .click();
+  await editor(page).right.getByRole("tab", { name: "Site" }).click();
   await page
     .getByRole("list", { name: "Pages" })
     .getByRole("button", { name: "Actions for “Home”" })
@@ -222,20 +212,12 @@ test("publishes to Netlify sending only what changed, with its forms named, and 
   expect(netlify.file(siteId, "index.html")).toContain("Fresh bread every morning");
 });
 
-test("says whether visitors reach the Netlify site or Netlify's login (4.4b's warning, #723)", async () => {
-  needsKeychain("the sign-in is kept in the OS keychain, Windows' and macOS's (ADR 0006 §5)");
-  netlify = await startMockNetlify();
+test("says whether visitors reach the Netlify site or Netlify's login (4.4b's warning, #723)", async ({
+  page,
+  netlify,
+}) => {
   const siteId = await netlify.addSite("rosas-bakery");
-  app = await launchDesktopApp({
-    userDataDir: userData,
-    args: [siteWithNetlifyForms()],
-    env: { WEBFORGE_E2E_NETLIFY_API: netlify.apiBase },
-  });
-  const page = await app.firstWindow();
-  await page.waitForLoadState("domcontentloaded");
-  await expect(
-    page.getByRole("banner").getByRole("button", { name: "Publish", exact: true }),
-  ).toBeEnabled();
+  await publishable(page);
   const { sessionId, destinationId } = await addNetlify(page, netlify, siteId);
   const check = () =>
     page.evaluate(
@@ -253,59 +235,41 @@ test("says whether visitors reach the Netlify site or Netlify's login (4.4b's wa
   expect(await check()).toEqual({ status: "checked", protected: true });
 });
 
-test("keeps a renamed page's old address working on Netlify, as one undo step with the rename (#862)", async () => {
-  needsKeychain("the sign-in is kept in the OS keychain, Windows' and macOS's (ADR 0006 §5)");
-  netlify = await startMockNetlify();
-  const siteId = await netlify.addSite("rosas-bakery");
-  const path = join(dir, "Rosa's Bakery.wforge");
-  const created = ProjectStore.create(path, { name: "Rosa's Bakery" });
-  const site = createSite({
-    name: "Rosa's Bakery",
-    language: "en",
-    homeTitle: "Home",
-    notFoundTitle: "Not found",
-  });
-  site.settings.address.url = "https://rosas-bakery.netlify.app";
-  insertPage(site, newId("page"), "About us");
-  created.saveSite(site);
-  created.close();
-  app = await launchDesktopApp({
-    userDataDir: userData,
-    args: [path],
-    env: { WEBFORGE_E2E_NETLIFY_API: netlify.apiBase },
-  });
-  const page = await app.firstWindow();
-  await page.waitForLoadState("domcontentloaded");
-  await expect(
-    page.getByRole("banner").getByRole("button", { name: "Publish", exact: true }),
-  ).toBeEnabled();
-  const { sessionId, destinationId } = await addNetlify(page, netlify, siteId);
-  expect(await publish(page, sessionId, destinationId)).toMatchObject({ status: "published" });
-  expect(netlify.file(siteId, "about-us.html")).toContain("About us");
+test.describe(() => {
+  // A site with an About us page.
+  test.use({ siteFile: rosas((site) => insertPage(site, newId("page"), "About us")) });
 
-  // Renamed, its file name follows: the old address is kept, in the same undo step.
-  await page
-    .getByRole("region", { name: "Right panels" })
-    .getByRole("tab", { name: "Site" })
-    .click();
-  await page
-    .getByRole("list", { name: "Pages" })
-    .getByRole("button", { name: "Actions for “About us”" })
-    .click();
-  await page.getByRole("menuitem", { name: "Rename…" }).click();
-  const rename = page.getByRole("dialog", { name: "Rename Page" });
-  await rename.getByRole("textbox", { name: "Page name" }).fill("About");
-  await rename.getByRole("checkbox", { name: "Keep the old address working" }).check();
-  await rename.getByRole("button", { name: "Rename" }).click();
-  await expect(rename).toHaveCount(0);
+  test("keeps a renamed page's old address working on Netlify, as one undo step with the rename (#862)", async ({
+    page,
+    netlify,
+  }) => {
+    const siteId = await netlify.addSite("rosas-bakery");
+    await publishable(page);
+    const { sessionId, destinationId } = await addNetlify(page, netlify, siteId);
+    expect(await publish(page, sessionId, destinationId)).toMatchObject({ status: "published" });
+    expect(netlify.file(siteId, "about-us.html")).toContain("About us");
 
-  expect(await publish(page, sessionId, destinationId)).toMatchObject({ status: "published" });
-  expect(netlify.file(siteId, "about.html")).toContain("About");
-  expect(netlify.file(siteId, "about-us.html")).toContain(
-    '<meta http-equiv="refresh" content="0; url=about.html">',
-  );
-  expect(netlify.file(siteId, "about-us.html")).toContain(
-    '<link rel="canonical" href="https://rosas-bakery.netlify.app/about.html">',
-  );
-  expect(netlify.file(siteId, "_redirects")).toContain("/about-us.html /about.html 301!");
+    // Renamed, its file name follows: the old address is kept, in the same undo step.
+    await editor(page).right.getByRole("tab", { name: "Site" }).click();
+    await page
+      .getByRole("list", { name: "Pages" })
+      .getByRole("button", { name: "Actions for “About us”" })
+      .click();
+    await page.getByRole("menuitem", { name: "Rename…" }).click();
+    const rename = page.getByRole("dialog", { name: "Rename Page" });
+    await rename.getByRole("textbox", { name: "Page name" }).fill("About");
+    await rename.getByRole("checkbox", { name: "Keep the old address working" }).check();
+    await rename.getByRole("button", { name: "Rename" }).click();
+    await expect(rename).toHaveCount(0);
+
+    expect(await publish(page, sessionId, destinationId)).toMatchObject({ status: "published" });
+    expect(netlify.file(siteId, "about.html")).toContain("About");
+    expect(netlify.file(siteId, "about-us.html")).toContain(
+      '<meta http-equiv="refresh" content="0; url=about.html">',
+    );
+    expect(netlify.file(siteId, "about-us.html")).toContain(
+      '<link rel="canonical" href="https://rosas-bakery.netlify.app/about.html">',
+    );
+    expect(netlify.file(siteId, "_redirects")).toContain("/about-us.html /about.html 301!");
+  });
 });

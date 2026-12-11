@@ -1,45 +1,46 @@
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
-import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import type { Page } from "@playwright/test";
+import { editor } from "./editor.js";
+import type { WebforgeApp } from "./launch.js";
+import { LEFT_PANELS } from "./selectors.js";
+import { expect, test } from "./test.js";
 
 // AI apps' commands (F-AI-1, 4.8): main forwards a tool call to the window, which runs it through
 // the command layer as one undo step labelled for the app; a change to every page asks first (D7).
 
-let app: ElectronApplication;
-let page: Page;
-
-test.beforeEach(async () => {
-  app = await launchDesktopApp();
-  page = await app.firstWindow();
-  await page
-    .getByRole("region", { name: "Left panels" })
-    .getByRole("tab", { name: "Undo History" })
-    .click();
-  await waitForCanvas(page);
+test.use({
+  launch: {
+    // The Undo History panel shown as the app starts, before the canvas is waited for.
+    afterStart: async (app) => {
+      await (await app.firstWindow())
+        .getByRole("region", { name: LEFT_PANELS })
+        .getByRole("tab", { name: "Undo History" })
+        .click();
+    },
+  },
 });
 
-test.afterEach(async () => {
-  await app.close();
-});
-
-const canvas = () => page.frameLocator(".editor__canvas iframe");
-const step = (label: string) =>
+const canvas = (page: Page) => editor(page).canvas;
+const step = (page: Page, label: string) =>
   page.getByRole("list", { name: "Undo History" }).getByRole("button", { name: label });
 
-/** Asks the window through main's bridge, as the MCP server (4.9) will for an AI app. */
-const ask = (request: object) =>
+/** Asks `app`'s window through main's bridge, as the MCP server (4.9) will for an AI app. */
+const ask = (app: WebforgeApp, request: object) =>
   app.evaluate(async (_electron, sent) => {
     type Bridge = { ask(request: unknown): Promise<unknown> };
     return (globalThis as unknown as { webforgeAi: Bridge }).webforgeAi.ask(sent);
   }, request);
 
-test("an AI app adds a section and changes the theme, each one undo step", async () => {
-  const outline = (await ask({ kind: "query", name: "outline", input: {} })) as {
+test("an AI app adds a section and changes the theme, each one undo step", async ({
+  app,
+  page,
+}) => {
+  const outline = (await ask(app, { kind: "query", name: "outline", input: {} })) as {
     status: string;
     data: { homePageId: string };
   };
   expect(outline.status).toBe("done");
 
-  const added = await ask({
+  const added = await ask(app, {
     kind: "command",
     name: "addNode",
     input: {
@@ -51,13 +52,13 @@ test("an AI app adds a section and changes the theme, each one undo step", async
     app: "Claude",
   });
   expect(added).toMatchObject({ status: "done", label: "AI (Claude): Added Hero" });
-  await expect(canvas().getByText("Fresh bread every morning")).toBeVisible();
-  await expect(step("AI (Claude): Added Hero")).toBeVisible();
+  await expect(canvas(page).getByText("Fresh bread every morning")).toBeVisible();
+  await expect(step(page, "AI (Claude): Added Hero")).toBeVisible();
 
   // Checking a theme change asks nothing and changes nothing (AS-6): a pale main colour.
   const pale = { colors: { primary: { l: 0.85, c: 0.12, h: 150 } } };
   expect(
-    await ask({ kind: "query", name: "checkThemeTokens", input: { tokens: pale } }),
+    await ask(app, { kind: "query", name: "checkThemeTokens", input: { tokens: pale } }),
   ).toMatchObject({
     status: "done",
     data: { changes: [{ path: "colors.primary" }], contrast: { fixes: { "colors.primary": {} } } },
@@ -66,7 +67,7 @@ test("an AI app adds a section and changes the theme, each one undo step", async
 
   // The theme is on every page: the window asks the person first. Its answer says what the
   // change leaves hard to read, through the window's bridge as an AI app gets it.
-  const theme = ask({
+  const theme = ask(app, {
     kind: "command",
     name: "setThemeTokens",
     input: { tokens: { spacing: "roomy", ...pale } },
@@ -80,21 +81,24 @@ test("an AI app adds a section and changes the theme, each one undo step", async
     label: "AI (Claude): Changed the theme",
     contrast: { fixes: { "colors.primary": {} } },
   });
-  await expect(step("AI (Claude): Changed the theme")).toBeVisible();
+  await expect(step(page, "AI (Claude): Changed the theme")).toBeVisible();
 
   // Undo takes an AI app's steps back as any other.
   const undo = page.getByRole("banner").getByRole("button", { name: "Undo", exact: true });
   await undo.click();
   await undo.click();
-  await expect(canvas().getByText("Fresh bread every morning")).toHaveCount(0);
+  await expect(canvas(page).getByText("Fresh bread every morning")).toHaveCount(0);
 });
 
-test("an AI app builds a page in one plan: Features, an FAQ and a Table, with their items (#1249)", async () => {
-  const outline = (await ask({ kind: "query", name: "outline", input: {} })) as {
+test("an AI app builds a page in one plan: Features, an FAQ and a Table, with their items (#1249)", async ({
+  app,
+  page,
+}) => {
+  const outline = (await ask(app, { kind: "query", name: "outline", input: {} })) as {
     data: { homePageId: string };
   };
   const location = { kind: "page", pageId: outline.data.homePageId };
-  const plan = ask({
+  const plan = ask(app, {
     kind: "command",
     name: "plan",
     input: {
@@ -148,21 +152,24 @@ test("an AI app builds a page in one plan: Features, an FAQ and a Table, with th
   // One question for the whole page, and one undo step.
   await page.getByRole("alertdialog").getByRole("button", { name: "Allow" }).click();
   expect(await plan).toMatchObject({ status: "done", label: "AI (Claude): Build the home page" });
-  await expect(step("AI (Claude): Build the home page")).toBeVisible();
+  await expect(step(page, "AI (Claude): Build the home page")).toBeVisible();
   for (const text of [
     "Same-day repairs",
     "Guaranteed work",
     "Do you charge for a quote?",
     "Tap washer",
   ]) {
-    await expect(canvas().getByText(text).first()).toBeVisible();
+    await expect(canvas(page).getByText(text).first()).toBeVisible();
   }
   // The app's items in place of the samples.
-  await expect(canvas().getByText("A good reason")).toHaveCount(0);
+  await expect(canvas(page).getByText("A good reason")).toHaveCount(0);
 });
 
-test("an AI app's request is busy while a question is open, and declined when cancelled", async () => {
-  const theme = ask({
+test("an AI app's request is busy while a question is open, and declined when cancelled", async ({
+  app,
+  page,
+}) => {
+  const theme = ask(app, {
     kind: "command",
     name: "setThemeTokens",
     input: { tokens: { spacing: "compact" } },
@@ -170,7 +177,7 @@ test("an AI app's request is busy while a question is open, and declined when ca
   });
   await expect(page.getByRole("alertdialog")).toBeVisible();
   // While the person is asked, another request is busy, and doesn't replace the question.
-  const busy = await ask({
+  const busy = await ask(app, {
     kind: "command",
     name: "addPage",
     input: { title: "Menu" },

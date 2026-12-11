@@ -1,12 +1,13 @@
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { createSite } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
-import { launchDesktopApp, needsKeychain, newUserDataDir, removeWhenFree } from "./launch.js";
+import { needsKeychain, removeWhenFree, type WebforgeApp } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
-import { type MockNetlify, startMockNetlify } from "./netlify-mock.js";
+import { type MockNetlify, withMockNetlify } from "./netlify-mock.js";
+import { expect, test as fixture } from "./test.js";
 
 // A Netlify destination added in the Publish dialog (4.4b, #723), against the mock of Netlify's
 // API on this computer (`netlify-mock.ts`, 4.2 part 3): signed in with a pasted token, its site
@@ -14,27 +15,10 @@ import { type MockNetlify, startMockNetlify } from "./netlify-mock.js";
 // serves its sites at http:// addresses, which the app doesn't keep (only https://), so here they
 // are listed by name alone.
 
-let app: ElectronApplication | undefined;
-let netlify: MockNetlify | undefined;
-let dir: string;
-let userData: string;
+let sitePath: string;
 
-test.beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "webforge-netlify-ui-"));
-  userData = newUserDataDir();
-});
-
-test.afterEach(async () => {
-  await app?.close();
-  app = undefined;
-  await netlify?.close();
-  netlify = undefined;
-  void removeWhenFree(dir);
-  void removeWhenFree(userData);
-});
-
-/** A site with a contact form that has nowhere to send yet, saved at a new path. */
-function siteWithContactForm(): string {
+/** A site with a contact form that has nowhere to send yet, saved at a new path in `dir`. */
+function siteWithContactForm(dir: string): string {
   const path = join(dir, "Rosa's Bakery.wforge");
   const created = ProjectStore.create(path, { name: "Rosa's Bakery" });
   const site = createSite({
@@ -52,24 +36,43 @@ function siteWithContactForm(): string {
   return path;
 }
 
-/** The app open on the site at `path`, pointed at the mock. */
-async function open(path: string, mock: MockNetlify): Promise<Page> {
-  app = await launchDesktopApp({
-    userDataDir: userData,
-    args: [path],
-    env: { WEBFORGE_E2E_NETLIFY_API: mock.apiBase },
-  });
-  const page = await app.firstWindow();
-  await page.waitForLoadState("domcontentloaded");
+/**
+ * The fixture (test.ts), each test given the mock of Netlify's API, which the app is pointed at,
+ * and a folder of its own holding the site with a contact form, which the app opens; removed and
+ * stopped after the app has closed. Its sign-in is kept in the OS keychain, so a system without one
+ * skips the test before anything starts.
+ */
+const test = fixture.extend<{ readonly netlify: MockNetlify }>({
+  // biome-ignore lint/correctness/noEmptyPattern: Playwright reads a fixture's needs from its first parameter, and this one needs none.
+  netlify: ({}, use) => withMockNetlify(use),
+  launch: async ({ launch, netlify }, use) => {
+    const dir = mkdtempSync(join(tmpdir(), "webforge-netlify-ui-"));
+    try {
+      sitePath = siteWithContactForm(dir);
+      await use({
+        ...launch,
+        args: [...(launch.args ?? []), sitePath],
+        env: { ...launch.env, WEBFORGE_E2E_NETLIFY_API: netlify.apiBase },
+      });
+    } finally {
+      void removeWhenFree(dir);
+    }
+  },
+});
+
+// Its sign-in is kept in the OS keychain, so a system without one skips the file before
+// anything starts.
+needsKeychain("the sign-in is kept in the OS keychain, Windows' and macOS's (ADR 0006 §5)");
+
+/** Waits for the app's window, open on the site, to let the person publish. */
+async function publishable(page: Page): Promise<void> {
   await expect(
     page.getByRole("banner").getByRole("button", { name: "Publish", exact: true }),
   ).toBeEnabled();
-  return page;
 }
 
 /** Site Settings' Forms section, open on `page`. */
-async function formSettings(page: Page) {
-  if (app === undefined) throw new Error("no app");
+async function formSettings(app: WebforgeApp, page: Page) {
   await chooseFromMenu(app, page, "Site", "Site Settings…");
   const settings = page.getByRole("dialog", { name: "Settings", exact: true });
   await settings.getByRole("tab", { name: "Forms" }).click();
@@ -93,17 +96,18 @@ async function addNetlify(page: Page, mock: MockNetlify) {
   return { publish, form };
 }
 
-test("adds a Netlify destination by token, offers Netlify Forms, and publishes to it (4.4b)", async () => {
-  needsKeychain("the sign-in is kept in the OS keychain, Windows' and macOS's (ADR 0006 §5)");
-  netlify = await startMockNetlify();
+test("adds a Netlify destination by token, offers Netlify Forms, and publishes to it (4.4b)", async ({
+  app,
+  page,
+  netlify,
+}) => {
   const siteId = await netlify.addSite("rosas-bakery");
   const staging = await netlify.addSite("rosas-staging");
   netlify.protect(staging);
-  const path = siteWithContactForm();
-  const page = await open(path, netlify);
+  await publishable(page);
 
   // No Netlify destination yet: no Netlify Forms.
-  let settings = await formSettings(page);
+  let settings = await formSettings(app, page);
   await expect(
     settings.getByLabel("Form service").locator("option", { hasText: "Netlify Forms" }),
   ).toHaveCount(0);
@@ -129,7 +133,7 @@ test("adds a Netlify destination by token, offers Netlify Forms, and publishes t
   await expect(publish).toHaveCount(0);
 
   // Netlify Forms is offered now, and chosen for the contact form.
-  settings = await formSettings(page);
+  settings = await formSettings(app, page);
   await settings.getByLabel("Form service").selectOption({ label: "Netlify Forms" });
   await settings.getByRole("button", { name: "Save" }).click();
   await expect(settings).toHaveCount(0);
@@ -154,12 +158,12 @@ test("adds a Netlify destination by token, offers Netlify Forms, and publishes t
     timeout: 60_000,
   });
   await live.getByRole("button", { name: "Done" }).click();
-  await app?.close();
-  app = undefined;
+  // Closed before the file is read; the fixture's close after the test waits for this one.
+  await app.close();
 
   // The token never reaches the site's file; the destination names its site.
-  expect(readFileSync(path).includes(netlify.token)).toBe(false);
-  const store = ProjectStore.open(path, { readOnly: true });
+  expect(readFileSync(sitePath).includes(netlify.token)).toBe(false);
+  const store = ProjectStore.open(sitePath, { readOnly: true });
   try {
     expect(store.readMeta("publishDestinations")).toEqual([
       expect.objectContaining({ name: "rosas-bakery", kind: "netlify", siteId }),
@@ -169,11 +173,12 @@ test("adds a Netlify destination by token, offers Netlify Forms, and publishes t
   }
 });
 
-test("makes a new Netlify site for the destination, named as asked (4.4b)", async () => {
-  needsKeychain("the sign-in is kept in the OS keychain, Windows' and macOS's (ADR 0006 §5)");
-  netlify = await startMockNetlify();
-  const path = siteWithContactForm();
-  const page = await open(path, netlify);
+test("makes a new Netlify site for the destination, named as asked (4.4b)", async ({
+  app,
+  page,
+  netlify,
+}) => {
+  await publishable(page);
 
   const { publish, form } = await addNetlify(page, netlify);
   await form.getByLabel("Netlify site").selectOption({ label: "A new site" });
@@ -186,9 +191,9 @@ test("makes a new Netlify site for the destination, named as asked (4.4b)", asyn
   await expect(publish.getByRole("button", { name: "Publish to “Rosa's shop”" })).toBeEnabled();
   const made = netlify.siteNamed("rosas-new");
   expect(made).toBeDefined();
-  await app?.close();
-  app = undefined;
-  const store = ProjectStore.open(path, { readOnly: true });
+  // Closed before the file is read; the fixture's close after the test waits for this one.
+  await app.close();
+  const store = ProjectStore.open(sitePath, { readOnly: true });
   try {
     expect(store.readMeta("publishDestinations")).toEqual([
       expect.objectContaining({ name: "Rosa's shop", kind: "netlify", siteId: made }),
