@@ -20,7 +20,7 @@ import {
   textToolbarsArea,
 } from "./editor/editor-areas.js";
 import { createServices, type ServiceNeeds, type Services } from "./editor/services.js";
-import { CanvasView, EDITOR_SERVICES } from "./editor/window-services.js";
+import { CanvasView, EDITOR_SERVICES, PanelControls } from "./editor/window-services.js";
 import { elementMenuArea } from "./element-menu/area.js";
 import { exportCommandArea } from "./export/area.js";
 import { findReplacePanelArea } from "./find/area.js";
@@ -35,8 +35,12 @@ import { previewArea } from "./preview/area.js";
 import { publishArea } from "./publish/area.js";
 import { settingsArea } from "./settings/area.js";
 import { sharedSectionCommandsArea } from "./shared-sections/area.js";
-import { siteWideArea, viewCommandsArea } from "./shell/area.js";
-import { viewTogglesArea } from "./shell/view-toggles.js";
+import {
+  panelCommandsArea,
+  siteWideArea,
+  viewCommandsArea,
+  viewTogglesArea,
+} from "./shell/area.js";
 import { canvasItemArea, pageCommandsArea, sitePanelArea } from "./site/area.js";
 import { siteCheckArea } from "./site-check/area.js";
 import { canvasSettingsArea, siteCodeArea, siteSettingsArea } from "./site-settings/area.js";
@@ -130,17 +134,19 @@ export const WINDOW_AREAS: readonly Area<WindowContext>[] = [
   stylesheetPanelArea,
   // Last in File (#1016).
   closeSiteArea,
-  // View's appearance, mode and level, after the window's other commands, as App registered them.
+  // View's appearance, mode and level, and the panels', after the window's other commands, as App
+  // and ShellLayout registered them.
   viewTogglesArea,
+  panelCommandsArea,
 ];
 
 /**
  * The services the window reads itself (#2006), listed as an area lists its own: the canvas
- * toolbar's readout.
+ * toolbar's readout, and the panel commands' controls, which the layout attaches to (#2007).
  */
 export const APP_SERVICES: ServiceNeeds<WindowContext> = {
   id: "app",
-  uses: [CanvasView],
+  uses: [CanvasView, PanelControls],
 };
 
 /**

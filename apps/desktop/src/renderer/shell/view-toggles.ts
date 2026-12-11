@@ -1,6 +1,5 @@
 import { t } from "@webforge/i18n";
 import { shownTheme } from "../../shared/editor-theme.js";
-import type { Area, WindowContext } from "../editor/areas.js";
 import { disposers } from "../editor/disposers.js";
 import { computerDark, onComputerThemeChange } from "../startup.js";
 import { COMMAND_IDS } from "./command-ids.js";
@@ -74,9 +73,3 @@ export function registerViewToggles(
     onComputerThemeChange(page, relabel),
   ).dispose;
 }
-
-/** The View menu's three toggles (#2007), which App registered as it drew. */
-export const viewTogglesArea: Area<WindowContext> = {
-  id: "viewToggles",
-  register: ({ commands, preferences }) => registerViewToggles(commands, preferences, window),
-};

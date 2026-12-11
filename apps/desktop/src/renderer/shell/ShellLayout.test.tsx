@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CommandRegistryProvider } from "./command-context.js";
 import { COMMAND_IDS } from "./command-ids.js";
 import { type CommandRegistry, createCommandRegistry } from "./commands.js";
+import { createPanelControls, registerPanelCommands } from "./panel-commands.js";
 import { PanelRegistryProvider } from "./panel-context.js";
 import { createPanelRegistry, type PanelRegistry } from "./panels.js";
 import { PANEL_GROUPS, panelTab, ShellLayout } from "./ShellLayout.js";
@@ -47,6 +48,9 @@ function renderLayout({
 } = {}) {
   const commands: CommandRegistry = createCommandRegistry();
   const panels: PanelRegistry = createPanelRegistry();
+  // As the shell's panel commands have them (#2007).
+  const controls = createPanelControls();
+  const removeCommands = registerPanelCommands(commands, controls);
   if (filled) {
     fillColumns(panels);
   }
@@ -60,12 +64,13 @@ function renderLayout({
             layout={layout}
             onLayoutChange={onLayoutChange}
             editorLevel={editorLevel}
+            controls={controls}
           />
         </PanelRegistryProvider>
       </CommandRegistryProvider>
     </TooltipProvider>,
   );
-  return { commands, panels, ...result };
+  return { commands, panels, controls, removeCommands, ...result };
 }
 
 describe("ShellLayout", () => {
@@ -193,6 +198,7 @@ describe("ShellLayout", () => {
             layout={{}}
             onLayoutChange={vi.fn()}
             editorLevel="simple"
+            controls={createPanelControls()}
           />
         </PanelRegistryProvider>
       </CommandRegistryProvider>,
@@ -425,7 +431,7 @@ describe("ShellLayout", () => {
   });
 
   it("shows a slot's panels as tabs, and Advanced-only ones only in Advanced mode", async () => {
-    const { panels, rerender, commands } = renderLayout({ filled: false });
+    const { panels, rerender, commands, controls } = renderLayout({ filled: false });
     act(() => {
       panels.register({
         id: "history",
@@ -454,7 +460,13 @@ describe("ShellLayout", () => {
     rerender(
       <CommandRegistryProvider registry={commands}>
         <PanelRegistryProvider registry={panels}>
-          <ShellLayout center={null} layout={{}} onLayoutChange={vi.fn()} editorLevel="advanced" />
+          <ShellLayout
+            center={null}
+            layout={{}}
+            onLayoutChange={vi.fn()}
+            editorLevel="advanced"
+            controls={controls}
+          />
         </PanelRegistryProvider>
       </CommandRegistryProvider>,
     );
@@ -589,8 +601,8 @@ describe("ShellLayout", () => {
     }
   });
 
-  it("offers the panel toggles and Reset Panels in the View menu", () => {
-    const { commands, unmount } = renderLayout();
+  it("offers the panel toggles and Reset Panels in the View menu, which ask nothing once it's gone", () => {
+    const { commands, unmount, removeCommands } = renderLayout();
 
     for (const id of [
       COMMAND_IDS.toggleLeftPanels,
@@ -602,6 +614,11 @@ describe("ShellLayout", () => {
       expect(() => act(() => void commands.run(id))).not.toThrow();
     }
     unmount();
+    // Its actions went with it: the commands, still registered, do nothing.
+    for (const id of [COMMAND_IDS.toggleLeftPanels, COMMAND_IDS.resetPanels]) {
+      expect(() => act(() => void commands.run(id))).not.toThrow();
+    }
+    removeCommands();
     expect(commands.list()).toEqual([]);
   });
 

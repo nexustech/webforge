@@ -2,19 +2,21 @@ import { createElement } from "react";
 import type { Area, WindowContext } from "../editor/areas.js";
 import { disposers } from "../editor/disposers.js";
 import { provide } from "../editor/services.js";
-import { CanvasView, SiteWide } from "../editor/window-services.js";
+import { CanvasView, PanelControls, SiteWide } from "../editor/window-services.js";
 import { createCanvasView } from "./canvas-view.js";
 import {
   createSiteWideConfirm,
   pauseCommandsWhileAsking,
   SiteWideConfirmDialog,
 } from "./confirm-site-wide.js";
+import { createPanelControls, registerPanelCommands } from "./panel-commands.js";
 import { registerRegionCommands } from "./regions.js";
 import {
   registerInterfaceZoomCommands,
   registerViewCommands,
   registerViewOptionCommands,
 } from "./view-commands.js";
+import { registerViewToggles } from "./view-toggles.js";
 
 /**
  * View → Zoom In/Out, Actual Size, Zoom to Fit and the device views (F-ED-27, 2.20, B1), Show/Hide
@@ -54,4 +56,20 @@ export const siteWideArea: Area<WindowContext> = {
       }),
     ).dispose;
   },
+};
+
+/** View's appearance, mode and level toggles (#2007), which App registered as it drew. */
+export const viewTogglesArea: Area<WindowContext> = {
+  id: "viewToggles",
+  register: ({ commands, preferences }) => registerViewToggles(commands, preferences, window),
+};
+
+/**
+ * View › Left Panels, Bottom Panel, Right Panels and Reset Panels (#2007), which ShellLayout
+ * registered as it drew: they ask the layout through the controls it attaches to.
+ */
+export const panelCommandsArea: Area<WindowContext> = {
+  id: "panelCommands",
+  provides: [provide(PanelControls, () => createPanelControls())],
+  register: ({ commands, use }) => registerPanelCommands(commands, use(PanelControls)),
 };

@@ -46,6 +46,7 @@ import {
   startsLeftCollapsed,
 } from "./narrow-window.js";
 import { PanelErrorBoundary } from "./PanelErrorBoundary.js";
+import type { PanelControls } from "./panel-commands.js";
 import { usePanelRegistry, usePanels } from "./panel-context.js";
 import { type Panel, type PanelSlot, panelsInSlot } from "./panels.js";
 import { REGION_ATTRIBUTE } from "./regions.js";
@@ -203,6 +204,8 @@ export type ShellLayoutProps = {
   /** Called after the person resizes, collapses or resets a group. */
   readonly onLayoutChange: (groupId: string, layout: ResizableLayout) => void;
   readonly editorLevel: Preferences["editorLevel"];
+  /** The panel commands' way to the columns and the bottom panel (#2007): attached while drawn. */
+  readonly controls: PanelControls;
 };
 
 /**
@@ -478,8 +481,13 @@ function toggleDrawer(drawer: ResizablePanelHandle | null): void {
  * Areas fill the slots with `registerPanel`; a column shows once one of its slots has a panel, so
  * the canvas isn't squeezed by empty columns while Phase 1 fills them.
  */
-export function ShellLayout({ center, layout, onLayoutChange, editorLevel }: ShellLayoutProps) {
-  const registry = useCommandRegistry();
+export function ShellLayout({
+  center,
+  layout,
+  onLayoutChange,
+  editorLevel,
+  controls,
+}: ShellLayoutProps) {
   const drawer = useRef<ResizablePanelHandle | null>(null);
   const leftSplit = useRef<ResizablePanelGroupHandle | null>(null);
   /**
@@ -591,63 +599,43 @@ export function ShellLayout({ center, layout, onLayoutChange, editorLevel }: She
     return () => window.removeEventListener("resize", onResize);
   }, [folds]);
 
-  useEffect(() => {
-    const byCommand =
-      (action: () => void): (() => void) =>
-      () => {
-        commandAt.current = performance.now();
-        action();
-      };
-    const removers = disposers(
-      registry.register({
-        id: COMMAND_IDS.toggleLeftPanels,
-        label: t("command.toggleLeftPanels"),
-        menu: "view",
-        run: byCommand(() => folds.toggle("left", window.innerWidth)),
-      }),
-      registry.register({
-        id: COMMAND_IDS.toggleRightPanels,
-        label: t("command.toggleRightPanels"),
-        menu: "view",
-        run: byCommand(() => folds.toggle("right", window.innerWidth)),
-      }),
-      registry.register({
-        id: COMMAND_IDS.toggleDrawer,
-        label: t("command.toggleDrawer"),
-        menu: "view",
-        run: byCommand(() => {
+  // What the panel commands do (#2007), each marked as the person's own change.
+  useEffect(
+    () =>
+      controls.attach({
+        toggle: (side) => {
+          commandAt.current = performance.now();
+          if (side !== "drawer") {
+            folds.toggle(side, window.innerWidth);
+            return;
+          }
           toggleDrawer(drawer.current);
           // Shown or hidden now, not when its size is next observed, as when one of its panels
           // is asked for: what's in it can be focused or read at once.
           const shown = drawer.current?.isCollapsed() === false;
           flushSync(() => setDrawerShown(shown));
-        }),
-      }),
-      registry.register({
-        id: COMMAND_IDS.resetPanels,
-        label: t("command.resetPanels"),
-        menu: "view",
-        run: byCommand(() => {
+        },
+        reset: () => {
+          commandAt.current = performance.now();
           for (const column of [folds.column("left"), folds.column("right")]) {
             column?.expand();
             column?.resize(DEFAULTS.sideWidth);
           }
           drawer.current?.collapse();
           leftSplit.current?.setLayout(LEFT_SPLIT);
-        }),
+        },
       }),
-    );
-    return () => {
-      removers.dispose();
-    };
-  }, [registry, folds]);
+    [controls, folds],
+  );
 
-  // What the Panels menu ticks: each column and the bottom panel, shown or not (#1195).
+  // What the Panels menu ticks, each column and the bottom panel shown or not (#1195), and which
+  // columns have panels to show.
   useEffect(() => {
-    registry.update(COMMAND_IDS.toggleLeftPanels, { checked: !collapsed.left });
-    registry.update(COMMAND_IDS.toggleRightPanels, { checked: !collapsed.right });
-    registry.update(COMMAND_IDS.toggleDrawer, { checked: drawerShown });
-  }, [registry, collapsed, drawerShown]);
+    controls.show({
+      shown: { left: !collapsed.left, right: !collapsed.right, drawer: drawerShown },
+      filled: { left: showLeft, right: showRight },
+    });
+  }, [controls, collapsed, drawerShown, showLeft, showRight]);
 
   // A panel asked for is shown even if its column is collapsed.
   useEffect(
@@ -678,12 +666,6 @@ export function ShellLayout({ center, layout, onLayoutChange, editorLevel }: She
       }),
     [panelRegistry, editorLevel, folds],
   );
-
-  useEffect(() => {
-    const noPanels = reason("shell.disabled.noPanels");
-    registry.update(COMMAND_IDS.toggleLeftPanels, availability(showLeft ? undefined : noPanels));
-    registry.update(COMMAND_IDS.toggleRightPanels, availability(showRight ? undefined : noPanels));
-  }, [registry, showLeft, showRight]);
 
   // A remembered layout only fits while the same columns are shown; when a column appears later,
   // the library applies the matching layout then.

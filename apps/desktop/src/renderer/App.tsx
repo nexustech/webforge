@@ -19,7 +19,7 @@ import { Editor, type EditorProps } from "./editor/Editor.js";
 import { createEditorSession, type EditorSession } from "./editor/editor-session.js";
 import { createSettingsRegistry } from "./editor/settings-registry.js";
 import { useDocument } from "./editor/use-document.js";
-import { CanvasView } from "./editor/window-services.js";
+import { CanvasView, PanelControls } from "./editor/window-services.js";
 import { HelpCommands, HelpProvider, openHelpWith } from "./help/index.js";
 import { reportFailure } from "./log.js";
 import { SettingsHost } from "./settings/SettingsHost.js";
@@ -223,6 +223,7 @@ export function App({
                       layout={panelLayout}
                       onLayoutChange={rememberLayout}
                       editorLevel={editorLevel}
+                      controls={use(PanelControls)}
                       center={
                         <div className="flex h-full flex-col">
                           <CanvasToolbarHost
