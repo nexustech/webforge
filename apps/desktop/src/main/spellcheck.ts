@@ -7,7 +7,8 @@ import type {
   Session,
   WebContents,
 } from "electron";
-import { registerIpcHandler } from "./ipc.js";
+import { appChannels } from "../shared/ipc/app.js";
+import { registerDomain } from "./ipc.js";
 
 /**
  * Spell check while editing text (F-ED-19, G5). Windows and macOS use their own system checkers,
@@ -171,8 +172,14 @@ export function registerSpellCheckHandlers(
   systemLanguages: readonly string[] = [],
 ): void {
   session.setSpellCheckerDictionaryDownloadURL(NO_DICTIONARY_DOWNLOADS);
-  registerIpcHandler(ipc, "setSpellCheckLanguage", isTrustedSender, (language) => {
-    setSpellCheckLanguage(session, language, platform, systemLanguages);
-    return null;
-  });
+  registerDomain(
+    ipc,
+    isTrustedSender,
+    { setSpellCheckLanguage: appChannels.setSpellCheckLanguage },
+    {
+      setSpellCheckLanguage: (language) => {
+        setSpellCheckLanguage(session, language, platform, systemLanguages);
+      },
+    },
+  );
 }

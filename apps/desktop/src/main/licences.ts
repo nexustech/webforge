@@ -1,8 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { IpcMain } from "electron";
-import { type LicencesResult, noticesFileSchema } from "../shared/ipc/app.js";
-import { registerIpcHandler } from "./ipc.js";
+import { appChannels, type LicencesResult, noticesFileSchema } from "../shared/ipc/app.js";
+import { registerDomain } from "./ipc.js";
 import { logFailure } from "./log.js";
 
 /** Where the app's licences are: its build's notices, and Chromium's own. */
@@ -65,18 +65,28 @@ export function registerLicenceHandlers(
       return { status: "failed" };
     }
   };
-  registerIpcHandler(ipc, "listLicences", isTrustedSender, async () => {
-    // The notices don't change while the app runs; one that failed is tried again.
-    listed ??= list();
-    const result = await listed;
-    if (result.status === "failed") listed = undefined;
-    return result;
-  });
-  registerIpcHandler(ipc, "openChromiumLicences", isTrustedSender, async () => {
-    try {
-      return (await openPath(files.chromium)) === "";
-    } catch {
-      return false;
-    }
-  });
+  registerDomain(
+    ipc,
+    isTrustedSender,
+    {
+      listLicences: appChannels.listLicences,
+      openChromiumLicences: appChannels.openChromiumLicences,
+    },
+    {
+      listLicences: async () => {
+        // The notices don't change while the app runs; one that failed is tried again.
+        listed ??= list();
+        const result = await listed;
+        if (result.status === "failed") listed = undefined;
+        return result;
+      },
+      openChromiumLicences: async () => {
+        try {
+          return (await openPath(files.chromium)) === "";
+        } catch {
+          return false;
+        }
+      },
+    },
+  );
 }

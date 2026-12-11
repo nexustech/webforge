@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { aiEvents } from "../shared/ipc/ai.js";
-import { appEvents } from "../shared/ipc/app.js";
+import { type AppApi, appChannels, appEvents } from "../shared/ipc/app.js";
 import { assistantEvents } from "../shared/ipc/assistant.js";
 import { helpEvents } from "../shared/ipc/help.js";
 import { previewEvents } from "../shared/ipc/preview.js";
@@ -9,7 +9,7 @@ import { publishEvents } from "../shared/ipc/publish.js";
 import { siteEvents } from "../shared/ipc/site.js";
 import { updatesEvents } from "../shared/ipc/updates.js";
 import { versionsEvents } from "../shared/ipc/versions.js";
-import { type IpcRequest, ipcContract } from "../shared/ipc-contract.js";
+import type { IpcRequest } from "../shared/ipc-contract.js";
 import { registerFailureLog } from "./failure-ipc.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { IPC_FAILED } from "./ipc.js";
@@ -30,7 +30,8 @@ function setUp(now?: () => number) {
 /** The failure log's call from the app's page, typed by the contract. */
 function invoker(now?: () => number) {
   const fake = setUp(now);
-  return (...args: IpcRequest<"logFailure">) => fake.invoke(ipcContract.logFailure, ...args);
+  return (...args: Parameters<AppApi["logFailure"]>) =>
+    fake.invoke(appChannels.logFailure, ...args);
 }
 
 describe("registerFailureLog (R12)", () => {
@@ -58,7 +59,7 @@ describe("registerFailureLog (R12)", () => {
       ["Clipboard paste", "TypeError"],
       ["clipboard.paste", "a b c"],
     ]) {
-      await expect(fake.invokeRaw(ipcContract.logFailure, context, code)).rejects.toThrow(
+      await expect(fake.invokeRaw(appChannels.logFailure, context, code)).rejects.toThrow(
         IPC_FAILED,
       );
     }

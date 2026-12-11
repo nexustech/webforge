@@ -1,5 +1,6 @@
 import type { IpcMain } from "electron";
-import { registerIpcHandler } from "./ipc.js";
+import { appChannels } from "../shared/ipc/app.js";
+import { registerDomain } from "./ipc.js";
 import { log } from "./log.js";
 
 /**
@@ -21,19 +22,26 @@ export function registerFailureLog(
 ): void {
   let recent: number[] = [];
   let dropped = 0;
-  registerIpcHandler(ipc, "logFailure", isTrustedSender, (context, code) => {
-    const time = now();
-    recent = recent.filter((logged) => time - logged < 60_000);
-    if (recent.length >= MAX_LOGGED_PER_MINUTE) {
-      dropped += 1;
-      return null;
-    }
-    recent.push(time);
-    if (dropped > 0) {
-      log.warn("The editor handled more failures than the log keeps", { dropped });
-      dropped = 0;
-    }
-    log.warn("The editor handled a failure", { context, code });
-    return null;
-  });
+  registerDomain(
+    ipc,
+    isTrustedSender,
+    { logFailure: appChannels.logFailure },
+    {
+      logFailure: (context, code) => {
+        const time = now();
+        recent = recent.filter((logged) => time - logged < 60_000);
+        if (recent.length >= MAX_LOGGED_PER_MINUTE) {
+          dropped += 1;
+          return null;
+        }
+        recent.push(time);
+        if (dropped > 0) {
+          log.warn("The editor handled more failures than the log keeps", { dropped });
+          dropped = 0;
+        }
+        log.warn("The editor handled a failure", { context, code });
+        return null;
+      },
+    },
+  );
 }
