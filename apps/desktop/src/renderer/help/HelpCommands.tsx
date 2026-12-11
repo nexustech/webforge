@@ -38,13 +38,6 @@ export function openHelpWith(help: Pick<HelpApi, "open">, target: HelpTarget): v
     });
 }
 
-export type HelpCommandsProps = {
-  /** `window.webforge.help`. */
-  readonly help: Pick<HelpApi, "open">;
-  /** The help pages; the bundled ones by default. */
-  readonly library?: HelpLibrary;
-};
-
 /**
  * Help's commands (5.4b, HP-6): **Help › {appName} Help** (F1), which opens the Help window at its
  * contents, and each help page as a topic in Search Commands' *Help* group, found by its title and
