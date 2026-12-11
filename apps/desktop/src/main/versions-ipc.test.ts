@@ -17,7 +17,8 @@ import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { strFromU8, strToU8, zipSync } from "fflate";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SiteContent } from "../shared/ipc/site.js";
-import { type IpcResponse, ipcContract } from "../shared/ipc-contract.js";
+import { versionsChannels } from "../shared/ipc/versions.js";
+import type { ResponseOf } from "../shared/ipc-api.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { IPC_FAILED } from "./ipc.js";
 import { createOpenQueue } from "./open-queue.js";
@@ -107,13 +108,13 @@ async function rename(name: string): Promise<void> {
 }
 
 const listed = async (invoke: ReturnType<typeof setUp>["invoke"], sessionId: string) => {
-  const result = await invoke(ipcContract.listVersions, sessionId);
+  const result = await invoke(versionsChannels.list, sessionId);
   if (result.status !== "ok") throw new Error(`Not listed: ${result.status}`);
   return result.versions;
 };
 
 /** A save's typed answer, checked to be one that saved a version (#1981). */
-function savedOf(result: IpcResponse<"saveVersion">) {
+function savedOf(result: ResponseOf<typeof versionsChannels.save>) {
   if (result.status !== "saved") throw new Error(`Not saved: ${result.status}`);
   return result;
 }
@@ -124,12 +125,12 @@ describe("the versions IPC calls (4.6)", () => {
     const pictureOf = vi.fn(async () => JPEG);
     const { invoke, sessionId } = setUp({ saved, pictureOf });
 
-    const first = await invoke(ipcContract.saveVersion, sessionId, {
+    const first = await invoke(versionsChannels.save, sessionId, {
       name: " Before the menu ",
       reason: "manual",
     });
     await rename("Rosa's");
-    await invoke(ipcContract.saveVersion, sessionId, { name: "", reason: "before-site-wide" });
+    await invoke(versionsChannels.save, sessionId, { name: "", reason: "before-site-wide" });
 
     expect(first).toMatchObject({
       status: "saved",
@@ -147,11 +148,11 @@ describe("the versions IPC calls (4.6)", () => {
 
     // The window then asks for the first's picture, drawn from its site as the window sends it.
     const id = versions[1]?.id ?? "";
-    expect(
-      await invoke(ipcContract.addVersionPicture, sessionId, id, CONTENT, "about.html"),
-    ).toEqual({
-      status: "added",
-    });
+    expect(await invoke(versionsChannels.addPicture, sessionId, id, CONTENT, "about.html")).toEqual(
+      {
+        status: "added",
+      },
+    );
     expect(pictureOf).toHaveBeenCalledWith(
       sessionId,
       expect.objectContaining({ snapshot: expect.objectContaining({ name: "Rosa's Bakery" }) }),
@@ -165,21 +166,21 @@ describe("the versions IPC calls (4.6)", () => {
   it("adds no picture it couldn't draw, nor one for a version that's gone or another opening", async () => {
     const pictureOf = vi.fn(async (): Promise<Uint8Array | undefined> => undefined);
     const { invoke, sessionId } = setUp({ pictureOf });
-    await invoke(ipcContract.saveVersion, sessionId, { name: "No picture", reason: "manual" });
+    await invoke(versionsChannels.save, sessionId, { name: "No picture", reason: "manual" });
     const id = (await listed(invoke, sessionId))[0]?.id ?? "";
 
-    expect(
-      await invoke(ipcContract.addVersionPicture, sessionId, id, CONTENT, "index.html"),
-    ).toEqual({
-      status: "failed",
-      reason: "draw",
-    });
+    expect(await invoke(versionsChannels.addPicture, sessionId, id, CONTENT, "index.html")).toEqual(
+      {
+        status: "failed",
+        reason: "draw",
+      },
+    );
     expect((await listed(invoke, sessionId))[0]?.thumbnailHash).toBeUndefined();
 
     pictureOf.mockResolvedValue(JPEG);
     const gone = "0d6c1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e2f";
     expect(
-      await invoke(ipcContract.addVersionPicture, sessionId, gone, CONTENT, "index.html"),
+      await invoke(versionsChannels.addPicture, sessionId, gone, CONTENT, "index.html"),
     ).toEqual({
       status: "not-found",
     });
@@ -187,7 +188,7 @@ describe("the versions IPC calls (4.6)", () => {
     pictureOf.mockClear();
     expect(
       await invoke(
-        ipcContract.addVersionPicture,
+        versionsChannels.addPicture,
         "9b2f6c1e-4d3a-4f7b-8e21-5c6d7a8b9c0d",
         id,
         CONTENT,
@@ -199,8 +200,8 @@ describe("the versions IPC calls (4.6)", () => {
 
   it("says where and when each version was last published, by its destination's name (4.6b)", async () => {
     const { invoke, sessionId } = setUp();
-    await invoke(ipcContract.saveVersion, sessionId, { name: "Spring", reason: "manual" });
-    await invoke(ipcContract.saveVersion, sessionId, { name: "Summer", reason: "manual" });
+    await invoke(versionsChannels.save, sessionId, { name: "Spring", reason: "manual" });
+    await invoke(versionsChannels.save, sessionId, { name: "Summer", reason: "manual" });
     const [summer, spring] = await listed(invoke, sessionId);
     const destination = {
       id: "6f1c1b6e-8a3e-4c1e-9d55-2f5c1e0a7b10",
@@ -234,9 +235,9 @@ describe("the versions IPC calls (4.6)", () => {
   it("keeps the person's Versions kept of Webforge's own versions, and every one of the person's", async () => {
     let time = 0;
     const { invoke, sessionId } = setUp({ versionsKept: async () => 2, now: () => time });
-    await invoke(ipcContract.saveVersion, sessionId, { name: "Mine", reason: "manual" });
+    await invoke(versionsChannels.save, sessionId, { name: "Mine", reason: "manual" });
     for (let index = 0; index < 4; index++) {
-      await invoke(ipcContract.saveVersion, sessionId, { name: "", reason: "before-site-wide" });
+      await invoke(versionsChannels.save, sessionId, { name: "", reason: "before-site-wide" });
       time += BEFORE_SITE_WIDE_GAP_MS;
     }
 
@@ -258,7 +259,7 @@ describe("the versions IPC calls (4.6)", () => {
         order.push("saved");
       },
     });
-    await invoke(ipcContract.saveVersion, sessionId, { name: "Mine", reason: "manual" });
+    await invoke(versionsChannels.save, sessionId, { name: "Mine", reason: "manual" });
     expect(order).toEqual(["flush", "saved"]);
   });
 
@@ -275,7 +276,7 @@ describe("the versions IPC calls (4.6)", () => {
     const results = [];
     for (let page = 0; page < 10; page++) {
       results.push(
-        await invoke(ipcContract.saveVersion, sessionId, { name: "", reason: "before-site-wide" }),
+        await invoke(versionsChannels.save, sessionId, { name: "", reason: "before-site-wide" }),
       );
       time += 20_000;
     }
@@ -291,10 +292,10 @@ describe("the versions IPC calls (4.6)", () => {
     // Five minutes after the first, the next change is a new burst; the person's own are never held back.
     time = Date.parse("2026-11-06T10:05:00Z");
     expect(
-      await invoke(ipcContract.saveVersion, sessionId, { name: "", reason: "before-site-wide" }),
+      await invoke(versionsChannels.save, sessionId, { name: "", reason: "before-site-wide" }),
     ).toMatchObject({ status: "saved" });
     expect(
-      await invoke(ipcContract.saveVersion, sessionId, { name: "Mine", reason: "manual" }),
+      await invoke(versionsChannels.save, sessionId, { name: "Mine", reason: "manual" }),
     ).toMatchObject({ status: "saved" });
   });
 
@@ -326,13 +327,11 @@ describe("the versions IPC calls (4.6)", () => {
     const flush = vi.fn(async () => undefined);
     const { invoke, sessionId } = setUp({ flush });
 
-    expect(await invoke(ipcContract.cleanUpVersions, sessionId)).toMatchObject({
+    expect(await invoke(versionsChannels.cleanUp, sessionId)).toMatchObject({
       status: "cleaned",
     });
     expect(flush).toHaveBeenCalledOnce();
-    expect(
-      await invoke(ipcContract.cleanUpVersions, "9b2f6c1e-4d3a-4f7b-8e21-5c6d7a8b9c0d"),
-    ).toEqual({
+    expect(await invoke(versionsChannels.cleanUp, "9b2f6c1e-4d3a-4f7b-8e21-5c6d7a8b9c0d")).toEqual({
       status: "failed",
       reason: "stale-session",
     });
@@ -342,24 +341,24 @@ describe("the versions IPC calls (4.6)", () => {
   it("reads a version's site as it was, and deletes it", async () => {
     const { invoke, sessionId } = setUp();
     const saved = savedOf(
-      await invoke(ipcContract.saveVersion, sessionId, {
+      await invoke(versionsChannels.save, sessionId, {
         name: "First",
         reason: "manual",
       }),
     );
     await rename("Rosa's");
 
-    expect(await invoke(ipcContract.readVersionSite, sessionId, saved.version.id)).toMatchObject({
+    expect(await invoke(versionsChannels.readSite, sessionId, saved.version.id)).toMatchObject({
       status: "ok",
       site: { settings: { general: { name: "Rosa's Bakery" } } },
     });
-    expect(await invoke(ipcContract.deleteVersion, sessionId, saved.version.id)).toEqual({
+    expect(await invoke(versionsChannels.delete, sessionId, saved.version.id)).toEqual({
       status: "deleted",
     });
-    expect(await invoke(ipcContract.deleteVersion, sessionId, saved.version.id)).toEqual({
+    expect(await invoke(versionsChannels.delete, sessionId, saved.version.id)).toEqual({
       status: "not-found",
     });
-    expect(await invoke(ipcContract.readVersionSite, sessionId, saved.version.id)).toEqual({
+    expect(await invoke(versionsChannels.readSite, sessionId, saved.version.id)).toEqual({
       status: "not-found",
     });
   });
@@ -367,18 +366,18 @@ describe("the versions IPC calls (4.6)", () => {
   it("renames a version and keeps one Webforge saved, and says which the live site came from (#1484, #1494)", async () => {
     const { invoke, sessionId } = setUp();
     const save = async (name: string, reason: "manual" | "before-site-wide") =>
-      savedOf(await invoke(ipcContract.saveVersion, sessionId, { name, reason })).version;
+      savedOf(await invoke(versionsChannels.save, sessionId, { name, reason })).version;
     const before = await save("Before deleting 3 pages", "before-site-wide");
     const mine = await save("", "manual");
 
     expect(
-      await invoke(ipcContract.updateVersion, sessionId, before.id, { name: " The old menu " }),
+      await invoke(versionsChannels.update, sessionId, before.id, { name: " The old menu " }),
     ).toEqual({ status: "updated" });
-    expect(await invoke(ipcContract.updateVersion, sessionId, before.id, { kept: true })).toEqual({
+    expect(await invoke(versionsChannels.update, sessionId, before.id, { kept: true })).toEqual({
       status: "updated",
     });
     expect(
-      await invoke(ipcContract.updateVersion, sessionId, crypto.randomUUID(), { kept: true }),
+      await invoke(versionsChannels.update, sessionId, crypto.randomUUID(), { kept: true }),
     ).toEqual({ status: "not-found" });
     const facts = async () =>
       (await listed(invoke, sessionId)).map(({ name, renamed, keptBy }) => ({
@@ -392,7 +391,7 @@ describe("the versions IPC calls (4.6)", () => {
     ]);
 
     // An empty name puts back the one it was saved with; stopped, it's kept no more.
-    await invoke(ipcContract.updateVersion, sessionId, before.id, { name: "", kept: false });
+    await invoke(versionsChannels.update, sessionId, before.id, { name: "", kept: false });
     expect((await facts())[1]).toEqual({
       name: "Before deleting 3 pages",
       renamed: undefined,
@@ -405,16 +404,14 @@ describe("the versions IPC calls (4.6)", () => {
     const { invokeRaw, sessionId } = setUp();
     const id = crypto.randomUUID();
     // Requests outside the contract: refused before the handler runs.
-    await expect(invokeRaw(ipcContract.updateVersion, sessionId, id, {})).rejects.toThrow(
-      IPC_FAILED,
-    );
+    await expect(invokeRaw(versionsChannels.update, sessionId, id, {})).rejects.toThrow(IPC_FAILED);
     await expect(
-      invokeRaw(ipcContract.updateVersion, sessionId, id, {
+      invokeRaw(versionsChannels.update, sessionId, id, {
         name: "x".repeat(VERSION_NAME_MAX + 1),
       }),
     ).rejects.toThrow(IPC_FAILED);
     await expect(
-      invokeRaw(ipcContract.updateVersion, sessionId, id, { kept: "yes" }),
+      invokeRaw(versionsChannels.update, sessionId, id, { kept: "yes" }),
     ).rejects.toThrow(IPC_FAILED);
   });
 
@@ -454,16 +451,16 @@ describe("the versions IPC calls (4.6)", () => {
   it("does nothing for a renderer loaded for another opening of the site (R6)", async () => {
     const { invoke } = setUp();
     const other = "9b2f6c1e-4d3a-4f7b-8e21-5c6d7a8b9c0d";
-    expect(await invoke(ipcContract.saveVersion, other, { name: "x", reason: "manual" })).toEqual({
+    expect(await invoke(versionsChannels.save, other, { name: "x", reason: "manual" })).toEqual({
       status: "failed",
       reason: "stale-session",
     });
-    expect(await invoke(ipcContract.listVersions, other)).toEqual({
+    expect(await invoke(versionsChannels.list, other)).toEqual({
       status: "failed",
       reason: "stale-session",
     });
     expect(
-      await invoke(ipcContract.openVersionAsNewSite, other, crypto.randomUUID(), "Copy"),
+      await invoke(versionsChannels.openAsNewSite, other, crypto.randomUUID(), "Copy"),
     ).toEqual({
       status: "canceled",
     });
@@ -473,7 +470,7 @@ describe("the versions IPC calls (4.6)", () => {
     const queue = createOpenQueue();
     const { invoke, sessionId, beforeSwitch } = setUp({ queue });
     const saved = savedOf(
-      await invoke(ipcContract.saveVersion, sessionId, {
+      await invoke(versionsChannels.save, sessionId, {
         name: "First",
         reason: "manual",
       }),
@@ -488,7 +485,7 @@ describe("the versions IPC calls (4.6)", () => {
       () => undefined,
     );
 
-    const opening = invoke(ipcContract.openVersionAsNewSite, sessionId, saved.version.id, "Copy");
+    const opening = invoke(versionsChannels.openAsNewSite, sessionId, saved.version.id, "Copy");
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(beforeSwitch).not.toHaveBeenCalled();
 
@@ -503,7 +500,7 @@ describe("the versions IPC calls (4.6)", () => {
     const chosen = vi.fn();
     const { invoke, sessionId } = setUp({ chosen });
     const saved = savedOf(
-      await invoke(ipcContract.saveVersion, sessionId, {
+      await invoke(versionsChannels.save, sessionId, {
         name: "First",
         reason: "manual",
       }),
@@ -511,12 +508,12 @@ describe("the versions IPC calls (4.6)", () => {
 
     const canceled = setUp({ chosen, dialogs: { chooseNewProjectPath: async () => undefined } });
     expect(
-      await canceled.invoke(ipcContract.openVersionAsNewSite, sessionId, saved.version.id, "Copy"),
+      await canceled.invoke(versionsChannels.openAsNewSite, sessionId, saved.version.id, "Copy"),
     ).toEqual({ status: "canceled" });
     expect(chosen).not.toHaveBeenCalled();
 
     expect(
-      await invoke(ipcContract.openVersionAsNewSite, sessionId, saved.version.id, "Copy"),
+      await invoke(versionsChannels.openAsNewSite, sessionId, saved.version.id, "Copy"),
     ).toMatchObject({ status: "opened" });
     expect(chosen).toHaveBeenCalledOnce();
     await session.close();
@@ -533,14 +530,14 @@ describe("the versions IPC calls (4.6)", () => {
     });
     // A session the contract takes, so only the sender check refuses it.
     await expect(
-      fake.invokeFrom("https://x", ipcContract.listVersions, crypto.randomUUID()),
+      fake.invokeFrom("https://x", versionsChannels.list, crypto.randomUUID()),
     ).rejects.toThrow(IPC_FAILED);
   });
 
   it("opens a version as a new site, which replaces the open one with no destinations (P5)", async () => {
     const { invoke, sessionId, beforeSwitch } = setUp();
     const saved = savedOf(
-      await invoke(ipcContract.saveVersion, sessionId, {
+      await invoke(versionsChannels.save, sessionId, {
         name: "First",
         reason: "manual",
       }),
@@ -548,7 +545,7 @@ describe("the versions IPC calls (4.6)", () => {
     await rename("Rosa's");
 
     const opened = await invoke(
-      ipcContract.openVersionAsNewSite,
+      versionsChannels.openAsNewSite,
       sessionId,
       saved.version.id,
       "Rosa's Bakery (First)",
@@ -613,19 +610,19 @@ describe("the versions IPC calls (4.6)", () => {
       queue: createOpenQueue(),
     });
     expect(
-      await invoke(ipcContract.openVersionAsNewSite, sessionId, crypto.randomUUID(), "Copy"),
+      await invoke(versionsChannels.openAsNewSite, sessionId, crypto.randomUUID(), "Copy"),
     ).toEqual({
       status: "failed",
       reason: "not-found",
     });
     const saved = savedOf(
-      await invoke(ipcContract.saveVersion, sessionId, {
+      await invoke(versionsChannels.save, sessionId, {
         name: "First",
         reason: "manual",
       }),
     );
     expect(
-      await invoke(ipcContract.openVersionAsNewSite, sessionId, saved.version.id, "Copy"),
+      await invoke(versionsChannels.openAsNewSite, sessionId, saved.version.id, "Copy"),
     ).toEqual({
       status: "canceled",
     });
@@ -658,7 +655,7 @@ describe("versionsFeature (#985)", () => {
 
     feature.register?.(fake.ipc, trustedSender);
 
-    expect(fake.channels()).toContain(ipcContract.saveVersion.channel);
+    expect(fake.channels()).toContain(versionsChannels.save.channel);
     const sessionId = session.current()?.sessionId ?? "";
     expect(await feature.saveVersionBefore(sessionId, "Before Claude's changes")).toMatchObject({
       status: "saved",

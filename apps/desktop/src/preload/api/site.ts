@@ -1,14 +1,8 @@
-import { type SiteApi, siteEvents } from "../../shared/ipc/site.js";
-import type { Call, Listen } from "./call.js";
+import { type SiteApi, siteChannels, siteEvents } from "../../shared/ipc/site.js";
+import { type CallEntry, callsOf, type Listen } from "./call.js";
 
-/** `window.webforge.site`. */
-export const siteApi = (call: Call, listen: Listen): SiteApi => ({
-  export: (sessionId, request, operationId) => call("exportSite", sessionId, request, operationId),
-  exportChoices: (sessionId) => call("exportChoices", sessionId),
-  setExportChoices: (sessionId, choices) => call("setExportChoices", sessionId, choices),
-  openExport: (sessionId) => call("openExport", sessionId),
-  showExport: (sessionId) => call("showExport", sessionId),
-  cancelExport: (operationId) => call("cancelExport", operationId),
-  bundleFile: (sessionId, url) => call("bundleFile", sessionId, url),
+/** `window.webforge.site`: its calls, and what main sends it. */
+export const siteApi = (call: CallEntry, listen: Listen): SiteApi => ({
+  ...callsOf(call, siteChannels),
   onExportProgress: (listener) => listen(siteEvents.exportProgress, listener),
 });

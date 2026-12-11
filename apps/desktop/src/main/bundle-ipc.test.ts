@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ipcContract } from "../shared/ipc-contract.js";
+import { siteChannels } from "../shared/ipc/site.js";
 import type { BundleFetch, BundleNetwork } from "./bundle-download.js";
 import { registerBundleHandlers } from "./bundle-ipc.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
@@ -28,7 +28,7 @@ function setUp(fetch: BundleFetch, stored: StoreBlobsResult = { status: "stored"
   const network: BundleNetwork = { fetch, resolve: async () => ["93.184.215.14"] };
   registerBundleHandlers(fake.ipc, trustedSender, session, network);
   const bundle = (sessionId: string, url: string) =>
-    fake.invoke(ipcContract.bundleFile, sessionId, url);
+    fake.invoke(siteChannels.bundleFile, sessionId, url);
   return { bundle, site };
 }
 
