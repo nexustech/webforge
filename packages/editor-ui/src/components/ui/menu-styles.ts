@@ -7,8 +7,8 @@ const ROW =
   "relative flex h-7 cursor-default select-none items-center gap-2 rounded-sm px-2 text-sm outline-none [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0";
 
 /**
- * Class names shared by the three menu families (DropdownMenu, ContextMenu, Menubar), so app
- * menus, split buttons and right-click menus look the same: 13 px text, 12 px shortcuts.
+ * Class names shared by the two menu families (DropdownMenu, Menubar), so app menus, split
+ * buttons and right-click menus look the same: 13 px text, 12 px shortcuts.
  */
 export const menuStyles = {
   /**
@@ -22,7 +22,6 @@ export const menuStyles = {
    * which it sets on the menu and its submenus alike.
    */
   height: {
-    contextMenu: "max-h-(--radix-context-menu-content-available-height)",
     dropdownMenu: "max-h-(--radix-dropdown-menu-content-available-height)",
     menubar: "max-h-(--radix-menubar-content-available-height)",
   },

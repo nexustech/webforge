@@ -2,12 +2,8 @@ import { type DisabledReasonText, reason, t } from "@webforge/i18n";
 import { ChevronRightIcon, TriangleAlertIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { cn } from "../../lib/cn.js";
-import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuTrigger,
-} from "../ui/context-menu.js";
+import { DropdownMenuItem } from "../ui/dropdown-menu.js";
+import { PointMenu, type RowMenu } from "../ui/row-actions.js";
 import { WithTooltip } from "../ui/tooltip.js";
 import type {
   DeviceValue,
@@ -166,6 +162,7 @@ export function FieldRow({
   device,
   onReset,
   onResetToDefault,
+  resetMenu,
   query,
 }: {
   readonly idPrefix: string;
@@ -178,6 +175,8 @@ export function FieldRow({
   readonly device: string | undefined;
   readonly onReset: EditPanelProps["onReset"] | undefined;
   readonly onResetToDefault: EditPanelProps["onResetToDefault"] | undefined;
+  /** Its label's right-click menu, from the list's `useRowMenus`: one open at a time. */
+  readonly resetMenu: RowMenu;
 }) {
   const renderers = useFieldRenderers();
   const id = `${idPrefix}-${field.name}`;
@@ -195,22 +194,8 @@ export function FieldRow({
       ? () => onResetToDefault([field.name])
       : undefined;
   // The label's right-click menu, with Reset, only where the panel can reset: never an item that's
-  // on and does nothing, nor a menu with nothing in it. Not modal: a modal menu hides the rest of
-  // the window from screen readers while its controls stay focusable (axe: aria-hidden-focus).
-  const withResetMenu = (label: ReactNode) =>
-    onResetToDefault === undefined ? (
-      label
-    ) : (
-      <ContextMenu modal={false}>
-        <ContextMenuTrigger asChild>{label}</ContextMenuTrigger>
-        <ContextMenuContent>
-          {/* With nothing to put back, greyed out, its reason a tooltip (UR-15). */}
-          <ContextMenuItem unavailable={resetOff} reasonAs="tooltip" onSelect={resetField}>
-            {field.resetLabel ?? t("editPanel.resetField")}
-          </ContextMenuItem>
-        </ContextMenuContent>
-      </ContextMenu>
-    );
+  // on and does nothing, nor a menu with nothing in it.
+  const resetMenuOpener = onResetToDefault === undefined ? undefined : resetMenu.onContextMenu;
   const wide = isWide(field);
   // Its rows per device, open or not (SP-5).
   const [perDevice, setPerDevice] = useState(false);
@@ -237,60 +222,72 @@ export function FieldRow({
           wraps in the room to their left, and where even its longest word doesn't fit beside the
           arrow (the 200 px column), the arrow goes under it at the same edge, rather than a word
           breaking. A word breaks only if it's wider than the whole column. */}
-      {withResetMenu(
-        <div className="flex min-w-0 flex-wrap items-center gap-x-1">
-          {/* Its longest word decides whether the arrow fits beside it (`min-content`). */}
-          <span
-            data-field-label
-            className="min-w-0 grow basis-[min-content] break-words whitespace-nowrap text-xs"
-          >
-            <label id={labelId} htmlFor={id} className="whitespace-normal text-muted-foreground">
-              {withMatch(field.label, query)}
-            </label>
-            {marked(field) ? (
-              <>
-                {GLUE}
-                <span className="inline-flex align-middle">
-                  <ChangedDot />
-                </span>
-              </>
-            ) : null}
-            {field.responsive === true || field.overridden === true ? (
-              <>
-                {GLUE}
-                <DeviceDot
-                  label={field.label}
-                  device={device ?? ""}
-                  overridden={field.overridden === true}
-                  onClear={
-                    onReset === undefined || field.disabled === true
-                      ? undefined
-                      : () => onReset(field.name)
-                  }
-                />
-              </>
-            ) : null}
-          </span>
-          {devices === undefined ? null : (
-            <WithTooltip tooltip={t("editPanel.devices.show", { field: field.label })}>
-              <button
-                type="button"
-                aria-expanded={perDevice}
-                aria-controls={perDevice ? devicesId : undefined}
-                aria-label={t("editPanel.devices.show", { field: field.label })}
-                // A 24 px target round its small chevron (LF-18): over the row's padding and into
-                // the gap before the field, so the label keeps its room.
-                className="-my-1.5 -mr-1.5 ml-auto flex size-7 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-hover focus-visible:focus-ring"
-                onClick={() => setPerDevice(!perDevice)}
-              >
-                <ChevronRightIcon
-                  aria-hidden
-                  className={cn("size-3 transition-transform", perDevice && "rotate-90")}
-                />
-              </button>
-            </WithTooltip>
+      {/* Its label: a right-click on it opens its menu; one in the field is the field's own. */}
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: a pointer's way to Reset, which the keyboard reaches with Cmd+Esc in the field (#290); it takes no input itself. */}
+      <div className="flex min-w-0 flex-wrap items-center gap-x-1" onContextMenu={resetMenuOpener}>
+        {/* Its longest word decides whether the arrow fits beside it (`min-content`). */}
+        <span
+          data-field-label
+          className="min-w-0 grow basis-[min-content] break-words whitespace-nowrap text-xs"
+        >
+          <label id={labelId} htmlFor={id} className="whitespace-normal text-muted-foreground">
+            {withMatch(field.label, query)}
+          </label>
+          {marked(field) ? (
+            <>
+              {GLUE}
+              <span className="inline-flex align-middle">
+                <ChangedDot />
+              </span>
+            </>
+          ) : null}
+          {field.responsive === true || field.overridden === true ? (
+            <>
+              {GLUE}
+              <DeviceDot
+                label={field.label}
+                device={device ?? ""}
+                overridden={field.overridden === true}
+                onClear={
+                  onReset === undefined || field.disabled === true
+                    ? undefined
+                    : () => onReset(field.name)
+                }
+              />
+            </>
+          ) : null}
+        </span>
+        {devices === undefined ? null : (
+          <WithTooltip tooltip={t("editPanel.devices.show", { field: field.label })}>
+            <button
+              type="button"
+              aria-expanded={perDevice}
+              aria-controls={perDevice ? devicesId : undefined}
+              aria-label={t("editPanel.devices.show", { field: field.label })}
+              // A 24 px target round its small chevron (LF-18): over the row's padding and into
+              // the gap before the field, so the label keeps its room.
+              className="-my-1.5 -mr-1.5 ml-auto flex size-7 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-hover focus-visible:focus-ring"
+              onClick={() => setPerDevice(!perDevice)}
+            >
+              <ChevronRightIcon
+                aria-hidden
+                className={cn("size-3 transition-transform", perDevice && "rotate-90")}
+              />
+            </button>
+          </WithTooltip>
+        )}
+      </div>
+      {onResetToDefault === undefined ? null : (
+        <PointMenu
+          menu={resetMenu}
+          label={field.label}
+          items={() => (
+            // With nothing to put back, greyed out, its reason a tooltip (UR-15).
+            <DropdownMenuItem unavailable={resetOff} reasonAs="tooltip" onSelect={resetField}>
+              {field.resetLabel ?? t("editPanel.resetField")}
+            </DropdownMenuItem>
           )}
-        </div>,
+        />
       )}
       <div className="min-w-0">
         {drawField(renderers, field.kind, {

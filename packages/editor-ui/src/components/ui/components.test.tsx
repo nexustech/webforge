@@ -25,19 +25,6 @@ import {
   CommandShortcut,
 } from "./command.js";
 import {
-  ContextMenu,
-  ContextMenuCheckboxItem,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuLabel,
-  ContextMenuSeparator,
-  ContextMenuShortcut,
-  ContextMenuSub,
-  ContextMenuSubContent,
-  ContextMenuSubTrigger,
-  ContextMenuTrigger,
-} from "./context-menu.js";
-import {
   Dialog,
   DialogClose,
   DialogContent,
@@ -409,37 +396,6 @@ describe("DropdownMenu", () => {
   });
 });
 
-describe("ContextMenu", () => {
-  it("opens on right-click", () => {
-    render(
-      <ContextMenu>
-        <ContextMenuTrigger>Heading</ContextMenuTrigger>
-        <ContextMenuContent>
-          <ContextMenuLabel>Heading</ContextMenuLabel>
-          <ContextMenuItem>
-            Duplicate<ContextMenuShortcut>Ctrl+D</ContextMenuShortcut>
-          </ContextMenuItem>
-          <ContextMenuItem inset variant="destructive">
-            Delete
-          </ContextMenuItem>
-          <ContextMenuSeparator />
-          <ContextMenuCheckboxItem checked>Hidden</ContextMenuCheckboxItem>
-          <ContextMenuSub open>
-            <ContextMenuSubTrigger>Move</ContextMenuSubTrigger>
-            <ContextMenuSubContent>
-              <ContextMenuItem>Up</ContextMenuItem>
-            </ContextMenuSubContent>
-          </ContextMenuSub>
-        </ContextMenuContent>
-      </ContextMenu>,
-    );
-    fireEvent.contextMenu(screen.getByText("Heading"));
-    expect(screen.getByRole("menuitem", { name: /Duplicate/ })).toBeTruthy();
-    expect(screen.getByRole("menuitemcheckbox", { name: "Hidden" })).toBeTruthy();
-    expect(screen.getByRole("menuitem", { name: "Up" })).toBeTruthy();
-  });
-});
-
 describe("Menubar", () => {
   it("opens a menu from the bar", async () => {
     const user = userEvent.setup();
@@ -486,8 +442,6 @@ describe("menu items", () => {
         <DropdownMenuSubTrigger disabled>Move to Folder</DropdownMenuSubTrigger>
         {/* @ts-expect-error: a checkbox item too. */}
         <DropdownMenuCheckboxItem disabled>Hidden</DropdownMenuCheckboxItem>
-        {/* @ts-expect-error: a context menu's item. */}
-        <ContextMenuItem disabled>Reset to Default</ContextMenuItem>
         {/* @ts-expect-error: a menu bar's item. */}
         <MenubarItem disabled>Undo</MenubarItem>
         <DropdownMenuItem unavailable={reason("editor.undo.none")}>Undo</DropdownMenuItem>

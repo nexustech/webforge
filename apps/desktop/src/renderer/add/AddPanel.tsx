@@ -1,9 +1,5 @@
 import {
   Button,
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuTrigger,
   cn,
   DropdownMenuItem,
   DropdownMenuSeparator,
@@ -12,13 +8,16 @@ import {
   HoverCardTrigger,
   Input,
   LiveEmptyState,
+  PointMenu,
   RowActions,
+  type RowMenu,
   ScrollArea,
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
   useMenuDialog,
+  useRowMenus,
 } from "@webforge/editor-ui";
 import { type DisabledReasonText, reason, t } from "@webforge/i18n";
 import type { SharedSectionId } from "@webforge/model";
@@ -106,6 +105,7 @@ function AddButton({
   dragSource,
   withMenu,
   favourites,
+  favouriteMenu,
   preview,
 }: {
   readonly item: AddItem;
@@ -120,6 +120,8 @@ function AddButton({
   /** Leaves room for the item's "…" menu. */
   readonly withMenu: boolean;
   readonly favourites: AddPanelProps["favourites"];
+  /** Its right-click menu, from the list's `useRowMenus`: one open at a time across the panel. */
+  readonly favouriteMenu: RowMenu;
   readonly preview: AddPanelProps["preview"];
 }) {
   const ref = useRef<HTMLButtonElement>(null);
@@ -166,6 +168,9 @@ function AddButton({
   // The triggers nest around the button itself: a menu or card's root renders nothing to pass
   // a trigger's handlers to.
   const Icon = iconOf(item, kind);
+  // A suggested item is offered only under Suggested, so it can't be a favourite.
+  const canFavour = favourites !== undefined && item.suggested !== true;
+  // Right-click, or the keyboard's context-menu key (Shift+F10) on the focused item.
   let trigger: ReactNode = (
     // A plain row (LF-6): no outline, its kind's icon, the hover colour of a list.
     <Button
@@ -179,16 +184,12 @@ function AddButton({
       className={cn("relative h-7 w-full justify-start px-1.5 font-normal", withMenu && "pr-8")}
       unavailable={why ?? false}
       onClick={() => onAdd(item.type)}
+      onContextMenu={canFavour ? favouriteMenu.onContextMenu : undefined}
     >
       <Icon aria-hidden className="text-muted-foreground" />
       {item.label}
     </Button>
   );
-  // A suggested item is offered only under Suggested, so it can't be a favourite.
-  const canFavour = favourites !== undefined && item.suggested !== true;
-  if (canFavour) {
-    trigger = <ContextMenuTrigger asChild>{trigger}</ContextMenuTrigger>;
-  }
   if (hasCard) {
     trigger = (
       <HoverCard
@@ -204,16 +205,19 @@ function AddButton({
   }
   if (favourites === undefined || !canFavour) return trigger;
   const favourite = favourites.has(item.type);
-  // Right-click, or the keyboard's context-menu key (Shift+F10) on the focused item.
   return (
-    <ContextMenu modal={false}>
+    <>
       {trigger}
-      <ContextMenuContent>
-        <ContextMenuItem onSelect={() => favourites.toggle(item.type)}>
-          {t(favourite ? "add.favourite.remove" : "add.favourite.add")}
-        </ContextMenuItem>
-      </ContextMenuContent>
-    </ContextMenu>
+      <PointMenu
+        menu={favouriteMenu}
+        label={item.label}
+        items={() => (
+          <DropdownMenuItem onSelect={() => favourites.toggle(item.type)}>
+            {t(favourite ? "add.favourite.remove" : "add.favourite.add")}
+          </DropdownMenuItem>
+        )}
+      />
+    </>
   );
 }
 
@@ -284,6 +288,8 @@ export function AddPanel({
   const [closed, setClosed] = useState<ReadonlySet<string>>(() => new Set());
   const searching = query.trim() !== "";
   // A shared section's dialog opens once its menu has closed, so focus stays in the dialog.
+  // The items' right-click menus, one open at a time.
+  const itemMenus = useRowMenus();
   const menuDialog = useMenuDialog(
     (next: { readonly kind: keyof SharedSectionActions; readonly id: SharedSectionId }) =>
       sharedActions?.[next.kind](next.id),
@@ -346,6 +352,8 @@ export function AddPanel({
                         dragSource={dragSource}
                         withMenu={shared !== undefined}
                         favourites={favourites}
+                        // By its group too: Favourites lists an item its category lists as well.
+                        favouriteMenu={itemMenus.of(`${key}:${item.type}`)}
                         preview={preview}
                       />
                       {shared !== undefined && (
