@@ -25,24 +25,24 @@ import type { Command } from "../shell/commands.js";
  * has the same label, shortcut, confirmations (D7) and undo step, and is off when its command is.
  */
 export const ELEMENT_MENU_COMMANDS = {
-  duplicate: "edit.duplicate",
-  cut: "edit.cut",
-  copy: "edit.copy",
-  paste: "edit.paste",
-  pasteLinked: "edit.pasteLinked",
+  duplicate: COMMAND_IDS.duplicate,
+  cut: COMMAND_IDS.cut,
+  copy: COMMAND_IDS.copy,
+  paste: COMMAND_IDS.paste,
+  pasteLinked: COMMAND_IDS.pasteLinked,
   styleThis: COMMAND_IDS.styleThis,
-  copyStyle: "edit.copyStyle",
-  pasteStyle: "edit.pasteStyle",
-  applyLookOnPage: "edit.applyLookOnPage",
-  applyLookOnSite: "edit.applyLookOnSite",
-  saveShared: "edit.saveSharedSection",
-  detachShared: "edit.detachSharedSection",
-  selectSimilar: "edit.selectSimilar",
-  selectParent: "edit.selectParent",
+  copyStyle: COMMAND_IDS.copyStyle,
+  pasteStyle: COMMAND_IDS.pasteStyle,
+  applyLookOnPage: COMMAND_IDS.applyLookOnPage,
+  applyLookOnSite: COMMAND_IDS.applyLookOnSite,
+  saveShared: COMMAND_IDS.saveSharedSection,
+  detachShared: COMMAND_IDS.detachSharedSection,
+  selectSimilar: COMMAND_IDS.selectSimilar,
+  selectParent: COMMAND_IDS.selectParent,
   note: COMMAND_IDS.note,
   resolveNote: COMMAND_IDS.resolveNote,
   help: COMMAND_IDS.helpForElement,
-  remove: "edit.delete",
+  remove: COMMAND_IDS.delete,
 } as const;
 
 /** The gap between the point and the menu, on the side it opens to. */

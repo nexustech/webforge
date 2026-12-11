@@ -6,6 +6,7 @@ import type { EditorSession } from "../editor/editor-session.js";
 import { fieldGroupOf } from "../editor/field-group.js";
 import { type FieldTarget, fieldTarget, nearestHolder } from "../editor/field-target.js";
 import { pastedStyleLabel } from "../editor/labels.js";
+import { COMMAND_IDS } from "../shell/command-ids.js";
 import { availability, type CommandRegistry, untilFirstUpdate } from "../shell/commands.js";
 
 /** What Copy Style keeps (1.37, UX-14): the element's type, and the values of its style fields. */
@@ -146,8 +147,8 @@ export function registerStyleCommands(
   const update = () => {
     const target = selectedTarget(session);
     // Content mode has no Style tab, and nothing to paste a style into.
-    registry.update("edit.copyStyle", availability(copyStyleRefusal(session, target, locked)));
-    registry.update("edit.pasteStyle", {
+    registry.update(COMMAND_IDS.copyStyle, availability(copyStyleRefusal(session, target, locked)));
+    registry.update(COMMAND_IDS.pasteStyle, {
       ...availability(
         locked
           ? reason("shell.disabled.layoutLocked")
@@ -165,7 +166,7 @@ export function registerStyleCommands(
   };
   const removers = disposers(
     registry.register({
-      id: "edit.copyStyle",
+      id: COMMAND_IDS.copyStyle,
       label: t("edit.copyStyle"),
       menu: "edit",
       ...untilFirstUpdate(),
@@ -177,7 +178,7 @@ export function registerStyleCommands(
       },
     }),
     registry.register({
-      id: "edit.pasteStyle",
+      id: COMMAND_IDS.pasteStyle,
       label: t("edit.pasteStyle"),
       menu: "edit",
       ...availability(reason("edit.pasteStyle.nothingCopied")),

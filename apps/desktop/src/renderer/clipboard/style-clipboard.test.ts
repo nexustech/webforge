@@ -3,6 +3,7 @@ import { siteLibrary } from "@webforge/site-components";
 import { describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import { currentPage } from "../editor/editor-session.js";
+import type { CommandId } from "../shell/command-ids.js";
 import { createCommandRegistry } from "../shell/commands.js";
 import { sessionWith } from "../testing/fixtures.js";
 import {
@@ -165,7 +166,7 @@ describe("registerStyleCommands", () => {
     const { session, select, node, labels } = setUp();
     const registry = createCommandRegistry();
     const commands = registerStyleCommands(registry, session, () => undefined);
-    const command = (id: string) => registry.get(id);
+    const command = (id: CommandId) => registry.get(id);
 
     expect(command("edit.copyStyle")).toMatchObject({ enabled: false, shortcut: "Mod+Alt+C" });
     // Paste Style says why it's off (#1010).
