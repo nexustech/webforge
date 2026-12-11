@@ -91,8 +91,18 @@ export function createCallEntry(invoke: Invoke): CallEntry {
   return async <E extends IpcEntry>(entry: E, ...args: ArgsOf<E>): Promise<ResponseOf<E>> =>
     // The schema is named as the type argument: inferred from `entry.response`, it would widen to
     // the entry's constraint, and the answer to `unknown`.
-    checked<E["response"]>(entry.response, await invoke(entry.channel, ...args));
+    checked<E["response"]>(entry.response, await invoke(entry.channel, ...sent(args)));
 }
+
+/**
+ * `args` without trailing `undefined`s (#1987): an optional argument left out is left out of the
+ * request too, as the schema's tuple takes it, rather than sent as an `undefined` in its place.
+ */
+const sent = (args: readonly unknown[]): unknown[] => {
+  let length = args.length;
+  while (length > 0 && args[length - 1] === undefined) length -= 1;
+  return args.slice(0, length);
+};
 
 /** `answer`, checked against `schema`, typed by the schema. */
 const checked = <S extends z.ZodType>(schema: S, answer: unknown): z.output<S> =>
