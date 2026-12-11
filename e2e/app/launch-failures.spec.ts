@@ -1,22 +1,12 @@
 import { existsSync } from "node:fs";
 import { dirname } from "node:path";
-import { launchDesktopApp, REMOVE_POLL_MS } from "./launch.js";
+import { isRunning, launchDesktopApp, REMOVE_POLL_MS } from "./launch.js";
 import { expect, test } from "./test.js";
 
 // A launch that fails part way leaves nothing behind (#2292), driven through launch() itself with
 // its test-only steps: an app started and never returned is closed, its process ended and its
 // folders removed; folders made for a launch that never started are removed; and the error is
 // the failed step's own.
-
-/** Whether the process `pid` is still running. */
-const running = (pid: number) => {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-};
 
 test("closes an app whose launch fails after it has started, and removes its folders", async () => {
   test.setTimeout(REMOVE_POLL_MS + 60_000);
@@ -36,7 +26,7 @@ test("closes an app whose launch fails after it has started, and removes its fol
     }),
   ).rejects.toBe(failed);
   expect(left.pid, "the started app's process").toBeDefined();
-  await expect.poll(() => running(left.pid ?? 0), { timeout: 60_000 }).toBe(false);
+  await expect.poll(() => isRunning(left.pid), { timeout: 60_000 }).toBe(false);
   expect(left.folders).toHaveLength(2);
   for (const folder of left.folders) {
     await expect.poll(() => existsSync(folder), { timeout: REMOVE_POLL_MS }).toBe(false);
