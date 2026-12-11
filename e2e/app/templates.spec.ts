@@ -1,7 +1,6 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type ElectronApplication, expect, test } from "@playwright/test";
 import {
   expectMedianWithin,
   expectWorkWithin,
@@ -12,26 +11,25 @@ import {
   type Work,
 } from "./budget.js";
 import { canvasAxe } from "./canvas-axe.js";
+import { editor } from "./editor.js";
 import { APP_START_TIMEOUT_MS, launchDesktopApp, removeWhenFree } from "./launch.js";
 import { stubFileDialogs } from "./sites.js";
 import { stepsSince } from "./steps.js";
 import { createFromTemplate, TEMPLATES } from "./templates.js";
+import { expect, test } from "./test.js";
 
 // The templates of 2.15a and 2.15b, made from New Site (F-SITE-1): each opens, with its photos,
 // and its home page passes axe on the canvas, what the editor adds to it included. The opening is
 // checked by its CPU time and a loose wall-clock backstop; its 3 s by `pnpm e2e:perf` on a quiet
 // machine (ADR 0014).
 
+/** The folder each test's site is saved in. */
 let dir: string;
-let app: ElectronApplication | undefined;
 /** Each opening's wall-clock time, for their median (#569). */
 const openings: number[] = [];
 
-/** The app this test launched. */
-function running(): ElectronApplication {
-  if (app === undefined) throw new Error("The app is not running");
-  return app;
-}
+// Each test's app, the fixture's (test.ts), starts with no site, at Get started.
+test.use({ launch: { site: false } });
 
 // A first opening on each worker, untimed, before the timed ones (#1595): a fresh runner's first
 // launch pays a one-time cost, the system's not the app's (each test has its own user data),
@@ -50,17 +48,18 @@ test.beforeAll(async () => {
     });
     await stubFileDialogs(warmApp, join(warm, "Site.wforge"));
     await createFromTemplate(page, first);
-    await expect(
-      page.frameLocator(".editor__canvas iframe").locator("h1", { hasText: first.heading }),
-    ).toBeVisible({ timeout: OPEN_WAIT });
+    await expect(editor(page).canvas.locator("h1", { hasText: first.heading })).toBeVisible({
+      timeout: OPEN_WAIT,
+    });
   } finally {
     await warmApp.close();
     void removeWhenFree(warm);
   }
 });
 
-test.beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "webforge-templates-"));
+test.beforeEach(({ folder }) => {
+  // The fixture's folder (test.ts), removed once the app has closed (#2342).
+  dir = folder;
 });
 
 // A wait added to every opening, which Windows' backstop lets through (#561, #569).
@@ -68,16 +67,11 @@ test.afterAll(() => {
   expectMedianWithin(openings, openMedianBudgetMs(), "Opening the templates' sites");
 });
 
-test.afterEach(async () => {
-  await app?.close();
-  app = undefined;
-  void removeWhenFree(dir);
-});
-
 for (const template of TEMPLATES) {
-  test(`makes a ${template.title} site within its opening budget, accessible on the canvas (2.15)`, async () => {
-    app = await launchDesktopApp({ userDataDir: join(dir, "user-data"), site: false });
-    const page = await app.firstWindow();
+  test(`makes a ${template.title} site within its opening budget, accessible on the canvas (2.15)`, async ({
+    app,
+    page,
+  }) => {
     await expect(page.getByRole("heading", { name: "Get started" })).toBeVisible({
       timeout: APP_START_TIMEOUT_MS,
     });
@@ -86,33 +80,30 @@ for (const template of TEMPLATES) {
     let opened: (() => Promise<Work>) | undefined;
     let pressed = 0;
     await createFromTemplate(page, template, async () => {
-      opened = await measureWork(running());
+      opened = await measureWork(app);
       pressed = Date.now();
     });
-    const canvas = page.frameLocator(".editor__canvas iframe");
+    const canvas = editor(page).canvas;
     // A stall past the wait says where it was too (#1560).
     await expect(canvas.locator("h1", { hasText: template.heading }))
       .toBeVisible({ timeout: OPEN_WAIT })
       .catch(async (error: unknown) => {
         const said = error instanceof Error ? error.message : String(error);
-        throw new Error(`${said}\n${await stepsSince(running(), pressed)}`);
+        throw new Error(`${said}\n${await stepsSince(app, pressed)}`);
       });
     if (opened === undefined) throw new Error("Not measured");
     const work = await opened();
     openings.push(work.wallMs);
     // Every opening's steps, beside its [work] line: a wait within a backstop shows too, as one of
     // about 4.5 s did on Windows, whose backstop is 30 s (#1560).
-    console.log(`[steps] ${template.title}: ${await stepsSince(running(), pressed)}`);
+    console.log(`[steps] ${template.title}: ${await stepsSince(app, pressed)}`);
     // Over its budget, judged again against the runner as it is then (#1466). A miss names each
     // step main timed after Create, so a wait shows where it was (#1560).
-    await expectWorkWithin(
-      work,
-      await openBudget(running()),
-      `Opening the ${template.title} site`,
-      () => openBudget(running(), { fresh: true }),
+    await expectWorkWithin(work, await openBudget(app), `Opening the ${template.title} site`, () =>
+      openBudget(app, { fresh: true }),
     ).catch(async (error: unknown) => {
       const said = error instanceof Error ? error.message : String(error);
-      throw new Error(`${said}\n${await stepsSince(running(), pressed)}`);
+      throw new Error(`${said}\n${await stepsSince(app, pressed)}`);
     });
     await expect(canvas.locator("main img, section img").first()).not.toHaveJSProperty(
       "naturalWidth",
