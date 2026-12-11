@@ -10,13 +10,14 @@ import {
   Textarea,
 } from "@webforge/editor-ui";
 import { reason, t } from "@webforge/i18n";
-import { createElement, useEffect, useId, useRef, useState } from "react";
+import { createElement, useId, useRef, useState } from "react";
 import { type AppApi, REPORT_TEXT_MAX, type ReportInfo } from "../../shared/ipc/app.js";
 import { reportFailure } from "../log.js";
 import {
   type CommandDialogContext,
   type CommandDialogProps,
   registerCommandDialog,
+  useEachOpen,
 } from "./command-dialog.js";
 import { COMMAND_IDS } from "./command-ids.js";
 import type { PreferencesStore } from "./preferences-store.js";
@@ -218,6 +219,7 @@ export function registerReportProblem(
 /** Report a Problem's dialog, reading the app's version and system each time it opens. */
 function ReportProblem({
   open,
+  opened,
   close: closeDialog,
   api,
   copyText,
@@ -243,29 +245,23 @@ function ReportProblem({
     preferences.change({ reportDraft: next });
   };
 
-  // Opened again, nothing said yet.
-  const [shown, setShown] = useState(open);
-  if (shown !== open) {
-    setShown(open);
-    if (open) setStatus(null);
-  }
-  useEffect(() => {
-    if (!open) return;
-    let current = true;
-    api.getReportInfo().then(
-      (read) => {
-        if (current) setInfo(read);
-      },
-      (error: unknown) => {
-        reportFailure("report.info", error);
-        // Not "still reading" for good: Copy then copies the message alone (#2023).
-        if (current) setInfo("unreadable");
-      },
-    );
-    return () => {
-      current = false;
-    };
-  }, [open, api]);
+  // Each time it opens, its command run again included: nothing said yet, and the app's version
+  // and system read again.
+  useEachOpen(opened, {
+    reset: () => setStatus(null),
+    read: (current) => {
+      api.getReportInfo().then(
+        (read) => {
+          if (current()) setInfo(read);
+        },
+        (error: unknown) => {
+          reportFailure("report.info", error);
+          // Not "still reading" for good: Copy then copies the message alone (#2023).
+          if (current()) setInfo("unreadable");
+        },
+      );
+    },
+  });
 
   const discardCapture = () => {
     void api

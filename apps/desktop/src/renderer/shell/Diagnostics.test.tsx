@@ -118,6 +118,13 @@ describe("Help › Diagnostics… (5.41, BD-2)", () => {
     expect(countWords("sites.started", "template")).toBe("Sites started › A template");
   });
 
+  it("reads the summary again when its command runs while it's open", async () => {
+    const { api, open } = setUp();
+    await open();
+    await open();
+    await vi.waitFor(() => expect(api.getDiagnostics).toHaveBeenCalledTimes(2));
+  });
+
   it("is in the Help menu, and shows the summary in words, the install number and the computer", async () => {
     const { registry, open } = setUp();
     expect(registry.get(COMMAND_IDS.diagnostics)).toMatchObject({

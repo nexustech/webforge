@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
-import { registerCommandDialog } from "./command-dialog.js";
+import { useState } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { registerCommandDialog, useEachOpen } from "./command-dialog.js";
 import { COMMAND_IDS } from "./command-ids.js";
 import { createCommandRegistry } from "./commands.js";
 import { createDialogRequest } from "./dialog-request.js";
@@ -83,6 +84,38 @@ describe("a command that opens a dialog (#2007)", () => {
     act(() => change(false));
     expect(request.current()).toBeNull();
     expect(screen.queryByText("About is open")).toBeNull();
+  });
+
+  it("reads again each time it's opened, its command run again while it's open included", async () => {
+    const ctx = setUp();
+    const read = vi.fn(async () => "Read");
+    function Reading({ opened }: { readonly opened: object | null }) {
+      const [shown, setShown] = useState("Nothing yet");
+      useEachOpen(opened, {
+        reset: () => setShown("Reading"),
+        read: (current) => {
+          void read().then((answer) => {
+            if (current()) setShown(answer);
+          });
+        },
+      });
+      return opened === null ? null : <p>{shown}</p>;
+    }
+    act(() => {
+      registerCommandDialog(ctx, {
+        id: "about",
+        command: { id: COMMAND_IDS.about, label: "About" },
+        render: ({ opened }) => <Reading opened={opened} />,
+      });
+    });
+    await act(async () => {
+      await ctx.commands.run(COMMAND_IDS.about);
+    });
+    expect(await screen.findByText("Read")).toBeDefined();
+    await act(async () => {
+      await ctx.commands.run(COMMAND_IDS.about);
+    });
+    expect(read).toHaveBeenCalledTimes(2);
   });
 
   it("takes both away with its one remover, and registers again after (StrictMode)", () => {

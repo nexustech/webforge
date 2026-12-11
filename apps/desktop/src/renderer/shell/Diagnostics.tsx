@@ -18,7 +18,7 @@ import {
   EmptyState,
 } from "@webforge/editor-ui";
 import { languageName, reason, t } from "@webforge/i18n";
-import { createElement, useEffect, useId, useState } from "react";
+import { createElement, useId, useState } from "react";
 import {
   type DiagnosticCount,
   isDiagnosticCount,
@@ -32,6 +32,7 @@ import {
   type CommandDialogContext,
   type CommandDialogProps,
   registerCommandDialog,
+  useEachOpen,
 } from "./command-dialog.js";
 import { COMMAND_IDS, isCommandId } from "./command-ids.js";
 import { nameWords } from "./diagnostic-names.js";
@@ -278,35 +279,28 @@ export function registerDiagnostics(
 }
 
 /** The summary, read again each time it opens. */
-function DiagnosticsWindow({ open, onOpenChange, api }: DiagnosticsWindowProps) {
+function DiagnosticsWindow({ open, onOpenChange, opened, api }: DiagnosticsWindowProps) {
   const registry = useCommandRegistry();
   const [diagnostics, setDiagnostics] = useState<Diagnostics | null | undefined>(undefined);
   const [status, setStatus] = useState<DiagnosticsStatus | null>(null);
-  // Opened again, it starts as it first did: reading, with nothing said yet.
-  const [shown, setShown] = useState(open);
-  if (shown !== open) {
-    setShown(open);
-    if (open) {
+  // Each time it opens, its command run again included: reading, with nothing said yet.
+  useEachOpen(opened, {
+    reset: () => {
       setStatus(null);
       setDiagnostics(undefined);
-    }
-  }
-  useEffect(() => {
-    if (!open) return;
-    let current = true;
-    api.getDiagnostics().then(
-      (read) => {
-        if (current) setDiagnostics(read);
-      },
-      (error: unknown) => {
-        reportFailure("diagnostics.read", error);
-        if (current) setDiagnostics(null);
-      },
-    );
-    return () => {
-      current = false;
-    };
-  }, [open, api]);
+    },
+    read: (current) => {
+      api.getDiagnostics().then(
+        (read) => {
+          if (current()) setDiagnostics(read);
+        },
+        (error: unknown) => {
+          reportFailure("diagnostics.read", error);
+          if (current()) setDiagnostics(null);
+        },
+      );
+    },
+  });
 
   return (
     <DiagnosticsDialog

@@ -16,7 +16,7 @@ import {
   TooltipTrigger,
   WithTooltip,
 } from "@webforge/editor-ui";
-import { type MessageKey, reason, t } from "@webforge/i18n";
+import { type MessageKey, t } from "@webforge/i18n";
 import {
   type LucideIcon,
   PanelBottomCloseIcon,
@@ -30,11 +30,10 @@ import {
 import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { Preferences } from "../../shared/ipc-contract.js";
-import { disposers } from "../editor/disposers.js";
 import { CanvasErrorBoundary } from "./CanvasErrorBoundary.js";
 import { useCommandRegistry } from "./command-context.js";
 import { COMMAND_IDS } from "./command-ids.js";
-import { availability, withShortcut } from "./commands.js";
+import { withShortcut } from "./commands.js";
 import {
   COLLAPSED_BELOW_PX,
   ColumnFolds,
