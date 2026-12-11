@@ -1,6 +1,7 @@
 import type { AppInfo } from "../../shared/ipc-contract.js";
 import type { WebforgeApi } from "../../shared/webforge-api.js";
 import type { SettingsRegistry } from "../editor/settings-registry.js";
+import type { RecentList } from "../start/recent-list.js";
 import type { CommandRegistry } from "./commands.js";
 import type { PreferencesStore } from "./preferences-store.js";
 import type { WindowDialogRegistry } from "./window-dialogs.js";
@@ -46,6 +47,10 @@ export type ShellArea = {
 export type StartContext = ShellContext & {
   readonly preferences: PreferencesStore;
   readonly settings: SettingsRegistry;
+  /** The recent sites, which File › Open Recent and the start screen's Recent list show (3.18). */
+  readonly recentSites: RecentList;
+  /** Starts the window over with the site just created or opened: it loads it (1.8). */
+  readonly startOver: () => void;
 };
 
 /** An area the start screen lists, as the editor's window does (#2008): on {@link StartContext}. */

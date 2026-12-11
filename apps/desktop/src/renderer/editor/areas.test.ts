@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { APP_SERVICES, createWindowServices, EDITOR_AREAS, WINDOW_AREAS } from "../areas.js";
 import { createWindowDialogs } from "../shell/window-dialogs.js";
+import { createRecentList } from "../start/index.js";
 import { registriesForTest, sessionWith } from "../testing/fixtures.js";
 import { preloadApiWith } from "../testing/preload-api.js";
 import { type Area, connectAreas, type EditorContext } from "./areas.js";
@@ -207,6 +208,8 @@ describe("the composition root (2.20, B1)", () => {
       settings: createSettingsRegistry(),
       info: { name: "Webforge", version: "0.0.0" },
       siteOpen: true,
+      recentSites: createRecentList(api.project),
+      startOver: () => undefined,
       siteUiState: undefined,
       windowDialogs: createWindowDialogs(),
     });
