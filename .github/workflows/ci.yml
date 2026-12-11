@@ -412,11 +412,33 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
+      - name: Keep tests' temporary files in memory (Linux, #2316)
+        # A runner's disk can stall on fsync for a whole job: in #2316 the tests that save a site
+        # file, which SQLite forces to disk at each commit, ran up to 350 times slower and timed
+        # out, while CPU-bound tests kept their speed. /dev/shm is a tmpfs, about half the runner's
+        # memory, where fsync costs next to nothing. Tests delete their folders as they go, and the
+        # step after the tests reports what's left and clears it. So unit tests on Linux CI no
+        # longer exercise a real fsync: a durability check belongs in E2E or a bench, which keep
+        # the runner's disk. `packages/test-utils/src/temp-dir.test.ts` fails if this goes.
+        if: runner.os == 'Linux'
+        run: |
+          rm -rf /dev/shm/webforge-tmp
+          mkdir -p /dev/shm/webforge-tmp
+          echo "TMPDIR=/dev/shm/webforge-tmp" >> "$GITHUB_ENV"
+          df -h /dev/shm
+
       - name: Tests with coverage
         run: pnpm test --shard=${{ matrix.shard }}/${{ matrix.shards }} --reporter=default --reporter=blob
 
       - name: Tests on compiled code (React Compiler, ADR 0010)
         run: pnpm test:compiled --shard=${{ matrix.shard }}/${{ matrix.shards }}
+
+      - name: Clear the in-memory temporary files (Linux, #2316)
+        # What the tests left in memory, then cleared, as it isn't wiped like a job's disk.
+        if: always() && runner.os == 'Linux'
+        run: |
+          du -sh /dev/shm/webforge-tmp || true
+          rm -rf /dev/shm/webforge-tmp
 
       - name: Upload the shard's results and coverage
         uses: actions/upload-artifact@v7
