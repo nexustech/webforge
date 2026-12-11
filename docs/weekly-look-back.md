@@ -17,3 +17,13 @@ Each Monday the coordinating session reports to the product owner on the week be
 - the code's health (product owner, 2026-12-10), to show whether the refactoring does what the code structure review meant it to, which a count of lines can't (the 26 refactoring PRs of 5–10 Dec added 858 net lines of product code): from `pnpm code-health` on `main` against the week before (#2276), the duplicate blocks of 10 or more lines, the product files over 400 and over 1,000 lines, the product lines per package, and what each refactoring guard still reports. The first baseline was taken by hand on 10 Dec at f21be1ac1, before the tool: 189,303 product lines, 95 files over 400 lines and 4 over 1,000, with duplicates not yet counted.
 
 It proposes one or two changes from them. Those the product owner adopts go into `CLAUDE.md`, and a mistake found a second time goes into `docs/anti-patterns.md`.
+
+## Figures behind adopted rules
+
+Each of these led to a rule in `CLAUDE.md` and is the figure to compare a later week against:
+
+- **Estimates under half a day** took 1.56 times their estimate (the look back of 30 Nov), which brought _No estimate under half a day_.
+- **PRs whose merge review sent them back** waited a median of 115 minutes, and made up 72% of the time spent waiting for review (29 Nov–3 Dec), which brought sending a PR for its merge review while CI runs.
+- **Reviews in a queue:** of the 78 PRs merged on 3–7 Dec, 71% were marked ready while another was still waiting for auto-merge, and a third of them held 70% of the waiting, which brought the fresh reviewer.
+- **The machine's load:** in the week of 30 Nov–6 Dec it was at 90% CPU or more for 27% of the time, with each PR running `check:quick` two or three times locally, which brought letting CI check a review's fixes.
+- **Green with nothing to wake the reviewer:** on 30 Nov, from 03:22 to 09:12 UTC, six PRs went green unseen, which brought the review watcher.
