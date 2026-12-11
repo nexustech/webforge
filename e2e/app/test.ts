@@ -47,10 +47,25 @@ type Options = {
  * and opens the app again: the launch's options as the test set them, with `options` over them (a
  * site file in `args`, `site: false`). The app it gives, and its first window with the canvas waited
  * for unless it starts without a site, are the test's from then on; it's closed after the test.
+ *
+ * Its preferences carry over in the user data, so `theme` and `tips`, which only a first launch
+ * writes, aren't taken. The site it opens is the test's `siteFile` again, or one in `args` the test
+ * keeps itself; without either it's a new, empty site, as the first's was removed as it closed.
  */
 type Relaunch = (
-  options?: LaunchOptions,
+  options?: Omit<LaunchOptions, "userDataDir" | "theme" | "tips">,
 ) => Promise<{ readonly app: WebforgeApp; readonly page: Page }>;
+
+/** Throws if `options` would have the app open `siteFile`'s site and another, or none. */
+function checkSiteFile(siteFile: SiteFile | undefined, options: LaunchOptions): void {
+  if (
+    siteFile !== undefined &&
+    (options.site === false ||
+      (options.args ?? []).some((arg) => arg.toLowerCase().endsWith(".wforge")))
+  ) {
+    throw new Error("siteFile opens a site: it can't go with launch's site: false or a .wforge");
+  }
+}
 
 /** The fixtures a spec's tests take. */
 type Fixtures = {
@@ -62,12 +77,10 @@ type Fixtures = {
   readonly relaunch: Relaunch;
 };
 
-/** The app's run for a test: its first launch, the app running now, and its window. */
+/** The app's run for a test: its first launch, and how to start it again. */
 type Session = {
   readonly first: WebforgeApp;
   readonly relaunch: Relaunch;
-  /** The window of the app running now: the first app's until a relaunch. */
-  readonly window: () => Page | undefined;
 };
 
 /** How long a failed test's screenshot of the window may take: a hung renderer never gives one. */
@@ -118,14 +131,8 @@ export const test = base.extend<Options & Fixtures & { readonly session: Session
   launch: [{}, { option: true }],
   siteFile: [undefined, { option: true }],
 
-  session: async ({ launch, siteFile }, use) => {
-    if (
-      siteFile !== undefined &&
-      (launch.site === false ||
-        (launch.args ?? []).some((arg) => arg.toLowerCase().endsWith(".wforge")))
-    ) {
-      throw new Error("siteFile opens a site: it can't go with launch's site: false or a .wforge");
-    }
+  session: async ({ launch, siteFile }, use, testInfo) => {
+    checkSiteFile(siteFile, launch);
     const written = siteFile === undefined ? undefined : writeSiteFile(siteFile);
     // The test's own user data, unless it gives its own: kept until the test ends, not removed as
     // the app closes, so a relaunch finds it.
@@ -137,11 +144,14 @@ export const test = base.extend<Options & Fixtures & { readonly session: Session
     };
     let running: WebforgeApp | undefined;
     let window: Page | undefined;
+    let first: WebforgeApp | undefined;
     try {
       running = await launchDesktopApp(given);
-      const first = running;
+      first = running;
       const relaunch: Relaunch = async (options = {}) => {
-        // Closed first: the app holds its user data while it runs, on Windows above all.
+        checkSiteFile(siteFile, options);
+        // Closed first: its single-instance lock, which the user data folder keys, would end the
+        // next app at once.
         await running?.close();
         running = undefined;
         window = undefined;
@@ -157,11 +167,20 @@ export const test = base.extend<Options & Fixtures & { readonly session: Session
         window = page;
         return { app, page };
       };
-      await use({ first, relaunch, window: () => window });
+      await use({ first, relaunch });
     } finally {
-      await running?.close();
-      if (written !== undefined) void removeWhenFree(written.folder);
-      if (launch.userDataDir === undefined) void removeWhenFree(userDataDir);
+      try {
+        // A failed test keeps what the window showed: the relaunched app's after a relaunch, else
+        // the first app's. Kept whether or not the failure was expected.
+        if (testInfo.status === "failed" || testInfo.status === "timedOut") {
+          const shown = window ?? (await first?.firstWindow().catch(() => undefined));
+          if (shown !== undefined) await attachWindowShot(shown, testInfo, "window");
+        }
+        await running?.close();
+      } finally {
+        if (written !== undefined) void removeWhenFree(written.folder);
+        if (launch.userDataDir === undefined) void removeWhenFree(userDataDir);
+      }
     }
   },
 
@@ -173,15 +192,10 @@ export const test = base.extend<Options & Fixtures & { readonly session: Session
     await use(session.relaunch);
   },
 
-  page: async ({ app, launch, session }, use, testInfo) => {
+  page: async ({ app, launch }, use) => {
     const page = await app.firstWindow();
     if (launch.site !== false) await waitForCanvas(page);
     await use(page);
-    // A failed test keeps what the window showed, the relaunched app's after a relaunch. Kept
-    // whether or not the failure was expected.
-    if (testInfo.status === "failed" || testInfo.status === "timedOut") {
-      await attachWindowShot(session.window() ?? page, testInfo, "window");
-    }
   },
 });
 
