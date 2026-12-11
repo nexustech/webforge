@@ -26,4 +26,4 @@ Each of these led to a rule in `CLAUDE.md` and is the figure to compare a later 
 - **PRs whose merge review sent them back** waited a median of 115 minutes, and made up 72% of the time spent waiting for review (29 Nov–3 Dec), which brought sending a PR for its merge review while CI runs.
 - **Reviews in a queue:** of the 78 PRs merged on 3–7 Dec, 71% were marked ready while another was still waiting for auto-merge, and a third of them held 70% of the waiting, which brought the fresh reviewer.
 - **The machine's load:** in the week of 30 Nov–6 Dec it was at 90% CPU or more for 27% of the time, with each PR running `check:quick` two or three times locally, which brought letting CI check a review's fixes.
-- **Green with nothing to wake the reviewer:** on 30 Nov, from 03:22 to 09:12 UTC, six PRs went green unseen, which brought the review watcher.
+- **Green with nothing to wake the coordinating session:** on 30 Nov, from 03:22 to 09:12 UTC, six PRs went green unseen, which brought the review watcher.
