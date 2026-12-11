@@ -182,5 +182,15 @@ describe("registerDomain (#1987)", () => {
     } as const satisfies IpcChannels;
     // @ts-expect-error: the parsed answer is a string, so a number doesn't do.
     registerDomain(fakeIpc().ipc, isTrusted, preprocessed, { text: () => 1 });
+    // A literal answer keeps its literal type: with the domain inferred from the handlers too, it
+    // would widen (`status: string`) and not match its response.
+    const answered = {
+      answer: {
+        channel: "test:answer",
+        request: z.tuple([]),
+        response: z.object({ status: z.enum(["done", "failed"]) }),
+      },
+    } as const satisfies IpcChannels;
+    registerDomain(fakeIpc().ipc, isTrusted, answered, { answer: () => ({ status: "failed" }) });
   });
 });

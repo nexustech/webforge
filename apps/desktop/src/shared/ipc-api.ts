@@ -35,11 +35,30 @@ export type RequestInputOf<E extends IpcEntry> =
 /** What `entry` answers the renderer, once the preload has checked it. */
 export type ResponseOf<E extends IpcEntry> = z.output<E["response"]>;
 
+/**
+ * The arguments the renderer calls `entry` with: its parsed request, with each array argument taken
+ * as readonly, as the renderer holds them (`readonly string[]`). The call only sends them.
+ */
+export type ArgsOf<E extends IpcEntry> =
+  RequestOf<E> extends infer A extends readonly unknown[]
+    ? { [I in keyof A]: A[I] extends readonly (infer U)[] ? readonly U[] : A[I] }
+    : never;
+
 /** The method `window.webforge` gives `entry`. */
-type MethodOf<E extends IpcEntry> = (...args: RequestOf<E>) => Promise<ResponseOf<E>>;
+type MethodOf<E extends IpcEntry> = (...args: ArgsOf<E>) => Promise<ResponseOf<E>>;
 
 /** A domain's API, one method for each of its calls. */
 export type ApiOf<C extends IpcChannels> = { readonly [K in keyof C]: MethodOf<C[K]> };
+
+/**
+ * A domain's API with its hand-written methods `X` (#1987): its events, and the few calls with
+ * logic of their own. None may share a name with a generated method, so a hand-written one can't
+ * silently replace it: `X` with such a key fails to compile.
+ */
+export type DomainApi<
+  C extends IpcChannels,
+  X extends { readonly [K in keyof X]: K extends keyof C ? never : unknown },
+> = ApiOf<C> & X;
 
 /**
  * What main's handler for `entry` may give back: the response's parsed type (`z.output`), or nothing
