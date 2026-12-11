@@ -4,8 +4,11 @@ import type { EditorContext } from "../editor/areas.js";
 import { createPreviewStore } from "../editor/edit-previews.js";
 import { createEngineHost } from "../editor/engine-host.js";
 import { createImagePickRequests } from "../editor/image-picks.js";
+import { SectionPreviews, SiteWide } from "../editor/window-services.js";
+import { createSiteWideConfirm } from "../shell/confirm-site-wide.js";
 import { registriesForTest, sessionWith } from "../testing/fixtures.js";
 import { fakePreloadApi } from "../testing/preload.js";
+import { servicesForTest } from "../testing/services.js";
 import { addPanelArea } from "./area.js";
 
 function setUp() {
@@ -13,11 +16,11 @@ function setUp() {
   const engine = createEngineHost();
   const ctx: EditorContext = {
     ...registries,
+    ...servicesForTest([SiteWide, createSiteWideConfirm()], [SectionPreviews, () => null]),
     api: fakePreloadApi(),
     session: sessionWith(),
     engine,
     compileCss: async () => ({ status: "failed" }),
-    sectionPreviews: () => null,
     editPreviews: createPreviewStore(),
     dialogs: { nameSharedSection: vi.fn(), rename: vi.fn(), pickImage: vi.fn() },
     imagePicks: createImagePickRequests(),

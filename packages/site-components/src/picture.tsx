@@ -1,5 +1,6 @@
+import { type ImageValue, imageValueSchema } from "@webforge/model";
 import type { CSSProperties } from "react";
-import type { ResolvedImage } from "./schema.js";
+import type { RenderContext, ResolvedImage } from "./schema.js";
 
 /**
  * The inline style that keeps the focal point in view and, on the canvas, shows the crop. Cut to a
@@ -18,6 +19,23 @@ function pictureStyle(image: ResolvedImage, shaped: boolean): CSSProperties | un
     ...crop,
   };
   return Object.keys(style).length === 0 ? undefined : style;
+}
+
+/** An image field's value, checked as every image field's is; `undefined` for none. */
+export function placedImage(value: unknown): ImageValue | undefined {
+  const parsed = imageValueSchema.safeParse(value);
+  return parsed.success ? parsed.data : undefined;
+}
+
+/**
+ * The picture a field's placed image shows, from the site's Media (#1975): none while nothing is
+ * placed, or once its picture has gone from Media. Each component then says what to draw instead.
+ */
+export function placedPicture(
+  placed: { readonly mediaId: string } | undefined,
+  context: Pick<RenderContext, "image">,
+): ResolvedImage | null {
+  return placed === undefined ? null : context.image(placed.mediaId);
 }
 
 /**

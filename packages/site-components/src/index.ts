@@ -1,5 +1,6 @@
 export {
   APPEARANCE_FIELDS,
+  APPEARANCE_GROUP,
   appearanceBoxClasses,
   appearanceClassGroups,
   appearanceSubtitleClasses,

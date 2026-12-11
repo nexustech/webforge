@@ -28,7 +28,8 @@ import {
   hoverOn,
   PICTURE_HOVER_FIELDS,
 } from "../motion.js";
-import { Picture, pictureRatio } from "../picture.js";
+import { optionsOf } from "../options.js";
+import { Picture, pictureRatio, placedPicture } from "../picture.js";
 import { opensLarger, PICTURE_LINK_FIELD, pictureLinkAttributes } from "../picture-link.js";
 import { PREVIEW_ATTRIBUTE } from "../previews.js";
 import type { FieldDef, ResolvedImage } from "../schema.js";
@@ -47,12 +48,13 @@ import {
 } from "./column-layouts.js";
 import { IMAGE_SHAPE, IMAGE_SHAPES, type ImageShape } from "./image-shapes.js";
 
-const ALIGNMENTS = ["left", "centre", "right"] as const;
+/** Where an element can sit across its section. */
+const ELEMENT_ALIGNMENTS = ["left", "centre", "right"] as const;
 /** Where an element sits across its section: Left, Centre or Right. */
 export const ALIGNMENT_FIELD = {
   kind: "select",
   label: t("field.alignment"),
-  options: ALIGNMENTS.map((value) => ({ label: t(`field.alignment.${value}`), value })),
+  options: optionsOf("field.alignment.", ELEMENT_ALIGNMENTS),
 } as const satisfies FieldDef;
 
 const IMAGE_WIDTHS = ["small", "medium", "large", "full"] as const;
@@ -176,7 +178,7 @@ const image = defineComponent({
       kind: "slider",
       label: t("field.imageWidth"),
       responsive: true,
-      steps: IMAGE_WIDTHS.map((value) => ({ label: t(`field.imageWidth.${value}`), value })),
+      steps: optionsOf("field.imageWidth.", IMAGE_WIDTHS),
       // The canvas's width handles snap to these (2.17); full is as wide as the column.
       widths: Object.fromEntries(
         IMAGE_WIDTHS.map((value) => [value, IMAGE_WIDTH_PX[value] ?? null]),
@@ -187,7 +189,7 @@ const image = defineComponent({
     size: {
       kind: "select",
       label: t("field.size"),
-      options: LOGO_SIZES.map((value) => ({ label: t(`field.logoSize.${value}`), value })),
+      options: optionsOf("field.logoSize.", LOGO_SIZES),
       shownWhen: (_values, site) => site.parent?.type === FOOTER_COLUMN,
     },
     shape: {
@@ -195,7 +197,7 @@ const image = defineComponent({
       label: t("field.imageShape"),
       help: t("field.imageShape.help"),
       responsive: true,
-      options: IMAGE_SHAPES.map((value) => ({ label: t(`field.imageShape.${value}`), value })),
+      options: optionsOf("field.imageShape.", IMAGE_SHAPES),
     },
     height: {
       kind: "slider",
@@ -203,7 +205,7 @@ const image = defineComponent({
       // Only while its Shape is Set height on some device.
       shownWhen: (values) => onAnyDevice(values.shape, (one) => one === "height"),
       responsive: true,
-      steps: IMAGE_HEIGHTS.map((value) => ({ label: t(`field.imageHeight.${value}`), value })),
+      steps: optionsOf("field.imageHeight.", IMAGE_HEIGHTS),
     },
     alignment: ALIGNMENT_FIELD,
     rounded: { kind: "toggle", label: t("field.rounded"), group: "style" },
@@ -241,7 +243,7 @@ const image = defineComponent({
     opensLarger(values) ? [...entranceBehaviours(values), "lightbox"] : entranceBehaviours(values),
   render: ({ values, context }) => {
     const placed = boundImage(values, "image", context);
-    const resolved = placed === undefined ? null : context.image(placed.mediaId);
+    const resolved = placedPicture(placed, context);
     // In a Footer column, as high as the Header's logo at its size, as wide as that makes it (HF-9);
     // elsewhere as wide as its width token, its classes as before.
     const inFooter = useContext(FooterColumnContext);
@@ -342,8 +344,15 @@ export const BUTTON_ALIGN_CLASS = {
   right: "justify-end",
 } as const;
 
-/** A Button's alignment, with its hint under it on the canvas (#1256). */
-const HINT_ALIGN_CLASS = { left: "items-start", centre: "items-center", right: "items-end" };
+/**
+ * An element's items in a column across its section, by its alignment: a Button with its hint
+ * under it on the canvas (#1256), and the Buy button's items.
+ */
+export const ITEMS_ALIGN_CLASS = {
+  left: "items-start",
+  centre: "items-center",
+  right: "items-end",
+} as const;
 
 /** An Outline button's look at rest, held when hovered: no fill, its border and text its colour. */
 const OUTLINE_HELD =
@@ -362,12 +371,12 @@ const button = defineComponent({
     style: {
       kind: "select",
       label: t("field.buttonStyle"),
-      options: BUTTON_STYLES.map((value) => ({ label: t(`field.buttonStyle.${value}`), value })),
+      options: optionsOf("field.buttonStyle.", BUTTON_STYLES),
     },
     size: {
       kind: "select",
       label: t("field.size"),
-      options: BUTTON_SIZES.map((value) => ({ label: t(`field.size.${value}`), value })),
+      options: optionsOf("field.size.", BUTTON_SIZES),
     },
     alignment: ALIGNMENT_FIELD,
     ...HOVER_FIELDS,
@@ -418,7 +427,7 @@ const button = defineComponent({
     const hinted = hint !== undefined && hint !== null;
     return (
       <div
-        className={`site-button flex ${hinted ? `flex-col gap-2 ${HINT_ALIGN_CLASS[values.alignment]}` : BUTTON_ALIGN_CLASS[values.alignment]}${marginClasses(values.margin)}${entranceClasses(values)}`}
+        className={`site-button flex ${hinted ? `flex-col gap-2 ${ITEMS_ALIGN_CLASS[values.alignment]}` : BUTTON_ALIGN_CLASS[values.alignment]}${marginClasses(values.margin)}${entranceClasses(values)}`}
         {...entranceAttributes(values)}
       >
         {label === "" || (!linked && !hinted) ? null : linked ? (
@@ -458,7 +467,7 @@ const spacer = defineComponent({
       kind: "slider",
       label: t("field.spacerHeight"),
       responsive: true,
-      steps: SPACER_HEIGHTS.map((value) => ({ label: t(`field.spacerHeight.${value}`), value })),
+      steps: optionsOf("field.spacerHeight.", SPACER_HEIGHTS),
     },
   },
   defaults: { height: "medium" },
@@ -508,20 +517,20 @@ const columns = defineComponent({
       kind: "select",
       label: t("field.columnLayout"),
       responsive: true,
-      options: COLUMN_LAYOUTS.map((value) => ({ label: t(`field.columnLayout.${value}`), value })),
+      options: optionsOf("field.columnLayout.", COLUMN_LAYOUTS),
     },
     gap: {
       kind: "slider",
       label: t("field.columnGap"),
       responsive: true,
-      steps: COLUMN_GAPS.map((value) => ({ label: t(`field.columnGap.${value}`), value })),
+      steps: optionsOf("field.columnGap.", COLUMN_GAPS),
     },
     // Where the columns sit when one is taller than another (CP-14, #1544).
     lineUp: {
       kind: "select",
       label: t("field.columnLineUp"),
       help: t("field.columnLineUp.help"),
-      options: COLUMN_LINE_UPS.map((value) => ({ label: t(`field.columnLineUp.${value}`), value })),
+      options: optionsOf("field.columnLineUp.", COLUMN_LINE_UPS),
     },
     // The columns drawn last first, on the devices chosen: two or three of them (CP-14, #1544).
     lastFirst: {
@@ -631,7 +640,7 @@ const list = defineComponent({
     style: {
       kind: "select",
       label: t("field.listStyle"),
-      options: LIST_STYLES.map((value) => ({ label: t(`field.listStyle.${value}`), value })),
+      options: optionsOf("field.listStyle.", LIST_STYLES),
       // An icon takes the markers' place, so no style would change anything. A name Lucide doesn't
       // have draws no icon, as the List reads it, so the style still counts then.
       unavailable: (values) =>
@@ -708,12 +717,12 @@ const icon = defineComponent({
       kind: "slider",
       label: t("field.size"),
       responsive: true,
-      steps: ICON_SIZES.map((value) => ({ label: t(`field.iconSize.${value}`), value })),
+      steps: optionsOf("field.iconSize.", ICON_SIZES),
     },
     color: {
       kind: "color",
       label: t("field.color"),
-      options: ICON_COLOURS.map((value) => ({ label: t(`field.color.${value}`), value })),
+      options: optionsOf("field.color.", ICON_COLOURS),
     },
     alignment: ALIGNMENT_FIELD,
     ...PICTURE_HOVER_FIELDS,
@@ -769,13 +778,13 @@ const socialLinks = defineComponent({
     size: {
       kind: "slider",
       label: t("field.size"),
-      steps: SOCIAL_SIZES.map((value) => ({ label: t(`field.iconSize.${value}`), value })),
+      steps: optionsOf("field.iconSize.", SOCIAL_SIZES),
     },
     color: {
       kind: "color",
       label: t("field.color"),
       help: t("field.socialColor.help"),
-      options: ICON_COLOURS.map((value) => ({ label: t(`field.color.${value}`), value })),
+      options: optionsOf("field.color.", ICON_COLOURS),
     },
     alignment: ALIGNMENT_FIELD,
     margin: MARGIN_FIELD,

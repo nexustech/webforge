@@ -1,9 +1,12 @@
 import type { CanvasEngine } from "@webforge/engine";
 import type { Area, EditorContext } from "../editor/areas.js";
+import { provide } from "../editor/services.js";
 import { sharedSection } from "../editor/shared-sections.js";
+import { SectionPreviews, SiteWide } from "../editor/window-services.js";
 import { removeSharedSection } from "../shared-sections/index.js";
 import { followLayoutLock } from "../shell/preferences-store.js";
 import { type AddPanelRegistration, registerAddPanel } from "./register-add-panel.js";
+import { createSectionPreviews } from "./section-preview.js";
 
 /**
  * The Add panel (1.13), hidden in Content mode (M3), and the palette's Add commands with it
@@ -12,16 +15,23 @@ import { type AddPanelRegistration, registerAddPanel } from "./register-add-pane
  */
 export const addPanelArea: Area<EditorContext> = {
   id: "addPanel",
-  register: ({
-    session,
-    panels,
-    commands,
-    preferences,
-    engine,
-    siteWide,
-    sectionPreviews,
-    dialogs,
-  }) => {
+  uses: [SiteWide],
+  // The sections' larger previews (UX-10), drawn with the site's theme: made once for the window's
+  // session, so the drawings they keep outlive the panel registering again with each engine.
+  provides: [
+    provide(SectionPreviews, ({ api, session }) =>
+      createSectionPreviews({
+        library: session.library,
+        theme: () => session.history.document.getState().theme,
+        sharedSection: (id) => sharedSection(session.history.document.getState(), id)?.section,
+        compileCss: (request) => api.canvas.compileCss(request),
+        subscribe: (listener) => session.history.document.subscribe(listener),
+      }),
+    ),
+  ],
+  register: ({ session, panels, commands, preferences, engine, dialogs, use }) => {
+    const siteWide = use(SiteWide);
+    const sectionPreviews = use(SectionPreviews);
     let locked = true;
     let registration: AddPanelRegistration | null = null;
     /** The engine the registration's items drag onto: null for none, undefined when not shown. */

@@ -1,5 +1,6 @@
 import type { ViewOptions } from "../canvas-engine.js";
 import { canvasZoom } from "./canvas-zoom.js";
+import { CHROME_COLOURS, SPACING_TINTS } from "./chrome-colours.js";
 import {
   COMPONENT,
   COMPONENT_ATTRIBUTE,
@@ -26,10 +27,6 @@ const ELEMENT = COMPONENT;
 
 /** The room *Extra space at the bottom* leaves below the page's last section, in CSS pixels. */
 const EXTRA_SPACE = 320;
-
-/** The tints of margins and padding (SP-3), on the canvas's spacing overlay and grips alike. */
-const MARGIN_TINT = "rgba(246, 178, 107, 0.55)";
-const PADDING_TINT = "rgba(147, 196, 125, 0.55)";
 
 /** How tall a name label is on screen, in pixels: it sits that far above its element. */
 const NAME_HEIGHT = 16;
@@ -67,8 +64,8 @@ const VIEW_CSS = `
   box-sizing: border-box;
   border-radius: 2px;
   /* As the hovered element's name chip (SP-1): the accent, white text. */
-  background: var(--wf-primary, #0a6fb7);
-  color: var(--wf-primary-foreground, #fff);
+  background: var(--wf-primary, ${CHROME_COLOURS.primary});
+  color: var(--wf-primary-foreground, ${CHROME_COLOURS.primaryForeground});
   font: 500 11px/14px system-ui, sans-serif;
   white-space: nowrap;
   transform: scale(calc(1 / var(--wf-view-zoom, 1)));
@@ -82,10 +79,10 @@ const VIEW_CSS = `
 }
 /* As browsers' developer tools colour them (SP-3): margins warm, padding green. */
 .wf-view-margin {
-  border-color: ${MARGIN_TINT};
+  border-color: ${SPACING_TINTS.margin.overlay};
 }
 .wf-view-padding {
-  border-color: ${PADDING_TINT};
+  border-color: ${SPACING_TINTS.padding.overlay};
 }
 `;
 

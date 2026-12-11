@@ -1,7 +1,11 @@
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
+import { z } from "zod";
 import { appEvents } from "../../shared/ipc/app.js";
+import type { IpcChannels } from "../../shared/ipc-api.js";
 import {
+  callsOf,
   createCall,
+  createCallEntry,
   createListen,
   createSubscribe,
   type Listening,
@@ -108,5 +112,42 @@ describe("logDroppedEvent (#1986)", () => {
 
     expect(() => logDroppedEvent(createCall(invoke))("app:flush")).not.toThrow();
     await vi.waitFor(() => expect(invoke).toHaveBeenCalled());
+  });
+});
+
+/** A domain of the tests' own (#1987): one call that answers, and one that answers `null`. */
+const testChannels = {
+  echo: { channel: "test:echo", request: z.tuple([z.string()]), response: z.string() },
+  forget: { channel: "test:forget", request: z.tuple([]), response: z.null() },
+} as const satisfies IpcChannels;
+
+describe("callsOf (#1987)", () => {
+  it("gives each call a method that sends its channel with the arguments and answers as checked", async () => {
+    const invoke = vi.fn(async (channel: string) => (channel === "test:echo" ? "hi!" : null));
+    const api = callsOf(createCallEntry(invoke), testChannels);
+
+    await expect(api.echo("hi")).resolves.toBe("hi!");
+    await expect(api.forget()).resolves.toBeNull();
+    expect(invoke.mock.calls).toEqual([["test:echo", "hi"], ["test:forget"]]);
+  });
+
+  it("rejects an answer its entry's schema refuses, rather than handing it on", async () => {
+    const api = callsOf(
+      createCallEntry(async () => 42),
+      testChannels,
+    );
+
+    await expect(api.echo("hi")).rejects.toThrow();
+  });
+
+  it("types each method by its entry", () => {
+    const api = callsOf(
+      createCallEntry(async () => null),
+      testChannels,
+    );
+
+    expectTypeOf(api.echo).parameters.toEqualTypeOf<[string]>();
+    expectTypeOf(api.echo).returns.resolves.toEqualTypeOf<string>();
+    expectTypeOf(api.forget).returns.resolves.toEqualTypeOf<null>();
   });
 });

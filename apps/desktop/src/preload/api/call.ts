@@ -1,4 +1,6 @@
+import { mapEntriesOf } from "@webforge/model";
 import type { z } from "zod";
+import type { ApiOf, IpcChannels, IpcEntry, RequestOf, ResponseOf } from "../../shared/ipc-api.js";
 import {
   type IpcName,
   type IpcRequest,
@@ -74,6 +76,39 @@ export function createSubscribe(ipcRenderer: Listening): Subscribe {
 
 /** Calls the contract entry `name` and validates the response against its schema. */
 export type Call = <N extends IpcName>(name: N, ...args: IpcRequest<N>) => Promise<IpcResponse<N>>;
+
+/**
+ * Calls one contract entry (#1987): sends its channel with `args`, and checks the answer against its
+ * response schema, so a wrong answer is a rejection, never a value of the wrong type.
+ */
+export type CallEntry = <E extends IpcEntry>(
+  entry: E,
+  ...args: RequestOf<E>
+) => Promise<ResponseOf<E>>;
+
+/** Builds a {@link CallEntry} on top of an IPC `invoke` function. */
+export function createCallEntry(invoke: Invoke): CallEntry {
+  return async <E extends IpcEntry>(entry: E, ...args: RequestOf<E>): Promise<ResponseOf<E>> =>
+    // The schema is named as the type argument: inferred from `entry.response`, it would widen to
+    // the entry's constraint, and the answer to `unknown`.
+    checked<E["response"]>(entry.response, await invoke(entry.channel, ...args));
+}
+
+/** `answer`, checked against `schema`, typed by the schema. */
+const checked = <S extends z.ZodType>(schema: S, answer: unknown): z.output<S> =>
+  schema.parse(answer);
+
+/**
+ * A domain's API from its calls (#1987): each method calls its entry. A domain with logic of its
+ * own (an event, an argument reshaped) spreads this and adds what it needs.
+ */
+export const callsOf = <C extends IpcChannels>(call: CallEntry, channels: C): ApiOf<C> =>
+  mapEntriesOf<C, ApiOf<C>>(
+    channels,
+    (_method, entry) =>
+      (...args) =>
+        call(entry, ...args),
+  );
 
 /** Builds a {@link Call} on top of an IPC `invoke` function. */
 export function createCall(invoke: Invoke): Call {

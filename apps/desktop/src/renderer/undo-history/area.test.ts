@@ -7,6 +7,7 @@ import { createImagePickRequests } from "../editor/image-picks.js";
 import { COMMAND_IDS, type CommandId } from "../shell/command-ids.js";
 import { registriesForTest, sessionWith } from "../testing/fixtures.js";
 import { fakePreloadApi } from "../testing/preload.js";
+import { servicesForTest } from "../testing/services.js";
 import { undoHistoryArea } from "./area.js";
 
 function setUp() {
@@ -17,11 +18,11 @@ function setUp() {
   engine.attach({ engine: createFakeEngine(), connection: { flush, disconnect: vi.fn() } });
   const ctx: EditorContext = {
     ...registries,
+    ...servicesForTest(),
     api: fakePreloadApi(),
     session,
     engine,
     compileCss: async () => ({ status: "failed" }),
-    sectionPreviews: () => null,
     editPreviews: createPreviewStore(),
     dialogs: { nameSharedSection: vi.fn(), rename: vi.fn(), pickImage: vi.fn() },
     imagePicks: createImagePickRequests(),

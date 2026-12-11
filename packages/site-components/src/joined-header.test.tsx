@@ -567,3 +567,19 @@ describe("the Header's logo for dark backgrounds (HH-2)", () => {
     ]);
   });
 });
+
+describe("a page drawn with a context made for another (#2311)", () => {
+  it("finds its own section under the Header, never taking the one it's given", () => {
+    // The canvas's page has a first section filling the window under the Header; the home page,
+    // drawn for the site's picture with the canvas's parts, doesn't.
+    const page = renderPage(
+      { header: [header({ background: "own" })], content: [text("story")], footer: [] },
+      siteLibrary,
+      { ...EDITOR_RENDER_CONTEXT, belowHeader: "hero" },
+    );
+    const drawn = pageOf(`${page.header}<main>${page.main}</main>`);
+
+    // Its Header keeps its own height, not the band's over a section that fills the window.
+    expect(drawn.querySelector("header.site-header")?.hasAttribute("data-wf-height")).toBe(false);
+  });
+});
