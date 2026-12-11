@@ -6,6 +6,11 @@ import type { ApiOf, DomainApi, IpcChannels } from "./ipc-api.js";
 /** A domain of the tests' own: one call, which takes a list. */
 const testChannels = {
   count: { channel: "test:count", request: z.tuple([z.array(z.string())]), response: z.number() },
+  move: {
+    channel: "test:move",
+    request: z.tuple([z.tuple([z.number(), z.string()])]),
+    response: z.null(),
+  },
 } as const satisfies IpcChannels;
 
 describe("a domain's API (#1987)", () => {
@@ -13,12 +18,16 @@ describe("a domain's API (#1987)", () => {
     expectTypeOf<ApiOf<typeof testChannels>["count"]>().parameters.toEqualTypeOf<
       [readonly string[]]
     >();
+    // A tuple stays a tuple: only readonly, never loosened to an array of its members.
+    expectTypeOf<ApiOf<typeof testChannels>["move"]>().parameters.toEqualTypeOf<
+      [readonly [number, string]]
+    >();
   });
 
   it("adds hand-written methods that can't share a name with a generated one", () => {
     type Extras = { readonly onCount: (listener: () => void) => () => void };
     expectTypeOf<keyof DomainApi<typeof testChannels, Extras>>().toEqualTypeOf<
-      "count" | "onCount"
+      "count" | "move" | "onCount"
     >();
     // @ts-expect-error: `count` is a generated method, so a hand-written one can't replace it.
     expectTypeOf<DomainApi<typeof testChannels, { readonly count: () => Promise<number> }>>();

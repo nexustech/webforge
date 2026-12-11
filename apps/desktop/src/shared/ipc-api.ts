@@ -41,7 +41,7 @@ export type ResponseOf<E extends IpcEntry> = z.output<E["response"]>;
  */
 export type ArgsOf<E extends IpcEntry> =
   RequestOf<E> extends infer A extends readonly unknown[]
-    ? { [I in keyof A]: A[I] extends readonly (infer U)[] ? readonly U[] : A[I] }
+    ? { [I in keyof A]: A[I] extends readonly unknown[] ? Readonly<A[I]> : A[I] }
     : never;
 
 /** The method `window.webforge` gives `entry`. */
