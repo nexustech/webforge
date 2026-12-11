@@ -161,6 +161,7 @@ const captureSavedSchema = z.enum(["saved", "cancelled", "failed", "none"]);
 
 /** IPC channels of the `app` domain (`app:*`). */
 export const appChannels = {
+  /** The app's name and version. */
   getInfo: {
     channel: "app:get-info",
     request: z.tuple([]),
@@ -281,7 +282,10 @@ export const appChannels = {
     request: z.tuple([]),
     response: diagnosticsSchema.nullable(),
   },
-  /** Spell checks text in the site's language (F-ED-19); Windows only, macOS chooses itself. */
+  /**
+   * Spell checks text in the site's language, a tag such as `en-GB` (F-ED-19); Windows only, macOS
+   * chooses itself.
+   */
   setSpellCheckLanguage: {
     channel: "app:set-spellcheck-language",
     request: z.tuple([languageTagSchema]),
