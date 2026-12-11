@@ -1,4 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { aiEvents } from "../shared/ipc/ai.js";
+import { appEvents } from "../shared/ipc/app.js";
+import { assistantEvents } from "../shared/ipc/assistant.js";
+import { helpEvents } from "../shared/ipc/help.js";
+import { previewEvents } from "../shared/ipc/preview.js";
+import { projectEvents } from "../shared/ipc/project.js";
+import { publishEvents } from "../shared/ipc/publish.js";
+import { siteEvents } from "../shared/ipc/site.js";
+import { updatesEvents } from "../shared/ipc/updates.js";
+import { versionsEvents } from "../shared/ipc/versions.js";
 import { type IpcRequest, ipcContract } from "../shared/ipc-contract.js";
 import { registerFailureLog } from "./failure-ipc.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
@@ -72,5 +82,38 @@ describe("registerFailureLog (R12)", () => {
       "The editor handled more failures than the log keeps (dropped=15)",
       "The editor handled a failure (context=clipboard.paste, code=TypeError)",
     ]);
+  });
+
+  it("logs the preload's dropped events by channel, every one, and within the same cap (#1986)", async () => {
+    const lines: string[] = [];
+    setLogSink((_level, line) => lines.push(line));
+    let time = 0;
+    const invoke = invoker(() => time);
+    const channels = [
+      aiEvents,
+      appEvents,
+      assistantEvents,
+      helpEvents,
+      previewEvents,
+      projectEvents,
+      publishEvents,
+      siteEvents,
+      updatesEvents,
+      versionsEvents,
+    ].flatMap((events) => Object.values(events).map(({ channel }) => channel));
+
+    // Each event's channel, as `logDroppedEvent` sends it: one the contract refused would throw.
+    for (const channel of channels) {
+      time += 60_000;
+      await invoke("ipc.event", `dropped ${channel}`);
+    }
+    expect(lines).toHaveLength(channels.length);
+
+    // A sender gone wrong: a flood of one channel's drops keeps to the cap.
+    time += 60_000;
+    for (let drop = 0; drop < 50; drop += 1) {
+      await invoke("ipc.event", "dropped app:flush");
+    }
+    expect(lines).toHaveLength(channels.length + 10);
   });
 });

@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { join, matchesGlob, resolve } from "node:path";
+import { isAbsolute, join, matchesGlob, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 
@@ -171,8 +171,8 @@ export function guardsIn(root: string): Guard[] {
 
 /**
  * What `guard` reports in the checkout at `root`, as `biome ci` would fail on it. Biome lints the
- * repository with a config of its own in `scratch` (a folder inside the repository: Biome's
- * ignore-file reader fails on a config outside the root it's given) that runs only that plugin,
+ * repository with a config of its own in `scratch` (a folder inside the root once links are
+ * resolved: Biome's ignore-file reader fails on a config outside the root) that runs only that plugin,
  * as an override on the guard's own paths. So Biome, not this code, decides which files a guard
  * covers, dot-folders and its globs' order included. `biome.json`'s own file exclusions and
  * `.gitignore` apply, and so does a `biome-ignore`.
@@ -184,6 +184,12 @@ export function guardsIn(root: string): Guard[] {
 export function guardReports(root: string, guard: Guard, scratch: string): PluginDiagnostic[] {
   const real = realpathSync(root);
   const config = realpathSync(scratch);
+  const inside = relative(real, config);
+  if (inside === "" || inside === ".." || inside.startsWith(`..${sep}`) || isAbsolute(inside)) {
+    throw new Error(
+      `The guard count's scratch folder must be inside the checkout once links are resolved, but ${config} isn't inside ${real}.`,
+    );
+  }
   const files = biomeConfigIn(real).files?.includes;
   writeFileSync(
     join(config, "biome.json"),

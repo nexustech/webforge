@@ -28,6 +28,10 @@ const SEND_FORMS: readonly (readonly [string, readonly string[]])[] = [
   ["event.senderFrame.", ["send", "postMessage"]],
   ["event?.senderFrame.", ["send", "postMessage"]],
   ["event.senderFrame?.", ["send", "postMessage"]],
+  ['win["webContents"]?.', ["send", "sendToFrame", "postMessage"]],
+  ['win?.["webContents"]?.', ["send", "sendToFrame", "postMessage"]],
+  ["win.webContents?.mainFrame?.", ["send", "postMessage"]],
+  ["event?.senderFrame?.", ["send", "postMessage"]],
 ];
 
 /** Each probe: the lines of a main or preload file, and whether the plugin refuses them. */
