@@ -241,9 +241,9 @@ describe("ElementMenu (1.35)", () => {
 
   it("offers Copy Style and Paste Style once they are registered (1.37)", () => {
     const { commands } = registry({ save: true, detach: false });
-    commands.register({ id: "edit.copyStyle", label: "Copy Style", run: vi.fn() });
+    commands.register({ id: COMMAND_IDS.copyStyle, label: "Copy Style", run: vi.fn() });
     commands.register({
-      id: "edit.pasteStyle",
+      id: COMMAND_IDS.pasteStyle,
       label: "Paste Style (onto Another Heading)",
       enabled: false,
       disabledReason: reason("shell.disabled.noSelection"),
@@ -294,7 +294,7 @@ describe("ElementMenu (1.35)", () => {
       label: "Style This Button…",
       run: style,
     });
-    commands.register({ id: "edit.copyStyle", label: "Copy Style", run: vi.fn() });
+    commands.register({ id: COMMAND_IDS.copyStyle, label: "Copy Style", run: vi.fn() });
     function Host() {
       const [open, setOpen] = useState(true);
       return (
@@ -359,7 +359,7 @@ describe("ElementMenu (1.35)", () => {
   it("offers Apply Look to Every… after them, on this page and on the site (2.27)", async () => {
     const { commands } = registry({ save: true, detach: false });
     const onSite = vi.fn();
-    commands.register({ id: "edit.copyStyle", label: "Copy Style", run: vi.fn() });
+    commands.register({ id: COMMAND_IDS.copyStyle, label: "Copy Style", run: vi.fn() });
     commands.register({
       id: COMMAND_IDS.applyLookOnPage,
       label: "Apply Look to Every Button on This Page",
