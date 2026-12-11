@@ -33,7 +33,8 @@ export function registerAssistantHandlers(
     },
     send: async (session, text, context) => {
       const result = await service.send(session, text, context);
-      // A question asked, and whether it went or why not, in the usage summary (5.40): never its words.
+      // A question asked, and whether it went or why not, in the usage summary (5.40): never its
+      // words.
       recordUsage({ kind: "assistant", outcome: result.status });
       return result;
     },
