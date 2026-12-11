@@ -6,10 +6,11 @@ import { COMMAND_FAMILIES, COMMAND_IDS, type CommandId, commandFamilyOf } from "
 // holds numbers, times and names from fixed lists only, so nothing a person typed can reach it.
 
 /**
- * Commands the summary doesn't count (BD-1): it counts a fixed list, and these were never on it.
- * Counting one is a product decision, as `main/usage-commands.test.ts`'s pin of the counted set says.
+ * Commands the summary doesn't count (BD-1). It counts every command, a new one as soon as it's in
+ * `COMMAND_IDS`, so none can be missed; these few were never counted. Adding one here, or counting
+ * one of these, is the product owner's decision, as `main/usage-commands.test.ts` says.
  */
-const UNCOUNTED: ReadonlySet<CommandId> = new Set<CommandId>([
+export const UNCOUNTED: ReadonlySet<CommandId> = new Set<CommandId>([
   // Opens a folder of the app's own: nothing about how the editor is used.
   COMMAND_IDS.openCrashReports,
   // The Stylesheet panel's own buttons, in Advanced mode: its opening is counted (`site.stylesheet`).

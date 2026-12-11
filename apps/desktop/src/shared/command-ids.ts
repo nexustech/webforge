@@ -142,6 +142,8 @@ export type CommandFamily = (typeof COMMAND_FAMILIES)[number];
 
 /**
  * A command's id: one of {@link COMMAND_IDS}, or a family's made id (`page.goto.<page's id>`).
+ * The type takes a family's name and a dot with nothing after it (`page.goto.`) too, which no
+ * command has: {@link isCommandId} and {@link commandFamilyOf} refuse it.
  * Text from outside the code (main's menu bar, a log) is narrowed with {@link isCommandId}.
  */
 export type CommandId =

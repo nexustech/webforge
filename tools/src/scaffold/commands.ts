@@ -19,13 +19,9 @@ import {
 
 /** Every command's id (#2002), which a new command's goes in. */
 const COMMAND_IDS_FILE = "apps/desktop/src/shared/command-ids.ts";
-/** The usage summary's commands, which a new one isn't counted among until decided (BD-1). */
-const USAGE_FILE = "apps/desktop/src/shared/usage.ts";
-
 /**
  * `pnpm scaffold commands`: a command, its registration, test and strings, as an area. Its id goes
- * in `COMMAND_IDS` (#2002), and in the usage summary's `UNCOUNTED`: counting it is the product
- * owner's decision (BD-1).
+ * in `COMMAND_IDS` (#2002), so the usage summary counts it, as it does every command (BD-1).
  */
 export function commandsPlanFor(root: string, names: Names, folder: string, scope: Scope): Plan {
   const { pascal, camel, file, label } = names;
@@ -34,8 +30,13 @@ export function commandsPlanFor(root: string, names: Names, folder: string, scop
   refuseKeys(root, [key]);
   const register = `register${pascal}Commands`;
   const id = `${camelOf(folder)}.${camel}`;
-  if (readFileSync(join(root, COMMAND_IDS_FILE), "utf8").includes(`\n  ${camel}: "`)) {
+  const ids = readFileSync(join(root, COMMAND_IDS_FILE), "utf8");
+  if (ids.includes(`\n  ${camel}: "`)) {
     throw new Error(`COMMAND_IDS has ${camel} already: name the command another way`);
+  }
+  // A command's id is its own: a new one can't take one there is (`site.open`).
+  if (ids.includes(`: "${id}",`)) {
+    throw new Error(`COMMAND_IDS has the id ${id} already: name the command another way`);
   }
   const name = `${camel}CommandsArea`;
   const body = areaExport(
@@ -102,19 +103,7 @@ export function commandsPlanFor(root: string, names: Names, folder: string, scop
             `// ${label} (pnpm scaffold commands).\n  ${camel}: "${id}",`,
           ),
       ],
-      [USAGE_FILE]: [
-        (text: string) =>
-          addEntry(
-            text,
-            "const UNCOUNTED",
-            "\n]);",
-            `// ${label}: not counted until the product owner decides (BD-1).\n  COMMAND_IDS.${camel},`,
-          ),
-      ],
     }),
-    next: [
-      `Fill in ${dir}/${file}-commands.ts: what ${label} does, and its test.`,
-      `The usage summary doesn't count ${label} (UNCOUNTED in ${USAGE_FILE}): counting it is the product owner's decision (BD-1).`,
-    ],
+    next: [`Fill in ${dir}/${file}-commands.ts: what ${label} does, and its test.`],
   };
 }

@@ -1,12 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { USAGE_COMMANDS, usageCommandOf } from "../shared/usage.js";
+import { UNCOUNTED, USAGE_COMMANDS, usageCommandOf } from "../shared/usage.js";
 
-// The usage summary counts each command by a name from a fixed list (5.40, BD-1): a command the
-// list doesn't have isn't counted. Every command's id is in COMMAND_IDS (#2002), and the summary
-// counts all of them but its UNCOUNTED few, so what it counts is pinned here: a new command, or
-// one moved to UNCOUNTED, changes the list only on purpose.
+// The usage summary counts each command by a name from a fixed list (5.40, BD-1). Every command's
+// id is in COMMAND_IDS (#2002), and the summary counts all of them but its UNCOUNTED few, so a new
+// command is counted as soon as it's added and none can be missed. What it counted when BD-1 was
+// decided is pinned here: no longer counting one of those, or leaving another out, needs the
+// product owner's yes.
 
-/** What the summary counts, sorted: as it was when BD-1's list was last decided. */
+/** The product owner's decision, for a test that fails to say so. */
+const DECIDED =
+  "What the usage summary counts is a product decision (BD-1): no longer counting a command, or " +
+  "adding one to UNCOUNTED (shared/usage.ts), needs the product owner's yes.";
+
+/** What the summary counted, sorted, when BD-1's list was last decided: it counts these still. */
 const COUNTED = [
   "add.item",
   "app.aiApps",
@@ -113,13 +119,19 @@ describe("the commands the usage summary counts (5.40)", () => {
     expect(new Set(USAGE_COMMANDS).size).toBe(USAGE_COMMANDS.length);
   });
 
-  it("are the list BD-1 decided, no more and no fewer", () => {
+  it("still count every command BD-1's list counted", () => {
     expect(
-      USAGE_COMMANDS.toSorted(),
-      "What the usage summary counts is a product decision (BD-1): counting a command, or no " +
-        "longer counting one, needs the product owner's yes. Otherwise put a new command's id in " +
-        "UNCOUNTED (shared/usage.ts), saying why.",
-    ).toEqual(COUNTED);
+      COUNTED.filter((id) => !USAGE_COMMANDS.includes(id)),
+      DECIDED,
+    ).toEqual([]);
+  });
+
+  it("leave out only the commands BD-1's list never counted", () => {
+    expect([...UNCOUNTED].toSorted(), DECIDED).toEqual([
+      "help.openCrashReports",
+      "stylesheet.moveLook",
+      "stylesheet.target",
+    ]);
   });
 
   it("count an id made from something else by its family's name only", () => {

@@ -39,8 +39,8 @@ const AREA = [
   "apps/desktop/src/renderer/help/help-links.json",
 ];
 
-/** Commands': every command's id (#2002), and the usage summary's list (BD-1). */
-const COMMANDS = ["apps/desktop/src/shared/command-ids.ts", "apps/desktop/src/shared/usage.ts"];
+/** Commands': every command's id (#2002). */
+const COMMANDS = ["apps/desktop/src/shared/command-ids.ts"];
 
 /** A panel's: an area's, and the editor's test that lists the panels. */
 const PANEL = [...AREA, "apps/desktop/src/renderer/editor/Editor.test.tsx"];
@@ -260,13 +260,11 @@ describe("scaffold", () => {
     expect(read(root, "apps/desktop/src/renderer/bookings/show-bookings-commands.ts")).toContain(
       "id: COMMAND_IDS.showBookings,",
     );
-    // Its id is a constant (#2002), and the usage summary doesn't count it until decided (BD-1).
+    // Its id is a constant (#2002), which the usage summary counts, as every command (BD-1).
     expect(read(root, "apps/desktop/src/shared/command-ids.ts")).toContain(
       'showBookings: "bookings.showBookings",',
     );
-    expect(read(root, "apps/desktop/src/shared/usage.ts")).toMatch(
-      /const UNCOUNTED[\s\S]*COMMAND_IDS\.showBookings,\n\]\);/,
-    );
+    expect(commands.written).not.toContain("apps/desktop/src/shared/usage.ts");
     expect(area.formatted).toBe(false);
   });
 
@@ -500,6 +498,16 @@ describe("scaffold's refusals", () => {
       /what every area builds on/,
     );
     expect(() => planFor("panel", "Editor", { root: REPO })).toThrow(/what every area builds on/);
+  });
+
+  it("refuses commands whose id or name COMMAND_IDS has already (#2002)", () => {
+    // `site.open` is Open Site…'s: a new command can't take it.
+    expect(() => planFor("commands", "Open", { root: REPO, folder: "site" })).toThrow(
+      /has the id site\.open already/,
+    );
+    expect(() =>
+      planFor("commands", "StylesheetTarget", { root: REPO, folder: "bookings" }),
+    ).toThrow(/has stylesheetTarget already/);
   });
 
   it("puts a panel in the name's own folder when no area is given (#322's pnpm scaffold panel Notes)", () => {
