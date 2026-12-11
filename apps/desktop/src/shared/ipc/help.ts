@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { ApiOf, DomainApi } from "../ipc-api.js";
 import type { IpcEvent } from "../ipc-event.js";
 
 /** A help page's id: its file name in `docs/help/` without `.md` (HP-2). */
@@ -41,17 +42,24 @@ export const helpChannels = {
    * Opens the Help window at `target`, or brings it to the front there if it's open. From the
    * editor window only. False if it couldn't.
    */
-  helpOpen: {
+  open: {
     channel: "help:open",
     request: z.tuple([helpTargetSchema]),
     response: z.boolean(),
   },
+} as const;
+
+/**
+ * The Help window's own calls (#1987), keyed by `window.webforgeHelp`'s method names: apart from
+ * {@link helpChannels}, which the editor window makes, as main registers each for its own window.
+ */
+export const helpWindowChannels = {
   /**
    * Opens an `https://` page a help page links to in the default browser: never plain `http://`,
    * which can be read or changed on the way, nor a page on this computer (5.6). From the Help
    * window only. False if it couldn't.
    */
-  helpOpenExternal: {
+  openExternal: {
     channel: "help:open-external",
     request: z.tuple([z.url({ protocol: /^https$/ }).max(2048)]),
     response: z.boolean(),
@@ -66,18 +74,16 @@ export const helpEvents = {
   theme: { channel: "help:theme", args: z.tuple([helpThemeSchema]) },
 } as const satisfies Record<string, IpcEvent>;
 
-/** `window.webforge.help`, the editor window's. */
-export interface HelpApi {
-  /** Opens the Help window at `target`; false if it couldn't. */
-  open(target: HelpTarget): Promise<boolean>;
-}
+/** `window.webforge.help`, the editor window's. One method for each of its calls (#1987). */
+export type HelpApi = ApiOf<typeof helpChannels>;
 
-/** `window.webforgeHelp`, the Help window's whole API (its own preload, `preload/help.ts`). */
-export interface HelpWindowApi {
-  /** Opens a page on the web in the default browser; false if it couldn't. */
-  openExternal(url: string): Promise<boolean>;
-  /** Calls `show` whenever Help is opened again at another page. Returns a stop function. */
-  onShow(show: (target: HelpTarget) => void): () => void;
-  /** Calls `apply` whenever the editor's look changes. Returns a stop function. */
-  onTheme(apply: (theme: z.infer<typeof helpThemeSchema>) => void): () => void;
-}
+/** `window.webforgeHelp`, the Help window's whole API: its calls, and the pages and looks main sends. */
+export type HelpWindowApi = DomainApi<
+  typeof helpWindowChannels,
+  {
+    /** Calls `show` whenever Help is opened again at another page. Returns a stop function. */
+    readonly onShow: (show: (target: HelpTarget) => void) => () => void;
+    /** Calls `apply` whenever the editor's look changes. Returns a stop function. */
+    readonly onTheme: (apply: (theme: z.infer<typeof helpThemeSchema>) => void) => () => void;
+  }
+>;

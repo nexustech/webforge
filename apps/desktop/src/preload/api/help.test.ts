@@ -1,13 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
-import { createCall, createListen } from "./call.js";
+import { helpChannels } from "../../shared/ipc/help.js";
+import { callsOf, createCallEntry, createListen } from "./call.js";
 import { fakeSubscribe } from "./call.test-helper.js";
-import { helpApi, helpWindowApi } from "./help.js";
+import { helpWindowApi } from "./help.js";
 
 describe("the help APIs (5.4b)", () => {
   it("opens Help from the editor, and a web page from the Help window, each on its channel", async () => {
     const invoke = vi.fn(async () => true);
-    const call = createCall(invoke);
-    expect(await helpApi(call).open({ page: "export", anchor: "options" })).toBe(true);
+    const call = createCallEntry(invoke);
+    expect(await callsOf(call, helpChannels).open({ page: "export", anchor: "options" })).toBe(
+      true,
+    );
     expect(
       await helpWindowApi(call, createListen(vi.fn(), vi.fn())).openExternal(
         "https://www.example.org/",
@@ -21,7 +24,7 @@ describe("the help APIs (5.4b)", () => {
 
   it("passes on only the pages and looks main sends as they should be", () => {
     const { subscribe, listeners } = fakeSubscribe();
-    const api = helpWindowApi(createCall(vi.fn()), createListen(subscribe, vi.fn()));
+    const api = helpWindowApi(createCallEntry(vi.fn()), createListen(subscribe, vi.fn()));
     const shown = vi.fn();
     const themed = vi.fn();
     const stopShowing = api.onShow(shown);
