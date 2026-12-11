@@ -119,7 +119,6 @@ The start screen draws without the editor's code (#896): `main.tsx` loads `edito
 - **Taking one thing from an index takes only that.** The bundler leaves out a module of Webforge's own (`apps/desktop/src`, `packages/*/src`) when nothing it exports is used (`tools/src/bundle-side-effects.ts`). So the start screen can take `hexOf` from `fields/index.ts` without every kind of field, and Puck with them.
 - **A module that does something when loaded,** beyond what it exports, is listed in `SIDE_EFFECT_MODULES` there, as `shell/form-messages.ts` is; otherwise it is left out wherever nothing it exports is used. The test fails for an import made only to load a module (`import "./x.js";`) that isn't listed.
 - **Keep what the start screen needs out of the editor's modules.** A function the start screen takes from a module that imports a panel brings the panel; `recipeName` has a module of its own for that reason. The start screen's first bundle is measured by `e2e/perf/`'s cold-start check.
-- **The start screen's first bundle is checked by name** (`tools/src/start-bundle-imports.test.ts`, #2008): its static imports from `main.tsx` are followed as the bundler keeps them, names through each index, and the test fails on a refused module (the component catalogue's data, Puck, Tiptap), a JSON file over 20 KB or a total over its budget, saying the path. Something large the start screen needs only now and then loads when it's used, as Diagnostics' dialog does (`React.lazy`, `shell/diagnostics-command.tsx`).
 
 ## Panels
 
