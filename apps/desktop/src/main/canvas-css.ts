@@ -9,8 +9,9 @@ import type {
   ClassCssResult,
   ItemHtmlResult,
 } from "../shared/ipc/canvas.js";
+import { canvasChannels } from "../shared/ipc/canvas.js";
 import type { AppFeature } from "./app-feature.js";
-import { registerIpcHandler } from "./ipc.js";
+import { registerDomain } from "./ipc.js";
 import type { WorkerProcess } from "./worker-process.js";
 import { createWorkerRequests } from "./worker-requests.js";
 
@@ -94,10 +95,12 @@ export function registerCanvasHandlers(
   isTrustedSender: (senderUrl: string) => boolean,
   styles: CanvasStyles,
 ): void {
-  registerIpcHandler(ipc, "compileCanvasCss", isTrustedSender, styles.compileCss);
-  registerIpcHandler(ipc, "classCatalogue", isTrustedSender, styles.classCatalogue);
-  registerIpcHandler(ipc, "classCss", isTrustedSender, styles.classCss);
-  registerIpcHandler(ipc, "itemHtml", isTrustedSender, styles.itemHtml);
+  registerDomain(ipc, isTrustedSender, canvasChannels, {
+    compileCss: styles.compileCss,
+    classCatalogue: styles.classCatalogue,
+    classCss: styles.classCss,
+    itemHtml: styles.itemHtml,
+  });
 }
 
 /**

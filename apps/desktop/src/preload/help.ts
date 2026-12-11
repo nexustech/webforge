@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from "electron";
-import { createCall, createListen, createSubscribe } from "./api/call.js";
+import { createCallEntry, createListen, createSubscribe } from "./api/call.js";
 import { helpWindowApi } from "./api/help.js";
 
 // The Help window's preload (5.4b): only its own small API, never ipcRenderer itself, and none of
@@ -7,7 +7,7 @@ import { helpWindowApi } from "./api/help.js";
 contextBridge.exposeInMainWorld(
   "webforgeHelp",
   helpWindowApi(
-    createCall((channel, ...args) => ipcRenderer.invoke(channel, ...args)),
+    createCallEntry((channel, ...args) => ipcRenderer.invoke(channel, ...args)),
     // A page or look that fails its schema is dropped unlogged: the failure log is the editor's
     // (`app:log-failure` trusts its page only), and opening it to this window would widen it.
     createListen(createSubscribe(ipcRenderer), () => undefined),

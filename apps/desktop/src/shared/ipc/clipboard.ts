@@ -1,10 +1,6 @@
-import {
-  type CopiedElements,
-  copiedElementsSchema,
-  mediaMetaSchema,
-  webUrlSchema,
-} from "@webforge/model";
+import { copiedElementsSchema, mediaMetaSchema, webUrlSchema } from "@webforge/model";
 import { z } from "zod";
+import type { ApiOf } from "../ipc-api.js";
 import { rejectedFileSchema } from "./media.js";
 import { sessionIdSchema } from "./project.js";
 
@@ -77,7 +73,7 @@ export type ClipboardReadResult = z.infer<typeof readResultSchema>;
 /** IPC channels of the `clipboard` domain (`clipboard:*`). */
 export const clipboardChannels = {
   /** Puts copied elements on the system clipboard, keeping their images for a later paste. */
-  writeClipboard: {
+  write: {
     channel: "clipboard:write",
     request: z.tuple([sessionIdSchema, copiedElementsSchema]),
     response: writeResultSchema,
@@ -86,7 +82,7 @@ export const clipboardChannels = {
    * What the system clipboard holds for a paste: Webforge's elements, their images stored in the
    * open site; else image files or an image, imported into it; else a copied web address.
    */
-  readClipboard: {
+  read: {
     channel: "clipboard:read",
     request: z.tuple([sessionIdSchema]),
     response: readResultSchema,
@@ -112,17 +108,5 @@ export const clipboardChannels = {
   },
 } as const;
 
-/** `window.webforge.clipboard`. */
-export interface ClipboardApi {
-  /** Copies elements (F-ED-16), to paste on any page of this site or another one opened later. */
-  write(sessionId: string, elements: CopiedElements): Promise<ClipboardWriteResult>;
-  /**
-   * Reads copied elements, image files, an image or a web address for a paste; images it imports go
-   * into the open site only if it is still the opening `sessionId` names.
-   */
-  read(sessionId: string): Promise<ClipboardReadResult>;
-  /** Puts `text` on the system clipboard. */
-  copyText(text: string): Promise<null>;
-  /** Puts a secret on the system clipboard, out of its history, for a minute. */
-  copySecret(secret: string): Promise<null>;
-}
+/** `window.webforge.clipboard`. One method for each of its calls (#1987). */
+export type ClipboardApi = ApiOf<typeof clipboardChannels>;
