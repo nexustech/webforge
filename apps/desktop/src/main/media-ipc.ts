@@ -1,8 +1,8 @@
 import { basename, isAbsolute } from "node:path";
 import type { IpcMain } from "electron";
-import { MAX_MEDIA_FILES } from "../shared/ipc/media.js";
+import { MAX_MEDIA_FILES, mediaChannels, mediaInternalChannels } from "../shared/ipc/media.js";
 import type { MediaImportResult } from "../shared/ipc-contract.js";
-import { registerIpcHandler } from "./ipc.js";
+import { registerDomain } from "./ipc.js";
 import { importMediaFiles } from "./media-import.js";
 import type { ProjectSession, SessionSite } from "./project-session.js";
 import { recordUsage } from "./usage.js";
@@ -40,40 +40,51 @@ export function registerMediaHandlers(
   session: Pick<ProjectSession, "staleReason" | "forSession">,
   dialogs: MediaDialogs,
 ): void {
+  // `media` is registered in two pieces: these calls here, and `prepareThumbnails` with the media
+  // feature (media-feature.ts), which keeps the thumbnails' work.
   // Into the site the renderer was loaded for only (R6), checked again as each file is stored.
-  registerIpcHandler(ipc, "importMedia", isTrustedSender, (sessionId, files) => {
-    const reason = session.staleReason(sessionId);
-    return counted(
-      reason === undefined
-        ? importMediaFiles(session.forSession(sessionId), files)
-        : { status: "failed", reason },
-    );
-  });
+  registerDomain(
+    ipc,
+    isTrustedSender,
+    { import: mediaChannels.import, choose: mediaChannels.choose },
+    {
+      import: (sessionId, files) => {
+        const reason = session.staleReason(sessionId);
+        return counted(
+          reason === undefined
+            ? importMediaFiles(session.forSession(sessionId), files)
+            : { status: "failed", reason },
+        );
+      },
+      choose: async (sessionId) => {
+        // No dialog without the site to import into.
+        const reason = session.staleReason(sessionId);
+        if (reason !== undefined) {
+          return { status: "failed", reason };
+        }
+        const paths = await dialogs.chooseMediaFiles();
+        if (paths === undefined || paths.length === 0) {
+          return { status: "canceled" };
+        }
+        // The dialog may have stayed open while a hand-off opened another site: stored only if not.
+        return counted(importFilesAt(session.forSession(sessionId), paths));
+      },
+    },
+  );
   // Dropped files by the paths the preload found for them (R13b): read in the storage writer,
   // their bytes never cross IPC. Only absolute paths, as the operating system gives them.
-  registerIpcHandler(ipc, "importMediaPaths", isTrustedSender, (sessionId, paths) => {
-    if (!paths.every((path) => isAbsolute(path))) {
-      throw new Error("A dropped file's path must be absolute");
-    }
-    const reason = session.staleReason(sessionId);
-    return counted(
-      reason === undefined
-        ? importFilesAt(session.forSession(sessionId), paths)
-        : { status: "failed", reason },
-    );
-  });
-  registerIpcHandler(ipc, "chooseMedia", isTrustedSender, async (sessionId) => {
-    // No dialog without the site to import into.
-    const reason = session.staleReason(sessionId);
-    if (reason !== undefined) {
-      return { status: "failed", reason };
-    }
-    const paths = await dialogs.chooseMediaFiles();
-    if (paths === undefined || paths.length === 0) {
-      return { status: "canceled" };
-    }
-    // The dialog may have stayed open while a hand-off opened another site: stored only if not.
-    return counted(importFilesAt(session.forSession(sessionId), paths));
+  registerDomain(ipc, isTrustedSender, mediaInternalChannels, {
+    importPaths: (sessionId, paths) => {
+      if (!paths.every((path) => isAbsolute(path))) {
+        throw new Error("A dropped file's path must be absolute");
+      }
+      const reason = session.staleReason(sessionId);
+      return counted(
+        reason === undefined
+          ? importFilesAt(session.forSession(sessionId), paths)
+          : { status: "failed", reason },
+      );
+    },
   });
 }
 

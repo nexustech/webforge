@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { AI_CLIENT_IDS, type AiClientId } from "../ai-clients/index.js";
+import { AI_CLIENT_IDS } from "../ai-clients/index.js";
+import type { ApiOf } from "../ipc-api.js";
 
 /**
  * How long a new key stays valid without being used: then it's revoked (ADR 0021), and AI apps
@@ -45,7 +46,7 @@ const statusSchema = z.strictObject({
   apps: z.array(pairedAppSchema),
 });
 
-/** See {@link mcpChannels}' `mcpStatus`. */
+/** See {@link mcpChannels}' `status`. */
 export type McpStatus = z.infer<typeof statusSchema>;
 
 /**
@@ -62,7 +63,7 @@ const addResultSchema = z.discriminatedUnion("status", [
   z.strictObject({ status: z.enum(["name-empty", "name-taken", "off", "failed"]) }),
 ]);
 
-/** See {@link mcpChannels}' `mcpAdd`. */
+/** See {@link mcpChannels}' `add`. */
 export type McpAddResult = z.infer<typeof addResultSchema>;
 
 /**
@@ -74,19 +75,19 @@ const installResultSchema = z.strictObject({
   status: z.enum(["opened", "shown", "off", "unknown", "failed"]),
 });
 
-/** See {@link mcpChannels}' `mcpInstall`. */
+/** See {@link mcpChannels}' `install`. */
 export type McpInstallResult = z.infer<typeof installResultSchema>;
 
 /** IPC channels of the `mcp` domain (`mcp:*`). Each one's arguments are checked. */
 export const mcpChannels = {
   /** AI apps as they are now: on or off, the address, the paired apps and who's connected. */
-  mcpStatus: {
+  status: {
     channel: "mcp:status",
     request: z.tuple([]),
     response: statusSchema,
   },
   /** Turns *AI apps* on or off at once: listening, or cutting every app off. */
-  mcpSetEnabled: {
+  setEnabled: {
     channel: "mcp:set-enabled",
     request: z.tuple([z.boolean()]),
     response: statusSchema,
@@ -95,7 +96,7 @@ export const mcpChannels = {
    * Lets paired app `id` work without asking on the site open now for `minutes`, or no longer
    * (null): kept in Webforge until the site closes, never with the site (5.35, UA-2).
    */
-  mcpSetUnasked: {
+  setUnasked: {
     channel: "mcp:set-unasked",
     request: z.tuple([
       z.uuid(),
@@ -108,13 +109,13 @@ export const mcpChannels = {
     response: statusSchema,
   },
   /** Pairs an app by the name the person gives it; only while *AI apps* is on. */
-  mcpAdd: {
+  add: {
     channel: "mcp:add",
     request: z.tuple([z.string().max(1_000), z.enum(AI_CLIENT_IDS)]),
     response: addResultSchema,
   },
   /** The person has seen that Webforge's address for AI apps changed (S27): stop saying so. */
-  mcpSeenMoved: {
+  seenMoved: {
     channel: "mcp:seen-moved",
     request: z.tuple([]),
     response: z.null(),
@@ -124,29 +125,18 @@ export const mcpChannels = {
    * extension written and opened (ADR 0021), VS Code's install link opened (5.13). Never with the
    * app's key.
    */
-  mcpInstall: {
+  install: {
     channel: "mcp:install",
     request: z.tuple([z.uuid()]),
     response: installResultSchema,
   },
   /** Removes a paired app, cutting it off at once. */
-  mcpRemove: {
+  remove: {
     channel: "mcp:remove",
     request: z.tuple([z.uuid()]),
     response: statusSchema,
   },
 } as const;
 
-/** `window.webforge.mcp`: AI apps (4.9, F-AI-1). */
-export interface McpApi {
-  status(): Promise<McpStatus>;
-  setEnabled(enabled: boolean): Promise<McpStatus>;
-  /** Lets paired app `id` work without asking for `minutes`, or no longer (null) (5.35). */
-  setUnasked(id: string, minutes: number | null): Promise<McpStatus>;
-  /** Pairs an app of kind `kind` (`AI_CLIENTS`). */
-  add(name: string, kind: AiClientId): Promise<McpAddResult>;
-  seenMoved(): Promise<void>;
-  /** Installs Webforge's server in paired app `id`, as its kind does. */
-  install(id: string): Promise<McpInstallResult>;
-  remove(id: string): Promise<McpStatus>;
-}
+/** `window.webforge.mcp`: AI apps (4.9, F-AI-1). One method for each of its calls (#1987). */
+export type McpApi = ApiOf<typeof mcpChannels>;

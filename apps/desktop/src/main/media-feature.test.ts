@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ipcContract } from "../shared/ipc-contract.js";
+import { mediaChannels } from "../shared/ipc/media.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { mediaFeature } from "./media-feature.js";
 import type { ProjectSession } from "./project-session.js";
@@ -34,7 +34,7 @@ function setUp() {
   });
   feature.register?.(fake.ipc, trustedSender);
   const prepare = (sessionId: string, hashes: string[]) =>
-    fake.invoke(ipcContract.prepareThumbnails, sessionId, hashes);
+    fake.invoke(mediaChannels.prepareThumbnails, sessionId, hashes);
   return { feature, prepare, whenFree, readMedia, free: () => free() };
 }
 
