@@ -4,7 +4,7 @@ import { settledFit, sizeReadout } from "./canvas-click.js";
 import { dontPublish } from "./dont-publish.js";
 import { editor } from "./editor.js";
 import { openBothColumns, sizeWindow } from "./fits.js";
-import { CANVAS_AREA, CANVAS_FRAME } from "./selectors.js";
+import { CANVAS_AREA, CANVAS_FRAME, LEFT_PANELS, RIGHT_PANELS } from "./selectors.js";
 import { settled } from "./settled.js";
 import { expect, type SiteFile, test } from "./test.js";
 
@@ -23,8 +23,8 @@ test.beforeEach(({ page: window }) => {
 });
 
 const canvas = () => editor(page).canvas;
-const left = () => page.getByRole("region", { name: "Left panels" });
-const panel = () => page.getByRole("region", { name: "Right panels" });
+const left = () => page.getByRole("region", { name: LEFT_PANELS });
+const panel = () => page.getByRole("region", { name: RIGHT_PANELS });
 
 /** A box in the canvas page's own pixels, from the top of the page. */
 type Box = {
@@ -202,7 +202,7 @@ for (const size of [
     // Contact buttons with none turned on: a section whose only content is its hint (#1785).
     await left().getByRole("tab", { name: "Add", exact: true }).click();
     await left().getByRole("button", { name: "Contact buttons", exact: true }).click();
-    const panel = page.getByRole("region", { name: "Right panels" });
+    const panel = page.getByRole("region", { name: RIGHT_PANELS });
     await panel.getByRole("tab", { name: "Style" }).click();
     for (const name of ["Call button", "Email button"]) {
       await panel.getByRole("switch", { name }).click();

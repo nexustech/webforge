@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { COMPONENT, ROOT_DROP_ZONE } from "@webforge/engine/puck-dom";
 import { editor } from "./editor.js";
+import { LEFT_PANELS } from "./selectors.js";
 import { expect, test } from "./test.js";
 
 // Valid drop targets only (1.13, F-ED-1): the page's top level takes sections, so an element
@@ -13,7 +14,7 @@ const STARTER_HEADING = "Welcome to our business";
 test.beforeEach(async ({ page }) => {
   // Undo History is the left column's second tab, after Add.
   await page
-    .getByRole("region", { name: "Left panels" })
+    .getByRole("region", { name: LEFT_PANELS })
     .getByRole("tab", { name: "Undo History" })
     .click();
   await expect(editor(page).canvas.locator("h1")).toHaveText(STARTER_HEADING);

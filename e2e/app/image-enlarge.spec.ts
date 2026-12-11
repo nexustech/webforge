@@ -3,6 +3,7 @@ import type { MediaId } from "@webforge/model";
 import { heroPhoto } from "@webforge/test-utils";
 import { clickOnCanvas } from "./canvas-click.js";
 import { editor } from "./editor.js";
+import { LEFT_PANELS, RIGHT_PANELS, UNDO_STEP } from "./selectors.js";
 import { openPreview } from "./sites.js";
 import { expect, test } from "./test.js";
 
@@ -77,7 +78,7 @@ test("selects the Image clicked on the canvas, opening nothing and following no 
   expect(await canvas.locator("body").evaluate(() => window.location.href)).toBe(before);
   await expect(
     page
-      .getByRole("region", { name: "Left panels" })
+      .getByRole("region", { name: LEFT_PANELS })
       .getByRole("tree", { name: "Layers" })
       .getByRole("treeitem", { name: /^Image/ }),
   ).toHaveAttribute("aria-selected", "true");
@@ -136,7 +137,7 @@ test("a link on the picture takes Open larger's place, which comes back as it wa
   page,
 }) => {
   const { canvas } = editor(page);
-  const left = page.getByRole("region", { name: "Left panels" });
+  const left = page.getByRole("region", { name: LEFT_PANELS });
   await left.getByRole("tab", { name: "Layers" }).click();
   await left
     .getByRole("tree", { name: "Layers" })
@@ -144,8 +145,8 @@ test("a link on the picture takes Open larger's place, which comes back as it wa
     .click();
   // Undo History beside it, to read each change's label.
   await left.getByRole("tab", { name: "Undo History" }).click();
-  const steps = page.locator(".undo-history__step");
-  const panel = page.getByRole("region", { name: "Right panels" });
+  const steps = page.locator(UNDO_STEP);
+  const panel = page.getByRole("region", { name: RIGHT_PANELS });
   await panel.getByRole("tab", { name: "Content" }).click();
   const enlarge = panel.getByRole("switch", { name: "Open larger when clicked" });
   await expect(enlarge).toBeChecked();
@@ -159,7 +160,7 @@ test("a link on the picture takes Open larger's place, which comes back as it wa
 
   // One step, named; Open larger hidden, and the picture links there.
   const after = await steps.count();
-  await expect(page.locator('.undo-history__step[aria-current="step"]')).toContainText(/link/i);
+  await expect(page.locator(`${UNDO_STEP}[aria-current="step"]`)).toContainText(/link/i);
   await expect(enlarge).toHaveCount(0);
   // The canvas draws every link's address as "#", so nothing is followed while editing: the
   // picture is a link named by its alt text, and no longer the Open larger one.

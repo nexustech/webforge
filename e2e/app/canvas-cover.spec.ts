@@ -12,7 +12,7 @@ import {
 import { CANVAS_FRAME } from "./selectors.js";
 import { stubFileDialogs } from "./sites.js";
 import { stepsSince } from "./steps.js";
-import { expect, test } from "./test.js";
+import { expect, test as fixture } from "./test.js";
 
 // The canvas's cover (#1013): a site's markup is drawn before its compiled CSS arrives, and it
 // looked broken for about 2 s on opening. From the moment the canvas has content, every frame
@@ -21,15 +21,20 @@ import { expect, test } from "./test.js";
 // The folder the new site is saved in.
 let dir: string;
 
-// The fixture's app starts with no site, at Get started (test.ts).
-test.use({ launch: { site: false } });
-
-test.beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "webforge-canvas-cover-"));
-});
-
-test.afterEach(() => {
-  void removeWhenFree(dir);
+// The fixture's app starts with no site, at Get started (test.ts), and the folder the site is
+// saved in is removed only once that app has closed, which holds the site open there: the folder
+// hangs off the launch, which the app's run is built from, so it goes after it (#2342).
+const test = fixture.extend<{ ownFolder: string }>({
+  // biome-ignore lint/correctness/noEmptyPattern: Playwright reads a fixture's needs from its first parameter, and this one needs none.
+  ownFolder: async ({}, use) => {
+    const made = mkdtempSync(join(tmpdir(), "webforge-canvas-cover-"));
+    dir = made;
+    await use(made);
+    void removeWhenFree(made);
+  },
+  launch: async ({ ownFolder: _ }, use) => {
+    await use({ site: false });
+  },
 });
 
 /** What the editor window's watch saw, frame by frame, since it loaded. */

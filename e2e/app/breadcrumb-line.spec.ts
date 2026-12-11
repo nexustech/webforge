@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { openBothColumns, sizeWindow } from "./fits.js";
-import { CANVAS_AREA } from "./selectors.js";
+import { CANVAS_AREA, LEFT_PANELS } from "./selectors.js";
 import { expect, test } from "./test.js";
 
 // The breadcrumb line holds the selected element's own toolbar at its end (UI5b, #1458): no empty
@@ -17,7 +17,7 @@ test.beforeEach(({ page: window }) => {
 const canvasToolbar = () => page.getByRole("toolbar", { name: "Canvas" });
 const crumbs = () => page.getByRole("navigation", { name: "Where the selection is" });
 const elementToolbar = () => page.getByRole("toolbar", { name: "Selected element" });
-const left = () => page.getByRole("region", { name: "Left panels" });
+const left = () => page.getByRole("region", { name: LEFT_PANELS });
 
 async function boxOf(locator: Locator) {
   const box = await locator.boundingBox();

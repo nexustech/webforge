@@ -4,6 +4,7 @@ import { clickOnCanvas, scrollCanvas, settledFit, sizeReadout } from "./canvas-c
 import { editor } from "./editor.js";
 import { sizeWindow } from "./fits.js";
 import { chooseFromMenu } from "./menus.js";
+import { RIGHT_PANELS } from "./selectors.js";
 import { settled } from "./settled.js";
 import { expect, test } from "./test.js";
 
@@ -24,7 +25,7 @@ test("selects an element through its wrapper, a group, not a button", async ({ p
   await clickOnCanvas(heading(page), { position: { x: box.width * 0.97, y: box.height - 2 } });
 
   await expect(
-    page.getByRole("region", { name: "Right panels" }).getByRole("heading", { name: "Heading" }),
+    page.getByRole("region", { name: RIGHT_PANELS }).getByRole("heading", { name: "Heading" }),
   ).toBeVisible();
 });
 
