@@ -7,6 +7,7 @@ import {
   ROOT_DROP_ZONE,
 } from "@webforge/engine/puck-dom";
 import { editor } from "./editor.js";
+import { LEFT_PANELS } from "./selectors.js";
 import { expect, test } from "./test.js";
 
 // The canvas's View menu (1.33, F-ED-25): outlines around every element, margins and padding on
@@ -22,7 +23,7 @@ test.beforeEach(async ({ page: window }) => {
   page = window;
   // Undo History is the left column's second tab, after Add.
   await page
-    .getByRole("region", { name: "Left panels" })
+    .getByRole("region", { name: LEFT_PANELS })
     .getByRole("tab", { name: "Undo History" })
     .click();
   await expect(canvas().locator("h1")).toHaveText("Welcome to our business");
