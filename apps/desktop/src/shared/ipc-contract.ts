@@ -7,7 +7,7 @@ import { clipboardChannels } from "./ipc/clipboard.js";
 import { fontsChannels } from "./ipc/fonts.js";
 import { helpChannels, helpWindowChannels } from "./ipc/help.js";
 import { mcpChannels } from "./ipc/mcp.js";
-import { mediaChannels } from "./ipc/media.js";
+import { mediaChannels, mediaInternalChannels } from "./ipc/media.js";
 import { netlifyChannels } from "./ipc/netlify.js";
 import { postsChannels } from "./ipc/posts.js";
 import { prefsChannels } from "./ipc/prefs.js";
@@ -43,22 +43,19 @@ export type { ExportResult } from "./ipc/site.js";
  * The IPC channels of the domains still keyed by their old names, until #1987's last part moves
  * them: `allChannels` (below) is the full list. Each entry names its channel and the zod schemas for
  * the request arguments and the response. The main process validates every incoming request against
- * `request`; no channel exists outside `ipcDomains` and `windowChannels`.
+ * `request`; no channel exists outside `ipcDomains`, `windowChannels` and `internalChannels`.
  *
  * Each domain keeps its schemas and channels in its own file under `./ipc/` (file name = channel
  * prefix = `window.webforge` key), so a new domain adds a file and one line in each object below.
  */
 export const ipcContract = {
   ...appChannels,
-  ...mediaChannels,
   ...projectChannels,
   ...siteChannels,
   ...aiChannels,
   ...previewChannels,
   ...publishChannels,
   ...versionsChannels,
-  ...mcpChannels,
-  ...netlifyChannels,
   ...assistantChannels,
 } as const;
 
@@ -88,6 +85,15 @@ export const ipcDomains = {
 } as const;
 
 /**
+ * Calls a domain's hand-written methods make (#1987), keyed by domain as {@link ipcDomains} is:
+ * registered and checked like the rest, but not methods of the API themselves (media's file paths,
+ * which its `importFiles` reads in the preload first).
+ */
+export const internalChannels = {
+  media: mediaInternalChannels,
+} as const;
+
+/**
  * The calls of windows other than the editor (#1987), keyed by domain as {@link ipcDomains} is: the
  * Help window's, which main registers for that window only.
  */
@@ -103,6 +109,7 @@ export const windowChannels = {
 export const allChannels: readonly IpcEntry[] = [
   ...Object.values(ipcDomains),
   ...Object.values(windowChannels),
+  ...Object.values(internalChannels),
 ].flatMap((channels): IpcEntry[] => Object.values(channels));
 
 /** Name of an entry in {@link ipcContract}. */

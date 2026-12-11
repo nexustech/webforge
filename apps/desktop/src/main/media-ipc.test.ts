@@ -4,8 +4,7 @@ import { join } from "node:path";
 import { ProjectStore, SiteFileWriter } from "@webforge/storage";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { describe, expect, it, vi } from "vitest";
-import { MAX_MEDIA_BYTES } from "../shared/ipc/media.js";
-import { ipcContract } from "../shared/ipc-contract.js";
+import { MAX_MEDIA_BYTES, mediaChannels, mediaInternalChannels } from "../shared/ipc/media.js";
 import { createWriterJobs, readAtMost } from "../worker/writer-jobs.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { IPC_FAILED } from "./ipc.js";
@@ -60,7 +59,7 @@ describe("registerMediaHandlers", () => {
   it("imports dropped files from their bytes", async () => {
     const { invoke, session } = setUp(undefined);
 
-    const result = await invoke(ipcContract.importMedia, SESSION, [
+    const result = await invoke(mediaChannels.import, SESSION, [
       { fileName: "prices.pdf", data: pdf },
     ]);
 
@@ -74,7 +73,7 @@ describe("registerMediaHandlers", () => {
     const { invoke, session } = setUp(undefined);
 
     await expect(
-      invoke(ipcContract.importMedia, "3c1d2e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f", [
+      invoke(mediaChannels.import, "3c1d2e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f", [
         { fileName: "prices.pdf", data: pdf },
       ]),
     ).resolves.toEqual({ status: "failed", reason: "stale-session" });
@@ -85,10 +84,10 @@ describe("registerMediaHandlers", () => {
     const { invoke } = setUp(undefined);
 
     await expect(
-      invoke(ipcContract.importMedia, SESSION, [{ fileName: "../prices.pdf", data: pdf }]),
+      invoke(mediaChannels.import, SESSION, [{ fileName: "../prices.pdf", data: pdf }]),
     ).rejects.toThrow(IPC_FAILED);
     await expect(
-      invoke(ipcContract.importMedia, SESSION, [
+      invoke(mediaChannels.import, SESSION, [
         { fileName: "big.pdf", data: new Uint8Array(MAX_MEDIA_BYTES + 1) },
       ]),
     ).rejects.toThrow(IPC_FAILED);
@@ -99,7 +98,7 @@ describe("registerMediaHandlers", () => {
     const full = new Uint8Array(MAX_MEDIA_BYTES);
 
     await expect(
-      invoke(ipcContract.importMedia, SESSION, [
+      invoke(mediaChannels.import, SESSION, [
         { fileName: "a.pdf", data: full },
         { fileName: "b.pdf", data: full },
         { fileName: "c.pdf", data: pdf },
@@ -118,7 +117,7 @@ describe("registerMediaHandlers", () => {
     const { invoke, session } = setUp(paths);
     vi.mocked(session.importFile).mockResolvedValueOnce({ status: "failed", reason: "read-only" });
 
-    await expect(invoke(ipcContract.chooseMedia, SESSION)).resolves.toEqual({
+    await expect(invoke(mediaChannels.choose, SESSION)).resolves.toEqual({
       status: "failed",
       reason: "read-only",
     });
@@ -134,7 +133,7 @@ describe("registerMediaHandlers", () => {
     truncateSync(big, MAX_MEDIA_BYTES + 1);
     const { invoke } = setUp([prices, big]);
 
-    await expect(invoke(ipcContract.chooseMedia, SESSION)).resolves.toMatchObject({
+    await expect(invoke(mediaChannels.choose, SESSION)).resolves.toMatchObject({
       status: "imported",
       items: [{ fileName: "Prices.pdf", kind: "file" }],
       rejected: [{ fileName: "Big.pdf", reason: "too-large" }],
@@ -147,7 +146,9 @@ describe("registerMediaHandlers", () => {
     writeFileSync(prices, pdf);
     const { invoke, session } = setUp(undefined);
 
-    await expect(invoke(ipcContract.importMediaPaths, SESSION, [prices])).resolves.toMatchObject({
+    await expect(
+      invoke(mediaInternalChannels.importPaths, SESSION, [prices]),
+    ).resolves.toMatchObject({
       status: "imported",
       items: [{ fileName: "Prices.pdf", kind: "file" }],
     });
@@ -157,26 +158,28 @@ describe("registerMediaHandlers", () => {
     // Refused whole, and answered as a failure: nothing read.
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     session.importFile.mockClear();
-    await expect(invoke(ipcContract.importMediaPaths, SESSION, ["Prices.pdf"])).resolves.toEqual({
+    await expect(
+      invoke(mediaInternalChannels.importPaths, SESSION, ["Prices.pdf"]),
+    ).resolves.toEqual({
       status: "failed",
       reason: "unknown",
     });
     expect(session.importFile).not.toHaveBeenCalled();
     await expect(
-      invoke(ipcContract.importMediaPaths, "3c1d2e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f", [prices]),
+      invoke(mediaInternalChannels.importPaths, "3c1d2e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f", [prices]),
     ).resolves.toEqual({ status: "failed", reason: "stale-session" });
   });
 
   it("does nothing when the user cancels, or without a site", async () => {
-    await expect(setUp(undefined).invoke(ipcContract.chooseMedia, SESSION)).resolves.toEqual({
+    await expect(setUp(undefined).invoke(mediaChannels.choose, SESSION)).resolves.toEqual({
       status: "canceled",
     });
-    await expect(setUp([]).invoke(ipcContract.chooseMedia, SESSION)).resolves.toEqual({
+    await expect(setUp([]).invoke(mediaChannels.choose, SESSION)).resolves.toEqual({
       status: "canceled",
     });
 
     const closed = setUp(["/nowhere.pdf"], false);
-    await expect(closed.invoke(ipcContract.chooseMedia, SESSION)).resolves.toEqual({
+    await expect(closed.invoke(mediaChannels.choose, SESSION)).resolves.toEqual({
       status: "failed",
       reason: "no-site",
     });
@@ -192,10 +195,7 @@ describe("registerMediaHandlers", () => {
     mkdirSync(folder);
 
     await expect(
-      setUp([folder, join(dir, "Secret plans.pdf"), prices]).invoke(
-        ipcContract.chooseMedia,
-        SESSION,
-      ),
+      setUp([folder, join(dir, "Secret plans.pdf"), prices]).invoke(mediaChannels.choose, SESSION),
     ).resolves.toMatchObject({
       status: "imported",
       items: [{ fileName: "Prices.pdf" }],
@@ -260,7 +260,7 @@ describe("registerMediaHandlers and a hand-off (R6)", () => {
     const write = vi.spyOn(SiteFileWriter.prototype, "putAll");
     const writeBlobs = vi.spyOn(SiteFileWriter.prototype, "putBlobs");
 
-    const chosen = fake.invoke(ipcContract.chooseMedia, opened.project.sessionId);
+    const chosen = fake.invoke(mediaChannels.choose, opened.project.sessionId);
     await project.create(join(dir, "Florist.wforge"));
     choose([prices]);
 

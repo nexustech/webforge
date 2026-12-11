@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ipcContract } from "../shared/ipc-contract.js";
+import { mcpChannels } from "../shared/ipc/mcp.js";
 import type { PairedApp, Pairing } from "./ai-apps.js";
 import { clientInstalls } from "./ai-clients/index.js";
 import type { ExtensionPairing } from "./claude-extension.js";
@@ -115,7 +115,7 @@ describe("the mcp IPC calls (4.9)", () => {
   it("shows AI apps: on, at which address, each app and whether it's connected", async () => {
     const call = handlers(fakeService({ connected: [CLAUDE.id] }, [CLAUDE]));
 
-    expect(await call(ipcContract.mcpStatus)).toEqual({
+    expect(await call(mcpChannels.status)).toEqual({
       enabled: true,
       address: "http://127.0.0.1:51234/mcp",
       moved: false,
@@ -127,11 +127,11 @@ describe("the mcp IPC calls (4.9)", () => {
     const service = fakeService({}, [CLAUDE]);
     const call = handlers(service);
 
-    expect(await call(ipcContract.mcpSetUnasked, CLAUDE.id, 60)).toMatchObject({
+    expect(await call(mcpChannels.setUnasked, CLAUDE.id, 60)).toMatchObject({
       apps: [{ id: CLAUDE.id, unaskedUntil: 1_000_000 + 3_600_000 }],
     });
     expect(service.setUnasked).toHaveBeenCalledWith(CLAUDE.id, 60);
-    expect(await call(ipcContract.mcpSetUnasked, CLAUDE.id, null)).toMatchObject({
+    expect(await call(mcpChannels.setUnasked, CLAUDE.id, null)).toMatchObject({
       apps: [{ id: CLAUDE.id, unaskedUntil: null }],
     });
   });
@@ -140,27 +140,27 @@ describe("the mcp IPC calls (4.9)", () => {
     const service = fakeService();
     const call = handlers(service);
 
-    expect(await call(ipcContract.mcpAdd, "Cursor", "other")).toEqual({
+    expect(await call(mcpChannels.add, "Cursor", "other")).toEqual({
       status: "paired",
       app: expect.objectContaining({ name: "Cursor", claimed: false, connected: false }),
       key: KEY,
       address: "http://127.0.0.1:51234/mcp",
     });
     service.add.mockResolvedValueOnce({ status: "name-taken" });
-    expect(await call(ipcContract.mcpAdd, "Claude", "claude")).toEqual({ status: "name-taken" });
+    expect(await call(mcpChannels.add, "Claude", "claude")).toEqual({ status: "name-taken" });
   });
 
   it("pairs nothing while off, nor when the key can't be kept", async () => {
     expect(
       await handlers(fakeService({ enabled: false, port: null }))(
-        ipcContract.mcpAdd,
+        mcpChannels.add,
         "Cursor",
         "other",
       ),
     ).toEqual({ status: "off" });
     const service = fakeService();
     service.add.mockRejectedValueOnce(new Error("encryption-unavailable"));
-    expect(await handlers(service)(ipcContract.mcpAdd, "Cursor", "other")).toEqual({
+    expect(await handlers(service)(mcpChannels.add, "Cursor", "other")).toEqual({
       status: "failed",
     });
   });
@@ -169,20 +169,20 @@ describe("the mcp IPC calls (4.9)", () => {
     const service = fakeService({ enabled: false, port: null });
     const call = handlers(service);
 
-    expect(await call(ipcContract.mcpSetEnabled, true)).toMatchObject({ enabled: true });
-    expect(await call(ipcContract.mcpSetEnabled, false)).toMatchObject({
+    expect(await call(mcpChannels.setEnabled, true)).toMatchObject({ enabled: true });
+    expect(await call(mcpChannels.setEnabled, false)).toMatchObject({
       enabled: false,
       address: null,
     });
     service.setEnabled.mockRejectedValueOnce(new Error("No free port"));
-    expect(await call(ipcContract.mcpSetEnabled, true)).toMatchObject({ address: null });
+    expect(await call(mcpChannels.setEnabled, true)).toMatchObject({ address: null });
   });
 
   it("removes an app, and its Claude Desktop extension", async () => {
     const service = fakeService({}, [CLAUDE]);
     const extensions = fakeExtensions();
 
-    expect(await handlers(service, extensions)(ipcContract.mcpRemove, CLAUDE.id)).toMatchObject({
+    expect(await handlers(service, extensions)(mcpChannels.remove, CLAUDE.id)).toMatchObject({
       apps: [],
     });
     expect(service.remove).toHaveBeenCalledWith(CLAUDE.id);
@@ -193,7 +193,7 @@ describe("the mcp IPC calls (4.9)", () => {
     const extensions = fakeExtensions();
     const call = handlers(fakeService(), extensions);
 
-    expect(await call(ipcContract.mcpInstall, CLAUDE.id)).toEqual({ status: "opened" });
+    expect(await call(mcpChannels.install, CLAUDE.id)).toEqual({ status: "opened" });
     expect(extensions.install).toHaveBeenCalledWith({
       appId: CLAUDE.id,
       address: "http://127.0.0.1:51234/mcp",
@@ -204,17 +204,17 @@ describe("the mcp IPC calls (4.9)", () => {
 
   it("says when nothing opened the extension, and why none was written", async () => {
     expect(
-      await handlers(fakeService(), fakeExtensions("shown"))(ipcContract.mcpInstall, CLAUDE.id),
+      await handlers(fakeService(), fakeExtensions("shown"))(mcpChannels.install, CLAUDE.id),
     ).toEqual({ status: "shown" });
-    expect(await handlers(fakeService({ port: null }))(ipcContract.mcpInstall, CLAUDE.id)).toEqual({
+    expect(await handlers(fakeService({ port: null }))(mcpChannels.install, CLAUDE.id)).toEqual({
       status: "off",
     });
     expect(
-      await handlers(fakeService())(ipcContract.mcpInstall, "1c2d3e4f-5a6b-4c7d-8e9f-a0b1c2d3e4f5"),
+      await handlers(fakeService())(mcpChannels.install, "1c2d3e4f-5a6b-4c7d-8e9f-a0b1c2d3e4f5"),
     ).toEqual({ status: "unknown" });
     expect(
       await handlers(fakeService(), fakeExtensions(new Error("EACCES")))(
-        ipcContract.mcpInstall,
+        mcpChannels.install,
         CLAUDE.id,
       ),
     ).toEqual({ status: "failed" });
@@ -226,7 +226,7 @@ describe("the mcp IPC calls (4.9)", () => {
       opened.push(url);
     });
 
-    expect(await call(ipcContract.mcpInstall, VS_CODE.id)).toEqual({ status: "opened" });
+    expect(await call(mcpChannels.install, VS_CODE.id)).toEqual({ status: "opened" });
     expect(opened).toHaveLength(1);
     const [link] = opened;
     expect(link).toMatch(/^vscode:mcp\/install\?/);
@@ -243,20 +243,20 @@ describe("the mcp IPC calls (4.9)", () => {
         fakeService({ port: null }),
         fakeExtensions(),
         openExternal,
-      )(ipcContract.mcpInstall, VS_CODE.id),
+      )(mcpChannels.install, VS_CODE.id),
     ).toEqual({ status: "off" });
     expect(
       await handlers(
         fakeService(),
         fakeExtensions(),
         openExternal,
-      )(ipcContract.mcpInstall, "1c2d3e4f-5a6b-4c7d-8e9f-a0b1c2d3e4f5"),
+      )(mcpChannels.install, "1c2d3e4f-5a6b-4c7d-8e9f-a0b1c2d3e4f5"),
     ).toEqual({ status: "unknown" });
     expect(openExternal).not.toHaveBeenCalled();
     expect(
       await handlers(fakeService(), fakeExtensions(), async () => {
         throw new Error("No application is associated with the specified file");
-      })(ipcContract.mcpInstall, VS_CODE.id),
+      })(mcpChannels.install, VS_CODE.id),
     ).toEqual({ status: "failed" });
   });
 
@@ -264,23 +264,23 @@ describe("the mcp IPC calls (4.9)", () => {
     const extensions = fakeExtensions();
     const openExternal = vi.fn(async () => undefined);
     const call = handlers(fakeService(), extensions, openExternal);
-    expect(await call(ipcContract.mcpInstall, VS_CODE.id)).toEqual({ status: "opened" });
+    expect(await call(mcpChannels.install, VS_CODE.id)).toEqual({ status: "opened" });
     expect(extensions.install).not.toHaveBeenCalled();
     expect(openExternal).toHaveBeenCalledOnce();
-    expect(await call(ipcContract.mcpInstall, CURSOR.id)).toEqual({ status: "unknown" });
+    expect(await call(mcpChannels.install, CURSOR.id)).toEqual({ status: "unknown" });
     expect(openExternal).toHaveBeenCalledOnce();
     expect(extensions.install).not.toHaveBeenCalled();
   });
 
   it("checks what it's given, and refuses a renderer it doesn't trust", async () => {
     const fake = setUp(fakeService());
-    await expect(fake.invokeRaw(ipcContract.mcpRemove, "not an id")).rejects.toThrow(IPC_FAILED);
-    await expect(fake.invokeRaw(ipcContract.mcpInstall, "https://example.com")).rejects.toThrow(
+    await expect(fake.invokeRaw(mcpChannels.remove, "not an id")).rejects.toThrow(IPC_FAILED);
+    await expect(fake.invokeRaw(mcpChannels.install, "https://example.com")).rejects.toThrow(
       IPC_FAILED,
     );
-    await expect(fake.invokeRaw(ipcContract.mcpSetEnabled, "yes")).rejects.toThrow(IPC_FAILED);
-    await expect(
-      fake.invokeFrom("https://elsewhere.example/", ipcContract.mcpStatus),
-    ).rejects.toThrow(IPC_FAILED);
+    await expect(fake.invokeRaw(mcpChannels.setEnabled, "yes")).rejects.toThrow(IPC_FAILED);
+    await expect(fake.invokeFrom("https://elsewhere.example/", mcpChannels.status)).rejects.toThrow(
+      IPC_FAILED,
+    );
   });
 });
