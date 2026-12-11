@@ -75,7 +75,7 @@ The examples are the ones the reviews gave; most have been fixed since, and they
 
 - **Looks like:** `Editor.tsx` calling ten `connect*` and `register*` functions in one effect (ext E1). `startApp` growing into one closure of several hundred lines (A12, M2). The project session gaining a public method, a private twin and a registry entry for each feature (A13).
 - **Why it hurts:** every area edits the same files in an order that matters, and a missed teardown (a publish left running through quit) is easy to miss in review.
-- **Instead:** the registries in [extending.md](extending.md): an area registers itself and returns its own clean-up; a main feature is a `createXFeature(deps)` listed in `startApp`'s `features`.
+- **Instead:** the registries in [extending.md](extending.md): an area registers itself and returns its own clean-up; a main feature is a `createXFeature(deps)` listed in the app's features (`main/app-features.ts`: `APP_FEATURE_ORDER` and `appFeatures`).
 - **Found by:** arch 1 (R8); extensibility review ext E1; architecture review 2 A12, A13; codebase review codebase E7, M2, M3.
 
 ### 8. Logic written inside a React component and tested by rendering it
