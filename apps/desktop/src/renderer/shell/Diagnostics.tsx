@@ -48,7 +48,7 @@ const SECTIONS = [
 const sectionOf = (field: DiagnosticCount) => field.split(".")[0] as (typeof SECTIONS)[number];
 
 /** What became of the person's last action. */
-export type DiagnosticsStatus = "saved" | "save-failed" | "folder-failed" | "cleared";
+type DiagnosticsStatus = "saved" | "save-failed" | "folder-failed" | "cleared";
 
 /**
  * One count as the window says it: its words, and the name it's by, if any, in the app's words
@@ -274,7 +274,7 @@ export function registerDiagnostics(
 }
 
 /** The summary, read again each time it opens. */
-export function DiagnosticsWindow({ open, close, api }: DiagnosticsWindowProps) {
+function DiagnosticsWindow({ open, close, api }: DiagnosticsWindowProps) {
   const registry = useCommandRegistry();
   const [diagnostics, setDiagnostics] = useState<Diagnostics | null | undefined>(undefined);
   const [status, setStatus] = useState<DiagnosticsStatus | null>(null);

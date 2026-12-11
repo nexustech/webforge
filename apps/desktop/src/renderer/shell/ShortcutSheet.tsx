@@ -62,7 +62,7 @@ export function ShortcutSheet() {
  * so it can't disagree with the menus, and `others`, the keys that aren't commands. A search box at
  * the top filters it by a shortcut's name or keys (#1410).
  */
-export function ShortcutSheetDialog({
+function ShortcutSheetDialog({
   open,
   onOpenChange,
   others,

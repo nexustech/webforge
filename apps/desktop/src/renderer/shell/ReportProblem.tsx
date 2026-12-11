@@ -18,7 +18,7 @@ import { COMMAND_IDS } from "./command-ids.js";
 import type { PreferencesStore } from "./preferences-store.js";
 
 /** What the person was last told: what became of their last action, if anything. */
-export type ReportStatus =
+type ReportStatus =
   | "copied"
   // Copied without the version and system, which couldn't be read (#2023).
   | "copied-alone"
@@ -212,7 +212,7 @@ export function registerReportProblem(
 }
 
 /** Report a Problem's dialog, reading the app's version and system each time it opens. */
-export function ReportProblem({
+function ReportProblem({
   open,
   close: closeDialog,
   api,

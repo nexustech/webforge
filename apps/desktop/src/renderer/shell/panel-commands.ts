@@ -5,16 +5,16 @@ import { COMMAND_IDS } from "./command-ids.js";
 import { availability, type CommandRegistry } from "./commands.js";
 
 /** A side column, or the bottom panel. */
-export type PanelSide = "left" | "right" | "drawer";
+type PanelSide = "left" | "right" | "drawer";
 
 /** What the window's panels show: each column and the bottom panel, and which columns have any. */
-export type PanelsShown = {
+type PanelsShown = {
   readonly shown: { readonly left: boolean; readonly right: boolean; readonly drawer: boolean };
   readonly filled: { readonly left: boolean; readonly right: boolean };
 };
 
 /** What the layout does when asked, while it's drawn. */
-export type PanelActions = {
+type PanelActions = {
   /** Shows a hidden column or the bottom panel, hides a shown one. */
   toggle(side: PanelSide): void;
   /** Both columns at their first width, the bottom panel hidden. */
