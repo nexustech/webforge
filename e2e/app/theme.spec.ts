@@ -1,37 +1,35 @@
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { ProjectStore } from "@webforge/storage";
 import { heroPhoto } from "@webforge/test-utils";
 import { themePreset } from "@webforge/themes";
 import { OPEN_WAIT, timeForRun, UNTIL_SAVED } from "./budget.js";
 import { chooseColour, expectSwatchShows } from "./colour-picker.js";
+import { editor } from "./editor.js";
 import { sizeWindow } from "./fits.js";
 import { expectGone } from "./gone.js";
-import { launchDesktopApp, removeWhenFree, waitForCanvas } from "./launch.js";
+import { removeWhenFree } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
 import type { RendererWindow } from "./sites.js";
 import { stubFileDialogs } from "./sites.js";
+import { expect, test } from "./test.js";
 
 // The Theme tab (2.3a): switching the theme asks first, saying how many pages it changes, and is
 // one undo step; a colour hard to read says so under it (WCAG AA). Theme Studio (2.3b): opened
 // from the View menu, a theme card switches the theme the same way, and Ctrl/Cmd+Z undoes it from
-// inside the dialog, which shares the site's history (P5).
+// inside the dialog, which shares the site's history (P5). Each test's app is the fixture's
+// (test.ts), on a new site.
 
+/** The test's own files: a photo, and the sites it opens itself. */
 let dir: string;
-let sitePath: string;
-let app: ElectronApplication | undefined;
 
 test.beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "webforge-theme-"));
-  sitePath = join(dir, "Theme.wforge");
-  ProjectStore.create(sitePath, { name: "Theme" }).close();
 });
 
-test.afterEach(async () => {
-  await app?.close();
-  app = undefined;
+test.afterEach(() => {
   void removeWhenFree(dir);
 });
 
@@ -43,17 +41,8 @@ async function themeOf(page: Page): Promise<{ preset: string; colors: Record<str
   return read.site.theme;
 }
 
-/** The running app; a test calls it once it has launched one. */
-function running(): ElectronApplication {
-  if (app === undefined) throw new Error("The app is not running");
-  return app;
-}
-
-/** The app on the site, its Theme tab shown. */
-async function openTheme(): Promise<Page> {
-  app = await launchDesktopApp({ args: [sitePath] });
-  const page = await app.firstWindow();
-  await waitForCanvas(page);
+/** `page`, the editor on the site, with its Theme tab shown. */
+async function openTheme(page: Page): Promise<Page> {
   await page
     .getByRole("region", { name: "Right panels" })
     .getByRole("tab", { name: "Theme", exact: true })
@@ -62,9 +51,11 @@ async function openTheme(): Promise<Page> {
   return page;
 }
 
-test("switching the theme asks first, with the pages it changes, and is one undo step", async () => {
-  const page = await openTheme();
-  const canvasHeading = page.frameLocator(".editor__canvas iframe").locator("h1").first();
+test("switching the theme asks first, with the pages it changes, and is one undo step", async ({
+  page,
+}) => {
+  await openTheme(page);
+  const canvasHeading = editor(page).canvas.locator("h1").first();
 
   await page.getByRole("combobox", { name: "Theme", exact: true }).selectOption("bistro");
   const ask = page.getByRole("alertdialog", { name: "Switch to the theme “Bistro”?" });
@@ -85,17 +76,16 @@ test("switching the theme asks first, with the pages it changes, and is one undo
 
   await page.getByRole("tab", { name: "Undo History" }).click();
   // Newest first.
-  await expect(page.locator(".undo-history__step")).toHaveText([
-    "Changed theme to “Bistro”",
-    "Opened page",
-  ]);
+  await expect(editor(page).undoSteps).toHaveText(["Changed theme to “Bistro”", "Opened page"]);
   await page.getByRole("banner").getByRole("button", { name: "Undo", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Theme: Light" })).toBeVisible();
   await expect.poll(async () => (await themeOf(page)).preset, UNTIL_SAVED).toBe("light");
 });
 
-test("a colour hard to read says so under it at once, in words, with a shade that reads (#1174)", async () => {
-  const page = await openTheme();
+test("a colour hard to read says so under it at once, in words, with a shade that reads (#1174)", async ({
+  page,
+}) => {
+  await openTheme(page);
   const brand = page.locator('[data-field="color.primary"]');
   await expect(brand.getByRole("listitem")).toHaveCount(0);
   // Simple mode shows no codes (LF-16): no hex code, and one text size for the site.
@@ -121,12 +111,15 @@ test("a colour hard to read says so under it at once, in words, with a shade tha
   await brand.getByRole("button", { name: "Use a darker shade" }).click();
   await expect(brand.getByRole("listitem")).toHaveCount(0);
   await page.getByRole("tab", { name: "Undo History" }).click();
-  await expect(page.locator(".undo-history__step").first()).toHaveText("Changed brand colour");
+  await expect(editor(page).undoSteps.first()).toHaveText("Changed brand colour");
 });
 
-test("Theme Studio opens from the View menu, switches theme from a card, and undoes it there", async () => {
-  const page = await openTheme();
-  await chooseFromMenu(running(), page, "Site", "Theme Studio…");
+test("Theme Studio opens from the View menu, switches theme from a card, and undoes it there", async ({
+  app,
+  page,
+}) => {
+  await openTheme(page);
+  await chooseFromMenu(app, page, "Site", "Theme Studio…");
   const studio = page.getByRole("dialog", { name: "Theme Studio" });
   await expect(studio.getByRole("button", { name: /Light/ })).toHaveAttribute(
     "aria-pressed",
@@ -155,11 +148,14 @@ test("Theme Studio opens from the View menu, switches theme from a card, and und
   await expect.poll(async () => (await themeOf(page)).preset, UNTIL_SAVED).toBe("light");
 });
 
-test("a photo in Media proposes brand colours, read on this computer, used as one step (PG-2)", async () => {
-  const page = await openTheme();
+test("a photo in Media proposes brand colours, read on this computer, used as one step (PG-2)", async ({
+  app,
+  page,
+}) => {
+  await openTheme(page);
   const photo = join(dir, "Shop front.jpg");
   writeFileSync(photo, heroPhoto());
-  await stubFileDialogs(running(), photo);
+  await stubFileDialogs(app, photo);
   await page.getByRole("tab", { name: "Media" }).click();
   await page
     .getByRole("region", { name: "Media" })
@@ -169,7 +165,7 @@ test("a photo in Media proposes brand colours, read on this computer, used as on
     page.getByRole("region", { name: "Media" }).getByRole("button", { name: "Shop front.jpg" }),
   ).toBeVisible();
 
-  await chooseFromMenu(running(), page, "Site", "Theme Studio…");
+  await chooseFromMenu(app, page, "Site", "Theme Studio…");
   const studio = page.getByRole("dialog", { name: "Theme Studio" });
   await studio.getByRole("tab", { name: "Colours" }).click();
   await studio.getByRole("button", { name: "Colours from an image…" }).click();
@@ -189,18 +185,21 @@ test("a photo in Media proposes brand colours, read on this computer, used as on
 
   await page.keyboard.press("Escape");
   await page.getByRole("tab", { name: "Undo History" }).click();
-  await expect(page.locator(".undo-history__step").first()).toHaveText(
+  await expect(editor(page).undoSteps.first()).toHaveText(
     "Changed brand colours from “Shop front.jpg”",
   );
 });
 
-test("Theme Studio's colour picker chooses a colour in its dialog, and Escape and Cancel leave it (5.26, #1408)", async () => {
+test("Theme Studio's colour picker chooses a colour in its dialog, and Escape and Cancel leave it (5.26, #1408)", async ({
+  app,
+  page,
+}) => {
   // After Done, the closed picker stayed in the page past 5 s on Windows CI, twice (5 Dec). Not
   // the version save the first change waits for: slowed 10 s, the picker still goes at once. Run
   // alone 20 times, and in the whole Windows shard 5 times, it never failed again (#1671, #1777).
   // Its waits say what kept it (expectGone), wherever it runs.
-  const page = await openTheme();
-  await chooseFromMenu(running(), page, "Site", "Theme Studio…");
+  await openTheme(page);
+  await chooseFromMenu(app, page, "Site", "Theme Studio…");
   const studio = page.getByRole("dialog", { name: "Theme Studio" });
   await studio.getByRole("tab", { name: "Colours" }).click();
   // In its table of colours: Brand's row, the page's column.
@@ -254,12 +253,12 @@ test("Theme Studio's colour picker chooses a colour in its dialog, and Escape an
     .not.toEqual(before);
 });
 
-test("a change to a built-in theme saves the person's own, which another site can use (2.23)", async () => {
-  // Both sites on one computer: the same user data.
-  const userData = join(dir, "user-data");
-  app = await launchDesktopApp({ args: [sitePath], userDataDir: userData });
-  let page = await app.firstWindow();
-  await waitForCanvas(page);
+test("a change to a built-in theme saves the person's own, which another site can use (2.23)", async ({
+  page: firstPage,
+  relaunch,
+}) => {
+  // Both sites on one computer: the same user data, which the relaunch below keeps (test.ts).
+  let page = firstPage;
   await page
     .getByRole("region", { name: "Right panels" })
     .getByRole("tab", { name: "Theme", exact: true })
@@ -273,14 +272,11 @@ test("a change to a built-in theme saves the person's own, which another site ca
   await expect
     .poll(async () => (await themeOf(page)) as unknown, UNTIL_SAVED)
     .toMatchObject({ preset: "light", own: { name: "Light (yours)" } });
-  await app.close();
 
   // Another site on the same computer lists it first, and uses it.
   const other = join(dir, "Other.wforge");
   ProjectStore.create(other, { name: "Other" }).close();
-  app = await launchDesktopApp({ args: [other], userDataDir: userData });
-  page = await app.firstWindow();
-  await waitForCanvas(page);
+  ({ page } = await relaunch({ args: [other] }));
   await page
     .getByRole("region", { name: "Right panels" })
     .getByRole("tab", { name: "Theme", exact: true })
@@ -297,37 +293,45 @@ test("a change to a built-in theme saves the person's own, which another site ca
     .toMatchObject({ own: { name: "Light (yours)" } });
 });
 
-test("Animations is one step for the whole site, Off until chosen, and leaves a built-in theme built in (5.46)", async () => {
-  const page = await openTheme();
-  const animations = page.getByRole("combobox", { name: "Animations", exact: true });
-  // Absent is Off, which the row shows for a site that never set it.
-  await expect(animations).toHaveValue("off");
+test.describe(() => {
+  // A site file of the test's own, which a relaunch opens again: a new site's goes as its app closes.
+  test.use({ siteFile: { name: "Theme", build: () => undefined } });
 
-  await animations.selectOption("lively");
-  await expect
-    .poll(async () => (await themeOf(page)) as unknown, UNTIL_SAVED)
-    .toMatchObject({ preset: "light", animations: "lively" });
-  // The site's choice, not the look's: no copy of Light is saved as the person's own.
-  await expect(page.getByRole("heading", { name: "Theme: Light", exact: true })).toBeVisible();
-  expect(((await themeOf(page)) as { own?: unknown }).own).toBeUndefined();
+  test("Animations is one step for the whole site, Off until chosen, and leaves a built-in theme built in (5.46)", async ({
+    page: opened,
+    relaunch,
+  }) => {
+    const page = await openTheme(opened);
+    const animations = page.getByRole("combobox", { name: "Animations", exact: true });
+    // Absent is Off, which the row shows for a site that never set it.
+    await expect(animations).toHaveValue("off");
 
-  // One step, named, that Undo takes back.
-  await page.getByRole("banner").getByRole("button", { name: "Undo", exact: true }).click();
-  await expect(animations).toHaveValue("off");
-  await expect
-    .poll(async () => ((await themeOf(page)) as { animations?: unknown }).animations, UNTIL_SAVED)
-    .toBeUndefined();
-  await animations.selectOption("subtle");
-  await expect
-    .poll(async () => ((await themeOf(page)) as { animations?: unknown }).animations, UNTIL_SAVED)
-    .toBe("subtle");
+    await animations.selectOption("lively");
+    await expect
+      .poll(async () => (await themeOf(page)) as unknown, UNTIL_SAVED)
+      .toMatchObject({ preset: "light", animations: "lively" });
+    // The site's choice, not the look's: no copy of Light is saved as the person's own.
+    await expect(page.getByRole("heading", { name: "Theme: Light", exact: true })).toBeVisible();
+    expect(((await themeOf(page)) as { own?: unknown }).own).toBeUndefined();
 
-  // Kept with the site: closed and opened again, the row says so.
-  await running().close();
-  const reopened = await openTheme();
-  await expect(reopened.getByRole("combobox", { name: "Animations", exact: true })).toHaveValue(
-    "subtle",
-  );
+    // One step, named, that Undo takes back.
+    await page.getByRole("banner").getByRole("button", { name: "Undo", exact: true }).click();
+    await expect(animations).toHaveValue("off");
+    await expect
+      .poll(async () => ((await themeOf(page)) as { animations?: unknown }).animations, UNTIL_SAVED)
+      .toBeUndefined();
+    await animations.selectOption("subtle");
+    await expect
+      .poll(async () => ((await themeOf(page)) as { animations?: unknown }).animations, UNTIL_SAVED)
+      .toBe("subtle");
+
+    // Kept with the site: closed and opened again, the row says so.
+    // The site file again (test.ts), on the same user data.
+    const reopened = await openTheme((await relaunch()).page);
+    await expect(reopened.getByRole("combobox", { name: "Animations", exact: true })).toHaveValue(
+      "subtle",
+    );
+  });
 });
 
 /** What a Sections and elements preview shows, as drawn on screen (#1712). */
@@ -414,12 +418,15 @@ for (const size of [
   { width: 960, height: 600 },
   { width: 1366, height: 768 },
 ]) {
-  test(`every kind's preview in Sections and elements is big enough to see at ${size.width} × ${size.height}, at its own size for an element (#1712)`, async () => {
+  test(`every kind's preview in Sections and elements is big enough to see at ${size.width} × ${size.height}, at its own size for an element (#1712)`, async ({
+    app,
+    page,
+  }) => {
     // About forty kinds, on two devices, each drawn in turn.
     test.setTimeout(timeForRun(3 * 60_000));
-    const page = await openTheme();
-    await sizeWindow(running(), page, size);
-    await chooseFromMenu(running(), page, "Site", "Theme Studio…");
+    await openTheme(page);
+    await sizeWindow(app, page, size);
+    await chooseFromMenu(app, page, "Site", "Theme Studio…");
     const studio = page.getByRole("dialog", { name: "Theme Studio" });
     await studio.getByRole("tab", { name: "Sections and elements", exact: true }).click();
     const kinds = studio.getByRole("combobox", { name: "Section or element to style" });

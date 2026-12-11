@@ -1,41 +1,37 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, type Page, test } from "@playwright/test";
 import { openBothColumns, scrollingSideways } from "./fits.js";
-import {
-  APP_START_TIMEOUT_MS,
-  launchDesktopApp,
-  removeWhenFree,
-  type WebforgeApp,
-  waitForCanvas,
-} from "./launch.js";
+import { APP_START_TIMEOUT_MS, removeWhenFree, waitForCanvas } from "./launch.js";
 import { stubFileDialogs } from "./sites.js";
 import { createFromTemplate, TEMPLATES } from "./templates.js";
+import { expect, test } from "./test.js";
 
 // The Edit panel fits its fields at the default layout's width (#1007): at 1440, 1024 and 960 px,
 // no tab of it scrolls sideways for anything on the Café / Restaurant template's home page. At
 // 240 px a Hero's fields needed 278, and two colours to a row cut their names to "Sur…".
 
+// The fixture's app (test.ts), launched for each test without a site, and closed after it.
+test.use({ launch: { site: false } });
+
+/** The test's own folder, where it saves the new site. */
 let dir: string;
-let app: WebforgeApp | undefined;
 
 test.beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "webforge-edit-panel-fit-"));
 });
 
-test.afterEach(async () => {
-  await app?.close();
-  app = undefined;
+test.afterEach(() => {
   void removeWhenFree(dir);
 });
 
 /** The scrolling parts of the right column wider than they are: what scrolls sideways. */
-test("fits the Edit panel to the default width, for everything on the Café's home page", async () => {
+test("fits the Edit panel to the default width, for everything on the Café's home page", async ({
+  app,
+  page,
+}) => {
   // Every item, at three widths, in two tabs: several hundred selections.
   test.setTimeout(600_000);
-  app = await launchDesktopApp({ userDataDir: join(dir, "user-data"), site: false });
-  const page = await app.firstWindow();
   await expect(page.getByRole("heading", { name: "Get started" })).toBeVisible({
     timeout: APP_START_TIMEOUT_MS,
   });

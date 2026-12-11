@@ -264,8 +264,10 @@ type LaunchOptions = {
    */
   readonly beforeStart?: (folders: readonly string[]) => void;
   /**
-   * For `launch-failures.spec.ts` only: run once the app has started and settled, before it's
-   * returned, given the app, as a step there that throws would be (#2292).
+   * Run once the app has started and settled, before it's returned and before its window's canvas
+   * is waited for, given the app: for a spec that changes the main process before anything the
+   * window asks for (`fonts.spec.ts`' stand-in for Fontsource), and for `launch-failures.spec.ts`,
+   * as a step there that throws would be (#2292).
    */
   readonly afterStart?: (app: ElectronApplication) => Promise<void>;
 };

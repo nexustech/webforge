@@ -1,16 +1,9 @@
-import { expect, type Page, test } from "@playwright/test";
-import { launchDesktopApp, type WebforgeApp, waitForCanvas } from "./launch.js";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./test.js";
 
 // The editor's one density (#1015, product owner 15 Nov 2026): 13 px working text, 12 px
 // secondary text, nothing smaller, and a standard button at least 24 × 24 px (WCAG 2.2, 2.5.8),
 // at the default Text size (Settings › Interface). The canvas's page is the site's, not measured.
-
-let app: WebforgeApp | undefined;
-
-test.afterEach(async () => {
-  await app?.close();
-  app = undefined;
-});
 
 /** The size of each visible piece of the window's text: an element's own, not its children's. */
 const textSizes = (page: Page) =>
@@ -40,11 +33,9 @@ const standardButtons = (page: Page) =>
       }),
   );
 
-test("draws the editor's text at 12 px or more, 13 px for most, and its buttons at 24 px (#1015)", async () => {
-  app = await launchDesktopApp();
-  const page = await app.firstWindow();
-  await waitForCanvas(page);
-
+test("draws the editor's text at 12 px or more, 13 px for most, and its buttons at 24 px (#1015)", async ({
+  page,
+}) => {
   const sizes = await textSizes(page);
   expect(sizes.length).toBeGreaterThan(20);
   expect(sizes.filter(({ size }) => size < 12)).toEqual([]);

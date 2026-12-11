@@ -1,19 +1,15 @@
-import { expect, type Frame, type Page, test } from "@playwright/test";
+import type { Frame, Page } from "@playwright/test";
 import { NO_MOTION_ID } from "../no-motion.js";
-import { launchDesktopApp, type WebforgeApp, waitForCanvas } from "./launch.js";
+import { waitForCanvas } from "./launch.js";
+import { CANVAS_FRAME } from "./selectors.js";
+import { expect, test } from "./test.js";
 
 // The app's E2E tests run with motion off (#1493): its windows and the canvas's frame ask for
 // reduced motion and have the no-motion sheet, unless a test turns motion on.
 
-let app: WebforgeApp;
-
-test.afterEach(async () => {
-  await app.close();
-});
-
 /** The canvas's frame: the page shown. */
 async function canvasFrame(page: Page): Promise<Frame> {
-  const handle = await page.locator(".editor__canvas iframe").elementHandle();
+  const handle = await page.locator(CANVAS_FRAME).elementHandle();
   const frame = await handle?.contentFrame();
   if (frame === null || frame === undefined) throw new Error("No canvas frame");
   return frame;
@@ -41,10 +37,7 @@ function motionIn(frame: Frame) {
   }, NO_MOTION_ID);
 }
 
-test("turns motion off in the window and on the canvas, by default", async () => {
-  app = await launchDesktopApp();
-  const page = await app.firstWindow();
-  await waitForCanvas(page);
+test("turns motion off in the window and on the canvas, by default", async ({ page }) => {
   for (const frame of [page.mainFrame(), await canvasFrame(page)]) {
     await expect
       .poll(() => motionIn(frame))
@@ -63,16 +56,17 @@ test("turns motion off in the window and on the canvas, by default", async () =>
   await expect.poll(() => motionIn(page.mainFrame())).toMatchObject({ sheet: true });
 });
 
-test("leaves motion as people see it for a test that turns it on", async () => {
-  app = await launchDesktopApp({ motion: true });
-  const page = await app.firstWindow();
-  await waitForCanvas(page);
-  for (const frame of [page.mainFrame(), await canvasFrame(page)]) {
-    expect(await motionIn(frame)).toEqual({
-      sheet: false,
-      reduced: false,
-      transition: 2,
-      animation: 2,
-    });
-  }
+test.describe(() => {
+  test.use({ launch: { motion: true } });
+
+  test("leaves motion as people see it for a test that turns it on", async ({ page }) => {
+    for (const frame of [page.mainFrame(), await canvasFrame(page)]) {
+      expect(await motionIn(frame)).toEqual({
+        sheet: false,
+        reduced: false,
+        transition: 2,
+        animation: 2,
+      });
+    }
+  });
 });
