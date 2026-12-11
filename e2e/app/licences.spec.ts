@@ -1,25 +1,14 @@
 import { existsSync } from "node:fs";
-import { expect, type Page, test } from "@playwright/test";
-import { launchDesktopApp, type WebforgeApp, waitForCanvas } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
+import { expect, test } from "./test.js";
 
 // Help → Open-Source Licences (5.3, C1): every package the app ships, from the notices its build
 // wrote beside it, each with its licence, and Chromium's licences opened from Electron's own file.
 
-let app: WebforgeApp;
-let page: Page;
-
-test.beforeEach(async () => {
-  app = await launchDesktopApp();
-  page = await app.firstWindow();
-  await waitForCanvas(page);
-});
-
-test.afterEach(async () => {
-  await app.close();
-});
-
-test("lists every package the app ships with its licence, fonts and Electron included", async () => {
+test("lists every package the app ships with its licence, fonts and Electron included", async ({
+  app,
+  page,
+}) => {
   // The files Chromium's Licences would open in the default browser, instead of opening them.
   await app.evaluate(({ shell }) => {
     const opened: string[] = [];

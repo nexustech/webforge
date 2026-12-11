@@ -1,6 +1,8 @@
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { clickOnCanvas } from "./canvas-click.js";
-import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import { editor } from "./editor.js";
+import { UNDO_STEP } from "./selectors.js";
+import { expect, test } from "./test.js";
 
 // On macOS the editor's menus are the menu bar's (LF-13), and Edit's Undo and Redo there register
 // their keys, so that Cmd+Z in a dialog's text field still undoes its text (site-settings.spec.ts
@@ -9,25 +11,27 @@ import { launchDesktopApp, waitForCanvas } from "./launch.js";
 
 test.skip(process.platform !== "darwin", "The menus are in the menu bar on macOS only");
 
-let app: ElectronApplication;
+test.use({
+  launch: {
+    // The Undo History panel shown as the app starts, before the canvas is waited for.
+    afterStart: async (app) => {
+      await (await app.firstWindow())
+        .getByRole("region", { name: "Left panels" })
+        .getByRole("tab", { name: "Undo History" })
+        .click();
+    },
+  },
+});
+
+/** The fixture's window (test.ts), its app launched and closed for each test. */
 let page: Page;
 
-test.beforeEach(async () => {
-  app = await launchDesktopApp();
-  page = await app.firstWindow();
-  await page
-    .getByRole("region", { name: "Left panels" })
-    .getByRole("tab", { name: "Undo History" })
-    .click();
-  await waitForCanvas(page);
+test.beforeEach(({ page: window }) => {
+  page = window;
 });
 
-test.afterEach(async () => {
-  await app.close();
-});
-
-const canvas = () => page.frameLocator(".editor__canvas iframe");
-const steps = () => page.locator(".undo-history__step");
+const canvas = () => editor(page).canvas;
+const steps = () => page.locator(UNDO_STEP);
 
 /** Where the history stands: 0 at the newest step, counting back to "Opened page". */
 const current = () =>

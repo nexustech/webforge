@@ -1,31 +1,30 @@
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { ACTION_BAR_ACTION, SELECTED_OUTLINE } from "@webforge/engine/puck-dom";
 import { OPEN_WAIT } from "./budget.js";
 import { clickOnCanvas } from "./canvas-click.js";
+import { editor } from "./editor.js";
 import { hoverUntilShown } from "./hover.js";
-import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import { waitForCanvas } from "./launch.js";
 import { settled } from "./settled.js";
+import { expect, test } from "./test.js";
 
 // The editor's tooltips (#1011): on pointing at a control and on the keyboard's focus, with its
 // shortcut, and why it's off when it is; the canvas's own controls and Puck's too, in the frame.
 
 const STARTER_HEADING = "Welcome to our business";
 
-let app: ElectronApplication;
+/** The test's window: the fixture's app's (test.ts), taken as it opens. */
 let page: Page;
 
-test.beforeEach(async () => {
-  app = await launchDesktopApp();
+// The fixture's app, launched and closed for each test. Its window taken as it opens, not the
+// fixture's page, which waits for the canvas: only the starter heading is waited for here.
+test.beforeEach(async ({ app }) => {
   page = await app.firstWindow();
   // A launch's first page, which a busy runner can take longer to draw (ADR 0014).
   await expect(canvas().locator("h1")).toHaveText(STARTER_HEADING, { timeout: OPEN_WAIT });
 });
 
-test.afterEach(async () => {
-  await app.close();
-});
-
-const canvas = () => page.frameLocator(".editor__canvas iframe");
+const canvas = () => editor(page).canvas;
 const toolbar = () => page.getByRole("toolbar", { name: "Canvas" });
 const layersTools = () =>
   page.getByRole("region", { name: "Left panels" }).getByRole("toolbar", { name: "Layer actions" });

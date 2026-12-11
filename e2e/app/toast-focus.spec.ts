@@ -1,33 +1,21 @@
-import { type ElectronApplication, expect, type Locator, type Page, test } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { ACTION_BAR_ACTION, ACTION_BAR_LABEL, SELECTED_COMPONENT } from "@webforge/engine/puck-dom";
 import { UNTIL_SAVED } from "./budget.js";
-import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import { editor } from "./editor.js";
 import { chooseFromMenu } from "./menus.js";
 import { clickSettled } from "./settled.js";
 import { tabUntil } from "./tab-until.js";
+import { expect, test } from "./test.js";
 
 // A notice's Undo with a modal dialog open (#1528): the dialog's focus trap lets the focus into the
 // notices (the focus scope's patch), Alt+T or Tab reaches Undo, Enter undoes, Escape there is the
 // notice's and never the dialog's, and the focus comes back to the dialog when the notice goes.
+// Each test's app is the fixture's (test.ts), launched for it and closed after it.
 
-let app: ElectronApplication;
-let page: Page;
+const studio = (page: Page) => page.getByRole("dialog", { name: "Theme Studio" });
 
-test.beforeEach(async () => {
-  app = await launchDesktopApp();
-  page = await app.firstWindow();
-  await waitForCanvas(page);
-});
-
-test.afterEach(async () => {
-  await app.close();
-});
-
-const canvas = () => page.frameLocator(".editor__canvas iframe");
-const studio = () => page.getByRole("dialog", { name: "Theme Studio" });
-
-/** Where the focus must never be with a dialog open: on the page behind it, in words. */
-const behindTheDialog = () =>
+/** Where the focus must never be with a dialog open in `page`: on the page behind it, in words. */
+const behindTheDialog = (page: Page) =>
   page.evaluate(() => {
     const focused = document.activeElement;
     const placed =
@@ -37,24 +25,28 @@ const behindTheDialog = () =>
   });
 
 /** Alt+T, then Tab until the notice's `undo` has the focus, never behind the dialog. */
-async function reachUndo(undo: Locator): Promise<void> {
+async function reachUndo(page: Page, undo: Locator): Promise<void> {
   await page.keyboard.press("Alt+T");
-  await tabUntil(page, undo, { never: behindTheDialog, max: 6 });
+  await tabUntil(page, undo, { never: () => behindTheDialog(page), max: 6 });
 }
 
-test("reaches a notice's Undo from Theme Studio by keyboard, and Escape there keeps Theme Studio open", async () => {
+test("reaches a notice's Undo from Theme Studio by keyboard, and Escape there keeps Theme Studio open", async ({
+  app,
+  page,
+}) => {
+  const canvas = editor(page).canvas;
   const left = page.getByRole("region", { name: "Left panels" });
   await left.getByRole("tab", { name: "Add" }).click();
   await left.getByRole("button", { name: "Features", exact: true }).click();
-  const features = canvas().locator(".site-features").first();
+  const features = canvas.locator(".site-features").first();
   await expect(features).toBeVisible();
 
   await chooseFromMenu(app, page, "Site", "Theme Studio…");
-  await studio().getByRole("tab", { name: "Sections and elements" }).click();
-  await studio()
+  await studio(page).getByRole("tab", { name: "Sections and elements" }).click();
+  await studio(page)
     .getByRole("combobox", { name: "Section or element to style" })
     .selectOption({ value: "Features" });
-  const accent = studio()
+  const accent = studio(page)
     .locator('[data-field="lookBackground"]')
     .getByRole("radio", { name: "Accent", exact: true });
   await expect(accent).toBeVisible();
@@ -77,11 +69,11 @@ test("reaches a notice's Undo from Theme Studio by keyboard, and Escape there ke
   expect(await pointer()).toBe("none");
   await notice.evaluate((toast) => toast.setAttribute("data-visible", "true"));
 
-  await reachUndo(undo);
+  await reachUndo(page, undo);
 
   // Escape there is the notice's: Theme Studio stays, and the focus with the notice.
   await page.keyboard.press("Escape");
-  await expect(studio()).toBeVisible();
+  await expect(studio(page)).toBeVisible();
   await expect(undo).toBeFocused();
 
   await page.keyboard.press("Enter");
@@ -90,36 +82,39 @@ test("reaches a notice's Undo from Theme Studio by keyboard, and Escape there ke
   await expect(accent).toHaveAttribute("aria-checked", "false");
   await expect(notice).toHaveCount(0);
   await expect
-    .poll(() => studio().evaluate((dialog) => dialog.contains(document.activeElement)))
+    .poll(() => studio(page).evaluate((dialog) => dialog.contains(document.activeElement)))
     .toBe(true);
 });
 
-test("reaches a delete's Undo from Settings, opened while its notice shows, and Tabs back into Settings", async () => {
+test("reaches a delete's Undo from Settings, opened while its notice shows, and Tabs back into Settings", async ({
+  page,
+}) => {
+  const canvas = editor(page).canvas;
   // A delete's notice, then Settings opened over it within its few seconds.
-  await canvas().locator("h1").first().click();
-  await expect(canvas().locator(`${SELECTED_COMPONENT} ${ACTION_BAR_LABEL}`)).toHaveText("Heading");
+  await canvas.locator("h1").first().click();
+  await expect(canvas.locator(`${SELECTED_COMPONENT} ${ACTION_BAR_LABEL}`)).toHaveText("Heading");
   // Once the bar has taken its place (#1462), as undo-history.spec.ts deletes it.
   await clickSettled(
-    canvas()
+    canvas
       .locator(ACTION_BAR_ACTION)
-      .and(canvas().getByRole("button", { name: "Delete", exact: true })),
+      .and(canvas.getByRole("button", { name: "Delete", exact: true })),
     "Delete",
   );
   const notice = page.locator("[data-sonner-toast]", { hasText: "Deleted Heading" });
   const undo = notice.getByRole("button", { name: "Undo" });
   await expect(undo).toBeVisible();
-  await expect(canvas().locator("h1")).toHaveCount(0);
+  await expect(canvas.locator("h1")).toHaveCount(0);
   await page.keyboard.press("ControlOrMeta+Comma");
   const settings = page.getByRole("dialog", { name: "Settings", exact: true });
   await expect(settings).toBeVisible();
 
-  await reachUndo(undo);
+  await reachUndo(page, undo);
   // Tab past the notice goes back into Settings, never onto the page behind it.
-  await tabUntil(page, settings, { never: behindTheDialog, max: 6 });
+  await tabUntil(page, settings, { never: () => behindTheDialog(page), max: 6 });
 
-  await reachUndo(undo);
+  await reachUndo(page, undo);
   await page.keyboard.press("Enter");
-  await expect(canvas().locator("h1")).toHaveCount(1);
+  await expect(canvas.locator("h1")).toHaveCount(1);
   // Settings is as it was: open, with the focus back in it.
   await expect(settings).toBeVisible();
   await expect

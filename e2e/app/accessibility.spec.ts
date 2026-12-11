@@ -1,16 +1,11 @@
-import { expect, type Page, test } from "@playwright/test";
-import { launchDesktopApp, type WebforgeApp, waitForCanvas } from "./launch.js";
+import type { Page } from "@playwright/test";
+import { editor } from "./editor.js";
+import { expect, test } from "./test.js";
 import { windowAxe } from "./window-axe.js";
 
 // The editor accessibility pass (5.5): the window's own controls pass axe (WCAG 2.1 A and AA), and
 // the core flows work from the keyboard alone: moving between the window's parts (F6), selecting
 // and editing on the page, the Edit panel, adding a section, Undo, and the main dialogs.
-
-let app: WebforgeApp;
-
-test.afterEach(async () => {
-  await app.close();
-});
 
 /** Where the focus is: its role and name, enough to tell the parts apart. */
 const focused = (page: Page) =>
@@ -26,49 +21,50 @@ const focused = (page: Page) =>
 const editPanelHeading = (page: Page) =>
   page.getByRole("region", { name: "Right panels" }).getByRole("heading").first();
 
-test("the start screen, the editor and its main dialogs pass axe", async () => {
-  app = await launchDesktopApp({ site: false });
-  const start = await app.firstWindow();
-  await start
-    .getByRole("button", { name: /Start a Site/ })
-    .first()
-    .waitFor();
-  expect(await windowAxe(start)).toEqual([]);
-  await app.close();
+test.describe(() => {
+  // On the start screen first, then started again with a new, empty site.
+  test.use({ launch: { site: false } });
 
-  app = await launchDesktopApp();
-  const page = await app.firstWindow();
-  await waitForCanvas(page);
-  expect(await windowAxe(page)).toEqual([]);
-  // A new site has no web address yet, so Export asks for one first.
-  for (const [role, name, open] of [
-    ["dialog", "Settings", () => page.keyboard.press("ControlOrMeta+,")],
-    [
-      "alertdialog",
-      "Add your site's web address?",
-      () => page.getByRole("banner").getByRole("button", { name: "Export", exact: true }).click(),
-    ],
-    [
-      "dialog",
-      "Publish",
-      () => page.getByRole("banner").getByRole("button", { name: "Publish", exact: true }).click(),
-    ],
-    ["dialog", "Commands", () => page.getByRole("button", { name: /^Search commands/ }).click()],
-  ] as const) {
-    await open();
-    const dialog = page.getByRole(role, { name });
-    await expect(dialog).toBeVisible();
-    expect(await windowAxe(page), name).toEqual([]);
-    await page.keyboard.press("Escape");
-    await expect(dialog).toBeHidden();
-  }
+  test("the start screen, the editor and its main dialogs pass axe", async ({
+    page: start,
+    relaunch,
+  }) => {
+    await start
+      .getByRole("button", { name: /Start a Site/ })
+      .first()
+      .waitFor();
+    expect(await windowAxe(start)).toEqual([]);
+
+    const { page } = await relaunch({ site: true });
+    expect(await windowAxe(page)).toEqual([]);
+    // A new site has no web address yet, so Export asks for one first.
+    for (const [role, name, open] of [
+      ["dialog", "Settings", () => page.keyboard.press("ControlOrMeta+,")],
+      [
+        "alertdialog",
+        "Add your site's web address?",
+        () => page.getByRole("banner").getByRole("button", { name: "Export", exact: true }).click(),
+      ],
+      [
+        "dialog",
+        "Publish",
+        () =>
+          page.getByRole("banner").getByRole("button", { name: "Publish", exact: true }).click(),
+      ],
+      ["dialog", "Commands", () => page.getByRole("button", { name: /^Search commands/ }).click()],
+    ] as const) {
+      await open();
+      const dialog = page.getByRole(role, { name });
+      await expect(dialog).toBeVisible();
+      expect(await windowAxe(page), name).toEqual([]);
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+    }
+  });
 });
 
-test("the core flows work from the keyboard alone", async () => {
-  app = await launchDesktopApp();
-  const page = await app.firstWindow();
-  await waitForCanvas(page);
-  const canvas = page.frameLocator(".editor__canvas iframe");
+test("the core flows work from the keyboard alone", async ({ page }) => {
+  const { canvas } = editor(page);
 
   // F6 goes from part to part: the title bar, the left panels, the page, the bottom panel (its bar
   // while it's collapsed, #1412), the right panels.

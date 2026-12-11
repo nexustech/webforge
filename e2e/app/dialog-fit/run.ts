@@ -1,7 +1,7 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, type Locator } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { createSite, type MediaId, newId } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { heroPhoto } from "@webforge/test-utils";
@@ -16,7 +16,13 @@ import {
   movedFaults,
   sizeWindow,
 } from "../fits.js";
-import { launchDesktopApp, newUserDataDir, waitForCanvas } from "../launch.js";
+import {
+  closedIfItThrows,
+  launchDesktopApp,
+  newUserDataDir,
+  type WebforgeApp,
+  waitForCanvas,
+} from "../launch.js";
 import { reasonlessItems } from "../menu-reasons.js";
 import { type Context, type FitCase, KNOWN_FAULTS, type KnownFault } from "./cases.js";
 import { keyboardFaults, tabRoundFaults } from "./keyboard.js";
@@ -32,7 +38,7 @@ import { folders, sectionFaults } from "./state.js";
  * Don't Publish (Publish's line, #1512), a second page to delete, a web address (so Export doesn't
  * ask for one first), and a version.
  */
-function seedSite(folder: string): string {
+export function seedSite(folder: string): string {
   const path = join(folder, "Rosa's Bakery.wforge");
   const store = ProjectStore.create(path, { name: "Rosa's Bakery" });
   try {
@@ -104,19 +110,27 @@ export async function start(round: Round): Promise<Context> {
     args: [seedSite(siteFolder)],
     theme: round.theme,
   });
-  try {
-    const page = await app.firstWindow();
-    // A case that can't find what it clicks gives up in 10 s, not at the test's timeout; locally
-    // in three times that, on a machine that may be busy (#1690).
-    page.setDefaultTimeout(timeForRun(10_000));
-    await waitForCanvas(page);
-    await expect(page.locator("html")).toHaveAttribute("data-theme", round.theme);
-    await sizeWindow(app, page, round);
-    return { app, page, round };
-  } catch (error) {
-    await app.close().catch(() => undefined);
-    throw error;
-  }
+  // Closed if a step after the launch throws, the step's own error going on (#2292).
+  let page: Page | undefined;
+  await closedIfItThrows(app, async () => {
+    page = await app.firstWindow();
+    await readyForRound(app, page, round);
+  });
+  if (page === undefined) throw new Error("the app gave no window");
+  return { app, page, round };
+}
+
+/**
+ * The window made ready for `round`: its waits shortened, its canvas shown, in the round's
+ * appearance, at its size and text size.
+ */
+export async function readyForRound(app: WebforgeApp, page: Page, round: Round): Promise<void> {
+  // A case that can't find what it clicks gives up in 10 s, not at the test's timeout; locally
+  // in three times that, on a machine that may be busy (#1690).
+  page.setDefaultTimeout(timeForRun(10_000));
+  await waitForCanvas(page);
+  await expect(page.locator("html")).toHaveAttribute("data-theme", round.theme);
+  await sizeWindow(app, page, round);
 }
 
 /** Whether the known fault `entry` accounts for `fault`: its rule, after its change if it names one. */

@@ -1,33 +1,23 @@
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
-import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import type { ElectronApplication, Page } from "@playwright/test";
 import { chooseFromMenu } from "./menus.js";
+import { expect, test } from "./test.js";
 
 // The interface zoom (View › Zoom In Interface, Ctrl/Cmd + Alt + =, − and 0): the whole window's
 // scale, as VS Code zooms, kept after a restart. The canvas's own zoom (Ctrl/Cmd + =, − and 0)
-// stays as it is.
+// stays as it is. Each test's app is the fixture's (test.ts), launched for it and closed after it.
 
-let app: ElectronApplication | undefined;
-let page: Page;
-
-test.afterEach(async () => {
-  await app?.close();
-});
-
-/** The editor window's zoom factor, as Electron has it. */
-const zoomFactor = () =>
-  (app as ElectronApplication).evaluate(({ BrowserWindow }) =>
+/** `app`'s editor window's zoom factor, as Electron has it. */
+const zoomFactor = (app: ElectronApplication) =>
+  app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()[0]?.webContents.getZoomFactor(),
   );
 
-/** The canvas toolbar's zoom: "fit", or a scale. */
-const canvasZoom = () =>
+/** The canvas toolbar's zoom in `page`: "fit", or a scale. */
+const canvasZoom = (page: Page) =>
   page.getByRole("toolbar", { name: "Canvas" }).getByRole("combobox", { name: "Zoom" });
 
-/** The title bar's height and the window controls', in the page's px, the controls' rounded. */
-const titleBarHeights = () =>
+/** The title bar's height and the window controls', in `page`'s px, the controls' rounded. */
+const titleBarHeights = (page: Page) =>
   page.evaluate(() => {
     const overlay = (
       navigator as { windowControlsOverlay?: { getTitlebarAreaRect(): DOMRect } }
@@ -44,54 +34,55 @@ const titleBarHeights = () =>
  * Windows machine, 47 to 163 ms later, reading 34 px at 150% meanwhile (#1912). So it waits, for
  * 2 s at most: controls that take longer to follow are out of step with the title bar.
  */
-async function expectControlsAsTallAsBar(): Promise<void> {
+async function expectControlsAsTallAsBar(page: Page): Promise<void> {
   if (process.platform !== "win32") return;
-  await expect.poll(titleBarHeights, { timeout: 2_000 }).toEqual({ bar: 40, controls: 40 });
+  await expect
+    .poll(() => titleBarHeights(page), { timeout: 2_000 })
+    .toEqual({ bar: 40, controls: 40 });
 }
 
-async function launch(userDataDir: string): Promise<void> {
-  app = await launchDesktopApp({ userDataDir });
-  page = await app.firstWindow();
-  await waitForCanvas(page);
-}
-
-test("zooms the interface in, out and back to 100% from its keys and the View menu, and keeps it", async () => {
-  const userDataDir = join(mkdtempSync(join(tmpdir(), "webforge-zoom-")), "user-data");
-  await launch(userDataDir);
-  const canvasBefore = await canvasZoom().inputValue();
+test("zooms the interface in, out and back to 100% from its keys and the View menu, and keeps it", async ({
+  app: firstApp,
+  page: firstPage,
+  relaunch,
+}) => {
+  let app = firstApp;
+  let page = firstPage;
+  const canvasBefore = await canvasZoom(page).inputValue();
   const width = await page.evaluate(() => window.innerWidth);
 
   await page.keyboard.press("ControlOrMeta+Alt+Equal");
-  await expect.poll(zoomFactor).toBeCloseTo(1.1);
+  await expect.poll(() => zoomFactor(app)).toBeCloseTo(1.1);
   await page.keyboard.press("ControlOrMeta+Alt+Equal");
-  await expect.poll(zoomFactor).toBeCloseTo(1.25);
+  await expect.poll(() => zoomFactor(app)).toBeCloseTo(1.25);
   // The page lays out in fewer of its own pixels: everything in it is bigger.
   await expect.poll(() => page.evaluate(() => window.innerWidth)).toBeLessThan(width);
   // Not the canvas's zoom.
-  await expect(canvasZoom()).toHaveValue(canvasBefore);
+  await expect(canvasZoom(page)).toHaveValue(canvasBefore);
 
   await page.keyboard.press("ControlOrMeta+Alt+Minus");
-  await expect.poll(zoomFactor).toBeCloseTo(1.1);
-  await chooseFromMenu(app as ElectronApplication, page, "View", "Zoom In Interface");
-  await expect.poll(zoomFactor).toBeCloseTo(1.25);
+  await expect.poll(() => zoomFactor(app)).toBeCloseTo(1.1);
+  await chooseFromMenu(app, page, "View", "Zoom In Interface");
+  await expect.poll(() => zoomFactor(app)).toBeCloseTo(1.25);
 
-  // Kept after a restart, from the first paint.
-  await (app as ElectronApplication).close();
-  await launch(userDataDir);
-  await expect.poll(zoomFactor).toBeCloseTo(1.25);
+  // Kept after a restart, from the first paint: started again on the same user data (test.ts).
+  ({ app, page } = await relaunch());
+  await expect.poll(() => zoomFactor(app)).toBeCloseTo(1.25);
 
   await page.keyboard.press("ControlOrMeta+Alt+Digit0");
-  await expect.poll(zoomFactor).toBeCloseTo(1);
-  await chooseFromMenu(app as ElectronApplication, page, "View", "Zoom Out Interface");
-  await expect.poll(zoomFactor).toBeCloseTo(0.9);
-  await chooseFromMenu(app as ElectronApplication, page, "View", "Reset Interface Zoom");
-  await expect.poll(zoomFactor).toBeCloseTo(1);
+  await expect.poll(() => zoomFactor(app)).toBeCloseTo(1);
+  await chooseFromMenu(app, page, "View", "Zoom Out Interface");
+  await expect.poll(() => zoomFactor(app)).toBeCloseTo(0.9);
+  await chooseFromMenu(app, page, "View", "Reset Interface Zoom");
+  await expect.poll(() => zoomFactor(app)).toBeCloseTo(1);
 });
 
-test("stops at its largest and smallest levels, the window kept within the screen", async () => {
-  await launch(join(mkdtempSync(join(tmpdir(), "webforge-zoom-")), "user-data"));
+test("stops at its largest and smallest levels, the window kept within the screen", async ({
+  app,
+  page,
+}) => {
   // A window smaller than 150% needs, which the zoom grows to 960 × 600 of the page's own pixels.
-  const roomy = await (app as ElectronApplication).evaluate(({ BrowserWindow, screen }) => {
+  const roomy = await app.evaluate(({ BrowserWindow, screen }) => {
     const window = BrowserWindow.getAllWindows()[0];
     if (window === undefined) return false;
     window.unmaximize();
@@ -108,8 +99,8 @@ test("stops at its largest and smallest levels, the window kept within the scree
   // each level.
   for (const level of [1.1, 1.25, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5]) {
     await page.keyboard.press("ControlOrMeta+Alt+Equal");
-    await expect.poll(zoomFactor).toBeCloseTo(level);
-    await expectControlsAsTallAsBar();
+    await expect.poll(() => zoomFactor(app)).toBeCloseTo(level);
+    await expectControlsAsTallAsBar(page);
   }
   if (roomy) {
     await expect.poll(() => page.evaluate(() => window.innerWidth)).toBeGreaterThanOrEqual(960);
@@ -117,7 +108,7 @@ test("stops at its largest and smallest levels, the window kept within the scree
   }
   // The title bar's buttons stay on screen and work: the editor is usable at the limit.
   await expect(page.getByRole("button", { name: "Undo" }).first()).toBeInViewport();
-  const fits = await (app as ElectronApplication).evaluate(({ BrowserWindow, screen }) => {
+  const fits = await app.evaluate(({ BrowserWindow, screen }) => {
     const window = BrowserWindow.getAllWindows()[0];
     if (window === undefined) return false;
     const [minWidth = 0, minHeight = 0] = window.getMinimumSize();
@@ -129,8 +120,8 @@ test("stops at its largest and smallest levels, the window kept within the scree
   // Eight steps down, from 150%: past the smallest level, which it stays at.
   for (const level of [1.25, 1.1, 1, 0.9, 0.8, 0.8, 0.8, 0.8]) {
     await page.keyboard.press("ControlOrMeta+Alt+Minus");
-    await expect.poll(zoomFactor).toBeCloseTo(level);
-    await expectControlsAsTallAsBar();
+    await expect.poll(() => zoomFactor(app)).toBeCloseTo(level);
+    await expectControlsAsTallAsBar(page);
   }
   await expect(page.getByRole("button", { name: "Undo" }).first()).toBeInViewport();
 });
