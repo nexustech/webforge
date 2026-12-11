@@ -1,4 +1,5 @@
 import type { ElectronApplication, Locator, Page } from "@playwright/test";
+import { editor } from "./editor.js";
 import { sizeWindow as sizeAndZoom } from "./fits.js";
 import { reasonlessItems } from "./menu-reasons.js";
 import { closeTitleBarMenus, openTitleBarMenu } from "./menus.js";
@@ -102,7 +103,7 @@ test("closes an open menu from its title, or a press outside it", async () => {
 
   await title("View").click();
   await expect(view).toBeVisible();
-  await page.getByRole("region", { name: "Left panels" }).click({ position: { x: 10, y: 200 } });
+  await editor(page).left.click({ position: { x: 10, y: 200 } });
   await expect(view).toBeHidden();
 });
 
@@ -160,7 +161,7 @@ test("groups File, Edit and View to fit a 640 px window, and opens the history p
   await expect.poll(() => page.evaluate(() => window.innerHeight)).toBe(windowHeight);
 
   // Each from its menu: the panels were only icons in a tab strip.
-  const left = page.getByRole("region", { name: "Left panels" });
+  const left = editor(page).left;
   await title("Site").click();
   await page
     .getByRole("menu", { name: "Site" })
@@ -187,9 +188,7 @@ test("groups File, Edit and View to fit a 640 px window, and opens the history p
     .getByRole("menuitem", { name: /^Site Check/ })
     .click();
   await expect(
-    page
-      .getByRole("region", { name: "Bottom panel" })
-      .getByRole("tab", { name: "Site Check", selected: true }),
+    editor(page).drawer.getByRole("tab", { name: "Site Check", selected: true }),
   ).toBeVisible();
 
   // And from Search Commands, by name.

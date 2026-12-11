@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { clickOnCanvas } from "./canvas-click.js";
 import { editor } from "./editor.js";
-import { UNDO_STEP } from "./selectors.js";
+import { LEFT_PANELS } from "./selectors.js";
 import { expect, test } from "./test.js";
 
 // On macOS the editor's menus are the menu bar's (LF-13), and Edit's Undo and Redo there register
@@ -16,7 +16,7 @@ test.use({
     // The Undo History panel shown as the app starts, before the canvas is waited for.
     afterStart: async (app) => {
       await (await app.firstWindow())
-        .getByRole("region", { name: "Left panels" })
+        .getByRole("region", { name: LEFT_PANELS })
         .getByRole("tab", { name: "Undo History" })
         .click();
     },
@@ -31,7 +31,7 @@ test.beforeEach(({ page: window }) => {
 });
 
 const canvas = () => editor(page).canvas;
-const steps = () => page.locator(UNDO_STEP);
+const steps = () => editor(page).undoSteps;
 
 /** Where the history stands: 0 at the newest step, counting back to "Opened page". */
 const current = () =>
@@ -57,10 +57,7 @@ async function focusCanvas(): Promise<void> {
 
 /** Puts the focus in the Edit panel, on its search field. */
 async function focusEditPanel(): Promise<void> {
-  await page
-    .getByRole("region", { name: "Right panels" })
-    .getByRole("searchbox", { name: "Search options" })
-    .focus();
+  await editor(page).right.getByRole("searchbox", { name: "Search options" }).focus();
 }
 
 test("Cmd+Z and Cmd+Shift+Z undo and redo one step, on the canvas and in the Edit panel", async () => {

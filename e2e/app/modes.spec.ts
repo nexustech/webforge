@@ -126,7 +126,8 @@ test.describe("editor modes", () => {
     await expect(canvas(page).locator("h1")).toBeVisible();
     await expect(action(page, "Delete")).toHaveCount(0);
 
-    ({ page } = await relaunch());
+    // On new user data, as on another computer: the mode can only have come from the site file.
+    ({ page } = await relaunch({ freshUserData: true }));
 
     await expect(modeButton(page, "Content")).toHaveAttribute("data-state", "on");
   });
@@ -135,7 +136,7 @@ test.describe("editor modes", () => {
     app,
     page,
   }) => {
-    const edit = page.getByRole("region", { name: "Right panels" });
+    const edit = editor(page).right;
     const tabs = () => edit.getByRole("tablist", { name: "Edit panel" }).getByRole("tab");
     await selectHeading(page);
     await expect(tabs()).toHaveText(["Content", "Style"]);
@@ -160,9 +161,7 @@ test.describe("editor modes", () => {
     await page.keyboard.press("Delete");
     await page.keyboard.press("ControlOrMeta+d");
     await expect(canvas(page).locator("h1")).toHaveCount(1);
-    await expect(
-      page.getByRole("region", { name: "Left panels" }).getByRole("tab", { name: "Add" }),
-    ).toHaveCount(0);
+    await expect(editor(page).left.getByRole("tab", { name: "Add" })).toHaveCount(0);
 
     await modeButton(page, "Design").click();
     await selectHeading(page);
@@ -210,7 +209,7 @@ test.describe("editor modes", () => {
       page,
     }) => {
       const frame = canvas(page);
-      const edit = page.getByRole("region", { name: "Right panels" });
+      const edit = editor(page).right;
       await modeButton(page, "Content").click();
 
       // An image swapped, and a link set, on the Hero.
@@ -233,7 +232,7 @@ test.describe("editor modes", () => {
       // A list item added to the FAQ, selected in Layers: on Linux CI a click on its title, straight
       // after the link's save, landed on the question under it (#2130, #2263), as the canvas moved a
       // few ms after it held still (#2275). This step is about adding the item, not that click.
-      const left = page.getByRole("region", { name: "Left panels" });
+      const left = editor(page).left;
       await left.getByRole("tab", { name: "Layers", exact: true }).click();
       await left.getByRole("treeitem", { name: /^FAQ/ }).click();
       await expect(edit.getByRole("heading", { name: "FAQ", level: 2, exact: true })).toBeVisible();

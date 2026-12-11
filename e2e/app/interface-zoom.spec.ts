@@ -1,4 +1,5 @@
 import type { ElectronApplication, Page } from "@playwright/test";
+import { editor } from "./editor.js";
 import { chooseFromMenu } from "./menus.js";
 import { expect, test } from "./test.js";
 
@@ -13,8 +14,7 @@ const zoomFactor = (app: ElectronApplication) =>
   );
 
 /** The canvas toolbar's zoom in `page`: "fit", or a scale. */
-const canvasZoom = (page: Page) =>
-  page.getByRole("toolbar", { name: "Canvas" }).getByRole("combobox", { name: "Zoom" });
+const canvasZoom = (page: Page) => editor(page).toolbar.getByRole("combobox", { name: "Zoom" });
 
 /** The title bar's height and the window controls', in `page`'s px, the controls' rounded. */
 const titleBarHeights = (page: Page) =>

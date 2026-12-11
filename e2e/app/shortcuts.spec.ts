@@ -4,7 +4,6 @@ import { clickOnCanvas, settledFit } from "./canvas-click.js";
 import { placeCaret } from "./caret.js";
 import { editor } from "./editor.js";
 import { chooseFromMenu } from "./menus.js";
-import { UNDO_STEP } from "./selectors.js";
 import { expect, test } from "./test.js";
 
 // The keyboard shortcut standard (1.38, F-ED-27): the sheet from the Help menu and `?`, the view
@@ -19,10 +18,10 @@ test.beforeEach(({ page: window }) => {
 
 const mac = process.platform === "darwin";
 const canvas = () => editor(page).canvas;
-const toolbar = () => page.getByRole("toolbar", { name: "Canvas" });
+const toolbar = () => editor(page).toolbar;
 const sheet = () => page.getByRole("dialog", { name: "Keyboard Shortcuts" });
 const palette = () => page.getByRole("dialog", { name: "Commands" });
-const panel = () => page.getByRole("region", { name: "Right panels" });
+const panel = () => editor(page).right;
 const device = (name: "Desktop" | "Tablet" | "Mobile") => toolbar().getByRole("radio", { name });
 /** `app`'s whole window's zoom, which Electron's default menu changed on Ctrl/Cmd + = and −. */
 const windowZoom = (app: ElectronApplication) =>
@@ -208,12 +207,12 @@ test("leaves ? to rich text edited on the canvas, where Mod+K links", async () =
 
 test("in rich text: Mod+K links, Shift+Space types a non-breaking space, Alt+Enter splits the element", async () => {
   const text = canvas().getByText("Tell visitors what you do and why they will love it.");
-  const editor = canvas().locator(`.site-text ${RICH_TEXT}`);
+  const richText = canvas().locator(`.site-text ${RICH_TEXT}`);
   await text.click();
-  await editor.click();
+  await richText.click();
 
   // Mod+K with a word selected asks for the link, as the toolbar's Link… does.
-  await placeCaret(editor, "end");
+  await placeCaret(richText, "end");
   await page.keyboard.press("Shift+ControlOrMeta+ArrowLeft");
   // Once the editor has the selection: the toolbar's Link… turns on with it.
   await expect(
@@ -225,11 +224,11 @@ test("in rich text: Mod+K links, Shift+Space types a non-breaking space, Alt+Ent
   await page.keyboard.press("Escape");
   await expect(link).toHaveCount(0);
 
-  await editor.click();
-  await placeCaret(editor, "start");
+  await richText.click();
+  await placeCaret(richText, "start");
   await page.keyboard.type("Open", { delay: 20 });
   await page.keyboard.press("Shift+Space");
-  await expect(editor).toContainText("Open Tell visitors");
+  await expect(richText).toContainText("Open Tell visitors");
 
   // Split just before "Tell": one step, the second half in an element of its own.
   await page.keyboard.press("Alt+Enter");
@@ -241,9 +240,9 @@ test("in rich text: Mod+K links, Shift+Space types a non-breaking space, Alt+Ent
   await page.keyboard.press("Escape");
   // The first editor, left, keeps its half: it doesn't write its old text back.
   await expect(canvas().locator(".site-text").first()).toHaveText("Open\u00a0");
-  const left = page.getByRole("region", { name: "Left panels" });
+  const left = editor(page).left;
   await left.getByRole("tab", { name: "Undo History" }).click();
-  await expect(page.locator(UNDO_STEP).first()).toHaveText("Split Text");
+  await expect(editor(page).undoSteps.first()).toHaveText("Split Text");
 
   // One step: undo joins it again, with what was typed.
   await page.keyboard.press("ControlOrMeta+z");

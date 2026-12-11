@@ -2,6 +2,7 @@ import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ElectronApplication, Page } from "@playwright/test";
+import { editor } from "./editor.js";
 import { titleBarFaults, titleBarLayout } from "./fits.js";
 import { removeWhenFree, waitForCanvas } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
@@ -78,7 +79,7 @@ function savedColumns(): Record<string, number> | undefined {
 /** Whether macOS's menu bar holds the menus, so the title bar has none (LF-13). */
 const nativeMenus = process.platform === "darwin";
 
-const toolbar = () => page.getByRole("toolbar", { name: "Canvas" });
+const toolbar = () => editor(page).toolbar;
 
 /** The canvas's zoom, as its Zoom box says it: "Fit (62%)" → 62. */
 async function zoomPercent(): Promise<number> {
@@ -332,7 +333,7 @@ test("folds the panel buttons into one Panels menu in a narrow title bar, ticked
   const bottom = page.getByRole("menuitemcheckbox", { name: /^Bottom Panel/ });
   await expect(bottom).toHaveAttribute("aria-checked", "false");
   await bottom.click();
-  await expect(page.getByRole("region", { name: "Bottom panel" })).toBeVisible();
+  await expect(editor(page).drawer).toBeVisible();
   await banner.getByRole("button", { name: "Show or hide panels" }).click();
   await expect(page.getByRole("menuitemcheckbox", { name: /^Bottom Panel/ })).toHaveAttribute(
     "aria-checked",
@@ -362,8 +363,8 @@ async function expectTitleBarFits(count: string, width: number, spare = 4): Prom
 }
 
 const leftStrip = () => page.getByRole("navigation", { name: "Left panels, collapsed" });
-const leftPanels = () => page.getByRole("region", { name: "Left panels" });
-const rightPanels = () => page.getByRole("region", { name: "Right panels" });
+const leftPanels = () => editor(page).left;
+const rightPanels = () => editor(page).right;
 
 /** The left column, open: at its 300 px default, not the 200 px a first opening gave (#1166). */
 async function expectLeftOpen(): Promise<void> {

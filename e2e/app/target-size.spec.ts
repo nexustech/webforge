@@ -205,7 +205,7 @@ test("the editor's controls are 24 px or more, with an element selected and in e
   // The starter page's Heading selected: the Edit panel's Content and Style tabs, and Layers.
   const canvas = editor(page).canvas;
   await canvas.locator("h1").first().click();
-  const right = page.getByRole("region", { name: "Right panels" });
+  const right = editor(page).right;
   await expect(right.getByRole("heading", { name: "Heading", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await measure("Heading selected");
@@ -220,7 +220,7 @@ test("the editor's controls are 24 px or more, with an element selected and in e
   await expect(style).toHaveCount(0);
 
   // Each left panel, and the right column's other tabs.
-  const left = page.getByRole("region", { name: "Left panels" });
+  const left = editor(page).left;
   for (const tab of await left.getByRole("tablist").first().getByRole("tab").all()) {
     await tab.click();
     await measure(`left: ${(await tab.getAttribute("aria-label")) ?? (await tab.textContent())}`);
@@ -374,11 +374,9 @@ test("the canvas's grips are 24 px or more, a section's and an image's, at Fit, 
 }) => {
   await sizeWindow(app, page, { width: 960, height: 600 });
   await openBothColumns(page);
-  const left = page.getByRole("region", { name: "Left panels" });
+  const left = editor(page).left;
   const canvas = editor(page).canvas;
-  const zoom = page
-    .getByRole("toolbar", { name: "Canvas" })
-    .getByRole("combobox", { name: "Zoom" });
+  const zoom = editor(page).toolbar.getByRole("combobox", { name: "Zoom" });
   /** Measures the grips shown at Fit, 50% and 100%, as `what`. */
   const atEachZoom = async (what: string, grips: string) => {
     for (const scale of ["fit", "50%", "100%"] as const) {

@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { editor } from "./editor.js";
+import { LEFT_PANELS, RIGHT_PANELS } from "./selectors.js";
 import { expect, test } from "./test.js";
 import { windowAxe } from "./window-axe.js";
 
@@ -18,8 +19,7 @@ const focused = (page: Page) =>
     };
   });
 
-const editPanelHeading = (page: Page) =>
-  page.getByRole("region", { name: "Right panels" }).getByRole("heading").first();
+const editPanelHeading = (page: Page) => editor(page).right.getByRole("heading").first();
 
 test.describe(() => {
   // On the start screen first, then started again with a new, empty site.
@@ -35,7 +35,8 @@ test.describe(() => {
       .waitFor();
     expect(await windowAxe(start)).toEqual([]);
 
-    const { page } = await relaunch({ site: true });
+    // On new user data, as a first run's editor: nothing the start screen kept carries over.
+    const { page } = await relaunch({ site: true, freshUserData: true });
     expect(await windowAxe(page)).toEqual([]);
     // A new site has no web address yet, so Export asks for one first.
     for (const [role, name, open] of [
@@ -71,7 +72,7 @@ test("the core flows work from the keyboard alone", async ({ page }) => {
   await page.keyboard.press("F6");
   expect(await focused(page)).toMatchObject({ region: "header" });
   await page.keyboard.press("F6");
-  expect(await focused(page)).toMatchObject({ region: "Left panels" });
+  expect(await focused(page)).toMatchObject({ region: LEFT_PANELS });
   await page.keyboard.press("F6");
   expect(await focused(page)).toMatchObject({ tag: "iframe", region: "Page" });
 
@@ -92,17 +93,17 @@ test("the core flows work from the keyboard alone", async ({ page }) => {
   await page.keyboard.press("F6");
   expect(await focused(page)).toMatchObject({ region: "Bottom panel, collapsed" });
   await page.keyboard.press("F6");
-  expect(await focused(page)).toMatchObject({ region: "Right panels" });
+  expect(await focused(page)).toMatchObject({ region: RIGHT_PANELS });
   await page.keyboard.press("Tab");
-  expect((await focused(page)).region).toBe("Right panels");
+  expect((await focused(page)).region).toBe(RIGHT_PANELS);
 
   // Back to the left panels, where the Add panel adds a section with Enter.
-  for (const region of ["Bottom panel, collapsed", "Page", "Left panels"]) {
+  for (const region of ["Bottom panel, collapsed", "Page", LEFT_PANELS]) {
     await page.keyboard.press("Shift+F6");
     expect(await focused(page)).toMatchObject({ region });
   }
   const before = await canvas.locator("section").count();
-  const add = page.getByRole("region", { name: "Left panels" }).getByRole("button", {
+  const add = editor(page).left.getByRole("button", {
     name: /^Hero/,
   });
   await add.focus();
@@ -115,5 +116,5 @@ test("the core flows work from the keyboard alone", async ({ page }) => {
   await expect(settings).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(settings).toBeHidden();
-  expect((await focused(page)).region).toBe("Left panels");
+  expect((await focused(page)).region).toBe(LEFT_PANELS);
 });
