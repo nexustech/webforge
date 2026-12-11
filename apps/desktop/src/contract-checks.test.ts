@@ -43,6 +43,10 @@ const REGEX_AFTER_WORD = new Set([
  * opens nothing. Where it can't be sure of its reading (a quote or a regular expression still open
  * at the end of its line, a comment or a template at the end of the file), it throws rather than
  * risk counting a call that's commented out.
+ *
+ * Its one known limit: it takes a `/` after a `}` for a regular expression, so a division of an
+ * object literal (`{…} / b`) would be misread. Nobody divides an object literal, and telling a
+ * block's `}` from an object's would take a parser, which the app's tests don't have.
  */
 function withoutComments(source: string): string {
   let at = 0;
@@ -53,6 +57,8 @@ function withoutComments(source: string): string {
   };
   const regexMayStart = (): boolean => {
     const before = kept.trimEnd();
+    // `i++ / b` divides: a postfix `++` or `--` ends a value, as a name does.
+    if (/(?:\+\+|--)$/.test(before)) return false;
     const word = /(?:^|[^\w$.])(\w+)$/.exec(before)?.[1];
     return (
       before === "" || REGEX_AFTER.has(before.at(-1) ?? "") || REGEX_AFTER_WORD.has(word ?? "")
@@ -185,6 +191,8 @@ describe("every call's contract checks (#1987)", () => {
     ["a regular expression after =>", 'const f = (s) => /"/.test(s);'],
     // biome-ignore lint/suspicious/noTemplateCurlyInString: a template's `${…}`, as source text the scanner reads
     ["a quote in a template's ${…}", 'const t = `${"`"}`;'],
+    ["a division after a postfix ++", 'const n = i++ / b; // describeChannels("z", zChannels);'],
+    ["a division after a postfix --", 'const n = i-- / b; // describeChannels("z", zChannels);'],
   ])("reads %s as one, and counts no commented-out call after it", (_, line) => {
     const source = [
       line,
