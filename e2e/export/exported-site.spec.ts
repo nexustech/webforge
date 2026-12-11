@@ -282,11 +282,7 @@ test.describe("exported site from disk", () => {
 
   test("shows the shared section on both pages it's placed on, each with its anchor (3.10)", async ({
     page,
-    browserName,
   }) => {
-    // Quarantined in WebKit: once, in CI, about.html's jump to the anchor was followed by a move
-    // of the page that left the section out of view (#2327).
-    test.fixme(browserName === "webkit", "flaky in WebKit on CI: #2327");
     for (const name of ["index.html", "about.html"]) {
       await open(page, name, "#opening-hours");
       const hours = page.locator("#opening-hours");
