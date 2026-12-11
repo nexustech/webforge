@@ -1,6 +1,7 @@
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
 import { RICH_TEXT } from "@webforge/engine/puck-dom";
 import { BACKGROUND_WAIT } from "./budget.js";
+import { clickOnCanvas } from "./canvas-click.js";
 import { placeCaret } from "./caret.js";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
 
@@ -158,7 +159,7 @@ test("offers spelling suggestions inside rich text on the canvas (1.23)", async 
   await waitForCanvas(page);
   const canvas = page.frameLocator(".editor__canvas iframe");
   const editor = canvas.locator(`.site-text ${RICH_TEXT}`);
-  await canvas.getByText("Tell visitors what you do and why they will love it.").click();
+  await clickOnCanvas(canvas.getByText("Tell visitors what you do and why they will love it."));
   await editor.click();
   await expect(editor).toBeFocused();
   await placeCaret(editor, "end");
