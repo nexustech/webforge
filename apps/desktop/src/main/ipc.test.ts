@@ -171,5 +171,16 @@ describe("registerDomain (#1987)", () => {
       echo: () => 1,
       forget: () => undefined,
     });
+    // A preprocessed response's input type is `unknown`: a handler is checked against its parsed
+    // type, so it can't answer anything at all.
+    const preprocessed = {
+      text: {
+        channel: "test:text",
+        request: z.tuple([]),
+        response: z.preprocess((value) => value, z.string()),
+      },
+    } as const satisfies IpcChannels;
+    // @ts-expect-error: the parsed answer is a string, so a number doesn't do.
+    registerDomain(fakeIpc().ipc, isTrusted, preprocessed, { text: () => 1 });
   });
 });

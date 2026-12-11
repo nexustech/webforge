@@ -32,9 +32,6 @@ export type RequestOf<E extends IpcEntry> = z.output<E["request"]>;
 export type RequestInputOf<E extends IpcEntry> =
   z.input<E["request"]> extends infer A extends readonly unknown[] ? A : never;
 
-/** The arguments `entry`'s handler gets, once main has parsed the request. */
-type ParsedRequestOf<E extends IpcEntry> = z.output<E["request"]>;
-
 /** What `entry` answers the renderer, once the preload has checked it. */
 export type ResponseOf<E extends IpcEntry> = z.output<E["response"]>;
 
@@ -45,17 +42,18 @@ type MethodOf<E extends IpcEntry> = (...args: RequestOf<E>) => Promise<ResponseO
 export type ApiOf<C extends IpcChannels> = { readonly [K in keyof C]: MethodOf<C[K]> };
 
 /**
- * What main's handler for `entry` may give back: the response, or nothing for a call that answers
- * `null` (main sends the `null`, so no handler writes `return null`).
+ * What main's handler for `entry` may give back: the response's parsed type (`z.output`), or nothing
+ * for a call that answers `null` (main sends the `null`, so no handler writes `return null`). Not
+ * `z.input`, which would check a handler less: a preprocessed field's input type is `unknown`.
  */
 type HandlerAnswerOf<E extends IpcEntry> =
-  | z.input<E["response"]>
+  | z.output<E["response"]>
   // biome-ignore lint/suspicious/noConfusingVoidType: a handler that returns nothing answers `null`.
-  | (null extends z.input<E["response"]> ? undefined | void : never);
+  | (null extends z.output<E["response"]> ? undefined | void : never);
 
-/** Main's handler for `entry`: the parsed request, answered now or later. */
+/** Main's handler for `entry`: the parsed request ({@link RequestOf}), answered now or later. */
 export type HandlerOf<E extends IpcEntry> = (
-  ...args: ParsedRequestOf<E>
+  ...args: RequestOf<E>
 ) => HandlerAnswerOf<E> | Promise<HandlerAnswerOf<E>>;
 
 /** What main implements for a domain: a handler for each of its calls. */

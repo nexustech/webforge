@@ -31,7 +31,7 @@ const FAILED_ANSWERS = [{ status: "failed", reason: "unknown" }, { status: "fail
  * with {@link IPC_FAILED} too, its reason only logged. When the implementation
  * throws, or answers outside the contract, only the error's kind is logged, and the renderer gets
  * the contract's failed answer where it has one (`{ status: "failed", reason: "unknown" }`), else
- * a rejection with {@link IPC_FAILED}.
+ * a rejection with {@link IPC_FAILED}. An implementation that answers `undefined` answers `null`.
  */
 export function registerIpcHandler<N extends IpcName>(
   ipc: Pick<IpcMain, "handle">,
@@ -68,8 +68,9 @@ function registerEntry<E extends IpcEntry>(
 
 /**
  * What every call's handler does: the sender checked, the request parsed (`parse`, which gives the
- * call to make, or `undefined` for a request the contract refuses), the answer checked, and a
- * failure logged and answered.
+ * call to make, or `undefined` for a request the contract refuses), the answer checked (an
+ * `undefined` answer becomes `null`, which no response schema refuses where it takes `undefined`),
+ * and a failure logged and answered.
  */
 function handleEntry(
   ipc: Pick<IpcMain, "handle">,

@@ -15,9 +15,10 @@ export const entriesOf = <K extends string, V>(record: AnyRecord<K, V>): [K, V][
 
 /**
  * An object with `record`'s own keys, each value made by `make` from that key and its value (#1987).
- * `R` is the object's type, a mapped type over the record's keys, such as an IPC domain's API.
- * `make`'s own type checks each value against `R[K]` for its key, but TypeScript can't follow that an
- * object built key by key from those values is an `R`, so the one cast is here.
+ * `R` gives each key's value type, such as an IPC domain's API, and the result has the record's keys
+ * only, each with `R`'s type for it. `make`'s own type checks each value against `R[K]`, but
+ * TypeScript can't follow that an object built key by key from those values has that type, so the
+ * one cast is here.
  */
 export const mapEntriesOf = <
   C extends AnyRecord<string>,
@@ -25,10 +26,10 @@ export const mapEntriesOf = <
 >(
   record: C,
   make: <K extends keyof C & string>(key: K, value: C[K]) => R[K],
-): R =>
+): { readonly [K in keyof C]: R[K] } =>
   Object.fromEntries(
     keysOf<keyof C & string>(record).map((key) => [key, make(key, record[key])]),
-  ) as R;
+  ) as { readonly [K in keyof C]: R[K] };
 
 /**
  * Whether `key` is one of `record`'s own keys, as its key type: never a property every object has,

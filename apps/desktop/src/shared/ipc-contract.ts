@@ -40,10 +40,10 @@ export type {
 export type { ExportResult } from "./ipc/site.js";
 
 /**
- * The single list of IPC channels between the renderer and the main process.
- * Each entry names its channel and the zod schemas for the request arguments and the response.
- * The main process validates every incoming request against `request`; no channel exists outside
- * this contract.
+ * The IPC channels of the domains still keyed by their old names, until #1987's last part moves
+ * them: `allChannels` (below) is the full list. Each entry names its channel and the zod schemas for
+ * the request arguments and the response. The main process validates every incoming request against
+ * `request`; no channel exists outside `ipcDomains`.
  *
  * Each domain keeps its schemas and channels in its own file under `./ipc/` (file name = channel
  * prefix = `window.webforge` key), so a new domain adds a file and one line in each object below.

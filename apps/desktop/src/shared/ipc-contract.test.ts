@@ -14,16 +14,13 @@ describe("ipcContract", () => {
     expect(Object.keys(ipcContract).sort()).toEqual([...entries].sort());
   });
 
-  it("lists every domain's entries in allChannels, with unique channels each prefixed by its domain", () => {
+  it("gives every channel once in allChannels, each prefixed by its domain", () => {
     for (const [domain, channels] of Object.entries(domains)) {
       for (const { channel } of Object.values(channels)) {
         expect(channel.startsWith(`${domain}:`), channel).toBe(true);
       }
     }
     const channels = allChannels.map((entry) => entry.channel);
-    expect(channels).toHaveLength(
-      Object.values(domains).reduce((sum, each) => sum + Object.keys(each).length, 0),
-    );
     expect(new Set(channels).size).toBe(channels.length);
   });
 });
