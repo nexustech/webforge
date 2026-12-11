@@ -7,7 +7,7 @@ import { clipboardChannels } from "./ipc/clipboard.js";
 import { fontsChannels } from "./ipc/fonts.js";
 import { helpChannels, helpWindowChannels } from "./ipc/help.js";
 import { mcpChannels } from "./ipc/mcp.js";
-import { mediaChannels } from "./ipc/media.js";
+import { mediaChannels, mediaInternalChannels } from "./ipc/media.js";
 import { netlifyChannels } from "./ipc/netlify.js";
 import { postsChannels } from "./ipc/posts.js";
 import { prefsChannels } from "./ipc/prefs.js";
@@ -50,15 +50,12 @@ export type { ExportResult } from "./ipc/site.js";
  */
 export const ipcContract = {
   ...appChannels,
-  ...mediaChannels,
   ...projectChannels,
   ...siteChannels,
   ...aiChannels,
   ...previewChannels,
   ...publishChannels,
   ...versionsChannels,
-  ...mcpChannels,
-  ...netlifyChannels,
   ...assistantChannels,
 } as const;
 
@@ -88,6 +85,15 @@ export const ipcDomains = {
 } as const;
 
 /**
+ * Calls a domain's hand-written methods make (#1987), keyed by domain as {@link ipcDomains} is:
+ * registered and checked like the rest, but not methods of the API themselves (media's file paths,
+ * which its `importFiles` reads in the preload first).
+ */
+export const internalChannels = {
+  media: mediaInternalChannels,
+} as const;
+
+/**
  * The calls of windows other than the editor (#1987), keyed by domain as {@link ipcDomains} is: the
  * Help window's, which main registers for that window only.
  */
@@ -103,6 +109,7 @@ export const windowChannels = {
 export const allChannels: readonly IpcEntry[] = [
   ...Object.values(ipcDomains),
   ...Object.values(windowChannels),
+  ...Object.values(internalChannels),
 ].flatMap((channels): IpcEntry[] => Object.values(channels));
 
 /** Name of an entry in {@link ipcContract}. */
