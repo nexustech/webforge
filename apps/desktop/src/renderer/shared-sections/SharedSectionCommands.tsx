@@ -240,8 +240,9 @@ export function SharedSectionNameDialog({
 }
 
 /**
- * The shared section's name dialog as the editor draws it (#2006), open while `naming` holds what
- * the name is for: saving a section as one, or renaming one (`SharedSectionNaming`).
+ * The shared section's name dialog as the editor draws it (#2006), open while `naming` (the
+ * `SharedSectionNamingRequest` service) holds what the name is for: saving a section as one, or
+ * renaming one.
  */
 export function sharedSectionNameOverlay(
   naming: StoreApi<SharedSectionNaming | null>,
