@@ -1,8 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { assistantOverlaysArea } from "../assistant/area.js";
-import { elementMenuArea } from "../element-menu/area.js";
-import { linksArea } from "../links/area.js";
-import { sharedSectionCommandsArea } from "../shared-sections/area.js";
+import { EDITOR_AREAS } from "../areas.js";
 import { registriesForTest, sessionWith } from "../testing/fixtures.js";
 import { fakePreloadApi } from "../testing/preload.js";
 import { windowServicesForTest } from "../testing/window-services.js";
@@ -12,14 +9,21 @@ import { createEditorOverlays } from "./editor-overlays.js";
 import { createEngineHost } from "./engine-host.js";
 import { createImagePickRequests } from "./image-picks.js";
 
+/** The editor's area `id`, from the composition root's list. */
+function area(id: string): Area<EditorContext> {
+  const found = EDITOR_AREAS.find((each) => each.id === id);
+  if (found === undefined) throw new Error(`No editor area "${id}"`);
+  return found;
+}
+
 /** Registers `area` alone, as the editor would, with the window's real services; its overlays' ids. */
-function overlaysOf(area: Area<EditorContext>) {
+function overlaysOf(registered: Area<EditorContext>) {
   const registries = registriesForTest();
   const api = fakePreloadApi();
   const session = sessionWith();
   const services = windowServicesForTest({ api, session, ...registries });
   const overlays = createEditorOverlays();
-  const remove = area.register({
+  const remove = registered.register({
     ...registries,
     api,
     session,
@@ -29,7 +33,7 @@ function overlaysOf(area: Area<EditorContext>) {
     dialogs: { pickImage: vi.fn() },
     overlays,
     imagePicks: createImagePickRequests(),
-    use: services.forArea(area),
+    use: services.forArea(registered),
   });
   const ids = () => overlays.list().map((overlay) => overlay.id);
   return { ids, remove };
@@ -37,12 +41,12 @@ function overlaysOf(area: Area<EditorContext>) {
 
 describe("the areas that draw over the canvas (#2006)", () => {
   it.each([
-    ["the element menu", elementMenuArea, ["elementMenu"]],
-    ["links", linksArea, ["richTextLink"]],
-    ["the assistant", assistantOverlaysArea, ["rewrite", "businessDraft"]],
-    ["shared sections", sharedSectionCommandsArea, ["sharedSectionName"]],
-  ] as const)("registers %s's overlays, and removes them", (_name, area, expected) => {
-    const { ids, remove } = overlaysOf(area);
+    ["elementMenu", ["elementMenu"]],
+    ["links", ["richTextLink"]],
+    ["assistantOverlays", ["rewrite", "businessDraft"]],
+    ["sharedSectionCommands", ["sharedSectionName"]],
+  ] as const)("registers %s's overlays, and removes them", (id, expected) => {
+    const { ids, remove } = overlaysOf(area(id));
 
     expect(ids()).toEqual(expected);
     remove();
