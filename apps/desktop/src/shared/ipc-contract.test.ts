@@ -1,21 +1,29 @@
 import { describe, expect, it } from "vitest";
-import { ipcDomains as domains, ipcContract } from "./ipc-contract.js";
+import { allChannels, ipcDomains as domains, ipcContract } from "./ipc-contract.js";
+
+/** The domains keyed by method name (#1987): they're left out of the flat `ipcContract`. */
+const KEYED_BY_METHOD: readonly (keyof typeof domains)[] = ["themes"];
 
 describe("ipcContract", () => {
-  it("contains every domain's entries, none overwritten by another domain", () => {
-    const entries = Object.values(domains).flatMap((channels) => Object.keys(channels));
+  it("has every entry of the domains still keyed by name, none overwritten by another domain", () => {
+    const entries = Object.entries(domains)
+      .filter(([domain]) => !KEYED_BY_METHOD.some((keyed) => keyed === domain))
+      .flatMap(([, channels]) => Object.keys(channels));
 
     expect(new Set(entries).size).toBe(entries.length);
     expect(Object.keys(ipcContract).sort()).toEqual([...entries].sort());
   });
 
-  it("uses unique channels, each prefixed with its domain", () => {
+  it("lists every domain's entries in allChannels, with unique channels each prefixed by its domain", () => {
     for (const [domain, channels] of Object.entries(domains)) {
       for (const { channel } of Object.values(channels)) {
         expect(channel.startsWith(`${domain}:`), channel).toBe(true);
       }
     }
-    const channels = Object.values(ipcContract).map((entry) => entry.channel);
+    const channels = allChannels.map((entry) => entry.channel);
+    expect(channels).toHaveLength(
+      Object.values(domains).reduce((sum, each) => sum + Object.keys(each).length, 0),
+    );
     expect(new Set(channels).size).toBe(channels.length);
   });
 });

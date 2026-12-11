@@ -20,6 +20,7 @@ import { themesChannels } from "./ipc/themes.js";
 import { trustChannels } from "./ipc/trust.js";
 import { updatesChannels } from "./ipc/updates.js";
 import { versionsChannels } from "./ipc/versions.js";
+import type { IpcEntry } from "./ipc-api.js";
 
 export type { AppInfo } from "./ipc/app.js";
 export type { MediaImportResult } from "./ipc/media.js";
@@ -58,7 +59,6 @@ export const ipcContract = {
   ...siteChannels,
   ...templatesChannels,
   ...aiChannels,
-  ...themesChannels,
   ...previewChannels,
   ...publishChannels,
   ...trustChannels,
@@ -95,6 +95,15 @@ export const ipcDomains = {
   posts: postsChannels,
   assistant: assistantChannels,
 } as const;
+
+/**
+ * Every call's contract entry, of every domain (#1987): what the wire-level checks go through (every
+ * channel handled, each one's session). `ipcContract` keys the domains not yet keyed by method
+ * name, by their old names, until the last moves.
+ */
+export const allChannels: readonly IpcEntry[] = Object.values(ipcDomains).flatMap(
+  (channels): IpcEntry[] => Object.values(channels),
+);
 
 /** Name of an entry in {@link ipcContract}. */
 export type IpcName = keyof typeof ipcContract;

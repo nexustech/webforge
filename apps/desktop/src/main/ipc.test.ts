@@ -1,8 +1,10 @@
 import { DEFAULT_THEME } from "@webforge/model";
 import { describe, expect, it, vi } from "vitest";
+import { z } from "zod";
+import type { IpcChannels } from "../shared/ipc-api.js";
 import { ipcContract } from "../shared/ipc-contract.js";
 import { fakeIpc, TEST_APP_URL } from "./fake-ipc.test-helper.js";
-import { IPC_FAILED, registerIpcHandler } from "./ipc.js";
+import { IPC_FAILED, registerDomain, registerIpcHandler } from "./ipc.js";
 
 /**
  * These tests are of the registration itself, so each passes it a sender check of its own: the
@@ -125,5 +127,49 @@ describe("registerIpcHandler's failures (R4, #237)", () => {
       "Webforge IPC call failed (channel=app:get-info, code=string)",
     );
     log.mockRestore();
+  });
+});
+
+/** A domain of the tests' own (#1987): one call that answers, and one that answers `null`. */
+const testChannels = {
+  echo: { channel: "test:echo", request: z.tuple([z.string().max(10)]), response: z.string() },
+  forget: { channel: "test:forget", request: z.tuple([]), response: z.null() },
+} as const satisfies IpcChannels;
+
+describe("registerDomain (#1987)", () => {
+  it("registers each of a domain's calls, and answers null for a handler that gives back nothing", async () => {
+    const { ipc, invoke, channels } = fakeIpc();
+    const forget = vi.fn(async () => undefined);
+    registerDomain(ipc, isTrusted, testChannels, { echo: (text) => `${text}!`, forget });
+
+    expect(channels()).toEqual(["test:echo", "test:forget"]);
+    await expect(invoke(testChannels.echo, "hi")).resolves.toBe("hi!");
+    await expect(invoke(testChannels.forget)).resolves.toBeNull();
+    expect(forget).toHaveBeenCalledOnce();
+  });
+
+  it("refuses another frame and a request outside the contract, as every call is", async () => {
+    const { ipc, invokeFrom, invokeRaw } = fakeIpc();
+    const echo = vi.fn((text: string) => text);
+    registerDomain(ipc, isTrusted, testChannels, { echo, forget: () => undefined });
+
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    await expect(invokeFrom("https://example.com/", testChannels.echo, "hi")).rejects.toThrow(
+      IPC_FAILED,
+    );
+    await expect(invokeRaw(testChannels.echo, "far too long a text")).rejects.toThrow(IPC_FAILED);
+    log.mockRestore();
+    expect(echo).not.toHaveBeenCalled();
+  });
+
+  it("takes a handler for every call, each typed by its entry: one left out or mistyped fails to compile", () => {
+    // Each on a fake of its own, as `fakeIpc()` refuses a second handler for a channel.
+    // @ts-expect-error: `forget` has no handler.
+    registerDomain(fakeIpc().ipc, isTrusted, testChannels, { echo: (text) => text });
+    registerDomain(fakeIpc().ipc, isTrusted, testChannels, {
+      // @ts-expect-error: `echo` answers a string, not a number.
+      echo: () => 1,
+      forget: () => undefined,
+    });
   });
 });

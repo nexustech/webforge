@@ -1,6 +1,7 @@
 import type { IpcMain } from "electron";
+import { themesChannels } from "../shared/ipc/themes.js";
 import type { AppFeature } from "./app-feature.js";
-import { registerIpcHandler } from "./ipc.js";
+import { registerDomain } from "./ipc.js";
 import type { MyThemes } from "./my-themes.js";
 
 /**
@@ -12,11 +13,10 @@ export function registerThemesHandlers(
   isTrustedSender: (senderUrl: string) => boolean,
   themes: MyThemes,
 ): void {
-  registerIpcHandler(ipc, "listThemes", isTrustedSender, () => themes.list());
-  registerIpcHandler(ipc, "keepTheme", isTrustedSender, (theme) => themes.keep(theme));
-  registerIpcHandler(ipc, "removeTheme", isTrustedSender, async (id) => {
-    await themes.remove(id);
-    return null;
+  registerDomain(ipc, isTrustedSender, themesChannels, {
+    list: () => themes.list(),
+    keep: (theme) => themes.keep(theme),
+    remove: (id) => themes.remove(id),
   });
 }
 
