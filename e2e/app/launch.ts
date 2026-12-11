@@ -244,8 +244,9 @@ type LaunchOptions = {
    */
   readonly motion?: boolean;
   /**
-   * For `launch-failures.spec.ts` only: run once the launch's folders are made, before Electron
-   * starts, given those folders, as a step there that throws would be (#2292).
+   * For `launch-failures.spec.ts` and the fixture's own check of a relaunch (#1979) only: run once
+   * the launch's folders are made, before Electron starts, given those folders, as a step there
+   * that throws would be (#2292).
    */
   readonly beforeStart?: (folders: readonly string[]) => void;
   /**

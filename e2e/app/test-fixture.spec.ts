@@ -61,3 +61,36 @@ checked("closed the failed test's app, removed its folder and kept a screenshot"
   await expect.poll(() => existsSync(left.folder ?? ""), { timeout: REMOVE_POLL_MS }).toBe(false);
   expect(left.attachments).toContain("window");
 });
+
+// A relaunch (#1979) closes the test's app before it starts the next, on the same user data: the
+// running app holds its user data, on Windows above all. Its window is the test's from then on.
+test("relaunch closes the app first, then starts it again on the same user data", async ({
+  app,
+  relaunch,
+}) => {
+  const first = app.process().pid ?? 0;
+  const userData = await app.evaluate(({ app: electron }) => electron.getPath("userData"));
+  const stillRunning = () => {
+    try {
+      process.kill(first, 0);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  // Asked as the next launch starts, before Electron does: the first app must be gone by then.
+  let firstRunningAtStart: boolean | undefined;
+
+  const again = await relaunch({
+    beforeStart: () => {
+      firstRunningAtStart = stillRunning();
+    },
+  });
+
+  expect(firstRunningAtStart, "the first app, as the second started").toBe(false);
+  expect(again.app.process().pid).not.toBe(first);
+  expect(await again.app.evaluate(({ app: electron }) => electron.getPath("userData"))).toBe(
+    userData,
+  );
+  await expect(again.page.getByRole("banner")).toBeVisible();
+});

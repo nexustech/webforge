@@ -1,10 +1,17 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test as base, expect, type Page } from "@playwright/test";
+import { test as base, expect, type Page, type TestInfo } from "@playwright/test";
 import { createSite, type SiteDoc } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
-import { launchDesktopApp, removeWhenFree, type WebforgeApp, waitForCanvas } from "./launch.js";
+import {
+  closedIfItThrows,
+  launchDesktopApp,
+  newUserDataDir,
+  removeWhenFree,
+  type WebforgeApp,
+  waitForCanvas,
+} from "./launch.js";
 
 // The app's specs' fixture (#1978): the app launched for the test and closed after it, its first
 // window with the canvas waited for, and a site file of the test's own. A spec imports `test` and
@@ -35,12 +42,32 @@ type Options = {
   readonly siteFile: SiteFile | undefined;
 };
 
+/**
+ * Closes the test's app, then launches it again on the same user data (#1979), as a person quits
+ * and opens the app again: the launch's options as the test set them, with `options` over them (a
+ * site file in `args`, `site: false`). The app it gives, and its first window with the canvas waited
+ * for unless it starts without a site, are the test's from then on; it's closed after the test.
+ */
+export type Relaunch = (
+  options?: LaunchOptions,
+) => Promise<{ readonly app: WebforgeApp; readonly page: Page }>;
+
 /** The fixtures a spec's tests take. */
 type Fixtures = {
   /** The launched app, closed after the test. */
   readonly app: WebforgeApp;
   /** Its first window, with the canvas waited for unless it starts without a site. */
   readonly page: Page;
+  /** Starts the app again, on the same user data: see {@link Relaunch}. */
+  readonly relaunch: Relaunch;
+};
+
+/** The app's run for a test: its first launch, the app running now, and its window. */
+type Session = {
+  readonly first: WebforgeApp;
+  readonly relaunch: Relaunch;
+  /** The window of the app running now: the first app's until a relaunch. */
+  readonly window: () => Page | undefined;
 };
 
 /** How long a failed test's screenshot of the window may take: a hung renderer never gives one. */
@@ -76,12 +103,22 @@ function writeSiteFile(file: SiteFile): { readonly folder: string; readonly path
   }
 }
 
+/**
+ * Keeps what `page` showed as the test's `name` attachment, as Playwright does for a browser page:
+ * an app's window isn't one it opened, so it takes no screenshot of it itself. Nothing if the window
+ * can't give one in time (a hung renderer never does).
+ */
+async function attachWindowShot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
+  const shot = await page.screenshot({ timeout: SCREENSHOT_TIMEOUT_MS }).catch(() => undefined);
+  if (shot !== undefined) await testInfo.attach(name, { body: shot, contentType: "image/png" });
+}
+
 /** Playwright's `test` for the app's specs, with {@link Fixtures} and {@link Options}. */
-export const test = base.extend<Options & Fixtures>({
+export const test = base.extend<Options & Fixtures & { readonly session: Session }>({
   launch: [{}, { option: true }],
   siteFile: [undefined, { option: true }],
 
-  app: async ({ launch, siteFile }, use) => {
+  session: async ({ launch, siteFile }, use) => {
     if (
       siteFile !== undefined &&
       (launch.site === false ||
@@ -90,31 +127,60 @@ export const test = base.extend<Options & Fixtures>({
       throw new Error("siteFile opens a site: it can't go with launch's site: false or a .wforge");
     }
     const written = siteFile === undefined ? undefined : writeSiteFile(siteFile);
-    let app: WebforgeApp | undefined;
+    // The test's own user data, unless it gives its own: kept until the test ends, not removed as
+    // the app closes, so a relaunch finds it.
+    const userDataDir = launch.userDataDir ?? newUserDataDir();
+    const given = {
+      ...launch,
+      userDataDir,
+      args: [...(launch.args ?? []), ...(written === undefined ? [] : [written.path])],
+    };
+    let running: WebforgeApp | undefined;
+    let window: Page | undefined;
     try {
-      app = await launchDesktopApp({
-        ...launch,
-        args: [...(launch.args ?? []), ...(written === undefined ? [] : [written.path])],
-      });
-      await use(app);
+      running = await launchDesktopApp(given);
+      const first = running;
+      const relaunch: Relaunch = async (options = {}) => {
+        // Closed first: the app holds its user data while it runs, on Windows above all.
+        await running?.close();
+        running = undefined;
+        window = undefined;
+        const next = { ...given, ...options, userDataDir };
+        const app = await launchDesktopApp(next);
+        let page: Page | undefined;
+        await closedIfItThrows(app, async () => {
+          page = await app.firstWindow();
+          if (next.site !== false) await waitForCanvas(page);
+        });
+        if (page === undefined) throw new Error("the relaunched app gave no window");
+        running = app;
+        window = page;
+        return { app, page };
+      };
+      await use({ first, relaunch, window: () => window });
     } finally {
-      await app?.close();
+      await running?.close();
       if (written !== undefined) void removeWhenFree(written.folder);
+      if (launch.userDataDir === undefined) void removeWhenFree(userDataDir);
     }
   },
 
-  page: async ({ app, launch }, use, testInfo) => {
+  app: async ({ session }, use) => {
+    await use(session.first);
+  },
+
+  relaunch: async ({ session }, use) => {
+    await use(session.relaunch);
+  },
+
+  page: async ({ app, launch, session }, use, testInfo) => {
     const page = await app.firstWindow();
     if (launch.site !== false) await waitForCanvas(page);
     await use(page);
-    // A failed test keeps what the window showed, as Playwright does for a browser page: an app's
-    // window isn't one it opened, so it takes no screenshot of it itself. Kept whether or not the
-    // failure was expected.
+    // A failed test keeps what the window showed, the relaunched app's after a relaunch. Kept
+    // whether or not the failure was expected.
     if (testInfo.status === "failed" || testInfo.status === "timedOut") {
-      const shot = await page.screenshot({ timeout: SCREENSHOT_TIMEOUT_MS }).catch(() => undefined);
-      if (shot !== undefined) {
-        await testInfo.attach("window", { body: shot, contentType: "image/png" });
-      }
+      await attachWindowShot(session.window() ?? page, testInfo, "window");
     }
   },
 });
