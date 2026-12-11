@@ -5,24 +5,16 @@ import { join } from "node:path";
 import type { PublishDestination } from "@webforge/model";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { describe, expect, it } from "vitest";
-import { createCredentialStore, type SecretCipher } from "./credential-store.js";
+import { createCredentialStore } from "./credential-store.js";
+import { reversingCipher } from "./credential-store.test-helper.js";
 import { createPublishSecrets } from "./publish-secrets.js";
-
-const cipher: SecretCipher = {
-  isEncryptionAvailable: async () => true,
-  encryptString: async (text) => Buffer.from(`enc:${text}`),
-  decryptString: async (data) => ({
-    result: data.toString().slice(4),
-    shouldReEncrypt: false,
-  }),
-};
 
 describe("security review publish-1: stored publish secret is bound to its destination", () => {
   const tempDir = tempDirFactory();
 
   it("does not hand the real host's password to a destination whose host was edited in the file", async () => {
     const secrets = createPublishSecrets(
-      createCredentialStore(join(tempDir(), "credentials.json"), cipher),
+      createCredentialStore(join(tempDir(), "credentials.json"), reversingCipher()),
     );
     const projectId = "7d2b0c1e-1111-4222-8333-444455556666";
     // The `.wforge` file is shareable; every field below comes from it.

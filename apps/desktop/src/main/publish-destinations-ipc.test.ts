@@ -7,7 +7,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PublishApi } from "../shared/ipc/publish.js";
 import { publishChannels } from "../shared/ipc/publish.js";
 import type { ResponseOf } from "../shared/ipc-api.js";
-import { createCredentialStore, type SecretCipher } from "./credential-store.js";
+import { createCredentialStore } from "./credential-store.js";
+import { reversingCipher } from "./credential-store.test-helper.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { type DestinationsDeps, registerDestinationHandlers } from "./publish-destinations-ipc.js";
 import { createPublishSecrets } from "./publish-secrets.js";
@@ -16,16 +17,6 @@ import type { SiteStore } from "./site-store.js";
 const SESSION = "0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f";
 const HOST_KEY = `SHA256:${"a".repeat(43)}`;
 const PASSWORD = "test-only-hunter2";
-
-// A stand-in for safeStorage: reversible, and visibly not plain text.
-const cipher = (available = true): SecretCipher => ({
-  isEncryptionAvailable: async () => available,
-  encryptString: async (text) => Buffer.from(`enc:${[...text].reverse().join("")}`),
-  decryptString: async (data) => ({
-    result: [...data.toString().slice(4)].reverse().join(""),
-    shouldReEncrypt: false,
-  }),
-});
 
 const sftp: FileTransferDestination = {
   protocol: "sftp",
@@ -49,7 +40,9 @@ function handlers({ keychain = true, readOnly = false, siteOpen = true } = {}) {
   const store = ProjectStore.open(path, { readOnly });
   open.push(store);
   const credentials = join(dir, "credentials.json");
-  const secrets = createPublishSecrets(createCredentialStore(credentials, cipher(keychain)));
+  const secrets = createPublishSecrets(
+    createCredentialStore(credentials, reversingCipher(keychain)),
+  );
   const site: Pick<SiteStore, "withStore"> = {
     withStore: async (_kind, work, none) => (siteOpen ? work(store) : none("no-site")),
   };

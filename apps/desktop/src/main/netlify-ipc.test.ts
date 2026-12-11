@@ -5,9 +5,11 @@ import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, describe, expect, it } from "vitest";
 import { netlifyChannels } from "../shared/ipc/netlify.js";
 import type { ResponseOf } from "../shared/ipc-api.js";
-import { createCredentialStore, type SecretCipher } from "./credential-store.js";
+import { createCredentialStore } from "./credential-store.js";
+import { reversingCipher } from "./credential-store.test-helper.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { IPC_FAILED } from "./ipc.js";
+import { netlifyApiFor, OTHER, ROSAS } from "./netlify.test-helper.js";
 import { createNetlifySignIns } from "./netlify-auth.js";
 import { registerNetlifyHandlers } from "./netlify-ipc.js";
 import { createPublishSecrets } from "./publish-secrets.js";
@@ -16,47 +18,6 @@ import type { SiteStore } from "./site-store.js";
 const SESSION = "0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f";
 const OPERATION = "5d6e7f80-1a2b-4c3d-8e4f-5a6b7c8d9e0f";
 const TOKEN = "nfp_test_only_token";
-const ROSAS = "3f8e2a1c-5b6d-4e7f-8a9b-0c1d2e3f4a5b";
-const OTHER = "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d";
-
-// A stand-in for safeStorage: reversible, and visibly not plain text.
-const cipher: SecretCipher = {
-  isEncryptionAvailable: async () => true,
-  encryptString: async (text) => Buffer.from(`enc:${[...text].reverse().join("")}`),
-  decryptString: async (data) => ({
-    result: [...data.toString().slice(4)].reverse().join(""),
-    shouldReEncrypt: false,
-  }),
-};
-
-/** Netlify's API as the calls reach it: tickets approved at once, two sites, and a new one. */
-const netlifyApi: typeof fetch = async (input, init) => {
-  const { pathname } = new URL(String(input));
-  const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
-  if (pathname.endsWith("/oauth/tickets")) return reply(201, { id: "t1", authorized: true });
-  if (pathname.endsWith("/oauth/tickets/t1/exchange")) return reply(201, { access_token: TOKEN });
-  if (new Headers(init?.headers).get("Authorization") !== `Bearer ${TOKEN}`) return reply(401, {});
-  if (pathname.endsWith("/user")) return reply(200, { id: "u1" });
-  if (pathname.endsWith("/sites") && init?.method === "POST") {
-    const { name } = JSON.parse(String(init.body)) as { name?: string };
-    return reply(201, { id: OTHER, name: name ?? "jolly-bun", ssl_url: "https://new.netlify.app" });
-  }
-  if (pathname.endsWith(`/sites/${ROSAS}`)) {
-    return reply(200, {
-      id: ROSAS,
-      name: "rosas-bakery",
-      ssl_url: "https://rosas-bakery.netlify.app",
-    });
-  }
-  if (pathname.endsWith("/sites")) {
-    return reply(200, [
-      { id: ROSAS, name: "rosas-bakery", ssl_url: "https://rosas-bakery.netlify.app" },
-      // Not a site a destination could keep: left out.
-      { id: "legacy", name: "old" },
-    ]);
-  }
-  return reply(404, {});
-};
 
 const tempDir = tempDirFactory();
 const open: ProjectStore[] = [];
@@ -81,11 +42,11 @@ function handlers({
   const store = ProjectStore.open(path, { readOnly });
   open.push(store);
   const credentials = join(dir, "credentials.json");
-  const secrets = createPublishSecrets(createCredentialStore(credentials, cipher));
+  const secrets = createPublishSecrets(createCredentialStore(credentials, reversingCipher()));
   const opened: string[] = [];
   const signIns = createNetlifySignIns({
     clientId: setUp ? "client" : undefined,
-    fetch: netlifyApi,
+    fetch: netlifyApiFor(TOKEN),
     openExternal: async (url) => {
       opened.push(url);
     },

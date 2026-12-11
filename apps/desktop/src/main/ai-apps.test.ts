@@ -11,17 +11,9 @@ import {
   type NewPairing,
   NO_AI_APPS,
 } from "./ai-apps.js";
-import { createCredentialStore, mcpCredentialKey, type SecretCipher } from "./credential-store.js";
+import { createCredentialStore, mcpCredentialKey } from "./credential-store.js";
+import { reversingCipher } from "./credential-store.test-helper.js";
 import { createJsonStore } from "./json-store.js";
-
-const cipher: SecretCipher = {
-  isEncryptionAvailable: async () => true,
-  encryptString: async (text) => Buffer.from(`enc:${[...text].reverse().join("")}`),
-  decryptString: async (data) => ({
-    result: [...data.toString().slice(4)].reverse().join(""),
-    shouldReEncrypt: false,
-  }),
-};
 
 const tempDir = tempDirFactory("webforge-ai-apps-");
 
@@ -36,7 +28,7 @@ async function pair(apps: Pick<AiApps, "add">, name: string): Promise<NewPairing
 function setUp() {
   const dir = tempDir();
   let time = 1_000_000;
-  const credentials = createCredentialStore(join(dir, "credentials.json"), cipher);
+  const credentials = createCredentialStore(join(dir, "credentials.json"), reversingCipher());
   const file = createJsonStore(join(dir, "ai-apps.json"), aiAppsFileSchema, {
     empty: NO_AI_APPS,
     onDamaged: "move-aside",
@@ -177,7 +169,7 @@ describe("the paired apps under a flood of wrong keys (S28, #794)", () => {
     };
     const apps = createAiApps(
       counted,
-      createCredentialStore(join(dir, "credentials.json"), cipher),
+      createCredentialStore(join(dir, "credentials.json"), reversingCipher()),
       Date.now,
       async () => undefined,
     );
@@ -202,7 +194,7 @@ describe("the paired apps under a flood of wrong keys (S28, #794)", () => {
         empty: NO_AI_APPS,
         onDamaged: "move-aside",
       }),
-      createCredentialStore(join(dir, "credentials.json"), cipher),
+      createCredentialStore(join(dir, "credentials.json"), reversingCipher()),
       () => 1_000_000,
       // Held back until the test lets them go.
       () =>

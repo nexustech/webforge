@@ -1,17 +1,16 @@
 import { createSite } from "@webforge/model";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { PublishJob } from "../shared/export-worker-protocol.js";
 import { publishChannels } from "../shared/ipc/publish.js";
 import { createExportRunner } from "./export-worker-client.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
-import { setLogSink } from "./log.js";
+import { loggedLines, MARKER } from "./log-capture.test-helper.js";
 import { registerPublishRun } from "./publish-run.js";
 import type { WorkerProcess } from "./worker-process.js";
 
 // A publish job carries the destination's sign-in to the worker (ADR 0018 §1). Nothing on its way
 // may log it: not the channel when the worker times out, exits or answers wrongly, nor the
 // handler when something it didn't expect throws. A marker in the password must reach no line.
-const MARKER = "test-only-marker-9f3c2a";
 
 const job = {
   type: "publish",
@@ -30,17 +29,6 @@ const job = {
   families: [],
 } satisfies PublishJob;
 
-/** Every line logged while the test runs. */
-function logged(): string[] {
-  const lines: string[] = [];
-  setLogSink((_level, line) => lines.push(line));
-  return lines;
-}
-
-afterEach(() => {
-  setLogSink();
-});
-
 /** A worker that takes the job and then does what the test says: nothing, exit, or nonsense. */
 function worker() {
   const listeners: { message?: (message: unknown) => void; exit?: (code: number) => void } = {};
@@ -57,7 +45,7 @@ function worker() {
 
 describe("a publish's sign-in reaches no log (ADR 0018 §1)", () => {
   it("not when the worker times out, exits or answers something else", async () => {
-    const lines = logged();
+    const lines = loggedLines();
     for (const end of ["timeout", "exit", "nonsense"] as const) {
       const made = worker();
       const runner = createExportRunner(
@@ -84,7 +72,7 @@ describe("a publish's sign-in reaches no log (ADR 0018 §1)", () => {
   });
 
   it("not when something the handler didn't expect throws with it", async () => {
-    const lines = logged();
+    const lines = loggedLines();
     const fake = fakeIpc();
     registerPublishRun(fake.ipc, trustedSender, {
       site: () => ({

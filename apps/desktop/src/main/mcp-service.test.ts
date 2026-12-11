@@ -6,20 +6,12 @@ import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { describe, expect, it, vi } from "vitest";
 import type { AiRequest, AiResponse } from "../shared/ipc/ai.js";
 import { aiAppsFileSchema, createAiApps, NO_AI_APPS } from "./ai-apps.js";
-import { createCredentialStore, type SecretCipher } from "./credential-store.js";
+import { createCredentialStore } from "./credential-store.js";
+import { reversingCipher } from "./credential-store.test-helper.js";
 import { createJsonStore } from "./json-store.js";
 import type { McpListener, McpListenerOptions } from "./mcp-listener.js";
 import { answerMainTool, createMcpService } from "./mcp-service.js";
 import { siteChoices } from "./site-brief.js";
-
-const cipher: SecretCipher = {
-  isEncryptionAvailable: async () => true,
-  encryptString: async (text) => Buffer.from(`enc:${text}`),
-  decryptString: async (data) => ({
-    result: data.toString().slice(4),
-    shouldReEncrypt: false,
-  }),
-};
 
 const tempDir = tempDirFactory("webforge-mcp-service-");
 
@@ -35,7 +27,7 @@ function setUp(
       empty: NO_AI_APPS,
       onDamaged: "move-aside",
     }),
-    createCredentialStore(join(dir, "credentials.json"), cipher),
+    createCredentialStore(join(dir, "credentials.json"), reversingCipher()),
   );
   const listened: McpListenerOptions[] = [];
   const disconnected: string[] = [];
