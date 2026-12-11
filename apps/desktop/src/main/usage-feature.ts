@@ -1,11 +1,12 @@
 import { writeFile } from "node:fs/promises";
+import { appChannels } from "../shared/ipc/app.js";
 import type { UpdateChannel } from "../shared/update-channel.js";
 import type { AppFeature } from "./app-feature.js";
 import type { AppElectron } from "./app-parts.js";
 import type { CrashReports } from "./crash-reports.js";
 import { type DiagnosticsParts, registerDiagnosticsHandlers } from "./diagnostics-ipc.js";
 import type { NativeDialogs } from "./dialogs.js";
-import { registerIpcHandler } from "./ipc.js";
+import { registerDomain } from "./ipc.js";
 import { logFailure } from "./log.js";
 import { startupTimes } from "./startup-timing.js";
 import { recordUsage, setUsageSink, type UsageEvent } from "./usage.js";
@@ -37,10 +38,16 @@ export function usageFeature(
   let edited = true;
   return {
     register: (ipc, isTrustedSender) => {
-      registerIpcHandler(ipc, "recordUsage", isTrustedSender, (usage) => {
-        recordUsage(usage);
-        return null;
-      });
+      registerDomain(
+        ipc,
+        isTrustedSender,
+        { recordUsage: appChannels.recordUsage },
+        {
+          recordUsage: (usage) => {
+            recordUsage(usage);
+          },
+        },
+      );
       // Help › Diagnostics… (5.41, BD-2): the summary once it has loaded.
       if (diagnostics !== undefined) {
         registerDiagnosticsHandlers(ipc, isTrustedSender, {

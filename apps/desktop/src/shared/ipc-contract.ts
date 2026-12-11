@@ -49,7 +49,6 @@ export type { ExportResult } from "./ipc/site.js";
  * prefix = `window.webforge` key), so a new domain adds a file and one line in each object below.
  */
 export const ipcContract = {
-  ...appChannels,
   ...projectChannels,
 } as const;
 

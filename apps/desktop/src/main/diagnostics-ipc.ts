@@ -1,5 +1,6 @@
 import type { IpcMain } from "electron";
-import { registerIpcHandler } from "./ipc.js";
+import { appChannels } from "../shared/ipc/app.js";
+import { registerDomain } from "./ipc.js";
 import type { UsageSummary } from "./usage-summary.js";
 
 /** What Help › Diagnostics… works with in main (5.41, BD-2); fakes in tests. */
@@ -33,34 +34,46 @@ export function registerDiagnosticsHandlers(
     const { flattenSummary } = await import("./diagnostics.js");
     return flattenSummary(await summary.read());
   };
-  registerIpcHandler(ipc, "getDiagnostics", isTrustedSender, shown);
-  registerIpcHandler(ipc, "clearDiagnostics", isTrustedSender, async () => {
-    await (await parts.summary())?.clear();
-    return shown();
-  });
-  registerIpcHandler(ipc, "openDiagnosticsFolder", isTrustedSender, async () => {
-    // Electron answers an empty string when it opened the folder, and why not otherwise.
-    try {
-      return (await parts.openPath(parts.folder)) === "";
-    } catch {
-      return false;
-    }
-  });
-  registerIpcHandler(ipc, "saveDiagnostics", isTrustedSender, async () => {
-    const summary = await parts.summary();
-    if (summary === undefined) return "failed";
-    const path = await parts.chooseFile();
-    if (path === undefined) return "cancelled";
-    try {
-      const { CRASH_REPORTS_SAVED, diagnosticsReport } = await import("./diagnostics.js");
-      const report = diagnosticsReport(
-        await summary.read(),
-        parts.crashReports(CRASH_REPORTS_SAVED),
-      );
-      await parts.writeFile(path, report);
-      return "saved";
-    } catch {
-      return "failed";
-    }
-  });
+  registerDomain(
+    ipc,
+    isTrustedSender,
+    {
+      getDiagnostics: appChannels.getDiagnostics,
+      clearDiagnostics: appChannels.clearDiagnostics,
+      openDiagnosticsFolder: appChannels.openDiagnosticsFolder,
+      saveDiagnostics: appChannels.saveDiagnostics,
+    },
+    {
+      getDiagnostics: shown,
+      clearDiagnostics: async () => {
+        await (await parts.summary())?.clear();
+        return shown();
+      },
+      openDiagnosticsFolder: async () => {
+        // Electron answers an empty string when it opened the folder, and why not otherwise.
+        try {
+          return (await parts.openPath(parts.folder)) === "";
+        } catch {
+          return false;
+        }
+      },
+      saveDiagnostics: async () => {
+        const summary = await parts.summary();
+        if (summary === undefined) return "failed";
+        const path = await parts.chooseFile();
+        if (path === undefined) return "cancelled";
+        try {
+          const { CRASH_REPORTS_SAVED, diagnosticsReport } = await import("./diagnostics.js");
+          const report = diagnosticsReport(
+            await summary.read(),
+            parts.crashReports(CRASH_REPORTS_SAVED),
+          );
+          await parts.writeFile(path, report);
+          return "saved";
+        } catch {
+          return "failed";
+        }
+      },
+    },
+  );
 }

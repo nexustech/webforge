@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { z } from "zod";
 import { DIAGNOSTIC_COUNTS, DIAGNOSTIC_TIMINGS } from "../shared/diagnostic-counts.js";
 import { diagnosticsSchema } from "../shared/diagnostics.js";
-import { ipcContract } from "../shared/ipc-contract.js";
+import { appChannels } from "../shared/ipc/app.js";
 import { flattenSummary } from "./diagnostics.js";
 import { registerDiagnosticsHandlers } from "./diagnostics-ipc.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
@@ -125,7 +125,7 @@ describe("Help › Diagnostics… in main (5.41, BD-2)", () => {
       writeFile,
     });
 
-    expect(await fake.invoke(ipcContract.saveDiagnostics)).toBe("saved");
+    expect(await fake.invoke(appChannels.saveDiagnostics)).toBe("saved");
     expect(crashReports).toHaveBeenCalledWith(5);
     const [path, text] = writeFile.mock.calls[0] as unknown as [string, string];
     expect(path).toBe("C:/Users/rosa/Desktop/diagnostics.json");
@@ -135,10 +135,10 @@ describe("Help › Diagnostics… in main (5.41, BD-2)", () => {
     // Nothing of where it was kept: no path.
     expect(text).not.toContain("AppData");
 
-    expect(await fake.invoke(ipcContract.openDiagnosticsFolder)).toBe(true);
+    expect(await fake.invoke(appChannels.openDiagnosticsFolder)).toBe(true);
     expect(openPath).toHaveBeenCalledWith("C:/Users/rosa/AppData/Roaming/Webforge");
 
-    const cleared = await fake.invoke(ipcContract.clearDiagnostics);
+    const cleared = await fake.invoke(appChannels.clearDiagnostics);
     if (cleared === null) throw new Error("Nothing was cleared");
     expect(cleared.installId).toBe(NEW_INSTALL);
   });
@@ -154,8 +154,8 @@ describe("Help › Diagnostics… in main (5.41, BD-2)", () => {
       chooseFile: async () => "y",
       writeFile,
     });
-    expect(await fake.invoke(ipcContract.getDiagnostics)).toBeNull();
-    expect(await fake.invoke(ipcContract.saveDiagnostics)).toBe("failed");
+    expect(await fake.invoke(appChannels.getDiagnostics)).toBeNull();
+    expect(await fake.invoke(appChannels.saveDiagnostics)).toBe("failed");
     expect(writeFile).not.toHaveBeenCalled();
   });
 });
