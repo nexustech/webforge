@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { DomainApi } from "../ipc-api.js";
 import type { IpcEvent } from "../ipc-event.js";
 
 /**
@@ -22,7 +23,7 @@ export type UpdateStatus = z.infer<typeof updateStatusSchema>;
 /** IPC channels of the `updates` domain (`updates:*`). Each one's arguments are checked. */
 export const updatesChannels = {
   /** The update's state now, for a window that opens after main last said. */
-  updatesStatus: {
+  status: {
     channel: "updates:status",
     request: z.tuple([]),
     response: updateStatusSchema,
@@ -31,7 +32,7 @@ export const updatesChannels = {
    * Whether this build looks for updates by itself (`updatesSupported`): Settings › Updates says
    * so, or says how to update it instead (#1746, UR-6).
    */
-  updatesAutomatic: {
+  automatic: {
     channel: "updates:automatic",
     request: z.tuple([]),
     response: z.boolean(),
@@ -44,12 +45,11 @@ export const updatesEvents = {
   status: { channel: "updates:status-changed", args: z.tuple([updateStatusSchema]) },
 } as const satisfies Record<string, IpcEvent>;
 
-/** `window.webforge.updates`. */
-export interface UpdatesApi {
-  /** The update's state now. */
-  status(): Promise<UpdateStatus>;
-  /** Whether this build looks for updates by itself (#1746). */
-  automatic(): Promise<boolean>;
-  /** Calls `listener` whenever the update's state changes. Returns a stop function. */
-  onStatus(listener: (status: UpdateStatus) => void): () => void;
-}
+/** `window.webforge.updates`. One method for each of its calls (#1987). */
+export type UpdatesApi = DomainApi<
+  typeof updatesChannels,
+  {
+    /** Calls `listener` with each new status main sends. Returns a function that stops listening. */
+    readonly onStatus: (listener: (status: UpdateStatus) => void) => () => void;
+  }
+>;

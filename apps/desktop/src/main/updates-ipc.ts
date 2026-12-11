@@ -1,7 +1,8 @@
 import type { UpdateStatus } from "../shared/ipc/updates.js";
+import { updatesChannels } from "../shared/ipc/updates.js";
 import type { UpdateChannel } from "../shared/update-channel.js";
 import type { AppFeature } from "./app-feature.js";
-import { registerIpcHandler } from "./ipc.js";
+import { registerDomain } from "./ipc.js";
 import { logFailure } from "./log.js";
 import { createUpdateService, type Updater, type UpdateService } from "./updates.js";
 
@@ -19,14 +20,11 @@ export function updatesFeature(
 ): AppFeature {
   return {
     register: (ipc, isTrustedSender) => {
-      registerIpcHandler(
-        ipc,
-        "updatesStatus",
-        isTrustedSender,
-        () => service()?.status() ?? { state: "idle" },
-      );
-      // Whether this build looks for updates by itself, for Settings › Updates to say (#1746).
-      registerIpcHandler(ipc, "updatesAutomatic", isTrustedSender, () => supported);
+      registerDomain(ipc, isTrustedSender, updatesChannels, {
+        status: () => service()?.status() ?? { state: "idle" },
+        // Whether this build looks for updates by itself, for Settings › Updates to say (#1746).
+        automatic: () => supported,
+      });
     },
   };
 }

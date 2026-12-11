@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ipcContract } from "../shared/ipc-contract.js";
+import { trustChannels } from "../shared/ipc/trust.js";
 import type { CodeTrust } from "./code-trust.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { IPC_FAILED } from "./ipc.js";
@@ -27,7 +27,7 @@ describe("registerTrustHandlers (#649)", () => {
   it("says which of the open site's code isn't trusted, by position", async () => {
     const { invoke, trust } = handlers();
 
-    expect(await invoke(ipcContract.untrustedCode, SESSION, ["skim()", "go()", "x"])).toEqual({
+    expect(await invoke(trustChannels.untrusted, SESSION, ["skim()", "go()", "x"])).toEqual({
       status: "checked",
       untrusted: [0, 2],
     });
@@ -37,19 +37,19 @@ describe("registerTrustHandlers (#649)", () => {
   it("trusts code for the open site", async () => {
     const { invoke, trust } = handlers();
 
-    expect(await invoke(ipcContract.trustCode, SESSION, ["mine()"])).toEqual({ status: "trusted" });
+    expect(await invoke(trustChannels.trust, SESSION, ["mine()"])).toEqual({ status: "trusted" });
     expect(trust.trust).toHaveBeenCalledWith(SITE, ["mine()"]);
   });
 
   it("answers for no other site: a stale session, or none open", async () => {
     const stale = handlers();
     expect(
-      await stale.invoke(ipcContract.trustCode, "9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b1a", ["x"]),
+      await stale.invoke(trustChannels.trust, "9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b1a", ["x"]),
     ).toEqual({ status: "failed", reason: "stale-session" });
     expect(stale.trust.trust).not.toHaveBeenCalled();
 
     const none = handlers({ open: false });
-    expect(await none.invoke(ipcContract.untrustedCode, SESSION, ["x"])).toEqual({
+    expect(await none.invoke(trustChannels.untrusted, SESSION, ["x"])).toEqual({
       status: "failed",
       reason: "no-site",
     });
@@ -57,7 +57,7 @@ describe("registerTrustHandlers (#649)", () => {
 
   it("refuses a renderer it does not trust", async () => {
     await expect(
-      handlers().invokeFrom("https://elsewhere.example/", ipcContract.untrustedCode, SESSION, []),
+      handlers().invokeFrom("https://elsewhere.example/", trustChannels.untrusted, SESSION, []),
     ).rejects.toThrow(IPC_FAILED);
   });
 });
