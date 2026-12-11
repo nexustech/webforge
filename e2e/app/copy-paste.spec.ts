@@ -9,6 +9,7 @@ import { clickOnCanvas } from "./canvas-click.js";
 import { editor } from "./editor.js";
 import { launchSecondInstance, removeWhenFree, waitForCanvas } from "./launch.js";
 import { saveStatus } from "./save-status.js";
+import { RIGHT_PANELS } from "./selectors.js";
 import type { RendererWindow } from "./sites.js";
 import { expect, test as fixture } from "./test.js";
 
@@ -67,10 +68,11 @@ function createBakery(path: string): void {
 const test = fixture.extend<{ readonly opens: "Bakery" | "Florist" | undefined }>({
   opens: [undefined, { option: true }],
   launch: async ({ launch, opens }, use) => {
-    dir = mkdtempSync(join(tmpdir(), "webforge-copy-paste-"));
-    userData = join(dir, "user-data");
-    bakery = join(dir, "Bakery.wforge");
-    florist = join(dir, "Florist.wforge");
+    const made = mkdtempSync(join(tmpdir(), "webforge-copy-paste-"));
+    dir = made;
+    userData = join(made, "user-data");
+    bakery = join(made, "Bakery.wforge");
+    florist = join(made, "Florist.wforge");
     try {
       createBakery(bakery);
       ProjectStore.create(florist, { name: "Florist" }).close();
@@ -78,7 +80,7 @@ const test = fixture.extend<{ readonly opens: "Bakery" | "Florist" | undefined }
       const args = [...(launch.args ?? []), ...(opens === undefined ? [] : [site[opens]])];
       await use({ ...launch, userDataDir: userData, args });
     } finally {
-      void removeWhenFree(dir);
+      void removeWhenFree(made);
     }
   },
 });
@@ -93,7 +95,7 @@ test.describe(() => {
     // Select the Hero by clicking its padding (clicking its text edits the text), then copy.
     await clickOnCanvas(editor(page).canvas.locator(".site-hero"), { position: { x: 6, y: 6 } });
     await expect(
-      page.getByRole("region", { name: "Right panels" }).getByRole("heading", { name: "Hero" }),
+      page.getByRole("region", { name: RIGHT_PANELS }).getByRole("heading", { name: "Hero" }),
     ).toBeVisible();
     await page.keyboard.press("ControlOrMeta+c");
     await expect
@@ -118,7 +120,7 @@ test.describe(() => {
       .poll(() => hero.locator("img").evaluate((image: HTMLImageElement) => image.naturalWidth))
       .toBeGreaterThan(0);
     await page.getByRole("tab", { name: "Undo History" }).click();
-    await expect(page.locator(".undo-history__step").first()).toHaveText("Pasted Hero");
+    await expect(editor(page).undoSteps.first()).toHaveText("Pasted Hero");
     await expect(saveStatus(page)).toHaveText("Saved", {
       timeout: 10_000,
     });
@@ -174,7 +176,7 @@ test("keeps the shared Header out of copying, and pastes into the page while it 
   if (headerBox === null) throw new Error("Header not visible");
   await clickOnCanvas(header, { position: { x: headerBox.width / 2, y: 4 } });
   await expect(
-    page.getByRole("region", { name: "Right panels" }).getByRole("heading", { name: "Header" }),
+    page.getByRole("region", { name: RIGHT_PANELS }).getByRole("heading", { name: "Header" }),
   ).toBeVisible();
   await page.keyboard.press("ControlOrMeta+c");
   await expect(
@@ -213,9 +215,7 @@ test.describe(() => {
     await page.keyboard.press("ControlOrMeta+v");
 
     await page.getByRole("tab", { name: "Undo History" }).click();
-    await expect(page.locator(".undo-history__step").first()).toHaveText(
-      "Pasted image “Pasted image.png”",
-    );
+    await expect(editor(page).undoSteps.first()).toHaveText("Pasted image “Pasted image.png”");
     await expect(saveStatus(page)).toHaveText("Saved", {
       timeout: 10_000,
     });
@@ -283,7 +283,7 @@ test.describe(() => {
 
     await expect(video).toHaveCount(1);
     await page.getByRole("tab", { name: "Undo History" }).click();
-    await expect(page.locator(".undo-history__step").first()).toHaveText("Added Embed video");
+    await expect(editor(page).undoSteps.first()).toHaveText("Added Embed video");
     await expect(saveStatus(page)).toHaveText("Saved", {
       timeout: 10_000,
     });

@@ -10,6 +10,7 @@ import { editor } from "./editor.js";
 import { sizeWindow } from "./fits.js";
 import { expectGone } from "./gone.js";
 import { chooseFromMenu } from "./menus.js";
+import { RIGHT_PANELS } from "./selectors.js";
 import type { RendererWindow } from "./sites.js";
 import { stubFileDialogs } from "./sites.js";
 import { expect, test } from "./test.js";
@@ -39,7 +40,7 @@ async function themeOf(page: Page): Promise<{ preset: string; colors: Record<str
 /** `page`, the editor on the site, with its Theme tab shown. */
 async function openTheme(page: Page): Promise<Page> {
   await page
-    .getByRole("region", { name: "Right panels" })
+    .getByRole("region", { name: RIGHT_PANELS })
     .getByRole("tab", { name: "Theme", exact: true })
     .click();
   await expect(page.getByRole("heading", { name: "Theme: Light" })).toBeVisible();
@@ -84,7 +85,7 @@ test("a colour hard to read says so under it at once, in words, with a shade tha
   const brand = page.locator('[data-field="color.primary"]');
   await expect(brand.getByRole("listitem")).toHaveCount(0);
   // Simple mode shows no codes (LF-16): no hex code, and one text size for the site.
-  const theme = page.getByRole("region", { name: "Right panels" });
+  const theme = page.getByRole("region", { name: RIGHT_PANELS });
   await expect(theme.getByRole("textbox", { name: /hex code/ })).toHaveCount(0);
   await expect(theme.getByRole("combobox", { name: "Text size" })).toHaveValue("standard");
   await expect(theme.getByText(/\d\s?px\b/)).toHaveCount(0);
@@ -255,7 +256,7 @@ test("a change to a built-in theme saves the person's own, which another site ca
   // Both sites on one computer: the same user data, which the relaunch below keeps (test.ts).
   let page = firstPage;
   await page
-    .getByRole("region", { name: "Right panels" })
+    .getByRole("region", { name: RIGHT_PANELS })
     .getByRole("tab", { name: "Theme", exact: true })
     .click();
 
@@ -273,7 +274,7 @@ test("a change to a built-in theme saves the person's own, which another site ca
   ProjectStore.create(other, { name: "Other" }).close();
   ({ page } = await relaunch({ args: [other] }));
   await page
-    .getByRole("region", { name: "Right panels" })
+    .getByRole("region", { name: RIGHT_PANELS })
     .getByRole("tab", { name: "Theme", exact: true })
     .click();
   const themes = page.getByRole("combobox", { name: "Theme", exact: true });
@@ -409,63 +410,67 @@ function markShown(page: Page, device: string): Promise<void> {
   }, `Preview on ${device}`);
 }
 
-for (const size of [
-  { width: 960, height: 600 },
-  { width: 1366, height: 768 },
-]) {
-  test(`every kind's preview in Sections and elements is big enough to see at ${size.width} × ${size.height}, at its own size for an element (#1712)`, async ({
-    app,
-    page,
-  }) => {
-    // About forty kinds, on two devices, each drawn in turn.
-    test.setTimeout(timeForRun(3 * 60_000));
-    await openTheme(page);
-    await sizeWindow(app, page, size);
-    await chooseFromMenu(app, page, "Site", "Theme Studio…");
-    const studio = page.getByRole("dialog", { name: "Theme Studio" });
-    await studio.getByRole("tab", { name: "Sections and elements", exact: true }).click();
-    const kinds = studio.getByRole("combobox", { name: "Section or element to style" });
-    // Each kind, with whether it's a section (drawn as a page, scaled) or an element.
-    const all = await kinds.evaluate((select) =>
-      [...(select as HTMLSelectElement).options].map((option) => ({
-        type: option.value,
-        section: option.closest("optgroup")?.label === "Sections",
-      })),
-    );
-    expect(all.map(({ type }) => type)).toEqual(
-      expect.arrayContaining(["Button", "Heading", "Icon", "Divider", "ContactButtons"]),
-    );
-    for (const device of ["Desktop", "Mobile"]) {
-      // One device at a time in a short window, with a switch between them.
-      const toggle = studio.getByRole("radio", { name: device, exact: true });
-      if ((await toggle.count()) > 0) await toggle.click();
-      for (const { type, section } of all) {
-        // The kind shown when Sections and elements opens is drawn already.
-        if ((await kinds.inputValue()) !== type) await markShown(page, device);
-        await kinds.selectOption({ value: type });
-        const where = `${type} on ${device} at ${size.width} × ${size.height}`;
-        await expect
-          .poll(
-            async () => {
-              const drawn = await drawnPreview(page, device);
-              if (drawn === null) return "not drawn yet";
-              if (drawn.height < 48) return `${drawn.height} px tall`;
-              // A section shows a page's layout, scaled; an element is drawn at its own size, its
-              // text at least 11 px once scaled down (rounding aside).
-              if (!section && drawn.text !== null && drawn.text < 10.99)
-                return `text ${drawn.text} px (${drawn.transform})`;
-              if (type === "Divider" && (drawn.rule ?? 0) <= 0) return "no rule";
-              // They float at their own size on a site, so they're drawn so here (#1725).
-              if (type === "ContactButtons" && (drawn.buttons ?? 0) < 32) {
-                return `buttons ${drawn.buttons} px`;
-              }
-              if (drawn.outside.length > 0) return `outside: ${drawn.outside.join(", ")}`;
-              return "fits";
-            },
-            { message: where, timeout: OPEN_WAIT },
-          )
-          .toBe("fits");
+test.describe(() => {
+  // About forty kinds, on two devices, each drawn in turn: set before the fixture's launch, which
+  // then adds its own time, as a test's own setTimeout after the launch wouldn't (launch.ts).
+  test.describe.configure({ timeout: timeForRun(3 * 60_000) });
+
+  for (const size of [
+    { width: 960, height: 600 },
+    { width: 1366, height: 768 },
+  ]) {
+    test(`every kind's preview in Sections and elements is big enough to see at ${size.width} × ${size.height}, at its own size for an element (#1712)`, async ({
+      app,
+      page,
+    }) => {
+      await openTheme(page);
+      await sizeWindow(app, page, size);
+      await chooseFromMenu(app, page, "Site", "Theme Studio…");
+      const studio = page.getByRole("dialog", { name: "Theme Studio" });
+      await studio.getByRole("tab", { name: "Sections and elements", exact: true }).click();
+      const kinds = studio.getByRole("combobox", { name: "Section or element to style" });
+      // Each kind, with whether it's a section (drawn as a page, scaled) or an element.
+      const all = await kinds.evaluate((select) =>
+        [...(select as HTMLSelectElement).options].map((option) => ({
+          type: option.value,
+          section: option.closest("optgroup")?.label === "Sections",
+        })),
+      );
+      expect(all.map(({ type }) => type)).toEqual(
+        expect.arrayContaining(["Button", "Heading", "Icon", "Divider", "ContactButtons"]),
+      );
+      for (const device of ["Desktop", "Mobile"]) {
+        // One device at a time in a short window, with a switch between them.
+        const toggle = studio.getByRole("radio", { name: device, exact: true });
+        if ((await toggle.count()) > 0) await toggle.click();
+        for (const { type, section } of all) {
+          // The kind shown when Sections and elements opens is drawn already.
+          if ((await kinds.inputValue()) !== type) await markShown(page, device);
+          await kinds.selectOption({ value: type });
+          const where = `${type} on ${device} at ${size.width} × ${size.height}`;
+          await expect
+            .poll(
+              async () => {
+                const drawn = await drawnPreview(page, device);
+                if (drawn === null) return "not drawn yet";
+                if (drawn.height < 48) return `${drawn.height} px tall`;
+                // A section shows a page's layout, scaled; an element is drawn at its own size, its
+                // text at least 11 px once scaled down (rounding aside).
+                if (!section && drawn.text !== null && drawn.text < 10.99)
+                  return `text ${drawn.text} px (${drawn.transform})`;
+                if (type === "Divider" && (drawn.rule ?? 0) <= 0) return "no rule";
+                // They float at their own size on a site, so they're drawn so here (#1725).
+                if (type === "ContactButtons" && (drawn.buttons ?? 0) < 32) {
+                  return `buttons ${drawn.buttons} px`;
+                }
+                if (drawn.outside.length > 0) return `outside: ${drawn.outside.join(", ")}`;
+                return "fits";
+              },
+              { message: where, timeout: OPEN_WAIT },
+            )
+            .toBe("fits");
+        }
       }
-    }
-  });
-}
+    });
+  }
+});
