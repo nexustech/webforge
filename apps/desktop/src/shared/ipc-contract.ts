@@ -52,7 +52,6 @@ export const ipcContract = {
   ...appChannels,
   ...projectChannels,
   ...aiChannels,
-  ...publishChannels,
   ...assistantChannels,
 } as const;
 

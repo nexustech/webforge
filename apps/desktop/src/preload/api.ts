@@ -59,7 +59,7 @@ export function createWebforgeApi(
     templates: callsOf(callEntry, templatesChannels),
     themes: callsOf(callEntry, themesChannels),
     preview: previewApi(callEntry, listen),
-    publish: publishApi(call, listen),
+    publish: publishApi(callEntry, listen),
     trust: callsOf(callEntry, trustChannels),
     versions: versionsApi(callEntry, listen),
     mcp: callsOf(callEntry, mcpChannels),
