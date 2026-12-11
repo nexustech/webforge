@@ -28,6 +28,8 @@ const KEYED_BY_METHOD: readonly (keyof typeof domains)[] = [
   "publish",
   "site",
   "versions",
+  "assistant",
+  "app",
 ];
 
 describe("ipcContract", () => {

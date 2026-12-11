@@ -4,6 +4,7 @@ import { DEFAULT_THEME, type SiteSnapshot } from "@webforge/model";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ExportOutcome } from "../shared/export-worker-protocol.js";
+import { appChannels } from "../shared/ipc/app.js";
 import { mediaChannels } from "../shared/ipc/media.js";
 import { publishChannels } from "../shared/ipc/publish.js";
 import type { ExportRequest } from "../shared/ipc/site.js";
@@ -212,8 +213,8 @@ describe("the usage summary holds nothing of a site (BD-1)", () => {
     ]);
 
     // What the editor tells it: names shaped like a list's, but on none of its lists.
-    await invoke(ipcContract.recordUsage, { kind: "added", type: "Marker5d81ce" });
-    await invoke(ipcContract.recordUsage, { kind: "command", id: "site.export" });
+    await invoke(appChannels.recordUsage, { kind: "added", type: "Marker5d81ce" });
+    await invoke(appChannels.recordUsage, { kind: "command", id: "site.export" });
 
     await feature.quit?.();
     const lines = readdirSync(dir)

@@ -108,7 +108,10 @@ export const mcpChannels = {
     ]),
     response: statusSchema,
   },
-  /** Pairs an app by the name the person gives it; only while *AI apps* is on. */
+  /**
+   * Pairs an app by the name the person gives it and its kind (`AI_CLIENTS`); only while *AI apps*
+   * is on.
+   */
   add: {
     channel: "mcp:add",
     request: z.tuple([z.string().max(1_000), z.enum(AI_CLIENT_IDS)]),

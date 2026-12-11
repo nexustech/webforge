@@ -9,7 +9,7 @@ import {
 import { siteLibrary } from "@webforge/site-components";
 import { createFakeEngine } from "@webforge/test-utils/renderer";
 import { describe, expect, it, vi } from "vitest";
-import type { NativeMenus } from "../../shared/ipc/app.js";
+import type { AppApi } from "../../shared/ipc/app.js";
 import { starterSite } from "../../shared/starter-site.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { createCommandRegistry } from "../shell/commands.js";
@@ -113,7 +113,7 @@ describe("registerElementCommands (1.30, F-ED-25, F-ED-27)", () => {
     try {
       const { session, engine, registry } = setUp();
       const app = {
-        setNativeMenus: vi.fn(async (_menus: NativeMenus) => null),
+        setNativeMenus: vi.fn<AppApi["setNativeMenus"]>(async () => null),
         onRunCommand: vi.fn(() => () => undefined),
       };
       const doc = { querySelector: () => null, execCommand: () => true };

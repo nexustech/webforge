@@ -178,7 +178,7 @@ export type CleanUpVersionsResult = z.infer<typeof cleanUpResultSchema>;
 
 /** IPC channels of the `versions` domain (`versions:*`), on the open site (F-SITE-4, 4.6). */
 export const versionsChannels = {
-  /** The open site's versions, and the space they take. */
+  /** The open site's versions, newest first, and the space they take. */
   list: {
     channel: "versions:list",
     request: z.tuple([sessionIdSchema]),
@@ -187,7 +187,7 @@ export const versionsChannels = {
   /**
    * Saves the site as a version, with a picture of the canvas, once main has asked the renderer to
    * save its last changes (ADR 0018 §3). An automatic one deletes the oldest automatic
-   * versions past the person's Versions kept.
+   * versions past the person's Versions kept. The renderer ends the canvas's edit first.
    */
   save: {
     channel: "versions:save",
@@ -201,8 +201,8 @@ export const versionsChannels = {
     response: saveResultSchema,
   },
   /**
-   * Renames a version or keeps it (#1484, #1494): one request for both. Neither changes the site,
-   * so neither is an undo step.
+   * Renames a version or keeps it (#1484, #1494): one request for both. An empty name puts back
+   * the version's own. Neither changes the site, so neither is an undo step.
    */
   update: {
     channel: "versions:update",

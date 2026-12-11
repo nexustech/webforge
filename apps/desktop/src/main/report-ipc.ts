@@ -1,5 +1,6 @@
 import type { IpcMain } from "electron";
-import { registerIpcHandler } from "./ipc.js";
+import { appChannels } from "../shared/ipc/app.js";
+import { registerDomain } from "./ipc.js";
 import type { ReportCalls } from "./report-problem.js";
 
 /**
@@ -11,19 +12,22 @@ export function registerReportHandlers(
   isTrustedSender: (senderUrl: string) => boolean,
   calls: () => Promise<ReportCalls>,
 ): void {
-  registerIpcHandler(ipc, "getReportInfo", isTrustedSender, async () =>
-    (await calls()).getReportInfo(),
-  );
-  registerIpcHandler(ipc, "openReport", isTrustedSender, async (route, text) =>
-    (await calls()).openReport(route, text),
-  );
-  registerIpcHandler(ipc, "captureWindow", isTrustedSender, async () =>
-    (await calls()).captureWindow(),
-  );
-  registerIpcHandler(ipc, "saveWindowCapture", isTrustedSender, async () =>
-    (await calls()).saveWindowCapture(),
-  );
-  registerIpcHandler(ipc, "discardWindowCapture", isTrustedSender, async () =>
-    (await calls()).discardWindowCapture(),
+  registerDomain(
+    ipc,
+    isTrustedSender,
+    {
+      getReportInfo: appChannels.getReportInfo,
+      openReport: appChannels.openReport,
+      captureWindow: appChannels.captureWindow,
+      saveWindowCapture: appChannels.saveWindowCapture,
+      discardWindowCapture: appChannels.discardWindowCapture,
+    },
+    {
+      getReportInfo: async () => (await calls()).getReportInfo(),
+      openReport: async (route, text) => (await calls()).openReport(route, text),
+      captureWindow: async () => (await calls()).captureWindow(),
+      saveWindowCapture: async () => (await calls()).saveWindowCapture(),
+      discardWindowCapture: async () => (await calls()).discardWindowCapture(),
+    },
   );
 }

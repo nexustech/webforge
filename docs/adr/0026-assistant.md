@@ -311,6 +311,8 @@ interface AssistantApi {
 }
 ```
 
+_Since #1987 (part 5b, 11 Dec 2026), `AssistantApi` is generated from `assistantChannels` in `shared/ipc/assistant.ts`, and `cancelSignIn`, `setSiteConsent`, `stop`, `newConversation` and `discardHeld` answer `null`, as their channels do, rather than `Promise<void>` as sketched above. The coordinating session ruled it, as for `mcp`'s `seenMoved`; no caller reads the answer._
+
 **Events main pushes** (`assistant:event`). They're in order per reply. A reply's events name its site's session and the reply; `limit` and `status` are the app's, and name no session, as main has none to name for them with no site open:
 
 ```ts

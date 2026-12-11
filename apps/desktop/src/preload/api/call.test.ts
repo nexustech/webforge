@@ -4,7 +4,6 @@ import { appEvents } from "../../shared/ipc/app.js";
 import type { IpcChannels } from "../../shared/ipc-api.js";
 import {
   callsOf,
-  createCall,
   createCallEntry,
   createListen,
   createSubscribe,
@@ -99,7 +98,7 @@ describe("logDroppedEvent (#1986)", () => {
   it("logs the event's channel through the failure log, as code only", async () => {
     const invoke = vi.fn(async () => null);
 
-    logDroppedEvent(createCall(invoke))("app:flush");
+    logDroppedEvent(createCallEntry(invoke))("app:flush");
 
     await vi.waitFor(() => expect(invoke).toHaveBeenCalled());
     expect(invoke.mock.calls).toEqual([["app:log-failure", "ipc.event", "dropped app:flush"]]);
@@ -110,7 +109,7 @@ describe("logDroppedEvent (#1986)", () => {
       throw new Error("main has gone");
     });
 
-    expect(() => logDroppedEvent(createCall(invoke))("app:flush")).not.toThrow();
+    expect(() => logDroppedEvent(createCallEntry(invoke))("app:flush")).not.toThrow();
     await vi.waitFor(() => expect(invoke).toHaveBeenCalled());
   });
 });
