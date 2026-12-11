@@ -32,7 +32,7 @@ export function registerFailureLog(
         recent = recent.filter((logged) => time - logged < 60_000);
         if (recent.length >= MAX_LOGGED_PER_MINUTE) {
           dropped += 1;
-          return null;
+          return;
         }
         recent.push(time);
         if (dropped > 0) {
@@ -40,7 +40,6 @@ export function registerFailureLog(
           dropped = 0;
         }
         log.warn("The editor handled a failure", { context, code });
-        return null;
       },
     },
   );
