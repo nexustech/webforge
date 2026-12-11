@@ -119,7 +119,7 @@ export function browserProcesses(listed: readonly Listed[], worker: number): rea
 }
 
 /** Resolves `true` once `promise` has settled, or `false` after `ms`. */
-export const settlesWithin = (promise: Promise<unknown>, ms: number): Promise<boolean> =>
+const settlesWithin = (promise: Promise<unknown>, ms: number): Promise<boolean> =>
   Promise.race([
     promise.then(
       () => true,
