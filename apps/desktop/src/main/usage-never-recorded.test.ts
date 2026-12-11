@@ -5,7 +5,7 @@ import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ExportOutcome } from "../shared/export-worker-protocol.js";
 import { mediaChannels } from "../shared/ipc/media.js";
-import type { SiteApi } from "../shared/ipc/site.js";
+import type { ExportRequest } from "../shared/ipc/site.js";
 import { siteChannels } from "../shared/ipc/site.js";
 import { ipcContract } from "../shared/ipc-contract.js";
 import { registerExportHandlers } from "./export-ipc.js";
@@ -139,7 +139,7 @@ describe("the usage summary holds nothing of a site (BD-1)", () => {
       open: async () => "opened",
       show: async () => "opened",
     });
-    const exportRequest: Parameters<SiteApi["export"]>[1] = {
+    const exportRequest: ExportRequest = {
       snapshot,
       media: [
         {

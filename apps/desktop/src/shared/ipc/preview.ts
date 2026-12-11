@@ -174,7 +174,10 @@ export const previewEvents = {
 export type PreviewApi = DomainApi<
   typeof previewChannels,
   {
-    /** Calls `listener` when the phone preview stops. Returns a function that stops listening. */
+    /**
+     * Calls `listener` when the preview on the local network stops by itself, until the returned
+     * function is called.
+     */
     readonly onPhoneStopped: (listener: () => void) => () => void;
   }
 >;

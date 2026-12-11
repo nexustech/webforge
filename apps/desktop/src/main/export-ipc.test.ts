@@ -2,7 +2,7 @@ import type { SiteSnapshot } from "@webforge/model";
 import { DEFAULT_THEME } from "@webforge/model";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ExportOutcome } from "../shared/export-worker-protocol.js";
-import type { ExportChoices, SiteApi } from "../shared/ipc/site.js";
+import type { ExportChoices, ExportRequest } from "../shared/ipc/site.js";
 import { siteChannels } from "../shared/ipc/site.js";
 import {
   type ExportDeps,
@@ -32,7 +32,7 @@ const folder: ExportChoices = {
   askWebAddress: true,
 };
 const zip: ExportChoices = { ...folder, format: "zip", minify: true, developerFiles: true };
-const request: Parameters<SiteApi["export"]>[1] = {
+const request: ExportRequest = {
   snapshot,
   media: [
     {
@@ -106,7 +106,7 @@ function setUp(dialogs: ExportDialogs, run: RunExport | ExportOutcome = exported
     readMedia,
     opened,
     /** Exports `request` as operation `operationId` (A14). */
-    invoke: (request: Parameters<SiteApi["export"]>[1], operationId = OPERATION) =>
+    invoke: (request: ExportRequest, operationId = OPERATION) =>
       fake.invoke(siteChannels.export, SITE_A, request, operationId),
     /** Sends an export request the contract refuses, as it is. */
     invokeRefused: (request: unknown) =>

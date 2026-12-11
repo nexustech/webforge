@@ -271,7 +271,10 @@ export const versionsEvents = {
 export type VersionsApi = DomainApi<
   typeof versionsChannels,
   {
-    /** Calls `listener` when main saves a version (an AI app's). Returns a stop function. */
+    /**
+     * Calls `listener` with each version main saves, by its opening and id (#1561), until the
+     * returned function is called.
+     */
     readonly onSaved: (listener: (sessionId: string, id: string) => void) => () => void;
   }
 >;
