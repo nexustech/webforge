@@ -54,7 +54,7 @@ What each one builds, checks and writes, and how CI runs it, is in `docs/command
 - `pnpm e2e`: CI runs it on Linux and Windows for every ready PR, and on macOS for one that touches what can behave differently there (see _CI and merging_), so on this machine run only the specs a change touches (`pnpm e2e app/<name>.spec.ts`, with no `--`), when touching main, preload, the renderer bootstrap, security settings, site components or the pipeline; all of it only to chase a failure CI found.
 - `pnpm e2e:packaged`: run it when touching packaging, Fuses or native modules.
 - `pnpm visual`: run it when touching `packages/editor-ui`, `packages/site-components` or `packages/templates`.
-- `pnpm visual:docker` (`pnpm visual` with CI's screenshots; Docker Desktop must be running; `--update` also rewrites changed screenshots): run it before marking a PR ready whenever stories were added or changed, and commit the screenshots with the PR.
+- `pnpm visual:docker` (`pnpm visual` with CI's screenshots, in CI's container; Docker Desktop must be running; `--update` also rewrites changed screenshots): run it before marking a PR ready whenever stories were added or changed, and commit the screenshots with the PR.
 - `pnpm template-thumbnails`: run it after adding a template or changing one, or anything its home page is drawn with, and commit the result.
 - `pnpm bench`: run it when touching the hot paths of the history, autosave's commit, the export, the preview's builds or Site Check.
 - `pnpm e2e:perf`: run it before and after performance work and when upgrading Puck.
