@@ -72,7 +72,7 @@ const IPC_DOMAIN = [
   "apps/desktop/src/shared/ipc-sessions.test.ts",
   "apps/desktop/src/shared/webforge-api.ts",
   "apps/desktop/src/preload/api.ts",
-  "apps/desktop/src/main/app.ts",
+  "apps/desktop/src/main/app-features.ts",
 ];
 
 /** An IPC domain whose calls don't read or change the open site. */
@@ -376,8 +376,10 @@ describe("scaffold", () => {
     expect(read(root, "apps/desktop/src/preload/api.ts")).toContain(
       "    calendar: callsOf(callEntry, calendarChannels),",
     );
-    // Last in the app's features (#985).
-    expect(read(root, "apps/desktop/src/main/app.ts")).toContain("    calendarFeature(),\n  ];");
+    // Last in the app's features (#985), which live apart from app.ts (#2365).
+    const features = read(root, "apps/desktop/src/main/app-features.ts");
+    expect(features).toContain('  "calendar",\n] as const;');
+    expect(features).toContain("    calendar: calendarFeature(),\n  };");
     const handlers = read(root, "apps/desktop/src/main/calendar-ipc.ts");
     expect(handlers).toContain("export function calendarFeature(): AppFeature {");
     // One definition per call (#1987): the domain's record registered whole, never a call by name.
@@ -416,8 +418,8 @@ describe("scaffold", () => {
     expect(read(root, "apps/desktop/src/main/calendar-ipc.test.ts")).toContain(
       "refuses a site a hand-off has replaced",
     );
-    expect(read(root, "apps/desktop/src/main/app.ts")).toContain(
-      "    calendarFeature((session) => projectSession.staleReason(session) === undefined),\n  ];",
+    expect(read(root, "apps/desktop/src/main/app-features.ts")).toContain(
+      "    calendar: calendarFeature((session) => projectSession.staleReason(session) === undefined),\n  };",
     );
     expect(read(root, "apps/desktop/src/shared/ipc-sessions.test.ts")).toContain(
       '  "calendar:status",\n] as const;',
@@ -471,6 +473,12 @@ describe("scaffold's refusals", () => {
     expect(() => planFor("ipc-domain", "Clipboard", { root: REPO, reach: APP })).toThrow(
       /exists already/,
     );
+    // A feature with no contract of its own keeps its name too: the features are keyed by it.
+    for (const taken of ["Usage", "Backups"]) {
+      expect(() => planFor("ipc-domain", taken, { root: REPO, reach: APP }), taken).toThrow(
+        /APP_FEATURE_ORDER has \w+ already/,
+      );
+    }
     // Every channel says whether it reads or changes the open site (R6, #979).
     for (const reach of [undefined, { site: false, reason: " " } as const]) {
       expect(() =>
