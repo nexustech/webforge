@@ -697,7 +697,10 @@ export const CANVAS_START_TIMEOUT_MS = 30_000;
  * - The styles and fonts change the layout when they arrive (a heading set in its font is wider or
  *   narrower), so clicks, hovers, drags and measurements wait for them.
  * - The cover takes the clicks until then: a click on the canvas lands on it and selects nothing
- *   (#1101). A forced click or `page.mouse` doesn't wait for it, as an ordinary click does.
+ *   (#1101). No click waits for it (#2340). Playwright checks that an iframe is its parent's hit
+ *   target only where neither it nor an ancestor is transformed, and Puck scales the canvas's
+ *   root (`transform: scale(zoom)`, at 100% too), so an ordinary click on the canvas lands on the
+ *   cover, as a forced click or `page.mouse` does. `clickOnCanvas` checks the point itself.
  *
  * Like the launch, the wait doesn't count against the running test's timeout (#1582).
  */
