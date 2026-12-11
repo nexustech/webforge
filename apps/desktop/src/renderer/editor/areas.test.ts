@@ -146,10 +146,12 @@ describe("connectAreas' services (#984)", () => {
       provides: [
         // @ts-expect-error: a service is made from the window's context, which has no engine.
         provide(Engine, ({ engine }: EditorContext) => engine),
+        // @ts-expect-error: unannotated, the window's context has no `engine` to take.
+        provide(Engine, ({ engine }) => engine),
       ],
       register: () => () => undefined,
     };
-    expect(engineMaker.provides).toHaveLength(1);
+    expect(engineMaker.provides).toHaveLength(2);
   });
 });
 
