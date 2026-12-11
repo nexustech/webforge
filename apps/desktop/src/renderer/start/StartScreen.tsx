@@ -26,7 +26,7 @@ import type { WebforgeApi } from "../../shared/webforge-api.js";
 import { createSettingsRegistry } from "../editor/settings-registry.js";
 import { openHelpWith } from "../help/index.js";
 import { reportFailure } from "../log.js";
-import { registerAppSettings, SettingsHost } from "../settings/index.js";
+import { SettingsHost } from "../settings/index.js";
 import { AppMark } from "../shell/AppMark.js";
 import {
   CommandRegistryProvider,
@@ -39,8 +39,8 @@ import { createPreferencesStore } from "../shell/preferences-store.js";
 import { useShownTheme } from "../shell/shown-theme.js";
 import { TitleBar } from "../shell/TitleBar.js";
 import { createWindowDialogs, WindowDialogs } from "../shell/window-dialogs.js";
+import { connectStartAreas } from "../start-areas.js";
 import { watchUpdates } from "../updates/index.js";
-import { connectStartAreas } from "./areas.js";
 import {
   isSiteOpening,
   openSiteWith,
@@ -87,11 +87,6 @@ export function StartScreen({ info, preferences, api, restart, locale }: StartSc
   const { project } = api;
 
   useEffect(() => installCommandShortcuts(window, registry), [registry]);
-  // The shell's Help items and AI apps, as the editor's window lists them (#2008): no site is open.
-  useEffect(
-    () => connectStartAreas({ api, commands: registry, windowDialogs, info, siteOpen: false }),
-    [api, registry, windowDialogs, info],
-  );
 
   // File › Settings… with the app's own parts (#1016): its look, devices and updates can be set
   // before any site is open. A new appearance shows at once, as in the editor.
@@ -102,29 +97,21 @@ export function StartScreen({ info, preferences, api, restart, locale }: StartSc
       { preferences: (change) => api.prefs.set(change) },
     ),
   );
-  // Whether this build looks for updates by itself, for Settings › Updates to say (#1746).
-  const updatesAutomatic = useRef<boolean>(undefined);
-  useEffect(() => {
-    api.updates
-      .automatic()
-      .then((answer) => {
-        updatesAutomatic.current = answer;
-      })
-      .catch((error: unknown) => reportFailure("settings.updatesAutomatic", error));
-  }, [api]);
-  // Its AI apps line too (#1244): an app is connected here, before it's asked for a site (4.12a).
+  // The shell's Help items, AI apps and Settings' app parts, the editor's window's own areas
+  // (#2008): no site is open. AI apps is there before any site exists, so an app can be connected
+  // ahead of asking it for one (#1244, 4.12a).
   useEffect(
     () =>
-      registerAppSettings(
+      connectStartAreas({
+        api,
+        commands: registry,
+        windowDialogs,
+        info,
+        siteOpen: false,
+        preferences: preferenceStore,
         settings,
-        preferenceStore,
-        () => {
-          registry.run(COMMAND_IDS.aiApps);
-        },
-        info.version,
-        () => updatesAutomatic.current,
-      ),
-    [settings, preferenceStore, info.version, registry],
+      }),
+    [api, registry, windowDialogs, info, preferenceStore, settings],
   );
   // The theme chosen in Settings, and the computer's while the person follows it (#1169): the
   // window's, and the toasts' too (#1970).

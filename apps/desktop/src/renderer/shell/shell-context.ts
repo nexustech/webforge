@@ -1,6 +1,8 @@
 import type { AppInfo } from "../../shared/ipc-contract.js";
 import type { WebforgeApi } from "../../shared/webforge-api.js";
+import type { SettingsRegistry } from "../editor/settings-registry.js";
 import type { CommandRegistry } from "./commands.js";
+import type { PreferencesStore } from "./preferences-store.js";
 import type { WindowDialogRegistry } from "./window-dialogs.js";
 
 /**
@@ -33,4 +35,23 @@ export type ShellArea = {
   readonly id: string;
   /** Registers the area on `ctx`; returns how to remove what it registered. */
   readonly register: (ctx: ShellContext) => () => void;
+};
+
+/**
+ * What the start screen gives its areas (#2008), and the editor's window gives too: the shell's
+ * context, and the person's preferences and the window's Settings dialog, which the app's own
+ * Settings parts register into. `settings-registry` is one of the editor's helpers the start
+ * screen's areas may use, as it imports nothing of the editor (`renderer-shell-leaves-stay-leaves`).
+ */
+export type StartContext = ShellContext & {
+  readonly preferences: PreferencesStore;
+  readonly settings: SettingsRegistry;
+};
+
+/** An area the start screen lists, as the editor's window does (#2008): on {@link StartContext}. */
+export type StartArea = {
+  /** A name for the area, unique in its list. */
+  readonly id: string;
+  /** Registers the area on `ctx`; returns how to remove what it registered. */
+  readonly register: (ctx: StartContext) => () => void;
 };

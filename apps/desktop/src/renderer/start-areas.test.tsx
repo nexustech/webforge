@@ -1,14 +1,16 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { WINDOW_AREAS } from "../areas.js";
-import { CommandRegistryProvider } from "../shell/command-context.js";
-import { COMMAND_IDS } from "../shell/command-ids.js";
-import { createCommandRegistry } from "../shell/commands.js";
-import type { ShellContext } from "../shell/shell-context.js";
-import { createWindowDialogs, WindowDialogs } from "../shell/window-dialogs.js";
-import { fakePreloadApi } from "../testing/preload.js";
-import { connectStartAreas, START_AREAS } from "./areas.js";
+import { WINDOW_AREAS } from "./areas.js";
+import { createSettingsRegistry } from "./editor/settings-registry.js";
+import { CommandRegistryProvider } from "./shell/command-context.js";
+import { COMMAND_IDS } from "./shell/command-ids.js";
+import { createCommandRegistry } from "./shell/commands.js";
+import { createPreferencesStore } from "./shell/preferences-store.js";
+import type { StartContext } from "./shell/shell-context.js";
+import { createWindowDialogs, WindowDialogs } from "./shell/window-dialogs.js";
+import { connectStartAreas, START_AREAS } from "./start-areas.js";
+import { fakePreloadApi } from "./testing/preload.js";
 
 afterEach(cleanup);
 
@@ -21,8 +23,8 @@ const CLAUDE = {
   unaskedUntil: null,
 };
 
-/** A window's shell context, with no session or panels: the start screen's, or the editor's. */
-function shellContext(siteOpen: boolean): ShellContext {
+/** The start screen's context, with no session or panels, or the editor's window's as far as it goes. */
+function shellContext(siteOpen: boolean): StartContext {
   return {
     api: fakePreloadApi({
       mcp: {
@@ -33,6 +35,8 @@ function shellContext(siteOpen: boolean): ShellContext {
     windowDialogs: createWindowDialogs(),
     info: { name: "Webforge", version: "1.0.0" },
     siteOpen,
+    preferences: createPreferencesStore(),
+    settings: createSettingsRegistry(),
   };
 }
 
@@ -41,7 +45,7 @@ describe("the start screen's areas (#2008)", () => {
     for (const area of START_AREAS) expect(WINDOW_AREAS).toContain(area);
   });
 
-  it("register the Help menu's items and AI apps with no site open, and remove them", () => {
+  it("register the Help menu's items, AI apps and Settings' app parts with no site open, and remove them", () => {
     const ctx = shellContext(false);
     const remove = connectStartAreas(ctx);
     for (const id of [
@@ -54,9 +58,11 @@ describe("the start screen's areas (#2008)", () => {
     ]) {
       expect(ctx.commands.get(id)).toBeDefined();
     }
+    expect(ctx.settings.list().map((entry) => entry.id)).toContain("interface");
     remove();
     expect(ctx.commands.list()).toEqual([]);
     expect(ctx.windowDialogs.list()).toEqual([]);
+    expect(ctx.settings.list()).toEqual([]);
   });
 
   for (const [siteOpen, shown] of [
