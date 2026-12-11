@@ -6,7 +6,6 @@ import { clipboardCommandsArea, styleCommandsArea } from "./clipboard/area.js";
 import { codeTrustArea } from "./code-trust/index.js";
 import { editPanelArea } from "./edit-panel/area.js";
 import type { Area, EditorContext, WindowContext } from "./editor/areas.js";
-import { EDITOR_SERVICES } from "./editor/Editor.js";
 import {
   canvasCommandsArea,
   canvasPointerArea,
@@ -21,7 +20,7 @@ import {
   textToolbarsArea,
 } from "./editor/editor-areas.js";
 import { createServices, type ServiceNeeds, type Services } from "./editor/services.js";
-import { CanvasView, SiteWide } from "./editor/window-services.js";
+import { CanvasView, EDITOR_SERVICES, SiteWide } from "./editor/window-services.js";
 import { exportCommandArea } from "./export/area.js";
 import { findReplacePanelArea } from "./find/area.js";
 import { helpForElementArea } from "./help/index.js";

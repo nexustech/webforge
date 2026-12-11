@@ -67,7 +67,7 @@ import { GripPicker } from "./GripPicker.js";
 import { createImagePickRequests } from "./image-picks.js";
 import type { Layer } from "./layers.js";
 import { SharedRegionBanner } from "./SharedRegionBanner.js";
-import type { ServiceNeeds, Services } from "./services.js";
+import type { Services } from "./services.js";
 import { confirmSharedRemovals } from "./shared-confirmations.js";
 import { canvasLayout } from "./shared-layout.js";
 import type { SharedSectionNaming } from "./shared-sections.js";
@@ -75,7 +75,7 @@ import type { CompileCanvasCss } from "./site-css.js";
 import { homePageDocument, SitePictureStage } from "./site-picture.js";
 import { installUndoToasts } from "./undo-toasts.js";
 import { useUi } from "./use-document.js";
-import { CanvasView, SiteWide } from "./window-services.js";
+import { CanvasView, EDITOR_SERVICES, SiteWide } from "./window-services.js";
 
 /** Props of {@link Editor}. */
 export type EditorProps = {
@@ -117,17 +117,6 @@ export type EditorProps = {
    * Header or Footer asks, and which Undo and Redo wait for.
    */
   readonly services: Services<WindowContext>;
-};
-
-/**
- * The services the editor reads itself (#2006), listed as an area lists its own: the question
- * before what changes more than the page shown (D7), which deleting or cutting an element of the
- * shared Header or Footer asks and Undo and Redo wait for, and the canvas toolbar's readout, whose
- * edges it draws. The composition root's test checks a provider gives each.
- */
-export const EDITOR_SERVICES: ServiceNeeds<WindowContext> = {
-  id: "editor",
-  uses: [SiteWide, CanvasView],
 };
 
 /** The View menu's options as the canvas takes them (F-ED-25), but for the editor's level. */

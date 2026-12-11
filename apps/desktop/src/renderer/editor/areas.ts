@@ -112,13 +112,15 @@ export type EditorDialogs = {
 /**
  * Registers `areas` on `ctx` in their order (2.20, B1), each with its `use` of `services`, which
  * the window made for both lists before either registers (#984, #2006); returns how to remove them
- * all, in the opposite order.
+ * all, in the opposite order. Throws before any registers on a service one uses that `services`
+ * doesn't hold, or one it provides that `services` wasn't made with.
  */
 export function connectAreas<Context extends ServiceUse, Base>(
   areas: readonly Area<Context, Base>[],
   ctx: Omit<Context, keyof ServiceUse>,
   services: Services<Base>,
 ): () => void {
+  services.check(areas);
   return disposers(
     ...areas.map((area) => area.register({ ...ctx, use: services.forArea(area) } as Context)),
   ).dispose;

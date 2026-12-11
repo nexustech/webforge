@@ -1,7 +1,9 @@
-import { describe, expect, it } from "vitest";
-import { APP_SERVICES, EDITOR_AREAS, WINDOW_AREAS } from "../areas.js";
+import { describe, expect, it, vi } from "vitest";
+import { APP_SERVICES, createWindowServices, EDITOR_AREAS, WINDOW_AREAS } from "../areas.js";
+import { createWindowDialogs } from "../shell/window-dialogs.js";
+import { registriesForTest, sessionWith } from "../testing/fixtures.js";
+import { preloadApiWith } from "../testing/preload-api.js";
 import { type Area, connectAreas, type EditorContext } from "./areas.js";
-import { EDITOR_SERVICES } from "./Editor.js";
 import {
   checkServices,
   createServices,
@@ -9,6 +11,8 @@ import {
   provide,
   type ServiceUse,
 } from "./services.js";
+import { createSettingsRegistry } from "./settings-registry.js";
+import { EDITOR_SERVICES } from "./window-services.js";
 
 /** A context of the tests' own: a log, and the services. */
 type Log = { readonly log: string[] } & ServiceUse;
@@ -138,6 +142,26 @@ describe("connectAreas' services (#984)", () => {
     expect(() => services.forArea({ id: "root" })(Label)).toThrow(/root uses "label"/);
   });
 
+  it("fails before any area of a list registers on a service the set doesn't hold (#2006)", () => {
+    const log: string[] = [];
+    const services = createServices([provider], { log: [] });
+    const first: LogArea = {
+      id: "first",
+      register: ({ log: lines }) => {
+        lines.push("first");
+        return () => undefined;
+      },
+    };
+
+    expect(() => connectAreas([first, user([Label])], { log }, services)).toThrow(
+      'user uses "label", which no area provides',
+    );
+    expect(() => connectAreas([first, { ...provider, id: "other" }], { log }, services)).toThrow(
+      /other provides "year", but the services weren't made with it/,
+    );
+    expect(log).toEqual([]);
+  });
+
   it("makes an editor area's service from the window's context, with no canvas engine", () => {
     // Only has to compile, or not: a service can't reach the engine, which comes and goes.
     const Engine = defineService<unknown>("engine");
@@ -160,6 +184,34 @@ describe("the composition root (2.20, B1)", () => {
     expect(() =>
       checkServices([...WINDOW_AREAS, ...EDITOR_AREAS, APP_SERVICES, EDITOR_SERVICES]),
     ).not.toThrow();
+  });
+
+  it("makes the window's services without calling main or listening to the site (#2006)", () => {
+    // Making one has no side effect (StrictMode makes them twice): an area does that as it registers.
+    const calls: ReturnType<typeof vi.fn>[] = [];
+    const api = preloadApiWith({}, () => {
+      const call = vi.fn();
+      calls.push(call);
+      return call;
+    });
+    const session = sessionWith();
+    const listened = [
+      vi.spyOn(session.history.document, "subscribe"),
+      vi.spyOn(session.ui, "subscribe"),
+    ];
+
+    createWindowServices({
+      ...registriesForTest(),
+      api,
+      session,
+      settings: createSettingsRegistry(),
+      appVersion: "0.0.0",
+      siteUiState: undefined,
+      windowDialogs: createWindowDialogs(),
+    });
+
+    expect(calls.filter((call) => call.mock.calls.length > 0)).toEqual([]);
+    expect(listened.map((spy) => spy.mock.calls.length)).toEqual([0, 0]);
   });
 
   it("names each area once", () => {
