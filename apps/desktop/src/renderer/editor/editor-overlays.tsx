@@ -14,7 +14,7 @@ export type EditorOverlayProps = {
  * the assistant's rewrite, a dialog the canvas's commands open. Drawn once, by the editor, with
  * the engine as it mounts and goes.
  */
-export type EditorOverlay = {
+type EditorOverlay = {
   /** Unique: "elementMenu". */
   readonly id: string;
   readonly component: ComponentType<EditorOverlayProps>;
