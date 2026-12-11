@@ -35,7 +35,7 @@ test("reaches a notice's Undo from Theme Studio by keyboard, and Escape there ke
   page,
 }) => {
   const canvas = editor(page).canvas;
-  const left = page.getByRole("region", { name: "Left panels" });
+  const left = editor(page).left;
   await left.getByRole("tab", { name: "Add" }).click();
   await left.getByRole("button", { name: "Features", exact: true }).click();
   const features = canvas.locator(".site-features").first();

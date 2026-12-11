@@ -1,0 +1,197 @@
+import { type PublishDestination, type SiteDoc, unpublishedRoots } from "@webforge/model";
+import { createStore, type StoreApi } from "zustand/vanilla";
+import type { WebforgeApi } from "../../shared/webforge-api.js";
+import type { CodeTrust } from "../editor/code-trust.js";
+import type { EditorSession } from "../editor/editor-session.js";
+import type { Loaded } from "../editor/loaded.js";
+import type { PublishRequests, VersionToRepublish } from "../editor/publish-requests.js";
+import { showElement } from "../editor/show-element.js";
+import { reportFailure } from "../log.js";
+import { netlifyThrough } from "./netlify-api.js";
+import { createPublishOutcomes, type PublishOutcomes } from "./PublishOutcomeDialogs.js";
+import { type PublishFlow, publishTo, republishTo } from "./publish-flow.js";
+
+/** How many elements of `site` aren't published, the outermost only (#1512). */
+export const unpublishedCount = (site: SiteDoc) => unpublishedRoots(site).length;
+
+/**
+ * What the Publish dialog shows: whether it's open, the saved version it'd republish, if one
+ * (4.6b), whether this build can sign in to Netlify through its page (4.2), and how many elements of
+ * the version being republished aren't published (#1512).
+ */
+type PublishState = {
+  readonly open: boolean;
+  readonly version: VersionToRepublish | undefined;
+  readonly canSignIn: Loaded<boolean>;
+  readonly versionUnpublished: { readonly id: string; readonly count: Loaded<number> };
+};
+
+/** What the controller works with: main, the open site, and the services Publish uses. */
+export type PublishControllerDeps = {
+  readonly api: Pick<WebforgeApi, "publish" | "versions" | "netlify">;
+  readonly session: Pick<EditorSession, "history" | "ui" | "showPage" | "select" | "flush">;
+  readonly codeTrust: Pick<CodeTrust, "confirm">;
+  /** The year the site was last published in, set as a publish goes live (F-CM-8). */
+  readonly publishedYear: StoreApi<number | undefined>;
+  readonly requests: PublishRequests;
+  /** How many of Site Check's issues there are to fix, which *Your site is live* says. */
+  readonly toFix: Pick<StoreApi<number>, "getState">;
+  readonly showSiteCheck: () => void;
+  readonly sessionId: () => string;
+};
+
+/** Publish's controller (see {@link createPublishController}). */
+export type PublishController = {
+  readonly state: StoreApi<PublishState>;
+  /** *Your site is live*, and the question before replacing another site in a folder. */
+  readonly outcomes: PublishOutcomes;
+  /** Netlify's calls for the open site. */
+  readonly netlify: ReturnType<typeof netlifyThrough>;
+  /** Opens the destinations, to publish the open site. */
+  open(): void;
+  /**
+   * Closes them. The version stays while the dialog fades out, so its title doesn't change; each
+   * way of opening it says afresh whether it republishes one.
+   */
+  close(): void;
+  /** Publishes, or republishes the version open, to `destination`: one at a time. */
+  publish(destination: PublishDestination): void;
+  /** Selects the open site's first element that isn't published (#1512). */
+  showUnpublished(): void;
+  /** Stops answering Version History's Republish, and reading what's started. */
+  dispose(): void;
+};
+
+/**
+ * What Publish does, apart from what draws it (#2007): its state, the one-publish-at-a-time guard,
+ * the unpublished count of a version being republished, the check of whether a Netlify site asks
+ * its visitors to log in, and Version History's Republish. Its shape, `(deps) => { state, actions,
+ * dispose }`, is the one the destinations' controller follows (#2010).
+ */
+export function createPublishController(deps: PublishControllerDeps): PublishController {
+  const { api, session, requests, sessionId } = deps;
+  let disposed = false;
+  const state = createStore<PublishState>(() => ({
+    open: false,
+    version: undefined,
+    canSignIn: { status: "loading" },
+    versionUnpublished: { id: "", count: { status: "loading" } },
+  }));
+  const set = (change: Partial<PublishState>) => {
+    if (!disposed) state.setState(change);
+  };
+  // Netlify destinations (4.4b): its calls for the open site, and whether this build can sign in
+  // through Netlify's page, which its OAuth client ID decides (4.2).
+  const netlify = netlifyThrough(api.netlify, sessionId);
+  api.netlify
+    .status()
+    .then((status) => set({ canSignIn: { status: "ready", value: status.canSignIn } }))
+    // Without it, only a pasted token: nothing else is held up.
+    .catch((error: unknown) => {
+      set({ canSignIn: { status: "failed" } });
+      reportFailure("publish.netlify", error);
+    });
+
+  // How many elements of the version being republished aren't published (#1512), read once a
+  // version: one not read is read again at its next Republish, and says nothing meanwhile, as
+  // Republish says why. Only the latest read's answer is kept, so two that cross, or one for a
+  // version asked for before another, change nothing.
+  let latest = 0;
+  const countVersion = (version: VersionToRepublish) => {
+    const { id, count } = state.getState().versionUnpublished;
+    if (id === version.id && count.status !== "failed") return;
+    latest += 1;
+    const reading = latest;
+    const counted = (next: Loaded<number>) => {
+      if (reading === latest) set({ versionUnpublished: { id: version.id, count: next } });
+    };
+    set({ versionUnpublished: { id: version.id, count: { status: "loading" } } });
+    api.versions
+      .readSite(sessionId(), version.id)
+      .then((read) =>
+        counted(
+          read.status === "ok"
+            ? { status: "ready", value: unpublishedCount(read.site) }
+            : { status: "failed" },
+        ),
+      )
+      .catch((error: unknown) => {
+        counted({ status: "failed" });
+        reportFailure("publish.unpublished", error);
+      });
+  };
+
+  const outcomes = createPublishOutcomes();
+  // One publish at a time: another waits for none, it's simply not started.
+  let publishing = false;
+  // The version the publish under way republishes, if it does.
+  let running: VersionToRepublish | undefined;
+  const flow: PublishFlow = {
+    site: () => session.history.document.getState(),
+    flushCanvas: () => session.flush(),
+    confirmCode: (site) => deps.codeTrust.confirm(site),
+    showSiteCheck: deps.showSiteCheck,
+    api: api.publish,
+    versions: api.versions,
+    sessionId,
+    askReplace: outcomes.askReplace,
+    // Live now: the site shows this year where its text has `{year}` (F-CM-8), and Version
+    // History lists where its versions went.
+    showLive: (live, destination) => {
+      deps.publishedYear.setState(new Date().getFullYear(), true);
+      requests.published();
+      outcomes.showLive(live, deps.toFix.getState());
+      // A Netlify site whose visitors get its log-in page, as a new project kept private does:
+      // said on Your site is live, since the API reports it live all the same (ADR 0006
+      // decision 6). A check that fails says nothing to the person, and is logged.
+      if (destination.kind === "netlify" && destination.siteId !== undefined) {
+        netlify
+          .checkAccess({ saved: destination.id }, destination.siteId)
+          .then((access) => {
+            if (access.status === "checked" && access.protected) {
+              outcomes.markProtected(live.operationId);
+            }
+          })
+          .catch((error: unknown) => reportFailure("publish.netlify.access", error));
+      }
+    },
+    // Still for the version being republished, if it's one: its password is typed again there.
+    showDestinations: () => set({ open: true, version: running }),
+  };
+  const close = () => set({ open: false });
+  const stopRepublish = requests.onRepublish((version) => {
+    countVersion(version);
+    set({ open: true, version });
+  });
+
+  return {
+    state,
+    outcomes,
+    netlify,
+    open: () => set({ open: true, version: undefined }),
+    close,
+    publish(destination) {
+      if (publishing) return;
+      publishing = true;
+      const { version } = state.getState();
+      running = version;
+      close();
+      const run =
+        version === undefined
+          ? publishTo(flow, destination)
+          : republishTo(flow, destination, version);
+      void run.finally(() => {
+        publishing = false;
+        running = undefined;
+      });
+    },
+    showUnpublished() {
+      const [first] = unpublishedRoots(session.history.document.getState());
+      if (first !== undefined) showElement(session, first.on, first.node.props.id);
+    },
+    dispose() {
+      disposed = true;
+      stopRepublish();
+    },
+  };
+}

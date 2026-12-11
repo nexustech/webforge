@@ -6,7 +6,7 @@ import { clickOnCanvas } from "./canvas-click.js";
 import { placeCaret } from "./caret.js";
 import { editor } from "./editor.js";
 import { expectGone } from "./gone.js";
-import { CANVAS_AREA, UNDO_STEP } from "./selectors.js";
+import { CANVAS_AREA } from "./selectors.js";
 import { expect, test } from "./test.js";
 
 // Site-wide confirmations (1.26, D7, F-ED-14): deleting a page, or an element of the shared Footer,
@@ -58,8 +58,8 @@ test.beforeEach(({ page: window }) => {
 
 const canvas = () => editor(page).canvas;
 const confirmation = () => page.getByRole("alertdialog");
-const right = () => page.getByRole("region", { name: "Right panels" });
-const steps = () => page.locator(UNDO_STEP);
+const right = () => editor(page).right;
+const steps = () => editor(page).undoSteps;
 /** A quick action of the selected element (a hovered element shows a bar of its own too). */
 const quickAction = (title: string) =>
   canvas()
@@ -75,7 +75,7 @@ test("deleting a page says how many pages change, and undo brings it back", asyn
     .click();
   await page.getByRole("menuitem", { name: "Delete…" }).click();
 
-  // About is in the menu every page shows: Home, About and "Not found".
+  // About is in the menu every page shows: Home, About and "Page not found".
   await expect(confirmation()).toHaveAccessibleName("Delete Page “About”?");
   await expect(confirmation()).toContainText(
     "3 pages of your site will change. You can undo it afterwards.",
@@ -94,10 +94,7 @@ test("deleting a page says how many pages change, and undo brings it back", asyn
 });
 
 test("deleting an element of the shared Footer asks first; undo waits for the answer", async () => {
-  await page
-    .getByRole("region", { name: "Left panels" })
-    .getByRole("tab", { name: "Undo History" })
-    .click();
+  await editor(page).left.getByRole("tab", { name: "Undo History" }).click();
   const hours = canvas().getByRole("heading", { name: "Opening hours" });
   const open = canvas().getByRole("heading", { name: /^Open daily/ });
 

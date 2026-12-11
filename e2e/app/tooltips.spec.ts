@@ -25,15 +25,14 @@ test.beforeEach(async ({ app }) => {
 });
 
 const canvas = () => editor(page).canvas;
-const toolbar = () => page.getByRole("toolbar", { name: "Canvas" });
-const layersTools = () =>
-  page.getByRole("region", { name: "Left panels" }).getByRole("toolbar", { name: "Layer actions" });
+const toolbar = () => editor(page).toolbar;
+const layersTools = () => editor(page).left.getByRole("toolbar", { name: "Layer actions" });
 const tooltip = () => page.getByRole("tooltip");
 /** The canvas chrome's tooltip, in the frame. */
 const frameTip = () => canvas().locator(".wf-tip");
 
 test("shows a toolbar's tooltips with their shortcuts, on hover and on the keyboard's focus", async () => {
-  const left = page.getByRole("region", { name: "Left panels" });
+  const left = editor(page).left;
   await hoverUntilShown(toolbar().getByRole("radio", { name: "Tablet" }), tooltip(), left);
   // Ctrl+2, or ⌘2 on a Mac.
   await expect(tooltip()).toHaveText(/^Tablet \(.+2\)$/);
@@ -54,11 +53,7 @@ test("says why a greyed-out Layers button is off", async () => {
   const moveUp = layersTools().getByRole("button", { name: "Move up" });
   await expect(moveUp).toBeDisabled();
   // A disabled button takes no pointer: its wrapper shows the tooltip.
-  await hoverUntilShown(
-    moveUp.locator(".."),
-    tooltip(),
-    page.getByRole("region", { name: "Right panels" }),
-  );
+  await hoverUntilShown(moveUp.locator(".."), tooltip(), editor(page).right);
   await expect(tooltip()).toContainText("Move up");
   await expect(tooltip()).toContainText("Nothing selected: select an element first.");
 });

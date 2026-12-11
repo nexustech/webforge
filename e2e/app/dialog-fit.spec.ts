@@ -167,8 +167,12 @@ const seeded = fixture.extend<{ seededSite: string }>({
       void removeWhenFree(folder);
     }
   },
-  launch: async ({ seededSite }, use) => {
-    await use({ args: [seededSite], theme: FIRST_ROUND?.theme ?? "dark" });
+  launch: async ({ launch, seededSite }, use) => {
+    await use({
+      ...launch,
+      args: [...(launch.args ?? []), seededSite],
+      theme: FIRST_ROUND?.theme ?? "dark",
+    });
   },
 });
 

@@ -25,7 +25,7 @@ test("Shift+Tab leaves Theme Studio's section tabs, and Tab comes back to the on
 });
 
 test("Tab and Shift+Tab pass through the Edit panel's tabs (#1650)", async ({ page }) => {
-  const right = page.getByRole("region", { name: "Right panels" });
+  const right = editor(page).right;
   const style = right.getByRole("tab", { name: "Style" });
   await editor(page).canvas.locator(".site-heading").first().click();
   await style.click();

@@ -69,6 +69,7 @@ const FIELD_KIND = [
 /** An IPC domain's. */
 const IPC_DOMAIN = [
   "apps/desktop/src/shared/ipc-contract.ts",
+  "apps/desktop/src/shared/ipc-contract.test.ts",
   "apps/desktop/src/shared/ipc-sessions.test.ts",
   "apps/desktop/src/shared/webforge-api.ts",
   "apps/desktop/src/preload/api.ts",
@@ -363,18 +364,25 @@ describe("scaffold", () => {
 
     expect(result.written).toEqual([
       "apps/desktop/src/shared/ipc/calendar.ts",
-      "apps/desktop/src/preload/api/calendar.ts",
+      "apps/desktop/src/shared/ipc/calendar.test.ts",
       "apps/desktop/src/main/calendar-ipc.ts",
       "apps/desktop/src/main/calendar-ipc.test.ts",
     ]);
     expect(read(root, "apps/desktop/src/shared/ipc-contract.ts")).toContain(
       "calendar: calendarChannels,",
     );
+    expect(read(root, "apps/desktop/src/shared/ipc-contract.ts")).not.toContain(
+      "...calendarChannels,",
+    );
+    // Keyed by method, so listed apart from the flat `ipcContract` (#1987).
+    expect(read(root, "apps/desktop/src/shared/ipc-contract.test.ts")).toContain(
+      '  "calendar",\n];',
+    );
     expect(read(root, "apps/desktop/src/shared/webforge-api.ts")).toContain(
       "  readonly calendar: CalendarApi;\n}",
     );
     expect(read(root, "apps/desktop/src/preload/api.ts")).toContain(
-      "    calendar: calendarApi(call),",
+      "    calendar: callsOf(callEntry, calendarChannels),",
     );
     // Last in the app's features (#985).
     expect(read(root, "apps/desktop/src/main/app.ts")).toContain("    calendarFeature(),\n  ];");
@@ -384,7 +392,11 @@ describe("scaffold", () => {
     // Main's handler test calls through fakeIpc(), never a fake ipcMain of its own (#1981).
     const handlerTest = read(root, "apps/desktop/src/main/calendar-ipc.test.ts");
     expect(handlerTest).toContain("registerCalendarHandlers(fake.ipc, trustedSender);");
-    expect(handlerTest).toContain("invoke(ipcContract.calendarStatus)");
+    expect(handlerTest).toContain("invoke(calendarChannels.status)");
+    // Its contract test, so the guard of every record's checks covers it (anti-pattern 32).
+    expect(read(root, "apps/desktop/src/shared/ipc/calendar.test.ts")).toContain(
+      'describeChannels("calendar", calendarChannels);',
+    );
     expect(handlerTest).not.toContain("handle:");
     // Listed with why it needn't name the open site, as every channel is (#979).
     expect(read(root, "apps/desktop/src/shared/ipc-sessions.test.ts")).toContain(
@@ -399,10 +411,7 @@ describe("scaffold", () => {
 
     const contract = read(root, "apps/desktop/src/shared/ipc/calendar.ts");
     expect(contract).toContain("request: z.tuple([sessionIdSchema]),");
-    expect(contract).toContain("status(session: string): Promise<CalendarStatus>;");
-    expect(read(root, "apps/desktop/src/preload/api/calendar.ts")).toContain(
-      'status: (session) => call("calendarStatus", session),',
-    );
+    expect(contract).toContain("export type CalendarApi = ApiOf<typeof calendarChannels>;");
     expect(read(root, "apps/desktop/src/main/calendar-ipc.ts")).toContain(
       "if (!isOpen(session)) throw",
     );
