@@ -1,0 +1,64 @@
+---
+
+name: coordinator-resume
+description: Bring webforge's coordinating session back to a working state after Claude Desktop restarts, a compaction, or a long idle spell, and stop it cleanly before a restart. Restarts the review watcher and the load monitor, finds PRs waiting for review or arming, and reads where each stream stands. Use when the coordinating session starts or wakes with nothing running, when a watcher exits, or when the owner says a restart is coming.
+---
+
+# The coordinating session: resume and stop
+
+The coordinating session places work, critiques plans, runs every PR's merge review through a fresh reviewer (`merge-review`), and watches the merges. Nothing wakes it when a PR goes green or merges, so it depends on two background watchers and on looking whenever it wakes.
+
+## On resume, in this order
+
+### 1. One coordinator only
+
+If another session is reviewing or arming the streams' PRs, tell it what you're doing, act on nothing it is holding, and ask the owner which one coordinates. Two sessions nearly acted on one PR on 24 Oct.
+
+### 2. Start the review watcher
+
+It wakes you when a ready PR has carried `awaiting merge review` for 20 minutes on one head, then every 2 hours while it still does.
+
+- Copy `scripts/review-wake.py` from this skill's folder to this session's scratchpad (it keeps its state in a file beside itself, which doesn't belong in the repository).
+- Run it in the background: `python -u <scratchpad>/review-wake.py --hours 24`.
+- **Whenever it exits:** deal with the PRs it names, then start it again. It also exits after 24 hours with nothing found.
+
+### 3. Start the load monitor
+
+The weekly look back reports the machine's load from it.
+
+- Copy `scripts/monitor.ps1` to the scratchpad the same way.
+- Run it in the background: `pwsh -NoProfile -File <scratchpad>/monitor.ps1 -Hours 24`. Start it again each day.
+
+### 4. Find what is waiting
+
+```
+gh pr list --base main --json number,title,isDraft,headRefOid,autoMergeRequest,labels,statusCheckRollup
+```
+
+- **Ready, green, auto-merge off:** each needs a review, a re-check, or arming. Run `merge-review` on it. The pinned issue **Stuck pull requests** lists the same.
+- **Armed:** check each has someone watching for its merge, and that none is CLEAN and green but unmerged (re-arm it: `--disable-auto`, then `--auto --squash`).
+- **Merged while you were away:** check none skipped its review, that each finishing PR's issue has its `Actual days` comment, and tell the stream a merge unblocks. A merge doesn't wake an idle session.
+
+### 5. Read where each stream stands
+
+- List the sessions you started or coordinate, and read each one's latest events rather than waiting for a notice.
+- Read the state note in memory, if a stop left one, and the dated items it holds (a quarantine due, a skip to lift). Delete it once everything in it is picked up.
+- Answer plan critiques that are waiting, and post each approval on its issue.
+
+### 6. Tell the owner what you found
+
+Merges since the last report, what is waiting on them, and nothing else. If the scratchpad was cleared and a script here had been changed since it was copied, say so rather than rewrite it silently.
+
+## While running
+
+- **Arm before asking.** A blocking question stops every other duty until it's answered. Before any AskUserQuestion, arm each reviewed green PR and start its watcher. A decision not needed within the hour goes in the closing message instead.
+- **The owner on a phone** can't open the other sessions and sees no buttons: message the streams for them, read their transcripts to report, and write any question and its choices in plain text.
+- **A session outside the streams that opens PRs** is told the routine: its PR number to you once ready, and no auto-merge turned on by itself.
+- **Report merges together** in the next status, not one by one.
+
+## Before a restart
+
+1. Arm what is reviewed and green.
+2. Ask each stream to commit, stop its watchers, and write where it is on its issue.
+3. Stop your own background tasks, then **check nothing is left**: stopping a background script leaves its wait loops and `pnpm` runs going on Windows. Look at the processes and run `pnpm machine-busy` before saying you're clear.
+4. Write one state note in memory: what to re-arm, each stream's open work, and any date something falls due.
