@@ -1,40 +1,22 @@
-import { type ElectronApplication, expect, type Locator, type Page, test } from "@playwright/test";
-import { sizeWindow as sizeAndZoom } from "./fits.js";
-import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import type { Locator, Page } from "@playwright/test";
+import { editor } from "./editor.js";
+import { sizeWindow } from "./fits.js";
 import { reasonlessItems } from "./menu-reasons.js";
 import { closeTitleBarMenus, openTitleBarMenu } from "./menus.js";
+import { expect, test } from "./test.js";
 
 // The editor's own menus in the title bar, on Windows and Linux; macOS uses the system's menu bar
 // (LF-13), which menu-bar-keys.spec.ts covers.
 
 test.skip(process.platform === "darwin", "The menus are in the system's menu bar on macOS");
 
-let app: ElectronApplication;
+/** The fixture's window (test.ts), its app launched and closed for each test. */
 let page: Page;
 
-test.beforeEach(async () => {
-  app = await launchDesktopApp();
-  page = await app.firstWindow();
-  await waitForCanvas(page);
+test.beforeEach(async ({ app, page: window }) => {
+  page = window;
   // Wide enough for the menus' titles, which fold into one Menu button below 1280 px (#1166).
-  await sizeWindow(1440, 900);
-});
-
-/** Makes the window's content width × height. */
-async function sizeWindow(width: number, height: number): Promise<void> {
-  await app.evaluate(
-    ({ BrowserWindow }, [w, h]) => {
-      const main = BrowserWindow.getAllWindows()[0];
-      main?.unmaximize();
-      main?.setContentSize(w, h);
-    },
-    [width, height] as const,
-  );
-  await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(width);
-}
-
-test.afterEach(async () => {
-  await app.close();
+  await sizeWindow(app, page, { width: 1440, height: 900 });
 });
 
 const menuBar = () => page.getByRole("menubar", { name: "App menu" });
@@ -108,16 +90,16 @@ test("closes an open menu from its title, or a press outside it", async () => {
 
   await title("View").click();
   await expect(view).toBeVisible();
-  await page.getByRole("region", { name: "Left panels" }).click({ position: { x: 10, y: 200 } });
+  await editor(page).left.click({ position: { x: 10, y: 200 } });
   await expect(view).toBeHidden();
 });
 
-test("groups File, Edit and View to fit a 640 px window, and opens the history panels and Site Check from the menus (#1165)", async () => {
+test("groups File, Edit and View to fit a 640 px window, and opens the history panels and Site Check from the menus (#1165)", async ({
+  app,
+}) => {
   // A little taller than the smallest window (MIN_WINDOW_SIZE, 600 px), which View and Edit fit
   // from with 24 px rows (#1181), and wide enough for the menus' titles.
-  await sizeWindow(1280, 640);
-  await expect.poll(() => page.evaluate(() => window.innerHeight)).toBeLessThanOrEqual(640);
-  const windowHeight = await page.evaluate(() => window.innerHeight);
+  const { height: windowHeight } = await sizeWindow(app, page, { width: 1280, height: 640 });
 
   for (const name of ["File", "Edit", "View"]) {
     await title(name).click();
@@ -164,7 +146,7 @@ test("groups File, Edit and View to fit a 640 px window, and opens the history p
   await expect.poll(() => page.evaluate(() => window.innerHeight)).toBe(windowHeight);
 
   // Each from its menu: the panels were only icons in a tab strip.
-  const left = page.getByRole("region", { name: "Left panels" });
+  const left = editor(page).left;
   await title("Site").click();
   await page
     .getByRole("menu", { name: "Site" })
@@ -191,9 +173,7 @@ test("groups File, Edit and View to fit a 640 px window, and opens the history p
     .getByRole("menuitem", { name: /^Site Check/ })
     .click();
   await expect(
-    page
-      .getByRole("region", { name: "Bottom panel" })
-      .getByRole("tab", { name: "Site Check", selected: true }),
+    editor(page).drawer.getByRole("tab", { name: "Site Check", selected: true }),
   ).toBeVisible();
 
   // And from Search Commands, by name.
@@ -260,31 +240,32 @@ test("the walk of a menu fails an item off with no reason, or its reason shown n
   ]);
 });
 
-test("shows View as the zoom fits.ts sets draws it: Reset Interface Zoom at 125%, none at 100% (#2256)", async () => {
+test("shows View as the zoom fits.ts sets draws it: Reset Interface Zoom at 125%, none at 100% (#2256)", async ({
+  app,
+}) => {
   // fits.ts zooms through the editor's own preferences, as the keys do, so the editor draws that
   // zoom: dialog-fit's zoomed rounds see the View people see there.
   const view = page.getByRole("menu", { name: "View" });
   const reset = view.getByRole("menuitem", { name: /^Reset Interface Zoom/ });
-  await sizeAndZoom(app, page, { width: 960, height: 600, zoom: 1.25 });
-  expect(await page.evaluate(() => window.innerWidth)).toBe(768);
+  // 768 CSS px wide, within a pixel, as sizeWindow waits for.
+  await sizeWindow(app, page, { width: 960, height: 600, zoom: 1.25 });
   await openTitleBarMenu(page, "View");
   await expect(reset).toBeVisible();
   await expect(reset).not.toHaveAttribute("aria-disabled", "true");
   await closeTitleBarMenus(page);
-  await sizeAndZoom(app, page, { width: 960, height: 600 });
-  expect(await page.evaluate(() => window.innerWidth)).toBe(960);
+  await sizeWindow(app, page, { width: 960, height: 600 });
   await openTitleBarMenu(page, "View");
   await expect(view.getByRole("menuitem", { name: /^Zoom Out Interface/ })).toBeVisible();
   await expect(reset).toHaveCount(0);
   await closeTitleBarMenus(page);
 });
 
-test("lists Edit in its groups, and the site's settings, theme and stylesheet under Site (#1016)", async () => {
+test("lists Edit in its groups, and the site's settings, theme and stylesheet under Site (#1016)", async ({
+  app,
+}) => {
   // As short as the smallest window (MIN_WINDOW_SIZE), where Edit, as View, is taller than the room
   // below it by a row or two (#1181), and wide enough for the menus' titles.
-  await sizeWindow(1280, 600);
-  await expect.poll(() => page.evaluate(() => window.innerHeight)).toBeLessThanOrEqual(600);
-  const windowHeight = await page.evaluate(() => window.innerHeight);
+  const { height: windowHeight } = await sizeWindow(app, page, { width: 1280, height: 600 });
 
   await title("Edit").click();
   const edit = page.getByRole("menu", { name: "Edit" });

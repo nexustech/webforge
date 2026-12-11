@@ -1,24 +1,12 @@
-import { expect, type Page, test } from "@playwright/test";
-import { launchDesktopApp, type WebforgeApp, waitForCanvas } from "./launch.js";
+import type { Page } from "@playwright/test";
+import type { WebforgeApp } from "./launch.js";
+import { expect, test } from "./test.js";
 
 // Help in the app (5.4b, HP-6, HP-10): F1 opens the Help window beside the editor, with the pages
 // that come with the app; it's one window, opened again where it's asked for.
 
-let app: WebforgeApp;
-let editor: Page;
-
-test.beforeEach(async () => {
-  app = await launchDesktopApp();
-  editor = await app.firstWindow();
-  await waitForCanvas(editor);
-});
-
-test.afterEach(async () => {
-  await app.close();
-});
-
-/** Opens Help from the editor with F1, and gives its window. */
-async function openHelp(): Promise<Page> {
+/** Opens Help from `app`'s editor window, `editor`, with F1, and gives its window. */
+async function openHelp(app: WebforgeApp, editor: Page): Promise<Page> {
   const opened = app.waitForEvent("window");
   await editor.keyboard.press("F1");
   const help = await opened;
@@ -26,8 +14,11 @@ async function openHelp(): Promise<Page> {
   return help;
 }
 
-test("opens Help with F1, with its contents, pages, links between them, Back and search", async () => {
-  const help = await openHelp();
+test("opens Help with F1, with its contents, pages, links between them, Back and search", async ({
+  app,
+  page: editor,
+}) => {
+  const help = await openHelp(app, editor);
   await expect(help).toHaveTitle("Webforge Help");
   const main = help.getByRole("main");
   await expect(main.getByRole("heading", { level: 1, name: "All help pages" })).toBeVisible();
@@ -67,7 +58,10 @@ test("opens Help with F1, with its contents, pages, links between them, Back and
   });
 });
 
-test("opens at a page and heading, and the same window again at another", async () => {
+test("opens at a page and heading, and the same window again at another", async ({
+  app,
+  page: editor,
+}) => {
   await editor.evaluate(() =>
     (
       window as unknown as { webforge: { help: { open(target: object): Promise<boolean> } } }
@@ -90,7 +84,10 @@ test("opens at a page and heading, and the same window again at another", async 
   expect(app.windows()).toHaveLength(2);
 });
 
-test("opens Help from a ? at its section, and for the selected element at its heading", async () => {
+test("opens Help from a ? at its section, and for the selected element at its heading", async ({
+  app,
+  page: editor,
+}) => {
   // Site Check's rules each have a ?, which opens the section that explains them.
   await editor.getByRole("button", { name: "Show or Hide Bottom Panel" }).click();
   const placeholders = editor
@@ -119,13 +116,16 @@ test("opens Help from a ? at its section, and for the selected element at its he
   expect(app.windows()).toHaveLength(2);
 });
 
-test("gives the Help page its own Content Security Policy, with no Media, fonts or connections (S35)", async () => {
+test("gives the Help page its own Content Security Policy, with no Media, fonts or connections (S35)", async ({
+  app,
+  page: editor,
+}) => {
   // Every page's console errors, from before the Help window opens, so its loading is covered.
   const errors: string[] = [];
   app.context().on("console", (message) => {
     if (message.type() === "error" && message.page() !== editor) errors.push(message.text());
   });
-  const help = await openHelp();
+  const help = await openHelp(app, editor);
   await expect(
     help.getByRole("main").getByRole("heading", { level: 1, name: "All help pages" }),
   ).toBeVisible();

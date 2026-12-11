@@ -6,6 +6,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { expect, type Locator, type Page } from "@playwright/test";
 import { componentSelector } from "@webforge/engine/puck-dom";
 import { overlapping, selectSection, sideBandOnPage } from "../canvas-click.js";
+import { editor } from "../editor.js";
 import { type FitFault, type FitRule, fitFaults, fitOf, movedFaults } from "../fits.js";
 import type { WebforgeApp } from "../launch.js";
 import { LONG_PAGE } from "../long-names.js";
@@ -72,7 +73,7 @@ const pageSettingsTabs: readonly Change[] = ["Search engines", "Social & sharing
   }),
 );
 
-const canvas = (page: Page) => page.frameLocator(".editor__canvas iframe");
+const canvas = (page: Page) => editor(page).canvas;
 
 /**
  * Opens the side column's tab `tab`: from the column's tabs, or, where the window is too narrow to
@@ -170,7 +171,7 @@ async function openGripPicker(page: Page): Promise<Locator> {
   // on the cases before it, and one of them (the Media dialog's) leaves the column on Media.
   await sideTab(page, "Right", "Edit");
   // The seeded page's one section is its Hero.
-  const canvas = page.frameLocator(".editor__canvas iframe");
+  const canvas = editor(page).canvas;
   const hero = canvas.locator(".site-hero").first();
   await selectSection(page, hero, "Hero");
   const grip = canvas.locator('.wf-grip[data-property="padding"][data-side="bottom"]');
@@ -776,10 +777,7 @@ export const CASES: readonly FitCase[] = [
     name: "the element's menu, opened on the canvas",
     kind: "menu",
     open: async ({ page }) => {
-      const hero = page
-        .frameLocator(".editor__canvas iframe")
-        .locator(componentSelector("hero"))
-        .first();
+      const hero = editor(page).canvas.locator(componentSelector("hero")).first();
       const box = await hero.boundingBox();
       if (box === null) throw new Error("The Hero isn't shown");
       await hero.click({ button: "right", position: { x: 40, y: box.height / 2 } });

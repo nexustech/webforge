@@ -1,20 +1,17 @@
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { settledFit, sizeReadout } from "./canvas-click.js";
+import { editor } from "./editor.js";
 import { openBothColumns, sizeWindow } from "./fits.js";
-import { launchDesktopApp, type WebforgeApp, waitForCanvas } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
+import { CANVAS_FRAME } from "./selectors.js";
+import { expect, test } from "./test.js";
 
 // Target size (F7, LF-18, #1181; WCAG 2.2 SC 2.5.8): at the default text size, no control the
 // window shows is under 24 × 24 px, on the start screen, in the editor, Style This…, Theme Studio,
 // Settings and Publish. Inline links in sentences are exempt, as the criterion allows. A control
 // shown only on hover is measured too, and must show on the keyboard's focus (#1454). The UX/UI
-// review's measurement, kept as a test so it can't slip back.
-
-let app: WebforgeApp;
-
-test.afterEach(async () => {
-  await app.close();
-});
+// review's measurement, kept as a test so it can't slip back. Each test's app is the fixture's
+// (test.ts), launched for it and closed after it.
 
 /** What the measurements count as a control: every button, link, field and control role. */
 const CONTROLS = [
@@ -181,20 +178,22 @@ const hiddenWhenFocused = (page: Page) =>
     return hidden;
   }, CONTROLS);
 
-test("the start screen's controls are 24 px or more", async () => {
-  app = await launchDesktopApp({ site: false });
-  const start = await app.firstWindow();
-  await start
-    .getByRole("button", { name: /Start a Site/ })
-    .first()
-    .waitFor();
-  expect(await smallTargets(start)).toEqual([]);
+// Launched without a site, on the start screen.
+test.describe(() => {
+  test.use({ launch: { site: false } });
+
+  test("the start screen's controls are 24 px or more", async ({ page: start }) => {
+    await start
+      .getByRole("button", { name: /Start a Site/ })
+      .first()
+      .waitFor();
+    expect(await smallTargets(start)).toEqual([]);
+  });
 });
 
-test("the editor's controls are 24 px or more, with an element selected and in each panel", async () => {
-  app = await launchDesktopApp();
-  const page = await app.firstWindow();
-  await waitForCanvas(page);
+test("the editor's controls are 24 px or more, with an element selected and in each panel", async ({
+  page,
+}) => {
   const found = new Set<string>();
   const measure = async (state: string) => {
     for (const small of await smallTargets(page)) found.add(`${state}: ${small}`);
@@ -204,9 +203,9 @@ test("the editor's controls are 24 px or more, with an element selected and in e
   await measure("opened");
 
   // The starter page's Heading selected: the Edit panel's Content and Style tabs, and Layers.
-  const canvas = page.frameLocator(".editor__canvas iframe");
+  const canvas = editor(page).canvas;
   await canvas.locator("h1").first().click();
-  const right = page.getByRole("region", { name: "Right panels" });
+  const right = editor(page).right;
   await expect(right.getByRole("heading", { name: "Heading", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await measure("Heading selected");
@@ -221,7 +220,7 @@ test("the editor's controls are 24 px or more, with an element selected and in e
   await expect(style).toHaveCount(0);
 
   // Each left panel, and the right column's other tabs.
-  const left = page.getByRole("region", { name: "Left panels" });
+  const left = editor(page).left;
   for (const tab of await left.getByRole("tablist").first().getByRole("tab").all()) {
     await tab.click();
     await measure(`left: ${(await tab.getAttribute("aria-label")) ?? (await tab.textContent())}`);
@@ -249,11 +248,7 @@ test("the editor's controls are 24 px or more, with an element selected and in e
   expect([...found]).toEqual([]);
 });
 
-test("Theme Studio's and Settings' controls are 24 px or more", async () => {
-  app = await launchDesktopApp();
-  const page = await app.firstWindow();
-  await waitForCanvas(page);
-
+test("Theme Studio's and Settings' controls are 24 px or more", async ({ app, page }) => {
   await chooseFromMenu(app, page, "Site", "Theme Studio…");
   const studio = page.getByRole("dialog", { name: "Theme Studio" });
   await expect(studio).toBeVisible();
@@ -277,10 +272,9 @@ test("Theme Studio's and Settings' controls are 24 px or more", async () => {
   expect(found).toEqual([]);
 });
 
-test("Publish's controls are 24 px or more, its first destination's cards whole (#1454)", async () => {
-  app = await launchDesktopApp();
-  const page = await app.firstWindow();
-  await waitForCanvas(page);
+test("Publish's controls are 24 px or more, its first destination's cards whole (#1454)", async ({
+  page,
+}) => {
   await page.getByRole("banner").getByRole("button", { name: "Publish", exact: true }).click();
   const publish = page.getByRole("dialog", { name: "Publish", exact: true });
   // With no destination yet, the kinds are cards, each a radio whose card is its target, a web
@@ -297,10 +291,10 @@ test("Publish's controls are 24 px or more, its first destination's cards whole 
   expect(found).toEqual([]);
 });
 
-test("the phone preview's cue is 24 px or more, with its words and as an icon (#1438)", async () => {
-  app = await launchDesktopApp();
-  const page = await app.firstWindow();
-  await waitForCanvas(page);
+test("the phone preview's cue is 24 px or more, with its words and as an icon (#1438)", async ({
+  app,
+  page,
+}) => {
   await chooseFromMenu(app, page, "File", "Preview on Phone…");
   const dialog = page.getByRole("dialog", { name: "Preview on your phone" });
   await expect(dialog.getByRole("img", { name: "QR code of the preview's address" })).toBeVisible({
@@ -342,13 +336,12 @@ test("the phone preview's cue is 24 px or more, with its words and as an icon (#
  */
 async function canvasSmallTargets(page: Page): Promise<string[]> {
   const zoom = await page
-    .locator(".editor__canvas iframe")
+    .locator(CANVAS_FRAME)
     .evaluate(
       (element: HTMLIFrameElement) => element.getBoundingClientRect().width / element.offsetWidth,
     );
-  return page
-    .frameLocator(".editor__canvas iframe")
-    .locator("body")
+  return editor(page)
+    .canvas.locator("body")
     .evaluate((body, zoom) => {
       const small: string[] = [];
       for (const grip of body.ownerDocument.querySelectorAll<HTMLElement>(
@@ -375,17 +368,15 @@ async function canvasSmallTargets(page: Page): Promise<string[]> {
     }, zoom);
 }
 
-test("the canvas's grips are 24 px or more, a section's and an image's, at Fit, 50% and 100% (#1821)", async () => {
-  app = await launchDesktopApp();
-  const page = await app.firstWindow();
-  await waitForCanvas(page);
+test("the canvas's grips are 24 px or more, a section's and an image's, at Fit, 50% and 100% (#1821)", async ({
+  app,
+  page,
+}) => {
   await sizeWindow(app, page, { width: 960, height: 600 });
   await openBothColumns(page);
-  const left = page.getByRole("region", { name: "Left panels" });
-  const canvas = page.frameLocator(".editor__canvas iframe");
-  const zoom = page
-    .getByRole("toolbar", { name: "Canvas" })
-    .getByRole("combobox", { name: "Zoom" });
+  const left = editor(page).left;
+  const canvas = editor(page).canvas;
+  const zoom = editor(page).toolbar.getByRole("combobox", { name: "Zoom" });
   /** Measures the grips shown at Fit, 50% and 100%, as `what`. */
   const atEachZoom = async (what: string, grips: string) => {
     for (const scale of ["fit", "50%", "100%"] as const) {

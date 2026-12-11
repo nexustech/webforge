@@ -1,0 +1,11 @@
+// #2274: an E2E test never sets the interface's zoom through the preferences' set(). Main then
+// zooms the window, but the editor's own preferences never hear of it, and it draws as at 100%
+// (#2256). `sizeWindow` (`e2e/app/fits.ts`) takes a `zoom`, and presses View's keys for it, as a
+// person does.
+language js
+
+`$prefs.set($change)` where {
+  $prefs <: contains `prefs`,
+  $change <: contains `interfaceZoom`,
+  register_diagnostic(span=$change, message="Don't set interfaceZoom through prefs.set(): the editor never hears of it and draws as at 100% (#2256). Zoom with sizeWindow's zoom (e2e/app/fits.ts), which presses View's keys.")
+}
