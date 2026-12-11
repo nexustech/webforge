@@ -3,9 +3,10 @@ import type { IpcMain } from "electron";
 import type { PreviewPage } from "../shared/ipc/preview.js";
 import type { SiteContent } from "../shared/ipc/site.js";
 import type { RequestedVersionReason, SaveVersionResult } from "../shared/ipc/versions.js";
+import { versionsChannels } from "../shared/ipc/versions.js";
 import type { AppFeature } from "./app-feature.js";
 import { e2eValue } from "./e2e-hooks.js";
-import { registerIpcHandler } from "./ipc.js";
+import { registerDomain } from "./ipc.js";
 import type { OpenQueue } from "./open-queue.js";
 import type { ProjectDialogs } from "./project-ipc.js";
 import type { ProjectSession } from "./project-session.js";
@@ -120,31 +121,20 @@ export function registerVersionsHandlers(
     if (throttled && saved.status !== "saved") lastBeforeSiteWide.delete(sessionId);
     return saved;
   };
-  registerIpcHandler(ipc, "listVersions", isTrustedSender, (sessionId) =>
-    session.forSession(sessionId).listVersions(),
-  );
-  registerIpcHandler(ipc, "saveVersion", isTrustedSender, (sessionId, { name, reason }) =>
-    save(sessionId, name, reason),
-  );
-  registerIpcHandler(ipc, "updateVersion", isTrustedSender, (sessionId, id, update) =>
-    session.forSession(sessionId).updateVersion(id, update),
-  );
-  registerIpcHandler(ipc, "deleteVersion", isTrustedSender, (sessionId, id) =>
-    session.forSession(sessionId).deleteVersion(id),
-  );
-  // Clean up (P3): the last changes saved first, then collection and a VACUUM while saves wait.
-  registerIpcHandler(ipc, "cleanUpVersions", isTrustedSender, async (sessionId) => {
-    const stale = session.forSession(sessionId).staleReason();
-    if (stale !== undefined) return { status: "failed", reason: stale };
-    await flush?.();
-    return session.cleanUp(sessionId);
-  });
-  // A version's picture (#1561), from its site as the renderer gives it: drawn, then added.
-  registerIpcHandler(
-    ipc,
-    "addVersionPicture",
-    isTrustedSender,
-    async (sessionId, id, content, page) => {
+  registerDomain(ipc, isTrustedSender, versionsChannels, {
+    list: (sessionId) => session.forSession(sessionId).listVersions(),
+    save: (sessionId, { name, reason }) => save(sessionId, name, reason),
+    update: (sessionId, id, update) => session.forSession(sessionId).updateVersion(id, update),
+    delete: (sessionId, id) => session.forSession(sessionId).deleteVersion(id),
+    // Clean up (P3): the last changes saved first, then collection and a VACUUM while saves wait.
+    cleanUp: async (sessionId) => {
+      const stale = session.forSession(sessionId).staleReason();
+      if (stale !== undefined) return { status: "failed", reason: stale };
+      await flush?.();
+      return session.cleanUp(sessionId);
+    },
+    // A version's picture (#1561), from its site as the renderer gives it: drawn, then added.
+    addPicture: async (sessionId, id, content, page) => {
       const site = session.forSession(sessionId);
       const stale = site.staleReason();
       if (stale !== undefined) return { status: "failed", reason: stale };
@@ -152,35 +142,33 @@ export function registerVersionsHandlers(
       if (picture === undefined) return { status: "failed", reason: "draw" };
       return site.addVersionPicture(id, picture);
     },
-  );
-  registerIpcHandler(ipc, "readVersionSite", isTrustedSender, (sessionId, id) =>
-    session.forSession(sessionId).readVersionSite(id),
-  );
-  // Open version as new site (P5): the version read first, then a new site where the person
-  // chooses, with its pages, Media and choices but no destinations (ADR 0018 §2).
-  registerIpcHandler(ipc, "openVersionAsNewSite", isTrustedSender, async (sessionId, id, name) => {
-    const site = session.forSession(sessionId);
-    const stale = site.staleReason();
-    if (stale === "stale-session") return { status: "canceled" };
-    const read = await site.versionPackage(id);
-    if (!("pack" in read)) {
-      return read.status === "failed" && read.reason === "stale-session"
-        ? { status: "canceled" }
-        : { status: "failed", reason: read.status === "not-found" ? "not-found" : "corrupt" };
-    }
-    const path = await dialogs.chooseNewProjectPath(name);
-    if (path === undefined) return { status: "canceled" };
-    options.chosen?.();
-    return queue.run(
-      async () => {
-        await beforeSwitch?.();
-        return session.create(path, {
-          name,
-          fill: async ({ store }) => fillFromSitePackage(store, read.pack),
-        });
-      },
-      () => ({ status: "canceled" as const }),
-    );
+    readSite: (sessionId, id) => session.forSession(sessionId).readVersionSite(id),
+    // Open version as new site (P5): the version read first, then a new site where the person
+    // chooses, with its pages, Media and choices but no destinations (ADR 0018 §2).
+    openAsNewSite: async (sessionId, id, name) => {
+      const site = session.forSession(sessionId);
+      const stale = site.staleReason();
+      if (stale === "stale-session") return { status: "canceled" };
+      const read = await site.versionPackage(id);
+      if (!("pack" in read)) {
+        return read.status === "failed" && read.reason === "stale-session"
+          ? { status: "canceled" }
+          : { status: "failed", reason: read.status === "not-found" ? "not-found" : "corrupt" };
+      }
+      const path = await dialogs.chooseNewProjectPath(name);
+      if (path === undefined) return { status: "canceled" };
+      options.chosen?.();
+      return queue.run(
+        async () => {
+          await beforeSwitch?.();
+          return session.create(path, {
+            name,
+            fill: async ({ store }) => fillFromSitePackage(store, read.pack),
+          });
+        },
+        () => ({ status: "canceled" as const }),
+      );
+    },
   });
   return {
     saveVersionBefore: (sessionId, name) => save(sessionId, name, "before-site-wide"),

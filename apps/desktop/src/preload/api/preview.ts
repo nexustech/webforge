@@ -1,16 +1,8 @@
-import { type PreviewApi, previewEvents } from "../../shared/ipc/preview.js";
-import type { Call, Listen } from "./call.js";
+import { type PreviewApi, previewChannels, previewEvents } from "../../shared/ipc/preview.js";
+import { type CallEntry, callsOf, type Listen } from "./call.js";
 
-/** `window.webforge.preview`. */
-export const previewApi = (call: Call, listen: Listen): PreviewApi => ({
-  open: (sessionId, site, page) => call("previewOpen", sessionId, site, page),
-  nextOpened: (sessionId) => call("previewNextOpened", sessionId),
-  cancelNext: (sessionId) => call("previewCancelNext", sessionId),
-  openVersion: (sessionId, site, page) => call("previewVersion", sessionId, site, page),
-  update: (sessionId, site) => call("previewUpdate", sessionId, site),
-  show: (page) => call("previewShow", page),
-  phone: (sessionId, site, page) => call("previewPhone", sessionId, site, page),
-  stopPhone: () => call("previewStopPhone"),
-  savePage: (sessionId, site, page) => call("previewSavePage", sessionId, site, page),
+/** `window.webforge.preview`: its calls, and what main sends it. */
+export const previewApi = (call: CallEntry, listen: Listen): PreviewApi => ({
+  ...callsOf(call, previewChannels),
   onPhoneStopped: (listener) => listen(previewEvents.phoneStopped, listener),
 });

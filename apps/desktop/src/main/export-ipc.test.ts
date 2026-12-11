@@ -2,9 +2,8 @@ import type { SiteSnapshot } from "@webforge/model";
 import { DEFAULT_THEME } from "@webforge/model";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ExportOutcome } from "../shared/export-worker-protocol.js";
-import type { ExportChoices } from "../shared/ipc/site.js";
-import type { IpcRequest } from "../shared/ipc-contract.js";
-import { ipcContract } from "../shared/ipc-contract.js";
+import type { ExportChoices, SiteApi } from "../shared/ipc/site.js";
+import { siteChannels } from "../shared/ipc/site.js";
 import {
   type ExportDeps,
   type ExportDialogs,
@@ -33,7 +32,7 @@ const folder: ExportChoices = {
   askWebAddress: true,
 };
 const zip: ExportChoices = { ...folder, format: "zip", minify: true, developerFiles: true };
-const request: IpcRequest<"exportSite">[1] = {
+const request: Parameters<SiteApi["export"]>[1] = {
   snapshot,
   media: [
     {
@@ -107,16 +106,16 @@ function setUp(dialogs: ExportDialogs, run: RunExport | ExportOutcome = exported
     readMedia,
     opened,
     /** Exports `request` as operation `operationId` (A14). */
-    invoke: (request: IpcRequest<"exportSite">[1], operationId = OPERATION) =>
-      fake.invoke(ipcContract.exportSite, SITE_A, request, operationId),
+    invoke: (request: Parameters<SiteApi["export"]>[1], operationId = OPERATION) =>
+      fake.invoke(siteChannels.export, SITE_A, request, operationId),
     /** Sends an export request the contract refuses, as it is. */
     invokeRefused: (request: unknown) =>
-      fake.invokeRaw(ipcContract.exportSite, SITE_A, request, OPERATION),
-    cancel: (operationId = OPERATION) => fake.invoke(ipcContract.cancelExport, operationId),
-    choicesOf: () => fake.invoke(ipcContract.exportChoices, SITE_A),
-    setChoices: (kept: ExportChoices) => fake.invoke(ipcContract.setExportChoices, SITE_A, kept),
-    openLast: () => fake.invoke(ipcContract.openExport, SITE_A),
-    showLast: () => fake.invoke(ipcContract.showExport, SITE_A),
+      fake.invokeRaw(siteChannels.export, SITE_A, request, OPERATION),
+    cancel: (operationId = OPERATION) => fake.invoke(siteChannels.cancelExport, operationId),
+    choicesOf: () => fake.invoke(siteChannels.exportChoices, SITE_A),
+    setChoices: (kept: ExportChoices) => fake.invoke(siteChannels.setExportChoices, SITE_A, kept),
+    openLast: () => fake.invoke(siteChannels.openExport, SITE_A),
+    showLast: () => fake.invoke(siteChannels.showExport, SITE_A),
   };
 }
 

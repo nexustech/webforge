@@ -5,7 +5,9 @@ import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ExportOutcome } from "../shared/export-worker-protocol.js";
 import { mediaChannels } from "../shared/ipc/media.js";
-import { type IpcRequest, ipcContract } from "../shared/ipc-contract.js";
+import type { SiteApi } from "../shared/ipc/site.js";
+import { siteChannels } from "../shared/ipc/site.js";
+import { ipcContract } from "../shared/ipc-contract.js";
 import { registerExportHandlers } from "./export-ipc.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { registerMediaHandlers } from "./media-ipc.js";
@@ -137,7 +139,7 @@ describe("the usage summary holds nothing of a site (BD-1)", () => {
       open: async () => "opened",
       show: async () => "opened",
     });
-    const exportRequest: IpcRequest<"exportSite">[1] = {
+    const exportRequest: Parameters<SiteApi["export"]>[1] = {
       snapshot,
       media: [
         {
@@ -152,13 +154,13 @@ describe("the usage summary holds nothing of a site (BD-1)", () => {
       output: { minify: false, developerFiles: false },
     };
     await invoke(
-      ipcContract.exportSite,
+      siteChannels.export,
       SESSION,
       exportRequest,
       "44444444-4444-4444-8444-444444444441",
     );
     await invoke(
-      ipcContract.exportSite,
+      siteChannels.export,
       SESSION,
       exportRequest,
       "44444444-4444-4444-8444-444444444442",

@@ -24,6 +24,9 @@ const KEYED_BY_METHOD: readonly (keyof typeof domains)[] = [
   "mcp",
   "media",
   "netlify",
+  "preview",
+  "site",
+  "versions",
 ];
 
 describe("ipcContract", () => {
