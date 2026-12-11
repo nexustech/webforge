@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { COMMAND_FAMILIES, COMMAND_IDS, type CommandId } from "./command-ids.js";
+import { COMMAND_FAMILIES, COMMAND_IDS, type CommandId, commandFamilyOf } from "./command-ids.js";
 
 // The usage summary's names that both processes know (5.40, BD-1, research/product/22 §4): the
 // commands counted, the quick start's steps, and what the editor tells main it did. The summary
@@ -7,7 +7,7 @@ import { COMMAND_FAMILIES, COMMAND_IDS, type CommandId } from "./command-ids.js"
 
 /**
  * Commands the summary doesn't count (BD-1): it counts a fixed list, and these were never on it.
- * Counting one is a product decision, as `usage.test.ts`'s snapshot of the counted set says.
+ * Counting one is a product decision, as `main/usage-commands.test.ts`'s pin of the counted set says.
  */
 const UNCOUNTED: ReadonlySet<CommandId> = new Set<CommandId>([
   // Opens a folder of the app's own: nothing about how the editor is used.
@@ -32,9 +32,7 @@ const COUNTED = new Set(USAGE_COMMANDS);
  * id made from something else. None for a command the summary doesn't list.
  */
 export function usageCommandOf(id: string): string | undefined {
-  if (COUNTED.has(id)) return id;
-  const family = COMMAND_FAMILIES.find((name) => id.startsWith(`${name}.`));
-  return family;
+  return COUNTED.has(id) ? id : commandFamilyOf(id);
 }
 
 // What main counts by these names (main/usage.ts), here so Help › Diagnostics… can word each one

@@ -7,6 +7,7 @@ import { starterSite } from "../../shared/starter-site.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { copySelection, saveAsSharedSection } from "../editor/shared-sections.js";
 import type { CommandId } from "../shell/command-ids.js";
+import { COMMAND_IDS } from "../shell/command-ids.js";
 import { registriesForTest, sessionWith } from "../testing/fixtures.js";
 import {
   registerSharedSectionCommands,
@@ -18,11 +19,6 @@ import {
 // it asks, and what it changes.
 
 afterEach(cleanup);
-
-const SAVE = "edit.saveSharedSection";
-const RENAME = "edit.renameSharedSection";
-const DETACH = "edit.detachSharedSection";
-const DELETE = "edit.deleteSharedSection";
 
 const site = (session: EditorSession) => session.history.document.getState();
 const labels = (session: EditorSession) =>
@@ -59,20 +55,30 @@ describe("the shared-section commands (1.29, F-ED-23)", () => {
   it("offers Save for a section of the page, and the others for a copy", () => {
     const { session, enabled, reason } = setUp();
 
-    expect(enabled(SAVE)).toBe(true);
-    expect([enabled(RENAME), enabled(DETACH), enabled(DELETE)]).toEqual([false, false, false]);
+    expect(enabled(COMMAND_IDS.saveSharedSection)).toBe(true);
+    expect([
+      enabled(COMMAND_IDS.renameSharedSection),
+      enabled(COMMAND_IDS.detachSharedSection),
+      enabled(COMMAND_IDS.deleteSharedSection),
+    ]).toEqual([false, false, false]);
     // Each says why it's off (#1010).
-    expect([reason(RENAME), reason(DETACH), reason(DELETE)]).toEqual(
-      Array(3).fill("No shared section selected: select one on this page first."),
-    );
+    expect([
+      reason(COMMAND_IDS.renameSharedSection),
+      reason(COMMAND_IDS.detachSharedSection),
+      reason(COMMAND_IDS.deleteSharedSection),
+    ]).toEqual(Array(3).fill("No shared section selected: select one on this page first."));
 
     const selected = saveAndSelectCopy(session);
     expect(selected).toBeDefined();
-    expect(enabled(SAVE)).toBe(false);
-    expect(reason(SAVE)).toBe(
+    expect(enabled(COMMAND_IDS.saveSharedSection)).toBe(false);
+    expect(reason(COMMAND_IDS.saveSharedSection)).toBe(
       "Already shared, as a linked copy: select another section to save it.",
     );
-    expect([enabled(RENAME), enabled(DETACH), enabled(DELETE)]).toEqual([true, true, true]);
+    expect([
+      enabled(COMMAND_IDS.renameSharedSection),
+      enabled(COMMAND_IDS.detachSharedSection),
+      enabled(COMMAND_IDS.deleteSharedSection),
+    ]).toEqual([true, true, true]);
   });
 
   it("says why Save is off for each kind of selection (UR-11, #1773)", () => {
@@ -82,9 +88,13 @@ describe("the shared-section commands (1.29, F-ED-23)", () => {
     if (header === undefined) throw new Error("no Header");
 
     session.select(null);
-    expect(reason(SAVE)).toBe("Nothing selected: select a section of this page to save it.");
+    expect(reason(COMMAND_IDS.saveSharedSection)).toBe(
+      "Nothing selected: select a section of this page to save it.",
+    );
     session.select(header);
-    expect(reason(SAVE)).toBe("Part of the shared Header: it's on every page already.");
+    expect(reason(COMMAND_IDS.saveSharedSection)).toBe(
+      "Part of the shared Header: it's on every page already.",
+    );
     // An element inside a section of the page.
     const inside = (
       site.pages[site.homePageId]?.doc.content[0]?.props.content as
@@ -93,34 +103,38 @@ describe("the shared-section commands (1.29, F-ED-23)", () => {
     )?.[0]?.props.id;
     if (inside === undefined) throw new Error("no element in the first section");
     session.select(inside);
-    expect(reason(SAVE)).toBe("Not a section: select the section it's in to save it.");
+    expect(reason(COMMAND_IDS.saveSharedSection)).toBe(
+      "Not a section: select the section it's in to save it.",
+    );
   });
 
   it("turns them all off while the layout is locked, or several elements are selected", () => {
     const { session, registered, enabled, reason } = setUp();
 
     registered.setLayoutLocked(true);
-    expect(enabled(SAVE)).toBe(false);
-    expect(reason(SAVE)).toBe(
+    expect(enabled(COMMAND_IDS.saveSharedSection)).toBe(false);
+    expect(reason(COMMAND_IDS.saveSharedSection)).toBe(
       "The layout is locked in Content mode: switch to Design mode to change it.",
     );
     registered.setLayoutLocked(false);
-    expect(enabled(SAVE)).toBe(true);
+    expect(enabled(COMMAND_IDS.saveSharedSection)).toBe(true);
     // Another element selected too (1.31).
     session.toggleSelected("heading-1");
-    expect(enabled(SAVE)).toBe(false);
-    expect(reason(SAVE)).toBe("More than one selected: select just one section.");
+    expect(enabled(COMMAND_IDS.saveSharedSection)).toBe(false);
+    expect(reason(COMMAND_IDS.saveSharedSection)).toBe(
+      "More than one selected: select just one section.",
+    );
   });
 
   it("asks for a name to save under, the section's own, and for one to rename to", () => {
     const { session, commands, askName, beforeAction } = setUp();
 
-    commands.run(SAVE);
+    commands.run(COMMAND_IDS.saveSharedSection);
     expect(beforeAction).toHaveBeenCalledOnce();
     expect(askName).toHaveBeenLastCalledWith({ kind: "save", suggested: expect.any(String) });
 
     const selected = saveAndSelectCopy(session);
-    commands.run(RENAME);
+    commands.run(COMMAND_IDS.renameSharedSection);
     expect(askName).toHaveBeenLastCalledWith({
       kind: "rename",
       id: selected?.shared.id,
@@ -132,7 +146,7 @@ describe("the shared-section commands (1.29, F-ED-23)", () => {
     const { session, commands } = setUp();
     saveAndSelectCopy(session);
 
-    commands.run(DETACH);
+    commands.run(COMMAND_IDS.detachSharedSection);
 
     expect(sharedIds(session)).toHaveLength(1);
     const { pageId } = session.ui.getState();
@@ -145,13 +159,13 @@ describe("the shared-section commands (1.29, F-ED-23)", () => {
     const { session, commands } = setUp({ confirmSiteWide });
     saveAndSelectCopy(session);
 
-    commands.run(DELETE);
+    commands.run(COMMAND_IDS.deleteSharedSection);
     await vi.waitFor(() => expect(confirmSiteWide).toHaveBeenCalledOnce());
     expect(confirmSiteWide).toHaveBeenCalledWith(expect.objectContaining({ affectedPages: 1 }));
     expect(sharedIds(session)).toHaveLength(1);
 
     confirmSiteWide.mockResolvedValueOnce(true);
-    commands.run(DELETE);
+    commands.run(COMMAND_IDS.deleteSharedSection);
     await vi.waitFor(() => expect(sharedIds(session)).toEqual([]));
   });
 
@@ -162,7 +176,7 @@ describe("the shared-section commands (1.29, F-ED-23)", () => {
     if (selected === undefined) throw new Error("no copy");
     const id = selected.shared.id;
     // Its only copy detached: no page has one now.
-    commands.run(DETACH);
+    commands.run(COMMAND_IDS.detachSharedSection);
 
     removeSharedSection(session, id, { confirmSiteWide });
 
@@ -180,12 +194,14 @@ describe("the shared-section commands (1.29, F-ED-23)", () => {
     registered.remove();
     session.select("heading-1");
 
-    expect(([SAVE, RENAME, DETACH, DELETE] as const).map((id) => commands.get(id))).toEqual([
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-    ]);
+    expect(
+      [
+        COMMAND_IDS.saveSharedSection,
+        COMMAND_IDS.renameSharedSection,
+        COMMAND_IDS.detachSharedSection,
+        COMMAND_IDS.deleteSharedSection,
+      ].map((id) => commands.get(id)),
+    ).toEqual([undefined, undefined, undefined, undefined]);
     expect(update).not.toHaveBeenCalled();
   });
 });

@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Names } from "@webforge/tools/lib/names";
-import { insertBefore } from "@webforge/tools/lib/text-edits";
+import { addEntry } from "@webforge/tools/lib/text-edits";
 import {
   areaExport,
   areaPlan,
@@ -95,18 +95,20 @@ export function commandsPlanFor(root: string, names: Names, folder: string, scop
     edits: merge(merge(area.edits, strings.edits), {
       [COMMAND_IDS_FILE]: [
         (text: string) =>
-          insertBefore(
+          addEntry(
             text,
+            "export const COMMAND_IDS = {",
             "\n} as const;",
-            `\n  // ${label} (pnpm scaffold commands).\n  ${camel}: "${id}",`,
+            `// ${label} (pnpm scaffold commands).\n  ${camel}: "${id}",`,
           ),
       ],
       [USAGE_FILE]: [
         (text: string) =>
-          insertBefore(
+          addEntry(
             text,
+            "const UNCOUNTED",
             "\n]);",
-            `\n  // ${label}: not counted until the product owner decides (BD-1).\n  COMMAND_IDS.${camel},`,
+            `// ${label}: not counted until the product owner decides (BD-1).\n  COMMAND_IDS.${camel},`,
           ),
       ],
     }),

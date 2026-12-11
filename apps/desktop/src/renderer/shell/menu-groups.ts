@@ -1,12 +1,6 @@
 import { type MessageKey, t } from "@webforge/i18n";
 import { COMMAND_IDS, type CommandId } from "./command-ids.js";
-import {
-  type Command,
-  isSubmenuOpener,
-  type MenuEntry,
-  type MenuId,
-  type SubmenuOpener,
-} from "./commands.js";
+import type { Command, MenuEntry, MenuId } from "./commands.js";
 
 /** The names of Edit's submenus and their items (#1016). */
 type MenuKey = Extract<MessageKey, `shell.menu.edit.${string}`>;
@@ -16,7 +10,7 @@ type SubmenuItem = CommandId | { readonly id: CommandId; readonly label: MenuKey
 
 /** A submenu of a menu's own (Edit › Style, #1016): its item's id, name and commands. */
 type Submenu = {
-  readonly submenu: SubmenuOpener["id"];
+  readonly submenu: `menu.${string}`;
   readonly label: MenuKey;
   readonly items: readonly SubmenuItem[];
 };
@@ -153,19 +147,38 @@ export const MENU_GROUPS: Record<MenuId, readonly (readonly GroupItem[])[]> = {
 };
 
 /** An item of a menu, and whether a separator comes before it: it starts a group. */
-export type GroupedEntry = MenuEntry & { readonly separated: boolean };
+export type GroupedEntry = DrawnEntry & { readonly separated: boolean };
 
 /** The id of a submenu's item, and its shorter name there, if it has one. */
 const itemOf = (item: SubmenuItem) =>
   typeof item === "string" ? { id: item, label: undefined } : item;
 
 /**
- * A submenu's item, opening its `commands` (#1016). It runs nothing, and stays enabled when they
- * all aren't, so their reasons can still be read.
+ * One of a menu's own submenus (Edit › Style, #1016), as drawn: its name and the commands it lists.
+ * Its item runs nothing and is never off, so its commands' reasons can still be read. It is no
+ * command: its id names the submenu (#2002).
  */
-function submenuEntry(submenu: Submenu, commands: ReadonlyMap<string, Command>): MenuEntry {
+export type OwnSubmenu = {
+  readonly id: Submenu["submenu"];
+  readonly label: string;
+  readonly submenu: readonly Command[];
+};
+
+/** An item of a menu as drawn: a command (with the submenu it opens, if any), or an own submenu. */
+export type DrawnEntry = MenuEntry | OwnSubmenu;
+
+/** Whether `entry` is one of a menu's own submenus, not a command. */
+export const isOwnSubmenu = (entry: DrawnEntry): entry is OwnSubmenu => !("command" in entry);
+
+/** The id `entry` is drawn by: its command's, or its own submenu's. */
+export const entryId = (entry: DrawnEntry): string =>
+  isOwnSubmenu(entry) ? entry.id : entry.command.id;
+
+/** A menu's own submenu, opening its `commands` (#1016). */
+function submenuEntry(submenu: Submenu, commands: ReadonlyMap<string, Command>): OwnSubmenu {
   return {
-    command: { id: submenu.submenu, label: t(submenu.label), run: () => undefined },
+    id: submenu.submenu,
+    label: t(submenu.label),
     submenu: submenu.items.flatMap((each) => {
       const { id, label } = itemOf(each);
       const command = commands.get(id);
@@ -198,7 +211,7 @@ export function inGroups(menu: MenuId | "app", entries: readonly MenuEntry[]): G
     });
   });
   for (const { command } of entries) {
-    if (!isSubmenuOpener(command) && submenuIds.has(command.id)) inSubmenu.set(command.id, command);
+    if (submenuIds.has(command.id)) inSubmenu.set(command.id, command);
   }
   const own = groups.flatMap((items) =>
     items.flatMap((item) => (typeof item === "string" ? [] : [submenuEntry(item, inSubmenu)])),
@@ -206,8 +219,8 @@ export function inGroups(menu: MenuId | "app", entries: readonly MenuEntry[]): G
   const ranked = [
     ...entries.filter(({ command }) => !submenuIds.has(command.id)),
     ...own.filter((entry) => entry.submenu.length > 0),
-  ].map((entry, order) => {
-    const [group, index] = place.get(entry.command.id) ?? [groups.length, order];
+  ].map((entry: DrawnEntry, order) => {
+    const [group, index] = place.get(entryId(entry)) ?? [groups.length, order];
     return { entry, group, index };
   });
   ranked.sort((a, b) => a.group - b.group || a.index - b.index);

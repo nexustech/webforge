@@ -130,24 +130,7 @@ type CommandFields = {
 };
 
 /** An item of a menu: its command and, when it opens a submenu, the commands that lists (3.18). */
-/**
- * The item that opens one of a menu's own submenus (Edit › Style, #1016): it runs nothing, and its
- * id names the submenu, never a command, so no registry can be asked to run it.
- */
-export type SubmenuOpener = Omit<CommandFields, "id"> &
-  Availability & { readonly id: `menu.${string}` };
-
-/** What a menu's item draws: a command, or the item that opens a submenu of the menu's own. */
-export type MenuCommand = Command | SubmenuOpener;
-
-/** Whether `command` opens a submenu of a menu's own rather than being a command. */
-export const isSubmenuOpener = (command: MenuCommand): command is SubmenuOpener =>
-  command.id.startsWith("menu.");
-
-export type MenuEntry = {
-  readonly command: MenuCommand;
-  readonly submenu: readonly Command[];
-};
+export type MenuEntry = { readonly command: Command; readonly submenu: readonly Command[] };
 
 /**
  * The items of a menu: the commands `inMenu` takes, but none listed in a submenu, each with the

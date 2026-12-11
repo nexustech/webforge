@@ -150,12 +150,17 @@ export type CommandId =
 
 const IDS: ReadonlySet<string> = new Set(Object.values(COMMAND_IDS));
 
-/** Whether `text` is a command's id: a constant's, or a family's with something after its dot. */
-export function isCommandId(text: string): text is CommandId {
-  return (
-    IDS.has(text) ||
-    COMMAND_FAMILIES.some(
-      (family) => text.startsWith(`${family}.`) && text.length > family.length + 1,
-    )
+/**
+ * The family whose made id `text` is (`page.goto` for `page.goto.<page's id>`): its name, a dot,
+ * and something after it. None for any other text.
+ */
+export function commandFamilyOf(text: string): CommandFamily | undefined {
+  return COMMAND_FAMILIES.find(
+    (family) => text.startsWith(`${family}.`) && text.length > family.length + 1,
   );
+}
+
+/** Whether `text` is a command's id: a constant's, or a family's made id. */
+export function isCommandId(text: string): text is CommandId {
+  return IDS.has(text) || commandFamilyOf(text) !== undefined;
 }

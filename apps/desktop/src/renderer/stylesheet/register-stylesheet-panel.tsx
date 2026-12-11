@@ -37,12 +37,6 @@ export type StylesheetPanelOptions = {
   readonly allowListConfirmed: ReadonlyStore<boolean>;
 };
 
-/** The panel's two commands on the selected element, in the command box. */
-const STYLESHEET_COMMANDS = {
-  target: COMMAND_IDS.stylesheetTarget,
-  moveLook: COMMAND_IDS.stylesheetMoveLook,
-} as const;
-
 /**
  * Puts the Stylesheet panel (CT-8, 6.8) in the bottom drawer, in Advanced mode only, with *Site ›
  * Stylesheet* to show it and *Target this element* and *Move this look to CSS* in the command box.
@@ -152,13 +146,13 @@ export function registerStylesheetPanel(options: StylesheetPanelOptions): () => 
       run: show,
     }),
     commands.register({
-      id: STYLESHEET_COMMANDS.target,
+      id: COMMAND_IDS.stylesheetTarget,
       label: t("stylesheet.target"),
       keywords: ["CSS"],
       run: target,
     }),
     commands.register({
-      id: STYLESHEET_COMMANDS.moveLook,
+      id: COMMAND_IDS.stylesheetMoveLook,
       label: t("stylesheet.move"),
       keywords: ["CSS"],
       run: moveLook,

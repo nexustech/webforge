@@ -31,17 +31,6 @@ import { LayersPanel } from "./LayersPanel.js";
 /** No other selected layers. */
 const NO_OTHERS: readonly string[] = [];
 
-/** The canvas commands the Layers toolbar runs on the selected element (1.12). */
-const TOOLBAR_COMMANDS = {
-  moveUp: COMMAND_IDS.moveUp,
-  moveDown: COMMAND_IDS.moveDown,
-  duplicate: COMMAND_IDS.duplicate,
-  remove: COMMAND_IDS.delete,
-} as const;
-
-/** The canvas command that Enter on the selected layer runs: editing its text (LF-17). */
-const EDIT_TEXT = COMMAND_IDS.editText;
-
 /** A command as a toolbar action: undefined while it is missing or disabled. */
 function useCommandAction(id: CommandId): (() => void) | undefined {
   const registry = useCommandRegistry();
@@ -173,16 +162,16 @@ export function registerLayersPanel(
             const refused = copyLayer(session, id, listIndex(layers, id, index), linked);
             if (refused !== undefined) toast(refused);
           },
-          moveUp: useCommandAction(TOOLBAR_COMMANDS.moveUp),
-          moveDown: useCommandAction(TOOLBAR_COMMANDS.moveDown),
-          duplicate: useCommandAction(TOOLBAR_COMMANDS.duplicate),
-          remove: useCommandAction(TOOLBAR_COMMANDS.remove),
-          editText: useCommandAction(EDIT_TEXT),
+          moveUp: useCommandAction(COMMAND_IDS.moveUp),
+          moveDown: useCommandAction(COMMAND_IDS.moveDown),
+          duplicate: useCommandAction(COMMAND_IDS.duplicate),
+          remove: useCommandAction(COMMAND_IDS.delete),
+          editText: useCommandAction(COMMAND_IDS.editText),
           reasons: {
-            moveUp: useCommandReason(TOOLBAR_COMMANDS.moveUp),
-            moveDown: useCommandReason(TOOLBAR_COMMANDS.moveDown),
-            duplicate: useCommandReason(TOOLBAR_COMMANDS.duplicate),
-            remove: useCommandReason(TOOLBAR_COMMANDS.remove),
+            moveUp: useCommandReason(COMMAND_IDS.moveUp),
+            moveDown: useCommandReason(COMMAND_IDS.moveDown),
+            duplicate: useCommandReason(COMMAND_IDS.duplicate),
+            remove: useCommandReason(COMMAND_IDS.delete),
           },
         }}
       />

@@ -8,12 +8,12 @@ import {
   WINDOWS_RESERVED_KEYS,
 } from "./shortcut-standard.js";
 
-/** Every shortcut of the standard, by command id or the sheet's label. */
 /** The standard's commands and their keys. */
 const COMMAND_ENTRIES = Object.entries(COMMAND_SHORTCUTS).flatMap(([id, entry]) =>
   entry === undefined ? [] : [[id, entry] as const],
 );
 
+/** Every shortcut of the standard, by command id or the sheet's label. */
 const EVERY_SHORTCUT = [
   ...COMMAND_ENTRIES,
   ...OTHER_SHORTCUTS.map((entry) => [entry.label, entry] as const),

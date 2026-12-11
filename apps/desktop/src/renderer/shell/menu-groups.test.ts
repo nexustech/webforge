@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { COMMAND_IDS, type CommandId } from "./command-ids.js";
 import type { MenuEntry } from "./commands.js";
-import { inGroups, MENU_GROUPS } from "./menu-groups.js";
+import { entryId, inGroups, isOwnSubmenu, MENU_GROUPS } from "./menu-groups.js";
 
 /** Entries for commands `ids`, in that (registration) order. */
 const entries = (...ids: CommandId[]): MenuEntry[] =>
@@ -9,11 +9,13 @@ const entries = (...ids: CommandId[]): MenuEntry[] =>
 
 /** The menu as text: its items' ids, "|" where a separator goes, a submenu's in brackets. */
 const drawn = (grouped: ReturnType<typeof inGroups>) =>
-  grouped.flatMap(({ command, submenu, separated }) => {
+  grouped.flatMap((entry) => {
+    const { submenu, separated } = entry;
+    const label = isOwnSubmenu(entry) ? entry.label : entry.command.label;
     const item =
       submenu.length === 0
-        ? command.id
-        : `${command.label} [${submenu.map((each) => each.label).join(", ")}]`;
+        ? entryId(entry)
+        : `${label} [${submenu.map((each) => each.label).join(", ")}]`;
     return separated ? ["|", item] : [item];
   });
 
@@ -69,10 +71,11 @@ describe("inGroups (#1016)", () => {
       "Select [edit.selectParent, edit.selectSimilar]",
       "Shared Section [edit.saveSharedSection, Rename…, edit.pasteLinked]",
     ]);
-    // A submenu's item runs nothing itself, and is always open to read its items' reasons.
-    const style = grouped[1]?.command;
-    expect(style).toMatchObject({ id: "menu.edit.style" });
-    expect(style?.enabled).toBeUndefined();
+    // A submenu of the menu's own is no command: it runs nothing, and is never off (#2002).
+    const style = grouped[1];
+    expect(style !== undefined && isOwnSubmenu(style)).toBe(true);
+    expect(style).toMatchObject({ id: "menu.edit.style", label: "Style" });
+    expect(style).not.toHaveProperty("command");
     // The command keeps its own name, for the command box.
     expect(grouped[3]?.submenu[1]).toMatchObject({ id: "edit.renameSharedSection" });
   });
