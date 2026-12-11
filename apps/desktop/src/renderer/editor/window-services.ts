@@ -3,12 +3,15 @@ import type { StoreApi } from "zustand/vanilla";
 import type { CanvasView as CanvasViewStore } from "../shell/canvas-view.js";
 import type { SiteWideConfirm } from "../shell/confirm-site-wide.js";
 import type { AddItem } from "./add-item.js";
+import type { WindowContext } from "./areas.js";
 import type { CanvasPointerHost } from "./canvas-pointer.js";
 import type { CodeTrust } from "./code-trust.js";
 import type { FirstTips } from "./first-tips.js";
+import type { Layer } from "./layers.js";
 import type { OwnThemes as OwnThemeList } from "./own-themes.js";
 import type { PublishRequests } from "./publish-requests.js";
-import { defineService } from "./services.js";
+import { defineService, type ServiceNeeds } from "./services.js";
+import type { SharedSectionNaming as Naming } from "./shared-sections.js";
 import type { VersionActions, VersionList } from "./version-history.js";
 
 // The services the window's and the editor's areas share (#984, #2006): each provided by one area,
@@ -113,3 +116,27 @@ export const CanvasPointer = defineService<CanvasPointerHost>("canvasPointer");
  * provides it.
  */
 export const SectionPreviews = defineService<(item: AddItem) => ReactNode>("sectionPreviews");
+
+/**
+ * The services the editor reads itself (#2006), listed as an area lists its own: the question
+ * before what changes more than the page shown (D7), which deleting or cutting an element of the
+ * shared Header or Footer asks and Undo and Redo wait for, and the canvas toolbar's readout, whose
+ * edges it draws. The composition root's test checks a provider gives each.
+ */
+export const EDITOR_SERVICES: ServiceNeeds<WindowContext> = {
+  id: "editor",
+  uses: [SiteWide, CanvasView],
+};
+
+/**
+ * The shared-section name the editor asks for (1.29), saving one or renaming one: `null` while it
+ * asks for none. Setting it opens the dialog; the dialog sets it back. Shared sections provide it.
+ */
+export const SharedSectionNamingRequest =
+  defineService<StoreApi<Naming | null>>("sharedSectionNaming");
+
+/**
+ * The layer whose new name the editor asks for (F2, or the element menu's Rename), `null` while it
+ * asks for none: setting it opens the dialog. The element menu provides it.
+ */
+export const LayerRenaming = defineService<StoreApi<Layer | null>>("layerRenaming");

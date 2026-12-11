@@ -1,8 +1,8 @@
 /**
  * Services the window's and the editor's areas share (#984, E1, #2006): what one area provides,
  * such as Publish's record of the last publish, and others use, without a field on a context for
- * each. A service is
- * named by a token, defined in editor/ so that any area can import it, and typed by its value.
+ * each. A service is named by a token, defined in editor/ so that any area can import it, and typed
+ * by its value.
  */
 export type Service<T> = {
   readonly id: string;
@@ -59,9 +59,17 @@ export function checkServices<Context>(areas: readonly ServiceNeeds<Context>[]):
       providers.set(service.id, area.id);
     }
   }
+  requireProvided(areas, (id) => providers.has(id));
+}
+
+/** Throws, naming the first, on a service one of `areas` uses that `provided` says none gives. */
+function requireProvided<Context>(
+  areas: readonly ServiceNeeds<Context>[],
+  provided: (id: string) => boolean,
+): void {
   for (const area of areas) {
     for (const service of area.uses ?? []) {
-      if (!providers.has(service.id)) {
+      if (!provided(service.id)) {
         throw new Error(`${area.id} uses "${service.id}", which no area provides`);
       }
     }
@@ -75,6 +83,12 @@ export function checkServices<Context>(areas: readonly ServiceNeeds<Context>[]):
  */
 export type Services<Base> = {
   readonly forArea: (area: ServiceNeeds<Base>) => ServiceUse["use"];
+  /**
+   * Throws, naming the first, on a service one of `areas` uses that the set doesn't hold, or one
+   * it provides that the set wasn't made with: so a list connected with the set fails before any
+   * of its areas registers, not partway, leaving some registered.
+   */
+  readonly check: (areas: readonly ServiceNeeds<Base>[]) => void;
 };
 
 /**
@@ -128,5 +142,17 @@ export function createServices<Base extends ServiceUse>(
     };
   };
   for (const id of provisions.keys()) serviceValue(id);
-  return { forArea };
+  const check = (listed: readonly ServiceNeeds<Base>[]): void => {
+    requireProvided(listed, (id) => provisions.has(id));
+    for (const area of listed) {
+      for (const { service } of area.provides ?? []) {
+        if (provisions.get(service.id)?.area !== area) {
+          throw new Error(
+            `${area.id} provides "${service.id}", but the services weren't made with it`,
+          );
+        }
+      }
+    }
+  };
+  return { forArea, check };
 }

@@ -315,16 +315,11 @@ export default {
       severity: "error",
       comment:
         "editor/ is what every area builds on, so it imports no area (#379): what areas share " +
-        "lives in editor/ or the model. Editor.tsx, which draws the editor's dialogs and menus " +
-        "from the areas, is the exception, as the composition root's other half; so are tests " +
-        "and stories, which may bring areas together to test them.",
+        "lives in editor/ or the model. Editor.tsx too: an area registers what the editor draws " +
+        "for it as an overlay (#2006). Tests and stories may bring areas together to test them.",
       from: {
         path: "^apps/desktop/src/renderer/editor/",
-        pathNot: [
-          "^apps/desktop/src/renderer/editor/Editor\\.tsx$",
-          "\\.test\\.tsx?$",
-          "\\.stories\\.tsx$",
-        ],
+        pathNot: ["\\.test\\.tsx?$", "\\.stories\\.tsx$"],
       },
       to: {
         path: "^apps/desktop/src/renderer/[^/]+/",
