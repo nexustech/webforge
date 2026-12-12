@@ -1,54 +1,42 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
 import { changedDocuments, createSite, type SiteDoc } from "@webforge/model";
 import { FORMAT_VERSION } from "@webforge/storage";
-import { desktopDir, desktopVersion, launchDesktopApp, waitForCanvas } from "./launch.js";
+import { desktopDir, desktopVersion } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
+import { letThroughOnce, watchRendererErrors } from "./renderer-errors.js";
 import { type RendererWindow, stubFileDialogs } from "./sites.js";
+import { expect, test as fixture } from "./test.js";
 
-// Smoke test of the desktop shell: it starts, shows its window and keeps the renderer locked down.
+// Smoke test of the desktop shell: it starts, shows its window, loads its renderer from its own
+// scheme, ships without test hooks, and creates, opens and saves sites through the main process.
 // It also covers the process entry points that unit coverage excludes (main, preload, renderer).
-
-let app: ElectronApplication;
-let page: Page;
-const pageErrors: string[] = [];
-
-test.beforeAll(async () => {
-  app = await launchDesktopApp();
-  page = await app.firstWindow();
-  page.on("pageerror", (error) => pageErrors.push(error.message));
-  page.on("console", (message) => {
-    if (message.type() === "error") {
-      pageErrors.push(message.text());
-    }
-  });
-  await page.waitForLoadState("domcontentloaded");
-});
+// The renderer's lock-down (sandbox, no Node, CSP, pop-ups, navigation) is security.spec.ts'.
 
 /**
- * The launcher's site open in the editor (#2250), for a check of what the editor draws: a Windows
- * runner can take far longer than an `expect`'s 5 s to open it (ADR 0014). Waited for in each test
- * that needs it, not before them all, so the checks that need no site (the sandbox, the CSP, the
- * build's files) still report if the editor never opens.
+ * The app specs' fixture (test.ts), each test's app watched for errors in its renderer: a test
+ * whose renderer reported any (an uncaught exception, a console error) fails at its end (#2375).
  */
-const siteOpen = () => waitForCanvas(page);
-
-const siteDir = mkdtempSync(join(tmpdir(), "webforge-e2e-"));
-
-test.afterAll(async () => {
-  await app.close();
-  // The app holds the open site until it quits.
-  rmSync(siteDir, { recursive: true, force: true });
+const test = fixture.extend<{ readonly rendererErrors: string[] }>({
+  // biome-ignore lint/correctness/noEmptyPattern: Playwright reads a fixture's needs from its first parameter, and this one needs none.
+  rendererErrors: async ({}, use) => {
+    await use([]);
+  },
+  app: async ({ app, rendererErrors }, use) => {
+    watchRendererErrors(await app.firstWindow(), rendererErrors);
+    await use(app);
+    expect(rendererErrors, "what the renderer reported as errors").toEqual([]);
+  },
 });
 
 test.describe("desktop shell", () => {
-  test("opens a window showing Webforge and the version from the main process", async () => {
+  test("opens a window showing Webforge and the version from the main process", async ({
+    app,
+    page,
+  }) => {
     // With a site open, the window's title names it (#1016): app.windowTitle, "{site} - {appName}",
     // set as the editor mounts with it. The launcher's new site is always "My site".
-    await siteOpen();
     await expect(page).toHaveTitle("My site - Webforge");
     await expect(page.getByRole("heading", { level: 1, name: "Webforge" })).toBeAttached();
     // The version travels main → IPC → preload → renderer, so this proves the whole round trip.
@@ -58,8 +46,7 @@ test.describe("desktop shell", () => {
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 
-  test("draws its own title bar under the native window controls (1.2)", async () => {
-    await siteOpen();
+  test("draws its own title bar under the native window controls (1.2)", async ({ page }) => {
     await expect(page.getByRole("banner")).toBeVisible();
     test.skip(
       process.platform === "linux",
@@ -74,9 +61,8 @@ test.describe("desktop shell", () => {
     expect(visible).toBe(true);
   });
 
-  test("is exactly as tall as the native window controls (#484)", async () => {
+  test("is exactly as tall as the native window controls (#484)", async ({ page }) => {
     test.skip(process.platform !== "win32", "Windows draws its controls at the overlay's height");
-    await siteOpen();
     const heights = await page.evaluate(() => ({
       bar: document.querySelector("header")?.getBoundingClientRect().height,
       controls: (
@@ -87,7 +73,10 @@ test.describe("desktop shell", () => {
     expect(heights.bar).toBe(heights.controls);
   });
 
-  test("loads the production renderer from the app's own scheme, never file:// (#652, S5)", async () => {
+  test("loads the production renderer from the app's own scheme, never file:// (#652, S5)", async ({
+    page,
+    rendererErrors,
+  }) => {
     // With the person's theme, for the start-up screen (#887).
     expect(page.url()).toBe("webforge-app://editor/index.html?theme=dark");
     // A file that is there, which a file:// page could have read.
@@ -100,62 +89,19 @@ test.describe("desktop shell", () => {
       }
     }, file);
     expect(read).toBe("refused");
-  });
-
-  test("runs the renderer in an OS-level sandbox", async () => {
-    test.skip(
-      process.platform === "linux",
-      "Electron reports OS sandboxing on Windows and macOS only",
+    // The refusal is the errors this test lets through, each once: the page's Content Security
+    // Policy's (`connect-src 'self'`, for that file), and the fetch's own.
+    await letThroughOnce(
+      rendererErrors,
+      `Connecting to '${file}' violates the following Content Security Policy directive: "connect-src 'self'".`,
     );
-
-    const renderers = await app.evaluate(({ app: electronApp }) =>
-      electronApp
-        .getAppMetrics()
-        .filter((metric) => metric.type === "Tab")
-        .map((metric) => metric.sandboxed),
+    await letThroughOnce(
+      rendererErrors,
+      `Fetch API cannot load ${file}. Refused to connect because it violates the document's Content Security Policy.`,
     );
-
-    expect(renderers.length).toBeGreaterThan(0);
-    expect(renderers.every((sandboxed) => sandboxed === true)).toBe(true);
   });
 
-  test("gives the renderer no Node or Electron access, only window.webforge", async () => {
-    const globals = await page.evaluate(() => ({
-      require: typeof (globalThis as { require?: unknown }).require,
-      process: typeof (globalThis as { process?: unknown }).process,
-      webforgeKeys: Object.keys((globalThis as { webforge?: object }).webforge ?? {}),
-    }));
-
-    expect(globals).toEqual({
-      require: "undefined",
-      process: "undefined",
-      webforgeKeys: [
-        "ai",
-        "app",
-        "canvas",
-        "clipboard",
-        "fonts",
-        "media",
-        "prefs",
-        "project",
-        "site",
-        "templates",
-        "themes",
-        "preview",
-        "publish",
-        "trust",
-        "versions",
-        "mcp",
-        "help",
-        "netlify",
-        "updates",
-        "posts",
-        "assistant",
-      ],
-    });
-  });
-
-  test("ships without the performance-test hooks", async () => {
+  test("ships without the performance-test hooks", async ({ page }) => {
     // Only `electron-vite build --mode perf` includes them (e2e/perf, ADR 0007).
     const perfHooks = await page.evaluate(
       () => typeof (globalThis as { __webforgePerf?: unknown }).__webforgePerf,
@@ -179,57 +125,12 @@ test.describe("desktop shell", () => {
     expect(mainFiles.filter((code) => code.includes("WEBFORGE_E2E_DIALOGS"))).toEqual([]);
   });
 
-  test("enforces a strict Content Security Policy", async () => {
-    const csp = await page
-      .locator('meta[http-equiv="Content-Security-Policy"]')
-      .getAttribute("content");
-
-    expect(csp).toContain("default-src 'none'");
-    expect(csp).toContain("script-src 'self'");
-    // Inline styles are allowed for the canvas engine (ADR 0004); inline scripts never are.
-    expect(csp).not.toMatch(/script-src[^;]*unsafe-inline/);
-    expect(csp).not.toContain("unsafe-eval");
-    expect(csp).not.toContain("nonce-");
-
-    const inlineScriptRan = await page.evaluate(() => {
-      const script = document.createElement("script");
-      script.textContent = "window.__inlineScriptRan = true";
-      document.body.append(script);
-      return (globalThis as { __inlineScriptRan?: boolean }).__inlineScriptRan === true;
-    });
-    expect(inlineScriptRan).toBe(false);
-  });
-
-  test("denies pop-up windows", async () => {
-    const opened = await page.evaluate(() => window.open("https://example.com/") !== null);
-
-    expect(opened).toBe(false);
-    expect(app.windows()).toHaveLength(1);
-  });
-
-  test("blocks navigation away from the app", async () => {
-    const appUrl = page.url();
-    // The window's own frame only: the canvas's frame loads its `about:` document as the editor
-    // opens, which isn't leaving the app (#2105). The tests before this one wait for the editor,
-    // but if it never opened, it may still be loading here.
-    const navigated = page
-      .waitForEvent("framenavigated", {
-        predicate: (frame) => frame === page.mainFrame(),
-        timeout: 2_000,
-      })
-      .then(() => true)
-      .catch(() => false);
-
-    await page.evaluate(() => {
-      window.location.href = "https://example.com/";
-    });
-
-    expect(await navigated).toBe(false);
-    expect(page.url()).toBe(appUrl);
-  });
-
-  test("creates and reopens a site through the main process (better-sqlite3 in Electron)", async () => {
-    const path = join(siteDir, "Rosa's Bakery.wforge");
+  test("creates and reopens a site through the main process (better-sqlite3 in Electron)", async ({
+    app,
+    page,
+    folder,
+  }) => {
+    const path = join(folder, "Rosa's Bakery.wforge");
     await stubFileDialogs(app, path);
     const project = {
       // A new one for each opening of the site (R6).
@@ -259,8 +160,23 @@ test.describe("desktop shell", () => {
     expect(current).toEqual(project);
   });
 
-  test("refuses to open a file that is not a site and keeps the current one", async () => {
-    const path = join(siteDir, "notes.wforge");
+  test("refuses to open a file that is not a site and keeps the current one", async ({
+    app,
+    page,
+    folder,
+  }) => {
+    // The site it keeps: one it creates first, as the test above does.
+    await stubFileDialogs(app, join(folder, "Rosa's Bakery.wforge"));
+    expect(
+      await page.evaluate(() =>
+        (window as unknown as RendererWindow).webforge.project.create({
+          name: "Rosa's Bakery",
+          theme: "light",
+        }),
+      ),
+    ).toMatchObject({ status: "opened" });
+
+    const path = join(folder, "notes.wforge");
     writeFileSync(path, "Just some text, not a Webforge site.");
     await stubFileDialogs(app, path);
 
@@ -274,8 +190,12 @@ test.describe("desktop shell", () => {
     expect(current?.fileName).toBe("Rosa's Bakery.wforge");
   });
 
-  test("saves the site's documents over IPC and reads them back after reopening", async () => {
-    const path = join(siteDir, "Documents.wforge");
+  test("saves the site's documents over IPC and reads them back after reopening", async ({
+    app,
+    page,
+    folder,
+  }) => {
+    const path = join(folder, "Documents.wforge");
     await stubFileDialogs(app, path);
     const site = createSite({
       name: "Documents",
@@ -306,9 +226,17 @@ test.describe("desktop shell", () => {
     expect(result).toEqual({ saved: { status: "saved" }, read: { status: "ok", site } });
   });
 
-  test("logs no errors in the renderer", () => {
-    // The CSP test above triggers one expected violation report; ignore only that one.
-    const unexpected = pageErrors.filter((text) => !text.includes("Content Security Policy"));
-    expect(unexpected).toEqual([]);
+  test("logs no errors in the renderer", async ({ page }) => {
+    // Every test here fails if its renderer reports an error: the `app` fixture's check, above.
+    // This one checks that check, with an error thrown in the renderer on purpose: the test is
+    // expected to fail, and passes only if the check failed it.
+    test.fail();
+    const thrown = page.waitForEvent("pageerror", { timeout: 5_000 }).catch(() => undefined);
+    await page.evaluate(() => {
+      setTimeout(() => {
+        throw new Error("Thrown on purpose by the smoke test's probe");
+      }, 0);
+    });
+    await thrown;
   });
 });
