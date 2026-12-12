@@ -15,6 +15,7 @@ import {
   type VersionUpdate,
   worthGivingBack,
 } from "@webforge/storage";
+import type { StaleReason } from "../shared/ipc/project.js";
 import type {
   AddVersionPictureResult,
   DeleteVersionResult,
@@ -25,7 +26,7 @@ import type {
   VersionSummary,
 } from "../shared/ipc/versions.js";
 import { logFailure } from "./log.js";
-import type { SiteStore, StaleReason } from "./site-store.js";
+import type { SiteStore } from "./site-store.js";
 
 // The open site's versions (F-SITE-4, 4.6): each call on the opening it was made for (R6), through
 // the gate's shared side, as the site's other operations are (A13).

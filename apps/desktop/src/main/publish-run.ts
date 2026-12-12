@@ -11,6 +11,7 @@ import { codeHash } from "@webforge/pipeline/light";
 import type { ProjectStore, VersionManifest } from "@webforge/storage";
 import type { IpcMain } from "electron";
 import type { PublishOutcome } from "../shared/export-worker-protocol.js";
+import type { StaleReason } from "../shared/ipc/project.js";
 import type { PublishProgress, PublishResult } from "../shared/ipc/publish.js";
 import { publishChannels } from "../shared/ipc/publish.js";
 import type { HOST_KINDS } from "../shared/usage.js";
@@ -66,7 +67,7 @@ async function recordRepublish(
 
 /** Why a publish read nothing to publish. */
 type Unread = {
-  readonly reason: "no-site" | "stale-session" | "no-version" | "unreadable-version";
+  readonly reason: StaleReason | "no-version" | "unreadable-version";
 };
 
 /**

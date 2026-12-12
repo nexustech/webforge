@@ -1,10 +1,8 @@
 import { type ProjectStore, ReadOnlyProjectError } from "@webforge/storage";
+import type { StaleReason } from "../shared/ipc/project.js";
 import { logFailure } from "./log.js";
 import type { StorageWriter, WriterAsk } from "./storage-writer.js";
 import type { GateKind } from "./store-gate.js";
-
-/** Why a call can't use the open site: none is open, or another has opened since (R6). */
-export type StaleReason = "no-site" | "stale-session";
 
 /**
  * The open site as one opening of it reaches its store (A13): {@link ProjectSession.site}. Each
