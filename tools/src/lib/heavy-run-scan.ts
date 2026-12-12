@@ -10,8 +10,9 @@ import { z } from "zod";
 // run whose claiming script was killed and left it going.
 //
 // The heavy runs are `pnpm check`, `check:quick`, `e2e`, `e2e:packaged`, `e2e:perf`, `bench`,
-// `visual`, `visual:docker` and `template-thumbnails`, however they were started: through pnpm, or
-// as the command a script runs (`playwright test`, `vitest bench`, `node tools/src/…`). A run
+// `visual`, `visual:docker`, `template-thumbnails` and `try-scaffolds`, however they were started:
+// through pnpm, or as the command a script runs (`playwright test`, `vitest bench`,
+// `node tools/src/…`). A run
 // started by another (`pnpm check` starting `pnpm test`) counts once, as the outermost.
 // `visual:docker` is also found by its container, whose tests no host process runs: one with a
 // bind to /src, whose source is the worktree.
@@ -41,7 +42,8 @@ export type RunName =
   | "bench"
   | "visual"
   | "visual:docker"
-  | "template-thumbnails";
+  | "template-thumbnails"
+  | "try-scaffolds";
 
 /** A heavy run: what it is, the worktree it runs in (its root folder) and when it started. */
 export type HeavyRun = {
@@ -64,6 +66,7 @@ export const CLAIMING_SCRIPTS = [
   "visual",
   "visual:docker",
   "template-thumbnails",
+  "try-scaffolds",
 ] as const satisfies readonly RunName[];
 
 /**
@@ -132,6 +135,7 @@ function commandRun(all: readonly string[]): RunName | undefined {
     const name = program(word);
     const args = all.slice(index + 1);
     if (word.endsWith("tools/src/check-quick.ts")) return "check:quick";
+    if (word.endsWith("tools/src/try-scaffolds.ts")) return "try-scaffolds";
     if (word.endsWith("tools/src/visual-docker.ts")) {
       return args.includes("--project=template-thumbnails")
         ? "template-thumbnails"

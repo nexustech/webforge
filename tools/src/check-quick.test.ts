@@ -5,8 +5,10 @@ import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { describe, expect, it, vi } from "vitest";
 import type { TestSpecification, Vitest } from "vitest/node";
 import {
+  argsOf,
   CONFIGS,
   changedSinceMain,
+  exceptFolder,
   nulSeparated,
   planQuickCheck,
   readsFromDisk,
@@ -348,6 +350,30 @@ describe("vitestRun (#1472)", () => {
     expect(log).toHaveBeenCalledWith("[quick] vitest.config.ts: 3 test file(s).");
   });
 
+  it("leaves out the tests under a folder it's told to, however they were found (#2366)", async () => {
+    const tools = resolve(root, "tools/src/scaffold.test.ts");
+    const { start, calls } = fakeVitest(
+      [spec("a"), spec(tools)],
+      [spec(resolve(root, "toolsy.ts"))],
+    );
+    const log = vi.fn();
+    const passed = await vitestRun(
+      root,
+      "vitest.config.ts",
+      { related: ["x.ts"], extra: ["y/"] },
+      start,
+      log,
+      ["tools"],
+    );
+
+    expect(passed).toBe(true);
+    // "tools" is a folder: toolsy.ts isn't in it.
+    expect(calls.ran[0]?.map((each) => each.moduleId)).toEqual(["a", resolve(root, "toolsy.ts")]);
+    expect(log).toHaveBeenCalledWith(
+      "[quick] vitest.config.ts: 1 test file(s) under tools/ left out.",
+    );
+  });
+
   it("runs every test of the compiled config at its own worker limit", async () => {
     const { start, calls } = fakeVitest([spec("a")], [spec("c")]);
     expect(await vitestRun(root, "vitest.compiled.config.ts", { all: true }, start, vi.fn())).toBe(
@@ -381,4 +407,43 @@ describe("vitestRun (#1472)", () => {
     ).toBe(false);
     expect(calls.closed).toBe(1);
   });
+});
+
+describe("argsOf (#2366)", () => {
+  it("reads the changed files and each --except folder, in any order", () => {
+    expect(argsOf(["--except", "tools/", "a.ts", "--except", "e2e", "b.ts"])).toEqual({
+      files: ["a.ts", "b.ts"],
+      except: ["tools/", "e2e"],
+    });
+    expect(argsOf([])).toEqual({ files: [], except: [] });
+  });
+
+  it("refuses --except without its folder", () => {
+    expect(() => argsOf(["a.ts", "--except"])).toThrow("--except needs a folder");
+    expect(() => argsOf(["--except", "--except", "x"])).toThrow("--except needs a folder");
+  });
+});
+
+describe("exceptFolder (#2366)", () => {
+  const root = resolve("/repo");
+
+  it.each(["tools", "tools/", "./tools", "tools\\", ".\\tools\\"])(
+    "reads %s as tools/",
+    (folder) => {
+      expect(exceptFolder(root, folder)).toBe("tools/");
+    },
+  );
+
+  it("keeps a folder inside one", () => {
+    expect(exceptFolder(root, "apps/desktop")).toBe("apps/desktop/");
+  });
+
+  it.each(["..", "../other", ".", ""])(
+    "refuses %s, outside the repository or all of it",
+    (folder) => {
+      expect(() => exceptFolder(root, folder)).toThrow(
+        "--except takes a folder inside the repository",
+      );
+    },
+  );
 });
