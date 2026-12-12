@@ -6,19 +6,9 @@ import {
   type CredentialStore,
   createCredentialStore,
   publishCredentialKey,
-  type SecretCipher,
 } from "./credential-store.js";
+import { reversingCipher } from "./credential-store.test-helper.js";
 import { createPublishSecrets, destinationFingerprint } from "./publish-secrets.js";
-
-// A stand-in for safeStorage: reversible, and visibly not plain text.
-const cipher: SecretCipher = {
-  isEncryptionAvailable: async () => true,
-  encryptString: async (text) => Buffer.from(`enc:${[...text].reverse().join("")}`),
-  decryptString: async (data) => ({
-    result: [...data.toString().slice(4)].reverse().join(""),
-    shouldReEncrypt: false,
-  }),
-};
 
 const PROJECT = "7d2b0c1e-1111-4222-8333-444455556666";
 const HOST_KEY = `SHA256:${"a".repeat(43)}`;
@@ -43,7 +33,7 @@ const edited = (change: Record<string, unknown>) =>
 describe("createPublishSecrets (4.4a, security review S2)", () => {
   const tempDir = tempDirFactory();
   const secretsIn = () => {
-    const store = createCredentialStore(join(tempDir(), "credentials.json"), cipher);
+    const store = createCredentialStore(join(tempDir(), "credentials.json"), reversingCipher());
     return { store, secrets: createPublishSecrets(store) };
   };
 

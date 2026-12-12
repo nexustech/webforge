@@ -1,44 +1,29 @@
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, test } from "@playwright/test";
 import { COMPONENT, EXAMPLE_ATTRIBUTE } from "@webforge/engine/puck-dom";
 import type { Oklch } from "@webforge/model";
 import { brandedTheme, brandFromImage, themePreset } from "@webforge/themes";
 import { OPEN_WAIT } from "./budget.js";
 import { clickOnCanvas } from "./canvas-click.js";
-import {
-  APP_START_TIMEOUT_MS,
-  launchDesktopApp,
-  removeWhenFree,
-  type WebforgeApp,
-  waitForCanvas,
-} from "./launch.js";
+import { editor } from "./editor.js";
+import { APP_START_TIMEOUT_MS, waitForCanvas } from "./launch.js";
 import { type RendererWindow, stubFileDialogs } from "./sites.js";
+import { expect, test } from "./test.js";
 
 // The quick start (QS-1…QS-4, 3.11b): from the start screen's Start a site, through its four steps,
 // into the editor on a site that is already the person's.
 
-let dir: string;
-let app: WebforgeApp | undefined;
+// Each test's app starts on the start screen, with no site open (test.ts).
+test.use({ launch: { site: false } });
 
-test.beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "webforge-quick-start-"));
-});
-
-test.afterEach(async () => {
-  await app?.close();
-  app = undefined;
-  void removeWhenFree(dir);
-});
-
-test("starts a site from the quick start's answers: the business, a look, pages, colours and details", async () => {
-  app = await launchDesktopApp({ userDataDir: join(dir, "user-data"), site: false });
-  const page = await app.firstWindow();
+test("starts a site from the quick start's answers: the business, a look, pages, colours and details", async ({
+  app,
+  page,
+  folder,
+}) => {
   await expect(page.getByRole("heading", { name: "Get started" })).toBeVisible({
     timeout: APP_START_TIMEOUT_MS,
   });
-  await stubFileDialogs(app, join(dir, "Rosa's Bakery.wforge"));
+  await stubFileDialogs(app, join(folder, "Rosa's Bakery.wforge"));
 
   // The welcome's card, its name the start of what it says (#1167: the actions show once).
   await page.getByRole("button", { name: /^Start a Site…/ }).click();
@@ -79,12 +64,12 @@ test("starts a site from the quick start's answers: the business, a look, pages,
 
   // The editor, on the café's home page, as the person's own.
   await expect(
-    page.frameLocator(".editor__canvas iframe").locator("h1", {
+    editor(page).canvas.locator("h1", {
       hasText: "Good coffee and proper breakfasts",
     }),
   ).toBeVisible({ timeout: OPEN_WAIT });
   // What they do, in the Hero, not the sample café's line (#1167).
-  const hero = page.frameLocator(".editor__canvas iframe");
+  const hero = editor(page).canvas;
   await expect(hero.getByText("Bread and cakes", { exact: true })).toBeVisible();
   await expect(hero.getByText(/A small café by the river/)).toHaveCount(0);
   const { site } = (await page.evaluate(() =>
@@ -129,7 +114,7 @@ test("starts a site from the quick start's answers: the business, a look, pages,
   expect(site.theme.colors.primary).not.toEqual(bistro.colors.primary);
   // The name on the canvas, and the phone where the café writes it out: Visit us's contact
   // details. The café's own, not its sample business's.
-  const canvas = page.frameLocator(".editor__canvas iframe");
+  const canvas = editor(page).canvas;
   // The first shown: the phone menu keeps a copy of the name, hidden on a wide screen.
   const shown = async (text: string) => {
     const first = canvas.getByText(text).filter({ visible: true }).first();
@@ -137,10 +122,7 @@ test("starts a site from the quick start's answers: the business, a look, pages,
     await expect(first, text).toBeVisible();
   };
   await shown("Rosa's Bakery");
-  await page
-    .getByRole("region", { name: "Right panels" })
-    .getByRole("tab", { name: "Site", exact: true })
-    .click();
+  await editor(page).right.getByRole("tab", { name: "Site", exact: true }).click();
   await page
     .getByRole("list", { name: "Pages" })
     .getByRole("button", { name: /^Visit us/ })
@@ -153,13 +135,15 @@ test("starts a site from the quick start's answers: the business, a look, pages,
   expect(titles).toContain("Visit us");
 });
 
-test("starts a one-page site: every page a section of the home page, the menu scrolling to each (GA10, 5.9)", async () => {
-  app = await launchDesktopApp({ userDataDir: join(dir, "user-data"), site: false });
-  const page = await app.firstWindow();
+test("starts a one-page site: every page a section of the home page, the menu scrolling to each (GA10, 5.9)", async ({
+  app,
+  page,
+  folder,
+}) => {
   await expect(page.getByRole("heading", { name: "Get started" })).toBeVisible({
     timeout: APP_START_TIMEOUT_MS,
   });
-  await stubFileDialogs(app, join(dir, "Brightside.wforge"));
+  await stubFileDialogs(app, join(folder, "Brightside.wforge"));
 
   await page.getByRole("button", { name: /^Start a Site…/ }).click();
   const quickStart = page.getByRole("dialog", { name: "Start a site" });
@@ -174,7 +158,7 @@ test("starts a one-page site: every page a section of the home page, the menu sc
   await expect(quickStart.getByRole("radio", { name: /^One page/ })).toBeChecked();
   await quickStart.getByRole("button", { name: "Create site" }).click();
 
-  const canvas = page.frameLocator(".editor__canvas iframe");
+  const canvas = editor(page).canvas;
   await expect(canvas.locator("h1").first()).toBeVisible({ timeout: OPEN_WAIT });
   const { site } = (await page.evaluate(() =>
     (window as unknown as RendererWindow).webforge.project.readSite(),
@@ -208,13 +192,15 @@ test("starts a one-page site: every page a section of the home page, the menu sc
   await expect(contact.getByText("Get a free quote")).toBeVisible();
 });
 
-test("marks a template's sample reviews as examples: outlined, opened from their chip, and confirmed (#1228)", async () => {
-  app = await launchDesktopApp({ userDataDir: join(dir, "user-data"), site: false });
-  const page = await app.firstWindow();
+test("marks a template's sample reviews as examples: outlined, opened from their chip, and confirmed (#1228)", async ({
+  app,
+  page,
+  folder,
+}) => {
   await expect(page.getByRole("heading", { name: "Get started" })).toBeVisible({
     timeout: APP_START_TIMEOUT_MS,
   });
-  await stubFileDialogs(app, join(dir, "Rosa's Cafe.wforge"));
+  await stubFileDialogs(app, join(folder, "Rosa's Cafe.wforge"));
   await page.getByRole("button", { name: /^Start a Site…/ }).click();
   const quickStart = page.getByRole("dialog", { name: "Start a site" });
   await quickStart.getByRole("radio", { name: "Food and drink" }).click();
@@ -228,7 +214,7 @@ test("marks a template's sample reviews as examples: outlined, opened from their
   await waitForCanvas(page);
 
   // The café's sample reviews, outlined on the canvas as examples.
-  const canvas = page.frameLocator(".editor__canvas iframe");
+  const canvas = editor(page).canvas;
   // A Testimonial is drawn by a view of its own: Puck's wrapper is outlined, by its hidden marker.
   const review = canvas.locator(`${COMPONENT}:has(> [${EXAMPLE_ATTRIBUTE}])`).first();
   await expect(review).toBeAttached({ timeout: OPEN_WAIT });
@@ -256,9 +242,7 @@ test("marks a template's sample reviews as examples: outlined, opened from their
 
   // Site Check lists each review once, and This Is Correct takes one off the list.
   await page.getByRole("button", { name: "Show or Hide Bottom Panel" }).click();
-  const examples = page
-    .getByRole("region", { name: "Bottom panel" })
-    .locator('[data-rule="sampleDetails"]');
+  const examples = editor(page).drawer.locator('[data-rule="sampleDetails"]');
   const confirm = examples.getByRole("button", { name: /^This is correct: / });
   await expect(confirm.first()).toBeVisible();
   const before = await confirm.count();

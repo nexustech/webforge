@@ -1,11 +1,10 @@
-import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, type Page, test } from "@playwright/test";
-import { createSite } from "@webforge/model";
-import { ProjectStore } from "@webforge/storage";
-import { launchDesktopApp, removeWhenFree, type WebforgeApp, waitForCanvas } from "./launch.js";
+import type { Page } from "@playwright/test";
+import { editor } from "./editor.js";
+import type { WebforgeApp } from "./launch.js";
 import { exportFromEditor, stubFileDialogs } from "./sites.js";
+import { expect, test } from "./test.js";
 
 // Download and bundle (C8, 3.9): Site Check stops the export for a stylesheet the site's code
 // loads from another website, and its Fix keeps a copy with the site, the font it names too, once
@@ -14,27 +13,18 @@ import { exportFromEditor, stubFileDialogs } from "./sites.js";
 
 const KIT = "https://cdn.example.com/kit.css";
 
-let dir: string;
-let app: WebforgeApp | undefined;
-let page: Page;
-
-test.beforeEach(async () => {
-  dir = mkdtempSync(join(tmpdir(), "webforge-bundle-"));
-  const sitePath = join(dir, "Rosa's Bakery.wforge");
-  const site = createSite({
+// Rosa's Bakery, whose code loads a stylesheet from another website (the fixture's `siteFile`).
+test.use({
+  siteFile: {
     name: "Rosa's Bakery",
-    language: "en",
-    homeTitle: "Home",
-    notFoundTitle: "Page not found",
-  });
-  site.code = { ...site.code, head: `<link rel="stylesheet" href="${KIT}">` };
-  const store = ProjectStore.create(sitePath, { name: "Rosa's Bakery" });
-  store.saveSite(site);
-  store.close();
-  app = await launchDesktopApp({ userDataDir: join(dir, "user-data"), args: [sitePath] });
-  page = await app.firstWindow();
-  await waitForCanvas(page);
-  // The stylesheet and the font it names, as the website would answer, and what was asked for.
+    build: (site) => {
+      site.code = { ...site.code, head: `<link rel="stylesheet" href="${KIT}">` };
+    },
+  },
+});
+
+/** The stylesheet and the font it names, as the website would answer, and what was asked for. */
+async function standInForTheWebsite(app: WebforgeApp): Promise<void> {
   await app.evaluate(() => {
     const asked: string[] = [];
     const files: Record<string, [string, string]> = {
@@ -57,50 +47,49 @@ test.beforeEach(async () => {
       },
     });
   });
-});
+}
 
-test.afterEach(async () => {
-  await app?.close();
-  app = undefined;
-  void removeWhenFree(dir);
-});
+const rule = (page: Page) => editor(page).drawer.locator('[data-rule="externalResources"]');
+const asked = (app: WebforgeApp) =>
+  app.evaluate(() => (globalThis as unknown as { bundleAsked: string[] }).bundleAsked.slice());
 
-const drawer = () => page.getByRole("region", { name: "Bottom panel" });
-const rule = () => drawer().locator('[data-rule="externalResources"]');
-const asked = () =>
-  app?.evaluate(() => (globalThis as unknown as { bundleAsked: string[] }).bundleAsked.slice());
-
-test("keeps a copy of a file from another website with the site, once the person says yes", async () => {
+test("keeps a copy of a file from another website with the site, once the person says yes", async ({
+  app,
+  page,
+  folder,
+}) => {
+  // Stood in for once the canvas shows, before Site Check is opened.
+  await standInForTheWebsite(app);
   await page.getByRole("button", { name: "Show or Hide Bottom Panel" }).click();
-  await expect(rule()).toHaveAttribute("data-status", "fail");
-  await expect(rule()).toContainText(KIT);
+  await expect(rule(page)).toHaveAttribute("data-status", "fail");
+  await expect(rule(page)).toContainText(KIT);
 
   // Nothing is downloaded until the person says yes, and the licence is theirs to check.
-  await rule().getByRole("button", { name: "Fix" }).click();
+  await rule(page).getByRole("button", { name: "Fix" }).click();
   const question = page.getByRole("alertdialog", {
     name: "Keep a copy of this file with your site?",
   });
   await expect(question).toContainText("Make sure its licence lets you share it with your site.");
-  expect(await asked()).toEqual([]);
+  expect(await asked(app)).toEqual([]);
   await question.getByRole("button", { name: "Download and Bundle" }).click();
 
-  await expect(rule()).toHaveAttribute("data-status", "pass");
-  expect(await asked()).toEqual([KIT, "https://cdn.example.com/fonts/kit.woff2"]);
+  await expect(rule(page)).toHaveAttribute("data-status", "pass");
+  expect(await asked(app)).toEqual([KIT, "https://cdn.example.com/fonts/kit.woff2"]);
 
-  // The export loads its own copies, the font beside its stylesheet.
-  const folder = join(dir, "exported");
-  if (app === undefined) throw new Error("The app is not running");
-  await stubFileDialogs(app, folder);
+  // The export loads its own copies, the font beside its stylesheet. In the test's own folder
+  // (test.ts), removed once the app has closed (#2342).
+  const exported = join(folder, "exported");
+  await stubFileDialogs(app, exported);
   // The stylesheet's link came with the site's file: the owner keeps it (#649).
   await exportFromEditor(page, 30_000, "Keep the code");
-  const vendor = readdirSync(join(folder, "assets", "vendor")).sort();
+  const vendor = readdirSync(join(exported, "assets", "vendor")).sort();
   expect(vendor).toEqual([
     expect.stringMatching(/^kit-[0-9a-f]{8}\.css$/),
     expect.stringMatching(/^kit-[0-9a-f]{8}\.woff2$/),
   ]);
   const [css = "", font = ""] = vendor;
-  expect(readFileSync(join(folder, "index.html"), "utf8")).toContain(
+  expect(readFileSync(join(exported, "index.html"), "utf8")).toContain(
     `<link rel="stylesheet" href="assets/vendor/${css}">`,
   );
-  expect(readFileSync(join(folder, "assets", "vendor", css), "utf8")).toContain(`url(${font})`);
+  expect(readFileSync(join(exported, "assets", "vendor", css), "utf8")).toContain(`url(${font})`);
 });

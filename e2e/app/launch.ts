@@ -756,7 +756,11 @@ const slowed = new WeakSet<Page>();
  */
 export const HAS_KEYCHAIN = process.platform === "win32" || process.platform === "darwin";
 
-/** Skips the running test where there's no keychain, saying why it needs one (#1977). */
+/**
+ * Skips where there's no keychain, saying why it's needed (#1977): in a test, the test; in a
+ * fixture, the test before the fixture goes on; at a file's top level, the whole file, before any
+ * of its fixtures starts an app.
+ */
 export function needsKeychain(why: string): void {
   test.skip(!HAS_KEYCHAIN, why);
 }

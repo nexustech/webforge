@@ -1,7 +1,6 @@
 import type { Page } from "@playwright/test";
 import { clickOnCanvas } from "./canvas-click.js";
-import { editor } from "./editor.js";
-import { LEFT_PANELS } from "./selectors.js";
+import { editor, showUndoHistoryAtStart } from "./editor.js";
 import { expect, test } from "./test.js";
 
 // On macOS the editor's menus are the menu bar's (LF-13), and Edit's Undo and Redo there register
@@ -11,17 +10,8 @@ import { expect, test } from "./test.js";
 
 test.skip(process.platform !== "darwin", "The menus are in the menu bar on macOS only");
 
-test.use({
-  launch: {
-    // The Undo History panel shown as the app starts, before the canvas is waited for.
-    afterStart: async (app) => {
-      await (await app.firstWindow())
-        .getByRole("region", { name: LEFT_PANELS })
-        .getByRole("tab", { name: "Undo History" })
-        .click();
-    },
-  },
-});
+// The Undo History panel shown as the app starts, before the canvas is waited for.
+test.use({ launch: { afterStart: showUndoHistoryAtStart } });
 
 /** The fixture's window (test.ts), its app launched and closed for each test. */
 let page: Page;
