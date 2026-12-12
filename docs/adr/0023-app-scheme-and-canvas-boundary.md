@@ -28,7 +28,7 @@ The packaged editor and the Help window loaded their pages from `file://` (`load
 
 ## Consequences
 
-- A script in the renderer can no longer read the computer's files, and a foreign host's page is never the app's. E2E checks both: `smoke.spec.ts` in the built app, and `packaged-app.spec.ts` in the packaged one, with the fuse.
+- A script in the renderer can no longer read the computer's files, and a foreign host's page is never the app's. E2E checks both: `smoke.spec.ts` (the files) and `security.spec.ts` (the navigation) in the built app, and `packaged-app.spec.ts` in the packaged one, with the fuse.
 - The canvas's frame inherits the editor's origin, as before. Fonts and Media keep their own schemes, which allow any origin.
 - Anything that loads a page of the app's uses `appPageUrl`, and a new kind of file in the renderer's build needs its type in `app-scheme.ts`.
 - #655 adds a test of the packaged app's fuses that reads them from the binary, this one included.
