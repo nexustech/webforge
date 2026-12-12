@@ -149,6 +149,10 @@
       "plugins": ["./tools/biome/no-forced-click.grit"]
     },
     {
+      "includes": ["e2e/**/*.ts"],
+      "plugins": ["./tools/biome/no-interface-zoom-pref.grit"]
+    },
+    {
       "includes": [
         "apps/desktop/src/main/**/*.test.ts",
         "apps/desktop/src/main/**/*.test-helper.ts",
