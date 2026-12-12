@@ -5,5 +5,12 @@
     "types": ["node"],
     "outDir": "${configDir}/node_modules/.cache/tsc-tools"
   },
-  "include": ["*.ts"]
+  "include": [
+    "*.ts",
+    "apps/*/vitest.*.ts",
+    "packages/*/vitest.*.ts",
+    "tools/vitest.*.ts",
+    "bench/vitest.*.ts"
+  ],
+  "references": [{ "path": "./packages/editor-ui" }, { "path": "./packages/test-utils" }]
 }
