@@ -3,7 +3,7 @@ import { Editor, Mark, Node } from "@tiptap/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { MarkdownPaste } from "./markdown-paste.js";
 
-// Paragraphs, bold and lists: enough of rich text's schema to see the paste's formatting.
+// Paragraphs, bold, italic and lists: enough of rich text's schema to see the paste's formatting.
 const Doc = Node.create({ name: "doc", topNode: true, content: "block+" });
 const Paragraph = Node.create({
   name: "paragraph",
@@ -17,6 +17,11 @@ const Bold = Mark.create({
   name: "bold",
   parseHTML: () => [{ tag: "strong" }],
   renderHTML: () => ["strong", 0],
+});
+const Italic = Mark.create({
+  name: "italic",
+  parseHTML: () => [{ tag: "em" }],
+  renderHTML: () => ["em", 0],
 });
 const BulletList = Node.create({
   name: "bulletList",
@@ -38,7 +43,7 @@ afterEach(() => editor?.destroy());
 /** Pastes `text` (and `html`, as a page or Word gives it) at the end of an empty paragraph. */
 function paste(text: string, html = ""): string {
   editor = new Editor({
-    extensions: [Doc, Paragraph, Text, Bold, BulletList, ListItem, MarkdownPaste],
+    extensions: [Doc, Paragraph, Text, Bold, Italic, BulletList, ListItem, MarkdownPaste],
     content: "<p></p>",
   });
   const data = new DataTransfer();
@@ -56,6 +61,11 @@ describe("pasting Markdown (6.10b, BS9-4)", () => {
     expect(paste("Open **daily**\n\n- Bread\n- Cakes")).toBe(
       "<p>Open <strong>daily</strong></p><ul><li><p>Bread</p></li><li><p>Cakes</p></li></ul>",
     );
+  });
+
+  it("pastes bold italic as both, on the text alone (#2407)", () => {
+    expect(paste("***Sale*** today")).toBe("<p><strong><em>Sale</em></strong> today</p>");
+    expect(paste("**Open *daily***")).toBe("<p><strong>Open <em>daily</em></strong></p>");
   });
 
   it("leaves plain sentences and formatted text to the editor's own paste", () => {

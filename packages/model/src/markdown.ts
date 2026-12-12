@@ -87,38 +87,72 @@ function lineBreakFrom(text: string, from: number): number {
 const EMPHASIS_TAGS = ["<strong>", "</strong>", "<em>", "</em>"];
 
 /**
- * Where each element an earlier {@link emphasis} pass made in escaped `text` starts and ends
- * (#2407): `owner(at)`, the position of the opening tag of the innermost one that position `at` is
- * in (-1 for none), and `end(owner)`, where that one closes (`text.length` for none). Two positions
- * with the same owner have only whole elements between them. In one pass over `text`.
+ * The elements earlier {@link emphasis} passes made in escaped text (#2407), each named by where
+ * its opening tag starts; -1 is the text itself, which no element holds. Two positions with the
+ * same owner have only whole elements between them.
  */
-function elementsOf(text: string): {
-  owner: (at: number) => number;
-  end: (owner: number) => number;
-} {
+type Elements = {
+  /** The innermost element position `at` is in. */
+  owner(at: number): number;
+  /** The element `element` is in. */
+  parent(element: number): number;
+  /** Where `element`'s content starts, after its opening tag. */
+  start(element: number): number;
+  /** Where `element`'s closing tag starts: the text's length for the text itself. */
+  end(element: number): number;
+  /** Where `element`'s closing tag ends: -1 for the text itself. */
+  after(element: number): number;
+};
+
+/** The {@link Elements} in escaped `text`, read in one pass over it. */
+function elementsOf(text: string): Elements {
   const { length } = text;
-  if (!text.includes("<")) return { owner: () => -1, end: () => length };
+  if (!text.includes("<")) {
+    return {
+      owner: () => -1,
+      parent: () => -1,
+      start: () => 0,
+      end: () => length,
+      after: () => -1,
+    };
+  }
   const owners = new Int32Array(length).fill(-1);
+  const parents = new Int32Array(length).fill(-1);
+  const starts = new Int32Array(length);
   const ends = new Int32Array(length).fill(length);
+  const afters = new Int32Array(length).fill(-1);
   const open: number[] = [];
   for (let at = 0; at < length; ) {
-    const tag = text.charAt(at) === "<" ? EMPHASIS_TAGS.find((t) => text.startsWith(t, at)) : "";
-    if (tag === undefined || tag === "") {
+    const tag =
+      text.charAt(at) === "<" ? EMPHASIS_TAGS.find((t) => text.startsWith(t, at)) : undefined;
+    if (tag === undefined) {
       owners[at] = open.at(-1) ?? -1;
       at += 1;
-    } else if (tag.startsWith("</")) {
+      continue;
+    }
+    if (tag.startsWith("</")) {
       // The passes write whole elements, so a closing tag always has one open.
       const opened = open.pop();
-      if (opened !== undefined) ends[opened] = at;
-      at += tag.length;
+      if (opened !== undefined) {
+        ends[opened] = at;
+        afters[opened] = at + tag.length;
+      }
     } else {
+      parents[at] = open.at(-1) ?? -1;
+      starts[at] = at + tag.length;
       open.push(at);
-      at += tag.length;
     }
+    at += tag.length;
   }
+  /** `values`' entry for `element`; `none` for the text itself. */
+  const read = (values: Int32Array, element: number, none: number) =>
+    element === -1 ? none : (values[element] ?? none);
   return {
     owner: (at) => owners[at] ?? -1,
-    end: (owner) => (owner === -1 ? length : (ends[owner] ?? length)),
+    parent: (element) => read(parents, element, -1),
+    start: (element) => read(starts, element, 0),
+    end: (element) => read(ends, element, length),
+    after: (element) => read(afters, element, -1),
   };
 }
 
@@ -126,8 +160,12 @@ function elementsOf(text: string): {
  * The emphasis `mark` (`**`, `__`, `*` or `_`) makes in `text`, as `tag`: from a mark followed by
  * a non-space to the nearest mark after it that follows one, on one line; a mark left open is
  * text. `flanked` (for `*` and `_`) asks that neither mark touch a letter, a digit or another of
- * its own, so `snake_case` and `2*3*4` stay as written. The two marks are in the same element an
- * earlier pass made, so what it makes nests in it and never crosses it (#2407).
+ * its own, so `snake_case` and `2*3*4` stay as written.
+ *
+ * What it makes nests in the elements earlier passes made, never crossing one (#2407): the two
+ * marks are in the same element. A mark right after an element's opening tag may open around the
+ * element instead, and one right after its closing tag may close in it, so `***a***`, whose `**`
+ * pass left `<strong>*a</strong>*`, is `<strong><em>a</em></strong>`.
  */
 function emphasis(text: string, mark: string, tag: "strong" | "em", flanked: boolean): string {
   if (!text.includes(mark)) return text;
@@ -141,41 +179,78 @@ function emphasis(text: string, mark: string, tag: "strong" | "em", flanked: boo
     return code !== markCode && !isWord(code);
   };
   const elements = elementsOf(text);
+  /**
+   * The first mark from `from` on that closes one in element `owner`: in it, or right after its
+   * closing tag; `length` if none does. The search stops where the element ends.
+   */
+  const closeIn = (owner: number, from: number) => {
+    const end = elements.end(owner);
+    let close = text.indexOf(mark, from);
+    while (
+      close !== -1 &&
+      close < end &&
+      (elements.owner(close) !== owner ||
+        isSpace(text.charCodeAt(close - 1)) ||
+        !apart(close + size))
+    ) {
+      close = text.indexOf(mark, close + 1);
+    }
+    if (close !== -1 && close < end) return close;
+    const after = elements.after(owner);
+    return after >= from &&
+      text.startsWith(mark, after) &&
+      !isSpace(text.charCodeAt(end - 1)) &&
+      apart(after + size)
+      ? after
+      : length;
+  };
   // The first closing mark in each element, and the first line break, from where they were last
   // looked for: each is looked for only past the one found before, as the marks that open come in
-  // order. An element's search stops where it ends, so each position is searched once for each
-  // element it is in, and elements nest only as deep as the passes before this one.
+  // order. So each position is searched once for each element it is in, and elements nest only as
+  // deep as the passes before this one.
   const closes = new Map<number, number>();
+  const nearestClose = (owner: number, from: number) => {
+    let close = closes.get(owner) ?? -1;
+    if (close < from) {
+      close = closeIn(owner, from);
+      closes.set(owner, close);
+    }
+    return close;
+  };
   let lineBreak = -1;
   let out = "";
   let from = 0;
   for (let at = text.indexOf(mark); at !== -1; ) {
     const first = at + size;
-    if (apart(at - 1) && first < length && !isSpace(text.charCodeAt(first))) {
-      // Its text is a character at least, ends before the line does, and is in the same element.
-      const owner = elements.owner(at);
-      let close = closes.get(owner) ?? -1;
-      if (close < first + 1) {
-        const end = elements.end(owner);
-        close = text.indexOf(mark, first + 1);
-        while (
-          close !== -1 &&
-          close < end &&
-          (elements.owner(close) !== owner ||
-            isSpace(text.charCodeAt(close - 1)) ||
-            !apart(close + size))
-        ) {
-          close = text.indexOf(mark, close + 1);
-        }
-        if (close === -1 || close >= end) close = length;
-        closes.set(owner, close);
+    // Its text is a character at least, ends before the line does, and is in one element.
+    if (first < length && !isSpace(text.charCodeAt(first))) {
+      let owner = elements.owner(at);
+      let close = apart(at - 1) ? nearestClose(owner, first + 1) : length;
+      // Where the element it makes opens: at the mark, or before the element the mark starts, if
+      // it closes only outside that one (and that one has more in it than the mark).
+      let opens = at;
+      if (
+        close === length &&
+        owner !== -1 &&
+        at === elements.start(owner) &&
+        first < elements.end(owner) &&
+        apart(owner - 1)
+      ) {
+        opens = owner;
+        owner = elements.parent(owner);
+        close = nearestClose(owner, first + 1);
       }
       if (lineBreak < first) {
         const found = lineBreakFrom(text, first);
         lineBreak = found === -1 ? length : found;
       }
       if (close < length && lineBreak >= close) {
-        out += `${text.slice(from, at)}<${tag}>${text.slice(first, close)}</${tag}>`;
+        // Where it closes: at the mark, or, for a mark right after an element, before that one's
+        // closing tag.
+        const closing = elements.owner(close) === owner ? close : elements.end(owner);
+        out +=
+          `${text.slice(from, opens)}<${tag}>${text.slice(opens, at)}` +
+          `${text.slice(first, closing)}</${tag}>${text.slice(closing, close)}`;
         from = close + size;
         at = text.indexOf(mark, from);
         continue;

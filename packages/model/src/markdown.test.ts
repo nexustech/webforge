@@ -138,6 +138,15 @@ describe("Markdown that never closes (#974)", () => {
     expect(inlineMarkdown("_a **b** c_")).toBe("<em>a <strong>b</strong> c</em>");
     expect(inlineMarkdown("**a _b_ c**")).toBe("<strong>a <em>b</em> c</strong>");
     expect(inlineMarkdown("_a **b_ c** d_")).toBe("<em>a <strong>b_ c</strong> d</em>");
+    // Bold italic: three marks, or two and one ending together, nest both. The bold pass leaves a
+    // mark right inside its element, and the italic pass opens around it or closes in it.
+    expect(inlineMarkdown("***a***")).toBe("<strong><em>a</em></strong>");
+    expect(inlineMarkdown("___a___")).toBe("<strong><em>a</em></strong>");
+    expect(inlineMarkdown("***a**b*")).toBe("<em><strong>a</strong>b</em>");
+    expect(inlineMarkdown("**a *b***")).toBe("<strong>a <em>b</em></strong>");
+    expect(markdownToRichText("***Sale*** today")).toBe(
+      "<p><strong><em>Sale</em></strong> today</p>",
+    );
     // A tag written in the text is text: it holds no element for the marks to be in.
     expect(looksLikeMarkdown("<strong>**</strong>**")).toBe(true);
   });
