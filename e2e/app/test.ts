@@ -162,6 +162,28 @@ export async function removeOnceGone(
 const SCREENSHOT_TIMEOUT_MS = 5_000;
 
 /**
+ * Saves `file`'s site at `path`: a new site named `file.name` ("Site" without one), in English,
+ * with Home and "Page not found", as `file.build` changes it. The fixture's `siteFile` writes its
+ * site with it, and a spec's `launch` override writes one in the test's `folder` the same way.
+ */
+export function writeSite(path: string, file: SiteFile): void {
+  const name = file.name ?? "Site";
+  const store = ProjectStore.create(path, { name });
+  try {
+    const site = createSite({
+      name,
+      language: "en",
+      homeTitle: "Home",
+      notFoundTitle: "Page not found",
+    });
+    file.build(site, store);
+    store.saveSite(site);
+  } finally {
+    store.close();
+  }
+}
+
+/**
  * Writes `file`'s site under a new folder in the system's temporary folder: the folder and its
  * file's path. A site that can't be written leaves no folder behind.
  */
@@ -169,21 +191,8 @@ function writeSiteFile(file: SiteFile): { readonly folder: string; readonly path
   // Never inside the repository, whose folders lint and the checks read.
   const folder = mkdtempSync(join(tmpdir(), "webforge-e2e-spec-"));
   try {
-    const name = file.name ?? "Site";
-    const path = join(folder, `${name}.wforge`);
-    const store = ProjectStore.create(path, { name });
-    try {
-      const site = createSite({
-        name,
-        language: "en",
-        homeTitle: "Home",
-        notFoundTitle: "Page not found",
-      });
-      file.build(site, store);
-      store.saveSite(site);
-    } finally {
-      store.close();
-    }
+    const path = join(folder, `${file.name ?? "Site"}.wforge`);
+    writeSite(path, file);
     return { folder, path };
   } catch (error) {
     void removeWhenFree(folder);
