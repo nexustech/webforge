@@ -12,6 +12,7 @@ import {
 import { OPEN_WAIT } from "../app/budget.js";
 import { launchDesktopApp, waitForCanvas } from "../app/launch.js";
 import { chooseFromMenu } from "../app/menus.js";
+import { previewAddress } from "../app/sites.js";
 
 // The preview's targets (architecture §10, 3.2): a change to the styles alone reaches the browser
 // in under 100 ms, a changed page in under 200 ms, each timed from the edit's last action in the
@@ -36,21 +37,10 @@ test.beforeAll(async () => {
   app = await launchDesktopApp({ motion: true });
   page = await app.firstWindow();
   await waitForCanvas(page);
-  await app.evaluate(({ shell }) => {
-    Object.assign(shell, {
-      openExternal: async (url: string) => {
-        Object.assign(globalThis, { previewUrl: url });
-      },
-    });
-  });
-  await page.getByRole("banner").getByRole("button", { name: "Preview", exact: true }).click();
-  await expect
-    .poll(() => app.evaluate(() => (globalThis as { previewUrl?: string }).previewUrl))
-    .toBeDefined();
-  const url = await app.evaluate(() => (globalThis as { previewUrl?: string }).previewUrl);
+  const url = await previewAddress(app, page);
   browser = await chromium.launch();
   site = await browser.newPage();
-  await site.goto(url ?? "");
+  await site.goto(url);
   await expect(site.locator("h1")).toBeVisible({ timeout: OPEN_WAIT });
 });
 

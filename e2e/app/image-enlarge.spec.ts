@@ -1,10 +1,9 @@
-import { chromium } from "@playwright/test";
 import type { MediaId } from "@webforge/model";
 import { heroPhoto } from "@webforge/test-utils";
 import { clickOnCanvas } from "./canvas-click.js";
 import { editor } from "./editor.js";
 import { LEFT_PANELS, RIGHT_PANELS, UNDO_STEP } from "./selectors.js";
-import { openPreview } from "./sites.js";
+import { openPreview, previewAddress } from "./sites.js";
 import { expect, test } from "./test.js";
 
 // An Image that opens larger when clicked (3.20): on the canvas a click selects it and opens
@@ -87,27 +86,15 @@ test("selects the Image clicked on the canvas, opening nothing and following no 
 test("opens the one picture larger in Preview, whole, and gives the focus back on Esc", async ({
   app,
   page,
+  browser,
 }) => {
   // The address Preview would open in the default browser, opened here in Chromium instead.
-  await app.evaluate(({ shell }) => {
-    const opened: string[] = [];
-    Object.assign(globalThis, { opened });
-    Object.assign(shell, {
-      openExternal: async (url: string) => {
-        opened.push(url);
-      },
-    });
-  });
-  const opened = () =>
-    app.evaluate(() => (globalThis as unknown as { opened: string[] }).opened.slice());
-  await page.getByRole("banner").getByRole("button", { name: "Preview", exact: true }).click();
-  await expect.poll(opened).toHaveLength(1);
-  const [url] = await opened();
+  const url = await previewAddress(app, page);
 
-  const browser = await chromium.launch();
+  const preview = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   try {
-    const site = await browser.newPage({ viewport: { width: 1280, height: 800 } });
-    await openPreview(site, url ?? "");
+    const site = await preview.newPage();
+    await openPreview(site, url);
     const link = site.getByRole("link", { name: NAME });
     const viewer = site.getByRole("dialog", { name: "Image viewer" });
 
@@ -129,7 +116,7 @@ test("opens the one picture larger in Preview, whole, and gives the focus back o
     await expect(viewer).toBeHidden();
     await expect(link).toBeFocused();
   } finally {
-    await browser.close();
+    await preview.close();
   }
 });
 
