@@ -6,7 +6,9 @@ import { type SiteStore, storeFailure } from "./site-store.js";
  * for Site Check (F-CM-8), and whether it has a Netlify destination for its forms (4.2).
  */
 export function uiState(site: SiteStore): Promise<SiteUiState | null> {
-  return site.withStore(
+  // Named, not inferred: inferred, `T` depended on the order TypeScript reads the modules in, and
+  // left the destinations' `kind` without a type (#1988).
+  return site.withStore<SiteUiState | null>(
     "shared",
     (store) => {
       const published = store.readMeta("lastPublishedAt");

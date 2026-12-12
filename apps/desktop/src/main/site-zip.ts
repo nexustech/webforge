@@ -16,6 +16,7 @@ import { staleCanceled } from "./with-site.js";
  * opened, nothing is saved (`canceled`, #663): the person asked for a copy of the one that has gone.
  */
 export function saveSiteZip(site: SiteStore, path: string): Promise<SaveSiteZipResult> {
+  // Asked again after the dialog the handler waited for, and once more past the gate (R6, R13b).
   if (site.staleReason() === "stale-session") {
     return Promise.resolve({ status: "canceled" });
   }
