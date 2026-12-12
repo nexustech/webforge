@@ -481,10 +481,13 @@ export const site = {
   "site.start.pinTip": "Pin “{name}” to the top",
   "site.start.unpin": "Unpin “{name}”",
   "site.start.listFailed": "The list of recent sites couldn't be changed. Try again.",
-  // File › Open Recent's list couldn't be read at all (#1971): it shows empty. Said in the
-  // editor, so it names File › Open Site….
+  // The list of recent sites couldn't be read at all (#1971): File › Open Recent shows it empty.
+  // In the editor's window, so it names File › Open Site….
   "site.start.listUnreadable":
     "The list of recent sites couldn't be read. Open your site with Open Site… instead.",
+  // The same on the start screen (#2008), which names its own Open a Site… button, beside it.
+  "site.start.listUnreadableHere":
+    "The list of recent sites couldn't be read. Open your site with Open a Site… instead.",
   // File › Open Recent › Clear Recent (3.18): pinned sites stay.
   "site.clearRecent.title": "Clear the List of Recent Sites?",
   "site.clearRecent.description":

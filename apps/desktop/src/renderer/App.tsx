@@ -136,7 +136,7 @@ export function App({
     // The editor's window always has a site open (#2008).
     siteOpen: true,
     // File › Open Recent's list (3.18), read as its area registers.
-    recentSites: createRecentList(api.project),
+    recentSites: createRecentList(api.project, t("site.start.listUnreadable")),
     // A site opened from File › Open or the like loads in this window, started over (1.8).
     startOver: () => window.location.reload(),
     siteUiState: uiState ?? undefined,

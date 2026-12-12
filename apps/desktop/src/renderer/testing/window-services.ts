@@ -19,7 +19,7 @@ export function windowServicesForTest(
     settings: createSettingsRegistry(),
     info: { name: "Webforge", version: "0.0.0" },
     siteOpen: true,
-    recentSites: createRecentList(window.api.project),
+    recentSites: createRecentList(window.api.project, "The list couldn't be read."),
     startOver: () => undefined,
     siteUiState: undefined,
     windowDialogs: createWindowDialogs(),

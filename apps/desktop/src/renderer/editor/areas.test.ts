@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { APP_SERVICES, createWindowServices, EDITOR_AREAS, WINDOW_AREAS } from "../areas.js";
 import { createWindowDialogs } from "../shell/window-dialogs.js";
 import { createRecentList } from "../start/index.js";
+import { START_AREAS } from "../start-areas.js";
 import { registriesForTest, sessionWith } from "../testing/fixtures.js";
 import { preloadApiWith } from "../testing/preload-api.js";
 import { type Area, connectAreas, type EditorContext } from "./areas.js";
@@ -208,7 +209,7 @@ describe("the composition root (2.20, B1)", () => {
       settings: createSettingsRegistry(),
       info: { name: "Webforge", version: "0.0.0" },
       siteOpen: true,
-      recentSites: createRecentList(api.project),
+      recentSites: createRecentList(api.project, "The list couldn't be read."),
       startOver: () => undefined,
       siteUiState: undefined,
       windowDialogs: createWindowDialogs(),
@@ -216,6 +217,13 @@ describe("the composition root (2.20, B1)", () => {
 
     expect(calls.filter((call) => call.mock.calls.length > 0)).toEqual([]);
     expect(listened.map((spy) => spy.mock.calls.length)).toEqual([0, 0]);
+  });
+
+  it("registers the start screen's areas in the editor's window's order, as the command box lists them (#2008)", () => {
+    const window = WINDOW_AREAS.map((area) => area.id);
+    const start = START_AREAS.map((area) => area.id);
+
+    expect(window.filter((id) => start.includes(id))).toEqual(start);
   });
 
   it("names each area once", () => {

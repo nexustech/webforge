@@ -43,7 +43,10 @@ function Recent() {
         openRecent: async () => ({ status: "canceled" }),
         clearRecent: async () => null,
       },
-      recentSites: createRecentList({ listRecent: async () => [...SITES] }),
+      recentSites: createRecentList(
+        { listRecent: async () => [...SITES] },
+        "The list couldn't be read.",
+      ),
       startOver: () => undefined,
     });
     return made;

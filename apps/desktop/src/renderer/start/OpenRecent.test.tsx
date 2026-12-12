@@ -1,7 +1,9 @@
 // @vitest-environment happy-dom
+
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Toaster, TooltipProvider } from "@webforge/editor-ui";
+import { t } from "@webforge/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ProjectResult, RecentSite } from "../../shared/ipc-contract.js";
 import { createSettingsRegistry } from "../editor/settings-registry.js";
@@ -67,7 +69,8 @@ async function setUp(fake: ReturnType<typeof api>) {
   const registry = createCommandRegistry();
   const restart = vi.fn();
   const windowDialogs = createWindowDialogs();
-  const recentSites = createRecentList(fake);
+  // The editor's window's message, naming File › Open Site….
+  const recentSites = createRecentList(fake, t("site.start.listUnreadable"));
   // As a window registers them (#2008): the site commands, Open Recent among them.
   registerSiteCommands({
     api: fakePreloadApi({ project: fake, templates: { list: async () => [] } }),

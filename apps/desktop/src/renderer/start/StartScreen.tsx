@@ -22,7 +22,7 @@ import { useEffect, useRef, useState } from "react";
 import { useStore } from "zustand";
 import { DEFAULT_PREFERENCES, type Preferences } from "../../shared/ipc/prefs.js";
 import type { ProjectApi } from "../../shared/ipc/project.js";
-import type { AppInfo, RecentSite } from "../../shared/ipc-contract.js";
+import type { AppInfo } from "../../shared/ipc-contract.js";
 import type { WebforgeApi } from "../../shared/webforge-api.js";
 import { createSettingsRegistry } from "../editor/settings-registry.js";
 import { openHelpWith } from "../help/index.js";
@@ -81,7 +81,9 @@ export function StartScreen({ info, preferences, api, restart, locale }: StartSc
   // Unknown until main first answers: neither the welcome nor the list shows before then, so a
   // returning user never sees the first start's welcome flash past (#456 review).
   // The recent sites, which File › Open Recent shows too (3.18), read as its area registers.
-  const [recentList] = useState(() => createRecentList(api.project));
+  const [recentList] = useState(() =>
+    createRecentList(api.project, t("site.start.listUnreadableHere")),
+  );
   const recent = useStore(recentList.sites);
   // Why something couldn't be done, and whether it was opening a file, which a button offers again.
   const [message, setMessage] = useState<{ readonly text: string; readonly open: boolean }>();

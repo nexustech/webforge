@@ -41,7 +41,7 @@ function shellContext(siteOpen: boolean): StartContext {
     siteOpen,
     preferences: createPreferencesStore(),
     settings: createSettingsRegistry(),
-    recentSites: createRecentList(api.project),
+    recentSites: createRecentList(api.project, "The list couldn't be read."),
     startOver: () => undefined,
   };
 }

@@ -17,10 +17,11 @@ export const START_AREAS: readonly ShellArea<StartContext>[] = [
   shellArea,
   // New Site, Open Site, Open Recent and the rest, and Try an Example (3.18, PG-3).
   siteCommandsArea,
-  // AI apps, connected from here before any site exists, ahead of asking one for a site (#1244).
-  aiAppsArea,
   // Settings' app parts: its look, devices and updates can be set before any site is open (#1016).
   settingsArea,
+  // AI apps, connected from here before any site exists, ahead of asking one for a site (#1244).
+  // After Settings, as in `WINDOW_AREAS`: the command box lists commands as they're registered.
+  aiAppsArea,
 ];
 
 /** Registers {@link START_AREAS} on `ctx`, in order; returns what removes them, in reverse. */

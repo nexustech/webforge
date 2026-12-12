@@ -1,4 +1,3 @@
-import { t } from "@webforge/i18n";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { ProjectApi } from "../../shared/ipc/project.js";
 import type { RecentSite } from "../../shared/ipc-contract.js";
@@ -18,17 +17,29 @@ export type RecentList = {
   relist(): Promise<void>;
 };
 
-/** The window's recent sites, read from `project` when asked (`relist`). */
-export function createRecentList(project: Pick<ProjectApi, "listRecent">): RecentList {
+/**
+ * The window's recent sites, read from `project` when asked (`relist`), saying `unreadable` when
+ * they can't be: each window names its own way to open a site instead.
+ */
+export function createRecentList(
+  project: Pick<ProjectApi, "listRecent">,
+  unreadable: string,
+): RecentList {
   const sites = createStore<readonly RecentSite[] | undefined>(() => undefined);
+  // The latest read: an older one that answers after it changes nothing.
+  let latest = 0;
   return {
     sites,
     async relist() {
+      latest += 1;
+      const reading = latest;
       const read = await callMain(() => project.listRecent(), {
         context: "site.recent",
-        failed: t("site.start.listUnreadable"),
+        failed: unreadable,
       });
-      sites.setState(read ?? sites.getState() ?? [], true);
+      if (reading !== latest) return;
+      // A new list each time, even one kept as it was: whoever follows it hears the read ended.
+      sites.setState([...(read ?? sites.getState() ?? [])], true);
     },
   };
 }
