@@ -88,6 +88,9 @@ describe("Markdown that never closes (#974)", () => {
       '[a](b "'.repeat(KB_200 / 7),
       "*a ".repeat(KB_200 / 3),
       "_a ".repeat(KB_200 / 3),
+      // Italics left open around bold with its own mark in it (#2407): the closing mark is looked
+      // for once for each element, not once for each mark that opens.
+      "_a **b_** ".repeat(KB_200 / 10),
       `# a${" ".repeat(KB_200)}b`,
     ]) {
       markdownToRichText(text);
@@ -114,6 +117,29 @@ describe("Markdown that never closes (#974)", () => {
 
     expect(html.startsWith("<p><strong>on</strong> a")).toBe(true);
     expect(html.endsWith("a **off** &lt;b&gt;</p>")).toBe(true);
+  });
+
+  it("nests each pass's emphasis in the elements the passes before made, never across one (#2407)", () => {
+    // The property's counterexample, and others like it: `__` made a `<strong>`, and `_` or `*`
+    // then paired a mark in it with one after it.
+    expect(markdownToRichText("_____*_")).toBe("<p><strong>_</strong>*_</p>");
+    for (const text of [
+      "_____*_",
+      "**__*_",
+      "__a_b__c_",
+      "**a *b** c*",
+      "_a **b_ c**",
+      "**_**_",
+      "******",
+    ]) {
+      expect(wellFormed(markdownToRichText(text)), text).toBe(true);
+    }
+    // Emphasis around a whole element, or in one, still nests.
+    expect(inlineMarkdown("_a **b** c_")).toBe("<em>a <strong>b</strong> c</em>");
+    expect(inlineMarkdown("**a _b_ c**")).toBe("<strong>a <em>b</em> c</strong>");
+    expect(inlineMarkdown("_a **b_ c** d_")).toBe("<em>a <strong>b_ c</strong> d</em>");
+    // A tag written in the text is text: it holds no element for the marks to be in.
+    expect(looksLikeMarkdown("<strong>**</strong>**")).toBe(true);
   });
 
   it("makes well-formed rich text of any text, within the test's timeout", () => {
