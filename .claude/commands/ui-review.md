@@ -32,6 +32,7 @@ Mark each one:
 - **Held:** say by what. A test the diff adds or that already covers the changed piece (name the file), a shared component it uses, or a screenshot that shows it.
 - **Broken:** the file and line, or the screenshot, and what a person would see.
 - **Not shown:** the rule applies and nothing in the diff, the tests or the screenshots shows it either way. Say what would show it: a screenshot at 960 × 600, a story's state, a line in the description.
+- **Deferred (PH6-16):** until v1.0, a finding under a rule or part of a rule that `docs/ui-rules.md` marks **After the beta (PH6-16)**: one only a screen-reader or keyboard-only user would notice. Say what it is and where, and write it as an issue to file (title, what a person would hit, milestone _Phase 5: Beta hardening_, label `accessibility`, planned after the beta has started and before v1.0). It doesn't fail the UI part, and it isn't asked of the author. A rule marked **Keeps blocking**, and any check that fails, is judged as before.
 
 Look for these in every diff, since reviews have found each more than once:
 
@@ -44,10 +45,10 @@ Look for these in every diff, since reviews have found each more than once:
 - a new word for something the glossary already names;
 - a price, a discount, a trial length or a refund term in a string or a help page.
 
-What a diff and a picture can't show is said, not guessed: timing, where the focus goes, what happens after a resize, what a screen reader says. List those under **Needs the running app**, with the steps to try.
+What a diff and a picture can't show is said, not guessed: timing, where the focus goes, what happens after a resize, what a screen reader says. List those under **Needs the running app**, with the steps to try; until v1.0, what a screen reader says is listed as deferred (PH6-16), not as a step the PR waits on.
 
 ## 5. Report
 
-One table of the rules that apply, with **Held**, **Broken** or **Not shown** and the evidence, the broken ones first. Then **Needs the running app**. Then one line: whether the UI part of the merge review passes (nothing broken, and nothing not shown that the author could have shown).
+One table of the rules that apply, with **Held**, **Broken**, **Not shown** or **Deferred** and the evidence, the broken ones first. Then **Needs the running app**. Then **Deferred, file a later-phase issue**: each deferred finding as the issue to file. Then one line: whether the UI part of the merge review passes (nothing broken, and nothing not shown that the author could have shown; a deferred finding doesn't count against it).
 
 A rule the pull request breaks on purpose passes only if its description names the product decision that allows it. A fault that no rule covers, found for the second time, is proposed as a new row for `docs/ui-rules.md` or an entry for `docs/anti-patterns.md`.
