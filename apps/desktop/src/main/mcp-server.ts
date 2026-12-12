@@ -14,6 +14,7 @@ import {
   AI_TOOLS,
   CATALOGUE_RESOURCE,
   catalogueResourceText,
+  DESIGN_GUIDANCE,
   type McpTool,
   type ToolDef,
   toMcpTool,
@@ -109,7 +110,7 @@ export function createMcpServer(
   ask: McpAsk,
   progressEveryMs = PROGRESS_EVERY_MS,
 ): Server {
-  return serve(info, app, ask, TOOLS, false, progressEveryMs);
+  return serve(info, app, ask, TOOLS, false, true, progressEveryMs);
 }
 
 /**
@@ -118,22 +119,31 @@ export function createMcpServer(
  * each command's undo step and what it changed.
  */
 export function createAssistantMcpServer(info: McpServerInfo, ask: McpAsk, stage?: string): Server {
-  return serve(info, assistantApp(), ask, ASSISTANT_TOOLS, true, PROGRESS_EVERY_MS, stage);
+  // No instructions: the assistant reads the same guidance in its system text (SYSTEM_TEXT).
+  return serve(info, assistantApp(), ask, ASSISTANT_TOOLS, true, false, PROGRESS_EVERY_MS, stage);
 }
 
-/** A server for `app` with `tools`, its commands' undo steps told to it when `steps`. */
+/**
+ * A server for `app` with `tools`, its commands' undo steps told to it when `steps`, and the
+ * design guidance as its `instructions` when `guided` (DG-1, 5.49): an AI app reads them on
+ * connecting, whether or not it uses the build prompt.
+ */
 function serve(
   info: McpServerInfo,
   app: McpApp,
   ask: McpAsk,
   tools: readonly ToolDef[],
   steps: boolean,
+  guided: boolean,
   progressEveryMs: number,
   /** The reply whose changes are held (6.9e): each request goes to its draft of the site. */
   stage?: string,
 ): Server {
   const held = stage === undefined ? {} : { stage };
-  const server = new Server(info, { capabilities: { tools: {}, resources: {}, prompts: {} } });
+  const server = new Server(info, {
+    capabilities: { tools: {}, resources: {}, prompts: {} },
+    ...(guided ? { instructions: DESIGN_GUIDANCE } : {}),
+  });
   // The SDK reports a transport's or handler's errors here; they may quote a request.
   server.onerror = () => undefined;
   server.setRequestHandler(ListToolsRequestSchema, () => ({
