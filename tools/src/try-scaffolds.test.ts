@@ -38,10 +38,8 @@ describe("tryScaffolds (#2366)", () => {
   it("writes each scaffold in the tree, then checks what they wrote and changed", () => {
     const { steps, ran, removed } = recording();
     expect(tryScaffolds(steps)).toBe(true);
-    expect(ran).toHaveLength(TRIALS.length + 2);
-    // Electron unpacked first, on CI as here (#2390).
-    expect(ran[0]).toBe("/trial: pnpm --filter @webforge/desktop run ensure-electron");
-    expect(ran[1]).toBe("/trial: node tools/src/scaffold.ts area Trialarea");
+    expect(ran).toHaveLength(TRIALS.length + 1);
+    expect(ran[0]).toBe("/trial: node tools/src/scaffold.ts area Trialarea");
     expect(ran.at(-1)).toBe(
       "/trial: node tools/src/check-quick.ts --except tools/ apps/desktop/src/main/app-features.ts tools/new.ts",
     );
@@ -53,13 +51,6 @@ describe("tryScaffolds (#2366)", () => {
     expect(tryScaffolds(steps)).toBe(false);
     expect(ran.some((line) => line.includes("check-quick"))).toBe(false);
     expect(logged.at(-1)).toContain("pnpm scaffold panel");
-    expect(removed()).toBe(1);
-  });
-
-  it("fails, writing nothing, when Electron can't be unpacked", () => {
-    const { steps, ran, removed } = recording((line) => (line.includes("ensure-electron") ? 1 : 0));
-    expect(tryScaffolds(steps)).toBe(false);
-    expect(ran).toHaveLength(1);
     expect(removed()).toBe(1);
   });
 
