@@ -286,11 +286,6 @@ export const Help: Story = {
 };
 
 /**
- * A toast in the appearance the screen shows (#1970): the notice after a crash, which the start
- * screen shows itself and keeps until it's closed, with its close button drawn light on a light
- * screen. The person's appearance is the story's.
- */
-/**
  * The recent sites can't be read (#1971, #2008): the welcome, its cards still the ways in, and a
  * message saying so and what to do instead, in the app's smallest window.
  */
@@ -322,6 +317,11 @@ export const RecentListUnreadable: Story = {
   },
 };
 
+/**
+ * A toast in the appearance the screen shows (#1970): the notice after a crash, which the start
+ * screen shows itself and keeps until it's closed, with its close button drawn light on a light
+ * screen. The person's appearance is the story's.
+ */
 export const Toast: Story = {
   // In the app's smallest window, where the PR's before and after are shown.
   tags: ["short-window"],
