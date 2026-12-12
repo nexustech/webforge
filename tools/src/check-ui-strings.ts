@@ -400,7 +400,7 @@ export function checkCatalogue(folder: string, root: string): UiStringViolation[
 }
 
 /** Whether a file is one of the string catalogue's: its messages, not their tests. */
-function isCatalogueFile(name: string): boolean {
+export function isCatalogueFile(name: string): boolean {
   return name.endsWith(".ts") && !name.endsWith(".test.ts");
 }
 
@@ -1250,12 +1250,95 @@ export function checkEmptyStateFolders(
   return checkEach(folders, root, isCheckedFile, findEmptyStates);
 }
 
+/** An empty state let through, by its file (from the root) and its message's key. */
+export type PinnedEmptyState = { readonly file: string; readonly key: string };
+
 /**
- * The folders among `folders` that hold no .tsx source to check. A folder that's gone throws, but
- * one whose components moved out would find nothing and pass, so the check refuses it (#2423).
+ * The empty states written by hand that `// empty state: <reason>` lets through, pinned (#2427):
+ * a new escape, or one of these going, fails the check until this list is updated in the same PR.
+ * So does a folder left with a stray file after its panels moved out. The reasons stay in the
+ * source's comments.
  */
-export function foldersWithNothingToCheck(folders: readonly string[]): string[] {
-  return folders.filter((folder) => listFiles(folder, isCheckedFile).length === 0);
+export const EMPTY_STATES_LET_THROUGH: readonly PinnedEmptyState[] = [
+  { file: "apps/desktop/src/renderer/site/PagesPanel.tsx", key: "blog.noPosts" },
+  {
+    file: "apps/desktop/src/renderer/site/SearchResultCard.tsx",
+    key: "pageSettings.preview.noDescription",
+  },
+  { file: "apps/desktop/src/renderer/site/ShareCard.tsx", key: "pageSettings.preview.noImage" },
+  { file: "apps/desktop/src/renderer/start/QuickStartDialog.tsx", key: "quickStart.noType" },
+  { file: "apps/desktop/src/renderer/start/StartScreen.tsx", key: "site.start.noRecent" },
+  {
+    file: "apps/desktop/src/renderer/theme/studio/StudioOneOffColours.tsx",
+    key: "theme.studio.oneOff.none",
+  },
+  {
+    file: "apps/desktop/src/renderer/theme/studio/StudioOwnColours.tsx",
+    key: "theme.studio.own.none",
+  },
+];
+
+/**
+ * How the empty states let through in `found` differ from `pinned`: those let through that it
+ * doesn't list, and its entries no longer let through. Only entries in `folders` (paths from the
+ * root, as `found`'s are) count as gone, so a run over other folders isn't held to them.
+ */
+export function checkLetThrough(
+  found: readonly EmptyStateViolation[],
+  folders: readonly string[],
+  pinned: readonly PinnedEmptyState[] = EMPTY_STATES_LET_THROUGH,
+): { added: EmptyStateViolation[]; gone: PinnedEmptyState[] } {
+  const id = (each: PinnedEmptyState) => `${each.file}\0${each.key}`;
+  const escaped = found.filter((each) => each.escaped !== undefined);
+  const pinnedIds = new Set(pinned.map(id));
+  const foundIds = new Set(escaped.map(id));
+  const within = (file: string) =>
+    folders.some((folder) => file.startsWith(`${folder.replace(/\/+$/, "")}/`));
+  return {
+    added: escaped.filter((each) => !pinnedIds.has(id(each))),
+    gone: pinned
+      .filter((each) => within(each.file) && !foundIds.has(id(each)))
+      .map((each) => ({ file: each.file, key: each.key })),
+  };
+}
+
+/** The empty states let through that changed, for the terminal. */
+export function formatLetThrough(changed: ReturnType<typeof checkLetThrough>): string {
+  return [
+    "The empty states let through have changed (#2427). Update EMPTY_STATES_LET_THROUGH in tools/src/check-ui-strings.ts in the same PR, and say why in its description:",
+    ...changed.added.map(
+      (each) => `  added: ${each.file}:${each.line}  ${each.key}: ${each.escaped ?? ""}`,
+    ),
+    ...changed.gone.map((each) => `  gone: ${each.file}  ${each.key}`),
+  ].join("\n");
+}
+
+/** A folder option of `pnpm ui-strings`: its name, the folders given and the files its pass reads. */
+export type FolderOption = {
+  readonly option: string;
+  readonly folders: readonly string[];
+  readonly keep: (name: string) => boolean;
+};
+
+/**
+ * The folders that hold no file their option's pass reads, each as `<option> <folder>`. A folder
+ * that's gone throws, but one whose sources moved out would find nothing and pass, so the check
+ * refuses it (#2423, #2427).
+ */
+export function foldersWithNothingToCheck(options: readonly FolderOption[]): string[] {
+  return options.flatMap(({ option, folders, keep }) =>
+    folders
+      .filter((folder) => listFiles(folder, keep).length === 0)
+      .map((folder) => `${option} ${folder}`),
+  );
+}
+
+/** The folders with nothing to check, for the terminal. */
+export function formatFoldersWithNothingToCheck(bare: readonly string[]): string {
+  return [
+    `Nothing to check in ${bare.length} folder(s) given to pnpm ui-strings: each holds no file its pass reads. If the sources moved, point the option in package.json's ui-strings script at where they are now (#2427):`,
+    ...bare.map((each) => `  ${each}`),
+  ].join("\n");
 }
 
 /** One line per hand-written empty state, for the terminal. */
@@ -1369,6 +1452,24 @@ function main(): void {
     process.exitCode = 2;
     return;
   }
+  // Before any pass reads a file, so a misconfigured folder shows whatever else fails (#2427).
+  const bare = foldersWithNothingToCheck([
+    {
+      option: "--catalogue",
+      folders: catalogue === undefined ? [] : [catalogue],
+      keep: isCatalogueFile,
+    },
+    { option: "--no-title", folders: titled, keep: isTitleCheckedFile },
+    { option: "--no-title-property", folders: titledProperties, keep: isTitleCheckedFile },
+    { option: "--class-rules", folders: classChecked, keep: isClassCheckedFile },
+    { option: "--empty-states", folders: emptyChecked, keep: isCheckedFile },
+    { option: "(folder)", folders, keep: isCheckedFile },
+  ]);
+  if (bare.length > 0) {
+    console.error(formatFoldersWithNothingToCheck(bare));
+    process.exitCode = 1;
+    return;
+  }
   const violations = checkFolders(folders, process.cwd());
   if (violations.length > 0) {
     console.error(formatUiStringViolations(violations));
@@ -1381,19 +1482,20 @@ function main(): void {
     process.exitCode = 1;
     return;
   }
-  const bare = foldersWithNothingToCheck(emptyChecked);
-  if (bare.length > 0) {
-    console.error(
-      `No .tsx source to check for empty states in ${bare.join(", ")}. If the editor's components moved, point --empty-states in package.json's ui-strings script at where they are now (#2423).`,
-    );
-    process.exitCode = 1;
-    return;
-  }
   // The editor's own folders only: the site's components and the engine can't use EmptyState.
   const empty = checkEmptyStateFolders(emptyChecked, process.cwd());
   const handWritten = empty.filter((violation) => violation.escaped === undefined);
   if (handWritten.length > 0) {
     console.error(formatEmptyStateViolations(handWritten));
+    process.exitCode = 1;
+    return;
+  }
+  const letThrough = checkLetThrough(
+    empty,
+    emptyChecked.map((folder) => repoPath(process.cwd(), resolve(folder))),
+  );
+  if (letThrough.added.length > 0 || letThrough.gone.length > 0) {
+    console.error(formatLetThrough(letThrough));
     process.exitCode = 1;
     return;
   }
