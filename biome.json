@@ -162,7 +162,6 @@
         "!e2e/app/start-time.spec.ts",
         "!e2e/app/templates.spec.ts",
         "!e2e/app/preview.spec.ts",
-        "!e2e/app/long-names.spec.ts",
         "!e2e/app/smoke.spec.ts"
       ],
       "plugins": ["./tools/biome/app-specs-use-fixture.grit"],
