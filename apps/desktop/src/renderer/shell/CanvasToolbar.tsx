@@ -358,7 +358,7 @@ function ViewMenu({
   return (
     <>
       {/* Not modal, as the panels' menus: the editor stays as it is behind it (#2251). */}
-      <DropdownMenu modal={false}>
+      <DropdownMenu modal={false} onOpenChange={dialog.onOpenChange}>
         <DropdownMenuTrigger asChild>
           <Button
             type="button"
@@ -473,7 +473,7 @@ function DeviceMenu({
   };
   return (
     <>
-      <DropdownMenu>
+      <DropdownMenu onOpenChange={dialog.onOpenChange}>
         <DropdownMenuTrigger asChild>
           <Button
             type="button"

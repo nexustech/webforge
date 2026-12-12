@@ -108,9 +108,9 @@ export function AppMenu() {
     if (to !== "stay" && to?.isConnected === true) to.focus({ preventScroll: true });
     registry.run(id);
   });
+  // A second press on an item of a menu already closing (a double-click) chooses nothing more:
+  // `useMenuDialog` ignores a choice while one waits (#2397).
   const choose = (command: Command) => {
-    // A second press on an item of a menu already closing (a double-click) chooses nothing more.
-    if (!open.current) return;
     // With nothing kept, the menu's title, as Radix gives it on a close without a choice.
     const title = document.querySelector<HTMLElement>(`${TITLE}[data-state="open"]`);
     menuDialog.choose({ id: command.id, back: opening.current.before ?? title });
@@ -133,7 +133,7 @@ export function AppMenu() {
       // The focus goes to the title just pressed, where a dialog it opens gives it back: anywhere
       // else would close the menu just opened.
       focusTo.current = opening.current.title ?? "stay";
-      menuDialog.flush();
+      menuDialog.onOpenChange(true);
       focusTo.current = null;
     }
     open.current = value !== "";

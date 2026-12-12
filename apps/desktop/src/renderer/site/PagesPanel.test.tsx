@@ -1,12 +1,12 @@
 // @vitest-environment happy-dom
 
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { EditorLevel } from "@webforge/editor-ui";
 import { atLevel, simpleModeCodesIn } from "@webforge/editor-ui/simple-mode";
 import type { CollectionId, PageId, SiteDoc } from "@webforge/model";
 import { scaledTestTimeout } from "@webforge/test-utils/renderer";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import { insertBlog, insertPost } from "./blog-actions.js";
 import { PagesPanel, type PagesPanelActions } from "./PagesPanel.js";
@@ -590,5 +590,43 @@ describe("PagesPanel with a Blog (6.10a)", () => {
       within(screen.getByRole("alertdialog")).getByRole("button", { name: "Delete Blog" }),
     );
     expect(panel.removeBlog).toHaveBeenCalledExactlyOnceWith(blog);
+  });
+});
+
+describe("a page's menu while it fades out after closing (#2397, #689)", () => {
+  // happy-dom runs no animations: the menu's content says it fades out as it closes, as in the app.
+  const real = window.getComputedStyle;
+  beforeEach(() => {
+    vi.spyOn(window, "getComputedStyle").mockImplementation((element, pseudo) => {
+      const style = real(element, pseudo);
+      if (!(element instanceof HTMLElement) || element.dataset.slot !== "dropdown-menu-content") {
+        return style;
+      }
+      return new Proxy(style, {
+        get(target, property) {
+          if (property === "animationName") {
+            return element.dataset.state === "closed" ? "exit" : "enter";
+          }
+          const value = Reflect.get(target, property);
+          return typeof value === "function" ? value.bind(target) : value;
+        },
+      });
+    });
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it("opens Rename at once when the page's menu is opened again during the fade", async () => {
+    setUp();
+    await openMenu("Team");
+    const content = document.querySelector('[data-slot="dropdown-menu-content"]');
+    await act(async () => {
+      content?.dispatchEvent(new Event("animationstart", { bubbles: true }));
+    });
+    await userEvent.click(screen.getByRole("menuitem", { name: "Rename…" }));
+    expect(screen.queryByRole("textbox", { name: "Page name" })).toBeNull();
+
+    await openMenu("Team");
+
+    expect(await screen.findByRole("textbox", { name: "Page name" })).toBeTruthy();
   });
 });

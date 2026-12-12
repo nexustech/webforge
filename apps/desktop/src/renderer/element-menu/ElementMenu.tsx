@@ -209,6 +209,7 @@ export function ElementMenu({
     <DropdownMenu
       open={at !== null}
       onOpenChange={(open) => {
+        menuDialog.onOpenChange(open);
         if (!open) onClose();
       }}
     >

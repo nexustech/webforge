@@ -30,24 +30,35 @@ describe("useMenuDialog", () => {
     expect(next.defaultPrevented).toBe(false);
   });
 
-  it("opens a choice still waiting at once on flush, and only once (#2385)", () => {
+  it("opens a choice still waiting as its menu opens again, once (#2397)", () => {
     const open = vi.fn();
     const { result } = renderHook(() => useMenuDialog<string>(open));
     result.current.choose("rename");
 
-    result.current.flush();
+    result.current.onOpenChange(true);
     result.current.onCloseAutoFocus(new Event("close", { cancelable: true }));
 
     expect(open).toHaveBeenCalledExactlyOnceWith("rename");
   });
 
-  it("opens an earlier choice still waiting before taking a second (#2385)", () => {
+  it("opens nothing as its menu closes: the close's own handler does (#2397)", () => {
     const open = vi.fn();
     const { result } = renderHook(() => useMenuDialog<string>(open));
+    result.current.choose("rename");
+
+    result.current.onOpenChange(false);
+
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it("ignores a second choice while the first waits: a double-click, or a slip (#2397)", () => {
+    const open = vi.fn();
+    const { result } = renderHook(() => useMenuDialog<string>(open));
+    result.current.choose("rename");
     result.current.choose("rename");
     result.current.choose("remove");
     result.current.onCloseAutoFocus(new Event("close", { cancelable: true }));
 
-    expect(open.mock.calls).toEqual([["rename"], ["remove"]]);
+    expect(open.mock.calls).toEqual([["rename"]]);
   });
 });

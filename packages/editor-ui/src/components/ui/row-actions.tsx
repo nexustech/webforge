@@ -2,6 +2,7 @@ import type { DisabledReasonText } from "@webforge/i18n";
 import { EllipsisIcon } from "lucide-react";
 import { type MouseEvent, type ReactNode, useRef, useState } from "react";
 import { cn } from "../../lib/cn.js";
+import type { MenuDialogHandlers } from "../form/use-menu-dialog.js";
 import { Button } from "./button.js";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "./dropdown-menu.js";
 
@@ -131,8 +132,11 @@ export type RowActionsProps = {
   readonly items: () => ReactNode;
   /** The row's right-click menu, from {@link useRowMenus}; without it, only the button opens one. */
   readonly menu?: RowMenu;
-  /** The menus' `onCloseAutoFocus`, such as {@link useMenuDialog}'s for items opening dialogs. */
-  readonly onCloseAutoFocus?: (event: Event) => void;
+  /**
+   * A {@link useMenuDialog}'s, for items opening dialogs: the "…" menu reports its opening, and both
+   * menus their close (#2397).
+   */
+  readonly menuDialog?: MenuDialogHandlers;
   /** Why its button is off, while it is (UR-11, #2187); it stays in the keyboard's reach. */
   readonly unavailable?: false | DisabledReasonText;
   /** Where the button sits on its row; by default at the row's top right corner. */
@@ -148,17 +152,21 @@ export function RowActions({
   label,
   items,
   menu,
-  onCloseAutoFocus,
+  menuDialog,
   unavailable,
   className = "absolute top-0 right-0.5",
 }: RowActionsProps) {
+  const onCloseAutoFocus = menuDialog?.onCloseAutoFocus;
   return (
     // Placed by a wrapper: an unavailable button has a tooltip's wrapper, which would sit in the
     // row's flow under an absolute button.
     <span className={cn("flex", className)}>
       {/* Not modal: a modal menu hides the rest of the window from screen readers while its
           buttons stay focusable (axe: aria-hidden-focus), and a row's small menu needs no trap. */}
-      <DropdownMenu modal={false}>
+      <DropdownMenu
+        modal={false}
+        {...(menuDialog === undefined ? {} : { onOpenChange: menuDialog.onOpenChange })}
+      >
         <DropdownMenuTrigger asChild>
           <Button
             variant="ghost"
