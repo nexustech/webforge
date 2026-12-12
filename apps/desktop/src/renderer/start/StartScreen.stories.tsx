@@ -315,7 +315,9 @@ export const RecentListUnreadable: Story = {
   ),
   play: async ({ canvasElement }) => {
     await waitFor(() =>
-      canvasElement.ownerDocument.querySelector("[data-sonner-toast] [data-close-button]"),
+      [...canvasElement.ownerDocument.querySelectorAll("[data-sonner-toast]")].find((each) =>
+        each.textContent?.includes(t("site.start.listUnreadableHere")),
+      ),
     );
   },
 };
