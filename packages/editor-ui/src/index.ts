@@ -176,6 +176,7 @@ export {
   useShownAfterDelay,
 } from "./components/ui/loading.js";
 export { MenuClearance, useMenuClearance } from "./components/ui/menu-clearance.js";
+export { focusMovedAway } from "./components/ui/menu-closing.js";
 export {
   Menubar,
   MenubarCheckboxItem,

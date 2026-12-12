@@ -54,6 +54,11 @@ test("lists every shortcut in a sheet, from the Help menu and from ?", async ({ 
   await page.keyboard.press("Escape");
   await expect(sheet()).toBeHidden();
 
+  // Esc gave the focus back to where it was as Help opened: with nothing focused then, to Help's
+  // title (#2385). A plain key such as ? doesn't run a command while a control has the focus, by
+  // design (`isFocusedControl` in commands.ts), as after any toolbar button's dialog closes. So ? is
+  // pressed from the page, as a person would after clicking back into the editor.
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.keyboard.press("Shift+Slash");
   await expect(sheet()).toBeVisible();
 });
