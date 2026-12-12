@@ -25,7 +25,7 @@ export const clipboardCommandsArea: Area<EditorContext> = {
         connection.flush,
         (message) => toast(message),
         sharedCutConfirmation(session, use(SiteWide)),
-        () => preferences?.getState().preferences.editorLevel ?? "simple",
+        () => preferences.getState().preferences.editorLevel,
       );
       const stopLock = followLayoutLock(preferences, clipboardCommands.setLayoutLocked);
       // Several selected elements (1.31): Cut and Copy act on one.

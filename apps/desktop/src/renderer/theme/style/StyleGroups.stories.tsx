@@ -3,6 +3,7 @@ import type { NodeDoc, SiteDoc } from "@webforge/model";
 import { within } from "storybook/test";
 import { starterSite } from "../../../shared/starter-site.js";
 import { createPreferencesStore } from "../../shell/preferences-store.js";
+import { siteWideForTest } from "../../testing/fixtures.js";
 import { dialogStory, scrollToTop } from "../../testing/stories.js";
 import { StyleDialog } from "./StyleDialog.js";
 import { openStyle } from "./style-apply.js";
@@ -52,7 +53,14 @@ const groupStory = (
       session.select(item);
       const state = createStyleDialog();
       state.setState({ open: true, since: openStyle(session), scope: "this" });
-      return <StyleDialog session={session} state={state} preferences={createPreferencesStore()} />;
+      return (
+        <StyleDialog
+          session={session}
+          state={state}
+          asks={{ siteWide: siteWideForTest() }}
+          preferences={createPreferencesStore()}
+        />
+      );
     },
     { site: site(item, values) },
   ),

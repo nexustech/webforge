@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { canvasPointerForTest } from "../testing/fixtures.js";
 import { panelStory } from "../testing/stories.js";
 import { registerLayersPanel } from "./register-layers-panel.js";
 
@@ -9,5 +10,5 @@ type Story = StoryObj<typeof meta>;
 
 /** As the area registers it, on a new site's starter page. */
 export const Layers: Story = panelStory((panels, session, { preferences }) =>
-  registerLayersPanel(panels, session, { preferences }),
+  registerLayersPanel(panels, session, { preferences, canvas: canvasPointerForTest() }),
 );

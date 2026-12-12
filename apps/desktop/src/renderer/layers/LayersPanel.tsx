@@ -59,7 +59,7 @@ export type LayersPanelProps = {
    * The canvas beside the panel: a row under the pointer outlines its element there with its chip
    * (SP-10), and a dragged layer's drop point shows there too (SP-8).
    */
-  readonly canvas?: CanvasPointer | undefined;
+  readonly canvas: CanvasPointer;
 };
 
 /**

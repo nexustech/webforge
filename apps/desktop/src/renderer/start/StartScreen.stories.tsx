@@ -110,6 +110,7 @@ const meta = {
   render: ({ project: calls, ...args }) => <StoryStartScreen {...args} calls={calls} />,
   args: {
     info: { name: "Webforge", version: "1.0.0" },
+    preferences: DEFAULT_PREFERENCES,
     restart: () => undefined,
     locale: "en-GB",
     project: project([]),

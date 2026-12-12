@@ -7,8 +7,14 @@ import {
 } from "@webforge/model";
 import { siteLibrary } from "@webforge/site-components";
 import { starterSite } from "../../shared/starter-site.js";
+import type { CanvasPointer } from "../editor/canvas-pointer.js";
 import { createEditorSession, type EditorSession } from "../editor/editor-session.js";
 import { type CommandRegistry, createCommandRegistry } from "../shell/commands.js";
+import {
+  createSiteWideConfirm,
+  type SiteWideAction,
+  type SiteWideConfirm,
+} from "../shell/confirm-site-wide.js";
 import {
   type ContextualToolbarRegistry,
   createContextualToolbars,
@@ -87,5 +93,55 @@ export function registriesForTest({
     commands: createCommandRegistry({ mac }),
     toolbars: createContextualToolbars(),
     preferences: createPreferencesStore(),
+  };
+}
+
+/** A {@link siteWideForTest}: the window's site-wide confirmations, with what they were asked. */
+export type SiteWideForTest = SiteWideConfirm & {
+  /** Each question asked, in order. */
+  readonly asked: readonly SiteWideAction[];
+};
+
+/**
+ * The window's site-wide confirmations (D7) for a test or a story, answering each question at once:
+ * yes, or no with `agree: false`. The real ones otherwise, so Version History's hook still runs.
+ * Every part of the editor that changes more than the page shown is given one (#2011): none has a
+ * path that changes the site without asking.
+ */
+export function siteWideForTest({
+  agree = true,
+}: {
+  readonly agree?: boolean;
+} = {}): SiteWideForTest {
+  const confirm = createSiteWideConfirm();
+  const asked: SiteWideAction[] = [];
+  return {
+    ...confirm,
+    asked,
+    confirmSiteWide(action) {
+      asked.push(action);
+      const answered = confirm.confirmSiteWide(action);
+      confirm.answer(agree);
+      return answered;
+    },
+  };
+}
+
+/** A {@link canvasPointerForTest}: a canvas pointer, with what it was told to show. */
+export type CanvasPointerForTest = CanvasPointer & {
+  /** Each call, in order: what it outlined, and where it marked a drop. */
+  readonly calls: readonly (
+    | readonly ["outline", string | null]
+    | readonly ["markDrop", Parameters<CanvasPointer["markDrop"]>[0]]
+  )[];
+};
+
+/** The canvas's pointer for a panel drawn without a canvas: it records what it's told to show. */
+export function canvasPointerForTest(): CanvasPointerForTest {
+  const calls: CanvasPointerForTest["calls"][number][] = [];
+  return {
+    calls,
+    outline: (nodeId) => calls.push(["outline", nodeId]),
+    markDrop: (mark) => calls.push(["markDrop", mark]),
   };
 }

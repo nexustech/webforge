@@ -431,15 +431,15 @@ export const LOOK_COMMANDS = {
 
 /**
  * Gives every other element of the selected one's kind its look, in `scope` (2.27, ST-4). A change
- * that reaches a page other than the one shown asks first, saying how many elements change (D7),
- * and without `siteWide` to ask with, doesn't happen; one on this page alone happens at once.
+ * that reaches a page other than the one shown asks first, saying how many elements change (D7);
+ * one on this page alone happens at once.
  * Either way it is one undo step. When every one has the look already, `notify` says so. Resolves
  * whether anything changed.
  */
 export function applyLookToAll(
   session: LookSession,
   scope: LookScope,
-  siteWide: Pick<SiteWideConfirm, "confirmSiteWide"> | undefined,
+  siteWide: Pick<SiteWideConfirm, "confirmSiteWide">,
   notify?: (message: string) => void,
 ): Promise<boolean> {
   const change = lookChange(session, scope);
@@ -451,7 +451,6 @@ export function applyLookToAll(
   const { pageId } = session.ui.getState();
   const elsewhere = change.pages.some((page) => page !== pageId);
   if (!elsewhere) return Promise.resolve(applyLook(session, change));
-  if (siteWide === undefined) return Promise.resolve(false);
   const asked = session.history.document.getState();
   return siteWide.confirmSiteWide(lookConfirmation(change, scope)).then((confirmed) => {
     // Only on the site it asked about; commands are paused while it asks.
@@ -470,7 +469,7 @@ export function registerLookCommands(
   registry: CommandRegistry,
   session: LookSession,
   beforeAction: () => void,
-  siteWide: Pick<SiteWideConfirm, "confirmSiteWide"> | undefined,
+  siteWide: Pick<SiteWideConfirm, "confirmSiteWide">,
   notify?: (message: string) => void,
 ): { readonly remove: () => void; readonly setLayoutLocked: (locked: boolean) => void } {
   let locked = false;

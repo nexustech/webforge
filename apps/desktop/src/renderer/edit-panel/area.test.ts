@@ -2,9 +2,8 @@ import { t } from "@webforge/i18n";
 import { describe, expect, it } from "vitest";
 import { createOwnThemes } from "../editor/own-themes.js";
 import { OwnThemes, SiteWide } from "../editor/window-services.js";
-import { createSiteWideConfirm } from "../shell/confirm-site-wide.js";
 import { editorContextForTest } from "../testing/editor-context.js";
-import { registriesForTest } from "../testing/fixtures.js";
+import { registriesForTest, siteWideForTest } from "../testing/fixtures.js";
 import { fakePreloadApi } from "../testing/preload.js";
 import { servicesForTest } from "../testing/services.js";
 import { editPanelArea } from "./area.js";
@@ -15,7 +14,7 @@ describe("editPanelArea (#668)", () => {
     const ctx = editorContextForTest({
       ...registries,
       ...servicesForTest(
-        [SiteWide, createSiteWideConfirm()],
+        [SiteWide, siteWideForTest()],
         [OwnThemes, createOwnThemes(() => fakePreloadApi().themes)],
       ),
     });

@@ -7,7 +7,8 @@ import { starterSite } from "../../shared/starter-site.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { copySelection, saveAsSharedSection } from "../editor/shared-sections.js";
 import { COMMAND_IDS, type CommandId } from "../shell/command-ids.js";
-import { registriesForTest, sessionWith } from "../testing/fixtures.js";
+import type { SiteWideConfirm } from "../shell/confirm-site-wide.js";
+import { registriesForTest, sessionWith, siteWideForTest } from "../testing/fixtures.js";
 import {
   registerSharedSectionCommands,
   removeSharedSection,
@@ -25,7 +26,7 @@ const labels = (session: EditorSession) =>
 const sharedIds = (session: EditorSession) => Object.keys(site(session).sharedSections);
 
 /** The starter site with its first section selected, and the commands registered on it. */
-function setUp(siteWide?: { confirmSiteWide: () => Promise<boolean> }) {
+function setUp(siteWide: Pick<SiteWideConfirm, "confirmSiteWide"> = siteWideForTest()) {
   const session = sessionWith(starterSite());
   session.select("section-1");
   const { commands } = registriesForTest();
