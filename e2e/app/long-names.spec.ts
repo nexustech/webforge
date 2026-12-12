@@ -2,6 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import { cutText } from "./cut-text.js";
 import { editor } from "./editor.js";
 import { openBothColumns, sizeWindow } from "./fits.js";
+import type { WebforgeApp } from "./launch.js";
 import { LONG_PAGE as PAGE, LONG_SITE as SITE } from "./long-names.js";
 import { chooseFromMenu, openTitleBarMenu } from "./menus.js";
 import { expect, test } from "./test.js";
@@ -47,13 +48,16 @@ test.beforeEach(async ({ app, page: window }) => {
 
 const pages = () => page.getByRole("list", { name: "Pages" });
 
-/** Selects the page's first heading from Layers, the way each round does once its checks are past. */
-async function selectHeading(): Promise<void> {
-  await page
-    .getByRole("tree", { name: "Layers" })
-    .getByRole("treeitem", { name: /^Heading/ })
-    .first()
-    .click();
+/** The breadcrumb, whose line the canvas toolbar shares: the selection changes the room on it. */
+const trail = () => page.getByRole("navigation", { name: "Where the selection is" });
+
+/**
+ * Selects the page's first heading from Layers, the way each round does once its checks are past,
+ * and waits for the breadcrumb to show it.
+ */
+async function selectHeadingInLayers(): Promise<void> {
+  await (await editor(page).layersRow(/^Heading/)).click();
+  await expect(trail().locator("[aria-current='location']")).toHaveText("Heading");
 }
 
 /**
@@ -61,13 +65,13 @@ async function selectHeading(): Promise<void> {
  * size with both columns open, a heading selected, and the focus off the menus. The columns keep
  * their widths as the window grows, so a round's layout depends on the one before it (#2375).
  */
-async function asLeftBefore(app: Parameters<typeof sizeWindow>[0], round: number): Promise<void> {
+async function asLeftBefore(app: WebforgeApp, round: number): Promise<void> {
   const before = ROUNDS[round - 1];
   if (before === undefined) return;
   await asLeftBefore(app, round - 1);
   await sizeWindow(app, page, before);
   await openBothColumns(page);
-  await selectHeading();
+  await selectHeadingInLayers();
   await expect(page.getByRole("tooltip")).toHaveCount(0);
 }
 
@@ -111,9 +115,7 @@ for (const [index, round] of ROUNDS.entries()) {
     expect(await tooltipOf(box)).toEqual({ pointing: SITE, focus: SITE });
 
     // The breadcrumb's page step, cut at 12 rem: whole in its tooltip.
-    const step = page
-      .getByRole("navigation", { name: "Where the selection is" })
-      .getByRole("button", { name: PAGE });
+    const step = trail().getByRole("button", { name: PAGE });
     expect(await tooltipOf(step)).toEqual({ pointing: PAGE, focus: PAGE });
 
     // The page picker: 20 characters whole at least, the rest in its tooltip (#1769). Its text
@@ -145,11 +147,9 @@ for (const [index, round] of ROUNDS.entries()) {
 
     // With a heading selected, its toolbar takes most of the line: the page's step gives way
     // first, and the heading's keeps at least its first letter and the ellipsis.
-    await selectHeading();
-    const trail = page.getByRole("navigation", { name: "Where the selection is" });
-    const selected = trail.locator("[aria-current='location']");
-    await expect(selected).toHaveText("Heading");
-    for (const shown of [trail.getByRole("button", { name: PAGE }), selected]) {
+    await selectHeadingInLayers();
+    const selected = trail().locator("[aria-current='location']");
+    for (const shown of [trail().getByRole("button", { name: PAGE }), selected]) {
       expect((await shown.boundingBox())?.width ?? 0, "a step's width").toBeGreaterThanOrEqual(20);
     }
 
