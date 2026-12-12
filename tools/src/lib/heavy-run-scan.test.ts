@@ -420,8 +420,10 @@ describe("classify", () => {
     ["pnpm visual", "visual"],
     ["pnpm visual:docker --update", "visual:docker"],
     ["pnpm template-thumbnails", "template-thumbnails"],
+    ["pnpm try-scaffolds", "try-scaffolds"],
     ["pnpm exec playwright test app/menus.spec.ts", "e2e"],
     ["node  tools/src/check-quick.ts", "check:quick"],
+    ["node tools/src/try-scaffolds.ts", "try-scaffolds"],
     ["node tools/src/visual-docker.ts", "visual:docker"],
     [
       "node tools/src/visual-docker.ts --update -- --project=template-thumbnails",
@@ -450,6 +452,7 @@ describe("classify", () => {
     ["pnpm run visual:run", "visual"],
     ["pnpm run visual:docker:run --update", "visual:docker"],
     ["pnpm run template-thumbnails:run", "template-thumbnails"],
+    ["pnpm run try-scaffolds:run", "try-scaffolds"],
   ])("finds %s as %s", (command, run) => {
     expect(classify(command)).toBe(run);
   });

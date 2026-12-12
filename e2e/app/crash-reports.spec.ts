@@ -1,16 +1,8 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test } from "@playwright/test";
-import { createSite } from "@webforge/model";
-import { ProjectStore } from "@webforge/storage";
-import {
-  APP_START_TIMEOUT_MS,
-  launchDesktopApp,
-  removeWhenFree,
-  type WebforgeApp,
-} from "./launch.js";
+import { APP_START_TIMEOUT_MS, type WebforgeApp } from "./launch.js";
 import type { RendererWindow } from "./sites.js";
+import { expect, test as fixture, writeSite } from "./test.js";
 
 // Local crash reports (F-SITE-7): a crash or uncaught error leaves a JSON report in the user-data
 // folder, with no site content or paths, and nothing is sent anywhere.
@@ -19,39 +11,40 @@ const SECRET = "Secret Bakery 4711";
 
 let dir: string;
 let userData: string;
-let app: WebforgeApp | undefined;
 
-test.beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "webforge-crash-"));
-  userData = join(dir, "user-data");
-});
-
-test.afterEach(async () => {
-  await app?.close().catch(() => undefined);
-  app = undefined;
-  void removeWhenFree(dir);
-});
-
-/** Starts Webforge with a site whose name and text are {@link SECRET}. */
-async function openSecretSite(): Promise<WebforgeApp> {
-  const sitePath = join(dir, `${SECRET}.wforge`);
-  const store = ProjectStore.create(sitePath, { name: SECRET });
-  store.saveSite(
-    createSite({ name: SECRET, language: "en", homeTitle: SECRET, notFoundTitle: "Not found" }),
-  );
-  store.close();
-  return startWithSecretSite();
+/** Writes a site whose name and home page's title are {@link SECRET} to `sitePath` (test.ts). */
+function writeSecretSite(sitePath: string): void {
+  writeSite(sitePath, {
+    name: SECRET,
+    build: (site) => {
+      const home = site.pages[site.homePageId];
+      if (home === undefined) throw new Error("no home page");
+      home.title = SECRET;
+    },
+  });
 }
 
-/** Starts Webforge with the site {@link openSecretSite} made, once its editor shows. */
-async function startWithSecretSite(): Promise<WebforgeApp> {
-  const sitePath = join(dir, `${SECRET}.wforge`);
-  const launched = await launchDesktopApp({ userDataDir: userData, args: [sitePath] });
+/**
+ * The fixture (test.ts), each test's app started with a site whose name and text are
+ * {@link SECRET}, and user data, in the test's folder, which the fixture removes once the app has
+ * closed: the reports must name neither.
+ */
+const test = fixture.extend({
+  launch: async ({ launch, folder }, use) => {
+    dir = folder;
+    userData = join(folder, "user-data");
+    const sitePath = join(folder, `${SECRET}.wforge`);
+    writeSecretSite(sitePath);
+    await use({ ...launch, userDataDir: userData, args: [...(launch.args ?? []), sitePath] });
+  },
+});
+
+/** Waits for `app`'s editor to show, as it opens the secret site. */
+async function editorShown(app: WebforgeApp): Promise<void> {
   // The editor's first screen, which a busy machine took 8.5 s to draw (#1099).
-  await expect((await launched.firstWindow()).getByRole("banner")).toBeVisible({
+  await expect((await app.firstWindow()).getByRole("banner")).toBeVisible({
     timeout: APP_START_TIMEOUT_MS,
   });
-  return launched;
 }
 
 /**
@@ -84,8 +77,10 @@ async function onlyReport(): Promise<{ name: string; report: Record<string, unkn
   return { name, report: JSON.parse(text) };
 }
 
-test("an unhandled error in the main process leaves a report without its message", async () => {
-  app = await openSecretSite();
+test("an unhandled error in the main process leaves a report without its message", async ({
+  app,
+}) => {
+  await editorShown(app);
 
   // A rejection whose message quotes the site, as a bug handling its content could.
   await app.evaluate((_electron, text) => {
@@ -101,37 +96,43 @@ test("an unhandled error in the main process leaves a report without its message
   });
 });
 
-test("a renderer crash leaves a local report", async () => {
+test.describe(() => {
+  // Skipped before the fixture launches the app.
   test.skip(
     process.platform === "linux",
     "Webforge ships for Windows and macOS; on Linux CI the forced renderer crash hangs and Electron never reports it",
   );
-  app = await openSecretSite();
 
-  await app.evaluate(({ BrowserWindow }) => {
-    BrowserWindow.getAllWindows()[0]?.webContents.forcefullyCrashRenderer();
+  test("a renderer crash leaves a local report", async ({ app }) => {
+    await editorShown(app);
+
+    await app.evaluate(({ BrowserWindow }) => {
+      BrowserWindow.getAllWindows()[0]?.webContents.forcefullyCrashRenderer();
+    });
+
+    const { name, report } = await onlyReport();
+    expect(name).toMatch(/^crash-\d{8}-\d{6}-renderer\.json$/);
+    // The reason Electron gives: macOS reports a forced crash as the process being killed (#287).
+    expect(report).toMatchObject({
+      process: "renderer",
+      kind: process.platform === "darwin" ? "killed" : "crashed",
+    });
+
+    // The crashed window has nothing to save or capture, so Webforge closes at once (#121), not
+    // after waiting for a renderer that can't answer. Timed to when it says so: Electron's teardown
+    // after that is the busy machine's (#1099).
+    const started = Date.now();
+    const closedAfter = app.saidClosed.then(() => Date.now() - started);
+    await app.close();
+    expect(await Promise.race([closedAfter, "never said so"])).toBeLessThan(5_000);
   });
-
-  const { name, report } = await onlyReport();
-  expect(name).toMatch(/^crash-\d{8}-\d{6}-renderer\.json$/);
-  // The reason Electron gives: macOS reports a forced crash as the process being killed (#287).
-  expect(report).toMatchObject({
-    process: "renderer",
-    kind: process.platform === "darwin" ? "killed" : "crashed",
-  });
-
-  // The crashed window has nothing to save or capture, so Webforge closes at once (#121), not
-  // after waiting for a renderer that can't answer. Timed to when it says so: Electron's teardown
-  // after that is the busy machine's (#1099).
-  const started = Date.now();
-  const closedAfter = app.saidClosed.then(() => Date.now() - started);
-  await app.close();
-  app = undefined;
-  expect(await Promise.race([closedAfter, "never said so"])).toBeLessThan(5_000);
 });
 
-test("after a crash, the next start says so in the window once, after the tour's offer (#1733)", async () => {
-  app = await openSecretSite();
+test("after a crash, the next start says so in the window once, after the tour's offer (#1733)", async ({
+  app,
+  relaunch,
+}) => {
+  await editorShown(app);
 
   // An uncaught error in main: Webforge keeps a report and closes (F-SITE-7).
   await app.evaluate(() => {
@@ -140,7 +141,8 @@ test("after a crash, the next start says so in the window once, after the tour's
     }, 0);
   });
   await onlyReport();
-  await app.close().catch(() => undefined);
+  // Webforge closes itself after the crash: waited for, not closed again.
+  await app.untilClosed();
 
   // The next start offers the tour, as after the quick start (OB-1): the notice waits for it.
   const preferences = join(userData, "preferences.json");
@@ -149,8 +151,8 @@ test("after a crash, the next start says so in the window once, after the tour's
     preferences,
     JSON.stringify({ ...kept, onboarding: { ...kept.onboarding, tour: "offer" } }),
   );
-  app = await startWithSecretSite();
-  const page = await app.firstWindow();
+  // Started again on the same user data and site, once the editor shows.
+  const { page } = await relaunch();
   const notice = page.getByText("Webforge closed unexpectedly. Your work was saved.");
   const notNow = page.getByRole("button", { name: "Not Now" });
   await expect(notNow).toBeVisible();
@@ -159,11 +161,9 @@ test("after a crash, the next start says so in the window once, after the tour's
   // No box to close first: the window works, and the notice is in it, with the folder's button.
   await expect(notice).toBeVisible();
   await expect(page.getByRole("button", { name: "Open Crash Reports Folder" })).toBeVisible();
-  await app.close();
 
   // Told once: the next start says nothing, and main has nothing more to tell.
-  app = await startWithSecretSite();
-  const again = await app.firstWindow();
+  const { page: again } = await relaunch();
   const told = await again.evaluate(() =>
     (window as unknown as RendererWindow).webforge.app.hasCrashNotice(),
   );

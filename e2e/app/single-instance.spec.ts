@@ -12,6 +12,7 @@ import {
   waitForCanvas,
 } from "./launch.js";
 import { saveStatus } from "./save-status.js";
+import { CANVAS_FRAME } from "./selectors.js";
 import type { RendererWindow } from "./sites.js";
 
 // One Webforge at a time (1.8, P1): a .wforge double-clicked while Webforge runs opens in the
@@ -37,7 +38,7 @@ test.afterEach(async () => {
   void removeWhenFree(dir);
 });
 
-const canvas = (page: Page) => page.frameLocator(".editor__canvas iframe");
+const canvas = (page: Page) => page.frameLocator(CANVAS_FRAME);
 
 async function openBakery(): Promise<Page> {
   app = await launchDesktopApp({ args: [bakery], userDataDir: userData });

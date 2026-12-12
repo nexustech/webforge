@@ -1,14 +1,14 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
-import { createSite, type MediaId } from "@webforge/model";
+import type { Page } from "@playwright/test";
+import type { MediaId } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { heroPhoto, minimalDocx } from "@webforge/test-utils";
+import { editor } from "./editor.js";
 import { expectGone } from "./gone.js";
-import { launchDesktopApp, removeWhenFree, waitForCanvas } from "./launch.js";
 import { saveStatus } from "./save-status.js";
 import { exportFromEditor, stubFileDialogs } from "./sites.js";
+import { expect, test as fixture, type SiteFile, writeSite } from "./test.js";
 
 // Media import (1.16): files go into the site file unmodified, and the editor shows them through
 // the webforge-media: scheme, as thumbnails made in a worker.
@@ -31,35 +31,73 @@ type MediaWindow = {
   };
 };
 
-let dir: string;
+/** The site the app opens, which tests read once it has closed. */
 let sitePath: string;
-let app: ElectronApplication | undefined;
 
-test.beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "webforge-media-"));
-  sitePath = join(dir, "Media.wforge");
-  ProjectStore.create(sitePath, { name: "Media" }).close();
+/** A site a test saves in Media before the launch, as `build` changes it (`writeSite`, test.ts). */
+type Saved = Pick<SiteFile, "build">;
+
+/**
+ * Media with Shop front.jpg in it, its alt text "Our shop front", and a Hero titled "Fresh bread":
+ * the photo placed on the Hero with `placed`, and cropped round a focal point with `cropped`, as
+ * the Media and Edit panels leave it.
+ */
+const shopFront = ({ placed, cropped = false }: { placed: boolean; cropped?: boolean }): Saved => ({
+  build: (site, store) => {
+    site.settings.general.language = "en-GB";
+    const { hash } = store.putAsset({
+      mediaId: "shop",
+      data: heroPhoto(),
+      mime: "image/jpeg",
+      width: 1600,
+      height: 1000,
+      originalName: "Shop front.jpg",
+    });
+    site.media = {
+      ["shop" as MediaId]: {
+        id: "shop" as MediaId,
+        hash,
+        name: "shop-front",
+        fileName: "Shop front.jpg",
+        kind: "image",
+        mimeType: "image/jpeg",
+        width: 1600,
+        height: 1000,
+        alt: "Our shop front",
+        ...(cropped
+          ? { focal: { x: 0.5, y: 0.4 }, crop: { x: 0.1875, y: 0, width: 0.625, height: 1 } }
+          : {}),
+      },
+    };
+    const home = site.pages[site.homePageId];
+    if (home === undefined) throw new Error("no home page");
+    home.doc.content = [
+      {
+        type: "Hero",
+        props: {
+          id: "hero",
+          title: "Fresh bread",
+          ...(placed ? { image: { mediaId: "shop" } } : {}),
+        },
+      },
+    ];
+  },
 });
 
-test.afterEach(async () => {
-  await app?.close();
-  app = undefined;
-  void removeWhenFree(dir);
+/**
+ * The fixture (test.ts), each test's app opening Media, an empty site file in the test's folder
+ * that the app fills with its starter site, or the site `saved` saves in it: made before the
+ * launch, and removed with the test's folder once the app has closed.
+ */
+const test = fixture.extend<{ readonly saved: Saved | undefined }>({
+  saved: [undefined, { option: true }],
+  launch: async ({ launch, saved, folder }, use) => {
+    sitePath = join(folder, "Media.wforge");
+    if (saved === undefined) ProjectStore.create(sitePath, { name: "Media" }).close();
+    else writeSite(sitePath, { name: "Media", build: saved.build });
+    await use({ ...launch, args: [...(launch.args ?? []), sitePath] });
+  },
 });
-
-/** The running app; tests call it once they have launched one. */
-function running(): ElectronApplication {
-  if (app === undefined) throw new Error("The app is not running");
-  return app;
-}
-
-async function openSite(): Promise<Page> {
-  const launched = await launchDesktopApp({ args: [sitePath] });
-  app = launched;
-  const page = await launched.firstWindow();
-  await page.waitForFunction(() => "webforge" in window);
-  return page;
-}
 
 /** Loads `src` in an `<img>` in the editor window and returns its size, or null if it failed. */
 const imageSize = (page: Page, src: string) =>
@@ -74,8 +112,10 @@ const imageSize = (page: Page, src: string) =>
     src,
   );
 
-test("imports a dropped photo unmodified and shows its thumbnail and original", async () => {
-  const page = await openSite();
+test("imports a dropped photo unmodified and shows its thumbnail and original", async ({
+  app,
+  page,
+}) => {
   const photo = heroPhoto();
 
   const result = await page.evaluate(
@@ -114,8 +154,7 @@ test("imports a dropped photo unmodified and shows its thumbnail and original", 
   }
 
   // The site never named the photo (no Media item was committed), so closing removes it (#661).
-  await app?.close();
-  app = undefined;
+  await app.close();
   const closed = ProjectStore.open(sitePath, { readOnly: true });
   try {
     expect(closed.hasBlob(hash)).toBe(false);
@@ -124,11 +163,10 @@ test("imports a dropped photo unmodified and shows its thumbnail and original", 
   }
 });
 
-test("imports files chosen in the dialog", async () => {
-  const page = await openSite();
-  const prices = join(dir, "Prices.pdf");
+test("imports files chosen in the dialog", async ({ app, page, folder }) => {
+  const prices = join(folder, "Prices.pdf");
   writeFileSync(prices, "%PDF-1.7\nprices");
-  await stubFileDialogs(running(), prices);
+  await stubFileDialogs(app, prices);
 
   const result = await page.evaluate(async () => {
     const { project, media } = (window as unknown as MediaWindow).webforge;
@@ -138,11 +176,14 @@ test("imports files chosen in the dialog", async () => {
   expect(result).toMatchObject({ status: "imported", items: [{ kind: "file", name: "prices" }] });
 });
 
-test("adds a photo in the Media panel, describes and crops it, and keeps it in the site", async () => {
-  const page = await openSite();
-  const photoPath = join(dir, "Shop front.jpg");
+test("adds a photo in the Media panel, describes and crops it, and keeps it in the site", async ({
+  app,
+  page,
+  folder,
+}) => {
+  const photoPath = join(folder, "Shop front.jpg");
   writeFileSync(photoPath, heroPhoto());
-  await stubFileDialogs(running(), photoPath);
+  await stubFileDialogs(app, photoPath);
   await expect(saveStatus(page)).toHaveText("Saved", {
     timeout: 30_000,
   });
@@ -175,8 +216,7 @@ test("adds a photo in the Media panel, describes and crops it, and keeps it in t
   await item.click();
   await expect(alt).toHaveValue("Our shop front on a sunny morning");
 
-  await app?.close();
-  app = undefined;
+  await app.close();
   const store = ProjectStore.open(sitePath, { readOnly: true });
   try {
     const media = Object.values(store.readSite().media);
@@ -193,238 +233,139 @@ test("adds a photo in the Media panel, describes and crops it, and keeps it in t
   }
 });
 
-test("exports a placed photo cut to its crop, as WebP with a JPEG fallback and its alt text", async () => {
+test.describe(() => {
   // A site whose Hero shows a cropped photo with alt text, as the Media panel and Edit panel leave it.
-  const photo = heroPhoto();
-  const store = ProjectStore.open(sitePath);
-  try {
-    const { hash } = store.putAsset({
-      mediaId: "shop",
-      data: photo,
-      mime: "image/jpeg",
-      width: 1600,
-      height: 1000,
-      originalName: "Shop front.jpg",
-    });
-    const site = createSite({
-      name: "Media",
-      language: "en-GB",
-      homeTitle: "Home",
-      notFoundTitle: "Page not found",
-    });
-    site.media = {
-      ["shop" as MediaId]: {
-        id: "shop" as MediaId,
-        hash,
-        name: "shop-front",
-        fileName: "Shop front.jpg",
-        kind: "image",
-        mimeType: "image/jpeg",
-        width: 1600,
-        height: 1000,
-        alt: "Our shop front",
-        focal: { x: 0.5, y: 0.4 },
-        crop: { x: 0.1875, y: 0, width: 0.625, height: 1 },
-      },
-    };
-    const home = site.pages[site.homePageId];
-    if (home === undefined) throw new Error("no home page");
-    home.doc.content = [
-      { type: "Hero", props: { id: "hero", title: "Fresh bread", image: { mediaId: "shop" } } },
-    ];
-    store.saveSite(site);
-  } finally {
-    store.close();
-  }
+  test.use({ saved: shopFront({ placed: true, cropped: true }) });
 
-  const page = await openSite();
-  const folder = join(dir, "exported");
-  await stubFileDialogs(running(), folder);
-  expect(await exportFromEditor(page, 60_000)).toContain("Saved in the folder “exported”.");
+  test("exports a placed photo cut to its crop, as WebP with a JPEG fallback and its alt text", async ({
+    app,
+    page,
+    folder,
+  }) => {
+    const exported = join(folder, "exported");
+    await stubFileDialogs(app, exported);
+    expect(await exportFromEditor(page, 60_000)).toContain("Saved in the folder “exported”.");
 
-  // Cut to the square crop (1000 × 1000), so exported at 640 and 1000 wide.
-  expect(readdirSync(join(folder, "assets", "img")).sort()).toEqual([
-    "shop-front-1000.jpg",
-    "shop-front-1000.webp",
-    "shop-front-640.jpg",
-    "shop-front-640.webp",
-  ]);
-  const index = readFileSync(join(folder, "index.html"), "utf8");
-  expect(index).toContain('type="image/webp" srcSet="assets/img/shop-front-640.webp 640w');
-  expect(index).toContain('src="assets/img/shop-front-1000.jpg"');
-  expect(index).toContain('width="1000" height="1000" alt="Our shop front"');
-  expect(index).toContain('style="object-position:50% 40%"');
-});
-
-test("places a Media image on the Hero from the Edit panel, shows it on the canvas and exports it", async () => {
-  // A site with a photo in Media and a Hero without an image.
-  const store = ProjectStore.open(sitePath);
-  try {
-    const { hash } = store.putAsset({
-      mediaId: "shop",
-      data: heroPhoto(),
-      mime: "image/jpeg",
-      width: 1600,
-      height: 1000,
-      originalName: "Shop front.jpg",
-    });
-    const site = createSite({
-      name: "Media",
-      language: "en-GB",
-      homeTitle: "Home",
-      notFoundTitle: "Page not found",
-    });
-    site.media = {
-      ["shop" as MediaId]: {
-        id: "shop" as MediaId,
-        hash,
-        name: "shop-front",
-        fileName: "Shop front.jpg",
-        kind: "image",
-        mimeType: "image/jpeg",
-        width: 1600,
-        height: 1000,
-        alt: "Our shop front",
-      },
-    };
-    const home = site.pages[site.homePageId];
-    if (home === undefined) throw new Error("no home page");
-    home.doc.content = [{ type: "Hero", props: { id: "hero", title: "Fresh bread" } }];
-    store.saveSite(site);
-  } finally {
-    store.close();
-  }
-
-  const page = await openSite();
-  const canvas = page.frameLocator(".editor__canvas iframe");
-  await waitForCanvas(page);
-  await canvas.locator("h1").click();
-
-  // The picker dialog (UX-15): found by its alt text, chosen with Enter, focus back on the field.
-  const field = page.getByRole("button", { name: "Image Choose an image…" });
-  await field.click();
-  const picker = page.getByRole("dialog", { name: "Choose an image" });
-  await page.keyboard.type("shop front");
-  // Its name said once, whole, though it's drawn in two parts (#1452).
-  await expect(picker.getByRole("option")).toHaveCount(1);
-  await expect(picker.getByRole("option")).toHaveAccessibleName("Shop front.jpg");
-  await page.keyboard.press("Enter");
-  await expect(picker).toBeHidden();
-  await expect(page.getByRole("button", { name: "Image Change image…" })).toBeFocused();
-  // The canvas shows the photo through the webforge-media: scheme, with its alt text.
-  const shown = canvas.locator("img");
-  await expect(shown).toHaveAttribute("alt", "Our shop front");
-  await expect
-    .poll(() =>
-      shown.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0),
-    )
-    .toBe(true);
-  expect(await shown.evaluate((image: HTMLImageElement) => image.currentSrc)).toMatch(
-    /^webforge-media:\/\/original\/[0-9a-f]{64}$/,
-  );
-
-  // Alt text for this placement only.
-  const alt = page.getByLabel("Alt text here");
-  await alt.fill("Loaves in the window");
-  await alt.blur();
-  await expect(shown).toHaveAttribute("alt", "Loaves in the window");
-  await expect(saveStatus(page)).toHaveText("Saved", {
-    timeout: 10_000,
+    // Cut to the square crop (1000 × 1000), so exported at 640 and 1000 wide.
+    expect(readdirSync(join(exported, "assets", "img")).sort()).toEqual([
+      "shop-front-1000.jpg",
+      "shop-front-1000.webp",
+      "shop-front-640.jpg",
+      "shop-front-640.webp",
+    ]);
+    const index = readFileSync(join(exported, "index.html"), "utf8");
+    expect(index).toContain('type="image/webp" srcSet="assets/img/shop-front-640.webp 640w');
+    expect(index).toContain('src="assets/img/shop-front-1000.jpg"');
+    expect(index).toContain('width="1000" height="1000" alt="Our shop front"');
+    expect(index).toContain('style="object-position:50% 40%"');
   });
-
-  const folder = join(dir, "exported");
-  await stubFileDialogs(running(), folder);
-  expect(await exportFromEditor(page, 60_000)).toContain("Saved in the folder “exported”.");
-  const index = readFileSync(join(folder, "index.html"), "utf8");
-  expect(index).toContain('alt="Loaves in the window"');
-  expect(index).toContain('srcSet="assets/img/shop-front-640.webp 640w');
 });
 
-test("warns before deleting a placed image, shows a placeholder, undoes it, and exports without it", async () => {
+test.describe(() => {
+  // A site with a photo in Media and a Hero without an image.
+  test.use({ saved: shopFront({ placed: false }) });
+
+  test("places a Media image on the Hero from the Edit panel, shows it on the canvas and exports it", async ({
+    app,
+    page,
+    folder,
+  }) => {
+    const { canvas } = editor(page);
+    await canvas.locator("h1").click();
+
+    // The picker dialog (UX-15): found by its alt text, chosen with Enter, focus back on the field.
+    const field = page.getByRole("button", { name: "Image Choose an image…" });
+    await field.click();
+    const picker = page.getByRole("dialog", { name: "Choose an image" });
+    await page.keyboard.type("shop front");
+    // Its name said once, whole, though it's drawn in two parts (#1452).
+    await expect(picker.getByRole("option")).toHaveCount(1);
+    await expect(picker.getByRole("option")).toHaveAccessibleName("Shop front.jpg");
+    await page.keyboard.press("Enter");
+    await expect(picker).toBeHidden();
+    await expect(page.getByRole("button", { name: "Image Change image…" })).toBeFocused();
+    // The canvas shows the photo through the webforge-media: scheme, with its alt text.
+    const shown = canvas.locator("img");
+    await expect(shown).toHaveAttribute("alt", "Our shop front");
+    await expect
+      .poll(() =>
+        shown.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0),
+      )
+      .toBe(true);
+    expect(await shown.evaluate((image: HTMLImageElement) => image.currentSrc)).toMatch(
+      /^webforge-media:\/\/original\/[0-9a-f]{64}$/,
+    );
+
+    // Alt text for this placement only.
+    const alt = page.getByLabel("Alt text here");
+    await alt.fill("Loaves in the window");
+    await alt.blur();
+    await expect(shown).toHaveAttribute("alt", "Loaves in the window");
+    await expect(saveStatus(page)).toHaveText("Saved", {
+      timeout: 10_000,
+    });
+
+    const exported = join(folder, "exported");
+    await stubFileDialogs(app, exported);
+    expect(await exportFromEditor(page, 60_000)).toContain("Saved in the folder “exported”.");
+    const index = readFileSync(join(exported, "index.html"), "utf8");
+    expect(index).toContain('alt="Loaves in the window"');
+    expect(index).toContain('srcSet="assets/img/shop-front-640.webp 640w');
+  });
+});
+
+test.describe(() => {
   // A site whose Hero places a photo from Media.
-  const store = ProjectStore.open(sitePath);
-  try {
-    const { hash } = store.putAsset({
-      mediaId: "shop",
-      data: heroPhoto(),
-      mime: "image/jpeg",
-      width: 1600,
-      height: 1000,
-      originalName: "Shop front.jpg",
-    });
-    const site = createSite({
-      name: "Media",
-      language: "en-GB",
-      homeTitle: "Home",
-      notFoundTitle: "Page not found",
-    });
-    site.media = {
-      ["shop" as MediaId]: {
-        id: "shop" as MediaId,
-        hash,
-        name: "shop-front",
-        fileName: "Shop front.jpg",
-        kind: "image",
-        mimeType: "image/jpeg",
-        width: 1600,
-        height: 1000,
-        alt: "Our shop front",
-      },
-    };
-    const home = site.pages[site.homePageId];
-    if (home === undefined) throw new Error("no home page");
-    home.doc.content = [
-      { type: "Hero", props: { id: "hero", title: "Fresh bread", image: { mediaId: "shop" } } },
-    ];
-    store.saveSite(site);
-  } finally {
-    store.close();
-  }
+  test.use({ saved: shopFront({ placed: true }) });
 
-  const page = await openSite();
-  const canvas = page.frameLocator(".editor__canvas iframe");
-  const shown = canvas.locator("img");
-  await expect(shown).toHaveAttribute("alt", "Our shop front", { timeout: 30_000 });
+  test("warns before deleting a placed image, shows a placeholder, undoes it, and exports without it", async ({
+    app,
+    page,
+    folder,
+  }) => {
+    const shown = editor(page).canvas.locator("img");
+    await expect(shown).toHaveAttribute("alt", "Our shop front", { timeout: 30_000 });
 
-  await page.getByRole("tab", { name: "Media" }).click();
-  const panel = page.getByRole("region", { name: "Media" });
-  await panel.getByRole("button", { name: "Shop front.jpg" }).click();
-  await panel.getByRole("button", { name: "Delete" }).click();
-  const warning = page.getByRole("alertdialog");
-  await expect(warning).toContainText("Delete “Shop front.jpg”?");
-  await expect(warning).toContainText("It's used on 1 page.");
-  await warning.getByRole("button", { name: "Delete" }).click();
+    await page.getByRole("tab", { name: "Media" }).click();
+    const panel = page.getByRole("region", { name: "Media" });
+    await panel.getByRole("button", { name: "Shop front.jpg" }).click();
+    await panel.getByRole("button", { name: "Delete" }).click();
+    const warning = page.getByRole("alertdialog");
+    await expect(warning).toContainText("Delete “Shop front.jpg”?");
+    await expect(warning).toContainText("It's used on 1 page.");
+    await warning.getByRole("button", { name: "Delete" }).click();
 
-  // The place shows a placeholder until another image is chosen.
-  await expect(shown).toHaveAttribute("alt", "Image deleted from Media");
-  await expect(shown).toHaveAttribute("src", /^data:image\/svg\+xml,/);
+    // The place shows a placeholder until another image is chosen.
+    await expect(shown).toHaveAttribute("alt", "Image deleted from Media");
+    await expect(shown).toHaveAttribute("src", /^data:image\/svg\+xml,/);
 
-  // One Undo brings the image back for the Hero.
-  // The toast's Undo: the title bar has an Undo, and an arrow for several steps, too.
-  await page.locator("[data-sonner-toast]").getByRole("button", { name: "Undo" }).click();
-  await expect(shown).toHaveAttribute("alt", "Our shop front");
-  await expect(panel.getByRole("button", { name: "Shop front.jpg" })).toBeVisible();
+    // One Undo brings the image back for the Hero.
+    // The toast's Undo: the title bar has an Undo, and an arrow for several steps, too.
+    await page.locator("[data-sonner-toast]").getByRole("button", { name: "Undo" }).click();
+    await expect(shown).toHaveAttribute("alt", "Our shop front");
+    await expect(panel.getByRole("button", { name: "Shop front.jpg" })).toBeVisible();
 
-  // Deleted again, the export leaves the place out: no picture, no image files.
-  await panel.getByRole("button", { name: "Shop front.jpg" }).click();
-  await panel.getByRole("button", { name: "Delete" }).click();
-  const confirm = page.getByRole("alertdialog");
-  await confirm.getByRole("button", { name: "Delete" }).click();
-  // Closed before the export, so a press it didn't take says so here, with what kept it, not as
-  // a click on Export that waits out its time behind it (#2216).
-  await expectGone(confirm, "The confirmation to delete “Shop front.jpg”");
-  const folder = join(dir, "exported");
-  await stubFileDialogs(running(), folder);
-  expect(await exportFromEditor(page, 60_000)).toContain("Saved in the folder “exported”.");
-  const index = readFileSync(join(folder, "index.html"), "utf8");
-  expect(index).toContain("Fresh bread");
-  expect(index).not.toContain("<img");
-  expect(existsSync(join(folder, "assets", "img"))).toBe(false);
+    // Deleted again, the export leaves the place out: no picture, no image files.
+    await panel.getByRole("button", { name: "Shop front.jpg" }).click();
+    await panel.getByRole("button", { name: "Delete" }).click();
+    const confirm = page.getByRole("alertdialog");
+    await confirm.getByRole("button", { name: "Delete" }).click();
+    // Closed before the export, so a press it didn't take says so here, with what kept it, not as
+    // a click on Export that waits out its time behind it (#2216).
+    await expectGone(confirm, "The confirmation to delete “Shop front.jpg”");
+    const exported = join(folder, "exported");
+    await stubFileDialogs(app, exported);
+    expect(await exportFromEditor(page, 60_000)).toContain("Saved in the folder “exported”.");
+    const index = readFileSync(join(exported, "index.html"), "utf8");
+    expect(index).toContain("Fresh bread");
+    expect(index).not.toContain("<img");
+    expect(existsSync(join(exported, "assets", "img"))).toBe(false);
+  });
 });
 
-test("takes documents by their name and content, and rejects a renamed program (1.28)", async () => {
-  const page = await openSite();
-
+test("takes documents by their name and content, and rejects a renamed program (1.28)", async ({
+  page,
+}) => {
   const result = await page.evaluate(
     async ({ docx }) => {
       const { project, media } = (window as unknown as MediaWindow).webforge;

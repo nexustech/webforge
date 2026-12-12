@@ -1,58 +1,68 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
-import {
-  APP_START_TIMEOUT_MS,
-  launchDesktopApp,
-  newUserDataDir,
-  removeWhenFree,
-  waitForCanvas,
-} from "./launch.js";
+import type { Locator, Page } from "@playwright/test";
+import { editor } from "./editor.js";
+import { APP_START_TIMEOUT_MS, userDataOf, type WebforgeApp } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
+import { expect, test } from "./test.js";
 
 // The window shell (1.2): panel sizes and the theme are remembered per person, across restarts.
 
-const userDataDir = newUserDataDir();
-let app: ElectronApplication;
+/** The test's window: the fixture's (test.ts), or the relaunched app's after a restart. */
 let page: Page;
+/**
+ * The app's user data, which `savedPreferences` reads: the fixture's (test.ts), as the app gives
+ * its path, and kept across a restart.
+ */
+let userData: string;
 
-async function start(): Promise<void> {
-  app = await launchDesktopApp({ userDataDir });
-  page = await app.firstWindow();
-  await expect(page.getByRole("region", { name: "Left panels" })).toBeVisible({
-    timeout: APP_START_TIMEOUT_MS,
-  });
-  // The canvas takes the focus once its page has loaded, which closes a menu opened before then.
-  await waitForCanvas(page);
-  await expect(page.frameLocator(".editor__canvas iframe").locator("h1")).toBeVisible();
+/** The editor started: its left panels, and the canvas's page (the fixture waited for the canvas). */
+async function expectStarted(): Promise<void> {
+  await expect(editor(page).left).toBeVisible({ timeout: APP_START_TIMEOUT_MS });
+  await expect(editor(page).canvas.locator("h1")).toBeVisible();
 }
 
-test.beforeAll(start);
-
-test.afterAll(async () => {
-  await app.close();
-  void removeWhenFree(userDataDir);
+// The canvas takes the focus once its page has loaded, which closes a menu opened before then: the
+// fixture's window has it waited for.
+test.beforeEach(async ({ app, page: window }) => {
+  page = window;
+  userData = await userDataOf(app);
+  await expectStarted();
 });
+
+/**
+ * The app closed and started again on the same user data, as a person quits and opens it again
+ * (test.ts), checked as at its start: the app from then on.
+ */
+async function restart(
+  relaunch: () => Promise<{ readonly app: WebforgeApp; readonly page: Page }>,
+): Promise<WebforgeApp> {
+  const started = await relaunch();
+  page = started.page;
+  // The same user data: the relaunch keeps it.
+  userData = await userDataOf(started.app);
+  await expectStarted();
+  return started.app;
+}
 
 /**
  * Runs a View menu command, once a menu an earlier one closed has gone: while it's still closing,
  * "View" also matches its items ("Desktop View").
  */
-async function viewMenu(name: string): Promise<void> {
+async function viewMenu(app: WebforgeApp, name: string): Promise<void> {
   await expect(page.getByRole("menu")).toHaveCount(0);
   await chooseFromMenu(app, page, "View", name);
 }
 
-/** The region named `name`'s width or height: 0 when it's hidden. */
-const regionSize = async (name: string, side: "width" | "height") => {
-  const region = page.getByRole("region", { name });
+/** `region`'s width or height: 0 when it's hidden. */
+const regionSize = async (region: Locator, side: "width" | "height") => {
   if (!(await region.isVisible())) return 0;
   // Hidden just after the check, as a column collapses: don't wait for it to come back.
   return (await region.boundingBox({ timeout: 250 }).catch(() => null))?.[side] ?? 0;
 };
 
 /** The left column's width; a collapsed one hides its panels (it shows a strip of icons). */
-const leftWidth = () => regionSize("Left panels", "width");
+const leftWidth = () => regionSize(editor(page).left, "width");
 
 /**
  * Drags the separator named `name` as a quick hand does (#1918): pressed on its middle, its first
@@ -62,7 +72,7 @@ const leftWidth = () => regionSize("Left panels", "width");
  */
 async function dragOntoCanvas(name: string, towards: "left" | "right" | "up", by: number) {
   const handle = await page.getByRole("separator", { name, exact: true }).boundingBox();
-  const frame = await page.locator(".editor__canvas iframe").boundingBox();
+  const frame = await editor(page).canvas.owner().boundingBox();
   if (handle === null || frame === null) throw new Error(`no ${name} or no canvas frame`);
   const vertical = towards === "up";
   const start = vertical
@@ -92,13 +102,13 @@ async function dragOntoCanvas(name: string, towards: "left" | "right" | "up", by
 }
 
 const savedPreferences = (): { panelLayout?: Record<string, unknown>; theme?: string } => {
-  const file = join(userDataDir, "preferences.json");
+  const file = join(userData, "preferences.json");
   return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
 };
 
 test.describe("window layout", () => {
   test("puts Add, then Undo History, Version History and the Assistant, in the left column", async () => {
-    const left = page.getByRole("region", { name: "Left panels" });
+    const left = editor(page).left;
     // The column's own tabs, not the Add panel's Sections and Elements: icons, named by their
     // panels' titles (#898).
     const tabs = left.getByRole("tablist").first().getByRole("tab");
@@ -112,7 +122,7 @@ test.describe("window layout", () => {
     await expect(left.getByText("Opened page")).toBeVisible();
   });
 
-  test("keeps a resized column's width after a restart", async () => {
+  test("keeps a resized column's width after a restart", async ({ relaunch }) => {
     const before = await leftWidth();
     const separator = page.getByRole("separator", { name: "Resize the left panels", exact: true });
     await separator.focus();
@@ -123,14 +133,15 @@ test.describe("window layout", () => {
     const resized = await leftWidth();
     await expect.poll(() => savedPreferences().panelLayout?.["shell.columns"]).toBeDefined();
 
-    await app.close();
-    await start();
+    await restart(relaunch);
 
     await expect.poll(leftWidth).toBeGreaterThan(resized - 3);
     expect(await leftWidth()).toBeLessThan(resized + 3);
   });
 
-  test("keeps Layers' share of the left column after a restart; Reset Panels gives 60/40 back", async () => {
+  test("keeps Layers' share of the left column after a restart; Reset Panels gives 60/40 back", async ({
+    relaunch,
+  }) => {
     // Layers' part of the left column's height, under the tabs (ADR 0011).
     const share = async () => {
       const tabs = await page.locator('[data-panel][id="tabs"]').boundingBox();
@@ -146,11 +157,10 @@ test.describe("window layout", () => {
     const resized = await share();
     await expect.poll(() => savedPreferences().panelLayout?.["shell.left"]).toBeDefined();
 
-    await app.close();
-    await start();
+    const restarted = await restart(relaunch);
 
     await expect.poll(share).toBeCloseTo(resized, 2);
-    await viewMenu("Reset Panels");
+    await viewMenu(restarted, "Reset Panels");
     await expect.poll(share).toBeCloseTo(0.4, 2);
   });
 
@@ -176,7 +186,7 @@ test.describe("window layout", () => {
     await strip.getByRole("button", { name: "Undo History" }).click();
 
     await expect(strip).toHaveCount(0);
-    const left = page.getByRole("region", { name: "Left panels" });
+    const left = editor(page).left;
     await expect(left.getByRole("tab", { name: "Undo History" })).toHaveAttribute(
       "aria-selected",
       "true",
@@ -185,7 +195,7 @@ test.describe("window layout", () => {
   });
 
   test("collapses each part from its own button and opens it again where it was (#1412)", async () => {
-    const left = page.getByRole("region", { name: "Left panels" });
+    const left = editor(page).left;
     await left.getByRole("tab", { name: "Version History" }).click();
     await left.getByRole("button", { name: "Hide Left Panels" }).click();
     await expect.poll(leftWidth).toBeLessThan(2);
@@ -204,7 +214,7 @@ test.describe("window layout", () => {
 
     // From the keyboard: the focus goes to the button that undoes the one pressed, which went
     // with its part or its strip.
-    const right = page.getByRole("region", { name: "Right panels" });
+    const right = editor(page).right;
     const hideRight = right.getByRole("button", { name: "Hide Right Panels" });
     await hideRight.focus();
     await page.keyboard.press("Enter");
@@ -218,7 +228,7 @@ test.describe("window layout", () => {
     await expect(hideRight).toBeFocused();
 
     // The bottom panel: a bar while it's collapsed, its button at the end of its tabs when open.
-    const bottom = page.getByRole("region", { name: "Bottom panel" });
+    const bottom = editor(page).drawer;
     const bar = page.getByRole("navigation", { name: "Bottom panel, collapsed" });
     await expect(bottom).toBeHidden();
     await bar.getByRole("button", { name: "Show Bottom Panel" }).click();
@@ -231,7 +241,7 @@ test.describe("window layout", () => {
   });
 
   test("hides and shows the right panels with Ctrl+Alt+Shift+B (#1412)", async () => {
-    const right = page.getByRole("region", { name: "Right panels" });
+    const right = editor(page).right;
     await expect(right).toBeVisible();
     await page.keyboard.press("ControlOrMeta+Alt+Shift+B");
     await expect(right).toBeHidden();
@@ -239,16 +249,15 @@ test.describe("window layout", () => {
     await page.keyboard.press("ControlOrMeta+Alt+Shift+B");
     await expect(right).toBeVisible();
     // The left panels keep their own key.
-    await expect(page.getByRole("region", { name: "Left panels" })).toBeVisible();
+    await expect(editor(page).left).toBeVisible();
   });
 
-  test("switches to the light theme and remembers it", async () => {
-    await viewMenu("Use Light Appearance");
+  test("switches to the light theme and remembers it", async ({ app, relaunch }) => {
+    await viewMenu(app, "Use Light Appearance");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
     await expect.poll(() => savedPreferences().theme).toBe("light");
 
-    await app.close();
-    await start();
+    await restart(relaunch);
 
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   });
@@ -270,13 +279,13 @@ test.describe("window layout", () => {
     await edge.dblclick();
     await expect.poll(leftWidth).toBeLessThan(widened - 30);
 
-    const right = await regionSize("Right panels", "width");
+    const right = await regionSize(editor(page).right, "width");
     await dragOntoCanvas("Resize the right panels", "left", 60);
-    await expect.poll(() => regionSize("Right panels", "width")).toBeGreaterThan(right + 40);
+    await expect.poll(() => regionSize(editor(page).right, "width")).toBeGreaterThan(right + 40);
 
     // The bottom panel, collapsed: its edge is at the canvas's foot, and a drag up opens it.
-    await expect(page.getByRole("region", { name: "Bottom panel" })).toBeHidden();
+    await expect(editor(page).drawer).toBeHidden();
     await dragOntoCanvas("Resize the bottom panel", "up", 120);
-    await expect.poll(() => regionSize("Bottom panel", "height")).toBeGreaterThan(60);
+    await expect.poll(() => regionSize(editor(page).drawer, "height")).toBeGreaterThan(60);
   });
 });

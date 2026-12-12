@@ -15,6 +15,7 @@ import { selectText } from "./caret.js";
 import { chooseColour } from "./colour-picker.js";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
+import { CANVAS_FRAME } from "./selectors.js";
 import { openPreview } from "./sites.js";
 
 // Preview (3.2, F-PV-1): the title bar's Preview opens the site in the default browser (stubbed:
@@ -48,7 +49,7 @@ test.afterAll(async () => {
   await app?.close();
 });
 
-const canvas = () => page.frameLocator(".editor__canvas iframe");
+const canvas = () => page.frameLocator(CANVAS_FRAME);
 
 /** The theme's brand colour as the page in the browser has it, from its stylesheet. */
 const brand = (site: Page) =>

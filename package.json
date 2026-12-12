@@ -38,6 +38,8 @@
     "template-index": "node tools/src/build-template-index.ts",
     "templates-upgrade": "node --experimental-transform-types --no-warnings --import ./tools/src/ts-imports.ts tools/src/upgrade-templates.ts && biome format --write packages/templates/templates",
     "scaffold": "node tools/src/scaffold.ts",
+    "try-scaffolds": "node tools/src/heavy-run.ts try-scaffolds",
+    "try-scaffolds:run": "node tools/src/try-scaffolds.ts",
     "catalogue-data": "pnpm --filter @webforge/site-components exec vitest run src/catalogue-data.test.ts -u -t \"is the library\"",
     "ai-briefs": "node --experimental-transform-types --no-warnings --import ./tools/src/ts-imports.ts tools/src/ai-briefs.ts",
     "app-icons": "node tools/src/build-app-icons.ts",
