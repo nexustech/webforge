@@ -1,9 +1,8 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { createSite } from "@webforge/model";
-import { ProjectStore } from "@webforge/storage";
+import type { SiteDoc } from "@webforge/model";
 import { type RendererWindow, stubFileDialogs } from "./sites.js";
-import { expect, test as fixture } from "./test.js";
+import { expect, test as fixture, writeSite } from "./test.js";
 
 // Rolling backups and damaged-file recovery (F-SITE-6, ADR 0003 §4): a site torn by a sync client
 // opens as "corrupt", and Webforge offers its backups instead of failing.
@@ -13,12 +12,8 @@ let dir: string;
 let userData: string;
 let sitePath: string;
 
-const site = createSite({
-  name: "Rosa's Bakery",
-  language: "en",
-  homeTitle: "Home",
-  notFoundTitle: "Page not found",
-});
+/** The site written before the launch, as `writeSite` saved it (test.ts). */
+let site: SiteDoc;
 
 /** The backups Webforge has taken, across all sites. */
 function backupFiles(): string[] {
@@ -46,9 +41,12 @@ const test = fixture.extend<{ readonly start: "site" | "torn" }>({
     dir = folder;
     userData = join(folder, "user-data");
     sitePath = join(folder, "Rosa's Bakery.wforge");
-    const store = ProjectStore.create(sitePath, { name: "Rosa's Bakery" });
-    store.saveSite(site);
-    store.close();
+    writeSite(sitePath, {
+      name: "Rosa's Bakery",
+      build: (made) => {
+        site = made;
+      },
+    });
     if (start === "torn") tear(sitePath);
     const args = [...(launch.args ?? []), ...(start === "site" ? [sitePath] : [])];
     await use({ ...launch, userDataDir: userData, args });
