@@ -5,7 +5,7 @@
 //
 // Usage (the root "check:quick" script, before a PR and after each fix; it runs this as
 // "check:quick:run" once it has the machine, tools/src/heavy-run.ts):
-//   node tools/src/check-quick.ts
+//   node tools/src/check-quick.ts [--except <folder>]… [<file>…]
 //
 // Run from the repository root. Which tests run:
 // - those Vitest finds through the module graph from each file changed since the branch left
@@ -25,7 +25,7 @@
 
 import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join, relative, resolve } from "node:path";
 import type { createVitest as CreateVitest, TestSpecification, Vitest } from "vitest/node";
 
 /** A file a change can reach that no module imports, so every test runs, and why. */
@@ -229,7 +229,8 @@ const startVitest: StartVitest = async (options) =>
 
 /**
  * Runs one config's tests through Vitest's API (`start`), without coverage: true when they passed.
- * `log` says how many test files it runs.
+ * `log` says how many test files it runs. Those under a folder of `except` (from `root`, as
+ * `tools/`) are left out however they were found, and `log` says how many (#2366).
  */
 export async function vitestRun(
   root: string,
@@ -237,6 +238,7 @@ export async function vitestRun(
   selection: Parameters<Steps["tests"]>[1],
   start: StartVitest = startVitest,
   log: (line: string) => void = console.log,
+  except: readonly string[] = [],
 ): Promise<boolean> {
   const related =
     "related" in selection ? selection.related.map((file) => resolve(root, file)) : [];
@@ -267,6 +269,16 @@ export async function vitestRun(
         return true;
       });
     }
+    const folders = except.map((folder) => (folder.endsWith("/") ? folder : `${folder}/`));
+    const kept = specifications.filter((spec) => {
+      const path = relative(root, spec.moduleId).replaceAll("\\", "/");
+      return !folders.some((folder) => path.startsWith(folder));
+    });
+    if (kept.length < specifications.length) {
+      const count = specifications.length - kept.length;
+      log(`[quick] ${config}: ${count} test file(s) under ${folders.join(", ")} left out.`);
+    }
+    specifications = kept;
     if (specifications.length === 0) {
       log(`[quick] ${config}: no test reaches the change.`);
       return true;
@@ -282,17 +294,44 @@ export async function vitestRun(
 }
 
 /**
- * Runs the quick check in `root`, the repository; sets a failing exit code if it fails. `files`,
- * when given (`node tools/src/check-quick.ts <file>…`), stand for the changed files.
+ * The command line's changed files, and the folders whose tests it leaves out: each
+ * `--except <folder>` (#2366).
  */
-export async function main(root = process.cwd(), files: readonly string[] = []): Promise<void> {
+export function argsOf(argv: readonly string[]): { files: string[]; except: string[] } {
+  const files: string[] = [];
+  const except: string[] = [];
+  for (let index = 0; index < argv.length; index++) {
+    const arg = argv[index] ?? "";
+    if (arg !== "--except") files.push(arg);
+    else {
+      const folder = argv[++index];
+      if (folder === undefined || folder.startsWith("--")) {
+        throw new Error("--except needs a folder: --except tools/");
+      }
+      except.push(folder);
+    }
+  }
+  return { files, except };
+}
+
+/**
+ * Runs the quick check in `root`, the repository; sets a failing exit code if it fails. `files`,
+ * when given (`node tools/src/check-quick.ts <file>…`), stand for the changed files; the tests
+ * under a folder of `except` don't run (`--except tools/`).
+ */
+export async function main(
+  root = process.cwd(),
+  files: readonly string[] = [],
+  except: readonly string[] = [],
+): Promise<void> {
   const workspaces = workspacesIn(root);
   const passed = await runQuickCheck({
     changed: () => (files.length > 0 ? nulSeparated(files.join("\0")) : changedSinceMain(root)),
     staticChecks: () =>
       // One command line, with the shell that finds pnpm's shim on Windows.
       spawnSync("pnpm run check:static", { cwd: root, stdio: "inherit", shell: true }).status === 0,
-    tests: (config, selection) => vitestRun(root, config, selection),
+    tests: (config, selection) =>
+      vitestRun(root, config, selection, startVitest, console.log, except),
     workspaces: () => workspaces,
     diskReadingTests: () =>
       testFilesIn(root, workspaces).filter((file) =>
@@ -305,5 +344,6 @@ export async function main(root = process.cwd(), files: readonly string[] = []):
 }
 
 if (import.meta.main) {
-  await main(process.cwd(), process.argv.slice(2));
+  const { files, except } = argsOf(process.argv.slice(2));
+  await main(process.cwd(), files, except);
 }

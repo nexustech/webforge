@@ -74,7 +74,10 @@ export function tryScaffolds(steps: TrySteps, trials: readonly Trial[] = TRIALS)
     }
     const files = steps.changed(root);
     steps.log(`[scaffolds] Checking the ${files.length} file(s) they wrote or changed.`);
-    const passed = steps.run("node", ["tools/src/check-quick.ts", ...files], root) === 0;
+    // Not the tools' own tests: they test the scaffolds against the repository as it is, which
+    // the scaffolds have just changed; CI's unit tests run them on the real tree.
+    const check = ["tools/src/check-quick.ts", "--except", "tools/", ...files];
+    const passed = steps.run("node", check, root) === 0;
     steps.log(`[scaffolds] ${passed ? "Passed" : "Failed: what a scaffold wrote fails a check"}.`);
     return passed;
   } finally {

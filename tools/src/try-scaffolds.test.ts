@@ -32,7 +32,7 @@ describe("tryScaffolds (#2366)", () => {
     expect(ran).toHaveLength(TRIALS.length + 1);
     expect(ran[0]).toBe("/trial: node tools/src/scaffold.ts area Trialarea");
     expect(ran.at(-1)).toBe(
-      "/trial: node tools/src/check-quick.ts apps/desktop/src/main/app-features.ts tools/new.ts",
+      "/trial: node tools/src/check-quick.ts --except tools/ apps/desktop/src/main/app-features.ts tools/new.ts",
     );
     expect(removed()).toBe(1);
   });
@@ -89,6 +89,7 @@ describe("ci.yml's scaffolds", () => {
   const componentEdits = [
     "packages/site-components/src/catalogue/index.ts",
     "packages/i18n/src/en/components/index.ts",
+    "packages/site-components/src/content-width.test.tsx",
     "docs/help/sections.md",
   ];
   const edited = [

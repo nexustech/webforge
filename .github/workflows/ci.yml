@@ -192,7 +192,7 @@ jobs:
           # What the scaffolds are written from and what tries them (#2366), and every file one
           # edits (tools/src/try-scaffolds.test.ts checks it names each). A change elsewhere that
           # breaks what one writes, such as a new lint rule, is found nightly.
-          scaffolds='^tools/src/(scaffold/|(scaffold|new-component|try-scaffolds|check-quick|lib/(text-edits|names|args|run))\.ts$)|^apps/desktop/src/(main/app-features\.ts|preload/api\.ts|shared/(command-ids|ipc-contract|webforge-api|ipc-sessions\.test)\.ts|renderer/(areas\.ts|editor/(Editor\.test\.tsx|edit-panel-fields\.ts)|fields/field-(kinds|renderers)\.ts|help/help-links\.json|media/field-kind-files\.test\.ts))$|^packages/(editor-ui/src/components/(edit/field-spec\.ts|form/(form-engine(\.stories)?\.tsx|use-form\.ts))|engine/src/puck/config(\.test)?\.tsx|i18n/src/(en|en/components/index)\.ts|site-components/src/(define|field-values|schema|catalogue/index)\.ts)$|^docs/help/(README|sections)\.md$|^(biome\.jsonc?|knip\.jsonc|\.dependency-cruiser\.mjs)$'
+          scaffolds='^tools/src/(scaffold/|(scaffold|new-component|try-scaffolds|check-quick|lib/(text-edits|names|args|run))\.ts$)|^apps/desktop/src/(main/app-features\.ts|preload/api\.ts|shared/(command-ids|ipc-contract|webforge-api|ipc-sessions\.test)\.ts|renderer/(areas\.ts|editor/(Editor\.test\.tsx|edit-panel-fields\.ts)|fields/field-(kinds|renderers)\.ts|help/help-links\.json|media/field-kind-files\.test\.ts))$|^packages/(editor-ui/src/components/(edit/field-spec\.ts|form/(form-engine(\.stories)?\.tsx|use-form\.ts))|engine/src/puck/config(\.test)?\.tsx|i18n/src/(en|en/help|en/components/index)\.ts|site-components/src/((define|field-values|schema|catalogue/index)\.ts|content-width\.test\.tsx))$|^docs/help/(README|sections)\.md$|^(biome\.jsonc?|knip\.jsonc|\.dependency-cruiser\.mjs)$'
           echo "run=true" >> "$GITHUB_OUTPUT"
           # Code can change what the help pages are checked against: the catalogue, the strings.
           echo "help=true" >> "$GITHUB_OUTPUT"
@@ -388,12 +388,15 @@ jobs:
     # Every scaffold tried (#2366): `pnpm try-scaffolds` writes each kind `pnpm scaffold` and
     # `pnpm new-component` make into this checkout, then runs the quick check over what they wrote
     # and changed (tools/src/try-scaffolds.ts). On pull requests that touch a scaffold or a file one
-    # edits, and nightly on `main`, where `report-nightly` files a failure.
+    # edits, and nightly on `main`, where `report-nightly` files a failure. The scaffolds change
+    # data files (help pages, help links, the catalogue's data), so the quick check runs every test
+    # of the app and the site components, about 7,800 tests: 45 minutes leaves room on a slow
+    # runner (#2366's PR has the timings).
     name: Scaffolds
     needs: changes
     if: needs.changes.outputs.scaffolds == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - name: Check out
         uses: actions/checkout@v7
