@@ -1,4 +1,4 @@
-import { chromium, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import type { NodeDoc } from "@webforge/model";
 import {
   CARD_ROW_SECTIONS,
@@ -49,6 +49,7 @@ test.describe(() => {
 
   test("draws each row of cards as Preview does, the same heights in the same rows (#1511)", async ({
     app,
+    browser,
   }) => {
     // The canvas lays the page out at its Desktop width, which Preview is opened at too.
     const width = await canvas()
@@ -58,14 +59,14 @@ test.describe(() => {
     const onCanvas = await cardRows(canvas());
     expectCardRows(onCanvas, width, "the canvas");
 
-    const browser = await chromium.launch();
+    const preview = await browser.newContext({ viewport: { width, height: 800 } });
     let inPreview: Measured;
     try {
-      const site = await browser.newPage({ viewport: { width, height: 800 } });
+      const site = await preview.newPage();
       await openPreview(site, await previewAddress(app, page));
       inPreview = await cardRows(site);
     } finally {
-      await browser.close();
+      await preview.close();
     }
     expectCardRows(inPreview, width, "Preview");
     // The same heights, row for row, within a pixel: the canvas is Electron's Chromium and Preview

@@ -76,8 +76,9 @@ export async function exportFromEditor(
 }
 
 /**
- * Opens the site with the title bar's Preview, in `app`'s window `page`; the address Preview asked
- * the system to open, caught instead of opened in the default browser. Preview asks once a click.
+ * Opens the site with the title bar's Preview, in `app`'s window `page`; the first address Preview
+ * asks the system to open, caught instead of opened in the default browser. The poll fails if two
+ * come before it reads one; one asked for later isn't seen.
  */
 export async function previewAddress(app: ElectronApplication, page: Page): Promise<string> {
   await app.evaluate(({ shell }) => {

@@ -1,4 +1,4 @@
-import { chromium, type FrameLocator, type Page } from "@playwright/test";
+import type { FrameLocator, Page } from "@playwright/test";
 import { COMPONENT_DROP_ZONE } from "@webforge/engine/puck-dom";
 import type { NodeDoc } from "@webforge/model";
 import { boxOf, drag } from "./drag.js";
@@ -140,22 +140,24 @@ const showAs = (device: "Desktop" | "Mobile") =>
 
 test("lines the columns up at the top, in the middle and at the bottom, on the canvas as in Preview (#1544)", async ({
   app,
+  browser,
 }) => {
   await expect(canvas().getByText("Short bottom")).toBeVisible();
   expectLinedUp(await columnBoxes(canvas()), "the canvas");
 
-  const browser = await chromium.launch();
+  const preview = await browser.newContext({ viewport: { width: 1024, height: 800 } });
   try {
-    const site = await browser.newPage({ viewport: { width: 1024, height: 800 } });
+    const site = await preview.newPage();
     await openPreview(site, await previewAddress(app, page));
     expectLinedUp(await columnBoxes(site), "Preview");
   } finally {
-    await browser.close();
+    await preview.close();
   }
 });
 
 test("draws the columns last first on Mobile once set there, keeping their order for dragging (#1544)", async ({
   app,
+  browser,
 }) => {
   test.setTimeout(150_000);
   const left = page.getByRole("region", { name: LEFT_PANELS });
@@ -194,9 +196,9 @@ test("draws the columns last first on Mobile once set there, keeping their order
   expect((await ordered()).saved).toEqual(["Column 1 of 2", "Column 2 of 2"]);
 
   // In Preview at a phone's width, the same.
-  const browser = await chromium.launch();
+  const preview = await browser.newContext({ viewport: { width: 390, height: 800 } });
   try {
-    const site = await browser.newPage({ viewport: { width: 390, height: 800 } });
+    const site = await preview.newPage();
     await openPreview(site, await previewAddress(app, page));
     const boxes = (await columnBoxes(site))[3] ?? [];
     expect(
@@ -204,7 +206,7 @@ test("draws the columns last first on Mobile once set there, keeping their order
       "Preview at 390 px",
     ).toEqual(["Column 2 of 2", "Column 1 of 2"]);
   } finally {
-    await browser.close();
+    await preview.close();
   }
 
   // The Spacer dragged from the column drawn second into the one drawn first lands there, under

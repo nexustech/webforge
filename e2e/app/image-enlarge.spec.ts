@@ -1,4 +1,3 @@
-import { chromium } from "@playwright/test";
 import type { MediaId } from "@webforge/model";
 import { heroPhoto } from "@webforge/test-utils";
 import { clickOnCanvas } from "./canvas-click.js";
@@ -87,13 +86,14 @@ test("selects the Image clicked on the canvas, opening nothing and following no 
 test("opens the one picture larger in Preview, whole, and gives the focus back on Esc", async ({
   app,
   page,
+  browser,
 }) => {
   // The address Preview would open in the default browser, opened here in Chromium instead.
   const url = await previewAddress(app, page);
 
-  const browser = await chromium.launch();
+  const preview = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   try {
-    const site = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    const site = await preview.newPage();
     await openPreview(site, url);
     const link = site.getByRole("link", { name: NAME });
     const viewer = site.getByRole("dialog", { name: "Image viewer" });
@@ -116,7 +116,7 @@ test("opens the one picture larger in Preview, whole, and gives the focus back o
     await expect(viewer).toBeHidden();
     await expect(link).toBeFocused();
   } finally {
-    await browser.close();
+    await preview.close();
   }
 });
 

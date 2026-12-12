@@ -16,15 +16,6 @@ import { expect, test } from "./test.js";
 // from the open site, unsaved edits included. Each edit reaches the browser: a page reloads, a
 // colour of the theme swaps the stylesheet in place, and a page switch takes the browser along.
 
-/** The fixture's window, its app launched for each test (test.ts). */
-let page: Page;
-
-test.beforeEach(({ page: window }) => {
-  page = window;
-});
-
-const canvas = () => editor(page).canvas;
-
 /** The theme's brand colour as the page in the browser has it, from its stylesheet. */
 const brand = (site: Page) =>
   site.evaluate(() =>
@@ -32,8 +23,8 @@ const brand = (site: Page) =>
   );
 
 // The pages Preview opens are the test's own `context`'s, in Playwright's Chromium, closed with it.
-test("opens the site in the browser, and every edit reaches it", async ({ app, context }) => {
-  // Asked once, as `previewAddress` checks.
+test("opens the site in the browser, and every edit reaches it", async ({ app, page, context }) => {
+  // The first address Preview asks for: the poll fails if two come before it reads one.
   const url = await previewAddress(app, page);
   // This computer only, under the preview's secret path.
   expect(url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/[0-9a-f]{32}\/index\.html$/);
@@ -47,13 +38,13 @@ test("opens the site in the browser, and every edit reaches it", async ({ app, c
 
   // A word changed on the canvas: the page reloads with it. Every letter on the canvas before the
   // click that ends the edit: one typed as the click came was lost once under load (#1147).
-  const heading = canvas().locator("h1 [contenteditable]");
+  const heading = editor(page).canvas.locator("h1 [contenteditable]");
   await editOnCanvas(heading);
   await selectText(heading);
   await page.keyboard.type("Fresh bread daily");
-  await expect(canvas().locator("h1")).toHaveText("Fresh bread daily");
-  await canvas()
-    .locator("body")
+  await expect(editor(page).canvas.locator("h1")).toHaveText("Fresh bread daily");
+  await editor(page)
+    .canvas.locator("body")
     .click({ position: { x: 5, y: 5 } });
   await expect(site.locator("h1")).toHaveText("Fresh bread daily", { timeout: 15_000 });
 
@@ -131,6 +122,7 @@ function timeSwaps() {
 
 test("swaps the stylesheet in place in under 100 ms, the median of five (#622)", async ({
   app,
+  page,
   context,
 }) => {
   const url = await previewAddress(app, page);
@@ -193,6 +185,7 @@ function decode(path: string, size: number): string | undefined {
 
 test("shows the preview's address on the local network as a QR code a phone reads (3.2)", async ({
   app,
+  page,
 }) => {
   // The E2E launch keeps the phone's listener on 127.0.0.1 (WEBFORGE_E2E_PHONE, #748), so no test
   // listens beyond this computer and Windows Firewall never asks; the app chooses a private
@@ -219,6 +212,7 @@ test("shows the preview's address on the local network as a QR code a phone read
 
 test("moves the page's sections in once the Theme tab's Animations are on (5.46)", async ({
   app,
+  page,
   context,
 }) => {
   const url = await previewAddress(app, page);
@@ -231,7 +225,9 @@ test("moves the page's sections in once the Theme tab's Animations are on (5.46)
   const right = editor(page).right;
   await right.getByRole("tab", { name: "Theme", exact: true }).click();
   await right.getByRole("combobox", { name: "Animations", exact: true }).selectOption("lively");
-  // The page reloads with them: its sections slide up as visitors scroll to them.
-  await expect(moving.first()).toHaveAttribute("data-wf-entrance", "slideUp", { timeout: 15_000 });
+  // The page reloads with them: its sections slide up as visitors scroll to them. The theme's first
+  // change in the app's opening, so a version is saved before it, then the site rebuilt and the
+  // page reloaded: up to UNTIL_SAVED's limit on a slow runner (anti-pattern 27).
+  await expect(moving.first()).toHaveAttribute("data-wf-entrance", "slideUp", UNTIL_SAVED);
   await site.close();
 });
