@@ -120,7 +120,8 @@ function worktree(log: (line: string) => void): { root: string; remove: () => vo
   };
   // Electron unpacks its binary the first time it's required, so on a fresh install two test
   // workers did it at once and one failed ("Cannot create a file when that file already exists"):
-  // it's unpacked once, before any test runs, as a checkout people work in already has it.
+  // it's unpacked once, before any test runs, as a checkout people work in already has it. That's
+  // #2390: this step comes out once it's fixed.
   const ready =
     run("pnpm", ["install", "--frozen-lockfile", "--prefer-offline"], root) === 0 &&
     run("pnpm", ["--filter", "@webforge/desktop", "run", "ensure-electron"], root) === 0;
