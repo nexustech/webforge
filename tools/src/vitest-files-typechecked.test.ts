@@ -44,7 +44,15 @@ function showConfig(config: string): { files: string[]; references: string[] } {
   if (run.status !== 0) {
     throw new Error(`tsc --showConfig -p ${config} failed: ${run.stdout}${run.stderr}`);
   }
-  const shown = shownConfig.safeParse(JSON.parse(run.stdout));
+  let printed: unknown;
+  try {
+    printed = JSON.parse(run.stdout);
+  } catch (error) {
+    throw new Error(`tsc --showConfig -p ${config} printed no JSON (has tsc changed it?)`, {
+      cause: error,
+    });
+  }
+  const shown = shownConfig.safeParse(printed);
   if (!shown.success) {
     throw new Error(
       `tsc --showConfig -p ${config} printed a shape this test doesn't read (has tsc changed it?): ${shown.error.message}`,
