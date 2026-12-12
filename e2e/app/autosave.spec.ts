@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { ProjectStore } from "@webforge/storage";
+import { UNTIL_SAVED } from "./budget.js";
 import { placeCaret } from "./caret.js";
 import { editor } from "./editor.js";
 import { type LargeSiteEdits, largeSiteEdits } from "./large-site.js";
@@ -90,20 +91,24 @@ async function typeIntoHeading(page: Page, text: string): Promise<void> {
 
 test.describe("autosave", () => {
   test("writes a new site straight away and shows Saved", async ({ page }) => {
-    await expect(saveStatus(page)).toHaveText("Saved");
+    await expect(saveStatus(page)).toHaveText("Saved", UNTIL_SAVED);
     await expect(canvas(page).locator("h1")).toHaveText(STARTER_HEADING);
   });
 
-  test("keeps an edit when the app is killed 3 s later", async ({ app, page: first, relaunch }) => {
+  test("keeps a saved edit when the app is then killed", async ({ app, page: first, relaunch }) => {
     let page = first;
-    await expect(saveStatus(page)).toHaveText("Saved");
+    await expect(saveStatus(page)).toHaveText("Saved", UNTIL_SAVED);
 
     await typeIntoHeading(page, " today");
-    // 3 s after the edit, past the 2 s pause after which the app saves, on the runner's clock, which
-    // the app shares: not the page's, as the save itself can hold the page from answering (#2389).
-    const edited = Date.now();
     await expect(saveStatus(page)).toHaveText("Saving…");
-    await new Promise((elapsed) => setTimeout(elapsed, Math.max(0, edited + 3_000 - Date.now())));
+    // Killed once the title bar says Saved, as a person is told the edit is kept then (help:
+    // saving-and-backups). Not a fixed time after the edit (#2389's 3 s): a runner whose disk
+    // stalled took longer than that to save, and a kill in the middle of a save rolls it back,
+    // as it should (#2398). A save that never finishes fails here, naming the status it shows.
+    await expect(saveStatus(page), "the save status, once the edit has saved").toHaveText(
+      "Saved",
+      UNTIL_SAVED,
+    );
     await killApp(app);
 
     // Started again on the site, as a double-click on it does, with user data of its own.
@@ -117,7 +122,7 @@ test.describe("autosave", () => {
     relaunch,
   }) => {
     let page = first;
-    await expect(saveStatus(page)).toHaveText("Saved");
+    await expect(saveStatus(page)).toHaveText("Saved", UNTIL_SAVED);
 
     await typeIntoHeading(page, "!");
     await closeWindow(app);
@@ -127,7 +132,7 @@ test.describe("autosave", () => {
   });
 
   test("Ctrl/Cmd+S saves now", async ({ app, page }) => {
-    await expect(saveStatus(page)).toHaveText("Saved");
+    await expect(saveStatus(page)).toHaveText("Saved", UNTIL_SAVED);
 
     // Pressed while still typing on the canvas, where the habit kicks in.
     await typeIntoHeading(page, " now");
@@ -164,7 +169,7 @@ test.describe("autosave", () => {
       if (edits === undefined) throw new Error("no large site");
       const { site, changeLists, lastTitle } = edits;
       expect(changeLists.map((list) => list.length)).toEqual(changeLists.map(() => 1));
-      await expect(saveStatus(page)).toHaveText("Saved");
+      await expect(saveStatus(page)).toHaveText("Saved", UNTIL_SAVED);
 
       const statuses = await page.evaluate(
         async ({ changes }) => {
