@@ -482,6 +482,29 @@ describe("StartScreen", () => {
     expect(document.activeElement?.textContent).toBe("Choose Another File…");
   });
 
+  it("moves no focus on a later change when the list read again after a failed open couldn't be read (#2008)", async () => {
+    const project = api([bakery, florist], { status: "failed", reason: "not-found" });
+    project.listRecent
+      .mockResolvedValueOnce([bakery, florist])
+      // Read again after the open: it can't be, so the list keeps what it showed.
+      .mockRejectedValueOnce(new Error("Unreadable"))
+      // Read again after the pin: the missing site has gone by then.
+      .mockResolvedValue([florist]);
+    await render(project);
+
+    const card = button("Rosa's Bakery");
+    card?.focus();
+    await act(async () => card?.click());
+    expect(button("Rosa's Bakery")).toBeDefined();
+
+    // Later, with the focus nowhere, a change unrelated to that open: it moves no focus.
+    (document.activeElement as HTMLElement | null)?.blur();
+    const pin = container.querySelector<HTMLButtonElement>('[aria-label="Pin “Florist”"]');
+    await act(async () => pin?.click());
+    expect(button("Rosa's Bakery")).toBeUndefined();
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it("hides an earlier message while a site opens, so the notice covers none of it (#1745)", async () => {
     const project = api([bakery], { status: "failed", reason: "newer-format" });
     await render(project);

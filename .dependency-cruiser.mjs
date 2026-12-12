@@ -330,11 +330,13 @@ export default {
       name: "renderer-shell-area-no-editor",
       severity: "error",
       comment:
-        "shellArea and its context (shell/shell-area.ts), and the start screen's areas (start-areas.ts), are " +
-        "the start screen's too (#2007, #2008), " +
+        "shellArea and its context (shell/shell-area.ts) are the start screen's too (#2007, #2008), " +
         "so nothing they import may pull in the editor (#896): editor/ beyond its shared helpers, " +
-        "the panels, the canvas engine or Puck.",
-      from: { path: "^apps/desktop/src/renderer/(shell/shell-area|start-areas)\\.ts$" },
+        "the panels, the canvas engine or Puck. The start screen's whole list (start-areas.ts) isn't " +
+        "held here: its Settings and site commands reach the editor only through an area's index " +
+        "(fields/, help/) and through type-only imports, which this rule follows and the bundler " +
+        "doesn't. e2e/app/startup.spec.ts holds the start screen's first load in the built app.",
+      from: { path: "^apps/desktop/src/renderer/shell/shell-area\\.ts$" },
       to: {
         reachable: true,
         path: [
