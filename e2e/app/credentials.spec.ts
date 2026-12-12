@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { type ElectronApplication, expect, test } from "@playwright/test";
-import { launchDesktopApp, needsKeychain, newUserDataDir, removeWhenFree } from "./launch.js";
+import { needsKeychain } from "./launch.js";
+import { expect, test } from "./test.js";
 
 // Publish passwords and tokens are encrypted with Electron's safeStorage, whose key the OS keeps
 // (ADR 0006: Windows DPAPI, macOS Keychain), and the credential store keeps the encrypted bytes in
@@ -9,9 +9,6 @@ import { launchDesktopApp, needsKeychain, newUserDataDir, removeWhenFree } from 
 // the next run, a new process, decrypts, with safeStorage's asynchronous calls, which the store
 // uses (#843). That includes what Electron 44 and earlier saved with the synchronous ones, which
 // Electron 46 removes. The store's own file handling is unit-tested.
-
-let app: ElectronApplication | undefined;
-let userData: string;
 
 /**
  * Whether Windows' safeStorage key is on disk, in the profile's `Local State` (DPAPI-encrypted, as
@@ -31,24 +28,18 @@ function keyWritten(userDataDir: string): boolean {
   }
 }
 
-test.beforeEach(() => {
-  userData = newUserDataDir();
-});
+// The fixture's app (test.ts), on the start screen: each run on the test's own user data.
+test.use({ launch: { site: false } });
+// Skipped before the app starts where there's no keychain.
+needsKeychain("Windows and macOS are the release platforms");
 
-test.afterEach(async () => {
-  await app?.close();
-  app = undefined;
-  // Not waited for: Electron's process, ending, can hold the user data's `DIPS` database for up to
-  // two minutes more on a busy computer (#1112), longer than the test may take.
-  void removeWhenFree(userData);
-});
-
-test("a secret encrypted by one run decrypts in the next, saved as before or now (safeStorage, 0.3, #843)", async () => {
-  needsKeychain("Windows and macOS are the release platforms");
+test("a secret encrypted by one run decrypts in the next, saved as before or now (safeStorage, 0.3, #843)", async ({
+  app,
+  relaunch,
+}) => {
   // A made-up value: the test never touches a real credential.
   const secret = "test-only-ftp-password-ü";
 
-  app = await launchDesktopApp({ userDataDir: userData, site: false });
   // Once Electron is ready: the launch doesn't wait for it, and safeStorage refuses before (#1875).
   const sealed = await app.evaluate(async ({ app: electronApp, safeStorage }, value) => {
     await electronApp.whenReady();
@@ -59,6 +50,8 @@ test("a secret encrypted by one run decrypts in the next, saved as before or now
       before: safeStorage.encryptString(value).toString("base64"),
     };
   }, secret);
+  // The user data the fixture gave the app, where Windows keeps its key.
+  const userData = await app.evaluate(({ app: electronApp }) => electronApp.getPath("userData"));
   // The key on disk first, as it is long before a person saves a password (#678); macOS keeps its
   // key in the Keychain instead.
   if (process.platform === "win32") {
@@ -76,8 +69,9 @@ test("a secret encrypted by one run decrypts in the next, saved as before or now
     expect(Buffer.from(base64, "base64").toString("latin1")).not.toContain("test-only");
   }
 
-  app = await launchDesktopApp({ userDataDir: userData, site: false });
-  const opened = await app.evaluate(async ({ app: electronApp, safeStorage }, saved) => {
+  // The next run, a new process, on the same user data.
+  const next = await relaunch();
+  const opened = await next.app.evaluate(async ({ app: electronApp, safeStorage }, saved) => {
     await electronApp.whenReady();
     return Promise.all(
       [saved.now, saved.before].map(

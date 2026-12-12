@@ -1,6 +1,8 @@
 import { createServer, type IncomingMessage } from "node:http";
+import type { Page } from "@playwright/test";
 import { listenOnUsablePort } from "@webforge/publish/ports";
 import { FAKE_CLIENT_ID, FAKE_TOKEN, fakeNetlify } from "@webforge/test-utils/netlify";
+import { expect, test as fixture } from "./test.js";
 
 // A mock of Netlify's API on this computer (4.2, #70), for the app to publish to as it would to
 // Netlify: the same in-memory service `@webforge/publish`'s tests use, answering HTTP. The app
@@ -60,7 +62,7 @@ async function bodyOf(request: IncomingMessage): Promise<Uint8Array<ArrayBuffer>
 }
 
 /** Starts the mock on a free port of 127.0.0.1. */
-export async function startMockNetlify(): Promise<MockNetlify> {
+async function startMockNetlify(): Promise<MockNetlify> {
   let origin = "";
   const served = (name: string) => `${origin}/served/${encodeURIComponent(name)}/`;
   const fake = fakeNetlify({ addressOf: served });
@@ -176,4 +178,37 @@ export async function startMockNetlify(): Promise<MockNetlify> {
     requests: fake.requests,
     close: () => new Promise((resolve) => server.close(() => resolve())),
   };
+}
+
+/**
+ * Runs `use` with a mock of Netlify's API started, and stops it after: the `netlify` fixture both
+ * Netlify specs give their tests, the mock started before the app and stopped once it has closed.
+ */
+async function withMockNetlify(use: (mock: MockNetlify) => Promise<void>): Promise<void> {
+  const mock = await startMockNetlify();
+  try {
+    await use(mock);
+  } finally {
+    await mock.close();
+  }
+}
+
+/**
+ * The app specs' fixture (test.ts) for a Netlify spec: each test given the mock of Netlify's API
+ * ({@link withMockNetlify}), which the app is pointed at, started before the app and stopped once
+ * it has closed. A spec that needs more extends it, its `launch` given this one's.
+ */
+export const netlifyTest = fixture.extend<{ readonly netlify: MockNetlify }>({
+  // biome-ignore lint/correctness/noEmptyPattern: Playwright reads a fixture's needs from its first parameter, and this one needs none.
+  netlify: ({}, use) => withMockNetlify(use),
+  launch: async ({ launch, netlify }, use) => {
+    await use({ ...launch, env: { ...launch.env, WEBFORGE_E2E_NETLIFY_API: netlify.apiBase } });
+  },
+});
+
+/** Waits for the app's window, open on a site, to let the person publish. */
+export async function publishable(page: Page): Promise<void> {
+  await expect(
+    page.getByRole("banner").getByRole("button", { name: "Publish", exact: true }),
+  ).toBeEnabled();
 }
