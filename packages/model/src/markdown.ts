@@ -107,7 +107,9 @@ function elementsOf(text: string): {
       owners[at] = open.at(-1) ?? -1;
       at += 1;
     } else if (tag.startsWith("</")) {
-      ends[open.pop() ?? 0] = at;
+      // The passes write whole elements, so a closing tag always has one open.
+      const opened = open.pop();
+      if (opened !== undefined) ends[opened] = at;
       at += tag.length;
     } else {
       open.push(at);
