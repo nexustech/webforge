@@ -84,7 +84,7 @@ type AddPanelOptions = {
   /** Rename and Delete for the shared sections listed (1.29). */
   readonly sharedActions?: SharedSectionActions;
   /** The person's favourites and recently added items (1.34, F-ED-26), saved in preferences. */
-  readonly preferences?: Pick<PreferencesStore, "getState" | "subscribe" | "change">;
+  readonly preferences: Pick<PreferencesStore, "getState" | "subscribe" | "change">;
   /** The command palette, which gets an *Add ‹item›* command for each item (UX-11). */
   readonly commands?: CommandRegistry;
   /** A section's larger preview, shown on hover or focus (UX-10). */
@@ -105,7 +105,7 @@ export function registerAddPanel(
     preferences,
     commands,
     preview,
-  }: AddPanelOptions = {},
+  }: AddPanelOptions,
 ): AddPanelRegistration {
   const { history, ui, library } = session;
   const sections = addItems(library, "sections");
@@ -139,10 +139,9 @@ export function registerAddPanel(
     if (node === undefined) return null;
     return quotedElementName(node, library, history.document.getState().sharedSections);
   };
-  const noPreferences: AddPreferences = { favourites: [], recent: [] };
-  const prefs = () => preferences?.getState().preferences.add ?? noPreferences;
+  const prefs = () => preferences.getState().preferences.add;
   /** Simple or Advanced mode (F-ED-11): what's offered in Advanced mode only is left out in Simple. */
-  const level = () => preferences?.getState().preferences.editorLevel ?? "simple";
+  const level = () => preferences.getState().preferences.editorLevel;
   // Both tabs' items, rebuilt only when the shared sections, the favourites or the mode change.
   let listed:
     | {
@@ -235,12 +234,12 @@ export function registerAddPanel(
     const stopListening = listeners.add(listener);
     const stopDocument = history.document.subscribe(listener);
     const stopUi = ui.subscribe(listener);
-    const stopPreferences = preferences?.subscribe(listener);
+    const stopPreferences = preferences.subscribe(listener);
     return () => {
       stopListening();
       stopDocument();
       stopUi();
-      stopPreferences?.();
+      stopPreferences();
     };
   };
 
@@ -251,7 +250,7 @@ export function registerAddPanel(
       item.sharedSectionId === undefined
         ? addComponent(session, item.type, point)
         : addSharedCopy(session, item.sharedSectionId, point);
-    if (added && preferences !== undefined) {
+    if (added) {
       const { favourites, recent } = prefs();
       const next = [item.type, ...recent.filter((key) => key !== item.type)];
       preferences.change({ add: { favourites, recent: next.slice(0, MAX_RECENT) } });
@@ -399,7 +398,7 @@ export function registerAddPanel(
     const stops = disposers(
       history.document.subscribe(sync),
       ui.subscribe(sync),
-      preferences?.subscribe(sync) ?? (() => undefined),
+      preferences.subscribe(sync),
     );
     return () => {
       stops.dispose();

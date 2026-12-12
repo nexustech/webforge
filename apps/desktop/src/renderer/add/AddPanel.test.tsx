@@ -237,7 +237,10 @@ describe("registerAddPanel", () => {
     const shown = vi.fn();
     panels.onShow(shown);
     const flush = vi.fn();
-    const addPanel = registerAddPanel(panels, session, { flush });
+    const addPanel = registerAddPanel(panels, session, {
+      flush,
+      preferences: createPreferencesStore(),
+    });
     render(<Host panels={panels} />);
 
     act(() => addPanel.openAt({ index: 1 }));
@@ -255,7 +258,7 @@ describe("registerAddPanel", () => {
   it("leads the Elements tab with what fits inside the selection, which a click adds there (SP-12)", async () => {
     const session = sessionWith();
     const panels = createPanelRegistry();
-    registerAddPanel(panels, session);
+    registerAddPanel(panels, session, { preferences: createPreferencesStore() });
     render(<Host panels={panels} />);
     await userEvent.click(screen.getByRole("tab", { name: "Elements" }));
     expect(screen.queryByText("Suggested")).toBeNull();
@@ -299,7 +302,7 @@ describe("registerAddPanel", () => {
   it("keeps the + button's place with its section while the page changes, and drops it once gone", async () => {
     const session = sessionWith();
     const panels = createPanelRegistry();
-    const addPanel = registerAddPanel(panels, session);
+    const addPanel = registerAddPanel(panels, session, { preferences: createPreferencesStore() });
     render(<Host panels={panels} />);
 
     act(() => addPanel.openAt({ index: 1 }));
@@ -321,7 +324,7 @@ describe("registerAddPanel", () => {
   it("forgets the + button's place when cancelled or when another page is shown", async () => {
     const session = sessionWith();
     const panels = createPanelRegistry();
-    const addPanel = registerAddPanel(panels, session);
+    const addPanel = registerAddPanel(panels, session, { preferences: createPreferencesStore() });
     render(<Host panels={panels} />);
 
     act(() => addPanel.openAt({ index: 0 }));
@@ -340,7 +343,7 @@ describe("registerAddPanel", () => {
   it("lists the site's shared sections first, and places a copy of one at the + button's place", async () => {
     const session = sessionWith(withHours());
     const panels = createPanelRegistry();
-    const addPanel = registerAddPanel(panels, session);
+    const addPanel = registerAddPanel(panels, session, { preferences: createPreferencesStore() });
     render(<Host panels={panels} />);
     const groups = () =>
       screen.getAllByRole("list").map((list) => list.getAttribute("aria-label") ?? "");
@@ -364,7 +367,7 @@ describe("registerAddPanel", () => {
   it("lists a shared section once the site has one, and none once it is gone", () => {
     const session = sessionWith();
     const panels = createPanelRegistry();
-    registerAddPanel(panels, session);
+    registerAddPanel(panels, session, { preferences: createPreferencesStore() });
     render(<Host panels={panels} />);
     expect(screen.queryByRole("list", { name: "Shared sections" })).toBeNull();
 
@@ -386,7 +389,7 @@ describe("registerAddPanel", () => {
     const session = sessionWith(withHours());
     const panels = createPanelRegistry();
     const sharedActions = { rename: vi.fn(), remove: vi.fn() };
-    registerAddPanel(panels, session, { sharedActions });
+    registerAddPanel(panels, session, { sharedActions, preferences: createPreferencesStore() });
     render(<Host panels={panels} />);
     const user = userEvent.setup();
 
@@ -443,7 +446,10 @@ describe("registerAddPanel", () => {
     try {
       const session = sessionWith();
       const panels = createPanelRegistry();
-      registerAddPanel(panels, session, { preview: () => <span>Preview of it</span> });
+      registerAddPanel(panels, session, {
+        preview: () => <span>Preview of it</span>,
+        preferences: createPreferencesStore(),
+      });
       render(<Host panels={panels} />);
       const hero = within(screen.getByRole("list", { name: "All sections" })).getByRole("button", {
         name: "Hero",
@@ -506,7 +512,10 @@ describe("registerAddPanel", () => {
   it("names a shared section's Add in the palette by its name now", () => {
     const session = sessionWith();
     const registry = createCommandRegistry();
-    registerAddPanel(createPanelRegistry(), session, { commands: registry });
+    registerAddPanel(createPanelRegistry(), session, {
+      commands: registry,
+      preferences: createPreferencesStore(),
+    });
     session.select("section-1");
     saveAsSharedSection(session, "Welcome");
     const [id] = Object.keys(session.history.document.getState().sharedSections);
@@ -525,7 +534,10 @@ describe("registerAddPanel", () => {
     home.doc.content = [];
     const session = sessionWith(site);
     const registry = createCommandRegistry();
-    registerAddPanel(createPanelRegistry(), session, { commands: registry });
+    registerAddPanel(createPanelRegistry(), session, {
+      commands: registry,
+      preferences: createPreferencesStore(),
+    });
 
     expect(registry.get("add.item.Heading")?.enabled).toBe(false);
     act(() => void addComponent(session, "Section"));
@@ -547,7 +559,10 @@ describe("registerAddPanel", () => {
       footer.props.columns = [{ type: "FooterColumn", props: { id: "col", content: [] } }];
       const session = sessionWith(site);
       const registry = createCommandRegistry();
-      registerAddPanel(createPanelRegistry(), session, { commands: registry });
+      registerAddPanel(createPanelRegistry(), session, {
+        commands: registry,
+        preferences: createPreferencesStore(),
+      });
       const state = (type: string) => {
         const command = registry.get(`add.item.${type}`);
         return { enabled: command?.enabled, why: command?.disabledReason };

@@ -4,7 +4,11 @@ import { reactCompiled } from "@webforge/test-utils/vitest";
 import type { ComponentProps } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { keepUnchanged, type Layer } from "../editor/layers.js";
+import { canvasPointerForTest } from "../testing/fixtures.js";
 import { LayersPanel, type LayersPanelActions } from "./LayersPanel.js";
+
+/** Where the panel points on the canvas: nowhere, in these tests. */
+const pointer = canvasPointerForTest();
 
 type RowProps = ComponentProps<typeof import("./LayerRow.js").LayerRow>;
 
@@ -64,7 +68,13 @@ const changed = () =>
 // Its props stay the same objects through the React Compiler's memoising, as in the app.
 describe.runIf(reactCompiled())("a Layers row draws again only when it changed (#1406)", () => {
   const panel = (layers: readonly Layer[], selectedId: string) => (
-    <LayersPanel layers={layers} selectedId={selectedId} actions={actions} menu={() => null} />
+    <LayersPanel
+      canvas={pointer}
+      layers={layers}
+      selectedId={selectedId}
+      actions={actions}
+      menu={() => null}
+    />
   );
 
   it("as the selection moves: the rows it left and moved to", () => {

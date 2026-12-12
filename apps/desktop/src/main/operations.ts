@@ -54,6 +54,7 @@ export function readMediaOrAbort<Bytes>(
   abort: () => void,
 ): (hash: string) => Promise<Bytes | undefined> {
   return async (hash) => {
+    // Asked per file, not once before the export (R13b): the gate can change hands between reads.
     const blob = site.staleReason() === undefined ? await site.readMedia(hash) : undefined;
     if (blob === undefined && site.staleReason() !== undefined) abort();
     return blob;

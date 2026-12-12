@@ -4,6 +4,7 @@ import type { SaveSiteZipResult } from "../shared/ipc-contract.js";
 import { logFailure } from "./log.js";
 import { samePath } from "./site-paths.js";
 import type { SiteStore } from "./site-store.js";
+import { staleCanceled } from "./with-site.js";
 
 /**
  * Saves a copy of the site as a ZIP at `path` (4.7, F-SITE-5), a file the person chose. The site is
@@ -15,6 +16,7 @@ import type { SiteStore } from "./site-store.js";
  * opened, nothing is saved (`canceled`, #663): the person asked for a copy of the one that has gone.
  */
 export function saveSiteZip(site: SiteStore, path: string): Promise<SaveSiteZipResult> {
+  // Asked again after the dialog the handler waited for, and once more past the gate (R6, R13b).
   if (site.staleReason() === "stale-session") {
     return Promise.resolve({ status: "canceled" });
   }
@@ -39,7 +41,6 @@ export function saveSiteZip(site: SiteStore, path: string): Promise<SaveSiteZipR
         return { status: "failed", reason: "unknown" };
       }
     },
-    (reason) =>
-      reason === "stale-session" ? { status: "canceled" } : { status: "failed", reason },
+    staleCanceled,
   );
 }

@@ -12,7 +12,7 @@ type LayerDragOptions = {
   readonly layers: readonly Layer[];
   readonly rows: readonly TreeRow[];
   readonly actions: LayersPanelActions;
-  readonly canvas: CanvasPointer | undefined;
+  readonly canvas: CanvasPointer;
 };
 
 /**
@@ -67,19 +67,19 @@ export function useLayerDrag({ layers, rows, actions, canvas }: LayerDragOptions
   useEffect(() => {
     if (shown.current.outline === outlinedId) return;
     shown.current.outline = outlinedId;
-    canvas?.outline(outlinedId);
+    canvas.outline(outlinedId);
   }, [canvas, outlinedId]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: redrawn when where it lands changes.
   useEffect(() => {
     if (shown.current.drop === dropKey) return;
     shown.current.drop = dropKey;
-    canvas?.markDrop(dropMark);
+    canvas.markDrop(dropMark);
   }, [canvas, dropKey]);
   // Nothing stays outlined or marked once the panel goes.
   useEffect(
     () => () => {
-      if (shown.current.outline !== null) canvas?.outline(null);
-      if (shown.current.drop !== "") canvas?.markDrop(null);
+      if (shown.current.outline !== null) canvas.outline(null);
+      if (shown.current.drop !== "") canvas.markDrop(null);
       shown.current = { outline: null, drop: "" };
     },
     [canvas],

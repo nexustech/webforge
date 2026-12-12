@@ -26,6 +26,7 @@ import type { RecentSites } from "./recent-sites.js";
 import { openOrRecover, type RecoveryDialogs } from "./recovery.js";
 import { samePath } from "./site-paths.js";
 import { recordUsage, type UsageEvent } from "./usage.js";
+import { staleCanceled, staleFailure, withSite } from "./with-site.js";
 
 /** Native file dialogs, injected so the handlers can be tested without Electron. */
 export type ProjectDialogs = {
@@ -255,17 +256,19 @@ export function registerProjectHandlers(
     },
     // Save a Copy as ZIP… (4.7): the site with its last changes, where the person chooses. A copy
     // of the site the renderer was loaded for: never of one a hand-off opened meanwhile (#663).
-    saveZip: async (sessionId) => {
-      const site = session.forSession(sessionId);
-      const stale = site.staleReason();
-      if (stale === "stale-session") return { status: "canceled" };
-      const current = site.current();
-      if (stale !== undefined || current === null) return { status: "failed", reason: "no-site" };
-      const path = await dialogs.chooseSiteZipToSave(current.name);
-      if (path === undefined) return { status: "canceled" };
-      await flush?.();
-      return site.saveSiteZip(path);
-    },
+    saveZip: withSite(
+      session,
+      async (sessionId) => {
+        const current = session.current();
+        if (current === null) return { status: "failed", reason: "no-site" };
+        const path = await dialogs.chooseSiteZipToSave(current.name);
+        if (path === undefined) return { status: "canceled" };
+        await flush?.();
+        // Asked again after the dialog and the flush, which a hand-off can come during (R6).
+        return session.forSession(sessionId).saveSiteZip(path);
+      },
+      staleCanceled,
+    ),
     // The copy from before an update (#1525): whether the open site has one.
     keptCopy: async (sessionId) => {
       const kept = keptCopyOf(sessionId);
@@ -281,40 +284,43 @@ export function registerProjectHandlers(
     },
     // Save the Copy from Before the Update… (#1525): the kept file, byte for byte, where the
     // person chooses; never opened or migrated, so the older Webforge opens it.
-    saveKeptCopy: async (sessionId) => {
-      if (session.staleReason(sessionId) === "stale-session") return { status: "canceled" };
-      const current = session.current();
-      if (current === null) return { status: "failed", reason: "no-site" };
-      const kept = keptCopyOf(sessionId);
-      if (kept === undefined || keptCopies === undefined) {
-        return { status: "failed", reason: "no-copy" };
-      }
-      const releases = releasesThatOpen(kept, keptCopies.version);
-      const name = safeFileName(current.name, t("site.untitledName"));
-      const path = await dialogs.chooseKeptCopyToSave(
-        releases === undefined
-          ? t("site.keptCopy.fileNameUndated", { name })
-          : t("site.keptCopy.fileName", {
-              name,
-              versions:
-                releases.first === releases.last
-                  ? releases.first
-                  : t("site.keptCopy.versions", releases),
-            }),
-      );
-      if (path === undefined) return { status: "canceled" };
-      // Never over the open site's own file, which the store has open and would go on writing.
-      const open = session.currentPath();
-      if (open !== undefined && samePath(open, path))
-        return { status: "failed", reason: "open-site" };
-      try {
-        copyFileSync(kept.path, path);
-        return { status: "saved", fileName: basename(path) };
-      } catch (error) {
-        logFailure("Webforge could not save the copy from before the update", error);
-        return { status: "failed", reason: "unknown" };
-      }
-    },
+    saveKeptCopy: withSite(
+      session,
+      async (sessionId) => {
+        const current = session.current();
+        if (current === null) return { status: "failed", reason: "no-site" };
+        const kept = keptCopyOf(sessionId);
+        if (kept === undefined || keptCopies === undefined) {
+          return { status: "failed", reason: "no-copy" };
+        }
+        const releases = releasesThatOpen(kept, keptCopies.version);
+        const name = safeFileName(current.name, t("site.untitledName"));
+        const path = await dialogs.chooseKeptCopyToSave(
+          releases === undefined
+            ? t("site.keptCopy.fileNameUndated", { name })
+            : t("site.keptCopy.fileName", {
+                name,
+                versions:
+                  releases.first === releases.last
+                    ? releases.first
+                    : t("site.keptCopy.versions", releases),
+              }),
+        );
+        if (path === undefined) return { status: "canceled" };
+        // Never over the open site's own file, which the store has open and would go on writing.
+        const open = session.currentPath();
+        if (open !== undefined && samePath(open, path))
+          return { status: "failed", reason: "open-site" };
+        try {
+          copyFileSync(kept.path, path);
+          return { status: "saved", fileName: basename(path) };
+        } catch (error) {
+          logFailure("Webforge could not save the copy from before the update", error);
+          return { status: "failed", reason: "unknown" };
+        }
+      },
+      staleCanceled,
+    ),
     // Open Site from ZIP… (4.7): the ZIP checked before anything else is asked, then saved as a
     // new site where the person chooses, named as it was.
     openZip: async () => {
@@ -365,7 +371,8 @@ export function registerProjectHandlers(
     close: (sessionId) =>
       queue.run(
         async () => {
-          // Asked again once its turn comes: a site handed over meanwhile is never closed by it.
+          // Asked again once its turn comes, not before (R6): a site handed over meanwhile is never
+          // closed by it.
           if (session.staleReason(sessionId) !== undefined) return null;
           await beforeSwitch?.();
           about = undefined;
@@ -392,11 +399,10 @@ export function registerProjectHandlers(
       return result;
     },
     getUiState: () => session.uiState(),
-    setUiState: (sessionId, state) => {
-      const reason = session.staleReason(sessionId);
-      return reason === undefined
-        ? session.setUiState(state, sessionId)
-        : { status: "failed", reason };
-    },
+    setUiState: withSite(
+      session,
+      (sessionId, state) => session.setUiState(state, sessionId),
+      staleFailure,
+    ),
   });
 }
