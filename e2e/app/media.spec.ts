@@ -1,14 +1,14 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
-import { createSite, type MediaId } from "@webforge/model";
+import type { MediaId } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { heroPhoto, minimalDocx } from "@webforge/test-utils";
 import { editor } from "./editor.js";
 import { expectGone } from "./gone.js";
 import { saveStatus } from "./save-status.js";
 import { exportFromEditor, stubFileDialogs } from "./sites.js";
-import { expect, test as fixture } from "./test.js";
+import { expect, test as fixture, type SiteFile, writeSite } from "./test.js";
 
 // Media import (1.16): files go into the site file unmodified, and the editor shows them through
 // the webforge-media: scheme, as thumbnails made in a worker.
@@ -34,8 +34,55 @@ type MediaWindow = {
 /** The site the app opens, which tests read once it has closed. */
 let sitePath: string;
 
-/** A site a test saves in Media before the launch: `build` saves it in Media's store. */
-type Saved = { readonly build: (store: ProjectStore) => void };
+/** A site a test saves in Media before the launch, as `build` changes it (`writeSite`, test.ts). */
+type Saved = Pick<SiteFile, "build">;
+
+/**
+ * Media with Shop front.jpg in it, its alt text "Our shop front", and a Hero titled "Fresh bread":
+ * the photo placed on the Hero with `placed`, and cropped round a focal point with `cropped`, as
+ * the Media and Edit panels leave it.
+ */
+const shopFront = ({ placed, cropped = false }: { placed: boolean; cropped?: boolean }): Saved => ({
+  build: (site, store) => {
+    site.settings.general.language = "en-GB";
+    const { hash } = store.putAsset({
+      mediaId: "shop",
+      data: heroPhoto(),
+      mime: "image/jpeg",
+      width: 1600,
+      height: 1000,
+      originalName: "Shop front.jpg",
+    });
+    site.media = {
+      ["shop" as MediaId]: {
+        id: "shop" as MediaId,
+        hash,
+        name: "shop-front",
+        fileName: "Shop front.jpg",
+        kind: "image",
+        mimeType: "image/jpeg",
+        width: 1600,
+        height: 1000,
+        alt: "Our shop front",
+        ...(cropped
+          ? { focal: { x: 0.5, y: 0.4 }, crop: { x: 0.1875, y: 0, width: 0.625, height: 1 } }
+          : {}),
+      },
+    };
+    const home = site.pages[site.homePageId];
+    if (home === undefined) throw new Error("no home page");
+    home.doc.content = [
+      {
+        type: "Hero",
+        props: {
+          id: "hero",
+          title: "Fresh bread",
+          ...(placed ? { image: { mediaId: "shop" } } : {}),
+        },
+      },
+    ];
+  },
+});
 
 /**
  * The fixture (test.ts), each test's app opening Media, an empty site file in the test's folder
@@ -46,15 +93,8 @@ const test = fixture.extend<{ readonly saved: Saved | undefined }>({
   saved: [undefined, { option: true }],
   launch: async ({ launch, saved, folder }, use) => {
     sitePath = join(folder, "Media.wforge");
-    ProjectStore.create(sitePath, { name: "Media" }).close();
-    if (saved !== undefined) {
-      const store = ProjectStore.open(sitePath);
-      try {
-        saved.build(store);
-      } finally {
-        store.close();
-      }
-    }
+    if (saved === undefined) ProjectStore.create(sitePath, { name: "Media" }).close();
+    else writeSite(sitePath, { name: "Media", build: saved.build });
     await use({ ...launch, args: [...(launch.args ?? []), sitePath] });
   },
 });
@@ -195,48 +235,7 @@ test("adds a photo in the Media panel, describes and crops it, and keeps it in t
 
 test.describe(() => {
   // A site whose Hero shows a cropped photo with alt text, as the Media panel and Edit panel leave it.
-  test.use({
-    saved: {
-      build: (store) => {
-        const photo = heroPhoto();
-        const { hash } = store.putAsset({
-          mediaId: "shop",
-          data: photo,
-          mime: "image/jpeg",
-          width: 1600,
-          height: 1000,
-          originalName: "Shop front.jpg",
-        });
-        const site = createSite({
-          name: "Media",
-          language: "en-GB",
-          homeTitle: "Home",
-          notFoundTitle: "Page not found",
-        });
-        site.media = {
-          ["shop" as MediaId]: {
-            id: "shop" as MediaId,
-            hash,
-            name: "shop-front",
-            fileName: "Shop front.jpg",
-            kind: "image",
-            mimeType: "image/jpeg",
-            width: 1600,
-            height: 1000,
-            alt: "Our shop front",
-            focal: { x: 0.5, y: 0.4 },
-            crop: { x: 0.1875, y: 0, width: 0.625, height: 1 },
-          },
-        };
-        const home = site.pages[site.homePageId];
-        if (home === undefined) throw new Error("no home page");
-        home.doc.content = [
-          { type: "Hero", props: { id: "hero", title: "Fresh bread", image: { mediaId: "shop" } } },
-        ];
-        store.saveSite(site);
-      },
-    },
-  });
+  test.use({ saved: shopFront({ placed: true, cropped: true }) });
 
   test("exports a placed photo cut to its crop, as WebP with a JPEG fallback and its alt text", async ({
     app,
@@ -264,43 +263,7 @@ test.describe(() => {
 
 test.describe(() => {
   // A site with a photo in Media and a Hero without an image.
-  test.use({
-    saved: {
-      build: (store) => {
-        const { hash } = store.putAsset({
-          mediaId: "shop",
-          data: heroPhoto(),
-          mime: "image/jpeg",
-          width: 1600,
-          height: 1000,
-          originalName: "Shop front.jpg",
-        });
-        const site = createSite({
-          name: "Media",
-          language: "en-GB",
-          homeTitle: "Home",
-          notFoundTitle: "Page not found",
-        });
-        site.media = {
-          ["shop" as MediaId]: {
-            id: "shop" as MediaId,
-            hash,
-            name: "shop-front",
-            fileName: "Shop front.jpg",
-            kind: "image",
-            mimeType: "image/jpeg",
-            width: 1600,
-            height: 1000,
-            alt: "Our shop front",
-          },
-        };
-        const home = site.pages[site.homePageId];
-        if (home === undefined) throw new Error("no home page");
-        home.doc.content = [{ type: "Hero", props: { id: "hero", title: "Fresh bread" } }];
-        store.saveSite(site);
-      },
-    },
-  });
+  test.use({ saved: shopFront({ placed: false }) });
 
   test("places a Media image on the Hero from the Edit panel, shows it on the canvas and exports it", async ({
     app,
@@ -353,45 +316,7 @@ test.describe(() => {
 
 test.describe(() => {
   // A site whose Hero places a photo from Media.
-  test.use({
-    saved: {
-      build: (store) => {
-        const { hash } = store.putAsset({
-          mediaId: "shop",
-          data: heroPhoto(),
-          mime: "image/jpeg",
-          width: 1600,
-          height: 1000,
-          originalName: "Shop front.jpg",
-        });
-        const site = createSite({
-          name: "Media",
-          language: "en-GB",
-          homeTitle: "Home",
-          notFoundTitle: "Page not found",
-        });
-        site.media = {
-          ["shop" as MediaId]: {
-            id: "shop" as MediaId,
-            hash,
-            name: "shop-front",
-            fileName: "Shop front.jpg",
-            kind: "image",
-            mimeType: "image/jpeg",
-            width: 1600,
-            height: 1000,
-            alt: "Our shop front",
-          },
-        };
-        const home = site.pages[site.homePageId];
-        if (home === undefined) throw new Error("no home page");
-        home.doc.content = [
-          { type: "Hero", props: { id: "hero", title: "Fresh bread", image: { mediaId: "shop" } } },
-        ];
-        store.saveSite(site);
-      },
-    },
-  });
+  test.use({ saved: shopFront({ placed: true }) });
 
   test("warns before deleting a placed image, shows a placeholder, undoes it, and exports without it", async ({
     app,
