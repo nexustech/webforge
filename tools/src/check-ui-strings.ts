@@ -1447,7 +1447,7 @@ function main(): void {
   }
   if (folders.length === 0 || missing) {
     console.error(
-      "Usage: node tools/src/check-ui-strings.ts [--catalogue <folder>] [--no-title <folder>]... [--no-title-property <folder>]... [--class-rules <folder>]... [--empty-states <folder>]... <folder>...",
+      "Usage: node tools/src/check-ui-strings.ts [--catalogue <folder>] [--no-title <folder>]... [--no-title-property <folder>]... [--class-rules <folder>]... [--empty-states <folder>]... <folder>... Run it from the repository's root, as EMPTY_STATES_LET_THROUGH's paths are from there.",
     );
     process.exitCode = 2;
     return;

@@ -804,6 +804,19 @@ describe("empty states written by hand (#1741)", () => {
     const HAND_WRITTEN =
       'export const A = () => <p className="text-muted-foreground">{t("pages.none")}</p>;';
 
+    /** What `pnpm ui-strings` prints, run from the root with `args`. It must fail. */
+    const uiStringsFailure = (args: readonly string[]) => {
+      try {
+        execFileSync(process.execPath, ["tools/src/check-ui-strings.ts", ...args], {
+          cwd: join(import.meta.dirname, "../.."),
+          stdio: "pipe",
+        });
+      } catch (error) {
+        return String(error);
+      }
+      throw new Error(`pnpm ui-strings passed, given ${args.join(" ")}`);
+    };
+
     it("reads every component source under a folder, its tests and stories left out", () => {
       const folder = folderOf({
         "site/A.tsx": HAND_WRITTEN,
@@ -842,24 +855,12 @@ describe("empty states written by hand (#1741)", () => {
       () => {
         const bare = folderOf({ "a.test.ts": "" });
         const options = ["--catalogue", "--no-title", "--no-title-property", "--class-rules"];
-        const run = () =>
-          execFileSync(
-            process.execPath,
-            [
-              "tools/src/check-ui-strings.ts",
-              ...options.flatMap((option) => [option, bare]),
-              "--empty-states",
-              bare,
-              bare,
-            ],
-            { cwd: join(import.meta.dirname, "../.."), stdio: "pipe" },
-          );
-        let message = "";
-        try {
-          run();
-        } catch (error) {
-          message = String(error);
-        }
+        const message = uiStringsFailure([
+          ...options.flatMap((option) => [option, bare]),
+          "--empty-states",
+          bare,
+          bare,
+        ]);
         expect(message).toContain("Nothing to check in 6 folder(s) given to pnpm ui-strings");
         for (const option of [...options, "--empty-states", "(folder)"]) {
           expect(message).toContain(`  ${option} ${bare}`);
@@ -879,16 +880,7 @@ describe("empty states written by hand (#1741)", () => {
             ");",
           ].join("\n"),
         });
-        let message = "";
-        try {
-          execFileSync(
-            process.execPath,
-            ["tools/src/check-ui-strings.ts", "--empty-states", folder, folder],
-            { cwd: join(import.meta.dirname, "../.."), stdio: "pipe" },
-          );
-        } catch (error) {
-          message = String(error);
-        }
+        const message = uiStringsFailure(["--empty-states", folder, folder]);
         expect(message).toContain("The empty states let through have changed (#2427)");
         expect(message).toMatch(/added: .*site\/A\.tsx:3 {2}pages\.none: a hint, not a panel/);
       },
