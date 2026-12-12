@@ -29,6 +29,9 @@ export type Place = "section" | "element" | "child";
 /** What a component's name is: in the refusal of one that isn't PascalCase. */
 const COMPONENT_TYPE = { what: "a component type", example: "PriceList" } as const;
 
+/** The content width a new section starts at, which content-width.test.tsx lists (#2381). */
+const SECTION_WIDTH = "narrow";
+
 /** The strings key of a component's name: `section.priceList`, `element.priceList`. */
 function labelKey(names: Names, place: Place): string {
   return `${place === "section" ? "section" : "element"}.${names.camel}`;
@@ -84,7 +87,7 @@ export function moduleFile(names: Names, place: Place, category = ""): string {
       "  defaults: {",
       `    title: t("starter.${camel}Title"),`,
       `    text: \`<p>\${t("starter.${camel}Text")}</p>\`,`,
-      '    contentWidth: "narrow",',
+      `    contentWidth: "${SECTION_WIDTH}",`,
       "  },",
       '  frame: () => "bg-base-100",',
       "  render: ({ values }) => (",
@@ -225,6 +228,8 @@ export function registerInStrings(index: string, names: Names): string {
 }
 
 const CATALOGUE = "packages/site-components/src/catalogue";
+/** The test that lists every section with its default content width (3.21). */
+const WIDTHS = "packages/site-components/src/content-width.test.tsx";
 const STRINGS = "packages/i18n/src/en/components";
 
 /**
@@ -377,6 +382,15 @@ export function newComponent(
   // The indexes and the help page too, before anything is written.
   files[catalogue] = registerInCatalogue(readFileSync(join(root, catalogue), "utf8"), names);
   files[strings] = registerInStrings(readFileSync(join(root, strings), "utf8"), names);
+  // A section's content width, which a test lists for every section with its default (#2381).
+  if (place === "section") {
+    files[WIDTHS] = addEntry(
+      readFileSync(join(root, WIDTHS), "utf8"),
+      "const DEFAULTS: Readonly<Record<string, ContentWidth>> = {",
+      "\n};",
+      `${names.pascal}: "${SECTION_WIDTH}",`,
+    );
+  }
   const help = registerInHelpPage(readFileSync(join(root, page), "utf8"), names, today);
   for (const [path, text] of Object.entries(files)) writeFileSync(join(root, path), text);
   writeFileSync(join(root, page), help);

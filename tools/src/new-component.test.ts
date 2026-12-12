@@ -200,6 +200,10 @@ describe("newComponent", () => {
       join(root, "packages/i18n/src/en/components/basic.ts"),
       'export const basic = {\n  "category.text": "Text",\n  "category.layout": "Layout",\n} as const;\n',
     );
+    writeFileSync(
+      join(root, "packages/site-components/src/content-width.test.tsx"),
+      'const DEFAULTS: Readonly<Record<string, ContentWidth>> = {\n  Hero: "wide",\n};\n',
+    );
     mkdirSync(join(root, "docs/help"), { recursive: true });
     writeFileSync(
       join(root, "docs/help/sections.md"),
@@ -231,10 +235,16 @@ describe("newComponent", () => {
       "packages/i18n/src/en/components/priceList.ts",
       "packages/site-components/src/catalogue/index.ts",
       "packages/i18n/src/en/components/index.ts",
+      "packages/site-components/src/content-width.test.tsx",
       "docs/help/sections.md",
     ]);
     const read = (path: string) => readFileSync(join(at, path), "utf8");
     expect(read(written[0] ?? "")).toContain("defineSection");
+    // Every section's default width is listed, at the width its module gives it (#2381).
+    expect(read(written[0] ?? "")).toContain('contentWidth: "narrow",');
+    expect(read("packages/site-components/src/content-width.test.tsx")).toContain(
+      '  Hero: "wide",\n  PriceList: "narrow",\n};',
+    );
     expect(read("packages/site-components/src/catalogue/index.ts")).toContain(
       "priceListComponents,",
     );
@@ -420,6 +430,7 @@ describe("new-component's output passes help-check (#979)", () => {
     const root = tempDir();
     for (const path of [
       "packages/site-components/src/catalogue",
+      "packages/site-components/src/content-width.test.tsx",
       "packages/i18n/src/en",
       HELP_PATHS.pages,
       HELP_PATHS.catalogue,
