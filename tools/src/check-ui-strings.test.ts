@@ -931,8 +931,9 @@ describe("the files whose reads count (#2379)", () => {
       ["untracked.ts", "ignored.ts", "nested.ts/inner.ts"],
     );
     rmSync(join(root, "deleted.ts"));
-    // A folder entered in the index as a submodule (a gitlink), which needs no commit of its own:
-    // `--cached` lists it as "nested.ts", which the pattern matches, and it's no file to read.
+    // The folder nested.ts, which the "nested.ts/inner.ts" file above makes, entered in the index
+    // as a submodule (a gitlink), which needs no commit of its own: `--cached` lists it as
+    // "nested.ts", which the pattern matches, and it's no file to read.
     git(["update-index", "--add", "--cacheinfo", `160000,${"1".repeat(40)},nested.ts`]);
     expect(sourceFiles(root).toSorted()).toEqual(["tracked.ts", "untracked.ts"]);
   });
