@@ -1,7 +1,7 @@
 import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { isRunning, REMOVE_POLL_MS } from "./launch.js";
+import { isRunning, REMOVE_POLL_MS, userDataOf } from "./launch.js";
 import { expect, removeOnceGone, test, writeSite } from "./test.js";
 
 // The app's specs' fixture (#1978, test.ts) checks itself: after a test that fails, the app it
@@ -43,7 +43,7 @@ checked(
     left.pid = app.process().pid;
     const site = (await app.evaluate(() => process.argv)).find((arg) => arg.endsWith(".wforge"));
     left.folder = site === undefined ? undefined : dirname(site);
-    left.userData = await app.evaluate(({ app: electron }) => electron.getPath("userData"));
+    left.userData = await userDataOf(app);
     // A file of the test's own in its folder (#2342), which must go once its app has.
     writeFileSync(join(folder, "made.txt"), "the test's own");
     left.testFolder = folder;
@@ -78,7 +78,7 @@ test("relaunch closes the app first, then starts it again on the same user data"
   relaunch,
 }) => {
   const first = app.process().pid;
-  const userData = await app.evaluate(({ app: electron }) => electron.getPath("userData"));
+  const userData = await userDataOf(app);
   // Asked as the next launch starts, before Electron does: the first app must be gone by then.
   let firstRunningAtStart: boolean | undefined;
 
@@ -90,9 +90,7 @@ test("relaunch closes the app first, then starts it again on the same user data"
 
   expect(firstRunningAtStart, "the first app, as the second started").toBe(false);
   expect(again.app.process().pid).not.toBe(first);
-  expect(await again.app.evaluate(({ app: electron }) => electron.getPath("userData"))).toBe(
-    userData,
-  );
+  expect(await userDataOf(again.app)).toBe(userData);
   await expect(again.page.getByRole("banner")).toBeVisible();
 });
 
@@ -103,13 +101,13 @@ test("relaunch on new user data starts on a folder of its own, without the first
   app,
   relaunch,
 }) => {
-  const userData = await app.evaluate(({ app: electron }) => electron.getPath("userData"));
+  const userData = await userDataOf(app);
   // Something the first app kept for the person: it mustn't reach the next.
   writeFileSync(join(userData, "kept-by-the-first.txt"), "");
 
   const again = await relaunch({ freshUserData: true });
 
-  const fresh = await again.app.evaluate(({ app: electron }) => electron.getPath("userData"));
+  const fresh = await userDataOf(again.app);
   expect(fresh).not.toBe(userData);
   expect(existsSync(join(fresh, "kept-by-the-first.txt"))).toBe(false);
   // The launch's theme, written there again.
