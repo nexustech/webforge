@@ -931,16 +931,9 @@ describe("the files whose reads count (#2379)", () => {
       ["untracked.ts", "ignored.ts", "nested.ts/inner.ts"],
     );
     rmSync(join(root, "deleted.ts"));
-    // A checkout of its own, entered in the index as a submodule (a gitlink): `--cached` lists it
-    // as "nested.ts", which the pattern matches, and it's a folder, no file to read.
-    const nested = join(root, "nested.ts");
-    git(["init", "-q"], nested);
-    git(
-      ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x"],
-      nested,
-    );
-    const commit = execFileSync("git", ["rev-parse", "HEAD"], { cwd: nested, encoding: "utf8" });
-    git(["update-index", "--add", "--cacheinfo", `160000,${commit.trim()},nested.ts`]);
+    // A folder entered in the index as a submodule (a gitlink), which needs no commit of its own:
+    // `--cached` lists it as "nested.ts", which the pattern matches, and it's no file to read.
+    git(["update-index", "--add", "--cacheinfo", `160000,${"1".repeat(40)},nested.ts`]);
     expect(sourceFiles(root).toSorted()).toEqual(["tracked.ts", "untracked.ts"]);
   });
 });

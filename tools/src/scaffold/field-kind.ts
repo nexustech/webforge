@@ -230,7 +230,7 @@ export function fieldKindPlanFor(root: string, names: Names): Plan {
             `  ${kind}: { kind: "${kind}", name: "${kind}", label: "${names.label}" },\n`,
           ),
       ],
-      // 4, still: whether a form checks it key by key (#1756), and may mark it optional (#1757).
+      // 8 and 9. Whether a form checks it key by key (#1756), and may mark it optional (#1757).
       // Every kind says which; a text box's value is typed and can be left empty, as text's is.
       "packages/editor-ui/src/components/form/form-engine.tsx": [
         (text) =>
@@ -250,7 +250,7 @@ export function fieldKindPlanFor(root: string, names: Names): Plan {
             `${kind}: true,`,
           ),
       ],
-      // 9. Whether it holds a file: a string doesn't (#979). One that does gives a value there.
+      // 11. Whether it holds a file: a string doesn't (#979). One that does gives a value there.
       [`${RENDERER}/media/field-kind-files.test.ts`]: [
         (text) =>
           addEntry(text, "const HOLDING_A_FILE = {", "} as const satisfies", `${kind}: null,`),

@@ -32,15 +32,15 @@ import type { FieldDef } from "@webforge/site-components";
  *
  * And, as the kind needs them:
  *
- * 8. `field-group.ts` (apps/desktop/src/renderer/editor): the Edit panel's tab and group for it,
+ * 10. `field-group.ts` (apps/desktop/src/renderer/editor): the Edit panel's tab and group for it,
  *    if it isn't Content.
- * 9. A file it holds: `placedIn` (apps/desktop/src/renderer/media/media-usage.ts) finds it, so
+ * 11. A file it holds: `placedIn` (apps/desktop/src/renderer/media/media-usage.ts) finds it, so
  *    Media counts it as placed and copying an element carries it to another site
  *    (`element-clipboard.ts`); `field-kind-files.test.ts` lists every kind, and fails to
  *    type-check until a new one says whether it holds a file.
- * 10. `render-static.tsx` (packages/site-components): if the export draws or collects it
+ * 12. `render-static.tsx` (packages/site-components): if the export draws or collects it
  *    specially, as `mediaUsedBy` and `documentsLinkedBy` collect the files it copies.
- * 11. The model: a zod schema for a stored value that isn't a plain one, and a migration if old
+ * 13. The model: a zod schema for a stored value that isn't a plain one, and a migration if old
  *    documents hold it another way.
  *
  * Its words go through `t()` (the glossary, research/product/01-terminology.md).

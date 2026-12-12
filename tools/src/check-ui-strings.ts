@@ -24,11 +24,12 @@
 // whole, through a literal ending in a dot that starts it, through a template whose fixed text
 // starts it, or as a plural through its base, in any .ts, .tsx or .json git tracks or would add
 // (an untracked one not ignored, #2379) outside the catalogues. An entry of a list about keys
-// (`REFUSAL_KEYS`) isn't a read; `UNUSED_KEY_EXCEPTIONS` keeps a key on purpose, with why. Also with `--catalogue`, it fails on a file of the app's or a
-// package's source (not the catalogue's) that quotes a name before passing it to `t()`, through
-// `history.namedItem` or `“${…}`, as the message quotes its own placeholders and would show it
-// twice; `NAME_QUOTERS` lists the few that quote for a placeholder the catalogue's check doesn't
-// cover, with why, and an entry whose file no longer does fails too (#1941, #2151).
+// (`REFUSAL_KEYS`) isn't a read; `UNUSED_KEY_EXCEPTIONS` keeps a key on purpose, with why. Also
+// with `--catalogue`, it fails on a file of the app's or a package's source (not the catalogue's)
+// that quotes a name before passing it to `t()`, through `history.namedItem` or `“${…}`, as the
+// message quotes its own placeholders and would show it twice; `NAME_QUOTERS` lists the few that
+// quote for a placeholder the catalogue's check doesn't cover, with why, and an entry whose file no
+// longer does fails too (#1941, #2151).
 //
 // This file has no relative imports so Node can run it directly with type stripping.
 
@@ -655,7 +656,7 @@ export function findNameQuoters(
   ].toSorted((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0));
 }
 
-/** {@link findNameQuoters} over the repository's source files under `root` ({@link sourceFiles}). */
+/** {@link findNameQuoters} over the repository's source files under `root`: {@link sourceFiles}. */
 export function checkNameQuoters(root: string): NameQuoterViolation[] {
   return findNameQuoters(
     sourceFiles(root)
