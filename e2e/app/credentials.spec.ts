@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { needsKeychain } from "./launch.js";
+import { needsKeychain, userDataOf } from "./launch.js";
 import { expect, test } from "./test.js";
 
 // Publish passwords and tokens are encrypted with Electron's safeStorage, whose key the OS keeps
@@ -51,7 +51,7 @@ test("a secret encrypted by one run decrypts in the next, saved as before or now
     };
   }, secret);
   // The user data the fixture gave the app, where Windows keeps its key.
-  const userData = await app.evaluate(({ app: electronApp }) => electronApp.getPath("userData"));
+  const userData = await userDataOf(app);
   // The key on disk first, as it is long before a person saves a password (#678); macOS keeps its
   // key in the Keychain instead.
   if (process.platform === "win32") {

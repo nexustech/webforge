@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { dirname } from "node:path";
-import { isRunning, launchDesktopApp, REMOVE_POLL_MS } from "./launch.js";
+import { isRunning, launchDesktopApp, REMOVE_POLL_MS, userDataOf } from "./launch.js";
 import { expect, test } from "./test.js";
 
 // A launch that fails part way leaves nothing behind (#2292), driven through launch() itself with
@@ -16,7 +16,7 @@ test("closes an app whose launch fails after it has started, and removes its fol
     launchDesktopApp({
       afterStart: async (app) => {
         left.pid = app.process().pid;
-        left.folders.push(await app.evaluate(({ app: main }) => main.getPath("userData")));
+        left.folders.push(await userDataOf(app));
         const site = (await app.evaluate(() => process.argv)).find((arg) =>
           arg.toLowerCase().endsWith(".wforge"),
         );
