@@ -6,6 +6,11 @@ export type MenuDialog<T> = {
   readonly choose: (dialog: T) => void;
   /** The menu content's `onCloseAutoFocus`. */
   readonly onCloseAutoFocus: (event: Event) => void;
+  /**
+   * Opens a dialog chosen and still waiting, at once. A menu opened again while it fades out (#689)
+   * keeps its content on the page, so its close never comes: call it as the menu opens.
+   */
+  readonly flush: () => void;
 };
 
 /**
@@ -15,10 +20,18 @@ export type MenuDialog<T> = {
  */
 export function useMenuDialog<T>(open: (dialog: T) => void): MenuDialog<T> {
   const pending = useRef<{ readonly dialog: T } | null>(null);
+  const flush = () => {
+    const waiting = pending.current;
+    pending.current = null;
+    if (waiting !== null) open(waiting.dialog);
+  };
   return {
+    // One chosen before, whose menu opened again before it closed, opens first: never lost.
     choose: (dialog) => {
+      flush();
       pending.current = { dialog };
     },
+    flush,
     onCloseAutoFocus: (event) => {
       const next = pending.current;
       pending.current = null;
