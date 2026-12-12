@@ -10,6 +10,7 @@ import {
   removeWhenFree,
   type WebforgeApp,
 } from "./launch.js";
+import { CANVAS_FRAME } from "./selectors.js";
 
 // The start-up screen (#887): drawn in the person's theme while the editor loads, replaced by the
 // editor, and by a way to try again if starting fails, never left up. The start screen draws
@@ -74,7 +75,7 @@ const startupScreen = (page: Page) =>
 
 /** The site's home page on the canvas: the editor has started. */
 const homePage = (page: Page) =>
-  page.frameLocator(".editor__canvas iframe").locator("h1", { hasText: STARTER_HEADING });
+  page.frameLocator(CANVAS_FRAME).locator("h1", { hasText: STARTER_HEADING });
 
 /**
  * How main answers the editor's state (`project:get-ui-state`, one of the reads the editor starts

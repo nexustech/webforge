@@ -154,6 +154,43 @@
     },
     {
       "includes": [
+        "e2e/app/**/*.spec.ts",
+        "!e2e/app/launch-failures.spec.ts",
+        "!e2e/app/single-instance.spec.ts",
+        "!e2e/app/startup.spec.ts",
+        "!e2e/app/startup-stages.spec.ts",
+        "!e2e/app/start-time.spec.ts",
+        "!e2e/app/templates.spec.ts",
+        "!e2e/app/preview.spec.ts",
+        "!e2e/app/long-names.spec.ts",
+        "!e2e/app/smoke.spec.ts"
+      ],
+      "plugins": ["./tools/biome/app-specs-use-fixture.grit"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@electron/remote": "Not allowed: use the typed preload API (window.webforge) instead.",
+                  "./launch.js": {
+                    "importNames": ["launchDesktopApp"],
+                    "message": "An app spec takes its app from the fixture (e2e/app/test.ts): app, page, relaunch() and test.use({ launch }) (#1979)."
+                  },
+                  "@playwright/test": {
+                    "importNames": ["_electron"],
+                    "message": "An app spec takes its app from the fixture (e2e/app/test.ts), never launching Electron itself (#1979)."
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
         "apps/desktop/src/main/**/*.test.ts",
         "apps/desktop/src/main/**/*.test-helper.ts",
         "!apps/desktop/src/main/fake-ipc.test-helper.ts"
