@@ -24,6 +24,9 @@ import { entryId, inGroups, isOwnSubmenu } from "./menu-groups.js";
 
 const MENUS: readonly MenuId[] = ["file", "edit", "view", "site", "help"];
 
+/** The keys that open a focused title's menu (Radix's Menubar). */
+const OPENING_KEYS: ReadonlySet<string> = new Set(["Enter", " ", "ArrowDown"]);
+
 const MENU_LABELS = {
   file: "shell.menu.file",
   edit: "shell.menu.edit",
@@ -58,8 +61,9 @@ export function AppMenu() {
   const open = useRef(false);
   // Whether `remember` has seen the press that opens the next menu.
   const seen = useRef(false);
-  const remember = (event: { readonly target: EventTarget | null }) => {
-    if (open.current) return;
+  const remember = (event: { readonly target: EventTarget | null; readonly key?: string }) => {
+    // A press on a closed title that opens its menu: the pointer, or a key a title opens with.
+    if (open.current || (event.key !== undefined && !OPENING_KEYS.has(event.key))) return;
     seen.current = true;
     const document = event.target instanceof Node ? event.target.ownerDocument : null;
     const active = document?.activeElement;
@@ -79,8 +83,9 @@ export function AppMenu() {
   });
   const closed = (event: Event) => {
     menuDialog.onCloseAutoFocus(event);
-    // An opening's element serves that opening only.
-    opening.current = null;
+    // An opening's element serves that opening only, until the menus close: a menu that closes as
+    // the person moves on to the next is the same opening.
+    if (!open.current) opening.current = null;
   };
   const changed = (value: string) => {
     if (value !== "" && !open.current) {

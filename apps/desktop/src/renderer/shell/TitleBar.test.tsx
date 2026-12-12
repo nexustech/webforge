@@ -810,6 +810,18 @@ describe("the title bar's menus run a chosen command once the menu has closed (#
     expect(document.activeElement).toBe(file);
   });
 
+  it("keeps where the focus was as the person moves from one menu to the next", async () => {
+    const { ran, wide, preview } = drawWithPreview();
+    preview.focus();
+
+    await userEvent.click(within(wide).getByRole("menuitem", { name: "Help" }));
+    await screen.findByRole("menu", { name: "Help" });
+    await userEvent.keyboard("{ArrowRight}");
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Site Settings…" }));
+
+    expect(ran).toEqual([{ focused: "Preview", menuOpen: false }]);
+  });
+
   it("does the same from the folded Menu button", async () => {
     const { ran, narrow, preview } = drawWithPreview();
     preview.focus();
