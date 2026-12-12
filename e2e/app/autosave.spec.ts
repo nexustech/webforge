@@ -169,7 +169,8 @@ test.describe("autosave", () => {
       if (edits === undefined) throw new Error("no large site");
       const { site, changeLists, lastTitle } = edits;
       expect(changeLists.map((list) => list.length)).toEqual(changeLists.map(() => 1));
-      await expect(saveStatus(page)).toHaveText("Saved", UNTIL_SAVED);
+      // Saved as it opens: the test wrote the site before the launch, so main has nothing to save.
+      await expect(saveStatus(page)).toHaveText("Saved");
 
       const statuses = await page.evaluate(
         async ({ changes }) => {
