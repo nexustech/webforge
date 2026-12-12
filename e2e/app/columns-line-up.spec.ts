@@ -1,12 +1,11 @@
-import { chromium, type FrameLocator, type Page } from "@playwright/test";
+import type { FrameLocator, Page } from "@playwright/test";
 import { COMPONENT_DROP_ZONE } from "@webforge/engine/puck-dom";
 import type { NodeDoc } from "@webforge/model";
 import { boxOf, drag } from "./drag.js";
 import { editor } from "./editor.js";
 import { sizeWindow } from "./fits.js";
-import type { WebforgeApp } from "./launch.js";
 import { LEFT_PANELS, RIGHT_PANELS } from "./selectors.js";
-import { openPreview } from "./sites.js";
+import { openPreview, previewAddress } from "./sites.js";
 import { expect, test } from "./test.js";
 
 // Columns' Line up and Last column first (CP-14, #1544): lined up on the canvas as in Preview,
@@ -135,46 +134,30 @@ function expectLinedUp(boxes: Awaited<ReturnType<typeof columnBoxes>>, where: st
   expect.soft(Math.abs(b.short.bottom - b.tall.bottom), `${where}, Bottom`).toBeLessThanOrEqual(1);
 }
 
-/** The address Preview opens in the default browser, caught instead. */
-async function previewAddress(app: WebforgeApp): Promise<string> {
-  await app.evaluate(({ shell }) => {
-    const opened: string[] = [];
-    Object.assign(globalThis, { opened });
-    Object.assign(shell, {
-      openExternal: async (url: string) => {
-        opened.push(url);
-      },
-    });
-  });
-  const opened = () =>
-    app.evaluate(() => (globalThis as unknown as { opened: string[] }).opened.slice());
-  await page.getByRole("banner").getByRole("button", { name: "Preview", exact: true }).click();
-  await expect.poll(opened).toHaveLength(1);
-  return (await opened())[0] ?? "";
-}
-
 /** Shows the canvas as `device`. */
 const showAs = (device: "Desktop" | "Mobile") =>
   page.getByRole("toolbar", { name: "Canvas" }).getByRole("radio", { name: device }).click();
 
 test("lines the columns up at the top, in the middle and at the bottom, on the canvas as in Preview (#1544)", async ({
   app,
+  browser,
 }) => {
   await expect(canvas().getByText("Short bottom")).toBeVisible();
   expectLinedUp(await columnBoxes(canvas()), "the canvas");
 
-  const browser = await chromium.launch();
+  const preview = await browser.newContext({ viewport: { width: 1024, height: 800 } });
   try {
-    const site = await browser.newPage({ viewport: { width: 1024, height: 800 } });
-    await openPreview(site, await previewAddress(app));
+    const site = await preview.newPage();
+    await openPreview(site, await previewAddress(app, page));
     expectLinedUp(await columnBoxes(site), "Preview");
   } finally {
-    await browser.close();
+    await preview.close();
   }
 });
 
 test("draws the columns last first on Mobile once set there, keeping their order for dragging (#1544)", async ({
   app,
+  browser,
 }) => {
   test.setTimeout(150_000);
   const left = page.getByRole("region", { name: LEFT_PANELS });
@@ -213,17 +196,17 @@ test("draws the columns last first on Mobile once set there, keeping their order
   expect((await ordered()).saved).toEqual(["Column 1 of 2", "Column 2 of 2"]);
 
   // In Preview at a phone's width, the same.
-  const browser = await chromium.launch();
+  const preview = await browser.newContext({ viewport: { width: 390, height: 800 } });
   try {
-    const site = await browser.newPage({ viewport: { width: 390, height: 800 } });
-    await openPreview(site, await previewAddress(app));
+    const site = await preview.newPage();
+    await openPreview(site, await previewAddress(app, page));
     const boxes = (await columnBoxes(site))[3] ?? [];
     expect(
       [...boxes].sort((a, b) => a.top - b.top).map((box) => box.text),
       "Preview at 390 px",
     ).toEqual(["Column 2 of 2", "Column 1 of 2"]);
   } finally {
-    await browser.close();
+    await preview.close();
   }
 
   // The Spacer dragged from the column drawn second into the one drawn first lands there, under
