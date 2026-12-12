@@ -5,6 +5,7 @@ import { clickOnCanvas, editOnCanvas } from "./canvas-click.js";
 import { placeCaret } from "./caret.js";
 import { below, boxOf, drag, lowerHalf } from "./drag.js";
 import { editor } from "./editor.js";
+import { expectNoRendererErrors, watchRendererErrors } from "./renderer-errors.js";
 import { CANVAS_AREA, CANVAS_FRAME, LEFT_PANELS, RIGHT_PANELS, UNDO_STEP } from "./selectors.js";
 import { expect, test as fixture } from "./test.js";
 
@@ -30,10 +31,7 @@ const test = fixture.extend({
       .getByRole("region", { name: LEFT_PANELS })
       .getByRole("tab", { name: "Undo History" })
       .click();
-    window.on("pageerror", (error) => pageErrors.push(error.message));
-    window.on("console", (message) => {
-      if (message.type() === "error") pageErrors.push(message.text());
-    });
+    watchRendererErrors(window, pageErrors);
     await use(app);
   },
 });
@@ -46,7 +44,7 @@ test.beforeEach(async ({ page: window }) => {
 });
 
 test.afterEach(() => {
-  expect(pageErrors).toEqual([]);
+  expectNoRendererErrors(pageErrors);
 });
 
 const canvas = () => page.frameLocator(CANVAS_FRAME);
