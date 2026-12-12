@@ -141,7 +141,7 @@ A list whose rows have a "…" menu (Pages, the Menu panel, Version History) dra
 
 - **Its button is always shown,** muted at rest and full strength while its row is hovered or focused (`QUIET_CONTROL_CLASSES`). Never hide a control until its row is hovered: people who don't point at the row never learn it's there. Any other quiet control on a row takes the same classes.
 - **A right-click on the row, or Shift+F10 on it, opens the same items** at the pointer or below the row. The list calls `useRowMenus()` once and gives each row `of(key).onContextMenu` and its `RowActions` `of(key)`; the row needs the `group` class.
-- **The items are one render function,** drawn by both menus. Items that open a dialog use `useMenuDialog`, passed as `onCloseAutoFocus`.
+- **The items are one render function,** drawn by both menus. Items that open a dialog use `useMenuDialog`, passed whole as `menuDialog`: `RowActions` wires its "…" menu's opening and both menus' close (#2397).
 - **A right-click menu with no "…" button** (an Add panel item, an Edit panel group or field) is a `PointMenu`, given `useRowMenus().of(key)`, whose `onContextMenu` goes on the thing right-clicked. It's the editor's one kind of right-click menu: a `DropdownMenu` opened at a point, which closes as every menu does (#689) and gives the focus back (#1975). There's no Radix `ContextMenu`.
 - A menu opened at a point elsewhere (the canvas's element menu) uses `menuPointOf` and `MenuPointTrigger` from the same file.
 
