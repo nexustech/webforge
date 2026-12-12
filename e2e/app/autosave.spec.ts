@@ -24,7 +24,9 @@ const IDLE_MS = 2_000;
 
 /**
  * The kill test's wait for its edit's save: generous for a stalled disk (#2398), but under
- * autosave's 30 s fallback (`MAX_WAIT_MS`), so only the save 2 s after the edit can meet it (#2414).
+ * autosave's 30 s fallback (`MAX_WAIT_MS`), timed from the edit's first change. So only the save
+ * 2 s after the edit can meet it (#2414), unless the run stalls 10 s between that change and the
+ * wait.
  */
 const UNTIL_IDLE_SAVED = { timeout: 20_000 } as const;
 
@@ -82,8 +84,11 @@ async function closeWindow(app: WebforgeApp): Promise<void> {
 
 const canvas = (page: Page) => editor(page).canvas;
 
-/** When, by the system's clock (`Date.now()`), the last key went into the canvas and a save began. */
-type SaveTimes = { readonly lastKeyAt: number | undefined; readonly savingAt: number | undefined };
+/**
+ * When, by the renderer's clock (`Date.now()`, the same in the canvas's frame and the window), the
+ * last key went into the canvas and a save began; kept on each frame's `window`.
+ */
+type SaveTimes = { lastKeyAt?: number; savingAt?: number };
 
 /**
  * Starts recording {@link SaveTimes} in `page`: each key typed into the canvas without Ctrl or
@@ -94,7 +99,7 @@ async function recordSaveTimes(page: Page): Promise<void> {
   await canvas(page)
     .locator("h1")
     .evaluate((heading) => {
-      const times = window as unknown as { lastKeyAt?: number };
+      const times = window as unknown as SaveTimes;
       heading.ownerDocument.addEventListener(
         "keydown",
         (event) => {
@@ -104,7 +109,7 @@ async function recordSaveTimes(page: Page): Promise<void> {
       );
     });
   await page.getByRole("banner").evaluate((banner) => {
-    const times = window as unknown as { savingAt?: number };
+    const times = window as unknown as SaveTimes;
     const saving = () => banner.querySelector('[role="status"][data-status="saving"]') !== null;
     const observer = new MutationObserver(() => {
       if (times.savingAt === undefined && saving()) {
@@ -122,7 +127,9 @@ async function recordSaveTimes(page: Page): Promise<void> {
 }
 
 /** The {@link SaveTimes} recorded in `page` since {@link recordSaveTimes}. */
-async function saveTimes(page: Page): Promise<SaveTimes> {
+async function saveTimes(
+  page: Page,
+): Promise<{ [Time in keyof SaveTimes]-?: SaveTimes[Time] | undefined }> {
   const { lastKeyAt } = await canvas(page)
     .locator("h1")
     .evaluate(() => ({ lastKeyAt: (window as unknown as SaveTimes).lastKeyAt }));
@@ -185,26 +192,27 @@ test.describe("autosave", () => {
     await expect(canvas(page).locator("h1")).toHaveText(`${STARTER_HEADING}!`);
   });
 
-  test("Ctrl/Cmd+S saves now", async ({ app, page }) => {
+  test("Ctrl/Cmd+S saves now", async ({ app, page }, testInfo) => {
     await expect(saveStatus(page)).toHaveText("Saved", UNTIL_SAVED);
     await recordSaveTimes(page);
 
     // Pressed while still typing on the canvas, where the habit kicks in.
     await typeIntoHeading(page, " now");
     await expect(saveStatus(page)).toHaveText("Saving…");
+    // Main takes the key (the page never sees it), so the press is timed just before it, in the
+    // page: on the renderer's clock, as the other times are. Main's can be a clock tick apart on
+    // Windows.
+    const pressedAt = await page.evaluate(() => Date.now());
     // Through Electron's input pipeline, as a real key press arrives: Playwright's keyboard goes
-    // straight to the page and skips the main process's before-input-event. Main takes the key
-    // there (the page never sees it), so the press is timed there, on the same clock as the page.
-    const pressedAt = await app.evaluate(({ BrowserWindow }) => {
+    // straight to the page and skips the main process's before-input-event.
+    await app.evaluate(({ BrowserWindow }) => {
       const contents = BrowserWindow.getAllWindows()[0]?.webContents;
       const modifiers = [process.platform === "darwin" ? "meta" : "control"] as (
         | "meta"
         | "control"
       )[];
-      const at = Date.now();
       contents?.sendInputEvent({ type: "keyDown", keyCode: "S", modifiers });
       contents?.sendInputEvent({ type: "keyUp", keyCode: "S", modifiers });
-      return at;
     });
     // However long the disk takes to write it (#2398).
     await expect(saveStatus(page)).toHaveText("Saved", UNTIL_SAVED);
@@ -214,9 +222,17 @@ test.describe("autosave", () => {
     // then was Ctrl/Cmd+S's.
     const { lastKeyAt, savingAt } = await saveTimes(page);
     if (lastKeyAt === undefined) throw new Error("no key was seen going into the canvas");
-    // A runner too busy to press within IDLE_MS of the last key can't tell the two saves apart.
-    expect(pressedAt - lastKeyAt, "ms from the last key to the press").toBeLessThan(IDLE_MS);
-    if (savingAt === undefined) throw new Error("no save began after the press");
+    if (savingAt === undefined) throw new Error('no save status "saving" was seen after the edit');
+    // The gaps, for a slow run's report.
+    testInfo.annotations.push({
+      type: "save times",
+      description: `ms from the last key: the press ${pressedAt - lastKeyAt}, the save's start ${
+        savingAt - lastKeyAt
+      }`,
+    });
+    // A runner too busy to press well within IDLE_MS of the last key can't tell the two saves
+    // apart: 500 ms is left for the press to reach the renderer and the save to begin.
+    expect(pressedAt - lastKeyAt, "ms from the last key to the press").toBeLessThan(IDLE_MS - 500);
     // Not a save already under way when the key went down, which Ctrl/Cmd+S would only wait for.
     expect(savingAt - pressedAt, "ms from the press to the save's start").toBeGreaterThanOrEqual(0);
     // Not autosave's save after the pause, however late Saved then showed.
@@ -239,7 +255,8 @@ test.describe("autosave", () => {
       if (edits === undefined) throw new Error("no large site");
       const { site, changeLists, lastTitle } = edits;
       expect(changeLists.map((list) => list.length)).toEqual(changeLists.map(() => 1));
-      // Saved as it opens: the test wrote the site before the launch, so autosave has nothing to send.
+      // Saved as it opens: the test wrote the site before the launch, so autosave has nothing to
+      // send.
       await expect(saveStatus(page)).toHaveText("Saved");
 
       const statuses = await page.evaluate(
