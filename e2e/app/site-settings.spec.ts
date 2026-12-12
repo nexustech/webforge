@@ -1,10 +1,8 @@
-import { mkdtempSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ProjectStore } from "@webforge/storage";
 import { clickOnCanvas } from "./canvas-click.js";
 import { editor } from "./editor.js";
-import { removeWhenFree } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
 import { saveStatus } from "./save-status.js";
 import { exportFromEditor, stubFileDialogs } from "./sites.js";
@@ -18,22 +16,18 @@ let dir: string;
 let sitePath: string;
 
 /**
- * The fixture (test.ts), each test given a folder of its own holding Settings, a new, empty site,
- * removed after the app has closed; the app opens Settings when `opensSettings` says so, else a new
- * site of its own.
+ * The fixture (test.ts), each test given Settings, a new, empty site, in the test's folder, which
+ * the fixture removes once the app has closed; the app opens Settings when `opensSettings` says so,
+ * else a new site of its own.
  */
 const test = fixture.extend<{ readonly opensSettings: boolean }>({
   opensSettings: [false, { option: true }],
-  launch: async ({ launch, opensSettings }, use) => {
-    dir = mkdtempSync(join(tmpdir(), "webforge-settings-"));
-    try {
-      sitePath = join(dir, "Settings.wforge");
-      ProjectStore.create(sitePath, { name: "Settings" }).close();
-      const args = [...(launch.args ?? []), ...(opensSettings ? [sitePath] : [])];
-      await use({ ...launch, args });
-    } finally {
-      void removeWhenFree(dir);
-    }
+  launch: async ({ launch, opensSettings, folder }, use) => {
+    dir = folder;
+    sitePath = join(folder, "Settings.wforge");
+    ProjectStore.create(sitePath, { name: "Settings" }).close();
+    const args = [...(launch.args ?? []), ...(opensSettings ? [sitePath] : [])];
+    await use({ ...launch, args });
   },
 });
 

@@ -1,15 +1,14 @@
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
-import { createSite, type PageId } from "@webforge/model";
+import type { PageId } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { startSftpServer } from "@webforge/test-utils/sftp";
 import { UNTIL_SAVED } from "./budget.js";
 import { editor } from "./editor.js";
 import { expectGone } from "./gone.js";
-import { needsKeychain, removeWhenFree } from "./launch.js";
-import { expect, test as fixture } from "./test.js";
+import { needsKeychain } from "./launch.js";
+import { expect, test as fixture, writeSite } from "./test.js";
 
 // A made-up password: the test never touches a real credential.
 const PASSWORD = "test-only-sftp-password";
@@ -24,54 +23,49 @@ let sitePath: string;
 let server: SftpServer;
 
 /** Writes Rosa's Bakery at `path`, as `opens` says. */
-function writeSite(path: string, opens: Opens): void {
+function writeRosas(path: string, opens: Opens): void {
   if (opens === "empty") {
     ProjectStore.create(path, { name: "Rosa's Bakery" }).close();
     return;
   }
-  const created = ProjectStore.create(path, { name: "Rosa's Bakery" });
-  const site = createSite({
+  writeSite(path, {
     name: "Rosa's Bakery",
-    language: "en",
-    homeTitle: "Home",
     notFoundTitle: "Not found",
+    build: (site) => {
+      site.settings.address.url = "https://www.rosas-bakery.example";
+      if (opens === "with About") {
+        const home = site.pages[site.homePageId];
+        if (home === undefined) throw new Error("no home page");
+        const about = "page-about" as PageId;
+        site.pages[about] = { ...structuredClone(home), id: about, slug: "about", title: "About" };
+        site.pageOrder.splice(1, 0, about);
+      }
+    },
   });
-  site.settings.address.url = "https://www.rosas-bakery.example";
-  if (opens === "with About") {
-    const home = site.pages[site.homePageId];
-    if (home === undefined) throw new Error("no home page");
-    const about = "page-about" as PageId;
-    site.pages[about] = { ...structuredClone(home), id: about, slug: "about", title: "About" };
-    site.pageOrder.splice(1, 0, about);
-  }
-  created.saveSite(site);
-  created.close();
 }
 
 /**
- * The fixture (test.ts), each test given a folder of its own holding Rosa's Bakery, which the app
- * opens as `opens` says, and with `host`, the SFTP test server; removed and stopped after the app
- * has closed. A test with the server keeps its password in the OS keychain, so a system without one
+ * The fixture (test.ts), each test given Rosa's Bakery, which the app opens as `opens` says, in the
+ * test's folder, and with `host`, the SFTP test server; removed and stopped after the app has
+ * closed. A test with the server keeps its password in the OS keychain, so a system without one
  * skips it before anything starts.
  */
 const test = fixture.extend<{ readonly opens: Opens; readonly host: boolean }>({
   opens: ["empty", { option: true }],
   host: [false, { option: true }],
-  launch: async ({ launch, opens, host }, use) => {
+  launch: async ({ launch, opens, host, folder }, use) => {
     if (host) needsKeychain("the OS keychain is Windows' and macOS's (ADR 0006 §5)");
-    const dir = mkdtempSync(join(tmpdir(), "webforge-publish-"));
     let started: SftpServer | undefined;
     try {
       if (host) {
         started = await startSftpServer({ user: "baker", password: PASSWORD });
         server = started;
       }
-      sitePath = join(dir, "Rosa's Bakery.wforge");
-      writeSite(sitePath, opens);
+      sitePath = join(folder, "Rosa's Bakery.wforge");
+      writeRosas(sitePath, opens);
       await use({ ...launch, args: [...(launch.args ?? []), sitePath] });
     } finally {
       await started?.stop();
-      void removeWhenFree(dir);
     }
   },
 });

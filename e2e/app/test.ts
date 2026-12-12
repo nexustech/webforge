@@ -31,6 +31,12 @@ type LaunchOptions = NonNullable<Parameters<typeof launchDesktopApp>[0]>;
 export type SiteFile = {
   /** The site's name, and its file's. "Site" by default. */
   readonly name?: string;
+  /** Its language, as `createSite` takes it: "en" by default. */
+  readonly language?: string;
+  /** Its home page's title: "Home" by default. */
+  readonly homeTitle?: string;
+  /** Its "Page not found" page's title: "Page not found" by default. */
+  readonly notFoundTitle?: string;
   /** Changes the new site before it's saved, as `createSite` made it. */
   readonly build: (site: SiteDoc, store: ProjectStore) => void;
 };
@@ -162,8 +168,9 @@ export async function removeOnceGone(
 const SCREENSHOT_TIMEOUT_MS = 5_000;
 
 /**
- * Saves `file`'s site at `path`: a new site named `file.name` ("Site" without one), in English,
- * with Home and "Page not found", as `file.build` changes it. The fixture's `siteFile` writes its
+ * Saves `file`'s site at `path`: a new site named `file.name` ("Site" without one), in `language`
+ * (English), with its home page and "Page not found" page titled as `file` says ("Home" and "Page
+ * not found"), as `file.build` changes it. The fixture's `siteFile` writes its
  * site with it, and a spec's `launch` override writes one in the test's `folder` the same way.
  */
 export function writeSite(path: string, file: SiteFile): void {
@@ -172,9 +179,9 @@ export function writeSite(path: string, file: SiteFile): void {
   try {
     const site = createSite({
       name,
-      language: "en",
-      homeTitle: "Home",
-      notFoundTitle: "Page not found",
+      language: file.language ?? "en",
+      homeTitle: file.homeTitle ?? "Home",
+      notFoundTitle: file.notFoundTitle ?? "Page not found",
     });
     file.build(site, store);
     store.saveSite(site);

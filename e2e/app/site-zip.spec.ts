@@ -1,15 +1,14 @@
-import { existsSync, mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
-import { createSite, type MediaId } from "@webforge/model";
+import type { MediaId } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { heroPhoto } from "@webforge/test-utils";
 import { OPEN_WAIT } from "./budget.js";
-import { removeWhenFree, waitForCanvas } from "./launch.js";
+import { waitForCanvas } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
 import { type RendererWindow, stubFileDialogs } from "./sites.js";
-import { expect, test as fixture } from "./test.js";
+import { expect, test as fixture, writeSite } from "./test.js";
 
 // A site's ZIP (4.7, F-SITE-5): File › Save a Copy as ZIP… saves the whole site, its Media and
 // versions, and File › Open Site from ZIP… opens it again as a new site, with nothing lost.
@@ -18,53 +17,52 @@ let original: string;
 
 /** Rosa's Bakery: its home page titled "Fresh bread", a photo in Media, and a saved version. */
 function bakery(path: string): void {
-  const site = createSite({
+  writeSite(path, {
     name: "Rosa's Bakery",
-    language: "en",
     homeTitle: "Fresh bread",
     notFoundTitle: "Not found",
-  });
-  const store = ProjectStore.create(path, { name: "Rosa's Bakery" });
-  const { hash } = store.putAsset({
-    mediaId: "shop",
-    data: heroPhoto(),
-    mime: "image/jpeg",
-    width: 1600,
-    height: 1000,
-    originalName: "Shop front.jpg",
-  });
-  site.media = {
-    ["shop" as MediaId]: {
-      id: "shop" as MediaId,
-      kind: "image",
-      hash,
-      name: "shop-front",
-      fileName: "Shop front.jpg",
-      mimeType: "image/jpeg",
-      width: 1600,
-      height: 1000,
-      alt: "Our shop front",
+    build: (site, store) => {
+      const { hash } = store.putAsset({
+        mediaId: "shop",
+        data: heroPhoto(),
+        mime: "image/jpeg",
+        width: 1600,
+        height: 1000,
+        originalName: "Shop front.jpg",
+      });
+      site.media = {
+        ["shop" as MediaId]: {
+          id: "shop" as MediaId,
+          kind: "image",
+          hash,
+          name: "shop-front",
+          fileName: "Shop front.jpg",
+          mimeType: "image/jpeg",
+          width: 1600,
+          height: 1000,
+          alt: "Our shop front",
+        },
+      };
     },
-  };
-  store.saveSite(site);
-  store.saveVersion("Before the redesign", "manual");
-  store.close();
+  });
+  // A version of the site as saved: writeSite's build runs before the save.
+  const store = ProjectStore.open(path);
+  try {
+    store.saveVersion("Before the redesign", "manual");
+  } finally {
+    store.close();
+  }
 }
 
 /**
- * The fixture (test.ts), each test given a folder of its own holding Rosa's Bakery, which the app
- * opens; removed after the app has closed.
+ * The fixture (test.ts), each test given Rosa's Bakery, which the app opens, in the test's folder,
+ * which the fixture removes once the app has closed.
  */
 const test = fixture.extend({
-  launch: async ({ launch }, use) => {
-    const dir = mkdtempSync(join(tmpdir(), "webforge-site-zip-"));
-    try {
-      original = join(dir, "Rosa's Bakery.wforge");
-      bakery(original);
-      await use({ ...launch, args: [...(launch.args ?? []), original] });
-    } finally {
-      void removeWhenFree(dir);
-    }
+  launch: async ({ launch, folder }, use) => {
+    original = join(folder, "Rosa's Bakery.wforge");
+    bakery(original);
+    await use({ ...launch, args: [...(launch.args ?? []), original] });
   },
 });
 
