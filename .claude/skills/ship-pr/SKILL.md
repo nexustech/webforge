@@ -21,12 +21,12 @@ Each of these is a heavy run and takes its turn by itself. `pnpm machine-busy` s
   - `--update` goes before any `--`: `pnpm visual:docker --update -- --grep X`.
   - A PR that rewords strings in `packages/i18n` redraws **every** story, not a `--grep` (PR 1799 failed on ten stories it hadn't redrawn).
   - A small change within the tolerance keeps the old screenshot. Delete that story's PNGs and draw them again, then look at the image.
-- When the change touches a scaffold or a file one edits: `pnpm try-scaffolds`. CI's Scaffolds job runs it on such PRs too.
+- When the change touches a scaffold or a file one edits: `pnpm try-scaffolds`. Commit first: it tries HEAD, not the working tree. CI's Scaffolds job runs it on those PRs and a few more (ones that touch the quick check, the lint configuration, or what the scaffolds' code imports); `ci.yml`'s `scaffolds` lists the files.
 - A failure on a missing file inside `node_modules/.pnpm/` is a broken install, not the change: see `ci-failure`.
 
 ## 2. Open it as a draft
 
-Open it once `check:quick` has passed; earlier only when its number is needed, for `pnpm pr-shots`. The E2E specs and the screenshots of step 1 can follow while it is a draft.
+Open it once `check:quick` has passed; earlier only when its number is needed, for `pnpm pr-shots`. The E2E specs, the screenshots and `pnpm try-scaffolds` of step 1 can follow while it is a draft.
 
 - Title: Conventional Commit, the subject's first character lower-case.
 - Description: `Closes #N` only in the PR that finishes the item; every other part uses `Refs #N` and never writes a closing keyword, in any tense, beside an issue number.
