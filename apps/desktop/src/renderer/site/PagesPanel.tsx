@@ -19,6 +19,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
   LabelWithReason,
+  type MenuDialogHandlers,
   moveReasons,
   RowActions,
   type RowMenu,
@@ -270,7 +271,7 @@ export function PagesPanel({
           onRename={() => menuDialog.choose({ kind: "rename", pageId: page.id })}
           onNewFolder={() => menuDialog.choose({ kind: "folder", pageId: page.id })}
           onDelete={() => menuDialog.choose({ kind: "delete", pageId: page.id })}
-          onCloseAutoFocus={menuDialog.onCloseAutoFocus}
+          menuDialog={menuDialog}
           menu={rowMenus.of(page.id)}
         />
       </li>
@@ -282,7 +283,7 @@ export function PagesPanel({
       <div className="flex h-7 shrink-0 items-center justify-between pr-1 pl-2">
         <h2 className="text-xs font-medium text-muted-foreground">{t("pages.title")}</h2>
         {headingAside}
-        <DropdownMenu modal={false}>
+        <DropdownMenu modal={false} onOpenChange={menuDialog.onOpenChange}>
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
@@ -370,7 +371,7 @@ export function PagesPanel({
                   <RowActions
                     label={t("pages.actions", { name: row.collection.name })}
                     menu={rowMenus.of(`collection:${row.collection.id}`)}
-                    onCloseAutoFocus={menuDialog.onCloseAutoFocus}
+                    menuDialog={menuDialog}
                     className=""
                     items={() => (
                       <>
@@ -574,8 +575,8 @@ type PageMenuProps = {
   readonly onRename: () => void;
   readonly onNewFolder: () => void;
   readonly onDelete: () => void;
-  /** Where focus goes as the menu closes: into the dialog it opened, if any. */
-  readonly onCloseAutoFocus: (event: Event) => void;
+  /** Opens the dialog chosen once the menu has closed, and where the focus goes then. */
+  readonly menuDialog: MenuDialogHandlers;
 };
 
 /**
@@ -583,12 +584,12 @@ type PageMenuProps = {
  * row too (#1446).
  */
 function PageMenu(props: PageMenuProps & { readonly menu: RowMenu }) {
-  const { page, menu, onCloseAutoFocus } = props;
+  const { page, menu, menuDialog } = props;
   return (
     <RowActions
       label={t("pages.actions", { name: page.title })}
       menu={menu}
-      onCloseAutoFocus={onCloseAutoFocus}
+      menuDialog={menuDialog}
       items={() => <PageMenuItems {...props} />}
     />
   );

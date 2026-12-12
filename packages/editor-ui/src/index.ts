@@ -84,7 +84,11 @@ export type {
   FormValues,
 } from "./components/form/form-spec.js";
 export { type FormState, type FormSubmit, useForm } from "./components/form/use-form.js";
-export { type MenuDialog, useMenuDialog } from "./components/form/use-menu-dialog.js";
+export {
+  type MenuDialog,
+  type MenuDialogHandlers,
+  useMenuDialog,
+} from "./components/form/use-menu-dialog.js";
 export {
   AlertDialog,
   AlertDialogAction,

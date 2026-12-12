@@ -76,7 +76,7 @@ These are other items in the spike plan (04 criteria 3–6, C5), and each is a s
 - Interface changes, also reflected in architecture §6:
   - `CanvasEngine` gains `onHistoryCommand` (undo/redo keys pressed inside the iframe) and a `page` edit kind.
   - `HistoryManager` gains `endSession`, `breakCoalescing` and `jumpTo(null)`, plus `document`/`state` stores for the UI.
-- The editor CSP allows inline styles (not scripts); `e2e/app/smoke.spec.ts` asserts exactly that.
+- The editor CSP allows inline styles (not scripts); `e2e/app/security.spec.ts` asserts exactly that.
 - Follow-ups:
   - `PageDoc` and its zod schema move to `@webforge/model`, and the component library moves to `@webforge/site-components`.
   - Map Puck's `dictionary` to `t()`.
