@@ -54,7 +54,7 @@ const importResultSchema = z.discriminatedUnion("status", [
     rejected: z.array(rejectedFileSchema),
   }),
   z.strictObject({ status: z.literal("canceled") }),
-  /** `stale-session`: another site opened since the renderer loaded (R6). */
+  // `stale-session`: another site opened since the renderer loaded (R6).
   siteFailure("read-only", "unknown"),
 ]);
 
