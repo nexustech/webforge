@@ -88,6 +88,9 @@ describe("Markdown that never closes (#974)", () => {
       '[a](b "'.repeat(KB_200 / 7),
       "*a ".repeat(KB_200 / 3),
       "_a ".repeat(KB_200 / 3),
+      // Italics left open around bold with its own mark in it (#2407): the closing mark is looked
+      // for once for each element, not once for each mark that opens.
+      "_a **b_** ".repeat(KB_200 / 10),
       `# a${" ".repeat(KB_200)}b`,
     ]) {
       markdownToRichText(text);
