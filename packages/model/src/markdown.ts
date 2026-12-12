@@ -83,11 +83,49 @@ function lineBreakFrom(text: string, from: number): number {
   return LINE_BREAKS.exec(text)?.index ?? -1;
 }
 
+/** The tags {@link emphasis} writes: what an earlier pass over the text may have left in it. */
+const EMPHASIS_TAGS = ["<strong>", "</strong>", "<em>", "</em>"];
+
+/**
+ * Where each element an earlier {@link emphasis} pass made in escaped `text` starts and ends
+ * (#2407): `owner(at)`, the position of the opening tag of the innermost one that position `at` is
+ * in (-1 for none), and `end(owner)`, where that one closes (`text.length` for none). Two positions
+ * with the same owner have only whole elements between them. In one pass over `text`.
+ */
+function elementsOf(text: string): {
+  owner: (at: number) => number;
+  end: (owner: number) => number;
+} {
+  const { length } = text;
+  if (!text.includes("<")) return { owner: () => -1, end: () => length };
+  const owners = new Int32Array(length).fill(-1);
+  const ends = new Int32Array(length).fill(length);
+  const open: number[] = [];
+  for (let at = 0; at < length; ) {
+    const tag = text.charAt(at) === "<" ? EMPHASIS_TAGS.find((t) => text.startsWith(t, at)) : "";
+    if (tag === undefined || tag === "") {
+      owners[at] = open.at(-1) ?? -1;
+      at += 1;
+    } else if (tag.startsWith("</")) {
+      ends[open.pop() ?? 0] = at;
+      at += tag.length;
+    } else {
+      open.push(at);
+      at += tag.length;
+    }
+  }
+  return {
+    owner: (at) => owners[at] ?? -1,
+    end: (owner) => (owner === -1 ? length : (ends[owner] ?? length)),
+  };
+}
+
 /**
  * The emphasis `mark` (`**`, `__`, `*` or `_`) makes in `text`, as `tag`: from a mark followed by
  * a non-space to the nearest mark after it that follows one, on one line; a mark left open is
  * text. `flanked` (for `*` and `_`) asks that neither mark touch a letter, a digit or another of
- * its own, so `snake_case` and `2*3*4` stay as written.
+ * its own, so `snake_case` and `2*3*4` stay as written. The two marks are in the same element an
+ * earlier pass made, so what it makes nests in it and never crosses it (#2407).
  */
 function emphasis(text: string, mark: string, tag: "strong" | "em", flanked: boolean): string {
   if (!text.includes(mark)) return text;
@@ -100,22 +138,35 @@ function emphasis(text: string, mark: string, tag: "strong" | "em", flanked: boo
     const code = text.charCodeAt(at);
     return code !== markCode && !isWord(code);
   };
-  // The first closing mark and line break from where they were last looked for: each is looked
-  // for only past the one found before, as the marks that open come in order.
-  let close = -1;
+  const elements = elementsOf(text);
+  // The first closing mark in each element, and the first line break, from where they were last
+  // looked for: each is looked for only past the one found before, as the marks that open come in
+  // order. An element's search stops where it ends, so each position is searched once for each
+  // element it is in, and elements nest only as deep as the passes before this one.
+  const closes = new Map<number, number>();
   let lineBreak = -1;
   let out = "";
   let from = 0;
   for (let at = text.indexOf(mark); at !== -1; ) {
     const first = at + size;
     if (apart(at - 1) && first < length && !isSpace(text.charCodeAt(first))) {
-      // Its text is a character at least, and ends before the line does.
+      // Its text is a character at least, ends before the line does, and is in the same element.
+      const owner = elements.owner(at);
+      let close = closes.get(owner) ?? -1;
       if (close < first + 1) {
+        const end = elements.end(owner);
         close = text.indexOf(mark, first + 1);
-        while (close !== -1 && (isSpace(text.charCodeAt(close - 1)) || !apart(close + size))) {
+        while (
+          close !== -1 &&
+          close < end &&
+          (elements.owner(close) !== owner ||
+            isSpace(text.charCodeAt(close - 1)) ||
+            !apart(close + size))
+        ) {
           close = text.indexOf(mark, close + 1);
         }
-        if (close === -1) close = length;
+        if (close === -1 || close >= end) close = length;
+        closes.set(owner, close);
       }
       if (lineBreak < first) {
         const found = lineBreakFrom(text, first);
@@ -363,7 +414,9 @@ export function looksLikeMarkdown(text: string): boolean {
       link = true;
       return "";
     });
-    return link || emphasis(line, "**", "strong", false) !== line;
+    // Escaped, as it is formatted: a `<strong>` written in the text isn't an element.
+    const escaped = escapeHtml(line);
+    return link || emphasis(escaped, "**", "strong", false) !== escaped;
   });
 }
 
