@@ -17,7 +17,7 @@ import { expect, test as fixture } from "./test.js";
 /**
  * The app specs' fixture (test.ts), each test's app watched for errors in its renderer: a test
  * whose renderer reported any (an uncaught exception, a console error) fails at its end (#2375).
- * It watches the first app's window; an app a test starts again with `relaunch()` isn't watched.
+ * An app a test starts again with `relaunch()` is watched too, from once its canvas has loaded.
  */
 const test = fixture.extend<{ readonly rendererErrors: string[] }>({
   // biome-ignore lint/correctness/noEmptyPattern: Playwright reads a fixture's needs from its first parameter, and this one needs none.
@@ -28,6 +28,13 @@ const test = fixture.extend<{ readonly rendererErrors: string[] }>({
     watchRendererErrors(await app.firstWindow(), rendererErrors);
     await use(app);
     expectNoRendererErrors(rendererErrors);
+  },
+  relaunch: async ({ relaunch, rendererErrors }, use) => {
+    await use(async (options) => {
+      const relaunched = await relaunch(options);
+      watchRendererErrors(relaunched.page, rendererErrors);
+      return relaunched;
+    });
   },
 });
 
@@ -232,18 +239,23 @@ test.describe("desktop shell", () => {
   });
 
   test("logs no errors in the renderer", async ({ page, rendererErrors }) => {
-    // Every test here fails if its renderer reports an error: the `app` fixture's check, above.
-    // This one checks that check: an error thrown in the renderer on purpose is caught by it, named.
+    // Every test here fails at its end if its renderer reported an error: the `app` fixture's
+    // check, above. This one checks that check. An error thrown in the renderer on purpose is kept,
+    // and the check fails naming it.
     const message = "Thrown on purpose by the smoke test's probe";
-    const thrown = page.waitForEvent("pageerror");
+    const thrown = page.waitForEvent("pageerror", {
+      predicate: (error) => error.message === message,
+    });
     await page.evaluate((text) => {
       setTimeout(() => {
         throw new Error(text);
       }, 0);
     }, message);
     await thrown;
+    expect(rendererErrors).toEqual([message]);
     expect(() => expectNoRendererErrors(rendererErrors)).toThrow(message);
-    // Its own error let through, once: any other still fails the test at its end.
-    await letThroughOnce(rendererErrors, message);
+    // The error stays, so the fixture's check at the test's end must fail it. Marked only now, as
+    // anything above failing fails the test (anti-pattern 30): from here, only that check can.
+    test.fail(true, "the `app` fixture's check fails on the probe's error, as it should");
   });
 });

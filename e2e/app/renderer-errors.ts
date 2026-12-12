@@ -19,16 +19,17 @@ export function expectNoRendererErrors(errors: readonly string[]): void {
 }
 
 /**
- * Lets through the one error a test causes on purpose (a refusal it checks for), once it has come:
- * the error in `errors` that starts with `expected`, which names what it is (the refusal's
- * directive and its source), never a loose pattern. It waits for exactly one and takes it out; any
- * other error, a second like it included, stays for the test's own check to fail on.
+ * Lets through the one error a test causes on purpose (a refusal it checks for): the error in
+ * `errors` that starts with `expected`, which names what it is (the refusal's directive and its
+ * source), never a loose pattern. It waits for that error and takes it out. It fails if none comes,
+ * showing what came instead, or if two like it have come by then; one that comes after stays in
+ * `errors`, as does any other error, for the test's own check to fail on.
  */
 export async function letThroughOnce(errors: string[], expected: string): Promise<void> {
-  const matching = () => errors.filter((text) => text.startsWith(expected));
-  await expect.poll(matching, `the error starting "${expected}"`).toHaveLength(1);
-  errors.splice(
-    errors.findIndex((text) => text.startsWith(expected)),
-    1,
-  );
+  const matches = (text: string) => text.startsWith(expected);
+  // The errors so far, each like it shortened to `expected`: a miss shows them all.
+  const seen = () => errors.map((text) => (matches(text) ? expected : text));
+  await expect.poll(seen, `the errors, one starting "${expected}"`).toContain(expected);
+  expect(errors.filter(matches), `the errors starting "${expected}"`).toHaveLength(1);
+  errors.splice(errors.findIndex(matches), 1);
 }

@@ -7,9 +7,10 @@ import { expectNoRendererErrors, letThroughOnce, watchRendererErrors } from "./r
 //
 // These are read-only checks of the app's security settings, which share one app to save a launch
 // each, so this spec launches the app itself, as only the few in biome.json's exceptions may (their
-// reasons in tools/biome/app-specs-use-fixture.grit). Each leaves the app as it found it. A check that changes anything (a setting, a
-// site, a window) belongs in a spec on the app specs' fixture (test.ts) instead, with an app of its
-// own; so does a check that needs the editor open, which no test here waits for.
+// reasons in tools/biome/app-specs-use-fixture.grit). Each leaves the app as it found it. A check
+// that changes anything (a setting, a site, a window) belongs in a spec on the app specs' fixture
+// (test.ts) instead, with an app of its own; so does a check that needs the editor open, which no
+// test here waits for.
 
 let app: ElectronApplication;
 let page: Page;
@@ -28,7 +29,12 @@ test.afterEach(() => {
 });
 
 test.afterAll(async () => {
-  await app?.close();
+  try {
+    // An error after the last test's check is still one.
+    expectNoRendererErrors(errors.splice(0));
+  } finally {
+    await app?.close();
+  }
 });
 
 test.describe("desktop shell", () => {
