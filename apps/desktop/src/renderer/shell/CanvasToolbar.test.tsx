@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { menusFadeOut } from "@webforge/editor-ui/testing";
 import type { CanvasSize } from "@webforge/engine";
 import type { PageId } from "@webforge/model";
 import { siteLibrary } from "@webforge/site-components";
@@ -453,6 +454,29 @@ describe("View menu and devices (F-ED-25)", () => {
     });
     expect(onViewportChange).toHaveBeenCalledWith(1080);
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("the devices menu while it fades out after closing (#2397, #689)", () => {
+  const { fadeIn } = menusFadeOut("dropdown-menu-content");
+  const user = () => userEvent.setup({ delay: null });
+
+  it("opens Add Device at once when the menu is opened again, and closes the menu", async () => {
+    setUp();
+    const devices = screen.getByRole("button", { name: "Devices" });
+    await user().click(devices);
+    await fadeIn();
+    await user().click(screen.getByRole("menuitem", { name: "Add Device…" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    await user().click(devices);
+
+    const dialog = await screen.findByRole("dialog", { name: "Add a Device" });
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+    // Not left open behind the dialog, to take the focus back as the dialog closes.
+    expect(
+      document.querySelector('[data-slot="dropdown-menu-content"][data-state="open"]'),
+    ).toBeNull();
   });
 });
 
