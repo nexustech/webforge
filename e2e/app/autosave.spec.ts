@@ -99,9 +99,11 @@ test.describe("autosave", () => {
     await expect(saveStatus(page)).toHaveText("Saved");
 
     await typeIntoHeading(page, " today");
+    // 3 s after the edit, past the 2 s pause after which the app saves, on the runner's clock, which
+    // the app shares: not the page's, as the save itself can hold the page from answering (#2389).
+    const edited = Date.now();
     await expect(saveStatus(page)).toHaveText("Saving…");
-    const start = await page.evaluate(() => Date.now());
-    await expect.poll(() => page.evaluate(() => Date.now())).toBeGreaterThan(start + 3_000);
+    await new Promise((elapsed) => setTimeout(elapsed, Math.max(0, edited + 3_000 - Date.now())));
     await killApp(app);
 
     // Started again on the site, as a double-click on it does, with user data of its own.
