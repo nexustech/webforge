@@ -1,6 +1,4 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { ProjectStore } from "@webforge/storage";
@@ -8,7 +6,7 @@ import { UNTIL_SAVED } from "./budget.js";
 import { placeCaret } from "./caret.js";
 import { editor } from "./editor.js";
 import { type LargeSiteEdits, largeSiteEdits } from "./large-site.js";
-import { removeWhenFree, type WebforgeApp } from "./launch.js";
+import type { WebforgeApp } from "./launch.js";
 import { saveStatus } from "./save-status.js";
 import type { RendererWindow } from "./sites.js";
 import { expect, test as fixture } from "./test.js";
@@ -21,9 +19,8 @@ const STARTER_HEADING = "Welcome to our business";
 let sitePath: string;
 
 /**
- * The fixture (test.ts), each test's app opening Autosave, a new, empty site in a folder of its own,
- * as a double-click on the file does; removed after the app has closed. With `largeSite`, the site
- * is `edits`' large one instead.
+ * The fixture (test.ts), each test's app opening Autosave, a new, empty site in the test's folder,
+ * as a double-click on the file does. With `largeSite`, the site is `edits`' large one instead.
  */
 const test = fixture.extend<{
   readonly largeSite: boolean;
@@ -33,21 +30,16 @@ const test = fixture.extend<{
   edits: async ({ largeSite }, use) => {
     await use(largeSite ? largeSiteEdits(7) : undefined);
   },
-  launch: async ({ launch, edits }, use) => {
-    const dir = mkdtempSync(join(tmpdir(), "webforge-autosave-"));
-    try {
-      sitePath = join(dir, "Autosave.wforge");
-      // A new, empty site, as the start screen will create one (1.8).
-      ProjectStore.create(sitePath, { name: "Autosave" }).close();
-      if (edits !== undefined) {
-        const store = ProjectStore.open(sitePath);
-        store.saveSite(edits.site);
-        store.close();
-      }
-      await use({ ...launch, args: [...(launch.args ?? []), sitePath] });
-    } finally {
-      void removeWhenFree(dir);
+  launch: async ({ launch, edits, folder }, use) => {
+    sitePath = join(folder, "Autosave.wforge");
+    // A new, empty site, as the start screen will create one (1.8).
+    ProjectStore.create(sitePath, { name: "Autosave" }).close();
+    if (edits !== undefined) {
+      const store = ProjectStore.open(sitePath);
+      store.saveSite(edits.site);
+      store.close();
     }
+    await use({ ...launch, args: [...(launch.args ?? []), sitePath] });
   },
 });
 
