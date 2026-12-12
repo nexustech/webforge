@@ -22,8 +22,9 @@ export function readyElectron(load: Load): void {
       `Couldn't get Electron's binary ready for the desktop app's tests (#2390): ${why}\n` +
         "Electron downloads it the first time it's used, so this needs the network once: run " +
         "the tests again once online, or set ELECTRON_OVERRIDE_DIST_PATH to an unpacked " +
-        "Electron. If an earlier run failed part-way, delete node_modules/electron/dist once " +
-        "first: Electron checks only that its executable is there.",
+        "Electron. If an earlier run failed part-way, delete " +
+        "apps/desktop/node_modules/electron/dist once first: Electron checks only that its " +
+        "executable is there. pnpm keeps Electron in the desktop app's node_modules only.",
       { cause: error },
     );
   }
