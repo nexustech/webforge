@@ -8,6 +8,7 @@ import {
   argsOf,
   CONFIGS,
   changedSinceMain,
+  exceptFolder,
   nulSeparated,
   planQuickCheck,
   readsFromDisk,
@@ -421,4 +422,28 @@ describe("argsOf (#2366)", () => {
     expect(() => argsOf(["a.ts", "--except"])).toThrow("--except needs a folder");
     expect(() => argsOf(["--except", "--except", "x"])).toThrow("--except needs a folder");
   });
+});
+
+describe("exceptFolder (#2366)", () => {
+  const root = resolve("/repo");
+
+  it.each(["tools", "tools/", "./tools", "tools\\", ".\\tools\\"])(
+    "reads %s as tools/",
+    (folder) => {
+      expect(exceptFolder(root, folder)).toBe("tools/");
+    },
+  );
+
+  it("keeps a folder inside one", () => {
+    expect(exceptFolder(root, "apps/desktop")).toBe("apps/desktop/");
+  });
+
+  it.each(["..", "../other", ".", ""])(
+    "refuses %s, outside the repository or all of it",
+    (folder) => {
+      expect(() => exceptFolder(root, folder)).toThrow(
+        "--except takes a folder inside the repository",
+      );
+    },
+  );
 });

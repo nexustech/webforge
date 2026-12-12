@@ -141,7 +141,8 @@ export function applyEdits(plan: Plan, root = "."): Record<string, string> {
 export function planOfArgs(args: readonly string[], root = "."): Plan {
   const [what, name] = args;
   if (!WHATS.includes(what as What) || name === undefined || name.startsWith("--")) {
-    throw new Error(USAGE);
+    // Without its last line break: the command adds one, as to every refusal.
+    throw new Error(USAGE.trimEnd());
   }
   const folder = optionIn(args, "--area");
   const why = optionIn(args, "--app");
@@ -179,12 +180,6 @@ export function main(
     readonly format?: ((files: readonly string[], root: string) => boolean) | false;
   } = {},
 ): void {
-  const [what, name] = args;
-  if (!WHATS.includes(what as What) || name === undefined || name.startsWith("--")) {
-    process.stderr.write(USAGE);
-    process.exitCode = 1;
-    return;
-  }
   try {
     const plan = planOfArgs(args, root);
     const result = scaffold(plan, root, format);

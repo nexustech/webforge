@@ -41,6 +41,9 @@ name: CI
 #   workflow" runs: they test the same code on every OS, and repeating them on pull requests cost
 #   about 17 minutes a run (measured 28–31 Oct 2026, research/stack/09). The licence check of each
 #   OS's own binary packages runs in the packaged-app job, which installs them anyway.
+# - The Scaffolds job (#2366) writes every scaffold into its checkout and runs the quick check over
+#   what they wrote, on Linux, on a pull request that touches a scaffold or a file one edits
+#   (`scaffolds` below) and nightly, as a check added elsewhere can break a scaffold.
 #
 # Windows and macOS run only while the repository variable FULL_CI_ENABLED is `true`. Unset it
 # (`gh variable delete FULL_CI_ENABLED`) to make CI Linux-only, e.g. if the repository goes
@@ -189,10 +192,12 @@ jobs:
           bench='^(bench/|packages/(history|model|storage|pipeline|site-check|site-components|themes|test-utils)/src/)'
           # The pre-push hook's secret scan (5.24): its script, its allow-list and lefthook's config.
           secrets='^(tools/src/gitleaks(\.test)?\.ts|\.gitleaks\.toml|lefthook\.yml)$'
-          # What the scaffolds are written from and what tries them (#2366), and every file one
-          # edits (tools/src/try-scaffolds.test.ts checks it names each). A change elsewhere that
-          # breaks what one writes, such as a new lint rule, is found nightly.
-          scaffolds='^tools/src/(scaffold/|(scaffold|new-component|try-scaffolds|check-quick|lib/(text-edits|names|args|run))\.ts$)|^apps/desktop/src/(main/app-features\.ts|preload/api\.ts|shared/(command-ids|ipc-contract|webforge-api|ipc-sessions\.test)\.ts|renderer/(areas\.ts|editor/(Editor\.test\.tsx|edit-panel-fields\.ts)|fields/field-(kinds|renderers)\.ts|help/help-links\.json|media/field-kind-files\.test\.ts))$|^packages/(editor-ui/src/components/(edit/field-spec\.ts|form/(form-engine(\.stories)?\.tsx|use-form\.ts))|engine/src/puck/config(\.test)?\.tsx|i18n/src/(en|en/help|en/components/index)\.ts|site-components/src/((define|field-values|schema|catalogue/index)\.ts|content-width\.test\.tsx))$|^docs/help/(README|sections)\.md$|^(biome\.jsonc?|knip\.jsonc|\.dependency-cruiser\.mjs)$'
+          # What the scaffolds are written from and what tries them (#2366), every file one edits
+          # (tools/src/try-scaffolds.test.ts checks it names each), and what the code they write
+          # imports or new-component reads. The two docs/help pages count only in a PR that isn't
+          # docs-only, which runs nothing but the help check. A change elsewhere that breaks what
+          # one writes, such as a new lint rule, is found nightly.
+          scaffolds='^tools/src/(scaffold/|(scaffold|new-component|try-scaffolds|check-quick|lib/(text-edits|names|args|run))\.ts$)|^packages/site-components/src/((frame|typography|catalogue/[^/]+|stories/site-nodes)\.tsx|(library|component-test-kit\.test-helper)\.ts)$|^packages/i18n/src/en/components/[^/]+\.ts$|^apps/desktop/src/(main/app-features\.ts|preload/api\.ts|shared/(command-ids|ipc-contract|webforge-api|ipc-sessions\.test)\.ts|renderer/(areas\.ts|editor/(Editor\.test\.tsx|edit-panel-fields\.ts)|fields/field-(kinds|renderers)\.ts|help/help-links\.json|media/field-kind-files\.test\.ts))$|^packages/(editor-ui/src/components/(edit/field-spec\.ts|form/(form-engine(\.stories)?\.tsx|use-form\.ts))|engine/src/puck/config(\.test)?\.tsx|i18n/src/(en|en/help|en/components/index)\.ts|site-components/src/((define|field-values|schema|catalogue/index)\.ts|content-width\.test\.tsx))$|^docs/help/(README|sections)\.md$|^(biome\.jsonc?|knip\.jsonc|\.dependency-cruiser\.mjs)$'
           echo "run=true" >> "$GITHUB_OUTPUT"
           # Code can change what the help pages are checked against: the catalogue, the strings.
           echo "help=true" >> "$GITHUB_OUTPUT"
@@ -413,8 +418,23 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
+      - name: Keep tests' temporary files in memory (#2316)
+        # As the unit job does, and for its reason (see there): the quick check runs every
+        # disk-reading test, temp-dir.test's check of this step among them.
+        run: |
+          rm -rf /dev/shm/webforge-tmp
+          mkdir -p /dev/shm/webforge-tmp
+          echo "TMPDIR=/dev/shm/webforge-tmp" >> "$GITHUB_ENV"
+          df -h /dev/shm
+
       - name: Write every scaffold and check what it wrote (pnpm try-scaffolds)
         run: pnpm try-scaffolds
+
+      - name: Clear the in-memory temporary files (#2316)
+        if: always()
+        run: |
+          du -sh /dev/shm/webforge-tmp || true
+          rm -rf /dev/shm/webforge-tmp
 
   unit:
     # The unit tests, in `shards` parts side by side (#1347): with about 7,200 tests, one job took

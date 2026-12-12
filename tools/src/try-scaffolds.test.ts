@@ -3,7 +3,14 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { planOfArgs } from "./scaffold.js";
-import { changedIn, TRIALS, type TrySteps, tryScaffolds } from "./try-scaffolds.js";
+import {
+  changedIn,
+  inPlace,
+  leftTrees,
+  TRIALS,
+  type TrySteps,
+  tryScaffolds,
+} from "./try-scaffolds.js";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 
@@ -29,8 +36,14 @@ describe("tryScaffolds (#2366)", () => {
   it("writes each scaffold in the tree, then checks what they wrote and changed", () => {
     const { steps, ran, removed } = recording();
     expect(tryScaffolds(steps)).toBe(true);
-    expect(ran).toHaveLength(TRIALS.length + 1);
-    expect(ran[0]).toBe("/trial: node tools/src/scaffold.ts area Trialarea");
+    expect(ran).toHaveLength(TRIALS.length + 2);
+    // Electron unpacked first, on CI as here (#2390).
+    expect(ran[0]).toBe("/trial: pnpm --filter @webforge/desktop run ensure-electron");
+    expect(ran[1]).toBe("/trial: node tools/src/scaffold.ts area Trialarea");
+    // The --app reason, one argument however it's spaced.
+    expect(ran).toContain(
+      "/trial: node tools/src/scaffold.ts ipc-domain Trialapp --app A trial: never registered",
+    );
     expect(ran.at(-1)).toBe(
       "/trial: node tools/src/check-quick.ts --except tools/ apps/desktop/src/main/app-features.ts tools/new.ts",
     );
@@ -42,6 +55,13 @@ describe("tryScaffolds (#2366)", () => {
     expect(tryScaffolds(steps)).toBe(false);
     expect(ran.some((line) => line.includes("check-quick"))).toBe(false);
     expect(logged.at(-1)).toContain("pnpm scaffold panel");
+    expect(removed()).toBe(1);
+  });
+
+  it("fails, writing nothing, when Electron can't be unpacked", () => {
+    const { steps, ran, removed } = recording((line) => (line.includes("ensure-electron") ? 1 : 0));
+    expect(tryScaffolds(steps)).toBe(false);
+    expect(ran).toHaveLength(1);
     expect(removed()).toBe(1);
   });
 
@@ -70,6 +90,36 @@ describe("changedIn", () => {
       "docs/help/README.md",
       "apps/x/a b.ts",
     ]);
+  });
+});
+
+describe("where it writes", () => {
+  it("writes in this checkout only on GitHub's runners, never for CI set in a shell", () => {
+    expect(inPlace({ GITHUB_ACTIONS: "true", CI: "true" })).toBe(true);
+    expect(inPlace({ CI: "true" })).toBe(false);
+    expect(inPlace({ CI: "1" })).toBe(false);
+    expect(inPlace({ CI: "false" })).toBe(false);
+    expect(inPlace({})).toBe(false);
+  });
+
+  it("finds the scratch trees runs stopped outright left, and only those", () => {
+    const list = [
+      "worktree C:/repo",
+      "HEAD abc",
+      "branch refs/heads/main",
+      "",
+      "worktree C:/Users/me/AppData/Local/Temp/webforge-scaffolds-a1B2c3/tree",
+      "HEAD def",
+      "detached",
+      "",
+      "worktree C:/Users/me/AppData/Local/Temp/other-tool-x/tree",
+      "HEAD ghi",
+      "",
+    ].join("\n");
+    expect(leftTrees(list, "C:\\Users\\me\\AppData\\Local\\Temp")).toEqual([
+      "C:/Users/me/AppData/Local/Temp/webforge-scaffolds-a1B2c3/tree",
+    ]);
+    expect(leftTrees(list, "D:\\temp")).toEqual([]);
   });
 });
 
@@ -113,6 +163,12 @@ describe("ci.yml's scaffolds", () => {
     "tools/src/try-scaffolds.ts",
     "tools/src/check-quick.ts",
     "tools/src/lib/text-edits.ts",
+    // What the code they write imports, or new-component reads.
+    "packages/site-components/src/frame.tsx",
+    "packages/site-components/src/library.ts",
+    "packages/site-components/src/component-test-kit.test-helper.ts",
+    "packages/site-components/src/catalogue/accordion.tsx",
+    "packages/i18n/src/en/components/basic.ts",
   ])("names %s, which writes or tries them", (file) => {
     expect(rule.test(file)).toBe(true);
   });

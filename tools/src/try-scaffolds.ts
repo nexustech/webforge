@@ -8,17 +8,19 @@
 // Usage (the root "try-scaffolds" script, a heavy run: tools/src/heavy-run.ts):
 //   node tools/src/try-scaffolds.ts
 //
-// On CI (`CI` set) it writes into the job's own checkout, which is thrown away. Here, it writes
-// into a worktree of HEAD in the system's temporary folder, installs it, and removes it, whatever
-// the outcome: what isn't committed isn't tried, and it says so. CI runs it on every pull request
-// that touches a scaffold or a file one edits (ci.yml's `scaffolds`), and nightly on `main`.
+// On GitHub's runners (`GITHUB_ACTIONS`), it writes into the job's own checkout, which is thrown
+// away, and refuses one with changes. Anywhere else it writes into a worktree of HEAD in the
+// system's temporary folder, installs it and removes it, whatever the outcome, Ctrl+C included:
+// what isn't committed isn't tried, and it says so. A tree a run killed outright left is removed
+// when the next one starts. CI runs it on every pull request that touches a scaffold or a file one
+// edits (ci.yml's `scaffolds`), and nightly on `main`.
 //
 // This file has no relative imports so Node can run it directly with type stripping.
 
 import { spawnSync } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 /** A scaffold to try: the tool in tools/src, and its arguments. */
 export type Trial = { readonly tool: "scaffold" | "new-component"; readonly args: string[] };
@@ -50,6 +52,9 @@ export const TRIALS: readonly Trial[] = [
   },
 ];
 
+/** The name each scratch tree's folder starts with, in the temporary folder. */
+const TREE_PREFIX = "webforge-scaffolds-";
+
 /** What trying the scaffolds needs from its machine. */
 export type TrySteps = {
   /** The tree to write in, and how to be rid of it after (nothing to do on CI). */
@@ -65,6 +70,15 @@ export type TrySteps = {
 export function tryScaffolds(steps: TrySteps, trials: readonly Trial[] = TRIALS): boolean {
   const { root, remove } = steps.tree();
   try {
+    // Electron unpacks its binary the first time it's required, so on a fresh install two test
+    // workers did it at once and one failed (#2390): it's unpacked once, before any test runs, on
+    // CI as here. This step comes out once #2390 is fixed.
+    if (
+      steps.run("pnpm", ["--filter", "@webforge/desktop", "run", "ensure-electron"], root) !== 0
+    ) {
+      steps.log("[scaffolds] Failed: Electron couldn't be unpacked.");
+      return false;
+    }
     for (const { tool, args } of trials) {
       steps.log(`[scaffolds] pnpm ${tool} ${args.join(" ")}`);
       if (steps.run("node", [`tools/src/${tool}.ts`, ...args], root) !== 0) {
@@ -85,7 +99,7 @@ export function tryScaffolds(steps: TrySteps, trials: readonly Trial[] = TRIALS)
   }
 }
 
-/** The paths in `git status --porcelain -z` output: each file changed or added. */
+/** The paths in `git status --porcelain -z --no-renames` output: each file changed or added. */
 export function changedIn(status: string): string[] {
   return status
     .split("\0")
@@ -93,12 +107,42 @@ export function changedIn(status: string): string[] {
     .map((entry) => entry.slice(3));
 }
 
-/** `command` run with `args` in `cwd`, through the shell that finds pnpm's shims on Windows. */
+/**
+ * Whether to write in this checkout rather than a scratch tree: only on GitHub's runners, whose
+ * checkout is thrown away. Never because `CI` happens to be set in someone's shell, which would
+ * write some 60 files among their own work.
+ */
+export function inPlace(env: NodeJS.ProcessEnv): boolean {
+  return env.GITHUB_ACTIONS === "true";
+}
+
+/**
+ * The scratch trees in `git worktree list --porcelain` output that runs killed outright left:
+ * those under `temp` in a folder named as this tool names them.
+ */
+export function leftTrees(list: string, temp: string): string[] {
+  const forward = (path: string) => path.replaceAll("\\", "/").toLowerCase();
+  const prefix = forward(join(temp, TREE_PREFIX));
+  return list
+    .split("\n")
+    .filter((line) => line.startsWith("worktree "))
+    .map((line) => line.slice("worktree ".length).trim())
+    .filter((path) => forward(path).startsWith(prefix));
+}
+
+/**
+ * `command` run with `args` in `cwd`, its output straight through. Node itself is run without a
+ * shell, which would split an argument with spaces (`--app "…"`) on Windows; pnpm through the
+ * shell that finds its shim there.
+ */
 function run(command: string, args: readonly string[], cwd: string): number {
-  return (
-    spawnSync(command, args, { cwd, stdio: "inherit", shell: process.platform === "win32" })
-      .status ?? 1
-  );
+  const node = command === "node";
+  const spawned = spawnSync(node ? process.execPath : command, args, {
+    cwd,
+    stdio: "inherit",
+    shell: !node && process.platform === "win32",
+  });
+  return spawned.status ?? 1;
 }
 
 /** `git` run in `cwd`: its output, or an error naming what failed. */
@@ -108,36 +152,63 @@ function git(args: readonly string[], cwd: string): string {
   return result.stdout;
 }
 
-/** A worktree of HEAD in the temporary folder, installed: for a run that isn't on CI. */
+/**
+ * Removes the scratch tree at `root` and its temporary parent, never throwing, so a run's result
+ * is what it says. What can't be removed (a held file, a path too long) is named, to delete by
+ * hand.
+ */
+function removeTree(root: string, log: (line: string) => void): void {
+  try {
+    git(["-c", "core.longpaths=true", "worktree", "remove", "--force", root], ".");
+  } catch (error) {
+    log(`[scaffolds] Couldn't remove the scratch tree: delete ${dirname(root)} by hand.`);
+    log(error instanceof Error ? error.message : String(error));
+  }
+  try {
+    rmSync(dirname(root), { recursive: true, force: true });
+    git(["worktree", "prune"], ".");
+  } catch {
+    // Named above when the tree itself stayed; an empty parent left is harmless.
+  }
+}
+
+/** A worktree of HEAD in the temporary folder, installed: for a run off GitHub's runners. */
 function worktree(log: (line: string) => void): { root: string; remove: () => void } {
+  for (const left of leftTrees(git(["worktree", "list", "--porcelain"], "."), tmpdir())) {
+    log(`[scaffolds] Removing ${left}, which a run stopped outright left.`);
+    removeTree(left, log);
+  }
   if (git(["status", "--porcelain"], ".").trim() !== "") {
     log("[scaffolds] Only what's committed is tried: this checkout has changes that aren't.");
   }
-  const root = join(mkdtempSync(join(tmpdir(), "webforge-scaffolds-")), "tree");
+  const root = join(mkdtempSync(join(tmpdir(), TREE_PREFIX)), "tree");
   git(["worktree", "add", "--detach", root, "HEAD"], ".");
-  const remove = () => {
-    git(["worktree", "remove", "--force", root], ".");
-  };
-  // Electron unpacks its binary the first time it's required, so on a fresh install two test
-  // workers did it at once and one failed ("Cannot create a file when that file already exists"):
-  // it's unpacked once, before any test runs, as a checkout people work in already has it. That's
-  // #2390: this step comes out once it's fixed.
-  const ready =
-    run("pnpm", ["install", "--frozen-lockfile", "--prefer-offline"], root) === 0 &&
-    run("pnpm", ["--filter", "@webforge/desktop", "run", "ensure-electron"], root) === 0;
-  if (!ready) {
+  const remove = () => removeTree(root, log);
+  if (run("pnpm", ["install", "--frozen-lockfile", "--prefer-offline"], root) !== 0) {
     remove();
     throw new Error("Couldn't install the worktree's dependencies");
   }
   return { root, remove };
 }
 
+/** This checkout, on GitHub's runners: refused if it has changes, which the scaffolds would mix. */
+function thisCheckout(): { root: string; remove: () => void } {
+  if (git(["status", "--porcelain"], ".").trim() !== "") {
+    throw new Error("try-scaffolds writes into this checkout only when it has no changes");
+  }
+  return { root: ".", remove: () => {} };
+}
+
 if (import.meta.main) {
+  // Ctrl+C reaches this process and the one it's running alike: that one ends, its run returns
+  // non-zero and `finally` removes the tree. Without a handler, Node would end here first.
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.on(signal, () => {});
   const log = (line: string) => console.log(line);
   const passed = tryScaffolds({
-    tree: () => (process.env.CI ? { root: ".", remove: () => {} } : worktree(log)),
+    tree: () => (inPlace(process.env) ? thisCheckout() : worktree(log)),
     run,
-    changed: (root) => changedIn(git(["status", "--porcelain", "-z", "-uall"], root)),
+    changed: (root) =>
+      changedIn(git(["status", "--porcelain", "-z", "-uall", "--no-renames"], root)),
     log,
   });
   if (!passed) process.exitCode = 1;

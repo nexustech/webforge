@@ -25,7 +25,7 @@
 
 import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
-import { join, relative, resolve } from "node:path";
+import { isAbsolute, join, relative, resolve } from "node:path";
 import type { createVitest as CreateVitest, TestSpecification, Vitest } from "vitest/node";
 
 /** A file a change can reach that no module imports, so every test runs, and why. */
@@ -269,7 +269,7 @@ export async function vitestRun(
         return true;
       });
     }
-    const folders = except.map((folder) => (folder.endsWith("/") ? folder : `${folder}/`));
+    const folders = except.map((folder) => exceptFolder(root, folder));
     const kept = specifications.filter((spec) => {
       const path = relative(root, spec.moduleId).replaceAll("\\", "/");
       return !folders.some((folder) => path.startsWith(folder));
@@ -291,6 +291,19 @@ export async function vitestRun(
   } finally {
     await vitest.close();
   }
+}
+
+/**
+ * `folder`, a folder in the repository at `root` given as a person types it (`tools`, `tools\`,
+ * `./tools/`), as a path from `root` with forward slashes and a closing one: `tools/`. Throws for
+ * one outside the repository, or the repository itself, which would leave every test out.
+ */
+export function exceptFolder(root: string, folder: string): string {
+  const path = relative(root, resolve(root, folder)).replaceAll("\\", "/");
+  if (path === "" || path === ".." || path.startsWith("../") || isAbsolute(path)) {
+    throw new Error(`--except takes a folder inside the repository, not ${folder}`);
+  }
+  return `${path}/`;
 }
 
 /**
@@ -324,6 +337,8 @@ export async function main(
   files: readonly string[] = [],
   except: readonly string[] = [],
 ): Promise<void> {
+  // A folder it can't leave out is refused now, not after the static checks.
+  for (const folder of except) exceptFolder(root, folder);
   const workspaces = workspacesIn(root);
   const passed = await runQuickCheck({
     changed: () => (files.length > 0 ? nulSeparated(files.join("\0")) : changedSinceMain(root)),
