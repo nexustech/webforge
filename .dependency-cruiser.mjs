@@ -165,6 +165,9 @@ export default {
           // timeouts, temporary folders), so Playwright's e2e, which imports the root entry, never
           // loads Vitest (#539).
           "^packages/test-utils/src/vitest\\.ts$",
+          // Declared subpath export: @webforge/test-utils/electron (Electron's binary unpacked
+          // once by a Vitest global setup, without loading Vitest's own helpers, #2390).
+          "^packages/test-utils/src/electron\\.ts$",
           // Declared subpath export: @webforge/editor-ui/testing (settles Sonner's toasts after each
           // test, #1487), for tests only, so the app's bundle doesn't carry it.
           "^packages/editor-ui/src/testing\\.ts$",
@@ -286,8 +289,17 @@ export default {
     {
       name: "test-utils-only-in-tests",
       severity: "error",
-      comment: "test-utils holds fixtures and helpers for tests only.",
-      from: { pathNot: ["\\.test\\.tsx?$", "^packages/test-utils/", "^e2e/"] },
+      comment:
+        "test-utils holds fixtures and helpers for tests only. A package's Vitest setup files " +
+        "(vitest.<name>.ts beside its config) run only in its test runs, so they may use it too.",
+      from: {
+        pathNot: [
+          "\\.test\\.tsx?$",
+          "^packages/test-utils/",
+          "^e2e/",
+          "^(apps|packages)/[^/]+/vitest\\.[a-z-]+\\.ts$",
+        ],
+      },
       to: { path: "^packages/test-utils/" },
     },
     {
