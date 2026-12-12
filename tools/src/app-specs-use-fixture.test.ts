@@ -14,6 +14,9 @@ const PROBES: GritProbes = [
   [["const app = await launchDesktopApp();"], true],
   [['const app = await launchDesktopApp({ args: ["site.wforge"] });'], true],
   [["const app = await _electron.launch({ args: ['.'] });"], true],
+  // The same through a namespace import.
+  [["const app = await launch.launchDesktopApp();"], true],
+  [["const app = await pw._electron.launch({ args: ['.'] });"], true],
   // A spec typing the canvas's selectors.
   [['const frame = page.frameLocator(".editor__canvas iframe");'], true],
   [['const area = page.locator(".editor__canvas");'], true],
@@ -40,6 +43,8 @@ const DECLARATIONS = [
   "declare function launchDesktopApp(options?: object): Promise<unknown>;",
   "declare function relaunch(options?: object): Promise<unknown>;",
   "declare const _electron: { launch(options: object): Promise<unknown> };",
+  "declare const launch: { launchDesktopApp(options?: object): Promise<unknown> };",
+  "declare const pw: { _electron: { launch(options: object): Promise<unknown> } };",
   "declare const browser: { launch(options: object): Promise<unknown> };",
   "declare const page: { locator(s: string): unknown; frameLocator(s: string): unknown };",
   "declare const CANVAS_FRAME: string, CANVAS_AREA: string;",

@@ -154,7 +154,7 @@
     },
     {
       "includes": [
-        "e2e/app/*.spec.ts",
+        "e2e/app/**/*.spec.ts",
         "!e2e/app/launch-failures.spec.ts",
         "!e2e/app/single-instance.spec.ts",
         "!e2e/app/startup.spec.ts",

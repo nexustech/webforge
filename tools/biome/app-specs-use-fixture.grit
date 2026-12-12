@@ -1,4 +1,4 @@
-// #1979: an app spec (e2e/app/*.spec.ts) takes its app from the app specs' fixture
+// #1979: an app spec (e2e/app/**/*.spec.ts) takes its app from the app specs' fixture
 // (e2e/app/test.ts), which launches it, closes it, keeps its folders and gives its window with the
 // canvas waited for, and takes the canvas's selectors from e2e/app/selectors.ts or editor(page).
 // So it never launches the app itself (launchDesktopApp, or Playwright's _electron), and never
@@ -8,18 +8,26 @@
 // - templates, whose beforeAll warms the app up once (#1595);
 // - preview, long-names and smoke, whose tests share one app and lean on each other's state, until
 //   they stand alone (#2375).
-// Another that must says why: `// biome-ignore lint/plugin/app-specs-use-fixture: <reason>`.
+// Another that must is added to that list, by its exact path, with its reason here. A
+// `// biome-ignore lint/plugin/app-specs-use-fixture: <reason>` on its own clears the call but not
+// its import, which biome.json's noRestrictedImports refuses too: that needs
+// `// biome-ignore lint/style/noRestrictedImports: <reason>` on the import.
 language js
 
 or {
   or {
     `launchDesktopApp()`,
-    `launchDesktopApp($options)`
+    `launchDesktopApp($options)`,
+    `$_.launchDesktopApp()`,
+    `$_.launchDesktopApp($options)`
   } as $launch where {
     register_diagnostic(span=$launch, message="Don't launch the app in an app spec: take app and page from the fixture (e2e/app/test.ts), relaunch() to start it again, and test.use({ launch }) for its options.")
   },
   `$electron.launch($options)` as $launch where {
-    $electron <: `_electron`,
+    $electron <: or {
+      `_electron`,
+      `$_._electron`
+    },
     register_diagnostic(span=$launch, message="Don't launch Electron in an app spec: take app and page from the fixture (e2e/app/test.ts).")
   },
   or {
