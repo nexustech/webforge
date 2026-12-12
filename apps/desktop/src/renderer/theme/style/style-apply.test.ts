@@ -8,7 +8,6 @@ import {
 import { describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../../shared/starter-site.js";
 import { COMMAND_IDS } from "../../shell/command-ids.js";
-import type { SiteWideAction } from "../../shell/confirm-site-wide.js";
 import { createWindowDialogs } from "../../shell/window-dialogs.js";
 import { registriesForTest, sessionWith, siteWideForTest } from "../../testing/fixtures.js";
 import { registerStyleDialog } from "./register-style-dialog.js";
@@ -63,18 +62,6 @@ function setUp() {
   return { session, home: site.homePageId, about, props, style, labels };
 }
 
-/** Site-wide confirmations that answer `answer`, keeping what they were asked. */
-function confirmer(answer: boolean) {
-  const asked: SiteWideAction[] = [];
-  return {
-    asked,
-    confirmSiteWide: vi.fn((action: SiteWideAction) => {
-      asked.push(action);
-      return Promise.resolve(answer);
-    }),
-  };
-}
-
 describe("Style this ‹kind›…: where its changes apply (3.13a)", () => {
   it("makes the item's changes one step for this one only, which undo takes back at once", async () => {
     const { session, home, props, style, labels } = setUp();
@@ -126,13 +113,13 @@ describe("Style this ‹kind›…: where its changes apply (3.13a)", () => {
     const since = openStyle(session);
     style("lookShadow", "large");
 
-    const declined = confirmer(false);
+    const declined = siteWideForTest({ agree: false });
     expect(await applyStyle(session, since, "site", { siteWide: declined })).toBe(false);
     expect(declined.asked[0]?.action).toBe("Give Every Button on the Site This Look?");
     expect(props(about, "other")).not.toHaveProperty("lookShadow");
     expect(props(home, "styled")?.lookShadow).toBe("large");
 
-    const confirmed = confirmer(true);
+    const confirmed = siteWideForTest();
     expect(await applyStyle(session, since, "site", { siteWide: confirmed })).toBe(true);
     expect(labels()).toEqual(["Styled every Button on the site"]);
     expect(props(about, "other")?.lookShadow).toBe("large");
@@ -157,7 +144,7 @@ describe("Style this ‹kind›…: where its changes apply (3.13a)", () => {
     const { session, home, props, style, labels } = setUp();
     const since = openStyle(session);
     style("lookShadow", "large");
-    const asked = confirmer(true);
+    const asked = siteWideForTest();
 
     expect(
       await applyStyle(session, since, "theme", {
@@ -186,7 +173,7 @@ describe("Style this ‹kind›…: where its changes apply (3.13a)", () => {
     expect(
       await applyStyle(session, since, "theme", {
         siteWide: siteWideForTest(),
-        theme: { siteWide: confirmer(true) },
+        theme: { siteWide: siteWideForTest() },
       }),
     ).toBe(true);
 

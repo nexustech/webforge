@@ -68,13 +68,14 @@ describe("Site panel", () => {
     const session = sessionWith();
     const publishedYear = createStore<number | undefined>(() => undefined);
     const panels = createPanelRegistry();
-    registerSitePanel(panels, session, siteWideForTest(), publishedYear);
+    const siteWide = siteWideForTest();
+    registerSitePanel(panels, session, siteWide, publishedYear);
     const SitePanel = panels.list()[0]?.component;
     if (SitePanel === undefined) throw new Error("not registered");
     render(<SitePanel />);
     const actions = pagesPanelActions(
       session,
-      siteWideForTest(),
+      siteWide,
       () => publishedYear.getState() !== undefined,
     );
     act(() => actions.add("About"));

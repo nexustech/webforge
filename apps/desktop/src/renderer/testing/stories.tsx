@@ -111,7 +111,7 @@ function PanelHost({
  * A story of the panels `register` adds (2.20, B6): registered into a registry of their own on a
  * session for `fixture`'s site, as the app does, and drawn side by side, each under its title.
  *
- * @example export const Layers: Story = panelStory((panels, session) => registerLayersPanel(panels, session));
+ * @example export const Site: Story = panelStory((panels, session) => registerSitePanel(panels, session, siteWideForTest()));
  */
 export function panelStory(register: RegisterPanel, fixture: PanelStoryFixture = {}): DrawnStory {
   return { render: () => <PanelHost register={register} {...fixture} /> };

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { createSettingsRegistry } from "../editor/settings-registry.js";
 import { createCommandRegistry } from "../shell/commands.js";
+import { siteWideForTest } from "../testing/fixtures.js";
 import { panelStory } from "../testing/stories.js";
 import { registerFindReplacePanel } from "./register-find-replace-panel.js";
 
@@ -17,6 +18,6 @@ export const FindReplace: Story = panelStory((panels, session) =>
     commands: createCommandRegistry(),
     settings: createSettingsRegistry(),
     pageSettings: { show: () => undefined },
-    siteWide: { confirmSiteWide: async () => true },
+    siteWide: siteWideForTest(),
   }),
 );

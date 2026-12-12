@@ -445,7 +445,7 @@ describe("LayersPanel (F-ED-12)", () => {
   });
 
   it("points at a row's element on the canvas, and marks a dragged layer's drop there (SP-8, SP-10)", () => {
-    const canvas = { outline: vi.fn(), markDrop: vi.fn() };
+    const canvas = canvasPointerForTest();
     const view = render(
       <LayersPanel layers={LAYERS} selectedId={null} actions={setUpActions()} canvas={canvas} />,
     );
@@ -453,31 +453,35 @@ describe("LayersPanel (F-ED-12)", () => {
 
     fireEvent.pointerEnter(rows[2] as HTMLElement);
     fireEvent.pointerLeave(rows[2] as HTMLElement);
-    expect(canvas.outline.mock.calls).toEqual([["b"], [null]]);
+    expect(canvas.calls).toEqual([
+      ["outline", "b"],
+      ["outline", null],
+    ]);
 
     // "Hours" over its sibling a: before it, as happy-dom lays nothing out.
     const drag = pickUp(rows[2] as HTMLElement, rows[1] as HTMLElement);
-    expect(canvas.markDrop).toHaveBeenLastCalledWith({
-      nodeId: "a",
-      place: "before",
-      name: "Hours",
-    });
+    expect(canvas.calls.at(-1)).toEqual([
+      "markDrop",
+      { nodeId: "a", place: "before", name: "Hours" },
+    ]);
     // Over a row it can't go to: no mark.
     drag.over(rows[4] as HTMLElement);
-    expect(canvas.markDrop).toHaveBeenLastCalledWith(null);
+    expect(canvas.calls.at(-1)).toEqual(["markDrop", null]);
     drag.cancel();
 
     view.unmount();
-    expect(canvas.outline).toHaveBeenLastCalledWith(null);
-    expect(canvas.markDrop).toHaveBeenLastCalledWith(null);
+    // Nothing is left outlined or marked once the panel goes.
+    const last = (kind: string) => canvas.calls.findLast(([each]) => each === kind)?.[1];
+    expect(last("outline")).toBeNull();
+    expect(last("markDrop")).toBeNull();
   });
 
   it("takes the outline away when the hovered row goes, as when its layer is deleted (#421 review)", () => {
-    const canvas = { outline: vi.fn(), markDrop: vi.fn() };
+    const canvas = canvasPointerForTest();
     const props = { selectedId: null, actions: setUpActions(), canvas };
     const view = render(<LayersPanel layers={LAYERS} {...props} />);
     // Nothing shown yet: nothing cleared either (a breadcrumb's outline stays).
-    expect(canvas.outline).not.toHaveBeenCalled();
+    expect(canvas.calls).toEqual([]);
 
     fireEvent.pointerEnter(screen.getAllByRole("treeitem")[2] as HTMLElement);
     const [section, ...rest] = LAYERS;
@@ -487,7 +491,10 @@ describe("LayersPanel (F-ED-12)", () => {
         : [{ ...section, children: section.children.filter((each) => each.id !== "b") }, ...rest];
     view.rerender(<LayersPanel layers={withoutHours} {...props} />);
 
-    expect(canvas.outline.mock.calls).toEqual([["b"], [null]]);
+    expect(canvas.calls).toEqual([
+      ["outline", "b"],
+      ["outline", null],
+    ]);
   });
 
   it("copies a layer dragged with Ctrl or Cmd, with Shift for a linked copy (1.35, UX-4)", () => {
