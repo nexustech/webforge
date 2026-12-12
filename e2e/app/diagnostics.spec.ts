@@ -1,7 +1,5 @@
-import { mkdtempSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { removeWhenFree } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
 import { stubFileDialogs } from "./sites.js";
 import { expect, test as fixture } from "./test.js";
@@ -12,17 +10,13 @@ import { expect, test as fixture } from "./test.js";
 let dir: string;
 
 /**
- * The fixture (test.ts), each test given a folder of its own holding the app's user data and the
- * report it saves, removed after the app has closed: the report must name neither.
+ * The fixture (test.ts), each test's app given its user data in the test's folder, where the report
+ * is saved too, which the fixture removes once the app has closed: the report must name neither.
  */
 const test = fixture.extend({
-  launch: async ({ launch }, use) => {
-    dir = mkdtempSync(join(tmpdir(), "webforge-diagnostics-"));
-    try {
-      await use({ ...launch, userDataDir: join(dir, "user-data") });
-    } finally {
-      void removeWhenFree(dir);
-    }
+  launch: async ({ launch, folder }, use) => {
+    dir = folder;
+    await use({ ...launch, userDataDir: join(folder, "user-data") });
   },
 });
 

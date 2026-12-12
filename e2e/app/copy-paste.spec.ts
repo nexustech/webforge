@@ -1,16 +1,15 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { changedDocuments, createSite, type MediaId, type SiteDoc } from "@webforge/model";
+import type { MediaId, SiteDoc } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { heroPhoto } from "@webforge/test-utils";
 import { clickOnCanvas } from "./canvas-click.js";
 import { editor } from "./editor.js";
-import { launchSecondInstance, removeWhenFree, waitForCanvas } from "./launch.js";
+import { launchSecondInstance, waitForCanvas } from "./launch.js";
 import { saveStatus } from "./save-status.js";
 import type { RendererWindow } from "./sites.js";
-import { expect, test as fixture } from "./test.js";
+import { expect, test as fixture, writeSite } from "./test.js";
 
 // Copy and paste (1.25, F-ED-16): elements copied in one site paste into another opened later,
 // bringing the images they show into its Media, as one undo step.
@@ -22,65 +21,54 @@ let florist: string;
 
 /** Creates Bakery: a home page with a Hero showing a photo from its Media. */
 function createBakery(path: string): void {
-  const site = createSite({
+  writeSite(path, {
     name: "Bakery",
-    language: "en",
-    homeTitle: "Home",
-    notFoundTitle: "Page not found",
+    build: (site, store) => {
+      const photo = "photo" as MediaId;
+      const { hash } = store.putAsset({
+        mediaId: photo,
+        data: heroPhoto(),
+        mime: "image/jpeg",
+        width: 1200,
+        height: 800,
+        originalName: "shop.jpg",
+      });
+      site.media[photo] = {
+        id: photo,
+        kind: "image",
+        hash,
+        name: "shop",
+        fileName: "shop.jpg",
+        mimeType: "image/jpeg",
+        width: 1200,
+        height: 800,
+        alt: "Our shop",
+      };
+      site.pages[site.homePageId]?.doc.content.push({
+        type: "Hero",
+        props: { id: "hero", title: "Fresh bread daily", image: { mediaId: photo } },
+      });
+    },
   });
-  const store = ProjectStore.create(path, { name: "Bakery" });
-  try {
-    const photo = "photo" as MediaId;
-    const { hash } = store.putAsset({
-      mediaId: photo,
-      data: heroPhoto(),
-      mime: "image/jpeg",
-      width: 1200,
-      height: 800,
-      originalName: "shop.jpg",
-    });
-    site.media[photo] = {
-      id: photo,
-      kind: "image",
-      hash,
-      name: "shop",
-      fileName: "shop.jpg",
-      mimeType: "image/jpeg",
-      width: 1200,
-      height: 800,
-      alt: "Our shop",
-    };
-    site.pages[site.homePageId]?.doc.content.push({
-      type: "Hero",
-      props: { id: "hero", title: "Fresh bread daily", image: { mediaId: photo } },
-    });
-    store.commit(changedDocuments(undefined, site));
-  } finally {
-    store.close();
-  }
 }
 
 /**
- * The fixture (test.ts), each test's app given a folder of its own holding Bakery, Florist and its
- * user data, removed after; the app opens the site `opens` names, or a new one without it.
+ * The fixture (test.ts), each test's app given Bakery, Florist and its user data in the test's
+ * folder, which the fixture removes once the app has closed; the app opens the site `opens` names,
+ * or a new one without it. The user data is the test's own, so a second instance can share it.
  */
 const test = fixture.extend<{ readonly opens: "Bakery" | "Florist" | undefined }>({
   opens: [undefined, { option: true }],
-  launch: async ({ launch, opens }, use) => {
-    const made = mkdtempSync(join(tmpdir(), "webforge-copy-paste-"));
-    dir = made;
-    userData = join(made, "user-data");
-    bakery = join(made, "Bakery.wforge");
-    florist = join(made, "Florist.wforge");
-    try {
-      createBakery(bakery);
-      ProjectStore.create(florist, { name: "Florist" }).close();
-      const site = { Bakery: bakery, Florist: florist };
-      const args = [...(launch.args ?? []), ...(opens === undefined ? [] : [site[opens]])];
-      await use({ ...launch, userDataDir: userData, args });
-    } finally {
-      void removeWhenFree(made);
-    }
+  launch: async ({ launch, opens, folder }, use) => {
+    dir = folder;
+    userData = join(folder, "user-data");
+    bakery = join(folder, "Bakery.wforge");
+    florist = join(folder, "Florist.wforge");
+    createBakery(bakery);
+    ProjectStore.create(florist, { name: "Florist" }).close();
+    const site = { Bakery: bakery, Florist: florist };
+    const args = [...(launch.args ?? []), ...(opens === undefined ? [] : [site[opens]])];
+    await use({ ...launch, userDataDir: userData, args });
   },
 });
 

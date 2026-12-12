@@ -26,6 +26,8 @@ let bakery: string;
 let app: WebforgeApp | undefined;
 
 test.beforeEach(() => {
+  // A folder of its own, not the fixture's: this spec launches its instances itself, as one of
+  // biome.json's exceptions (tools/biome/app-specs-use-fixture.grit).
   dir = mkdtempSync(join(tmpdir(), "webforge-instance-"));
   userData = join(dir, "user-data");
   bakery = join(dir, "Bakery.wforge");
