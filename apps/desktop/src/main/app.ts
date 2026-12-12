@@ -4,15 +4,14 @@ import { DEFAULT_PREFERENCES } from "../shared/ipc/prefs.js";
 import { updatesEvents } from "../shared/ipc/updates.js";
 import { updateChannelFor } from "../shared/update-channel.js";
 import { aiFeatures } from "./ai-features.js";
-import { appCallsFeature } from "./app-calls.js";
-import type { AppFeature } from "./app-feature.js";
+import { appFeatures } from "./app-features.js";
 import { AppLifecycle, handleQuitting } from "./app-lifecycle.js";
 import { type AppElectron, type AppParts, testDialogAnswer } from "./app-parts.js";
 import { appPageUrl } from "./app-scheme.js";
 import { claimInstance, helpWindowsFor, prepareRenderers, prepareSession } from "./app-setup.js";
 import { createBackupSchedule } from "./backup-schedule.js";
 import { createBackups, createKeptCopies } from "./backups.js";
-import { canvasStylesFeature, createCanvasStyles } from "./canvas-css.js";
+import { createCanvasStyles } from "./canvas-css.js";
 import { captureWindows } from "./capture-windows.js";
 import { createElementClipboard, systemClipboard } from "./clipboard.js";
 import { createCodeTrust } from "./code-trust.js";
@@ -22,16 +21,14 @@ import { createFlushOnClose } from "./flush-on-close.js";
 import { createHandOff, handOffWindow } from "./hand-off.js";
 import { logFailure } from "./log.js";
 import { createMainWindows } from "./main-window.js";
-import { mediaFeature } from "./media-feature.js";
 import { createMyThemes } from "./my-themes.js";
 import { openPreferencesStore, registerPreferencesHandlers } from "./preferences.js";
 import { ProjectSession } from "./project-session.js";
-import { createRecentSites, recentSitesFeature } from "./recent-sites.js";
+import { createRecentSites } from "./recent-sites.js";
 import { openOrRecover } from "./recovery.js";
 import { createSecretClipboard, electronSecretClipboard } from "./secret-clipboard.js";
 import { isAppUrl } from "./security.js";
 import { sendEvent } from "./send-event.js";
-import { siteCallsFeature } from "./site-calls.js";
 import { siteFontsOf } from "./site-fonts.js";
 import { siteOutput } from "./site-output.js";
 import { findProjectArgument } from "./site-paths.js";
@@ -40,11 +37,8 @@ import { createSiteSwitch } from "./site-switch.js";
 import { logStartupTimes, markStartup } from "./startup-timing.js";
 import { createStorageWriter } from "./storage-writer.js";
 import { createTemplatesFeature } from "./templates-ipc.js";
-import { myThemesFeature } from "./themes-ipc.js";
-import { codeTrustFeature } from "./trust-ipc.js";
 import { updatesSupported } from "./updates.js";
 import { createUpdates } from "./updates-ipc.js";
-import { usageFeatureFor } from "./usage-feature.js";
 
 // The app's wiring (R13c): Electron comes in as a parameter, so app.test.ts runs all of it against
 // a fake one, and the E2E tests against the real one. The logic lives in the modules it wires.
@@ -235,73 +229,34 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     shell: () => electron.shell,
     electron: () => electron,
   });
-  /**
-   * The app's features (A12): each is told as sites open, are saved and close (a hand-off's
-   * included), registered once Electron is ready, and given its last work before Webforge exits.
-   */
-  const features: readonly AppFeature[] = [
-    // Rolling backups of the open site: as it opens, then every 30 minutes it was edited.
-    { site: backupSchedule },
-    recentSitesFeature(recentSites, projectSession),
-    myThemesFeature(myThemes),
+  // The app's features (A12), in their order (`app-features.ts`, #2365).
+  const features = appFeatures({
+    electron,
+    parts,
+    devServerUrl,
+    lifecycle,
+    projectSession,
+    backups,
+    backupSchedule,
+    keptCopies,
+    recentSites,
+    myThemes,
+    codeTrust,
     fonts,
     templates,
-    output.export,
-    output.preview,
-    codeTrustFeature(codeTrust, projectSession),
-    output.destinations,
-    output.publish,
-    // Media's images and imports (1.16).
-    mediaFeature({
-      startWorker: () => forkWorker("Webforge thumbnails"),
-      session: projectSession,
-      dialogs: dialogs.media,
-      protocol: () => session.defaultSession.protocol,
-      whenFree: () => output.export.runner.whenIdle(),
-    }),
-    canvasStylesFeature(canvasStyles, () => projectSession.current() !== null),
-    // Webforge's own updates (0.5a): their state for the window. Quitting installs one, last.
+    output,
+    canvasStyles,
     updates,
-    ai.versions,
-    ai.aiApps,
-    ai.assistant,
-    // Its name and version, the macOS menu bar, spell check, failures, guides, Help and licences.
-    appCallsFeature({
-      app,
-      menu: Menu,
-      focusedWindow: () => BrowserWindow.getFocusedWindow(),
-      session: () => session.defaultSession,
-      shell: () => electron.shell,
-      platform: process.platform,
-      development: devServerUrl !== undefined,
-      helpWindows,
-      mainWindow: () => lifecycle.mainWindow(),
-      crashReports,
-      reportDialogs: dialogs.report,
-    }),
-    // Opening and closing sites, the Recent list, copy and paste, bundled files, imported posts.
-    siteCallsFeature({
-      session: projectSession,
-      dialogs: dialogs.project,
-      options: {
-        recovery: { backups, dialogs: parts.recoveryDialogs },
-        recent: recentSites,
-        ...siteSwitch.switches,
-        template: templates.template,
-        flush: requestFlush,
-        keptCopies,
-      },
-      net: electron.net,
-      packaged: app.isPackaged,
-      clipboard: elementClipboard,
-      writeText: (text) => electron.clipboard.writeText(text),
-      copySecret: (secret) => secretClipboard.copy(secret),
-      choosePostFiles: dialogs.posts.choosePostFiles,
-    }),
-    output.publishCalls,
-    output.netlify,
-    usageFeatureFor(electron, crashReports, dialogs, lifecycle),
-  ];
+    ai,
+    dialogs,
+    siteSwitch,
+    helpWindows,
+    crashReports,
+    elementClipboard,
+    secretClipboard,
+    forkWorker,
+    requestFlush,
+  });
   for (const feature of features) {
     if (feature.site !== undefined) projectSession.listen(feature.site);
   }

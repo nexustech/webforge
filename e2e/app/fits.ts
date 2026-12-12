@@ -19,6 +19,9 @@ import { settled } from "./settled.js";
  * The zoom is set as a person sets it, with View's keys, through the editor's own preferences, so
  * the editor draws what that zoom shows, Reset Interface Zoom in View included (#2256). For the
  * editor's window, with no menu or dialog open while the zoom changes: no command runs then.
+ *
+ * A window its screen can't hold at that size fails saying so, with the screen's work area, rather
+ * than as a pixel or two short (#2274).
  */
 export async function sizeWindow(
   app: ElectronApplication,
@@ -27,24 +30,85 @@ export async function sizeWindow(
 ): Promise<{ width: number; height: number }> {
   await zoomInterface(page, zoom);
   const css = { width: Math.floor(width / zoom), height: Math.floor(height / zoom) };
-  await expect(async () => {
-    await app.evaluate(
-      ({ BrowserWindow }, size) => {
+  // Why the window is short, when its screen holds it so: as last read.
+  let held: string | undefined;
+  try {
+    await expect(async () => {
+      held = undefined;
+      await app.evaluate(
+        ({ BrowserWindow }, size) => {
+          const main = BrowserWindow.getAllWindows()[0];
+          main?.unmaximize();
+          main?.setMinimumSize(600, 400);
+          main?.setContentSize(size.width, size.height);
+        },
+        { width, height },
+      );
+      const inner = await page.evaluate(() => ({
+        width: window.innerWidth,
+        height: window.innerHeight,
+      }));
+      // Read once the page has its size: a window manager resizes the window after the call.
+      const placed = await app.evaluate(({ BrowserWindow, screen }) => {
         const main = BrowserWindow.getAllWindows()[0];
-        main?.unmaximize();
-        main?.setMinimumSize(600, 400);
-        main?.setContentSize(size.width, size.height);
-      },
-      { width, height },
-    );
-    const inner = await page.evaluate(() => ({
-      width: window.innerWidth,
-      height: window.innerHeight,
-    }));
-    expect(Math.abs(inner.width - css.width)).toBeLessThanOrEqual(1);
-    expect(Math.abs(inner.height - css.height)).toBeLessThanOrEqual(1);
-  }).toPass();
+        if (main === undefined) return undefined;
+        const [contentWidth = 0, contentHeight = 0] = main.getContentSize();
+        // On Windows the outer bounds can include the window's invisible resize borders, which
+        // makes the frame `heldShort` works out a few px larger than it shows.
+        const bounds = main.getBounds();
+        return {
+          content: { width: contentWidth, height: contentHeight },
+          bounds,
+          workArea: screen.getDisplayMatching(bounds).workArea,
+        };
+      });
+      held =
+        placed === undefined
+          ? undefined
+          : heldShort({ width, height }, placed.content, placed.bounds, placed.workArea);
+      expect(Math.abs(inner.width - css.width)).toBeLessThanOrEqual(1);
+      expect(Math.abs(inner.height - css.height)).toBeLessThanOrEqual(1);
+    }).toPass({ timeout: timeForRun(20_000) });
+  } catch (error) {
+    if (held !== undefined) throw new Error(held, { cause: error });
+    throw error;
+  }
   return page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
+}
+
+/** A size in px. */
+type Size = { readonly width: number; readonly height: number };
+
+/** A rectangle on the screen in px: a window's outer bounds, or a screen's work area. */
+type Rect = Size & { readonly x: number; readonly y: number };
+
+/**
+ * Why a window whose content was asked to be `asked` is `got`, when its screen holds it short: its
+ * frame (its outer `bounds` less its content) and the size asked for together are more than the
+ * screen's `workArea`, in the direction it's short. Undefined when it isn't short by more than a
+ * pixel, or would fit its screen, whatever made it short then (#2274). Only the window's size is
+ * compared, not where it is: a window that fits can be moved to fit.
+ */
+export function heldShort(
+  asked: Size,
+  got: Size,
+  bounds: Rect,
+  workArea: Rect,
+): string | undefined {
+  const reasons: string[] = [];
+  for (const [side, word] of [
+    ["width", "wide"],
+    ["height", "high"],
+  ] as const) {
+    const frame = bounds[side] - got[side];
+    if (got[side] < asked[side] - 1 && asked[side] + frame > workArea[side]) {
+      reasons.push(
+        `can't be ${asked[side]} px ${word}: with its frame's ${frame} px it would be ${asked[side] + frame}, and it's ${got[side]}`,
+      );
+    }
+  }
+  if (reasons.length === 0) return undefined;
+  return `The screen's work area is ${workArea.width} × ${workArea.height} px, so the window ${reasons.join("; and ")}. Ask for a size that fits the screen, or run on a larger one.`;
 }
 
 /** The interface's zoom, as main holds it (Settings' text size, 1.25 for 125%). */
@@ -64,11 +128,18 @@ const interfaceZoomOf = (page: Page): Promise<number> =>
  * Zooms the interface to `zoom` with View's Zoom In and Zoom Out Interface keys, one step at a time,
  * each step waited for in main and then in the page's own scale, so the window is at its zoom
  * before anything is sized (#2256). A step that doesn't land fails at once, and isn't pressed
- * again: the app takes every press, quick ones included, unless a menu or dialog is open.
+ * again: the app takes every press, quick ones included, unless a menu or dialog is open. One is
+ * pressed only in a quiet window, and a window that isn't fails naming what's in the way (#2274).
  */
 async function zoomInterface(page: Page, zoom: number): Promise<void> {
   let now = await interfaceZoomOf(page);
   while (now !== zoom) {
+    const inTheWay = await keepingKeysFrom(page);
+    if (inTheWay.length > 0) {
+      throw new Error(
+        `Zoom ${zoom} is pressed with View's keys, which do nothing with ${inTheWay.join(" and ")}: close it, or move the focus out of it, first`,
+      );
+    }
     const direction = zoom > now ? "in" : "out";
     const before = { zoom: now, scale: await page.evaluate(() => window.devicePixelRatio) };
     await page.keyboard.press(
@@ -76,7 +147,7 @@ async function zoomInterface(page: Page, zoom: number): Promise<void> {
     );
     await expect
       .poll(() => interfaceZoomOf(page), {
-        message: `Zoom ${direction === "in" ? "In" : "Out"} Interface from ${before.zoom}: no step. Is a menu or dialog open (no command runs then), the focus in the canvas's frame, or the zoom at its last level?`,
+        message: `Zoom ${direction === "in" ? "In" : "Out"} Interface from ${before.zoom}: no step. Is a menu or dialog open (no command runs then), or the zoom at its last level?`,
         timeout: timeForRun(10_000),
       })
       .not.toBe(before.zoom);
@@ -94,6 +165,39 @@ async function zoomInterface(page: Page, zoom: number): Promise<void> {
       })
       .toBeCloseTo(scale, 2);
   }
+}
+
+/**
+ * What would keep View's keys from working in `page` (#2274), by the app's own rule
+ * (`isInDialog` in the renderer's `shell/commands.ts`): a modal dialog, an alert dialog or a menu
+ * open, not one closing, or the focus inside any dialog or menu. The focus in the canvas's frame
+ * doesn't stop them: the app installs its command keys in the frame's window too. `dialog-fit`'s
+ * `overlays` differs on purpose: it closes whatever shows, modal or not.
+ */
+function keepingKeysFrom(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const named = (element: Element) => {
+      const labelledBy = (element.getAttribute("aria-labelledby") ?? "").split(/\s+/);
+      const label =
+        element.getAttribute("aria-label") ??
+        labelledBy.map((id) => document.getElementById(id)?.textContent ?? "").join(" ");
+      return `the ${element.getAttribute("role")} "${label.trim()}"`;
+    };
+    const open = [
+      '[role="dialog"][aria-modal="true"]',
+      '[role="alertdialog"]',
+      '[role="menu"]',
+    ].map((selector) => `${selector}:not([data-state="closed"])`);
+    const found = [...document.querySelectorAll(open.join(", "))].map(
+      (element) => `${named(element)} open`,
+    );
+    const focused = document.activeElement;
+    const holding = focused?.closest('[role="dialog"], [role="alertdialog"], [role="menu"]');
+    if (holding != null && !found.includes(`${named(holding)} open`)) {
+      found.push(`the focus in ${named(holding)}`);
+    }
+    return found;
+  });
 }
 
 /**

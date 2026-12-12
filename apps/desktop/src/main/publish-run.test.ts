@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { createSite, type PublishDestination, type SiteDoc } from "@webforge/model";
+import type { PublishDestination, SiteDoc } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -9,6 +9,7 @@ import type { ExportRunner } from "./export-worker-client.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { type ClosableWindow, createFlushOnClose } from "./flush-on-close.js";
 import { type PublishRunDeps, registerPublishRun } from "./publish-run.js";
+import { LIVE, publishableSite } from "./publish-run.test-helper.js";
 import type { SiteStore } from "./site-store.js";
 import { saveVersion } from "./site-versions.js";
 
@@ -25,15 +26,6 @@ const destination: PublishDestination = {
   kind: "file-transfer",
   settings: { protocol: "ftps", host: "ftp.example.com", user: "rosa", folder: "/" },
 };
-const LIVE: PublishOutcome = {
-  type: "published",
-  url: "https://rosas.example/",
-  uploaded: 12,
-  unchanged: 0,
-  removed: 1,
-  check: "live",
-  durationMs: 10,
-};
 
 const tempDir = tempDirFactory();
 const open: ProjectStore[] = [];
@@ -41,19 +33,12 @@ afterEach(() => {
   for (const store of open.splice(0)) store.close();
 });
 
-/** A site that passes the publish gate: it has its web address. Its code is half trusted. */
-function publishable(change: (site: SiteDoc) => void = () => undefined): SiteDoc {
-  const site = createSite({
-    name: "Rosa's",
-    language: "en",
-    homeTitle: "Home",
-    notFoundTitle: "Oops",
+/** A site that passes the publish gate, its code half trusted. */
+const publishable = (change: (site: SiteDoc) => void = () => undefined): SiteDoc =>
+  publishableSite((site) => {
+    site.code = { ...site.code, head: TRUSTED, bodyEnd: UNTRUSTED };
+    change(site);
   });
-  site.settings.address.url = "https://rosas.example";
-  site.code = { ...site.code, head: TRUSTED, bodyEnd: UNTRUSTED };
-  change(site);
-  return site;
-}
 
 /**
  * Publish's handlers over a site file holding `site` and `destination`, open as `SESSION`; with

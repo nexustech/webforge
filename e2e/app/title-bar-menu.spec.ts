@@ -1,6 +1,6 @@
-import type { ElectronApplication, Locator, Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { editor } from "./editor.js";
-import { sizeWindow as sizeAndZoom } from "./fits.js";
+import { sizeWindow } from "./fits.js";
 import { reasonlessItems } from "./menu-reasons.js";
 import { closeTitleBarMenus, openTitleBarMenu } from "./menus.js";
 import { expect, test } from "./test.js";
@@ -16,21 +16,8 @@ let page: Page;
 test.beforeEach(async ({ app, page: window }) => {
   page = window;
   // Wide enough for the menus' titles, which fold into one Menu button below 1280 px (#1166).
-  await sizeWindow(app, 1440, 900);
+  await sizeWindow(app, page, { width: 1440, height: 900 });
 });
-
-/** Makes `app`'s window's content width × height. */
-async function sizeWindow(app: ElectronApplication, width: number, height: number): Promise<void> {
-  await app.evaluate(
-    ({ BrowserWindow }, [w, h]) => {
-      const main = BrowserWindow.getAllWindows()[0];
-      main?.unmaximize();
-      main?.setContentSize(w, h);
-    },
-    [width, height] as const,
-  );
-  await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(width);
-}
 
 const menuBar = () => page.getByRole("menubar", { name: "App menu" });
 const title = (name: string) => menuBar().getByRole("menuitem", { name, exact: true });
@@ -112,9 +99,7 @@ test("groups File, Edit and View to fit a 640 px window, and opens the history p
 }) => {
   // A little taller than the smallest window (MIN_WINDOW_SIZE, 600 px), which View and Edit fit
   // from with 24 px rows (#1181), and wide enough for the menus' titles.
-  await sizeWindow(app, 1280, 640);
-  await expect.poll(() => page.evaluate(() => window.innerHeight)).toBeLessThanOrEqual(640);
-  const windowHeight = await page.evaluate(() => window.innerHeight);
+  const { height: windowHeight } = await sizeWindow(app, page, { width: 1280, height: 640 });
 
   for (const name of ["File", "Edit", "View"]) {
     await title(name).click();
@@ -262,14 +247,13 @@ test("shows View as the zoom fits.ts sets draws it: Reset Interface Zoom at 125%
   // zoom: dialog-fit's zoomed rounds see the View people see there.
   const view = page.getByRole("menu", { name: "View" });
   const reset = view.getByRole("menuitem", { name: /^Reset Interface Zoom/ });
-  await sizeAndZoom(app, page, { width: 960, height: 600, zoom: 1.25 });
-  expect(await page.evaluate(() => window.innerWidth)).toBe(768);
+  // 768 CSS px wide, within a pixel, as sizeWindow waits for.
+  await sizeWindow(app, page, { width: 960, height: 600, zoom: 1.25 });
   await openTitleBarMenu(page, "View");
   await expect(reset).toBeVisible();
   await expect(reset).not.toHaveAttribute("aria-disabled", "true");
   await closeTitleBarMenus(page);
-  await sizeAndZoom(app, page, { width: 960, height: 600 });
-  expect(await page.evaluate(() => window.innerWidth)).toBe(960);
+  await sizeWindow(app, page, { width: 960, height: 600 });
   await openTitleBarMenu(page, "View");
   await expect(view.getByRole("menuitem", { name: /^Zoom Out Interface/ })).toBeVisible();
   await expect(reset).toHaveCount(0);
@@ -281,9 +265,7 @@ test("lists Edit in its groups, and the site's settings, theme and stylesheet un
 }) => {
   // As short as the smallest window (MIN_WINDOW_SIZE), where Edit, as View, is taller than the room
   // below it by a row or two (#1181), and wide enough for the menus' titles.
-  await sizeWindow(app, 1280, 600);
-  await expect.poll(() => page.evaluate(() => window.innerHeight)).toBeLessThanOrEqual(600);
-  const windowHeight = await page.evaluate(() => window.innerHeight);
+  const { height: windowHeight } = await sizeWindow(app, page, { width: 1280, height: 600 });
 
   await title("Edit").click();
   const edit = page.getByRole("menu", { name: "Edit" });

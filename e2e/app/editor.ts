@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from "@playwright/test";
+import { type ElectronApplication, expect, type Locator, type Page } from "@playwright/test";
 import { clickOnCanvas, selectSection } from "./canvas-click.js";
 import { boxOf } from "./drag.js";
 import { CANVAS_FRAME, LEFT_PANELS, RIGHT_PANELS, UNDO_STEP } from "./selectors.js";
@@ -60,4 +60,17 @@ export function editor(page: Page) {
       return left.getByRole("treeitem", { name: starts }).first();
     },
   };
+}
+
+/**
+ * Shows the Undo History panel as `app` starts, before the canvas is waited for: a launch's
+ * `afterStart` (test.ts), for a spec whose steps read the panel from the first, as
+ * `test.use({ launch: { afterStart: showUndoHistoryAtStart } })`.
+ */
+export async function showUndoHistoryAtStart(
+  app: Pick<ElectronApplication, "firstWindow">,
+): Promise<void> {
+  await editor(await app.firstWindow())
+    .left.getByRole("tab", { name: "Undo History" })
+    .click();
 }
