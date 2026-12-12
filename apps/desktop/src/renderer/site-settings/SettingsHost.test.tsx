@@ -2,16 +2,28 @@
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
-import { createSettingsRegistry } from "../editor/settings-registry.js";
-import { registerAppSettings, SettingsHost } from "../settings/index.js";
+import { createSettingsRegistry, type SettingsRegistry } from "../editor/settings-registry.js";
+import { registerAppSettings, registerSettingsHost } from "../settings/index.js";
 import { CommandRegistryProvider } from "../shell/command-context.js";
 import { COMMAND_IDS, type CommandId } from "../shell/command-ids.js";
-import { createCommandRegistry } from "../shell/commands.js";
+import { type CommandRegistry, createCommandRegistry } from "../shell/commands.js";
 import { createPreferencesStore } from "../shell/preferences-store.js";
+import { createWindowDialogs, WindowDialogs } from "../shell/window-dialogs.js";
 import { sessionWith } from "../testing/fixtures.js";
 import { registerSiteSettings } from "./site-part.js";
 
 afterEach(cleanup);
+
+/** Settings… and its dialog as a window registers them (#2008), drawn with the window's dialogs. */
+function drawHost(commands: CommandRegistry, settings: SettingsRegistry, siteOpen: boolean) {
+  const windowDialogs = createWindowDialogs();
+  registerSettingsHost({ commands, windowDialogs, settings, siteOpen });
+  render(
+    <CommandRegistryProvider registry={commands}>
+      <WindowDialogs registry={windowDialogs} />
+    </CommandRegistryProvider>,
+  );
+}
 
 /** The window's Settings, with the app's parts and `session`'s site's, and its commands. */
 function setUp(session = sessionWith()) {
@@ -28,11 +40,7 @@ function setUp(session = sessionWith()) {
     "1.0.0",
   );
   registerSiteSettings(settings, session);
-  render(
-    <CommandRegistryProvider registry={commands}>
-      <SettingsHost registry={settings} />
-    </CommandRegistryProvider>,
-  );
+  drawHost(commands, settings, true);
   const run = (id: CommandId) =>
     act(() => {
       commands.run(id);
@@ -47,16 +55,12 @@ function setUp(session = sessionWith()) {
   };
 }
 
-describe("SettingsHost without a site (#1016)", () => {
+describe("Settings… without a site (#1016)", () => {
   it("offers Settings… alone, on the app's parts, with no Site Settings… to grey out", async () => {
     const commands = createCommandRegistry();
     const settings = createSettingsRegistry();
     registerAppSettings(settings, createPreferencesStore(), undefined, "1.0.0");
-    render(
-      <CommandRegistryProvider registry={commands}>
-        <SettingsHost registry={settings} site={false} />
-      </CommandRegistryProvider>,
-    );
+    drawHost(commands, settings, false);
 
     expect(commands.list().map((command) => command.id)).toEqual([COMMAND_IDS.settings]);
     act(() => {
@@ -71,7 +75,7 @@ describe("SettingsHost without a site (#1016)", () => {
   });
 });
 
-describe("SettingsHost (LF-12)", () => {
+describe("Settings… and its dialog (LF-12)", () => {
   it("opens on the section a step asks for, and tells it whether the person saved (3.3)", async () => {
     const { settings, user } = setUp();
     let saved: Promise<boolean> = Promise.resolve(false);
@@ -120,11 +124,7 @@ describe("SettingsHost (LF-12)", () => {
     const commands = createCommandRegistry();
     const settings = createSettingsRegistry();
     registerAppSettings(settings, createPreferencesStore(), () => undefined, "1.0.0");
-    render(
-      <CommandRegistryProvider registry={commands}>
-        <SettingsHost registry={settings} />
-      </CommandRegistryProvider>,
-    );
+    drawHost(commands, settings, true);
     expect(commands.get(COMMAND_IDS.siteSettings)?.enabled).toBe(false);
 
     let remove: () => void = () => undefined;

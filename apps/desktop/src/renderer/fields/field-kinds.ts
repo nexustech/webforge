@@ -7,7 +7,7 @@ import type { FieldDef } from "@webforge/site-components";
  * has a renderer and a story.
  *
  * This is the checklist for a new kind (#979): docs/extending.md and docs/components.md link here.
- * Every kind touches the seven places `pnpm scaffold field-kind` writes:
+ * Every kind touches the nine places `pnpm scaffold field-kind` writes:
  *
  * 1. `FieldDef`, `StoredOne` and `ValueOne` (packages/site-components/src/schema.ts): how it's
  *    described, what it stores, and what a component's render gets; and `FieldValueShape` and
@@ -25,18 +25,22 @@ import type { FieldDef } from "@webforge/site-components";
  * 6. `specOf` (apps/desktop/src/renderer/editor/edit-panel-fields.ts): the Edit panel's spec for
  *    the field.
  * 7. A story of its renderer, next to it, and the kind in this list with the story's title.
+ * 8. `TYPED` (editor-ui's `form/form-engine.tsx`): whether a form checks its value key by key,
+ *    as it's typed, or at once, as a choice made whole (#1756).
+ * 9. `EMPTIABLE` (editor-ui's `form/use-form.ts`): whether a form may mark it optional, a value
+ *    that can be left empty (#1757).
  *
  * And, as the kind needs them:
  *
- * 8. `field-group.ts` (apps/desktop/src/renderer/editor): the Edit panel's tab and group for it,
+ * 10. `field-group.ts` (apps/desktop/src/renderer/editor): the Edit panel's tab and group for it,
  *    if it isn't Content.
- * 9. A file it holds: `placedIn` (apps/desktop/src/renderer/media/media-usage.ts) finds it, so
+ * 11. A file it holds: `placedIn` (apps/desktop/src/renderer/media/media-usage.ts) finds it, so
  *    Media counts it as placed and copying an element carries it to another site
  *    (`element-clipboard.ts`); `field-kind-files.test.ts` lists every kind, and fails to
  *    type-check until a new one says whether it holds a file.
- * 10. `render-static.tsx` (packages/site-components): if the export draws or collects it
+ * 12. `render-static.tsx` (packages/site-components): if the export draws or collects it
  *    specially, as `mediaUsedBy` and `documentsLinkedBy` collect the files it copies.
- * 11. The model: a zod schema for a stored value that isn't a plain one, and a migration if old
+ * 13. The model: a zod schema for a stored value that isn't a plain one, and a migration if old
  *    documents hold it another way.
  *
  * Its words go through `t()` (the glossary, research/product/01-terminology.md).

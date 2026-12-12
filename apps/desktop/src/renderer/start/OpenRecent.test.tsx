@@ -1,19 +1,24 @@
 // @vitest-environment happy-dom
+
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Toaster, TooltipProvider } from "@webforge/editor-ui";
+import { t } from "@webforge/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ProjectResult, RecentSite } from "../../shared/ipc-contract.js";
+import { createSettingsRegistry } from "../editor/settings-registry.js";
 import { reportFailure } from "../log.js";
 import { CommandRegistryProvider } from "../shell/command-context.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { type CommandRegistry, createCommandRegistry } from "../shell/commands.js";
+import { createPreferencesStore } from "../shell/preferences-store.js";
 import { TitleBar } from "../shell/TitleBar.js";
+import { createWindowDialogs, WindowDialogs } from "../shell/window-dialogs.js";
 import { LONG_NAMES } from "../testing/fixtures.js";
 import { fakePreloadApi } from "../testing/preload.js";
-import { OpenRecent } from "./OpenRecent.js";
 import { endSiteOpening } from "./open-site.js";
-import { SiteCommands } from "./SiteCommands.js";
+import { createRecentList } from "./recent-list.js";
+import { registerSiteCommands } from "./register-site-commands.js";
 
 vi.mock("../log.js", () => ({ reportFailure: vi.fn() }));
 
@@ -63,21 +68,33 @@ function api(recent: RecentSite[], result: ProjectResult = { status: "opened", p
 async function setUp(fake: ReturnType<typeof api>) {
   const registry = createCommandRegistry();
   const restart = vi.fn();
+  const windowDialogs = createWindowDialogs();
+  // The editor's window's message, naming File › Open Site….
+  const recentSites = createRecentList(fake, t("site.start.listUnreadable"));
+  // As a window registers them (#2008): the site commands, Open Recent among them.
+  registerSiteCommands({
+    api: fakePreloadApi({ project: fake, templates: { list: async () => [] } }),
+    commands: registry,
+    windowDialogs,
+    info: { name: "Webforge", version: "1.0.0" },
+    siteOpen: true,
+    preferences: createPreferencesStore(),
+    settings: createSettingsRegistry(),
+    recentSites,
+    startOver: restart,
+  });
   render(
     <CommandRegistryProvider registry={registry}>
       <TooltipProvider>
         <TitleBar siteName="Bloom Bakery" />
-        <SiteCommands
-          api={fakePreloadApi({ project: fake, templates: { list: async () => [] } })}
-          restart={restart}
-        />
+        <WindowDialogs registry={windowDialogs} />
         <Toaster theme="dark" />
       </TooltipProvider>
     </CommandRegistryProvider>,
   );
   await waitFor(() => expect(fake.listRecent).toHaveBeenCalled());
   await act(async () => undefined);
-  return { registry, restart };
+  return { registry, restart, recentSites };
 }
 
 /** Open Recent's submenu, as its commands. */
@@ -241,32 +258,20 @@ describe("File › Open Recent (3.18, PF-1)", () => {
     expect(sub.isConnected).toBe(false);
   });
 
-  it("keeps its commands when the start screen's list hands it a new `changed`, and calls the latest (R2)", async () => {
-    // ADR 0010: correctness never depends on memoization, so `changed` may be new on every render.
-    const fake = api([site("Bakery", 2)], { status: "failed", reason: "not-found" });
-    const registry = createCommandRegistry();
-    const register = vi.spyOn(registry, "register");
-    const sites = [site("Bakery", 2)];
-    const first = vi.fn();
-    const latest = vi.fn();
-    const shown = (changed: () => void) => (
-      <CommandRegistryProvider registry={registry}>
-        <OpenRecent project={fake} recent={{ sites, changed }} />
-      </CommandRegistryProvider>
-    );
-    const { rerender } = render(shown(first));
-    const registered = register.mock.calls.length;
+  it("shares one list with the start screen's: relisted there, its submenu follows (#2008)", async () => {
+    const fake = api([site("Bakery", 2)]);
+    const { registry, recentSites } = await setUp(fake);
+    expect(submenu(registry).map((command) => command.label)).toEqual(["Bakery", "Clear Recent…"]);
 
-    rerender(shown(() => undefined));
-    rerender(shown(latest));
-    expect(register.mock.calls.length).toBe(registered);
-
-    // A site whose file has gone: the list is read again through the newest `changed`.
+    fake.listRecent.mockResolvedValue([site("Bakery", 2), site("Florist", 3)]);
     await act(async () => {
-      registry.run(`site.openRecent.${"2".repeat(32)}`);
+      await recentSites.relist();
     });
-    await waitFor(() => expect(latest).toHaveBeenCalledOnce());
-    expect(first).not.toHaveBeenCalled();
+    expect(submenu(registry).map((command) => command.label)).toEqual([
+      "Florist",
+      "Bakery",
+      "Clear Recent…",
+    ]);
   });
 
   it("says when a site's file has gone, and lists the sites again without it", async () => {

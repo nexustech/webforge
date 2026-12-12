@@ -4,7 +4,7 @@ id: getting-started
 title: Getting started
 summary: Make your first site, with the quick start, a template or an example.
 related: [the-editor, templates, pages, themes, preview, publish, export, what-you-get, moving-from-another-builder]
-updated: 2026-12-06
+updated: 2026-12-12
 ---
 
 # Getting started
@@ -38,6 +38,7 @@ On the right, **Recent sites** lists the sites you've opened, newest first.
 - **Search sites** finds one by its name, file name or folder.
 - The pin, beside the site's name, keeps a site at the top of the list.
 - The **×** takes a site off the list. It doesn't delete the site's file.
+- If the list of recent sites can't be read, a message at the bottom of the window says so, and the list stays empty. Open your site with **Open a Site…** instead.
 
 If a file can't be opened, such as one that isn't a site, a message above the list says why and what to choose instead, with **Choose Another File…**. A site you double-clicked that can't be opened says the same in a message of its own, with **Choose Another File…** and **Close**; a site saved by a newer version of {appName} has **Close** only, as updating {appName} is what opens it.
 

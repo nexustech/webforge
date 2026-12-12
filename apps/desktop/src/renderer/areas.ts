@@ -48,6 +48,7 @@ import { siteCheckArea } from "./site-check/area.js";
 import { canvasSettingsArea, siteCodeArea, siteSettingsArea } from "./site-settings/area.js";
 import { closeSiteArea } from "./start/close-site.js";
 import { keptCopyArea } from "./start/kept-copy.js";
+import { siteCommandsArea } from "./start/register-site-commands.js";
 import { saveSiteZipArea } from "./start/save-site-zip.js";
 import { startupNoticesArea } from "./start/startup-notices.js";
 import { crashReportsArea } from "./storage/area.js";
@@ -109,6 +110,8 @@ export const WINDOW_AREAS: readonly Area<WindowContext>[] = [
   // The Help menu's own items, there with no site open, which the start screen has too (#2007).
   shellArea,
   reportProblemArea,
+  // New Site, Open Site, Open Recent and the rest, heading File (#2008), as on the start screen.
+  siteCommandsArea,
   sitePanelArea,
   pageCommandsArea,
   layersPanelArea,

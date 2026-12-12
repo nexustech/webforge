@@ -200,6 +200,10 @@ describe("newComponent", () => {
       join(root, "packages/i18n/src/en/components/basic.ts"),
       'export const basic = {\n  "category.text": "Text",\n  "category.layout": "Layout",\n} as const;\n',
     );
+    writeFileSync(
+      join(root, "packages/site-components/src/content-width.test.tsx"),
+      'const DEFAULTS: Readonly<Record<string, ContentWidth>> = {\n  Hero: "wide",\n};\n',
+    );
     mkdirSync(join(root, "docs/help"), { recursive: true });
     writeFileSync(
       join(root, "docs/help/sections.md"),
@@ -231,10 +235,16 @@ describe("newComponent", () => {
       "packages/i18n/src/en/components/priceList.ts",
       "packages/site-components/src/catalogue/index.ts",
       "packages/i18n/src/en/components/index.ts",
+      "packages/site-components/src/content-width.test.tsx",
       "docs/help/sections.md",
     ]);
     const read = (path: string) => readFileSync(join(at, path), "utf8");
     expect(read(written[0] ?? "")).toContain("defineSection");
+    // Every section's default width is listed, at the width its module gives it (#2381).
+    expect(read(written[0] ?? "")).toContain('contentWidth: "narrow",');
+    expect(read("packages/site-components/src/content-width.test.tsx")).toContain(
+      '  Hero: "wide",\n  PriceList: "narrow",\n};',
+    );
     expect(read("packages/site-components/src/catalogue/index.ts")).toContain(
       "priceListComponents,",
     );
@@ -362,6 +372,11 @@ describe("pnpm new-component", () => {
     );
     write("packages/i18n/src/en/components/basic.ts", '{ "category.text": "Text" }\n');
     write("docs/help/elements.md", "---\nid: elements\nupdated: 2026-11-01\n---\n\n# Elements\n");
+    write("docs/help/sections.md", "---\nid: sections\nupdated: 2026-11-01\n---\n\n# Sections\n");
+    write(
+      "packages/site-components/src/content-width.test.tsx",
+      'const DEFAULTS: Readonly<Record<string, ContentWidth>> = {\n  Hero: "wide",\n};\n',
+    );
     return root;
   }
   const printed = (stream: { mock: { calls: unknown[][] } }) =>
@@ -388,7 +403,23 @@ describe("pnpm new-component", () => {
 
     expect(printed(output)).toContain("wrote docs/help/elements.md");
     expect(printed(output)).toContain("word its help page's heading, then pnpm check:quick");
+    // An element has no content width of its own to note.
+    expect(printed(output)).not.toContain("content-width.test.tsx");
     expect(process.exitCode).toBeUndefined();
+  });
+
+  it("asks for a section's width entry to say when it came (#2381)", () => {
+    const at = repository();
+    const output = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+
+    main(["PriceList", "--place", "section", "--help-page", "sections", "--category", "text"], {
+      root: at,
+      steps: { format: () => true, catalogueData: () => true },
+    });
+
+    expect(printed(output)).toContain(
+      "content-width.test.tsx's DEFAULTS a // New in <item> comment",
+    );
   });
 
   it("says when it can't, or when formatting or the catalogue's data failed", () => {
@@ -420,6 +451,7 @@ describe("new-component's output passes help-check (#979)", () => {
     const root = tempDir();
     for (const path of [
       "packages/site-components/src/catalogue",
+      "packages/site-components/src/content-width.test.tsx",
       "packages/i18n/src/en",
       HELP_PATHS.pages,
       HELP_PATHS.catalogue,
