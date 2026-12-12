@@ -187,6 +187,13 @@ The examples are the ones the reviews gave; most have been fixed since, and they
 - **Instead:** a thumbnail, a preview or a version's picture is taken of the page alone, with the editor's outlines, bars, badges and grips off. A new place that takes one uses the way the others do, and its test looks for those marks in the picture ([UI rules](ui-rules.md#8-rules-from-the-earlier-reviews-and-states-not-yet-tested)).
 - **Found by:** UX/UI review of 19 Nov F13; #1561.
 
+### 33. A menu item that runs its dialog while the menu is still open
+
+- **Looks like:** a menu item whose `onSelect` runs the command or opens the dialog itself: the title bar's `AppMenu` ran `registry.run(command.id)` there (#2385). The dialog opens with the focus on the menu item, takes that item for what opened it, and the item has gone by the time the dialog closes. So Esc puts the focus on the page, not back where the person was. A dialog with a field loses its focus to the closing menu instead.
+- **Why it hurts:** a keyboard or screen-reader user starts again from the top of the window after every dialog opened from a menu, while the same dialog opened by its shortcut gives the focus back (5.5). No check fails it: the dialog opens and closes as it should.
+- **Instead:** choose in `onSelect` with editor-ui's `useMenuDialog`, and open the dialog from its `onCloseAutoFocus`, once the menu has closed. Where the menu can run any command, as the title bar's can, give the focus back to what had it as the menu opened before running it.
+- **Found by:** the panels' menus, which `useMenuDialog` was written for (PR 390); #2385, the title bar's menus, found trying PR 2380 in the running app.
+
 ## Tests
 
 ### 19. Measuring once what the app or the platform settles a moment later

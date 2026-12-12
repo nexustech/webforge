@@ -752,3 +752,117 @@ describe("CommandBox", () => {
     ).toEqual(["help.about", COMMAND_IDS.undo]);
   });
 });
+
+describe("the title bar's menus run a chosen command once the menu has closed (#2385)", () => {
+  /** The title bar, a Preview button beside it, and a File command that notes where the focus is. */
+  function drawWithPreview() {
+    const registry = createCommandRegistry();
+    const ran: { readonly focused: string | undefined; readonly menuOpen: boolean }[] = [];
+    registry.register({
+      id: "site.settings",
+      label: "Site Settings…",
+      menu: "file",
+      run: () => {
+        ran.push({
+          focused: document.activeElement?.textContent ?? undefined,
+          menuOpen: document.querySelector('[role="menu"]') !== null,
+        });
+      },
+    });
+    render(
+      <CommandRegistryProvider registry={registry}>
+        <TooltipProvider>
+          <button type="button">Preview</button>
+          <TitleBar siteName="Bloom Bakery" />
+          <WindowDialogs registry={aboutDialog(registry)} />
+        </TooltipProvider>
+      </CommandRegistryProvider>,
+    );
+    const [wide, narrow] = screen.getAllByRole("menubar", { name: "App menu" });
+    return {
+      ran,
+      wide: wide as HTMLElement,
+      narrow: narrow as HTMLElement,
+      preview: screen.getByRole("button", { name: "Preview" }),
+    };
+  }
+
+  it("runs it with the menu closed and the focus back where it was, from the pointer", async () => {
+    const { ran, wide, preview } = drawWithPreview();
+    preview.focus();
+
+    await userEvent.click(within(wide).getByRole("menuitem", { name: "File" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Site Settings…" }));
+
+    expect(ran).toEqual([{ focused: "Preview", menuOpen: false }]);
+  });
+
+  it("gives the focus back to the menu's title when the menu was opened from it by the keyboard", async () => {
+    const { ran, wide } = drawWithPreview();
+    const file = within(wide).getByRole("menuitem", { name: "File" });
+    file.focus();
+
+    await userEvent.keyboard("{Enter}");
+    await screen.findByRole("menuitem", { name: "Site Settings…" });
+    await userEvent.keyboard("{Enter}");
+
+    expect(ran).toEqual([{ focused: "File", menuOpen: false }]);
+    expect(document.activeElement).toBe(file);
+  });
+
+  it("does the same from the folded Menu button", async () => {
+    const { ran, narrow, preview } = drawWithPreview();
+    preview.focus();
+
+    await userEvent.click(within(narrow).getByRole("menuitem", { name: "Menu" }));
+    await userEvent.click(within(screen.getByRole("menu")).getByRole("menuitem", { name: "File" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Site Settings…" }));
+
+    expect(ran).toEqual([{ focused: "Preview", menuOpen: false }]);
+  });
+
+  it("never gives a later opening an earlier one's place: with nothing focused, the title", async () => {
+    const { ran, wide, preview } = drawWithPreview();
+    preview.focus();
+    await userEvent.click(within(wide).getByRole("menuitem", { name: "File" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Site Settings…" }));
+
+    // The second opening begins with the focus on nothing.
+    preview.blur();
+    await userEvent.click(within(wide).getByRole("menuitem", { name: "File" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Site Settings…" }));
+
+    expect(ran).toEqual([
+      { focused: "Preview", menuOpen: false },
+      { focused: "File", menuOpen: false },
+    ]);
+  });
+
+  it("runs a chosen command once: a menu closed after it without a choice runs nothing", async () => {
+    const { ran, wide, preview } = drawWithPreview();
+    preview.focus();
+    await userEvent.click(within(wide).getByRole("menuitem", { name: "File" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Site Settings…" }));
+
+    await userEvent.click(within(wide).getByRole("menuitem", { name: "File" }));
+    await screen.findByRole("menuitem", { name: "Site Settings…" });
+    await userEvent.keyboard("{Escape}");
+
+    expect(ran).toHaveLength(1);
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+  it("gives the focus back to where it was as a dialog opened from a menu closes", async () => {
+    const { wide, preview } = drawWithPreview();
+    preview.focus();
+
+    await userEvent.click(within(wide).getByRole("menuitem", { name: "Help" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "About Webforge" }));
+    await screen.findByRole("dialog");
+    await userEvent.keyboard("{Escape}");
+
+    await act(async () => undefined);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(preview);
+  });
+});

@@ -81,6 +81,32 @@ test("opens another menu clicked while the first is still closing (#689)", async
   await expect(file).toBeVisible();
 });
 
+test("gives the focus back to where it was as a dialog opened from a menu closes, folded too (#2385)", async ({
+  app,
+}) => {
+  const preview = page.getByRole("button", { name: "Preview", exact: true }).first();
+  const settings = page.getByRole("dialog", { name: "Settings", exact: true });
+
+  await preview.focus();
+  await title("Site").click();
+  await page.getByRole("menuitem", { name: "Site Settings…" }).click();
+  await expect(settings).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(settings).toBeHidden();
+  await expect(preview).toBeFocused();
+
+  // Folded into the Menu button, in the app's smallest window.
+  await sizeWindow(app, page, { width: 960, height: 600 });
+  await preview.focus();
+  await page.getByRole("menuitem", { name: "Menu", exact: true }).click();
+  await page.getByRole("menu").getByRole("menuitem", { name: "File", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Settings…", exact: true }).click();
+  await expect(settings).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(settings).toBeHidden();
+  await expect(preview).toBeFocused();
+});
+
 test("closes an open menu from its title, or a press outside it", async () => {
   const view = page.getByRole("menu", { name: "View" });
   await title("View").click();

@@ -11,11 +11,12 @@ import {
   MenubarSubTrigger,
   MenubarTrigger,
   reasonsShown,
+  useMenuDialog,
   WithTooltip,
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { MenuIcon } from "lucide-react";
-import { Fragment, type ReactNode } from "react";
+import { Fragment, type ReactNode, useRef } from "react";
 import { CommandLabel, commandItemProps, reasonOf } from "./CommandLabel.js";
 import { useCommandRegistry, useCommands } from "./command-context.js";
 import { type Command, type MenuId, menuEntries } from "./commands.js";
@@ -38,17 +39,69 @@ const MENU_LABELS = {
  * command does (#1010). While the title bar is narrower than 1280 px the menus' titles fold into
  * one Menu button, whose menu has them as submenus, in the same order and groups (#1166): there,
  * the words would leave no room for the search box, Site Check's count and Publish.
+ *
+ * A chosen item's command runs once its menu has closed, with the focus given back to what had it
+ * as the menu opened (#2385): a dialog it opens then gives the focus back there as it closes, as it
+ * does when opened by its shortcut. Run as the item was chosen, the dialog took the item, gone by
+ * then, for what opened it, and the focus went to the page.
  */
 export function AppMenu() {
   const registry = useCommandRegistry();
   const commands = useCommands();
+
+  // What had the focus as this opening of the menus began, and the title it began at (#2385).
+  const opening = useRef<{
+    readonly before: HTMLElement | null;
+    readonly title: HTMLElement | null;
+  } | null>(null);
+  // Whether a menu is open: moving from one menu to the next is the same opening.
+  const open = useRef(false);
+  // Whether `remember` has seen the press that opens the next menu.
+  const seen = useRef(false);
+  const remember = (event: { readonly target: EventTarget | null }) => {
+    if (open.current) return;
+    seen.current = true;
+    const document = event.target instanceof Node ? event.target.ownerDocument : null;
+    const active = document?.activeElement;
+    const title = event.target instanceof Element ? event.target.closest("button") : null;
+    opening.current = {
+      // From the keyboard, on a title: the title, which is where the person was.
+      before: active instanceof HTMLElement && active !== document?.body ? active : null,
+      title: title instanceof HTMLElement ? title : null,
+    };
+  };
+  const menuDialog = useMenuDialog<Command["id"]>((id) => {
+    const back = opening.current;
+    opening.current = null;
+    const to = [back?.before, back?.title].find((each) => each?.isConnected === true);
+    to?.focus({ preventScroll: true });
+    registry.run(id);
+  });
+  const closed = (event: Event) => {
+    menuDialog.onCloseAutoFocus(event);
+    // An opening's element serves that opening only.
+    opening.current = null;
+  };
+  const changed = (value: string) => {
+    if (value !== "" && !open.current) {
+      // An opening these handlers didn't see goes back to no element of an earlier one.
+      if (!seen.current) opening.current = null;
+      seen.current = false;
+    }
+    open.current = value !== "";
+  };
+  const menubarProps = {
+    onPointerDownCapture: remember,
+    onKeyDownCapture: remember,
+    onValueChange: changed,
+  };
 
   // `shown`: whether it shows its reason, or the last of its run does (#2187).
   const item = (command: Command, shown: boolean) => (
     <MenubarItem
       key={command.id}
       {...commandItemProps(command, shown)}
-      onSelect={() => registry.run(command.id)}
+      onSelect={() => menuDialog.choose(command.id)}
     >
       <CommandLabel command={command} reasonShown={shown} />
       {command.shortcut !== undefined && (
@@ -108,15 +161,23 @@ export function AppMenu() {
   return (
     <>
       {/* Written out in full: Tailwind finds its classes in the source as they are. */}
-      <Menubar aria-label={t("shell.menu")} className="hidden @min-[1280px]/title-bar:flex">
+      <Menubar
+        {...menubarProps}
+        aria-label={t("shell.menu")}
+        className="hidden @min-[1280px]/title-bar:flex"
+      >
         {menus.map(({ menu, title, content }) => (
           <MenubarMenu key={menu} value={menu}>
             <MenubarTrigger>{title}</MenubarTrigger>
-            <MenubarContent>{content}</MenubarContent>
+            <MenubarContent onCloseAutoFocus={closed}>{content}</MenubarContent>
           </MenubarMenu>
         ))}
       </Menubar>
-      <Menubar aria-label={t("shell.menu")} className="@min-[1280px]/title-bar:hidden">
+      <Menubar
+        {...menubarProps}
+        aria-label={t("shell.menu")}
+        className="@min-[1280px]/title-bar:hidden"
+      >
         <MenubarMenu value="menu">
           <WithTooltip tooltip={t("shell.menu.folded.tooltip")}>
             <MenubarTrigger
@@ -126,7 +187,7 @@ export function AppMenu() {
               <MenuIcon aria-hidden className="size-4" />
             </MenubarTrigger>
           </WithTooltip>
-          <MenubarContent>
+          <MenubarContent onCloseAutoFocus={closed}>
             {menus.map(({ menu, title, content }) => (
               <MenubarSub key={menu}>
                 <MenubarSubTrigger>{title}</MenubarSubTrigger>
