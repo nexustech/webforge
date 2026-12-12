@@ -134,6 +134,30 @@ export function applyEdits(plan: Plan, root = "."): Record<string, string> {
   return changed;
 }
 
+/**
+ * The plan the command's arguments ask for (`args`: what, its name and options) in the repository
+ * at `root`. Throws, saying why, for arguments it can't plan.
+ */
+export function planOfArgs(args: readonly string[], root = "."): Plan {
+  const [what, name] = args;
+  if (!WHATS.includes(what as What) || name === undefined || name.startsWith("--")) {
+    throw new Error(USAGE);
+  }
+  const folder = optionIn(args, "--area");
+  const why = optionIn(args, "--app");
+  const reach: IpcReach | undefined = args.includes("--site")
+    ? { site: true }
+    : why === undefined
+      ? undefined
+      : { site: false, reason: why };
+  return planFor(what as What, name, {
+    root,
+    ...(folder === undefined ? {} : { folder }),
+    ...(reach === undefined ? {} : { reach }),
+    scope: args.includes("--window") ? "window" : "editor",
+  });
+}
+
 const USAGE = [
   "Usage:",
   "  pnpm scaffold area <Name> [--window]",
@@ -162,19 +186,7 @@ export function main(
     return;
   }
   try {
-    const folder = optionIn(args, "--area");
-    const why = optionIn(args, "--app");
-    const reach: IpcReach | undefined = args.includes("--site")
-      ? { site: true }
-      : why === undefined
-        ? undefined
-        : { site: false, reason: why };
-    const plan = planFor(what as What, name, {
-      root,
-      ...(folder === undefined ? {} : { folder }),
-      ...(reach === undefined ? {} : { reach }),
-      scope: args.includes("--window") ? "window" : "editor",
-    });
+    const plan = planOfArgs(args, root);
     const result = scaffold(plan, root, format);
     for (const path of result.written) process.stdout.write(`wrote ${path}\n`);
     for (const path of result.changed) process.stdout.write(`changed ${path}\n`);
