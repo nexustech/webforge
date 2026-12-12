@@ -9,6 +9,7 @@ import { createCommandRegistry } from "./shell/commands.js";
 import { createPreferencesStore } from "./shell/preferences-store.js";
 import type { StartContext } from "./shell/shell-context.js";
 import { createWindowDialogs, WindowDialogs } from "./shell/window-dialogs.js";
+import { createRecentList } from "./start/recent-list.js";
 import { connectStartAreas, START_AREAS } from "./start-areas.js";
 import { fakePreloadApi } from "./testing/preload.js";
 
@@ -25,18 +26,23 @@ const CLAUDE = {
 
 /** The start screen's context, with no session or panels, or the editor's window's as far as it goes. */
 function shellContext(siteOpen: boolean): StartContext {
+  const api = fakePreloadApi({
+    // The templates main lists: none, so no example is offered.
+    templates: { list: async () => [] },
+    mcp: {
+      status: async () => ({ enabled: true, address: null, moved: false, apps: [CLAUDE] }),
+    },
+  });
   return {
-    api: fakePreloadApi({
-      mcp: {
-        status: async () => ({ enabled: true, address: null, moved: false, apps: [CLAUDE] }),
-      },
-    }),
+    api,
     commands: createCommandRegistry({ mac: false }),
     windowDialogs: createWindowDialogs(),
     info: { name: "Webforge", version: "1.0.0" },
     siteOpen,
     preferences: createPreferencesStore(),
     settings: createSettingsRegistry(),
+    recentSites: createRecentList(api.project, "The list couldn't be read."),
+    startOver: () => undefined,
   };
 }
 
@@ -45,7 +51,7 @@ describe("the start screen's areas (#2008)", () => {
     for (const area of START_AREAS) expect(WINDOW_AREAS).toContain(area);
   });
 
-  it("register the Help menu's items, AI apps and Settings' app parts with no site open, and remove them", () => {
+  it("register the Help menu's items, the site commands, AI apps and Settings with no site open, and remove them", () => {
     const ctx = shellContext(false);
     const remove = connectStartAreas(ctx);
     for (const id of [
@@ -55,6 +61,10 @@ describe("the start screen's areas (#2008)", () => {
       COMMAND_IDS.shortcuts,
       COMMAND_IDS.diagnostics,
       COMMAND_IDS.aiApps,
+      COMMAND_IDS.newSite,
+      COMMAND_IDS.openSite,
+      COMMAND_IDS.openRecent,
+      COMMAND_IDS.settings,
     ]) {
       expect(ctx.commands.get(id)).toBeDefined();
     }

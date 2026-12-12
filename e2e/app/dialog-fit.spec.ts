@@ -181,9 +181,11 @@ seeded(
   async ({ app, page }) => {
     const round = FIRST_ROUND;
     if (round === undefined) throw new Error("no rounds");
-    // Opened in a larger window, which is then made the round's size with it open.
-    await readyForRound(app, page, { ...round, width: 1366, height: 768 });
-    const context = { app, page, round };
+    // Opened in a larger window, at 1366 × 768, which the case's context names as its round, as
+    // `start()` gives it elsewhere; the window is then made the round's size with it open.
+    const opened = { ...round, width: 1366, height: 768 };
+    await readyForRound(app, page, opened);
+    const context = { app, page, round: opened };
     const link = CASES.find((each) => each.name === "Link");
     if (link === undefined) throw new Error("no Link case");
     const dialog = await link.open(context);
@@ -202,7 +204,7 @@ seeded(
     // so no type shows it shorter or taller after.
     for (const [before, size] of [
       ["Email", round],
-      ["Page", { ...round, width: 1366, height: 768 }],
+      ["Page", opened],
     ] as const) {
       await choose(before);
       await sizeWindow(app, page, size);

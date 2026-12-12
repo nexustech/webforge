@@ -1,9 +1,10 @@
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
 import { RICH_TEXT } from "@webforge/engine/puck-dom";
 import { BACKGROUND_WAIT } from "./budget.js";
 import { clickOnCanvas } from "./canvas-click.js";
 import { placeCaret } from "./caret.js";
-import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import { editor } from "./editor.js";
+import { type WebforgeApp, waitForCanvas } from "./launch.js";
+import { expect, test } from "./test.js";
 
 // Spell check (1.22, F-ED-19): the system's checker underlines misspellings while editing, and a
 // right-click offers suggestions and Add to Dictionary. Windows and macOS only: on Linux Electron
@@ -11,8 +12,6 @@ import { launchDesktopApp, waitForCanvas } from "./launch.js";
 
 test.skip(process.platform === "linux", "spell check uses the system's checker (Windows, macOS)");
 
-let app: ElectronApplication;
-let page: Page;
 /** Whether this computer's spell checker checks English at all; asked once (see below). */
 let checksEnglish: boolean | undefined;
 
@@ -22,7 +21,7 @@ let checksEnglish: boolean | undefined;
  * system's. Asked in a see-through window with a session of its own, so none of Webforge's settings
  * play a part: where the system can check, a Webforge spell check that broke still fails these tests.
  */
-async function systemChecksEnglish(electronApp: ElectronApplication): Promise<boolean> {
+async function systemChecksEnglish(electronApp: WebforgeApp): Promise<boolean> {
   return electronApp.evaluate(async ({ BrowserWindow, session }) => {
     const partition = "spellcheck-probe";
     if (process.platform === "win32") {
@@ -79,16 +78,17 @@ async function systemChecksEnglish(electronApp: ElectronApplication): Promise<bo
   });
 }
 
-test.beforeEach(async () => {
-  app = await launchDesktopApp();
-  page = await app.firstWindow();
+// The fixture's app (test.ts), its window taken without the canvas's wait, as the probe and the
+// stubbed menu come first; the test on the canvas waits for it itself.
+test.beforeEach(async ({ app }) => {
+  const page = await app.firstWindow();
   checksEnglish ??= await systemChecksEnglish(app);
   test.skip(
     !checksEnglish,
     "this computer's spell checker has no English dictionary (GitHub's Windows runners)",
   );
   // The window starts slowly on a busy machine, after the probe's own window.
-  await expect(page.getByRole("region", { name: "Right panels" })).toBeVisible({
+  await expect(editor(page).right).toBeVisible({
     timeout: BACKGROUND_WAIT,
   });
   // Record the context menu instead of showing a native one the test can't close.
@@ -101,14 +101,11 @@ test.beforeEach(async () => {
   });
 });
 
-test.afterEach(async () => {
-  await app.close();
-});
-
-const shownMenus = () =>
+const shownMenus = (app: WebforgeApp) =>
   app.evaluate(() => (globalThis as { shownMenus?: string[][] }).shownMenus ?? []);
 
-test("offers spelling suggestions for a misspelt word in a text field", async () => {
+test("offers spelling suggestions for a misspelt word in a text field", async ({ app }) => {
+  const page = await app.firstWindow();
   // The system's checker takes its time on a busy machine (#446): room for its wait.
   test.slow();
   if (process.platform === "win32") {
@@ -119,10 +116,7 @@ test("offers spelling suggestions for a misspelt word in a text field", async ()
     expect(languages.some((language) => language.toLowerCase().startsWith("en"))).toBe(true);
   }
 
-  await page
-    .getByRole("region", { name: "Right panels" })
-    .getByRole("tab", { name: "Site" })
-    .click();
+  await editor(page).right.getByRole("tab", { name: "Site" }).click();
   await page.getByRole("button", { name: "Add Page" }).click();
   await page.getByRole("menuitem", { name: "Blank Page…" }).click();
   const field = page.getByRole("textbox", { name: "Page name" });
@@ -142,30 +136,31 @@ test("offers spelling suggestions for a misspelt word in a text field", async ()
           await field.press("Backspace");
         }
         await field.click({ button: "right", position: { x: 50, y: 10 } });
-        return (await shownMenus()).at(-1) ?? [];
+        return (await shownMenus(app)).at(-1) ?? [];
       },
       { timeout: BACKGROUND_WAIT },
     )
     .toContain("Add to Dictionary");
-  const menu = (await shownMenus()).at(-1) ?? [];
+  const menu = (await shownMenus(app)).at(-1) ?? [];
   expect(menu).toContain("bakery");
   expect(menu.slice(-5)).toEqual(["Cut", "Copy", "Paste", "—", "Select All"]);
 });
 
-test("offers spelling suggestions inside rich text on the canvas (1.23)", async () => {
+test("offers spelling suggestions inside rich text on the canvas (1.23)", async ({ app }) => {
+  const page = await app.firstWindow();
   // The system's checker takes its time on a busy machine (#446): room for its wait.
   test.slow();
   // The canvas's cover gone first: a click while it's up lands on it (#2340).
   await waitForCanvas(page);
-  const canvas = page.frameLocator(".editor__canvas iframe");
-  const editor = canvas.locator(`.site-text ${RICH_TEXT}`);
+  const { canvas } = editor(page);
+  const richText = canvas.locator(`.site-text ${RICH_TEXT}`);
   await clickOnCanvas(canvas.getByText("Tell visitors what you do and why they will love it."));
-  await editor.click();
-  await expect(editor).toBeFocused();
-  await placeCaret(editor, "end");
+  await richText.click();
+  await expect(richText).toBeFocused();
+  await placeCaret(richText, "end");
   await page.keyboard.type(" Fresh bakkery ", { delay: 20 });
   // Electron's checker only looks at an editable that doesn't turn it off.
-  await expect(editor).not.toHaveAttribute("spellcheck", "false");
+  await expect(richText).not.toHaveAttribute("spellcheck", "false");
 
   let tries = 0;
   await expect
@@ -174,12 +169,12 @@ test("offers spelling suggestions inside rich text on the canvas (1.23)", async 
         // As in a text field: after the first look, the text changes so a dropped check is asked
         // for again (#563).
         if (tries++ > 0) {
-          await placeCaret(editor, "end");
+          await placeCaret(richText, "end");
           await page.keyboard.press("Space");
           await page.keyboard.press("Backspace");
         }
         // Right-click the misspelt word itself: its place on the page, from a range over it.
-        const at = await editor.evaluate((element) => {
+        const at = await richText.evaluate((element) => {
           const walker = element.ownerDocument.createTreeWalker(element, NodeFilter.SHOW_TEXT);
           for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
             const index = node.textContent?.indexOf("bakkery") ?? -1;
@@ -204,10 +199,10 @@ test("offers spelling suggestions inside rich text on the canvas (1.23)", async 
         });
         if (at === null) return [];
         await page.mouse.click(at.x, at.y, { button: "right" });
-        return (await shownMenus()).at(-1) ?? [];
+        return (await shownMenus(app)).at(-1) ?? [];
       },
       { timeout: BACKGROUND_WAIT },
     )
     .toContain("Add to Dictionary");
-  expect((await shownMenus()).at(-1) ?? []).toContain("bakery");
+  expect((await shownMenus(app)).at(-1) ?? []).toContain("bakery");
 });

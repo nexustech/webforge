@@ -7,3 +7,5 @@
 // and says it's opening as every other way in does (#1788).
 // `endSiteOpening` ends the wait as a restart would, for other areas' tests.
 export { endSiteOpening, openSiteWith } from "./open-site.js";
+// The window's recent sites (3.18, #2008), for a test that builds a window's context.
+export { createRecentList } from "./recent-list.js";

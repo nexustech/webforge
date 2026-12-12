@@ -840,7 +840,7 @@ export const CASES: readonly FitCase[] = [
         .getByRole("banner")
         .getByRole("button", { name: /^Site Check: / })
         .click();
-      return shown(page.getByRole("region", { name: "Bottom panel" }));
+      return shown(editor(page).drawer);
     },
   },
   {
@@ -848,7 +848,7 @@ export const CASES: readonly FitCase[] = [
     kind: "panel",
     open: async ({ page }) => {
       await page.keyboard.press("ControlOrMeta+f");
-      return shown(page.getByRole("region", { name: "Bottom panel" }));
+      return shown(editor(page).drawer);
     },
   },
   // A post's: its Date, Summary, Picture and Tags too (#1443). Last, as it adds a Blog to the
