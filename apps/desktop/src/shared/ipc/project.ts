@@ -136,8 +136,9 @@ export type ReadSiteResult = z.infer<typeof readSiteResultSchema>;
 
 /**
  * Why a call can't use the site it names (R6, #1988): none is open, or another has opened since the
- * renderer loaded (`stale-session`), as when a hand-off replaced it. Declared once: every call
- * about the open site that can fail says so with these first ({@link siteFailure}).
+ * renderer loaded (`stale-session`), as when a hand-off replaced it. Declared once: a call that
+ * fails only for these, plus its own reasons, uses {@link siteFailure}, and longer lists spread
+ * these in.
  */
 export const STALE_REASONS = ["no-site", "stale-session"] as const;
 

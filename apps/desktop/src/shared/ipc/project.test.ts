@@ -25,6 +25,7 @@ describe("a call's failure about the open site (#1988)", () => {
   });
 
   it("lists the stale reasons first, in the order they're declared", () => {
+    // The declared order, pinned on purpose: the contract kit samples a list's first reason.
     expect(STALE_REASONS).toEqual(["no-site", "stale-session"]);
     expect(failure.shape.reason.options).toEqual([
       "no-site",

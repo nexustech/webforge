@@ -13,7 +13,7 @@ export const MAX_ADDRESS_BYTES = 2048;
 /** Outcome of a copy: the elements are on the system clipboard, with their images kept aside. */
 const writeResultSchema = z.discriminatedUnion("status", [
   z.strictObject({ status: z.literal("copied") }),
-  /** `stale-session`: another site opened since the renderer loaded (R6). */
+  // `stale-session`: another site opened since the renderer loaded (R6).
   siteFailure("unknown"),
 ]);
 
