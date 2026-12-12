@@ -10,7 +10,7 @@ import { z } from "zod";
 import type { DomainApi } from "../ipc-api.js";
 import type { IpcEvent } from "../ipc-event.js";
 import { pagePathSchema } from "./preview.js";
-import { projectResultSchema, sessionIdSchema } from "./project.js";
+import { projectResultSchema, sessionIdSchema, siteFailure } from "./project.js";
 import { siteContentSchema } from "./site.js";
 
 /**
@@ -68,15 +68,12 @@ const versionSummarySchema = z.strictObject({
 /** A version as Version History lists it. */
 export type VersionSummary = z.infer<typeof versionSummarySchema>;
 
-/** Why a call about the open site's versions did nothing. */
-const failureSchema = z.strictObject({
-  status: z.literal("failed"),
-  /**
-   * No site is open, another opened since the renderer loaded (`stale-session`), the site is from
-   * a newer Webforge (`read-only`), or something else went wrong.
-   */
-  reason: z.enum(["no-site", "stale-session", "read-only", "unknown"]),
-});
+/**
+ * Why a call about the open site's versions did nothing: no site is open, another opened since the
+ * renderer loaded (`stale-session`), the site is from a newer Webforge (`read-only`), or something
+ * else went wrong.
+ */
+const failureSchema = siteFailure("read-only", "unknown");
 
 const listResultSchema = z.discriminatedUnion("status", [
   z.strictObject({

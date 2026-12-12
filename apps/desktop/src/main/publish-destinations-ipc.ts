@@ -9,6 +9,7 @@ import {
 import type { PublishSignIn } from "@webforge/publish";
 import type { ProjectStore } from "@webforge/storage";
 import type { IpcMain } from "electron";
+import type { StaleReason } from "../shared/ipc/project.js";
 import type {
   ConnectionResult,
   DestinationsResult,
@@ -22,7 +23,7 @@ import { registerDomain } from "./ipc.js";
 import { logFailure } from "./log.js";
 import { type KeyFiles, signInOf } from "./publish-ipc.js";
 import type { PublishSecrets } from "./publish-secrets.js";
-import { type SiteStore, type StaleReason, storeFailure } from "./site-store.js";
+import { type SiteStore, storeFailure } from "./site-store.js";
 
 /** What the destinations' calls are made with; fakes in tests. */
 export type DestinationsDeps = {

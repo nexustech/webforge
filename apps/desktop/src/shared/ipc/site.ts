@@ -10,7 +10,7 @@ import {
   siteSnapshotSchema,
 } from "@webforge/model";
 import { z } from "zod";
-import { sessionIdSchema } from "./project.js";
+import { STALE_REASONS, sessionIdSchema } from "./project.js";
 
 /**
  * An image the export needs, named by its hash: the main process reads its bytes from the open
@@ -201,8 +201,7 @@ const bundleResultSchema = z.discriminatedUnion("status", [
       "not-found",
       "too-large",
       "not-a-file",
-      "no-site",
-      "stale-session",
+      ...STALE_REASONS,
       "read-only",
       "unknown",
     ]),

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { ApiOf } from "../ipc-api.js";
-import { sessionIdSchema } from "./project.js";
+import { sessionIdSchema, siteFailure } from "./project.js";
 
 /**
  * The texts of pieces of the open site's code (#649): Settings' Custom Code parts, Custom Code
@@ -9,10 +9,7 @@ import { sessionIdSchema } from "./project.js";
 const codeTextsSchema = z.array(z.string().max(1_000_000)).max(2_000);
 
 /** Why the main process can't answer for the site a call names. */
-const trustFailureSchema = z.strictObject({
-  status: z.literal("failed"),
-  reason: z.enum(["no-site", "stale-session", "unknown"]),
-});
+const trustFailureSchema = siteFailure("unknown");
 
 const untrustedResultSchema = z.discriminatedUnion("status", [
   z.strictObject({

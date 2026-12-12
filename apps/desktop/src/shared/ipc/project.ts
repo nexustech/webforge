@@ -135,14 +135,33 @@ const readSiteResultSchema = z.discriminatedUnion("status", [
 export type ReadSiteResult = z.infer<typeof readSiteResultSchema>;
 
 /**
+ * Why a call can't use the site it names (R6, #1988): none is open, or another has opened since the
+ * renderer loaded (`stale-session`), as when a hand-off replaced it. Declared once: every call
+ * about the open site that can fail says so with these first ({@link siteFailure}).
+ */
+export const STALE_REASONS = ["no-site", "stale-session"] as const;
+
+/** One of {@link STALE_REASONS}. */
+export type StaleReason = (typeof STALE_REASONS)[number];
+
+/**
+ * The failed answer of a call about the open site: one of {@link STALE_REASONS}, then the call's
+ * own reasons `extra`, in that order, and no other.
+ */
+export const siteFailure = <const E extends readonly string[]>(...extra: E) =>
+  z.strictObject({
+    status: z.literal("failed"),
+    reason: z.enum([...STALE_REASONS, ...extra]),
+  });
+
+/**
  * Why saving changes failed: no site open, another site opened since the renderer loaded
  * (`stale-session`), a read-only site, changes that would break the site, the site's file not
  * kept as an older Webforge wrote it before its format changed (`no-copy`, #1525), or a write
  * error.
  */
 export const COMMIT_FAILURES = [
-  "no-site",
-  "stale-session",
+  ...STALE_REASONS,
   "read-only",
   "invalid",
   "no-copy",
@@ -202,10 +221,7 @@ export type SiteUiChange = z.infer<typeof siteUiChangeSchema>;
 /** Outcome of remembering the editor state with the open site. */
 const uiStateResultSchema = z.discriminatedUnion("status", [
   z.strictObject({ status: z.literal("saved") }),
-  z.strictObject({
-    status: z.literal("failed"),
-    reason: z.enum(["no-site", "stale-session", "read-only", "unknown"]),
-  }),
+  siteFailure("read-only", "unknown"),
 ]);
 
 /** Outcome of remembering the editor state with the open site. */

@@ -3,6 +3,7 @@ import { netlifySiteAccess, PublishError, type NetlifySite as Site } from "@webf
 import type { IpcMain } from "electron";
 import type { NetlifyAccount, NetlifyFailure, NetlifySite } from "../shared/ipc/netlify.js";
 import { netlifyChannels } from "../shared/ipc/netlify.js";
+import type { StaleReason } from "../shared/ipc/project.js";
 import type { AppFeature } from "./app-feature.js";
 import { registerDomain } from "./ipc.js";
 import { logFailure } from "./log.js";
@@ -10,7 +11,7 @@ import type { NetlifySignIns } from "./netlify-auth.js";
 import { createOperations } from "./operations.js";
 import { saveDestination } from "./publish-destinations-ipc.js";
 import type { PublishSecrets } from "./publish-secrets.js";
-import type { SiteStore, StaleReason } from "./site-store.js";
+import type { SiteStore } from "./site-store.js";
 
 /** What the Netlify calls are made with; fakes in tests. */
 export type NetlifyDeps = {

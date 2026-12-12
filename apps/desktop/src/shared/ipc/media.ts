@@ -1,7 +1,7 @@
 import { mediaMetaSchema, sha256HexSchema } from "@webforge/model";
 import { z } from "zod";
 import type { DomainApi } from "../ipc-api.js";
-import { sessionIdSchema } from "./project.js";
+import { sessionIdSchema, siteFailure } from "./project.js";
 
 /** The most thumbnails one `media:prepare-thumbnails` asks for: as many as main keeps (#1682). */
 export const MAX_PREPARED_THUMBNAILS = 300;
@@ -54,11 +54,8 @@ const importResultSchema = z.discriminatedUnion("status", [
     rejected: z.array(rejectedFileSchema),
   }),
   z.strictObject({ status: z.literal("canceled") }),
-  z.strictObject({
-    status: z.literal("failed"),
-    /** `stale-session`: another site opened since the renderer loaded (R6). */
-    reason: z.enum(["no-site", "stale-session", "read-only", "unknown"]),
-  }),
+  /** `stale-session`: another site opened since the renderer loaded (R6). */
+  siteFailure("read-only", "unknown"),
 ]);
 
 /** Outcome of an import. */

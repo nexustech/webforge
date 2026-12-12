@@ -13,7 +13,7 @@ import { z } from "zod";
 import { PUBLISH_FAILURES } from "../export-worker-protocol.js";
 import type { DomainApi } from "../ipc-api.js";
 import type { IpcEvent } from "../ipc-event.js";
-import { sessionIdSchema } from "./project.js";
+import { STALE_REASONS, sessionIdSchema, siteFailure } from "./project.js";
 
 /**
  * Why a connection test failed: the publisher's codes (`PUBLISH_ERROR_CODES`), each worded by the
@@ -112,21 +112,16 @@ const signInStateSchema = z.enum(["saved", "changed", "none"]);
 export type SignInState = z.infer<typeof signInStateSchema>;
 
 /** Why a call about the open site's destinations did nothing. */
-const destinationsFailureSchema = z.strictObject({
-  status: z.literal("failed"),
-  reason: z.enum([
-    "no-site",
-    "stale-session",
-    "read-only",
-    // This computer can't keep secrets encrypted (no keychain on some Linux desktops).
-    "no-keychain",
-    // A key file the main process no longer holds: chosen too long ago.
-    "bad-key",
-    // The site has as many destinations as it may.
-    "full",
-    "unknown",
-  ]),
-});
+const destinationsFailureSchema = siteFailure(
+  "read-only",
+  // This computer can't keep secrets encrypted (no keychain on some Linux desktops).
+  "no-keychain",
+  // A key file the main process no longer holds: chosen too long ago.
+  "bad-key",
+  // The site has as many destinations as it may.
+  "full",
+  "unknown",
+);
 
 /** Why a call about the open site's destinations did nothing, for the person to be told. */
 export type DestinationsFailure = z.infer<typeof destinationsFailureSchema>["reason"];
@@ -194,8 +189,7 @@ const operationIdSchema = z.uuid();
 /** Why a publish failed: what publishing found, or what kept it from starting. */
 export const PUBLISH_FAILURE_REASONS = [
   ...PUBLISH_FAILURES,
-  "no-site",
-  "stale-session",
+  ...STALE_REASONS,
   "no-destination",
   "no-version",
   "unreadable-version",
