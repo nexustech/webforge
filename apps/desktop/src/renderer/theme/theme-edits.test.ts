@@ -11,7 +11,8 @@ import { contrastRatio, FONT_PAIRINGS, hexOf, THEME_PRESETS, themePreset } from 
 import { describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import type { Announcement } from "../editor/editor-session.js";
-import { sessionWith, siteWideForTest, themeAsksForTest } from "../testing/fixtures.js";
+import { sessionWith, siteWideForTest } from "../testing/fixtures.js";
+import { themeAsksForTest } from "../testing/theme-fixtures.js";
 import { TOKEN_CONTROLS, tokenKey } from "./theme-controls.js";
 import {
   addOneOffToOwnColors,
@@ -439,7 +440,7 @@ function naming(...taken: string[]) {
     taken: () => list.map((each) => each.name),
     nameOf: (id: string) => list.find((each) => each.id === id)?.name,
   };
-  return { siteWide: siteWideForTest(), names, list };
+  return { ...themeAsksForTest({ names }), list };
 }
 
 /** The Undo toasts `session`'s steps ask for, in their own words (LF-15). */

@@ -264,8 +264,8 @@ function unaskedCopy(
  * first (D7), and cancelling it changes nothing, and says so (#614); a colour or font change applies
  * at once, saying `reach.toast` with Undo (LF-15). A built-in theme is read-only (2.23, PH2-17):
  * the first change to one makes it the person's own in the same step, under {@link ownCopyName},
- * without asking, and the same one again after an undo ({@link unaskedCopy}); with `builtIn`
- * `"keep"`, a change that's the site's own leaves it built in. False if nothing changed.
+ * without asking, and the same one again after an undo ({@link unaskedCopy}), unless it keeps it
+ * built in. False if nothing changed.
  */
 async function changeTheme(
   session: ThemeSession,
@@ -273,9 +273,15 @@ async function changeTheme(
   label: string,
   reach: Reach,
   recipe: (tokens: ThemeTokens) => void,
-  /** What else the step changes in the site, beside its theme: a deleted colour's uses (#1218). */
-  site?: (draft: SiteDoc) => void,
-  builtIn: "copy" | "keep" = "copy",
+  {
+    site,
+    keepBuiltIn = false,
+  }: {
+    /** What else the step changes in the site, beside its theme: a deleted colour's uses (#1218). */
+    readonly site?: (draft: SiteDoc) => void;
+    /** Leaves a built-in theme built in: the change is the site's own choice, not the theme's. */
+    readonly keepBuiltIn?: boolean;
+  } = {},
 ): Promise<boolean> {
   if (reach?.question !== undefined && !(await confirmed(session, asks, reach.question))) {
     return false;
@@ -292,7 +298,7 @@ async function changeTheme(
   // Read after any wait: the theme as it is when the change is made.
   const now = theme(session);
   const own =
-    builtIn === "copy" && now.own === undefined
+    !keepBuiltIn && now.own === undefined
       ? unaskedCopy(session, now.preset, asks.names)
       : undefined;
   session.edit(
@@ -337,9 +343,8 @@ export function setToken(
       toastId: `theme-token:${control.group}`,
     },
     (tokens) => setTokenValue(tokens, control, value),
-    undefined,
     // The site's own choice (Animations) leaves a built-in theme built in: no copy of it is saved.
-    isSiteWide(control) ? "keep" : "copy",
+    { keepBuiltIn: isSiteWide(control) },
   );
 }
 
@@ -937,8 +942,10 @@ export function deleteOwnColor(
     (tokens) => {
       tokens.ownColors = (tokens.ownColors ?? []).filter((each) => each.id !== id);
     },
-    (draft) => {
-      rewriteOwnColorUses(draft, id, isColorField, rewrite);
+    {
+      site: (draft) => {
+        rewriteOwnColorUses(draft, id, isColorField, rewrite);
+      },
     },
   );
 }
@@ -968,8 +975,10 @@ export async function addOneOffToOwnColors(
     (tokens) => {
       tokens.ownColors = [...(tokens.ownColors ?? []), { id, name: named, color: hexToOklch(hex) }];
     },
-    (draft) => {
-      rewriteOneOffUses(draft, hex, isColorField, toOwnColor(id));
+    {
+      site: (draft) => {
+        rewriteOneOffUses(draft, hex, isColorField, toOwnColor(id));
+      },
     },
   );
   return added ? id : undefined;

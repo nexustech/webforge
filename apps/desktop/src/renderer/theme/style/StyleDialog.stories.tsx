@@ -4,8 +4,8 @@ import { userEvent, within } from "storybook/test";
 import { DEFAULT_PREFERENCES } from "../../../shared/ipc/prefs.js";
 import { starterSite } from "../../../shared/starter-site.js";
 import { createPreferencesStore } from "../../shell/preferences-store.js";
-import { styleAsksForTest } from "../../testing/fixtures.js";
 import { dialogStory } from "../../testing/stories.js";
+import { themeAsksForTest } from "../../testing/theme-fixtures.js";
 import { StyleDialog } from "./StyleDialog.js";
 import { openStyle } from "./style-apply.js";
 import { createStyleDialog, type StyleDialogState } from "./style-state.js";
@@ -64,7 +64,7 @@ const openWith = (scope: StyleDialogState["scope"]): Story =>
         <StyleDialog
           session={session}
           state={state}
-          asks={styleAsksForTest()}
+          asks={themeAsksForTest()}
           preferences={createPreferencesStore()}
           itemPreviews={itemPreviews}
         />
@@ -102,7 +102,7 @@ export const CssTab: Story = {
         <StyleDialog
           session={session}
           state={state}
-          asks={styleAsksForTest()}
+          asks={themeAsksForTest()}
           preferences={createPreferencesStore({
             preferences: { ...DEFAULT_PREFERENCES, editorLevel: "advanced" },
           })}

@@ -9,7 +9,6 @@ import { siteLibrary } from "@webforge/site-components";
 import { starterSite } from "../../shared/starter-site.js";
 import type { CanvasPointer } from "../editor/canvas-pointer.js";
 import { createEditorSession, type EditorSession } from "../editor/editor-session.js";
-import { createOwnThemes, type OwnThemes } from "../editor/own-themes.js";
 import { type CommandRegistry, createCommandRegistry } from "../shell/commands.js";
 import {
   createSiteWideConfirm,
@@ -22,12 +21,6 @@ import {
 } from "../shell/contextual-toolbars.js";
 import { createPanelRegistry, type PanelRegistry } from "../shell/panels.js";
 import { createPreferencesStore, type PreferencesStore } from "../shell/preferences-store.js";
-import type { ThemePanelDeps } from "../theme/register-theme-panel.js";
-import { createStudio } from "../theme/studio/studio-state.js";
-import type { StyleAsks } from "../theme/style/style-apply.js";
-import type { ThemeAsks } from "../theme/theme-edits.js";
-import { fakeFonts } from "./fake-fonts.js";
-import { storyPreloadApi } from "./story-preload.js";
 
 /**
  * The renderer's own fixtures (2.20, B6), for tests and stories in every area: an editor session
@@ -136,54 +129,6 @@ export function siteWideForTest({
     },
   };
   return fixture;
-}
-
-/** The person's own themes (My themes, 2.23) for a test or a story, kept in a story's preload API. */
-export function ownThemesForTest(): OwnThemes {
-  return createOwnThemes(() => storyPreloadApi().themes);
-}
-
-/** A {@link themeAsksForTest}: what a theme change asks with, its confirmations to hand. */
-export type ThemeAsksForTest = ThemeAsks & { readonly siteWide: SiteWideForTest };
-
-/**
- * What a theme change asks with (D7, 2.23), as the window gives it: {@link siteWideForTest}, and the
- * names of the person's own themes, so a change to a built-in theme saves their own as in the app.
- */
-export function themeAsksForTest({
-  agree = true,
-  names = ownThemesForTest(),
-}: {
-  readonly agree?: boolean;
-  readonly names?: ThemeAsks["names"];
-} = {}): ThemeAsksForTest {
-  return { siteWide: siteWideForTest({ agree }), names };
-}
-
-/** What the Theme tab is registered with (2.3a), as the window gives it, in Simple mode unless told. */
-export function themePanelDepsForTest({
-  preferences = createPreferencesStore(),
-}: {
-  readonly preferences?: PreferencesStore;
-} = {}): ThemePanelDeps {
-  return {
-    siteWide: siteWideForTest(),
-    studio: createStudio(),
-    ownThemes: ownThemesForTest(),
-    fonts: () => fakeFonts(),
-    preferences,
-  };
-}
-
-/**
- * What *Style this ‹kind›…* applies with (3.13a), as the window gives it: one
- * {@link siteWideForTest} for a change beyond the page and the theme's look alike.
- */
-export function styleAsksForTest({ agree = true }: { readonly agree?: boolean } = {}): StyleAsks & {
-  readonly siteWide: SiteWideForTest;
-} {
-  const theme = themeAsksForTest({ agree });
-  return { siteWide: theme.siteWide, theme };
 }
 
 /** A {@link canvasPointerForTest}: a canvas pointer, with what it was told to show. */

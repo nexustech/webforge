@@ -7,7 +7,7 @@ import type { StudioState } from "./studio/studio-state.js";
 import { ThemeStudio } from "./studio/ThemeStudio.js";
 import type { ThemeSiteWide } from "./theme-edits.js";
 
-/** What Theme Studio asks with, keeps and draws, where the window has them. */
+/** What Theme Studio asks with, keeps and draws. */
 type ThemeStudioOptions = {
   readonly siteWide: ThemeSiteWide;
   readonly ownThemes: OwnThemes;

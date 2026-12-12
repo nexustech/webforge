@@ -94,8 +94,8 @@ export type ThemeStudioProps = {
   /** Asks before another theme changes every page (D7); a kind's look says so after (M1). */
   readonly siteWide: ThemeSiteWide;
   /**
-   * My themes (2.23): listed first, with New theme, Rename and Delete, and asked for a name before
-   * the first change to a built-in theme, which is read-only.
+   * My themes (2.23): listed first, with New theme, Rename and Delete; the first change to a
+   * built-in theme, which is read-only, saves the person's own under a name clear of theirs.
    */
   readonly ownThemes: OwnThemes;
   /**

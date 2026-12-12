@@ -8,16 +8,10 @@ import { DEFAULT_THEME, themeIdSchema } from "@webforge/model";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_PREFERENCES } from "../../shared/ipc/prefs.js";
 import { starterSite } from "../../shared/starter-site.js";
-import { createOwnThemes } from "../editor/own-themes.js";
 import { themePreviewOf } from "../editor/theme-preview.js";
 import { createPreferencesStore } from "../shell/preferences-store.js";
-import {
-  ownThemesForTest,
-  registriesForTest,
-  sessionWith,
-  siteWideForTest,
-  themePanelDepsForTest,
-} from "../testing/fixtures.js";
+import { registriesForTest, sessionWith, siteWideForTest } from "../testing/fixtures.js";
+import { ownThemesForTest, themePanelDepsForTest } from "../testing/theme-fixtures.js";
 import { registerThemePanel } from "./register-theme-panel.js";
 import { createStudio } from "./studio/studio-state.js";
 import { ThemePanel } from "./ThemePanel.js";
@@ -300,11 +294,7 @@ describe("the Theme tab's own themes (2.23, PH2-17)", () => {
       ...structuredClone(DEFAULT_THEME),
       own: { id: themeIdSchema.parse("theme0000000000n"), name: "Night" },
     };
-    const ownThemes = createOwnThemes(() => ({
-      list: () => Promise.resolve([night]),
-      keep: () => Promise.resolve("kept" as const),
-      remove: () => Promise.resolve(null),
-    }));
+    const ownThemes = ownThemesForTest([night]);
     const askName = vi.spyOn(ownThemes, "askName");
     render(<ThemePanel siteWide={siteWideForTest()} session={session} ownThemes={ownThemes} />);
 

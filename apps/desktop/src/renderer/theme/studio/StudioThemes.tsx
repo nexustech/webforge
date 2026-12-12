@@ -98,16 +98,16 @@ function ThemeCard({
 type StudioThemesProps = {
   /** The site's theme. */
   readonly theme: ThemeTokens;
-  /** The person's own themes (2.23), listed first; none without My themes. */
-  readonly own?: readonly OwnTheme[];
+  /** The person's own themes (2.23), listed first. */
+  readonly own: readonly OwnTheme[];
   /** Uses a theme: one of the person's own or a built-in one (asked first, D7). */
   readonly onChoose: (theme: ThemeTokens) => void;
-  /** *New theme…*: starts one of the person's own; not offered without it. */
-  readonly onNew?: () => void;
+  /** *New theme…*: starts one of the person's own. */
+  readonly onNew: () => void;
   /** Renames one of the person's own themes. */
-  readonly onRename?: (theme: OwnTheme) => void;
+  readonly onRename: (theme: OwnTheme) => void;
   /** Deletes one of the person's own themes from this computer. */
-  readonly onDelete?: (theme: OwnTheme) => void;
+  readonly onDelete: (theme: OwnTheme) => void;
 };
 
 /** A heading over a group of theme cards. */
@@ -130,85 +130,75 @@ const GRID = "m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr)
  */
 export function StudioThemes({
   theme,
-  own = [],
+  own,
   onChoose,
   onNew,
   onRename,
   onDelete,
 }: StudioThemesProps) {
-  const mine = onNew !== undefined || own.length > 0;
   const mineId = useId();
   const builtInId = useId();
   return (
     <div className="flex flex-col gap-2">
-      {mine ? (
-        <section aria-labelledby={mineId} className="flex flex-col gap-1">
-          <div className="flex items-center gap-2">
-            <GroupHeading id={mineId}>{t("theme.own.mine")}</GroupHeading>
-            {onNew === undefined ? null : (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                className="ml-auto"
-                aria-haspopup="dialog"
-                onClick={onNew}
-              >
-                <PlusIcon aria-hidden className="size-3.5" />
-                {t("theme.own.new")}
-              </Button>
-            )}
-          </div>
-          {own.length === 0 ? (
-            <EmptyState>{t("theme.own.none")}</EmptyState>
-          ) : (
-            <ul aria-labelledby={mineId} className={GRID}>
-              {own.map((each) => (
-                <li key={each.own.id} className="flex flex-col gap-0.5">
-                  <ThemeCard
-                    theme={each}
-                    current={theme.own?.id === each.own.id}
-                    onChoose={() => onChoose(each)}
-                  />
-                  <span className="flex justify-end gap-0.5">
-                    {onRename === undefined ? null : (
-                      <Button
-                        type="button"
-                        size="icon-sm"
-                        variant="ghost"
-                        aria-label={t("theme.own.rename", { name: each.own.name })}
-                        tooltip={t("theme.own.rename", { name: each.own.name })}
-                        aria-haspopup="dialog"
-                        onClick={() => onRename(each)}
-                      >
-                        <PencilIcon aria-hidden />
-                      </Button>
-                    )}
-                    {onDelete === undefined ? null : (
-                      <Button
-                        type="button"
-                        size="icon-sm"
-                        variant="ghost"
-                        aria-label={t("theme.own.delete", { name: each.own.name })}
-                        tooltip={t("theme.own.delete", { name: each.own.name })}
-                        aria-haspopup="dialog"
-                        onClick={() => onDelete(each)}
-                      >
-                        <Trash2Icon aria-hidden />
-                      </Button>
-                    )}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      ) : null}
+      <section aria-labelledby={mineId} className="flex flex-col gap-1">
+        <div className="flex items-center gap-2">
+          <GroupHeading id={mineId}>{t("theme.own.mine")}</GroupHeading>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="ml-auto"
+            aria-haspopup="dialog"
+            onClick={onNew}
+          >
+            <PlusIcon aria-hidden className="size-3.5" />
+            {t("theme.own.new")}
+          </Button>
+        </div>
+        {own.length === 0 ? (
+          <EmptyState>{t("theme.own.none")}</EmptyState>
+        ) : (
+          <ul aria-labelledby={mineId} className={GRID}>
+            {own.map((each) => (
+              <li key={each.own.id} className="flex flex-col gap-0.5">
+                <ThemeCard
+                  theme={each}
+                  current={theme.own?.id === each.own.id}
+                  onChoose={() => onChoose(each)}
+                />
+                <span className="flex justify-end gap-0.5">
+                  <Button
+                    type="button"
+                    size="icon-sm"
+                    variant="ghost"
+                    aria-label={t("theme.own.rename", { name: each.own.name })}
+                    tooltip={t("theme.own.rename", { name: each.own.name })}
+                    aria-haspopup="dialog"
+                    onClick={() => onRename(each)}
+                  >
+                    <PencilIcon aria-hidden />
+                  </Button>
+                  <Button
+                    type="button"
+                    size="icon-sm"
+                    variant="ghost"
+                    aria-label={t("theme.own.delete", { name: each.own.name })}
+                    tooltip={t("theme.own.delete", { name: each.own.name })}
+                    aria-haspopup="dialog"
+                    onClick={() => onDelete(each)}
+                  >
+                    <Trash2Icon aria-hidden />
+                  </Button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
       <section aria-labelledby={builtInId} className="flex flex-col gap-1">
-        {mine ? <GroupHeading id={builtInId}>{t("theme.own.builtIn")}</GroupHeading> : null}
+        <GroupHeading id={builtInId}>{t("theme.own.builtIn")}</GroupHeading>
         <ul
-          aria-label={mine ? undefined : t("theme.studio.section.themes")}
-          aria-labelledby={mine ? builtInId : undefined}
+          aria-labelledby={builtInId}
           // Room around the cards for the chosen one's ring.
           className={GRID}
         >

@@ -3,8 +3,8 @@ import type { NodeDoc, SiteDoc } from "@webforge/model";
 import { within } from "storybook/test";
 import { starterSite } from "../../../shared/starter-site.js";
 import { createPreferencesStore } from "../../shell/preferences-store.js";
-import { styleAsksForTest } from "../../testing/fixtures.js";
 import { dialogStory, scrollToTop } from "../../testing/stories.js";
+import { themeAsksForTest } from "../../testing/theme-fixtures.js";
 import { StyleDialog } from "./StyleDialog.js";
 import { openStyle } from "./style-apply.js";
 import { createStyleDialog } from "./style-state.js";
@@ -57,7 +57,7 @@ const groupStory = (
         <StyleDialog
           session={session}
           state={state}
-          asks={styleAsksForTest()}
+          asks={themeAsksForTest()}
           preferences={createPreferencesStore()}
         />
       );

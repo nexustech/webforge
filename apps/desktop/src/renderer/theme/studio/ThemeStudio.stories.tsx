@@ -4,9 +4,9 @@ import { themePreset } from "@webforge/themes";
 import type { OwnTheme } from "../../../shared/ipc/themes.js";
 import { starterSite } from "../../../shared/starter-site.js";
 import type { ItemPreviews } from "../../editor/areas.js";
-import { createOwnThemes } from "../../editor/own-themes.js";
-import { ownThemesForTest, siteWideForTest } from "../../testing/fixtures.js";
+import { siteWideForTest } from "../../testing/fixtures.js";
 import { dialogStory } from "../../testing/stories.js";
+import { ownThemesForTest } from "../../testing/theme-fixtures.js";
 import { createStudio, type StudioSection } from "./studio-state.js";
 import { ThemeStudio } from "./ThemeStudio.js";
 
@@ -75,15 +75,10 @@ function mine(preset: string, id: string, name: string): OwnTheme {
 export const MyThemes: Story = dialogStory((session) => {
   const studio = createStudio();
   studio.setState({ open: true, section: "themes" });
-  const ownThemes = createOwnThemes(() => ({
-    list: () =>
-      Promise.resolve([
-        mine("bistro", "theme0000000000a", "Bakery"),
-        mine("clarity", "theme0000000000b", "Corner shop"),
-      ]),
-    keep: () => Promise.resolve("kept" as const),
-    remove: () => Promise.resolve(null),
-  }));
+  const ownThemes = ownThemesForTest([
+    mine("bistro", "theme0000000000a", "Bakery"),
+    mine("clarity", "theme0000000000b", "Corner shop"),
+  ]);
   return (
     <ThemeStudio
       session={session}

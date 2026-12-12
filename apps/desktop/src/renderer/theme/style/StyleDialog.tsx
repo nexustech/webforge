@@ -20,12 +20,12 @@ import type { ItemCssServices } from "../../editor/ItemCssView.js";
 import { useDocument, useUi } from "../../editor/use-document.js";
 import { type PreferencesStore, usePreferences } from "../../shell/preferences-store.js";
 import { PreviewStrip, StylingFrame } from "../StylingFrame.js";
+import type { ThemeAsks } from "../theme-edits.js";
 import { StyleGroups } from "./StyleGroups.js";
 import {
   applyStyle,
   cancelStyle,
   STYLE_SCOPES,
-  type StyleAsks,
   type StyleScope,
   styledItemIn,
 } from "./style-apply.js";
@@ -38,7 +38,7 @@ export type StyleDialogProps = {
   /** The editor level: Advanced mode adds the *CSS* tab (3.14). */
   readonly preferences: PreferencesStore;
   /** What applying asks with: D7 beyond the page, a theme's name. */
-  readonly asks: StyleAsks;
+  readonly asks: ThemeAsks;
   /** The item drawn on a device, in the site's theme; none without a CSS compiler. */
   readonly itemPreviews?:
     | ((node: NodeDoc, device: "desktop" | "mobile", note: boolean) => ReactNode)

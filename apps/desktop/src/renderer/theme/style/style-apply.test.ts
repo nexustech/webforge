@@ -9,13 +9,8 @@ import { describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../../shared/starter-site.js";
 import { COMMAND_IDS } from "../../shell/command-ids.js";
 import { createWindowDialogs } from "../../shell/window-dialogs.js";
-import {
-  registriesForTest,
-  sessionWith,
-  siteWideForTest,
-  styleAsksForTest,
-  themeAsksForTest,
-} from "../../testing/fixtures.js";
+import { registriesForTest, sessionWith } from "../../testing/fixtures.js";
+import { themeAsksForTest } from "../../testing/theme-fixtures.js";
 import { registerStyleDialog } from "./register-style-dialog.js";
 import { applyStyle, cancelStyle, openStyle, styledItem } from "./style-apply.js";
 import { createStyleDialog } from "./style-state.js";
@@ -76,7 +71,7 @@ describe("Style this ‹kind›…: where its changes apply (3.13a)", () => {
     style("lookShadow", "large");
     style("lookBackground", "accent");
 
-    expect(await applyStyle(session, since, "this", styleAsksForTest())).toBe(true);
+    expect(await applyStyle(session, since, "this", themeAsksForTest())).toBe(true);
 
     expect(labels().at(-1)).toBe("Styled Button");
     expect(props(home, "styled")).toMatchObject({ lookShadow: "large", lookBackground: "accent" });
@@ -104,7 +99,7 @@ describe("Style this ‹kind›…: where its changes apply (3.13a)", () => {
     const since = openStyle(session);
     style("lookShadow", "large");
 
-    expect(await applyStyle(session, since, "page", styleAsksForTest())).toBe(true);
+    expect(await applyStyle(session, since, "page", themeAsksForTest())).toBe(true);
 
     expect(labels()).toEqual(["Styled every Button on this page"]);
     expect(props(home, "plain")?.lookShadow).toBe("large");
@@ -119,7 +114,7 @@ describe("Style this ‹kind›…: where its changes apply (3.13a)", () => {
     const since = openStyle(session);
     style("lookShadow", "large");
 
-    const asks = styleAsksForTest({ agree: false });
+    const asks = themeAsksForTest({ agree: false });
     expect(await applyStyle(session, since, "site", asks)).toBe(false);
     expect(asks.siteWide.asked[0]?.action).toBe("Give Every Button on the Site This Look?");
     expect(props(about, "other")).not.toHaveProperty("lookShadow");
@@ -138,7 +133,7 @@ describe("Style this ‹kind›…: where its changes apply (3.13a)", () => {
     style("lookShadow", undefined);
     const notify = vi.fn();
 
-    expect(await applyStyle(session, since, "page", { ...styleAsksForTest(), notify })).toBe(true);
+    expect(await applyStyle(session, since, "page", { ...themeAsksForTest(), notify })).toBe(true);
 
     expect(notify).toHaveBeenCalledWith("Every Button on this page has this look already.");
     expect(labels()).toEqual(["Styled Button"]);
@@ -148,20 +143,15 @@ describe("Style this ‹kind›…: where its changes apply (3.13a)", () => {
     const { session, home, props, style, labels } = setUp();
     const since = openStyle(session);
     style("lookShadow", "large");
-    const asked = siteWideForTest();
+    const asks = themeAsksForTest();
 
-    expect(
-      await applyStyle(session, since, "theme", {
-        siteWide: siteWideForTest(),
-        theme: { ...themeAsksForTest(), siteWide: asked },
-      }),
-    ).toBe(true);
+    expect(await applyStyle(session, since, "theme", asks)).toBe(true);
 
     const site = session.history.document.getState();
     expect(site.theme.looks?.Button).toMatchObject({ lookShadow: "large" });
     expect(props(home, "styled")?.lookShadow).toBeUndefined();
     // The other Buttons follow the look: the question said how many.
-    expect(asked.asked[0]?.description).toContain("2");
+    expect(asks.siteWide.asked[0]?.description).toContain("2");
     expect(labels()).toEqual(["Made the theme's look for Button"]);
     session.history.undo();
     expect(session.history.document.getState().theme.looks?.Button).toBeUndefined();
@@ -174,12 +164,7 @@ describe("Style this ‹kind›…: where its changes apply (3.13a)", () => {
     style("lookShadow", "large");
     style("lookBackground", "[#c0392b]");
 
-    expect(
-      await applyStyle(session, since, "theme", {
-        siteWide: siteWideForTest(),
-        theme: themeAsksForTest(),
-      }),
-    ).toBe(true);
+    expect(await applyStyle(session, since, "theme", themeAsksForTest())).toBe(true);
 
     const look = session.history.document.getState().theme.looks?.Button;
     expect(look).toEqual({ lookShadow: "large" });
@@ -207,7 +192,7 @@ describe("registerStyleDialog (3.13a)", () => {
       session,
       preferences,
       state,
-      { asks: styleAsksForTest() },
+      { asks: themeAsksForTest() },
     );
     const command = () => commands.list().find((each) => each.id === COMMAND_IDS.styleThis);
 

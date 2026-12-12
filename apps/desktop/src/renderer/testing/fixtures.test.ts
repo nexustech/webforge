@@ -1,6 +1,7 @@
 import { graphemes } from "@webforge/model";
 import { describe, expect, it } from "vitest";
-import { canvasPointerForTest, LONG_NAMES, siteWideForTest, styleAsksForTest } from "./fixtures.js";
+import { canvasPointerForTest, LONG_NAMES, siteWideForTest } from "./fixtures.js";
+import { themeAsksForTest } from "./theme-fixtures.js";
 
 describe("LONG_NAMES (#1767)", () => {
   it.each(Object.entries(LONG_NAMES))("has a %s 60 characters long", (_, name) => {
@@ -29,10 +30,11 @@ describe("siteWideForTest (#2011)", () => {
   });
 });
 
-describe("styleAsksForTest (#2011)", () => {
-  it("asks with one set of confirmations, beyond the page and for the theme's look alike", () => {
-    const asks = styleAsksForTest();
-    expect(asks.theme.siteWide).toBe(asks.siteWide);
+describe("themeAsksForTest (#2011)", () => {
+  it("names My themes, with none kept yet, and agrees unless told otherwise", () => {
+    expect(themeAsksForTest().names.taken()).toEqual([]);
+    expect(themeAsksForTest().siteWide.agree).toBe(true);
+    expect(themeAsksForTest({ agree: false }).siteWide.agree).toBe(false);
   });
 });
 

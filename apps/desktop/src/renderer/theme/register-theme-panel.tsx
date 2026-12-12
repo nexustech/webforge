@@ -53,7 +53,12 @@ export function registerThemePanel(
       reveal.setState({ field: target });
     }
   });
-  function Theme({ advanced }: { readonly advanced: boolean }) {
+  /** The tab in the mode the preferences say, Simple or Advanced, as it changes. */
+  function Theme() {
+    const advanced = usePreferences(
+      preferences,
+      (state) => state.preferences.editorLevel === "advanced",
+    );
     return (
       <ThemePanel
         session={session}
@@ -66,17 +71,12 @@ export function registerThemePanel(
       />
     );
   }
-  /** The tab in the mode `store` says, Simple or Advanced, as it changes. */
-  function ThemeInMode({ store }: { readonly store: PreferencesStore }) {
-    const advanced = usePreferences(store, (state) => state.preferences.editorLevel === "advanced");
-    return <Theme advanced={advanced} />;
-  }
   const remove = panels.register({
     id: THEME_PANEL_ID,
     slot: "right.bottom",
     title: t("theme.panelTitle"),
     icon: PaletteIcon,
-    component: () => <ThemeInMode store={preferences} />,
+    component: Theme,
   });
   return disposers(remove, stop).dispose;
 }
