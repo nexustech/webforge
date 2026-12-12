@@ -1,13 +1,13 @@
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
 import { launchDesktopApp } from "./launch.js";
-import { letThroughOnce, watchRendererErrors } from "./renderer-errors.js";
+import { expectNoRendererErrors, letThroughOnce, watchRendererErrors } from "./renderer-errors.js";
 
 // The renderer kept locked down (#2375, from smoke.spec.ts): an OS sandbox, no Node, a strict
 // Content Security Policy, no pop-ups and no navigation away from the app.
 //
 // These are read-only checks of the app's security settings, which share one app to save a launch
-// each: the one spec besides the launch's own that launches the app itself (biome.json's exception,
-// e2e/README.md). Each leaves the app as it found it. A check that changes anything (a setting, a
+// each, so this spec launches the app itself, as only the few in biome.json's exceptions may (their
+// reasons in tools/biome/app-specs-use-fixture.grit). Each leaves the app as it found it. A check that changes anything (a setting, a
 // site, a window) belongs in a spec on the app specs' fixture (test.ts) instead, with an app of its
 // own; so does a check that needs the editor open, which no test here waits for.
 
@@ -24,8 +24,7 @@ test.beforeAll(async () => {
 });
 
 test.afterEach(() => {
-  const reported = errors.splice(0);
-  expect(reported, "what the renderer reported as errors").toEqual([]);
+  expectNoRendererErrors(errors.splice(0));
 });
 
 test.afterAll(async () => {

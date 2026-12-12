@@ -3,13 +3,19 @@ import { expect, type Page } from "@playwright/test";
 /**
  * Keeps in `errors` what `page`'s renderer reports as errors from now on, as they come: its uncaught
  * exceptions' messages and its console's errors, a Content Security Policy's refusals among them.
- * `smoke`'s `app` fixture and `security`'s checks fail a test whose renderer reported any (#2375).
+ * `smoke`'s, `security`'s and `canvas-history`'s tests fail if their renderer reported any, with
+ * {@link expectNoRendererErrors} (#2375).
  */
 export function watchRendererErrors(page: Page, errors: string[]): void {
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("console", (message) => {
     if (message.type() === "error") errors.push(message.text());
   });
+}
+
+/** Fails, naming each, if the renderer reported errors: what `watchRendererErrors` kept. */
+export function expectNoRendererErrors(errors: readonly string[]): void {
+  expect(errors, "what the renderer reported as errors").toEqual([]);
 }
 
 /**

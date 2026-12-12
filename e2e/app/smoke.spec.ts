@@ -5,7 +5,7 @@ import { changedDocuments, createSite, type SiteDoc } from "@webforge/model";
 import { FORMAT_VERSION } from "@webforge/storage";
 import { desktopDir, desktopVersion } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
-import { letThroughOnce, watchRendererErrors } from "./renderer-errors.js";
+import { expectNoRendererErrors, letThroughOnce, watchRendererErrors } from "./renderer-errors.js";
 import { type RendererWindow, stubFileDialogs } from "./sites.js";
 import { expect, test as fixture } from "./test.js";
 
@@ -17,6 +17,7 @@ import { expect, test as fixture } from "./test.js";
 /**
  * The app specs' fixture (test.ts), each test's app watched for errors in its renderer: a test
  * whose renderer reported any (an uncaught exception, a console error) fails at its end (#2375).
+ * It watches the first app's window; an app a test starts again with `relaunch()` isn't watched.
  */
 const test = fixture.extend<{ readonly rendererErrors: string[] }>({
   // biome-ignore lint/correctness/noEmptyPattern: Playwright reads a fixture's needs from its first parameter, and this one needs none.
@@ -26,7 +27,7 @@ const test = fixture.extend<{ readonly rendererErrors: string[] }>({
   app: async ({ app, rendererErrors }, use) => {
     watchRendererErrors(await app.firstWindow(), rendererErrors);
     await use(app);
-    expect(rendererErrors, "what the renderer reported as errors").toEqual([]);
+    expectNoRendererErrors(rendererErrors);
   },
 });
 
@@ -61,16 +62,20 @@ test.describe("desktop shell", () => {
     expect(visible).toBe(true);
   });
 
-  test("is exactly as tall as the native window controls (#484)", async ({ page }) => {
+  test.describe(() => {
+    // Skipped before its app launches, elsewhere.
     test.skip(process.platform !== "win32", "Windows draws its controls at the overlay's height");
-    const heights = await page.evaluate(() => ({
-      bar: document.querySelector("header")?.getBoundingClientRect().height,
-      controls: (
-        navigator as { windowControlsOverlay?: { getTitlebarAreaRect(): DOMRect } }
-      ).windowControlsOverlay?.getTitlebarAreaRect().height,
-    }));
-    expect(heights.controls).toBe(40);
-    expect(heights.bar).toBe(heights.controls);
+
+    test("is exactly as tall as the native window controls (#484)", async ({ page }) => {
+      const heights = await page.evaluate(() => ({
+        bar: document.querySelector("header")?.getBoundingClientRect().height,
+        controls: (
+          navigator as { windowControlsOverlay?: { getTitlebarAreaRect(): DOMRect } }
+        ).windowControlsOverlay?.getTitlebarAreaRect().height,
+      }));
+      expect(heights.controls).toBe(40);
+      expect(heights.bar).toBe(heights.controls);
+    });
   });
 
   test("loads the production renderer from the app's own scheme, never file:// (#652, S5)", async ({
@@ -226,17 +231,19 @@ test.describe("desktop shell", () => {
     expect(result).toEqual({ saved: { status: "saved" }, read: { status: "ok", site } });
   });
 
-  test("logs no errors in the renderer", async ({ page }) => {
+  test("logs no errors in the renderer", async ({ page, rendererErrors }) => {
     // Every test here fails if its renderer reports an error: the `app` fixture's check, above.
-    // This one checks that check, with an error thrown in the renderer on purpose: the test is
-    // expected to fail, and passes only if the check failed it.
-    test.fail();
-    const thrown = page.waitForEvent("pageerror", { timeout: 5_000 }).catch(() => undefined);
-    await page.evaluate(() => {
+    // This one checks that check: an error thrown in the renderer on purpose is caught by it, named.
+    const message = "Thrown on purpose by the smoke test's probe";
+    const thrown = page.waitForEvent("pageerror");
+    await page.evaluate((text) => {
       setTimeout(() => {
-        throw new Error("Thrown on purpose by the smoke test's probe");
+        throw new Error(text);
       }, 0);
-    });
+    }, message);
     await thrown;
+    expect(() => expectNoRendererErrors(rendererErrors)).toThrow(message);
+    // Its own error let through, once: any other still fails the test at its end.
+    await letThroughOnce(rendererErrors, message);
   });
 });
