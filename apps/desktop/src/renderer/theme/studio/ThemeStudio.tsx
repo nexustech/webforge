@@ -24,7 +24,7 @@ import { canShowElement, showElement } from "../../editor/show-element.js";
 import { endThemePreview, followThemeChange, previewTheme } from "../../editor/theme-preview.js";
 import { useDocument } from "../../editor/use-document.js";
 import { addFontPreviews, ColourField, type ThemeColorPreview } from "../../fields/index.js";
-import { SavingFirstNote, savingFirstOf } from "../../shell/SavingFirstNote.js";
+import { SavingFirstNote } from "../../shell/SavingFirstNote.js";
 import { useOwnThemeList } from "../own-themes-list.js";
 import { PreviewStrip, StylingFrame } from "../StylingFrame.js";
 import { TOKEN_CONTROLS, tokenKey } from "../theme-controls.js";
@@ -92,12 +92,12 @@ export type ThemeStudioProps = {
   readonly session: EditorSession;
   readonly studio: StoreApi<StudioState>;
   /** Asks before another theme changes every page (D7); a kind's look says so after (M1). */
-  readonly siteWide?: ThemeSiteWide | undefined;
+  readonly siteWide: ThemeSiteWide;
   /**
    * My themes (2.23): listed first, with New theme, Rename and Delete, and asked for a name before
    * the first change to a built-in theme, which is read-only.
    */
-  readonly ownThemes?: OwnThemes | undefined;
+  readonly ownThemes: OwnThemes;
   /**
    * Draws a section or element on Desktop or Mobile, in the site's theme or another (3.13a, 4.10):
    * the preview strip's. No strip without it (no CSS compiler).
@@ -225,7 +225,7 @@ export function ThemeStudio({
   useEffect(() => {
     if (!open) return;
     addFontPreviews(document);
-    void ownThemes?.refresh();
+    void ownThemes.refresh();
   }, [open, ownThemes]);
 
   /** The strip at the top: none for Themes, whose cards show each theme in full. */
@@ -323,10 +323,7 @@ export function ThemeStudio({
                 </>
               ) : null}
               {/* A change waiting for a version to be saved first, after a second (#1949). */}
-              <SavingFirstNote
-                siteWide={savingFirstOf(siteWide)}
-                className="ml-auto flex-row text-xs"
-              />
+              <SavingFirstNote siteWide={siteWide} className="ml-auto flex-row text-xs" />
             </>
           }
           preview={preview}
@@ -336,32 +333,28 @@ export function ThemeStudio({
               theme={theme}
               own={own}
               onChoose={(chosen) => void switchPreset(session, asks, chosen)}
-              {...(ownThemes === undefined
-                ? {}
-                : {
-                    onNew: async () => {
-                      const created = await ownThemes.askNew();
-                      if (created !== undefined) {
-                        await createOwnTheme(session, asks, created.base, created.name);
-                      }
-                    },
-                    onRename: async (mine) => {
-                      const name = await ownThemes.askName({
-                        title: t("theme.own.renameTitle"),
-                        initial: mine.own.name,
-                        confirm: t("theme.own.renameButton"),
-                      });
-                      if (name !== undefined) {
-                        renameOwnTheme(session, mine, name, (kept) => ownThemes.keep(kept));
-                      }
-                    },
-                    onDelete: async (mine) => {
-                      const inUse = theme.own?.id === mine.own.id;
-                      if (await ownThemes.confirmDelete(mine.own.name, inUse)) {
-                        ownThemes.remove(mine.own.id);
-                      }
-                    },
-                  })}
+              onNew={async () => {
+                const created = await ownThemes.askNew();
+                if (created !== undefined) {
+                  await createOwnTheme(session, asks, created.base, created.name);
+                }
+              }}
+              onRename={async (mine) => {
+                const name = await ownThemes.askName({
+                  title: t("theme.own.renameTitle"),
+                  initial: mine.own.name,
+                  confirm: t("theme.own.renameButton"),
+                });
+                if (name !== undefined) {
+                  renameOwnTheme(session, mine, name, (kept) => ownThemes.keep(kept));
+                }
+              }}
+              onDelete={async (mine) => {
+                const inUse = theme.own?.id === mine.own.id;
+                if (await ownThemes.confirmDelete(mine.own.name, inUse)) {
+                  ownThemes.remove(mine.own.id);
+                }
+              }}
             />
           </TabsContent>
           <TabsContent value="colors" className="min-h-0 overflow-auto pr-1">

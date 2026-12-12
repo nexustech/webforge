@@ -62,15 +62,13 @@ export const themePanelArea: Area<WindowContext> = {
       () => studio.getState().open,
       () => tips.reached("themeStudio"),
     );
-    const removePanel = registerThemePanel(
-      panels,
-      session,
+    const removePanel = registerThemePanel(panels, session, {
       siteWide,
       studio,
       ownThemes,
-      () => api.fonts,
+      fonts: () => api.fonts,
       preferences,
-    );
+    });
     const removeCommands = registerThemeCommands(commands, panels, studio);
     const removeStudio = registerThemeStudio(windowDialogs, session, studio, {
       siteWide,

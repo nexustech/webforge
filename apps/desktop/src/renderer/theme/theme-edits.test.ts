@@ -11,7 +11,7 @@ import { contrastRatio, FONT_PAIRINGS, hexOf, THEME_PRESETS, themePreset } from 
 import { describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import type { Announcement } from "../editor/editor-session.js";
-import { sessionWith } from "../testing/fixtures.js";
+import { sessionWith, siteWideForTest, themeAsksForTest } from "../testing/fixtures.js";
 import { TOKEN_CONTROLS, tokenKey } from "./theme-controls.js";
 import {
   addOneOffToOwnColors,
@@ -54,11 +54,8 @@ function setUp(site: SiteDoc = starterSite()) {
   };
 }
 
-/** Asks with a site-wide confirmation that answers `answer`; `confirmSiteWide` is what it was asked. */
-function answering(answer: boolean) {
-  const confirmSiteWide = vi.fn(() => Promise.resolve(answer));
-  return { siteWide: { confirmSiteWide }, confirmSiteWide };
-}
+/** Asks with site-wide confirmations that answer `agree`; `siteWide.asked` is what they asked. */
+const answering = (agree: boolean) => themeAsksForTest({ agree });
 
 const control = (key: string) => {
   const found = TOKEN_CONTROLS.find((each) => tokenKey(each) === key);
@@ -73,6 +70,7 @@ describe("the Theme tab's edits (2.3a)", () => {
     const { session, theme } = setUp();
     const order: string[] = [];
     const siteWide = {
+      ...siteWideForTest(),
       confirmSiteWide: vi.fn(async () => {
         order.push("asked");
         return true;
@@ -83,12 +81,12 @@ describe("the Theme tab's edits (2.3a)", () => {
       }),
     };
 
-    await setToken(session, { siteWide }, control("cards.style"), "raised");
-    await setTextSize(session, { siteWide }, "h1", "6xl");
+    await setToken(session, { ...themeAsksForTest(), siteWide }, control("cards.style"), "raised");
+    await setTextSize(session, { ...themeAsksForTest(), siteWide }, "h1", "6xl");
     // Another theme is asked about: the confirmed action's own hook runs instead.
     const bistro = themePreset("bistro");
     if (bistro === undefined) throw new Error("no Bistro");
-    await switchPreset(session, { siteWide }, bistro);
+    await switchPreset(session, { ...themeAsksForTest(), siteWide }, bistro);
 
     expect(siteWide.beforeUnaskedChange).toHaveBeenCalledWith({
       action: "Changed card style",
@@ -105,10 +103,10 @@ describe("the Theme tab's edits (2.3a)", () => {
     const notices: Announcement[] = [];
     session.onEntryAdded((_entry, _kind, announced) => notices.push(announced));
 
-    await setToken(session, undefined, control("cards.style"), "raised");
-    await setToken(session, undefined, control("headings.case"), "uppercase");
-    await setToken(session, undefined, control("headings.case"), "uppercase");
-    await setToken(session, undefined, control("effects.depth"), false);
+    await setToken(session, themeAsksForTest(), control("cards.style"), "raised");
+    await setToken(session, themeAsksForTest(), control("headings.case"), "uppercase");
+    await setToken(session, themeAsksForTest(), control("headings.case"), "uppercase");
+    await setToken(session, themeAsksForTest(), control("effects.depth"), false);
 
     expect(theme().cards.style).toBe("raised");
     expect(theme().headings.case).toBe("uppercase");
@@ -127,7 +125,7 @@ describe("the Theme tab's edits (2.3a)", () => {
   it("sets a text style's size as one step naming it", async () => {
     const { session, labels, theme } = setUp();
 
-    await setTextSize(session, undefined, "h1", "6xl");
+    await setTextSize(session, themeAsksForTest(), "h1", "6xl");
 
     expect(theme().typeScale.h1.size).toBe("6xl");
     expect(labels()).toEqual(["Changed text size for Heading 1"]);
@@ -137,13 +135,13 @@ describe("the Theme tab's edits (2.3a)", () => {
     const { session, labels, theme } = setUp();
     expect(textScaleOf(theme())).toBe("standard");
 
-    expect(await setTextScale(session, undefined, "smaller")).toBe(true);
+    expect(await setTextScale(session, themeAsksForTest(), "smaller")).toBe(true);
     expect(theme().typeScale.h1.size).toBe("4xl");
     expect(theme().typeScale.body.size).toBe("base");
     expect(textScaleOf(theme())).toBe("smaller");
     // Already that size: no step.
-    expect(await setTextScale(session, undefined, "smaller")).toBe(false);
-    await setTextScale(session, undefined, "standard");
+    expect(await setTextScale(session, themeAsksForTest(), "smaller")).toBe(false);
+    await setTextScale(session, themeAsksForTest(), "standard");
 
     expect(theme().typeScale).toEqual(DEFAULT_THEME.typeScale);
     expect(labels()).toEqual(["Changed text size", "Changed text size"]);
@@ -177,7 +175,7 @@ describe("the Theme tab's edits (2.3a)", () => {
 
     const confirm = answering(true);
     expect(await switchPreset(session, confirm, bistro)).toBe(true);
-    expect(confirm.confirmSiteWide).toHaveBeenCalledWith(
+    expect(confirm.siteWide.asked).toContainEqual(
       expect.objectContaining({
         action: "Switch to the Theme “Bistro”?",
         confirm: "Switch Theme",
@@ -257,7 +255,9 @@ describe("the Theme tab's edits (2.3a)", () => {
   it("changes nothing for a colour it already has", async () => {
     const { session, labels, theme } = setUp();
 
-    expect(await setColor(session, undefined, "accent", theme().colors.accent)).toBe(false);
+    expect(await setColor(session, themeAsksForTest(), "accent", theme().colors.accent)).toBe(
+      false,
+    );
     expect(labels()).toEqual([]);
   });
 
@@ -277,7 +277,10 @@ describe("the Theme tab's edits (2.3a)", () => {
 
     // The accent font (3.22) is set on its own, and a pairing keeps it.
     const said = toastsOf(session);
-    await setFont(session, undefined, "accent", { family: "Pacifico", fallback: "sans-serif" });
+    await setFont(session, themeAsksForTest(), "accent", {
+      family: "Pacifico",
+      fallback: "sans-serif",
+    });
     // Its toast says only the accent changed.
     expect(said).toEqual([expect.stringMatching(/^Accent font changed on \d+ pages?$/)]);
     expect(theme().fonts.accent).toEqual({ family: "Pacifico", fallback: "sans-serif" });
@@ -326,8 +329,8 @@ describe("the Theme tab's edits (2.3a)", () => {
   it("sets a text style's size, weight and line height as one step naming it", async () => {
     const { session, labels, theme } = setUp();
 
-    await setTextStep(session, undefined, "h2", { weight: 800, leading: "normal" });
-    await setTextStep(session, undefined, "h2", { weight: 800 });
+    await setTextStep(session, themeAsksForTest(), "h2", { weight: 800, leading: "normal" });
+    await setTextStep(session, themeAsksForTest(), "h2", { weight: 800 });
 
     expect(theme().typeScale.h2).toEqual({ size: "3xl", weight: 800, leading: "normal" });
     expect(labels()).toEqual(["Changed text style for Heading 2"]);
@@ -357,7 +360,7 @@ describe("the Theme tab's edits (2.3a)", () => {
     const { session, theme } = setUp(site);
     const shown = theme().colors.neutral;
 
-    await setPaletteColor(session, undefined, "inverse", "primary", BRAND);
+    await setPaletteColor(session, themeAsksForTest(), "inverse", "primary", BRAND);
 
     expect(theme().inverse?.primary).toEqual(BRAND);
     // Its surface was the neutral colour, as such a theme shows reversed sections.
@@ -381,7 +384,7 @@ describe("the Theme tab's edits (2.3a)", () => {
     const said = toastsOf(session);
     const asks = answering(false);
     expect(await setBrandColours(session, asks, proposal, "Logo.png")).toBe(true);
-    expect(asks.confirmSiteWide).not.toHaveBeenCalled();
+    expect(asks.siteWide.asked).toEqual([]);
     expect(said).toEqual([expect.stringMatching(/^Colours from “Logo.png” used on \d+ pages?$/)]);
 
     expect(theme().colors.secondary).toEqual(proposal.secondary);
@@ -405,10 +408,10 @@ describe("the Theme tab's edits (2.3a)", () => {
     const bistro = themePreset("bistro");
     if (bistro === undefined) throw new Error("no Bistro");
 
-    await switchPreset(session, undefined, bistro);
-    await setColor(session, undefined, "primary", BRAND);
-    await setToken(session, undefined, control("sections.rhythm"), "alternating");
-    await setTextSize(session, undefined, "body", "base");
+    await switchPreset(session, themeAsksForTest(), bistro);
+    await setColor(session, themeAsksForTest(), "primary", BRAND);
+    await setToken(session, themeAsksForTest(), control("sections.rhythm"), "alternating");
+    await setTextSize(session, themeAsksForTest(), "body", "base");
     while (session.history.undo()) {
       // Every step, back to the start.
     }
@@ -436,7 +439,7 @@ function naming(...taken: string[]) {
     taken: () => list.map((each) => each.name),
     nameOf: (id: string) => list.find((each) => each.id === id)?.name,
   };
-  return { names, list };
+  return { siteWide: siteWideForTest(), names, list };
 }
 
 /** The Undo toasts `session`'s steps ask for, in their own words (LF-15). */
@@ -512,7 +515,7 @@ describe("your own themes (2.23, PH2-17)", () => {
       "Changed animations",
     ]);
     // Taking another theme keeps them (5.44).
-    await switchPreset(session, undefined, themePreset("bistro") ?? DEFAULT_THEME);
+    await switchPreset(session, themeAsksForTest(), themePreset("bistro") ?? DEFAULT_THEME);
     expect(theme().preset).toBe("bistro");
     expect(theme().animations).toBe("lively");
   });
@@ -590,7 +593,7 @@ describe("your own themes (2.23, PH2-17)", () => {
     expect(await setPaletteColor(session, asks, "inverse", "primary", BRAND)).toBe(true);
 
     // Nothing asked, even with a question that would refuse.
-    expect(asks.confirmSiteWide).not.toHaveBeenCalled();
+    expect(asks.siteWide.asked).toEqual([]);
     expect(said).toEqual([
       `Brand colour changed on ${pages} pages`,
       `Fonts changed on ${pages} pages`,
@@ -635,7 +638,7 @@ describe("your own themes (2.23, PH2-17)", () => {
 
     // From the site's theme as it is, nothing on the page changes: nothing to ask, whatever order
     // its tokens' keys are in (a theme's reversed colours are added last, #500 review).
-    await setPaletteColor(session, undefined, "inverse", "info", BRAND);
+    await setPaletteColor(session, themeAsksForTest(), "inverse", "info", BRAND);
     const reordered = JSON.parse(
       JSON.stringify(
         theme(),
@@ -647,11 +650,11 @@ describe("your own themes (2.23, PH2-17)", () => {
     expect(Object.keys(reordered)).not.toEqual(Object.keys(theme()));
     const same = answering(false);
     expect(await createOwnTheme(session, same, reordered, "Shop, reordered")).toBe(true);
-    expect(same.confirmSiteWide).not.toHaveBeenCalled();
+    expect(same.siteWide.asked).toEqual([]);
     // From the site's theme as it is, nothing on the page changes: nothing to ask.
     const site = answering(false);
     expect(await createOwnTheme(session, site, theme(), "Shop, again")).toBe(true);
-    expect(site.confirmSiteWide).not.toHaveBeenCalled();
+    expect(site.siteWide.asked).toEqual([]);
     expect(theme().own?.name).toBe("Shop, again");
     expect(labels()).toEqual([
       "Created theme “Shop”",
@@ -679,7 +682,7 @@ describe("your own themes (2.23, PH2-17)", () => {
     expect(await createOwnTheme(session, quiet, { ...theme(), animations: "subtle" }, "Same")).toBe(
       true,
     );
-    expect(quiet.confirmSiteWide).not.toHaveBeenCalled();
+    expect(quiet.siteWide.asked).toEqual([]);
     expect(theme().animations).toBe("lively");
 
     // A site that never set them doesn't take a base's.
@@ -695,7 +698,7 @@ describe("your own themes (2.23, PH2-17)", () => {
 
   it("renames one: the site's theme in one step if it's that one, My themes either way", async () => {
     const { session, labels, theme } = setUp();
-    await createOwnTheme(session, undefined, DEFAULT_THEME, "Shop");
+    await createOwnTheme(session, themeAsksForTest(), DEFAULT_THEME, "Shop");
     const own = theme().own;
     if (own === undefined) throw new Error("no own theme");
     const keep = vi.fn();
@@ -763,15 +766,13 @@ describe("the theme's looks (3.12, CT-1)", () => {
 
   it("sets a kind's look as one step, after asking how many it restyles (D7)", async () => {
     const { session, labels, theme } = setUp(withButtons());
-    const { siteWide, confirmSiteWide } = answering(true);
+    const asks = answering(true);
 
-    expect(await setLook(session, { siteWide }, "Button", "Button", { lookCorners: "full" })).toBe(
-      true,
-    );
+    expect(await setLook(session, asks, "Button", "Button", { lookCorners: "full" })).toBe(true);
 
     expect(theme().looks).toEqual({ Button: { lookCorners: "full" } });
     expect(labels()).toEqual(["Changed the theme's look for Button"]);
-    expect(confirmSiteWide).toHaveBeenCalledWith(
+    expect(asks.siteWide.asked).toContainEqual(
       expect.objectContaining({
         action: "Change How Every Button Looks?",
         description: "This restyles the 2 on the site that have no look of their own.",
@@ -787,10 +788,10 @@ describe("the theme's looks (3.12, CT-1)", () => {
     expect(
       await setLook(session, answering(false), "Button", "Button", { lookCorners: "full" }),
     ).toBe(false);
-    await setLook(session, undefined, "Button", "Button", { lookCorners: "full" });
-    expect(await setLook(session, undefined, "Button", "Button", { lookCorners: "full" })).toBe(
-      false,
-    );
+    await setLook(session, themeAsksForTest(), "Button", "Button", { lookCorners: "full" });
+    expect(
+      await setLook(session, themeAsksForTest(), "Button", "Button", { lookCorners: "full" }),
+    ).toBe(false);
 
     expect(theme().looks).toEqual({ Button: { lookCorners: "full" } });
     expect(labels()).toEqual(["Changed the theme's look for Button"]);
@@ -798,35 +799,35 @@ describe("the theme's looks (3.12, CT-1)", () => {
 
   it("changes nothing, and asks nothing, for a value the look has with its devices in another order (A18)", async () => {
     const { session, labels } = setUp(withButtons());
-    await setLook(session, undefined, "Button", "Button", {
+    await setLook(session, themeAsksForTest(), "Button", "Button", {
       lookCorners: { $responsive: { desktop: "full", mobile: "none" } },
     });
-    const { siteWide, confirmSiteWide } = answering(true);
+    const asks = answering(true);
 
     expect(
-      await setLook(session, { siteWide }, "Button", "Button", {
+      await setLook(session, asks, "Button", "Button", {
         lookCorners: { $responsive: { mobile: "none", desktop: "full" } },
       }),
     ).toBe(false);
 
-    expect(confirmSiteWide).not.toHaveBeenCalled();
+    expect(asks.siteWide.asked).toEqual([]);
     expect(labels()).toEqual(["Changed the theme's look for Button"]);
   });
 
   it("takes a look off as a reset, leaving no empty look behind", async () => {
     const { session, labels, theme } = setUp(withButtons());
-    await setLook(session, undefined, "Button", "Button", {
+    await setLook(session, themeAsksForTest(), "Button", "Button", {
       lookCorners: "full",
       lookShadow: "large",
     });
-    await setLook(session, undefined, "Heading", "Heading", { lookItalic: true });
+    await setLook(session, themeAsksForTest(), "Heading", "Heading", { lookItalic: true });
 
-    await setLook(session, undefined, "Button", "Button", {
+    await setLook(session, themeAsksForTest(), "Button", "Button", {
       lookCorners: undefined,
       lookShadow: undefined,
     });
     expect(theme().looks).toEqual({ Heading: { lookItalic: true } });
-    await setLook(session, undefined, "Heading", "Heading", { lookItalic: undefined });
+    await setLook(session, themeAsksForTest(), "Heading", "Heading", { lookItalic: undefined });
 
     expect(theme().looks).toBeUndefined();
     expect(labels().slice(2)).toEqual([
@@ -861,11 +862,11 @@ describe("your colours (TC-1b, #1218)", () => {
 
   it("adds, renames and changes a colour, each one step, and a rename changes no use", async () => {
     const { session, labels, theme } = setUp();
-    const sky = await addOwnColor(session, undefined, "Sky", SKY);
+    const sky = await addOwnColor(session, themeAsksForTest(), "Sky", SKY);
     if (sky === undefined) throw new Error("not added");
     useOn(session, sky);
-    expect(await renameOwnColor(session, undefined, sky, "Morning sky")).toBe(true);
-    expect(await setOwnColor(session, undefined, sky, SEA)).toBe(true);
+    expect(await renameOwnColor(session, themeAsksForTest(), sky, "Morning sky")).toBe(true);
+    expect(await setOwnColor(session, themeAsksForTest(), sky, SEA)).toBe(true);
     expect(theme().ownColors).toEqual([{ id: sky, name: "Morning sky", color: SEA }]);
     expect(background(session)).toBe(`own-${sky}-300/50`);
     expect(labels()).toEqual([
@@ -875,19 +876,25 @@ describe("your colours (TC-1b, #1218)", () => {
       "Changed colour “Morning sky”",
     ]);
     // Nothing changed: no step.
-    expect(await renameOwnColor(session, undefined, sky, "Morning sky")).toBe(false);
+    expect(await renameOwnColor(session, themeAsksForTest(), sky, "Morning sky")).toBe(false);
   });
 
   it("deletes a colour in use, giving its uses to another, in one step that undoes as one", async () => {
     const { session, labels, theme } = setUp();
-    const sky = await addOwnColor(session, undefined, "Sky", SKY);
-    const sea = await addOwnColor(session, undefined, "Sea", SEA);
+    const sky = await addOwnColor(session, themeAsksForTest(), "Sky", SKY);
+    const sea = await addOwnColor(session, themeAsksForTest(), "Sea", SEA);
     if (sky === undefined || sea === undefined) throw new Error("not added");
     useOn(session, sky);
     expect(ownColorUseCount(session, sky, isColorField)).toBe(1);
 
     expect(
-      await deleteOwnColor(session, undefined, sky, { kind: "replace", to: sea }, isColorField),
+      await deleteOwnColor(
+        session,
+        themeAsksForTest(),
+        sky,
+        { kind: "replace", to: sea },
+        isColorField,
+      ),
     ).toBe(true);
     expect(theme().ownColors?.map(({ id }) => id)).toEqual([sea]);
     expect(background(session)).toBe(`own-${sea}-300/50`);
@@ -900,13 +907,13 @@ describe("your colours (TC-1b, #1218)", () => {
 
   it("deletes a colour in use, keeping each use as a one-off as it looks now", async () => {
     const { session, theme } = setUp();
-    const sky = await addOwnColor(session, undefined, "Sky", SKY);
+    const sky = await addOwnColor(session, themeAsksForTest(), "Sky", SKY);
     if (sky === undefined) throw new Error("not added");
     useOn(session, sky);
 
-    expect(await deleteOwnColor(session, undefined, sky, { kind: "oneOff" }, isColorField)).toBe(
-      true,
-    );
+    expect(
+      await deleteOwnColor(session, themeAsksForTest(), sky, { kind: "oneOff" }, isColorField),
+    ).toBe(true);
     expect(theme().ownColors).toEqual([]);
     // Its shade worked out as a hex colour of its own, its opacity kept: no reference left.
     expect(background(session)).toMatch(/^\[#[0-9a-f]{6}\]\/50$/);
@@ -994,7 +1001,13 @@ describe("a one-off made one of your colours (TC-3, #1221)", () => {
     expect(countOneOffUses(site(), "#1f6feb", isColorField)).toBe(2);
     const before = theme().ownColors ?? [];
 
-    const id = await addOneOffToOwnColors(session, undefined, "#1f6feb", " Ocean ", isColorField);
+    const id = await addOneOffToOwnColors(
+      session,
+      themeAsksForTest(),
+      "#1f6feb",
+      " Ocean ",
+      isColorField,
+    );
     if (id === undefined) throw new Error("not added");
 
     expect(theme().ownColors?.at(-1)).toMatchObject({ id, name: "Ocean" });
@@ -1010,7 +1023,13 @@ describe("a one-off made one of your colours (TC-3, #1221)", () => {
   it("keeps the colour as it looks: its code comes back from the colour added", async () => {
     const { session, theme } = setUp();
     twoUses(session);
-    const id = await addOneOffToOwnColors(session, undefined, "#1f6feb", "Ocean", isColorField);
+    const id = await addOneOffToOwnColors(
+      session,
+      themeAsksForTest(),
+      "#1f6feb",
+      "Ocean",
+      isColorField,
+    );
     const added = theme().ownColors?.find((each) => each.id === id);
     if (added === undefined) throw new Error("not added");
     expect(hexOf(added.color)).toBe("#1f6feb");
@@ -1027,7 +1046,7 @@ describe("a one-off made one of your colours (TC-3, #1221)", () => {
     });
     twoUses(session);
     expect(
-      await addOneOffToOwnColors(session, undefined, "#1f6feb", "Ocean", isColorField),
+      await addOneOffToOwnColors(session, themeAsksForTest(), "#1f6feb", "Ocean", isColorField),
     ).toBeUndefined();
     expect(labels().at(-1)).toBe("Used a colour twice");
   });
@@ -1053,14 +1072,14 @@ describe("a one-off given the nearest of your colours (TC-4, #1222)", () => {
   it("gives every use the nearest, keeping opacity, in one step undo reverses", async () => {
     const { session, labels, theme } = setUp();
     const said = toastsOf(session);
-    const sky = await addOwnColor(session, undefined, "Sky", { l: 0.6, c: 0.17, h: 260 });
-    await addOwnColor(session, undefined, "Brick", { l: 0.5, c: 0.16, h: 30 });
+    const sky = await addOwnColor(session, themeAsksForTest(), "Sky", { l: 0.6, c: 0.17, h: 260 });
+    await addOwnColor(session, themeAsksForTest(), "Brick", { l: 0.5, c: 0.16, h: 30 });
     twoUses(session);
     const themeBefore = theme();
 
-    expect(await applyNearestOwnColor(session, undefined, "#1f6feb", isColorField, true)).toBe(
-      "Sky",
-    );
+    expect(
+      await applyNearestOwnColor(session, themeAsksForTest(), "#1f6feb", isColorField, true),
+    ).toBe("Sky");
     expect(backgrounds(session)).toEqual([`own-${sky}/50`, `own-${sky}`]);
     // No hex in the step: its label is kept, and shows in Simple mode too (#1738).
     expect(labels().at(-1)).toBe("Used “Sky” in place of a colour outside your theme");
@@ -1076,12 +1095,12 @@ describe("a one-off given the nearest of your colours (TC-4, #1222)", () => {
   it("names no hex in Simple mode's toast (#1738)", async () => {
     const { session, labels } = setUp();
     const said = toastsOf(session);
-    await addOwnColor(session, undefined, "Sky", { l: 0.6, c: 0.17, h: 260 });
+    await addOwnColor(session, themeAsksForTest(), "Sky", { l: 0.6, c: 0.17, h: 260 });
     twoUses(session);
 
-    expect(await applyNearestOwnColor(session, undefined, "#1f6feb", isColorField, false)).toBe(
-      "Sky",
-    );
+    expect(
+      await applyNearestOwnColor(session, themeAsksForTest(), "#1f6feb", isColorField, false),
+    ).toBe("Sky");
     expect(said.at(-1)).toBe("“Sky” used in place of a colour outside your theme on 1 page");
     expect(simpleModeCodes([String(said.at(-1)), labels().at(-1) ?? ""])).toEqual([]);
   });
@@ -1106,7 +1125,7 @@ describe("a one-off given the nearest of your colours (TC-4, #1222)", () => {
     const { session, labels } = setUp();
     twoUses(session);
     expect(
-      await applyNearestOwnColor(session, undefined, "#1f6feb", isColorField, true),
+      await applyNearestOwnColor(session, themeAsksForTest(), "#1f6feb", isColorField, true),
     ).toBeUndefined();
     expect(labels().at(-1)).toBe("Used a colour twice");
   });

@@ -6,25 +6,13 @@ import type { SiteWideConfirm } from "./confirm-site-wide.js";
 /** What {@link useSavingFirst} reads of the window's site-wide confirmations. */
 export type SavingFirst = Pick<SiteWideConfirm, "savingFirst" | "subscribe">;
 
-/**
- * The site-wide confirmations' saving state, where they give it (#1949): a panel or a field takes
- * them with both parts optional, as stories and tests leave them out.
- */
-export function savingFirstOf(siteWide: Partial<SavingFirst> | undefined): SavingFirst | undefined {
-  const savingFirst = siteWide?.savingFirst;
-  const subscribe = siteWide?.subscribe;
-  return savingFirst === undefined || subscribe === undefined
-    ? undefined
-    : { savingFirst, subscribe };
-}
-
 const never = () => () => undefined;
 const notSaving = () => false;
 
 /**
  * Whether a change waits while Version History saves a version first (4.6, #1949): the first
- * change of an opening that asks nothing, or one confirmed at a site-wide question. False without
- * the confirmations (a story, a test).
+ * change of an opening that asks nothing, or one confirmed at a site-wide question. False when
+ * given none: a colour field that isn't adding a colour.
  */
 export function useSavingFirst(siteWide: SavingFirst | undefined): boolean {
   return useSyncExternalStore(

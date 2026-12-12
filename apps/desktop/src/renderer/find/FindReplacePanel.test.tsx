@@ -7,7 +7,7 @@ import { starterSite } from "../../shared/starter-site.js";
 import { createSettingsRegistry } from "../editor/settings-registry.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { createCommandRegistry } from "../shell/commands.js";
-import { registriesForTest, sessionWith } from "../testing/fixtures.js";
+import { registriesForTest, sessionWith, siteWideForTest } from "../testing/fixtures.js";
 import { FindReplacePanel } from "./FindReplacePanel.js";
 import { FIND_REPLACE_PANEL_ID, registerFindReplacePanel } from "./register-find-replace-panel.js";
 
@@ -25,7 +25,7 @@ function setUp() {
   const session = sessionWith(site);
   const { panels } = registriesForTest();
   const commands = createCommandRegistry();
-  const confirmSiteWide = vi.fn(async () => true);
+  const siteWide = siteWideForTest();
   const show = vi.spyOn(panels, "show");
   const remove = registerFindReplacePanel({
     session,
@@ -33,13 +33,13 @@ function setUp() {
     commands,
     settings: createSettingsRegistry(),
     pageSettings: { show: vi.fn() },
-    siteWide: { confirmSiteWide },
+    siteWide,
   });
   const [panel] = panels.list();
   if (panel === undefined) throw new Error("No panel");
   const Panel = panel.component;
   render(<Panel />);
-  return { session, panels, commands, show, remove, confirmSiteWide, home: site.homePageId };
+  return { session, panels, commands, show, remove, siteWide, home: site.homePageId };
 }
 
 const type = (name: string, value: string) =>
@@ -122,7 +122,7 @@ describe("Find and Replace, as the area registers it", () => {
   });
 
   it("replaces all as one undo step", async () => {
-    const { session, home, confirmSiteWide } = setUp();
+    const { session, home, siteWide } = setUp();
     type("Find", "Smith");
     type("Replace with", "Smyth");
 
@@ -131,7 +131,7 @@ describe("Find and Replace, as the area registers it", () => {
     });
 
     // One page: nothing to confirm.
-    expect(confirmSiteWide).not.toHaveBeenCalled();
+    expect(siteWide.asked).toEqual([]);
     const content = session.history.document.getState().pages[home]?.doc.content;
     expect(content?.map((node) => node.props.text)).toEqual(["Smyth & Sons", "Ask Smyth"]);
     expect(session.history.entries().map((entry) => entry.label)).toEqual([

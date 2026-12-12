@@ -35,7 +35,7 @@ import type { OwnThemes } from "../editor/own-themes.js";
 import { endThemePreview, followThemeChange, previewTheme } from "../editor/theme-preview.js";
 import { useDocument } from "../editor/use-document.js";
 import { TEXT_PX, themeFieldRenderers } from "../fields/index.js";
-import { SavingFirstNote, savingFirstOf } from "../shell/SavingFirstNote.js";
+import { SavingFirstNote } from "../shell/SavingFirstNote.js";
 import { contrastWarnings } from "./contrast-warnings.js";
 import { useOwnThemeList } from "./own-themes-list.js";
 import type { StudioState } from "./studio/studio-state.js";
@@ -253,14 +253,14 @@ function textScaleField(theme: ThemeTokens): EditPanelField {
 export type ThemePanelProps = {
   readonly session: EditorSession;
   /** Asks before another theme replaces this one on every page (D7). */
-  readonly siteWide?: ThemeSiteWide | undefined;
+  readonly siteWide: ThemeSiteWide;
   /** Theme Studio's state (2.3b): the tab's button opens it; the window draws it. */
   readonly studio?: StoreApi<StudioState> | undefined;
   /**
-   * My themes (2.23): listed first, and asked for a name before the first change to a built-in
-   * theme, which is read-only. Without them, a built-in theme changes in place.
+   * My themes (2.23): listed first; the first change to a built-in theme, which is read-only, saves
+   * the person's own under a name clear of theirs.
    */
-  readonly ownThemes?: OwnThemes | undefined;
+  readonly ownThemes: OwnThemes;
   /**
    * A field to reveal (CT-3): scrolled to and focused once drawn, then cleared. The Edit panel's
    * *Same as theme (Corners: Medium)* asks for its token's.
@@ -311,7 +311,7 @@ export function ThemePanel({
   }, [field, reveal, advanced]);
   const own = useOwnThemeList(ownThemes, theme);
   useEffect(() => {
-    void ownThemes?.refresh();
+    void ownThemes.refresh();
   }, [ownThemes]);
   // A change cancelled at a question says so (#614).
   const asks: ThemeAsks = { siteWide, names: ownThemes, notify: (message) => toast(message) };
@@ -375,10 +375,7 @@ export function ThemePanel({
             // A change waiting for a version to be saved first, after a second (#1949): in the
             // heading's row, so the fields don't move under the pointer.
             headingAside={
-              <SavingFirstNote
-                siteWide={savingFirstOf(siteWide)}
-                className="shrink-0 flex-row text-xs"
-              />
+              <SavingFirstNote siteWide={siteWide} className="shrink-0 flex-row text-xs" />
             }
             itemKey="theme"
             single
