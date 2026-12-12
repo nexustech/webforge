@@ -330,19 +330,39 @@ export default {
       name: "renderer-shell-area-no-editor",
       severity: "error",
       comment:
-        "shellArea and its context (shell/shell-area.ts) are the start screen's too (#2007, #2008), " +
+        "shellArea and its context (shell/shell-area.ts), and the start screen's areas (start-areas.ts), are " +
+        "the start screen's too (#2007, #2008), " +
         "so nothing they import may pull in the editor (#896): editor/ beyond its shared helpers, " +
         "the panels, the canvas engine or Puck.",
-      from: { path: "^apps/desktop/src/renderer/shell/shell-area.ts$" },
+      from: { path: "^apps/desktop/src/renderer/(shell/shell-area|start-areas)\\.ts$" },
       to: {
         reachable: true,
         path: [
           "^apps/desktop/src/renderer/editor/",
-          "^apps/desktop/src/renderer/shell/(panels|ShellLayout|panel-context).tsx?$",
+          "^apps/desktop/src/renderer/shell/(panels|ShellLayout|panel-context)\\.tsx?$",
           "^packages/engine/",
           "(^|/)node_modules/@puckeditor/",
         ],
-        pathNot: "^apps/desktop/src/renderer/editor/(disposers|registry).ts$",
+        pathNot: "^apps/desktop/src/renderer/editor/(disposers|registry|settings-registry)\\.ts$",
+      },
+    },
+    {
+      name: "renderer-shell-leaves-stay-leaves",
+      severity: "error",
+      comment:
+        "The editor's helpers the start screen's areas may use (renderer-shell-area-no-editor's " +
+        "exception: disposers, registry and settings-registry, #2008) stay leaves: they import " +
+        "nothing of the editor, so the exception can't let it into the start bundle (#896).",
+      from: {
+        path: "^apps/desktop/src/renderer/editor/(disposers|registry|settings-registry)\\.ts$",
+      },
+      to: {
+        path: [
+          "^apps/desktop/src/renderer/editor/",
+          "^apps/desktop/src/renderer/shell/(panels|ShellLayout|panel-context)\\.tsx?$",
+          "^packages/engine/",
+          "(^|/)node_modules/@puckeditor/",
+        ],
       },
     },
     {

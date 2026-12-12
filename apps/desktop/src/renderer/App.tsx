@@ -134,6 +134,8 @@ export function App({
     preferences,
     settings,
     info,
+    // The editor's window always has a site open (#2008).
+    siteOpen: true,
     siteUiState: uiState ?? undefined,
     windowDialogs,
   }));
@@ -249,9 +251,7 @@ export function App({
                   </main>
                 </div>
                 <SiteCommands
-                  project={api.project}
-                  templates={api.templates}
-                  ai={api.ai}
+                  api={api}
                   // Content mode refuses an AI app's brief for a new site (4.12a, §5.10).
                   refuseBrief={() => preferences.getState().mode === "content"}
                 />

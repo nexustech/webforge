@@ -6,11 +6,22 @@ import { type EditorLevel, EditorLevelProvider, TooltipProvider } from "@webforg
 import { reason } from "@webforge/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TITLE_BAR_HEIGHT } from "../../shared/title-bar.js";
-import { AboutDialog } from "./AboutDialog.js";
+import { registerAbout } from "./AboutDialog.js";
 import { CommandRegistryProvider } from "./command-context.js";
 import { COMMAND_IDS } from "./command-ids.js";
 import { availability, type CommandRegistry, createCommandRegistry } from "./commands.js";
 import { TitleBar } from "./TitleBar.js";
+import { createWindowDialogs, WindowDialogs } from "./window-dialogs.js";
+
+/** About {appName}, as the window's shell registers it (#2008). */
+function aboutDialog(registry: CommandRegistry) {
+  const dialogs = createWindowDialogs();
+  registerAbout(
+    { commands: registry, windowDialogs: dialogs },
+    { name: "Webforge", version: "1.2.0" },
+  );
+  return dialogs;
+}
 
 afterEach(() => cleanup());
 
@@ -22,7 +33,7 @@ function renderTitleBar(
     <CommandRegistryProvider registry={registry}>
       <TooltipProvider>
         <TitleBar siteName="Bloom Bakery" saveStatus={<span>Saved</span>} searchHelp={searchHelp} />
-        <AboutDialog info={{ name: "Webforge", version: "1.2.0" }} />
+        <WindowDialogs registry={aboutDialog(registry)} />
       </TooltipProvider>
     </CommandRegistryProvider>,
   );

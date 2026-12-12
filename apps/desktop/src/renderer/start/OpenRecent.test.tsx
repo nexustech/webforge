@@ -10,6 +10,7 @@ import { COMMAND_IDS } from "../shell/command-ids.js";
 import { type CommandRegistry, createCommandRegistry } from "../shell/commands.js";
 import { TitleBar } from "../shell/TitleBar.js";
 import { LONG_NAMES } from "../testing/fixtures.js";
+import { fakePreloadApi } from "../testing/preload.js";
 import { OpenRecent } from "./OpenRecent.js";
 import { endSiteOpening } from "./open-site.js";
 import { SiteCommands } from "./SiteCommands.js";
@@ -66,7 +67,10 @@ async function setUp(fake: ReturnType<typeof api>) {
     <CommandRegistryProvider registry={registry}>
       <TooltipProvider>
         <TitleBar siteName="Bloom Bakery" />
-        <SiteCommands project={fake} templates={{ list: async () => [] }} restart={restart} />
+        <SiteCommands
+          api={fakePreloadApi({ project: fake, templates: { list: async () => [] } })}
+          restart={restart}
+        />
         <Toaster theme="dark" />
       </TooltipProvider>
     </CommandRegistryProvider>,

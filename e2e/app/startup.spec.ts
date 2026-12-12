@@ -5,6 +5,7 @@ import { type ElectronApplication, expect, type Page, test } from "@playwright/t
 import { OPEN_WAIT } from "./budget.js";
 import {
   APP_START_TIMEOUT_MS,
+  desktopDir,
   launchDesktopApp,
   removeWhenFree,
   type WebforgeApp,
@@ -16,6 +17,26 @@ import {
 
 /** The site's home page's heading: the Blank template's (2.15c). */
 const STARTER_HEADING = "Welcome";
+
+/**
+ * The most the start screen's first load may come to (#896, #2008): the scripts its built page loads
+ * at once, its entry and what that preloads, in bytes: 3,009,124 on 11 Dec 2026, with 5% to grow. Something
+ * large the start screen needs only now and then loads when it's used, as Diagnostics' dialog does
+ * (`React.lazy`, `shell/diagnostics-command.tsx`). A pull request that does need more raises this
+ * in its own diff, saying why, so the raise is reviewed.
+ */
+const START_FIRST_LOAD_MOST = 3_160_000;
+
+/**
+ * A word that marks the component catalogue's data and the editor's code that reads it (#2008):
+ * each component's other names, which the Add panel searches by (67 of them in
+ * `catalogue-data.json`). Besides the data, only code that must stay out of the first load names
+ * it: site-components' frame, appearance and schema, editor-ui's Edit panel and the editor's
+ * `edit-panel-fields`. The messages the start screen does load never do. The catalogue's data is
+ * 274 KB of source the start screen has no use for: Diagnostics' names took it into the first load
+ * until its dialog loaded when first opened.
+ */
+const CATALOGUE_MARKER = "alsoCalled";
 
 let dir: string;
 let app: WebforgeApp | undefined;
@@ -247,6 +268,26 @@ test("the start screen draws without the editor's code, then loads it while idle
   await reloadAfresh(page);
   await expect(getStarted).toBeVisible({ timeout: APP_START_TIMEOUT_MS });
   expect((await appScripts(app)).some((name) => name.startsWith("index-"))).toBe(true);
+  // Its first load (#2008): the scripts the built page loads at once, its entry and what that
+  // preloads, read from the page itself, so the editor's code, which it loads only while idle
+  // (#945), is never among them. Within its budget, and without the component catalogue's data.
+  const built = join(desktopDir, "out/renderer");
+  const html = readFileSync(join(built, "index.html"), "utf8");
+  const firstLoad = [
+    ...html.matchAll(
+      /<(?:script[^>]*\bsrc|link[^>]*\brel="modulepreload"[^>]*\bhref)="\.\/([^"]+\.js)"/g,
+    ),
+  ].flatMap(([, file]) => (file === undefined ? [] : [file]));
+  const builds = firstLoad.map((file) => readFileSync(join(built, file), "utf8"));
+  const bytes = builds.reduce((sum, build) => sum + Buffer.byteLength(build), 0);
+  // Soft, so a first load over its budget says too whether the catalogue is why.
+  expect
+    .soft(bytes, `The start screen's first load: ${firstLoad.join(", ")}`)
+    .toBeLessThanOrEqual(START_FIRST_LOAD_MOST);
+  expect(firstLoad.filter((_file, index) => builds[index]?.includes(CATALOGUE_MARKER))).toEqual([]);
+  // And the page asked for each of them as it drew: what the page lists is what it loads.
+  const asked = await appScripts(app);
+  expect(firstLoad.filter((file) => !asked.includes(file.split("/").at(-1) ?? file))).toEqual([]);
   // Then loads it, so a site opened from it finds it compiled: started only once it had drawn.
   const atStart = app;
   await expect

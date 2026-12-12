@@ -14,6 +14,7 @@ describe("the shell's area (#2007)", () => {
       commands: createCommandRegistry({ mac: false }),
       windowDialogs: createWindowDialogs(),
       info: { name: "Webforge", version: "1.0.0" },
+      siteOpen: true,
     };
     const remove = shellArea.register(ctx);
 

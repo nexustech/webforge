@@ -77,7 +77,9 @@ try {
     <StrictMode>
       {/* Every menu keeps below the title bar (#1536, #1713). */}
       <MenuClearance top={TITLE_BAR_HEIGHT}>
-        {showEditor?.(info, preferences) ?? <StartScreen info={info} preferences={preferences} />}
+        {showEditor?.(info, preferences) ?? (
+          <StartScreen info={info} preferences={preferences} api={window.webforge} />
+        )}
       </MenuClearance>
     </StrictMode>,
   );

@@ -173,6 +173,16 @@
     },
     {
       "includes": [
+        "apps/desktop/src/renderer/start/**/*.ts",
+        "apps/desktop/src/renderer/start/**/*.tsx",
+        "!**/*.test.ts",
+        "!**/*.test.tsx",
+        "!**/*.stories.tsx"
+      ],
+      "plugins": ["./tools/biome/no-window-webforge.grit"]
+    },
+    {
+      "includes": [
         "apps/desktop/src/main/log.ts",
         "apps/desktop/src/renderer/log.ts",
         "**/*.test.ts",
