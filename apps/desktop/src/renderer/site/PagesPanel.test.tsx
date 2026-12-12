@@ -1,12 +1,13 @@
 // @vitest-environment happy-dom
 
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { EditorLevel } from "@webforge/editor-ui";
 import { atLevel, simpleModeCodesIn } from "@webforge/editor-ui/simple-mode";
+import { menusFadeOut } from "@webforge/editor-ui/testing";
 import type { CollectionId, PageId, SiteDoc } from "@webforge/model";
 import { scaledTestTimeout } from "@webforge/test-utils/renderer";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import { insertBlog, insertPost } from "./blog-actions.js";
 import { PagesPanel, type PagesPanelActions } from "./PagesPanel.js";
@@ -594,39 +595,22 @@ describe("PagesPanel with a Blog (6.10a)", () => {
 });
 
 describe("a page's menu while it fades out after closing (#2397, #689)", () => {
-  // happy-dom runs no animations: the menu's content says it fades out as it closes, as in the app.
-  const real = window.getComputedStyle;
-  beforeEach(() => {
-    vi.spyOn(window, "getComputedStyle").mockImplementation((element, pseudo) => {
-      const style = real(element, pseudo);
-      if (!(element instanceof HTMLElement) || element.dataset.slot !== "dropdown-menu-content") {
-        return style;
-      }
-      return new Proxy(style, {
-        get(target, property) {
-          if (property === "animationName") {
-            return element.dataset.state === "closed" ? "exit" : "enter";
-          }
-          const value = Reflect.get(target, property);
-          return typeof value === "function" ? value.bind(target) : value;
-        },
-      });
-    });
-  });
-  afterEach(() => vi.restoreAllMocks());
+  const { fadeIn } = menusFadeOut("dropdown-menu-content");
 
   it("opens Rename at once when the page's menu is opened again during the fade", async () => {
     setUp();
     await openMenu("Team");
-    const content = document.querySelector('[data-slot="dropdown-menu-content"]');
-    await act(async () => {
-      content?.dispatchEvent(new Event("animationstart", { bubbles: true }));
-    });
+    await fadeIn();
     await userEvent.click(screen.getByRole("menuitem", { name: "Rename…" }));
     expect(screen.queryByRole("textbox", { name: "Page name" })).toBeNull();
 
     await openMenu("Team");
 
-    expect(await screen.findByRole("textbox", { name: "Page name" })).toBeTruthy();
+    // The menu opened again closes as the dialog takes the focus to its field (#2397).
+    const field = await screen.findByRole("textbox", { name: "Page name" });
+    await waitFor(() => expect(document.activeElement).toBe(field));
+    expect(
+      document.querySelector('[data-slot="dropdown-menu-content"][data-state="open"]'),
+    ).toBeNull();
   });
 });

@@ -36,9 +36,13 @@ describe("useMenuDialog", () => {
     result.current.choose("rename");
 
     result.current.onOpenChange(true);
-    result.current.onCloseAutoFocus(new Event("close", { cancelable: true }));
-
+    // At once, not as the fading content finally goes: that close never comes.
     expect(open).toHaveBeenCalledExactlyOnceWith("rename");
+    const closing = new Event("close", { cancelable: true });
+    result.current.onCloseAutoFocus(closing);
+
+    expect(open).toHaveBeenCalledOnce();
+    expect(closing.defaultPrevented).toBe(false);
   });
 
   it("opens nothing as its menu closes: the close's own handler does (#2397)", () => {

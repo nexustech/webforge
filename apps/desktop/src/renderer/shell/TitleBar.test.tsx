@@ -3,8 +3,9 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { type EditorLevel, EditorLevelProvider, TooltipProvider } from "@webforge/editor-ui";
+import { menusFadeOut } from "@webforge/editor-ui/testing";
 import { reason } from "@webforge/i18n";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { TITLE_BAR_HEIGHT } from "../../shared/title-bar.js";
 import { registerAbout } from "./AboutDialog.js";
 import { CommandRegistryProvider } from "./command-context.js";
@@ -880,48 +881,12 @@ describe("the title bar's menus run a chosen command once the menu has closed (#
 });
 
 describe("the title bar's menus while a closed menu fades out (#2385, #689)", () => {
-  // happy-dom runs no animations: the menu's content says it fades out as it closes, so it stays on
-  // the page until its animation ends, as in the app.
-  const real = window.getComputedStyle;
-  beforeEach(() => {
-    vi.spyOn(window, "getComputedStyle").mockImplementation((element, pseudo) => {
-      const style = real(element, pseudo);
-      if (!(element instanceof HTMLElement) || element.dataset.slot !== "menubar-content") {
-        return style;
-      }
-      return new Proxy(style, {
-        get(target, property) {
-          if (property === "animationName") {
-            return element.dataset.state === "closed" ? "exit" : "enter";
-          }
-          const value = Reflect.get(target, property);
-          return typeof value === "function" ? value.bind(target) : value;
-        },
-      });
-    });
-  });
-  afterEach(() => vi.restoreAllMocks());
-
-  /** Ends the closing menu's fade, which takes its content off the page. */
-  async function endFade() {
-    const closing = document.querySelector('[data-slot="menubar-content"][data-state="closed"]');
-    expect(closing).not.toBeNull();
-    const end = Object.assign(new Event("animationend", { bubbles: true }), {
-      animationName: "exit",
-    });
-    await act(async () => {
-      closing?.dispatchEvent(end);
-    });
-    await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
-  }
+  const { fadeIn, endFade } = menusFadeOut("menubar-content");
 
   /** Opens `title`'s menu, its content fading in as in the app, which #689 tells closing by. */
   async function openMenu(title: HTMLElement) {
     await userEvent.click(title);
-    const content = document.querySelector('[data-slot="menubar-content"][data-state="open"]');
-    await act(async () => {
-      content?.dispatchEvent(new Event("animationstart", { bubbles: true }));
-    });
+    await fadeIn();
   }
 
   function draw() {

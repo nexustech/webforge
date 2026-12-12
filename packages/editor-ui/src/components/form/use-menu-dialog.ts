@@ -11,7 +11,9 @@ export type MenuDialog<T> = {
   /**
    * The menu root's `onOpenChange`. Opening opens a dialog chosen and still waiting, at once: a
    * menu opened again while it fades out (#689) keeps its content on the page, so its close never
-   * comes.
+   * comes. The menu must not be modal (`modal={false}`), so it closes as the dialog takes the
+   * focus. A menu opened by its `open` prop gets no `onOpenChange` from Radix: call it with `true`
+   * from an effect on what opens it, as `PointMenu` does on its point.
    */
   readonly onOpenChange: (open: boolean) => void;
   /** The menu content's `onCloseAutoFocus`. */

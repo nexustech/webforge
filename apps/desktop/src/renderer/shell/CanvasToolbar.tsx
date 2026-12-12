@@ -473,7 +473,9 @@ function DeviceMenu({
   };
   return (
     <>
-      <DropdownMenu onOpenChange={dialog.onOpenChange}>
+      {/* Not modal: a menu that opens its dialog as it opens again (#2397) has to close as the
+          dialog takes the focus, which a modal one doesn't. */}
+      <DropdownMenu modal={false} onOpenChange={dialog.onOpenChange}>
         <DropdownMenuTrigger asChild>
           <Button
             type="button"

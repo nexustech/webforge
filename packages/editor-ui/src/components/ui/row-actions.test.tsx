@@ -1,7 +1,10 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useState } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { menusFadeOut } from "../../testing.js";
 import { useMenuDialog } from "../form/use-menu-dialog.js";
+import { Dialog, DialogContent, DialogTitle } from "./dialog.js";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -267,87 +270,67 @@ describe("a right-click's menu with no button (#1975)", () => {
 });
 
 describe("a row's actions that open dialogs, while a closed menu fades out (#2397, #689)", () => {
-  // happy-dom runs no animations: the menu's content says it fades out as it closes, so it stays on
-  // the page until its animation ends, as in the app.
-  const real = window.getComputedStyle;
-  beforeEach(() => {
-    vi.spyOn(window, "getComputedStyle").mockImplementation((element, pseudo) => {
-      const style = real(element, pseudo);
-      if (!(element instanceof HTMLElement) || element.dataset.slot !== "dropdown-menu-content") {
-        return style;
-      }
-      return new Proxy(style, {
-        get(target, property) {
-          if (property === "animationName") {
-            return element.dataset.state === "closed" ? "exit" : "enter";
-          }
-          const value = Reflect.get(target, property);
-          return typeof value === "function" ? value.bind(target) : value;
-        },
-      });
-    });
-  });
-  afterEach(() => vi.restoreAllMocks());
+  const { fadeIn, endFade } = menusFadeOut("dropdown-menu-content");
 
-  /** The open menu's content fades in, as in the app, which #689 tells a closing menu by. */
-  async function fadeIn() {
-    const content = document.querySelector(
-      '[data-slot="dropdown-menu-content"][data-state="open"]',
-    );
-    await act(async () => {
-      content?.dispatchEvent(new Event("animationstart", { bubbles: true }));
+  /** Rows whose Rename… and Delete… open dialogs, with one menu dialog, as the panels' do. */
+  function DialogRows({ opened }: { readonly opened: (dialog: string) => void }) {
+    const menus = useRowMenus();
+    const [dialog, setDialog] = useState<string | null>(null);
+    const menuDialog = useMenuDialog<string>((chosen) => {
+      opened(chosen);
+      setDialog(chosen);
     });
-  }
-
-  /** Ends the closing menu's fade, which takes its content off the page. */
-  async function endFade() {
-    const closing = document.querySelector(
-      '[data-slot="dropdown-menu-content"][data-state="closed"]',
-    );
-    expect(closing).not.toBeNull();
-    const end = Object.assign(new Event("animationend", { bubbles: true }), {
-      animationName: "exit",
-    });
-    await act(async () => {
-      closing?.dispatchEvent(end);
-    });
-    await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
-  }
-
-  /** A row whose Rename… and Delete… open dialogs, as the panels' do. */
-  function DialogRow({ opened }: { readonly opened: (dialog: string) => void }) {
-    const menu = useRowMenus().of("about");
-    const menuDialog = useMenuDialog<string>(opened);
     return (
-      <ul>
-        <li className="group relative" onContextMenu={menu.onContextMenu}>
-          <button type="button">About</button>
-          <RowActions
-            label="Actions for “About”"
-            menu={menu}
-            menuDialog={menuDialog}
-            items={() => (
-              <>
-                <DropdownMenuItem onSelect={() => menuDialog.choose("rename")}>
-                  Rename…
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => menuDialog.choose("delete")}>
-                  Delete…
-                </DropdownMenuItem>
-              </>
-            )}
-          />
-        </li>
-      </ul>
+      <>
+        <ul>
+          {["About", "Contact"].map((name) => {
+            const menu = menus.of(name);
+            return (
+              <li key={name} className="group relative" onContextMenu={menu.onContextMenu}>
+                <button type="button">{name}</button>
+                <RowActions
+                  label={`Actions for “${name}”`}
+                  menu={menu}
+                  menuDialog={menuDialog}
+                  items={() => (
+                    <>
+                      <DropdownMenuItem onSelect={() => menuDialog.choose(`rename ${name}`)}>
+                        Rename…
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => menuDialog.choose(`delete ${name}`)}>
+                        Delete…
+                      </DropdownMenuItem>
+                    </>
+                  )}
+                />
+              </li>
+            );
+          })}
+        </ul>
+        <Dialog open={dialog !== null} onOpenChange={(open) => open || setDialog(null)}>
+          <DialogContent>
+            <DialogTitle>{dialog}</DialogTitle>
+            <input aria-label="Name" />
+          </DialogContent>
+        </Dialog>
+      </>
     );
   }
 
   const button = () => screen.getByRole("button", { name: "Actions for “About”" });
+  const openMenu = () =>
+    document.querySelector('[data-slot="dropdown-menu-content"][data-state="open"]');
+  const rightClick = (name: string) =>
+    fireEvent.contextMenu(screen.getByRole("button", { name }), {
+      button: 2,
+      clientX: 40,
+      clientY: 12,
+    });
 
   it("opens a dialog chosen at once when its menu is opened again during the fade", async () => {
     const user = userEvent.setup();
     const opened = vi.fn();
-    render(<DialogRow opened={opened} />);
+    render(<DialogRows opened={opened} />);
     await user.click(button());
     await fadeIn();
     await user.click(screen.getByRole("menuitem", { name: "Rename…" }));
@@ -355,47 +338,72 @@ describe("a row's actions that open dialogs, while a closed menu fades out (#239
 
     await user.click(button());
 
-    expect(opened.mock.calls).toEqual([["rename"]]);
+    expect(opened.mock.calls).toEqual([["rename About"]]);
+    // The menu opened again closes as the dialog takes the focus (#2397).
+    expect(screen.getByRole("dialog").contains(document.activeElement)).toBe(true);
+    expect(openMenu()).toBeNull();
+  });
+
+  it("opens a dialog chosen at once when another row's menu opens during the fade", async () => {
+    const user = userEvent.setup();
+    const opened = vi.fn();
+    render(<DialogRows opened={opened} />);
+    rightClick("About");
+    await fadeIn();
+    await user.click(screen.getByRole("menuitem", { name: "Rename…" }));
+    expect(opened).not.toHaveBeenCalled();
+
+    rightClick("Contact");
+    await act(async () => undefined);
+
+    expect(opened.mock.calls).toEqual([["rename About"]]);
+    expect(screen.getByRole("dialog").contains(document.activeElement)).toBe(true);
+    expect(openMenu()).toBeNull();
+
+    // A choice in the next menu still opens its dialog.
+    await endFade();
+    await user.keyboard("{Escape}");
+    rightClick("Contact");
+    await fadeIn();
+    await user.click(screen.getByRole("menuitem", { name: "Delete…" }));
+    await endFade();
+    expect(opened.mock.calls).toEqual([["rename About"], ["delete Contact"]]);
   });
 
   it("opens a dialog once for a double-click on its item", async () => {
     const user = userEvent.setup();
     const opened = vi.fn();
-    render(<DialogRow opened={opened} />);
+    render(<DialogRows opened={opened} />);
     await user.click(button());
     await fadeIn();
     await user.dblClick(screen.getByRole("menuitem", { name: "Rename…" }));
     await endFade();
 
-    expect(opened.mock.calls).toEqual([["rename"]]);
+    expect(opened.mock.calls).toEqual([["rename About"]]);
   });
 
   it("ignores a different second choice made during the fade", async () => {
     const user = userEvent.setup();
     const opened = vi.fn();
-    render(<DialogRow opened={opened} />);
+    render(<DialogRows opened={opened} />);
     await user.click(button());
     await fadeIn();
     await user.click(screen.getByRole("menuitem", { name: "Rename…" }));
     await user.click(screen.getByRole("menuitem", { name: "Delete…" }));
     await endFade();
 
-    expect(opened.mock.calls).toEqual([["rename"]]);
+    expect(opened.mock.calls).toEqual([["rename About"]]);
   });
 
   it("opens a dialog once for a double-click in the right-click menu too", async () => {
     const user = userEvent.setup();
     const opened = vi.fn();
-    render(<DialogRow opened={opened} />);
-    fireEvent.contextMenu(screen.getByRole("button", { name: "About" }), {
-      button: 2,
-      clientX: 40,
-      clientY: 12,
-    });
+    render(<DialogRows opened={opened} />);
+    rightClick("About");
     await fadeIn();
     await user.dblClick(screen.getByRole("menuitem", { name: "Rename…" }));
     await endFade();
 
-    expect(opened.mock.calls).toEqual([["rename"]]);
+    expect(opened.mock.calls).toEqual([["rename About"]]);
   });
 });

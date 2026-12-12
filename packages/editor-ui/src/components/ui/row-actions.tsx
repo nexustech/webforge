@@ -1,6 +1,13 @@
 import type { DisabledReasonText } from "@webforge/i18n";
 import { EllipsisIcon } from "lucide-react";
-import { type MouseEvent, type ReactNode, useRef, useState } from "react";
+import {
+  type MouseEvent,
+  type ReactNode,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react";
 import { cn } from "../../lib/cn.js";
 import type { MenuDialogHandlers } from "../form/use-menu-dialog.js";
 import { Button } from "./button.js";
@@ -189,7 +196,7 @@ export function RowActions({
           menu={menu}
           label={label}
           items={items}
-          {...(onCloseAutoFocus === undefined ? {} : { onCloseAutoFocus })}
+          {...(menuDialog === undefined ? {} : { menuDialog })}
         />
       )}
     </span>
@@ -204,7 +211,11 @@ export type PointMenuProps = {
   readonly label: string;
   /** Its items, called only while it's open. */
   readonly items: () => ReactNode;
-  readonly onCloseAutoFocus?: (event: Event) => void;
+  /**
+   * A {@link useMenuDialog}'s, for items opening dialogs: each opening, a new point, is reported,
+   * as Radix reports none for a menu opened by its `open` prop, and so is the close (#2397).
+   */
+  readonly menuDialog?: MenuDialogHandlers;
 };
 
 /**
@@ -231,7 +242,11 @@ function focusTaken(event: Event): boolean {
  * outside closed it, which keeps the focus where it went. A row with a "…" button uses
  * {@link RowActions}, which draws this for its right-click.
  */
-export function PointMenu({ menu, label, items, onCloseAutoFocus }: PointMenuProps) {
+export function PointMenu({ menu, label, items, menuDialog }: PointMenuProps) {
+  const opened = useEffectEvent(() => menuDialog?.onOpenChange(true));
+  useEffect(() => {
+    if (menu.at !== null) opened();
+  }, [menu.at]);
   return (
     <DropdownMenu
       modal={false}
@@ -246,7 +261,7 @@ export function PointMenu({ menu, label, items, onCloseAutoFocus }: PointMenuPro
         aria-label={label}
         aria-labelledby={undefined}
         onCloseAutoFocus={(event) => {
-          onCloseAutoFocus?.(event);
+          menuDialog?.onCloseAutoFocus(event);
           if (event.defaultPrevented) return;
           event.preventDefault();
           // Closed by a press or the focus elsewhere, which keeps it: a field clicked, or another
