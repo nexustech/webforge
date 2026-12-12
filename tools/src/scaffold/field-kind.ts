@@ -11,7 +11,7 @@ const FIELDS = `${RENDERER}/fields`;
 
 /**
  * `pnpm scaffold field-kind`: a kind of field storing a string, drawn by the app as a text box, in
- * all seven places a kind touches (renderer/fields/field-kinds.ts). Then make it store and draw
+ * all nine places a kind touches (renderer/fields/field-kinds.ts). Then make it store and draw
  * what it should.
  */
 export function fieldKindPlanFor(root: string, names: Names): Plan {
@@ -230,7 +230,27 @@ export function fieldKindPlanFor(root: string, names: Names): Plan {
             `  ${kind}: { kind: "${kind}", name: "${kind}", label: "${names.label}" },\n`,
           ),
       ],
-      // 9. Whether it holds a file: a string doesn't (#979). One that does gives a value there.
+      // 8 and 9. Whether a form checks it key by key (#1756), and may mark it optional (#1757).
+      // Every kind says which; a text box's value is typed and can be left empty, as text's is.
+      "packages/editor-ui/src/components/form/form-engine.tsx": [
+        (text) =>
+          addEntry(
+            text,
+            "const TYPED: Readonly<Record<FieldKind, boolean>> = {",
+            "\n};",
+            `${kind}: true,`,
+          ),
+      ],
+      "packages/editor-ui/src/components/form/use-form.ts": [
+        (text) =>
+          addEntry(
+            text,
+            "const EMPTIABLE: Readonly<Record<FieldKind, boolean>> = {",
+            "\n};",
+            `${kind}: true,`,
+          ),
+      ],
+      // 11. Whether it holds a file: a string doesn't (#979). One that does gives a value there.
       [`${RENDERER}/media/field-kind-files.test.ts`]: [
         (text) =>
           addEntry(text, "const HOLDING_A_FILE = {", "} as const satisfies", `${kind}: null,`),
@@ -240,6 +260,8 @@ export function fieldKindPlanFor(root: string, names: Names): Plan {
       `The "${kind}" kind stores a string and is drawn as a text box. Make it what it should be:`,
       "what it stores (schema.ts's StoredOne, define.ts's valueReader, field-values.ts's fieldValueSchema),",
       `what its renderer needs (field-spec.ts) and how it draws (${dir}/${pascal}Field.tsx).`,
+      "It's true in form-engine.tsx's TYPED and use-form.ts's EMPTIABLE, as text is: make it false",
+      "in TYPED if it isn't typed into, and in EMPTIABLE if it can't be left empty.",
       "Then the rest of field-kinds.ts's checklist, as it needs them: its Edit panel group, a file it",
       "holds (field-kind-files.test.ts lists it as holding none), the export, the model.",
     ],

@@ -22,18 +22,19 @@
 // should be. `// empty state: <reason>` just above lets one through, listed on every run.
 // With `--catalogue`, it also fails on a key of the catalogue that nothing reads (#1976): read
 // whole, through a literal ending in a dot that starts it, through a template whose fixed text
-// starts it, or as a plural through its base, in any tracked .ts, .tsx or .json outside the
-// catalogues. An entry of a list about keys (`REFUSAL_KEYS`) isn't a read; `UNUSED_KEY_EXCEPTIONS`
-// keeps a key on purpose, with why. Also with `--catalogue`, it fails on a file of the app's or a
-// package's source (not the catalogue's) that quotes a name before passing it to `t()`, through
-// `history.namedItem` or `“${…}`, as the message quotes its own placeholders and would show it
-// twice; `NAME_QUOTERS` lists the few that quote for a placeholder the catalogue's check doesn't
-// cover, with why, and an entry whose file no longer does fails too (#1941, #2151).
+// starts it, or as a plural through its base, in any .ts, .tsx or .json git tracks or would add
+// (an untracked one not ignored, #2379) outside the catalogues. An entry of a list about keys
+// (`REFUSAL_KEYS`) isn't a read; `UNUSED_KEY_EXCEPTIONS` keeps a key on purpose, with why. Also
+// with `--catalogue`, it fails on a file of the app's or a package's source (not the catalogue's)
+// that quotes a name before passing it to `t()`, through `history.namedItem` or `“${…}`, as the
+// message quotes its own placeholders and would show it twice; `NAME_QUOTERS` lists the few that
+// quote for a placeholder the catalogue's check doesn't cover, with why, and an entry whose file no
+// longer does fails too (#1941, #2151).
 //
 // This file has no relative imports so Node can run it directly with type stripping.
 
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseSync } from "@swc/core";
 import { AVOIDED_WORDS } from "@webforge/i18n/avoided-words";
@@ -655,10 +656,10 @@ export function findNameQuoters(
   ].toSorted((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0));
 }
 
-/** {@link findNameQuoters} over the repository's tracked source files under `root`. */
+/** {@link findNameQuoters} over the repository's source files under `root`: {@link sourceFiles}. */
 export function checkNameQuoters(root: string): NameQuoterViolation[] {
   return findNameQuoters(
-    trackedFiles(root)
+    sourceFiles(root)
       .filter(isNameQuotingChecked)
       .map((path) => ({ path, text: readFileSync(resolve(root, path), "utf8") })),
   );
@@ -878,8 +879,8 @@ export type UnusedKeyViolation = {
 
 /**
  * The keys of the catalogue in `folder` that nothing in the repository at `root` reads (#1976):
- * every tracked .ts, .tsx and .json outside the catalogues, tests and stories included, with
- * `UNUSED_KEY_EXCEPTIONS` let through; and any exception gone stale.
+ * every .ts, .tsx and .json ({@link sourceFiles}) outside the catalogues, tests and stories
+ * included, with `UNUSED_KEY_EXCEPTIONS` let through; and any exception gone stale.
  */
 export function checkUnusedKeys(folder: string, root: string): UnusedKeyViolation[] {
   const defined = catalogueFilesButMain(folder).flatMap((path) =>
@@ -891,7 +892,7 @@ export function checkUnusedKeys(folder: string, root: string): UnusedKeyViolatio
   );
   const catalogues = repoPath(root, resolve(folder, ".."));
   const reads = noKeyReads();
-  for (const file of trackedFiles(root)) {
+  for (const file of sourceFiles(root)) {
     if (/(^|\/)node_modules\//.test(file)) continue;
     if (new RegExp(`^${escapeForPattern(catalogues)}/[a-z]{2}/`).test(file)) continue;
     const text = readFileSync(resolve(root, file), "utf8");
@@ -910,17 +911,40 @@ export function checkUnusedKeys(folder: string, root: string): UnusedKeyViolatio
 }
 
 /**
- * The repository's tracked .ts, .tsx and .json files, as paths from `root`: those still on disk, as
- * one deleted but not yet staged is still tracked, and reading it would stop the check.
+ * The repository's .ts, .tsx and .json files, as paths from `root`: those git tracks and those it
+ * doesn't yet but would (not ignored), so a new feature's strings are read before `git add`, as a
+ * scaffold's are before its files are committed (#2379). Only files, on disk: one deleted but not
+ * yet staged is still tracked, and reading it would stop the check; and a submodule's folder (a
+ * gitlink in the index) is listed by `--cached` under its own name, "nested.ts" matching `*.ts`.
+ * An untracked checkout of its own, which `--others` would list as a folder ending in "/", the
+ * patterns never match; the "/" test is a defence, should a pattern ever be a folder's. A path a
+ * merge conflict holds in several stages is listed once (`--deduplicate`), not once a stage.
  */
-function trackedFiles(root: string): string[] {
-  return execFileSync("git", ["ls-files", "-z", "--", "*.ts", "*.tsx", "*.json"], {
-    cwd: root,
-    encoding: "utf8",
-    maxBuffer: 64 * 1024 * 1024,
-  })
+export function sourceFiles(root: string): string[] {
+  const listed = execFileSync(
+    "git",
+    [
+      "ls-files",
+      "-z",
+      "--cached",
+      "--others",
+      "--exclude-standard",
+      "--deduplicate",
+      "--",
+      "*.ts",
+      "*.tsx",
+      "*.json",
+    ],
+    { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
+  );
+  return listed
     .split("\0")
-    .filter((file) => file !== "" && existsSync(resolve(root, file)));
+    .filter(
+      (file) =>
+        file !== "" &&
+        !file.endsWith("/") &&
+        statSync(resolve(root, file), { throwIfNoEntry: false })?.isFile() === true,
+    );
 }
 
 /** The report of keys nothing reads, and of stale exceptions. */

@@ -40,7 +40,7 @@ const AREA = [
 ];
 
 /** Commands': every command's id (#2002). */
-const COMMANDS = ["apps/desktop/src/shared/command-ids.ts"];
+const COMMANDS = ["apps/desktop/src/shared/command-ids.ts", "packages/i18n/src/en/help.ts"];
 
 /** A panel's: an area's, and the editor's test that lists the panels. */
 const PANEL = [...AREA, "apps/desktop/src/renderer/editor/Editor.test.tsx"];
@@ -64,6 +64,8 @@ const FIELD_KIND = [
   "packages/engine/src/puck/config.tsx",
   "packages/engine/src/puck/config.test.tsx",
   "packages/editor-ui/src/components/edit/field-spec.ts",
+  "packages/editor-ui/src/components/form/form-engine.tsx",
+  "packages/editor-ui/src/components/form/use-form.ts",
 ];
 
 /** An IPC domain's. */
@@ -242,6 +244,10 @@ describe("scaffold", () => {
     expect(commands.written).toContain(
       "apps/desktop/src/renderer/bookings/show-bookings-commands.ts",
     );
+    // Help › Diagnostics… names a command of the new area by the area (#2382).
+    expect(read(root, "packages/i18n/src/en/help.ts")).toMatch(
+      /"diagnostics\.name\.commandArea\.add": "An Add command",\n {2}"diagnostics\.name\.commandArea\.bookings": "A Bookings command",\n/,
+    );
     const areaFile = read(root, "apps/desktop/src/renderer/bookings/area.ts");
     expect(areaFile).toContain(
       'import { registerBookingsPanel } from "./register-bookings-panel.js";',
@@ -258,6 +264,8 @@ describe("scaffold", () => {
     );
     const strings = read(root, "packages/i18n/src/en/bookings.ts");
     expect(strings).toContain('"bookings.panelTitle": "Bookings",');
+    // The site's name in T7's quotes, as ui-strings checks (#2378).
+    expect(strings).toContain('"bookings.panelEmpty": "Nothing in “{site}” to show here yet.",');
     expect(strings).toContain('"command.showBookings": "Show bookings",');
     expect(read(root, "apps/desktop/src/renderer/bookings/show-bookings-commands.ts")).toContain(
       "id: COMMAND_IDS.showBookings,",
@@ -268,6 +276,30 @@ describe("scaffold", () => {
     );
     expect(commands.written).not.toContain("apps/desktop/src/shared/usage.ts");
     expect(area.formatted).toBe(false);
+  });
+
+  it("names a new area's commands in Help › Diagnostics… once, as An … before a vowel (#2382)", () => {
+    const root = copyOfRepo([...AREA, ...COMMANDS]);
+
+    const first = scaffold(
+      planFor("commands", "OpenOrders", { root, folder: "orders" }),
+      root,
+      false,
+    );
+    const second = scaffold(
+      planFor("commands", "CloseOrders", { root, folder: "orders" }),
+      root,
+      false,
+    );
+
+    const strings = read(root, "packages/i18n/src/en/help.ts");
+    expect(
+      strings.match(/"diagnostics\.name\.commandArea\.orders": "An Orders command",\n/g),
+    ).toHaveLength(1);
+    expect(second.changed).not.toContain("packages/i18n/src/en/help.ts");
+    // Its "An" goes by the letter, so the scaffold asks for the name to be read, once.
+    expect(first.next.join(" ")).toContain('reads right: "An Orders command".');
+    expect(second.next.join(" ")).not.toContain("Diagnostics");
   });
 
   it("adds the window's commands to an area there is, with its strings", () => {
@@ -300,6 +332,8 @@ describe("scaffold", () => {
     expect(read(root, "packages/i18n/src/en/panels.ts")).toContain(
       '"command.jumpHome": "Jump home",',
     );
+    // Diagnostics names the Site area's commands already: nothing more (#2382).
+    expect(result.changed).not.toContain("packages/i18n/src/en/help.ts");
   });
 
   it("puts an area's strings where the area keeps them, never in a file beside them", () => {
@@ -315,7 +349,7 @@ describe("scaffold", () => {
     );
   });
 
-  it("writes a kind of field in all seven places", () => {
+  it("writes a kind of field in all nine places", () => {
     const root = copyOfRepo(FIELD_KIND);
 
     const result = scaffold(planFor("field-kind", "Rating", { root }), root, false);
@@ -323,7 +357,7 @@ describe("scaffold", () => {
     expect(result.written).toContain(
       "apps/desktop/src/renderer/fields/rating/RatingField.stories.tsx",
     );
-    expect(result.changed).toHaveLength(11);
+    expect(result.changed).toHaveLength(13);
     // The form engine's story has a field of every kind, which it type-checks (#979).
     expect(read(root, "packages/editor-ui/src/components/form/form-engine.stories.tsx")).toContain(
       '  rating: { kind: "rating", name: "rating", label: "Rating" },\n} satisfies',
@@ -353,6 +387,13 @@ describe("scaffold", () => {
     );
     expect(read(root, "packages/editor-ui/src/components/edit/field-spec.ts")).toContain(
       "  readonly rating: Nothing;\n};",
+    );
+    // Typed into, and can be left empty, as a text box is: every kind says which (#2376).
+    expect(read(root, "packages/editor-ui/src/components/form/form-engine.tsx")).toMatch(
+      /const TYPED: [^=]+= \{[^}]*\n {2}rating: true,\n\};/,
+    );
+    expect(read(root, "packages/editor-ui/src/components/form/use-form.ts")).toMatch(
+      /const EMPTIABLE: [^=]+= \{[^}]*\n {2}rating: true,\n\};/,
     );
   });
 

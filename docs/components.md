@@ -19,6 +19,7 @@ It writes a new family for the component, from the primitives below, and registe
 - `src/catalogue/price-list.stories.tsx` and `price-list.test.tsx`: a story and a test that render it with its defaults (the test with `renderComponent` from the test kit, see _Behaviours_);
 - `packages/i18n/src/en/components/priceList.ts`: its strings;
 - the family's lines in `src/catalogue/index.ts` and in the strings' `components/index.ts`;
+- for a section, its default content width (`narrow`) in `src/content-width.test.tsx`, which lists every section's;
 - the component on its help page: in the page's `components`, with a heading named after it and a line to word, for _Help for this element_;
 - `src/catalogue-data.json`, regenerated (`pnpm catalogue-data`).
 

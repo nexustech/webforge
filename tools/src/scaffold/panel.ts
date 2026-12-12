@@ -45,7 +45,8 @@ export function panelPlanFor(
   );
   const strings = stringsPlan(root, folder, label, [
     `"${keys.title}": "${label}",`,
-    `"${keys.empty}": "Nothing in {site} to show here yet.",`,
+    // A site's name in running text takes T7's quotes, which `pnpm ui-strings` checks (#2378).
+    `"${keys.empty}": "Nothing in “{site}” to show here yet.",`,
   ]);
   // Its area's page, and its own topic: the area has the area's name's.
   const help = helpPlan(root, names, today, `${camel}Panel`, folder);
