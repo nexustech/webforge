@@ -129,6 +129,7 @@ async function render(
     root.render(
       <StartScreen
         info={info}
+        preferences={DEFAULT_PREFERENCES}
         api={fakePreloadApi({
           project,
           templates: { list: templates },

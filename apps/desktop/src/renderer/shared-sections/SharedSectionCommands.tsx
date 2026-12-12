@@ -58,13 +58,13 @@ function saveRefusal(
 export function removeSharedSection(
   session: EditorSession,
   id: SharedSectionId,
-  siteWide?: Pick<SiteWideConfirm, "confirmSiteWide">,
+  siteWide: Pick<SiteWideConfirm, "confirmSiteWide">,
 ): void {
   const site = session.history.document.getState();
   const shared = Object.hasOwn(site.sharedSections, id) ? site.sharedSections[id] : undefined;
   if (shared === undefined) return;
   const { pages } = reachOf(site, id);
-  if (pages === 0 || siteWide === undefined) {
+  if (pages === 0) {
     deleteSharedSection(session, id);
     return;
   }
@@ -96,7 +96,7 @@ export function registerSharedSectionCommands(
   session: EditorSession,
   beforeAction: () => void,
   askName: (naming: SharedSectionNaming) => void,
-  siteWide?: Pick<SiteWideConfirm, "confirmSiteWide">,
+  siteWide: Pick<SiteWideConfirm, "confirmSiteWide">,
 ): { readonly remove: () => void; readonly setLayoutLocked: (locked: boolean) => void } {
   let locked = false;
   /** The element of a copy selected on the page shown, if one is. */

@@ -326,15 +326,6 @@ describe("Apply Look to Every… (2.27, ST-4)", () => {
     expect(labels()).toEqual(["Applied the Button look to 2 others"]);
   });
 
-  it("changes nothing on other pages when it has no way to ask", async () => {
-    const { session, about, props, labels } = setUp();
-
-    expect(await applyLookToAll(session, "site", undefined)).toBe(false);
-
-    expect(lookOf(props(about, "other"))).toEqual({});
-    expect(labels()).toEqual([]);
-  });
-
   it("counts a shared section's elements as hidden when every copy of it is hidden", () => {
     const { session, home, about } = setUp((site, aboutId) => {
       const page = site.pages[aboutId];

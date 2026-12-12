@@ -22,7 +22,7 @@ export function registerClipboardCommands(
   beforeAction: () => void,
   notify: (message: string) => void,
   /** Asks before Cut removes an element from the shared Header or Footer (D7). */
-  confirmSharedCut?: (item: string, place: SharedPlace) => Promise<boolean>,
+  confirmSharedCut: (item: string, place: SharedPlace) => Promise<boolean>,
   /** Simple or Advanced mode (F-ED-11): a paste in Simple mode leaves out Custom Code (#649). */
   level: () => EditorLevel = () => "simple",
 ): {
@@ -46,7 +46,7 @@ export function registerClipboardCommands(
       ...availability(noSelection()),
       run: async () => {
         beforeAction();
-        await copySelected(session, clipboard, notify, true, confirmSharedCut);
+        await copySelected(session, clipboard, notify, { confirmShared: confirmSharedCut });
       },
     }),
     registry.register({

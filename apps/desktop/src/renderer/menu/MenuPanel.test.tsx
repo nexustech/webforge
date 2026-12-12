@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { openedDialog } from "../shell/opened-dialog.test-helper.js";
 import { createPanelRegistry } from "../shell/panels.js";
 import { addPage, registerSitePanel, setHiddenFromNavigation } from "../site/index.js";
-import { sessionWith } from "../testing/fixtures.js";
+import { sessionWith, siteWideForTest } from "../testing/fixtures.js";
 import { dragRow } from "../testing/row-drag.js";
 import { addMenuItem } from "./menu-actions.js";
 
@@ -16,7 +16,7 @@ function setUp() {
   const session = sessionWith();
   addPage(session, "About");
   const panels = createPanelRegistry();
-  const remove = registerSitePanel(panels, session);
+  const remove = registerSitePanel(panels, session, siteWideForTest());
   const SitePanel = panels.list()[0]?.component;
   if (SitePanel === undefined) throw new Error("not registered");
   render(<SitePanel />);

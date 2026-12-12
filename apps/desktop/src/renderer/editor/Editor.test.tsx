@@ -81,6 +81,7 @@ describe("Editor", () => {
                 areas={EDITOR_AREAS}
                 api={api}
                 createEngine={createEngine}
+                preferences={createPreferencesStore()}
               />
               <PanelHost id="undoHistory" />
               <PanelHost id="add" />
@@ -188,6 +189,7 @@ describe("Editor", () => {
                 services={services}
                 api={api}
                 createEngine={createEngine}
+                preferences={createPreferencesStore()}
               />
             </ContextualToolbarsProvider>
           </PanelRegistryProvider>
@@ -435,6 +437,7 @@ describe("Editor", () => {
                 areas={EDITOR_AREAS}
                 api={api}
                 createEngine={createEngine}
+                preferences={createPreferencesStore()}
               />
             </ContextualToolbarsProvider>
           </PanelRegistryProvider>
@@ -634,7 +637,8 @@ describe("Editor", () => {
   });
 
   it("tells the engine the editor's level, so the grips name px in Advanced mode (C4a)", async () => {
-    // One API across renders: a new one mounts the engine again.
+    // One API and one preferences store across renders: a new one mounts the engine again.
+    const preferences = createPreferencesStore();
     const editor = (level: "simple" | "advanced") => (
       <EditorLevelProvider level={level}>
         <CommandRegistryProvider registry={registry}>
@@ -646,6 +650,7 @@ describe("Editor", () => {
                 services={services}
                 api={api}
                 createEngine={createEngine}
+                preferences={preferences}
               />
             </ContextualToolbarsProvider>
           </PanelRegistryProvider>
@@ -679,6 +684,7 @@ describe("Editor", () => {
                 areas={EDITOR_AREAS}
                 api={api}
                 createEngine={createEngine}
+                preferences={createPreferencesStore()}
               />
             </ContextualToolbarsProvider>
           </PanelRegistryProvider>
@@ -779,6 +785,7 @@ describe("Editor", () => {
                 services={services}
                 api={api}
                 createEngine={createEngine}
+                preferences={createPreferencesStore()}
               />
             </ContextualToolbarsProvider>
           </PanelRegistryProvider>

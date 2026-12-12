@@ -48,7 +48,7 @@ import {
  */
 export function pagesPanelActions(
   session: EditorSession,
-  siteWide?: Pick<SiteWideConfirm, "confirmSiteWide">,
+  siteWide: Pick<SiteWideConfirm, "confirmSiteWide">,
   published: () => boolean = () => false,
   imports?: PostImports,
 ): PagesPanelActions {
@@ -87,10 +87,7 @@ export function pagesPanelActions(
     remove: (pageId) => {
       const site = session.history.document.getState();
       const page = site.pages[pageId];
-      if (page === undefined || siteWide === undefined) {
-        deletePage(session, pageId);
-        return;
-      }
+      if (page === undefined) return;
       void siteWide
         .confirmSiteWide({
           action: t("pages.deleteDialog.title", { name: page.title }),
@@ -192,7 +189,7 @@ export async function importChosenPosts(
 export function registerSitePanel(
   panels: PanelRegistry,
   session: EditorSession,
-  siteWide?: Pick<SiteWideConfirm, "confirmSiteWide"> &
+  siteWide: Pick<SiteWideConfirm, "confirmSiteWide"> &
     Partial<Pick<SiteWideConfirm, "savingFirst" | "subscribe">>,
   /** The year the site was last published in, none when it hasn't been (F-CM-8, #862). */
   publishedYear: StoreApi<number | undefined> = createStore<number | undefined>(() => undefined),

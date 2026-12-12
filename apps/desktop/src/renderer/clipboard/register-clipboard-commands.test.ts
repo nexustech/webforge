@@ -12,7 +12,14 @@ describe("registerClipboardCommands", () => {
       write: vi.fn(async () => ({ status: "copied" }) as const),
       read: vi.fn(async () => ({ status: "empty" }) as const),
     };
-    const commands = registerClipboardCommands(registry, session, clipboard, vi.fn(), vi.fn());
+    const commands = registerClipboardCommands(
+      registry,
+      session,
+      clipboard,
+      vi.fn(),
+      vi.fn(),
+      async () => true,
+    );
     const enabled = () =>
       [COMMAND_IDS.cut, COMMAND_IDS.copy, COMMAND_IDS.paste, COMMAND_IDS.pasteLinked].map(
         (id) => registry.get(id)?.enabled ?? true,
@@ -48,7 +55,7 @@ describe("registerClipboardCommands", () => {
       write: vi.fn(async () => ({ status: "copied" }) as const),
       read: vi.fn(async () => ({ status: "empty" }) as const),
     };
-    registerClipboardCommands(registry, session, clipboard, vi.fn(), vi.fn());
+    registerClipboardCommands(registry, session, clipboard, vi.fn(), vi.fn(), async () => true);
 
     expect(registry.get("edit.copy")).toMatchObject({
       enabled: false,

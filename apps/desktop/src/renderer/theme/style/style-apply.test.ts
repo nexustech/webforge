@@ -10,7 +10,7 @@ import { starterSite } from "../../../shared/starter-site.js";
 import { COMMAND_IDS } from "../../shell/command-ids.js";
 import type { SiteWideAction } from "../../shell/confirm-site-wide.js";
 import { createWindowDialogs } from "../../shell/window-dialogs.js";
-import { registriesForTest, sessionWith } from "../../testing/fixtures.js";
+import { registriesForTest, sessionWith, siteWideForTest } from "../../testing/fixtures.js";
 import { registerStyleDialog } from "./register-style-dialog.js";
 import { applyStyle, cancelStyle, openStyle, styledItem } from "./style-apply.js";
 import { createStyleDialog } from "./style-state.js";
@@ -83,7 +83,7 @@ describe("Style this ‹kind›…: where its changes apply (3.13a)", () => {
     style("lookShadow", "large");
     style("lookBackground", "accent");
 
-    expect(await applyStyle(session, since, "this")).toBe(true);
+    expect(await applyStyle(session, since, "this", { siteWide: siteWideForTest() })).toBe(true);
 
     expect(labels().at(-1)).toBe("Styled Button");
     expect(props(home, "styled")).toMatchObject({ lookShadow: "large", lookBackground: "accent" });
@@ -111,7 +111,7 @@ describe("Style this ‹kind›…: where its changes apply (3.13a)", () => {
     const since = openStyle(session);
     style("lookShadow", "large");
 
-    expect(await applyStyle(session, since, "page")).toBe(true);
+    expect(await applyStyle(session, since, "page", { siteWide: siteWideForTest() })).toBe(true);
 
     expect(labels()).toEqual(["Styled every Button on this page"]);
     expect(props(home, "plain")?.lookShadow).toBe("large");
@@ -145,7 +145,9 @@ describe("Style this ‹kind›…: where its changes apply (3.13a)", () => {
     style("lookShadow", undefined);
     const notify = vi.fn();
 
-    expect(await applyStyle(session, since, "page", { notify })).toBe(true);
+    expect(await applyStyle(session, since, "page", { siteWide: siteWideForTest(), notify })).toBe(
+      true,
+    );
 
     expect(notify).toHaveBeenCalledWith("Every Button on this page has this look already.");
     expect(labels()).toEqual(["Styled Button"]);
@@ -157,7 +159,12 @@ describe("Style this ‹kind›…: where its changes apply (3.13a)", () => {
     style("lookShadow", "large");
     const asked = confirmer(true);
 
-    expect(await applyStyle(session, since, "theme", { theme: { siteWide: asked } })).toBe(true);
+    expect(
+      await applyStyle(session, since, "theme", {
+        siteWide: siteWideForTest(),
+        theme: { siteWide: asked },
+      }),
+    ).toBe(true);
 
     const site = session.history.document.getState();
     expect(site.theme.looks?.Button).toMatchObject({ lookShadow: "large" });
@@ -177,7 +184,10 @@ describe("Style this ‹kind›…: where its changes apply (3.13a)", () => {
     style("lookBackground", "[#c0392b]");
 
     expect(
-      await applyStyle(session, since, "theme", { theme: { siteWide: confirmer(true) } }),
+      await applyStyle(session, since, "theme", {
+        siteWide: siteWideForTest(),
+        theme: { siteWide: confirmer(true) },
+      }),
     ).toBe(true);
 
     const look = session.history.document.getState().theme.looks?.Button;
@@ -206,6 +216,7 @@ describe("registerStyleDialog (3.13a)", () => {
       session,
       preferences,
       state,
+      { asks: { siteWide: siteWideForTest() } },
     );
     const command = () => commands.list().find((each) => each.id === COMMAND_IDS.styleThis);
 
