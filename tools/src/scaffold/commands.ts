@@ -19,6 +19,32 @@ import {
 
 /** Every command's id (#2002), which a new command's goes in. */
 const COMMAND_IDS_FILE = "apps/desktop/src/shared/command-ids.ts";
+/** Where Help › Diagnostics… names a command's area (#1447). */
+const DIAGNOSTICS_STRINGS = "packages/i18n/src/en/help.ts";
+const AREA_NAMES = '  "diagnostics.name.commandArea.';
+
+/**
+ * Help › Diagnostics…'s words for a command of the area in `folder`: "A Bookings command". "An"
+ * before a vowel, by its letter only, so a name such as "An Uploads command" needs rewording.
+ */
+function areaWords(folder: string): string {
+  const words = folder.replaceAll("-", " ");
+  const area = `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
+  return `${/^[aeiou]/i.test(area) ? "An" : "A"} ${area} command`;
+}
+
+/**
+ * Help › Diagnostics…'s name `words` for the area `prefix` of a command's id, which its strings
+ * lack (#2382): a command it can't find registered (Advanced mode's, another version's) is named by
+ * its area, or it shows as one this version doesn't list.
+ */
+function nameArea(text: string, prefix: string, words: string): string {
+  const last = text.lastIndexOf(AREA_NAMES);
+  if (last === -1) throw new Error("can't find the command areas' names");
+  const end = text.indexOf("\n", last) + 1;
+  return `${text.slice(0, end)}${AREA_NAMES}${prefix}": "${words}",\n${text.slice(end)}`;
+}
+
 /**
  * `pnpm scaffold commands`: a command, its registration, test and strings, as an area. Its id goes
  * in `COMMAND_IDS` (#2002), so the usage summary counts it, as it does every command (BD-1).
@@ -29,8 +55,13 @@ export function commandsPlanFor(root: string, names: Names, folder: string, scop
   const key = `command.${camel}`;
   refuseKeys(root, [key]);
   const register = `register${pascal}Commands`;
-  const id = `${camelOf(folder)}.${camel}`;
+  const prefix = camelOf(folder);
+  const id = `${prefix}.${camel}`;
   const ids = readFileSync(join(root, COMMAND_IDS_FILE), "utf8");
+  const named = readFileSync(join(root, DIAGNOSTICS_STRINGS), "utf8").includes(
+    `${AREA_NAMES}${prefix}"`,
+  );
+  const words = areaWords(folder);
   if (ids.includes(`\n  ${camel}: "`)) {
     throw new Error(`COMMAND_IDS has ${camel} already: name the command another way`);
   }
@@ -103,7 +134,18 @@ export function commandsPlanFor(root: string, names: Names, folder: string, scop
             `// ${label} (pnpm scaffold commands).\n  ${camel}: "${id}",`,
           ),
       ],
+      // Only for an area Diagnostics doesn't name yet, so another command in it changes nothing.
+      ...(named
+        ? {}
+        : { [DIAGNOSTICS_STRINGS]: [(text: string) => nameArea(text, prefix, words)] }),
     }),
-    next: [`Fill in ${dir}/${file}-commands.ts: what ${label} does, and its test.`],
+    next: [
+      `Fill in ${dir}/${file}-commands.ts: what ${label} does, and its test.`,
+      ...(named
+        ? []
+        : [
+            `Check Help › Diagnostics…'s name for its area in i18n/en/help.ts reads right: "${words}".`,
+          ]),
+    ],
   };
 }

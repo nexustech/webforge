@@ -286,6 +286,38 @@ export const Help: Story = {
 };
 
 /**
+ * The recent sites can't be read (#1971, #2008): the welcome, its cards still the ways in, and a
+ * message saying so and what to do instead, in the app's smallest window.
+ */
+export const RecentListUnreadable: Story = {
+  tags: ["short-window"],
+  // Toasts are the page's: none stays for the next story.
+  beforeEach: () => () => {
+    toast.dismiss();
+  },
+  args: {
+    project: { ...project([]), listRecent: () => Promise.reject(new Error("Unreadable")) },
+  },
+  render: ({ project: calls, ...args }, { globals }) => (
+    <StoryStartScreen
+      {...args}
+      calls={calls}
+      preferences={{
+        ...DEFAULT_PREFERENCES,
+        theme: globals.theme === "light" ? "light" : "dark",
+      }}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      [...canvasElement.ownerDocument.querySelectorAll("[data-sonner-toast]")].find((each) =>
+        each.textContent?.includes(t("site.start.listUnreadableHere")),
+      ),
+    );
+  },
+};
+
+/**
  * A toast in the appearance the screen shows (#1970): the notice after a crash, which the start
  * screen shows itself and keeps until it's closed, with its close button drawn light on a light
  * screen. The person's appearance is the story's.
