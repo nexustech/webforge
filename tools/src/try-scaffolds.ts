@@ -70,15 +70,6 @@ export type TrySteps = {
 export function tryScaffolds(steps: TrySteps, trials: readonly Trial[] = TRIALS): boolean {
   const { root, remove } = steps.tree();
   try {
-    // Electron unpacks its binary the first time it's required, so on a fresh install two test
-    // workers did it at once and one failed (#2390): it's unpacked once, before any test runs, on
-    // CI as here. This step comes out once #2390 is fixed.
-    if (
-      steps.run("pnpm", ["--filter", "@webforge/desktop", "run", "ensure-electron"], root) !== 0
-    ) {
-      steps.log("[scaffolds] Failed: Electron couldn't be unpacked.");
-      return false;
-    }
     for (const { tool, args } of trials) {
       steps.log(`[scaffolds] pnpm ${tool} ${args.join(" ")}`);
       if (steps.run("node", [`tools/src/${tool}.ts`, ...args], root) !== 0) {
