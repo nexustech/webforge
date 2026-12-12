@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
 
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { EditorLevel } from "@webforge/editor-ui";
 import { atLevel, simpleModeCodesIn } from "@webforge/editor-ui/simple-mode";
+import { menusFadeOut } from "@webforge/editor-ui/testing";
 import type { CollectionId, PageId, SiteDoc } from "@webforge/model";
 import { scaledTestTimeout } from "@webforge/test-utils/renderer";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -590,5 +591,26 @@ describe("PagesPanel with a Blog (6.10a)", () => {
       within(screen.getByRole("alertdialog")).getByRole("button", { name: "Delete Blog" }),
     );
     expect(panel.removeBlog).toHaveBeenCalledExactlyOnceWith(blog);
+  });
+});
+
+describe("a page's menu while it fades out after closing (#2397, #689)", () => {
+  const { fadeIn } = menusFadeOut("dropdown-menu-content");
+
+  it("opens Rename at once when the page's menu is opened again during the fade", async () => {
+    setUp();
+    await openMenu("Team");
+    await fadeIn();
+    await userEvent.click(screen.getByRole("menuitem", { name: "Rename…" }));
+    expect(screen.queryByRole("textbox", { name: "Page name" })).toBeNull();
+
+    await openMenu("Team");
+
+    // The menu opened again closes as the dialog takes the focus to its field (#2397).
+    const field = await screen.findByRole("textbox", { name: "Page name" });
+    await waitFor(() => expect(document.activeElement).toBe(field));
+    expect(
+      document.querySelector('[data-slot="dropdown-menu-content"][data-state="open"]'),
+    ).toBeNull();
   });
 });

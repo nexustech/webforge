@@ -1,8 +1,9 @@
 // Helpers for tests, at @webforge/editor-ui/testing: the app never imports this entry, so its bundle
 // doesn't carry them (nor Vitest). They import Sonner itself, the one instance the Toaster uses: its
 // toasts are a module's store.
+import { act } from "@testing-library/react";
 import { toast } from "sonner";
-import { afterEach, beforeEach, vi } from "vitest";
+import { afterEach, beforeEach, expect, vi } from "vitest";
 
 /**
  * How long a closed toast stays before Sonner removes it, in ms: `TIME_BEFORE_UNMOUNT` in sonner
@@ -87,4 +88,61 @@ export function settleToastsAfterEachTest(): void {
     const wait = drawn() && !vi.isFakeTimers();
     if (before !== undefined) await settleToasts(before, { wait });
   });
+}
+
+/** The content of a menu that {@link menusFadeOut} fades: a dropdown's, or the title bar's. */
+export type FadingMenuSlot = "dropdown-menu-content" | "menubar-content";
+
+/** What {@link menusFadeOut} gives its tests. */
+export type MenuFade = {
+  /** The open menu's content fades in, as in the app, which #689 tells a closing menu by. */
+  readonly fadeIn: () => Promise<void>;
+  /** Ends the closing menu's fade, which takes its content off the page. */
+  readonly endFade: () => Promise<void>;
+};
+
+/**
+ * Has menus fade out as they close, as in the app, in the tests of the `describe` block that calls
+ * it (#689, #2397). happy-dom runs no animations: here a menu's content says it fades out once
+ * closed, so it stays on the page until {@link MenuFade.endFade}.
+ */
+export function menusFadeOut(slot: FadingMenuSlot): MenuFade {
+  const content = (state: "open" | "closed") =>
+    document.querySelector(`[data-slot="${slot}"][data-state="${state}"]`);
+  beforeEach(() => {
+    const real = window.getComputedStyle;
+    const stub = vi.spyOn(window, "getComputedStyle").mockImplementation((element, pseudo) => {
+      const style = real(element, pseudo);
+      if (!(element instanceof HTMLElement) || element.dataset.slot !== slot) return style;
+      return new Proxy(style, {
+        get(target, property) {
+          if (property === "animationName") {
+            return element.dataset.state === "closed" ? "exit" : "enter";
+          }
+          const value = Reflect.get(target, property);
+          return typeof value === "function" ? value.bind(target) : value;
+        },
+      });
+    });
+    return () => stub.mockRestore();
+  });
+  return {
+    fadeIn: async () => {
+      const open = content("open");
+      await act(async () => {
+        open?.dispatchEvent(new Event("animationstart", { bubbles: true }));
+      });
+    },
+    endFade: async () => {
+      const closing = content("closed");
+      expect(closing).not.toBeNull();
+      const end = Object.assign(new Event("animationend", { bubbles: true }), {
+        animationName: "exit",
+      });
+      await act(async () => {
+        closing?.dispatchEvent(end);
+      });
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+    },
+  };
 }

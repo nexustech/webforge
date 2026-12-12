@@ -2,6 +2,8 @@
 
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { MenuPoint } from "@webforge/editor-ui";
+import { menusFadeOut } from "@webforge/editor-ui/testing";
 import { reason } from "@webforge/i18n";
 import { describedText } from "@webforge/test-utils";
 import { createFakeEngine } from "@webforge/test-utils/renderer";
@@ -391,6 +393,38 @@ function RenamingMenu(props: Omit<CanvasElementMenuProps, "renaming" | "onRenami
   const [renaming, setRenaming] = useState<Layer | null>(null);
   return <CanvasElementMenu {...props} renaming={renaming} onRenamingChange={setRenaming} />;
 }
+
+describe("ElementMenu while it fades out after closing (#2397, #689)", () => {
+  const { fadeIn } = menusFadeOut("dropdown-menu-content");
+
+  it("opens Rename at once when it opens again at a new point during the fade", async () => {
+    const { commands, run } = registry({ save: true, detach: false });
+    const rename = vi.fn();
+    let rightClick: (at: MenuPoint) => void = () => undefined;
+    function Host() {
+      const [at, setAt] = useState<MenuPoint | null>({ x: 0, y: 0 });
+      rightClick = setAt;
+      return <ElementMenu at={at} onClose={() => setAt(null)} onRename={rename} />;
+    }
+    render(
+      <CommandRegistryProvider registry={commands}>
+        <Host />
+      </CommandRegistryProvider>,
+    );
+    await fadeIn();
+    await userEvent.click(menu().getByRole("menuitem", { name: "Rename" }));
+    expect(rename).not.toHaveBeenCalled();
+
+    // Each right-click is a new point.
+    await act(async () => rightClick({ x: 40, y: 60 }));
+
+    expect(rename).toHaveBeenCalledOnce();
+    // The menu opened again still runs what is chosen in it.
+    await fadeIn();
+    await userEvent.click(menu().getByRole("menuitem", { name: /Duplicate/ }));
+    expect(run).toHaveBeenCalledExactlyOnceWith("duplicate");
+  });
+});
 
 describe("CanvasElementMenu (1.35)", () => {
   function setUp() {

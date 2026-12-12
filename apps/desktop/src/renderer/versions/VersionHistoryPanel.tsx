@@ -187,7 +187,7 @@ export function VersionHistoryPanel({
                   <RowActions
                     label={t("versionHistory.actions", { name })}
                     menu={rowMenus.of(version.id)}
-                    onCloseAutoFocus={menuDialog.onCloseAutoFocus}
+                    menuDialog={menuDialog}
                     unavailable={off}
                     className=""
                     items={() => (
