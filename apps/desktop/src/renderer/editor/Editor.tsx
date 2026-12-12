@@ -31,7 +31,6 @@ import { dropHeld, historyCommandMindingQuestions } from "../shell/confirm-site-
 import { useContextualToolbars } from "../shell/contextual-toolbar-context.js";
 import { usePanelRegistry } from "../shell/panel-context.js";
 import {
-  createPreferencesStore,
   type EditorPreferences,
   type PreferencesStore,
   usePreferences,
@@ -94,9 +93,9 @@ export type EditorProps = {
    * The person's preferences and the editor mode (R9): Design or Content (M3, 1.10), which the
    * engine locks the layout in; Simple or Advanced (F-ED-11), which adds the Edit panel's Advanced
    * tab; the View menu's options and the person's own devices (F-ED-25); the Add panel's
-   * favourites and recently used items (F-ED-26). The defaults, in Design mode, unless given.
+   * favourites and recently used items (F-ED-26).
    */
-  readonly preferences?: PreferencesStore;
+  readonly preferences: PreferencesStore;
   /**
    * At the breadcrumb line's right end: the selected element's own toolbar (SP-4, UI5b), which
    * the window gives, as it holds the toolbars.
@@ -162,7 +161,7 @@ export function Editor({
   areas,
   createEngine = createPuckEngine,
   reportError: givenReportError,
-  preferences: givenPreferences,
+  preferences,
   breadcrumbsEnd,
   services,
 }: EditorProps) {
@@ -190,8 +189,6 @@ export function Editor({
         : homePageDocument(session.history.document.getState(), engine, compileCss),
     [engine, session, compileCss],
   );
-  const [defaultPreferences] = useState(() => createPreferencesStore());
-  const preferences = givenPreferences ?? defaultPreferences;
   const mode = usePreferences(preferences, (state) => state.mode);
   const devices = usePreferences(preferences, (state) => state.preferences.canvas.devices);
   const viewOptions = usePreferences(preferences, viewOptionsOf, shallow);

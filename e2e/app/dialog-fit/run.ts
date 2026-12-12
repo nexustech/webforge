@@ -2,7 +2,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, type Locator, type Page } from "@playwright/test";
-import { createSite, type MediaId, newId } from "@webforge/model";
+import { type MediaId, newId } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { heroPhoto } from "@webforge/test-utils";
 import { timeForRun } from "../budget.js";
@@ -24,6 +24,7 @@ import {
   waitForCanvas,
 } from "../launch.js";
 import { reasonlessItems } from "../menu-reasons.js";
+import { writeSite } from "../test.js";
 import { type Context, type FitCase, KNOWN_FAULTS, type KnownFault } from "./cases.js";
 import { keyboardFaults, tabRoundFaults } from "./keyboard.js";
 import type { Round } from "./rounds.js";
@@ -40,51 +41,51 @@ import { folders, sectionFaults } from "./state.js";
  */
 export function seedSite(folder: string): string {
   const path = join(folder, "Rosa's Bakery.wforge");
-  const store = ProjectStore.create(path, { name: "Rosa's Bakery" });
-  try {
-    const { hash } = store.putAsset({
-      mediaId: "shop",
-      data: heroPhoto(),
-      mime: "image/jpeg",
-      width: 1600,
-      height: 1000,
-      originalName: "Shop front.jpg",
-    });
-    const site = createSite({
-      name: "Rosa's Bakery",
-      language: "en-GB",
-      homeTitle: "Home",
-      notFoundTitle: "Page not found",
-    });
-    site.media = {
-      ["shop" as MediaId]: {
-        id: "shop" as MediaId,
-        hash,
-        name: "shop-front",
-        fileName: "Shop front.jpg",
-        kind: "image",
-        mimeType: "image/jpeg",
+  writeSite(path, {
+    name: "Rosa's Bakery",
+    language: "en-GB",
+    build: (site, store) => {
+      const { hash } = store.putAsset({
+        mediaId: "shop",
+        data: heroPhoto(),
+        mime: "image/jpeg",
         width: 1600,
         height: 1000,
-        alt: "Our shop front",
-      },
-    };
-    site.settings.address.url = "https://rosas.example";
-    const home = site.pages[site.homePageId];
-    if (home === undefined) throw new Error("no home page");
-    home.doc.content = [
-      { type: "Hero", props: { id: "hero", title: "Fresh bread", image: { mediaId: "shop" } } },
-      // Set to Don't Publish: Publish says so, in a line of its own (#1512).
-      { type: "Heading", props: { id: "kept", text: "Opening soon", hidden: true } },
-    ];
-    const about = structuredClone(home);
-    about.id = newId("page");
-    about.slug = "about-us";
-    about.title = "About us";
-    about.doc.content = [];
-    site.pages[about.id] = about;
-    site.pageOrder.splice(1, 0, about.id);
-    store.saveSite(site);
+        originalName: "Shop front.jpg",
+      });
+      site.media = {
+        ["shop" as MediaId]: {
+          id: "shop" as MediaId,
+          hash,
+          name: "shop-front",
+          fileName: "Shop front.jpg",
+          kind: "image",
+          mimeType: "image/jpeg",
+          width: 1600,
+          height: 1000,
+          alt: "Our shop front",
+        },
+      };
+      site.settings.address.url = "https://rosas.example";
+      const home = site.pages[site.homePageId];
+      if (home === undefined) throw new Error("no home page");
+      home.doc.content = [
+        { type: "Hero", props: { id: "hero", title: "Fresh bread", image: { mediaId: "shop" } } },
+        // Set to Don't Publish: Publish says so, in a line of its own (#1512).
+        { type: "Heading", props: { id: "kept", text: "Opening soon", hidden: true } },
+      ];
+      const about = structuredClone(home);
+      about.id = newId("page");
+      about.slug = "about-us";
+      about.title = "About us";
+      about.doc.content = [];
+      site.pages[about.id] = about;
+      site.pageOrder.splice(1, 0, about.id);
+    },
+  });
+  // Its versions, of the site as saved: writeSite's build runs before the save.
+  const store = ProjectStore.open(path);
+  try {
     store.saveVersion("First draft", "manual");
     // Two {appName} saved, whose menus have Keep This Version too (#1494): a round that runs past
     // midnight saves a second "Start of the day" itself, so the case is seeded with it (#2079).

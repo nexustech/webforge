@@ -16,7 +16,7 @@ import type { StyleDialogState } from "./style-state.js";
 
 /** What the dialog asks with and draws, where the window has them. */
 type StyleDialogOptions = {
-  readonly asks?: StyleAsks | undefined;
+  readonly asks: StyleAsks;
   readonly itemPreviews?:
     | ((node: NodeDoc, device: "desktop" | "mobile", note: boolean) => ReactNode)
     | undefined;
@@ -37,7 +37,7 @@ export function registerStyleDialog(
   session: EditorSession,
   preferences: PreferencesStore,
   state: StoreApi<StyleDialogState>,
-  { asks, itemPreviews, itemCss }: StyleDialogOptions = {},
+  { asks, itemPreviews, itemCss }: StyleDialogOptions,
 ): () => void {
   // The CSS tab points at the Stylesheet panel (3.14, 6.8), through its command.
   const css: ItemCssServices | undefined =

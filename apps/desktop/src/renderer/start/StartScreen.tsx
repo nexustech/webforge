@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "zustand";
-import { DEFAULT_PREFERENCES, type Preferences } from "../../shared/ipc/prefs.js";
+import type { Preferences } from "../../shared/ipc/prefs.js";
 import type { ProjectApi } from "../../shared/ipc/project.js";
 import type { AppInfo } from "../../shared/ipc-contract.js";
 import type { WebforgeApi } from "../../shared/webforge-api.js";
@@ -58,7 +58,7 @@ import { crashNoticeIfUnseen } from "./startup-notices.js";
 export type StartScreenProps = {
   readonly info: AppInfo;
   /** The person's preferences as the window started, for Settings… (#1016). */
-  readonly preferences?: Preferences;
+  readonly preferences: Preferences;
   /**
    * The main process, through the preload API (#668): `window.webforge`, which `main.tsx` passes,
    * or `fakePreloadApi()` in tests. Fixed for the window's life.
@@ -96,10 +96,7 @@ export function StartScreen({ info, preferences, api, restart, locale }: StartSc
   // before any site is open. A new appearance shows at once, as in the editor.
   const [settings] = useState(createSettingsRegistry);
   const [preferenceStore] = useState(() =>
-    createPreferencesStore(
-      { preferences: preferences ?? DEFAULT_PREFERENCES },
-      { preferences: (change) => api.prefs.set(change) },
-    ),
+    createPreferencesStore({ preferences }, { preferences: (change) => api.prefs.set(change) }),
   );
   // The shell's Help items, AI apps and Settings' app parts, the editor's window's own areas
   // (#2008): no site is open. AI apps is there before any site exists, so an app can be connected

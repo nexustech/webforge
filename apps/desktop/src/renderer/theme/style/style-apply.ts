@@ -70,7 +70,7 @@ function itemName(session: StyleSession): string {
 
 /** What applying asks with: before a change beyond the page (D7), and a theme's name (2.23). */
 export type StyleAsks = {
-  readonly siteWide?: Pick<SiteWideConfirm, "confirmSiteWide"> | undefined;
+  readonly siteWide: Pick<SiteWideConfirm, "confirmSiteWide">;
   readonly theme?: ThemeAsks;
   /** Says why nothing more changed ("Every Feature on this page has this look already."). */
   readonly notify?: ((message: string) => void) | undefined;
@@ -87,7 +87,7 @@ export async function applyStyle(
   session: StyleSession,
   since: string | null,
   scope: StyleScope,
-  asks: StyleAsks = {},
+  asks: StyleAsks,
 ): Promise<boolean> {
   session.cancelGesture();
   const item = styledItem(session);

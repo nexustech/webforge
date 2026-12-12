@@ -21,11 +21,7 @@ import { reasonOf } from "../shell/CommandLabel.js";
 import { useCommand, useCommandRegistry } from "../shell/command-context.js";
 import { COMMAND_IDS, type CommandId } from "../shell/command-ids.js";
 import type { PanelRegistry } from "../shell/panels.js";
-import {
-  createPreferencesStore,
-  type EditorPreferences,
-  usePreferences,
-} from "../shell/preferences-store.js";
+import { type EditorPreferences, usePreferences } from "../shell/preferences-store.js";
 import { LayersPanel } from "./LayersPanel.js";
 
 /** No other selected layers. */
@@ -72,13 +68,13 @@ export function registerLayersPanel(
   panels: PanelRegistry,
   session: EditorSession,
   {
-    preferences = createPreferencesStore(),
+    preferences,
     canvas,
   }: {
-    readonly preferences?: ReadonlyStore<EditorPreferences>;
-    /** The canvas the rows point at (SP-8, SP-10); nothing is shown there without it. */
-    readonly canvas?: CanvasPointer;
-  } = {},
+    readonly preferences: ReadonlyStore<EditorPreferences>;
+    /** The canvas the rows point at (SP-8, SP-10). */
+    readonly canvas: CanvasPointer;
+  },
 ): () => void {
   const { history, ui, library } = session;
   // The tree as last shown, for the page (its content and settings), the shared sections, the

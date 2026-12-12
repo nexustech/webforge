@@ -7,9 +7,13 @@ import { describedText } from "@webforge/test-utils";
 import type { ComponentProps } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Layer } from "../editor/layers.js";
+import { canvasPointerForTest } from "../testing/fixtures.js";
 import { dragRow, pickUp } from "../testing/row-drag.js";
 import { LayersPanel, type LayersPanelActions, type LayersPanelProps } from "./LayersPanel.js";
 import { dropIndex } from "./layer-rows.js";
+
+/** Where the panel points on the canvas: nowhere, in these tests. */
+const pointer = canvasPointerForTest();
 
 /** The tooltip `element` shows on pointing at it (#1011). */
 async function tooltipOf(element: Element | null | undefined): Promise<string | null> {
@@ -89,6 +93,7 @@ function setUp(
   const menu = vi.fn((_: ComponentProps<NonNullable<LayersPanelProps["menu"]>>) => null);
   render(
     <LayersPanel
+      canvas={pointer}
       layers={LAYERS}
       selectedId={selectedId}
       alsoSelected={alsoSelected}
@@ -121,6 +126,7 @@ describe("LayersPanel (F-ED-12)", () => {
   it("marks a layer with a note, its text on pointing at it and for screen readers (UX-17)", () => {
     render(
       <LayersPanel
+        canvas={pointer}
         layers={[layer("a", { note: "Swap this photo" }), layer("b")]}
         selectedId={null}
         alsoSelected={[]}
@@ -140,6 +146,7 @@ describe("LayersPanel (F-ED-12)", () => {
   it("shows a note's text on pointing at its mark (#1011)", async () => {
     render(
       <LayersPanel
+        canvas={pointer}
         layers={[layer("a", { note: "Swap this photo" })]}
         selectedId={null}
         alsoSelected={[]}
@@ -154,6 +161,7 @@ describe("LayersPanel (F-ED-12)", () => {
   it("marks the outermost unpublished layer with its eye, and dims the layers inside it (#1512)", () => {
     render(
       <LayersPanel
+        canvas={pointer}
         layers={[
           layer("s1", {
             kind: "Section",
@@ -378,6 +386,7 @@ describe("LayersPanel (F-ED-12)", () => {
   it("offers Hide While Editing on any layer but the shared Header or Footer itself (UX-23)", async () => {
     render(
       <LayersPanel
+        canvas={pointer}
         layers={[layer("header", { kind: "Header", region: "header" }), layer("a")]}
         selectedId={null}
         alsoSelected={[]}
@@ -436,7 +445,7 @@ describe("LayersPanel (F-ED-12)", () => {
   });
 
   it("points at a row's element on the canvas, and marks a dragged layer's drop there (SP-8, SP-10)", () => {
-    const canvas = { outline: vi.fn(), markDrop: vi.fn() };
+    const canvas = canvasPointerForTest();
     const view = render(
       <LayersPanel layers={LAYERS} selectedId={null} actions={setUpActions()} canvas={canvas} />,
     );
@@ -444,31 +453,35 @@ describe("LayersPanel (F-ED-12)", () => {
 
     fireEvent.pointerEnter(rows[2] as HTMLElement);
     fireEvent.pointerLeave(rows[2] as HTMLElement);
-    expect(canvas.outline.mock.calls).toEqual([["b"], [null]]);
+    expect(canvas.calls).toEqual([
+      ["outline", "b"],
+      ["outline", null],
+    ]);
 
     // "Hours" over its sibling a: before it, as happy-dom lays nothing out.
     const drag = pickUp(rows[2] as HTMLElement, rows[1] as HTMLElement);
-    expect(canvas.markDrop).toHaveBeenLastCalledWith({
-      nodeId: "a",
-      place: "before",
-      name: "Hours",
-    });
+    expect(canvas.calls.at(-1)).toEqual([
+      "markDrop",
+      { nodeId: "a", place: "before", name: "Hours" },
+    ]);
     // Over a row it can't go to: no mark.
     drag.over(rows[4] as HTMLElement);
-    expect(canvas.markDrop).toHaveBeenLastCalledWith(null);
+    expect(canvas.calls.at(-1)).toEqual(["markDrop", null]);
     drag.cancel();
 
     view.unmount();
-    expect(canvas.outline).toHaveBeenLastCalledWith(null);
-    expect(canvas.markDrop).toHaveBeenLastCalledWith(null);
+    // Nothing is left outlined or marked once the panel goes.
+    const last = (kind: string) => canvas.calls.findLast(([each]) => each === kind)?.[1];
+    expect(last("outline")).toBeNull();
+    expect(last("markDrop")).toBeNull();
   });
 
   it("takes the outline away when the hovered row goes, as when its layer is deleted (#421 review)", () => {
-    const canvas = { outline: vi.fn(), markDrop: vi.fn() };
+    const canvas = canvasPointerForTest();
     const props = { selectedId: null, actions: setUpActions(), canvas };
     const view = render(<LayersPanel layers={LAYERS} {...props} />);
     // Nothing shown yet: nothing cleared either (a breadcrumb's outline stays).
-    expect(canvas.outline).not.toHaveBeenCalled();
+    expect(canvas.calls).toEqual([]);
 
     fireEvent.pointerEnter(screen.getAllByRole("treeitem")[2] as HTMLElement);
     const [section, ...rest] = LAYERS;
@@ -478,7 +491,10 @@ describe("LayersPanel (F-ED-12)", () => {
         : [{ ...section, children: section.children.filter((each) => each.id !== "b") }, ...rest];
     view.rerender(<LayersPanel layers={withoutHours} {...props} />);
 
-    expect(canvas.outline.mock.calls).toEqual([["b"], [null]]);
+    expect(canvas.calls).toEqual([
+      ["outline", "b"],
+      ["outline", null],
+    ]);
   });
 
   it("copies a layer dragged with Ctrl or Cmd, with Shift for a linked copy (1.35, UX-4)", () => {
@@ -538,19 +554,43 @@ describe("LayersPanel (F-ED-12)", () => {
       ...setUpActions(),
       reasons: { moveUp: reason("shell.disabled.layoutLocked") },
     };
-    render(<LayersPanel layers={LAYERS} selectedId="a" actions={actions} layoutLocked />);
+    render(
+      <LayersPanel
+        canvas={pointer}
+        layers={LAYERS}
+        selectedId="a"
+        actions={actions}
+        layoutLocked
+      />,
+    );
     const moveUp = screen.getByRole("button", { name: "Move up" });
     expect(await tooltipOf(moveUp.parentElement)).toBe(
       "Move up The layout is locked in Content mode: switch to Design mode to change it.",
     );
     cleanup();
     // Hiding isn't a command: the panel says why itself.
-    render(<LayersPanel layers={LAYERS} selectedId="a" actions={actions} layoutLocked />);
+    render(
+      <LayersPanel
+        canvas={pointer}
+        layers={LAYERS}
+        selectedId="a"
+        actions={actions}
+        layoutLocked
+      />,
+    );
     const hide = screen.getByRole("button", { name: /^Don't publish/ });
     expect(await tooltipOf(hide.parentElement)).toMatch(/switch to Design mode/);
     cleanup();
     // Renaming isn't locked: on, so just its name.
-    render(<LayersPanel layers={LAYERS} selectedId="a" actions={actions} layoutLocked />);
+    render(
+      <LayersPanel
+        canvas={pointer}
+        layers={LAYERS}
+        selectedId="a"
+        actions={actions}
+        layoutLocked
+      />,
+    );
     const rename = screen.getByRole("button", { name: "Rename" });
     expect(await tooltipOf(rename.parentElement)).toBe("Rename");
   });
@@ -586,6 +626,7 @@ describe("LayersPanel (F-ED-12)", () => {
 
     render(
       <LayersPanel
+        canvas={pointer}
         layers={[]}
         selectedId={null}
         actions={{
@@ -654,14 +695,14 @@ describe("LayersPanel (F-ED-12)", () => {
           remove: undefined,
         },
       };
-      const view = render(<LayersPanel {...props} selectedId="a" />);
+      const view = render(<LayersPanel canvas={pointer} {...props} selectedId="a" />);
 
       // Collapsing the selected layer's parent hides it (#223 review).
       await userEvent.click(firstArrow());
       expect(shown()).toEqual(["Section", "Section"]);
 
       // Selected elsewhere (the canvas): the layers it is in open, once.
-      view.rerender(<LayersPanel {...props} selectedId="b" />);
+      view.rerender(<LayersPanel canvas={pointer} {...props} selectedId="b" />);
       expect(shown()).toEqual(["Section", "Heading", "Hours Heading", "Heading", "Section"]);
       await userEvent.click(screen.getByRole("button", { name: "Collapse all" }));
       expect(shown()).toEqual(["Section", "Section"]);
@@ -750,6 +791,7 @@ describe("LayersPanel (F-ED-12)", () => {
     it("marks locked and animated layers, as it marks linked and hidden ones", async () => {
       render(
         <LayersPanel
+          canvas={pointer}
           layers={[
             layer("h", { kind: "Header", locked: true }),
             layer("t", { kind: "Text", animated: true }),
@@ -789,7 +831,14 @@ describe("LayersPanel's shared Header and Footer (#673)", () => {
   const footer = layer("footer", { kind: "Footer", region: "footer" });
 
   it("marks them as on every page, and still says when the page has no sections of its own", () => {
-    render(<LayersPanel layers={[header, footer]} selectedId={null} actions={setUpActions()} />);
+    render(
+      <LayersPanel
+        canvas={pointer}
+        layers={[header, footer]}
+        selectedId={null}
+        actions={setUpActions()}
+      />,
+    );
 
     expect(shown()).toEqual(["On every page Header", "On every page Footer"]);
     expect(
@@ -800,7 +849,12 @@ describe("LayersPanel's shared Header and Footer (#673)", () => {
   it("drags no section beside them, nor them among the sections", () => {
     const actions = setUpActions();
     render(
-      <LayersPanel layers={[header, ...LAYERS, footer]} selectedId={null} actions={actions} />,
+      <LayersPanel
+        canvas={pointer}
+        layers={[header, ...LAYERS, footer]}
+        selectedId={null}
+        actions={actions}
+      />,
     );
     const row = (id: string) => document.querySelector(`[data-layer="${id}"]`) as HTMLElement;
 
