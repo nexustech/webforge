@@ -1,6 +1,8 @@
 import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { createSite } from "@webforge/model";
+import { ProjectStore } from "@webforge/storage";
 import { isRunning, REMOVE_POLL_MS } from "./launch.js";
 import { expect, removeOnceGone, test } from "./test.js";
 
@@ -16,6 +18,7 @@ const left: {
   userData?: string | undefined;
   testFolder?: string | undefined;
   freshUserData?: string | undefined;
+  preLaunchSite?: string | undefined;
   attachments?: readonly string[];
 } = {};
 
@@ -151,4 +154,52 @@ test("keeps a test's folder while an app it launched still runs, and says so (#2
     300,
   );
   await expect.poll(() => existsSync(folder), { timeout: REMOVE_POLL_MS }).toBe(false);
+});
+
+/**
+ * The fixture with a site the app opens, made in the test's own folder before the launch: the
+ * shape a spec's `launch` override takes for files the app needs from its start (#1979).
+ */
+const opening = test.extend({
+  launch: async ({ launch, folder }, use) => {
+    const site = join(folder, "Before the launch.wforge");
+    // A site saved under its own name: an empty one would open as the app's starter site.
+    const store = ProjectStore.create(site, { name: "Before the launch" });
+    try {
+      store.saveSite(
+        createSite({
+          name: "Before the launch",
+          language: "en",
+          homeTitle: "Home",
+          notFoundTitle: "Page not found",
+        }),
+      );
+    } finally {
+      store.close();
+    }
+    left.preLaunchSite = site;
+    await use({ ...launch, args: [...(launch.args ?? []), site] });
+  },
+});
+
+opening.describe(() => {
+  // The site made before the launch is the one the app opens, not the file's siteFile.
+  opening.use({ siteFile: undefined });
+
+  opening(
+    "a launch override's file in the test's folder is there for the app's start",
+    async ({ page }) => {
+      await expect(page.getByRole("banner")).toContainText("Before the launch");
+    },
+  );
+});
+
+test("the launch override's file goes with the test's folder, once its app has closed", async () => {
+  // A removal waited for, up to REMOVE_POLL_MS.
+  test.setTimeout(REMOVE_POLL_MS + 30_000);
+  expect(left.preLaunchSite, "the site made before the launch").toBeDefined();
+  await expect
+    .poll(() => existsSync(left.preLaunchSite ?? ""), { timeout: REMOVE_POLL_MS })
+    .toBe(false);
+  expect(existsSync(dirname(left.preLaunchSite ?? "")), "the test's folder").toBe(false);
 });

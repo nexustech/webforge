@@ -86,17 +86,24 @@ type Fixtures = {
   readonly relaunch: Relaunch;
   /**
    * A folder of the test's own in the system's temporary folder, for the files it makes (a site it
-   * saves, an export): removed after the test, only once its app has closed (#2342).
+   * saves, an export): removed after the test, only once its app has closed (#2342). It's made
+   * before the app launches, so a spec's `launch` override can put there what the app opens (a site
+   * file, a crash report), as `launch: async ({ launch, folder }, use) => ...`.
    */
   readonly folder: string;
 };
 
-/** The app's run for a test: its first launch, how to start it again, and its folder. */
+/** The app's run for a test: its first launch, and how to start it again. */
 type Session = {
   readonly first: WebforgeApp;
   readonly relaunch: Relaunch;
-  readonly folder: string;
 };
+
+/**
+ * The folders a test's session has taken to remove: the session removes them once its apps have
+ * gone, or keeps one where an app still runs (#2342), so the folder's own teardown leaves them.
+ */
+const removedBySession = new Set<string>();
 
 /** How long a process the test closed may take to be seen to exit. */
 const GONE_WITHIN_MS = 10_000;
@@ -199,7 +206,20 @@ export const test = base.extend<Options & Fixtures & { readonly session: Session
   launch: [{}, { option: true }],
   siteFile: [undefined, { option: true }],
 
-  session: async ({ launch, siteFile }, use, testInfo) => {
+  // Made before the session, which removes it once the test's apps have gone (#2342); removed here
+  // only for a test that launched no app.
+  // biome-ignore lint/correctness/noEmptyPattern: Playwright reads a fixture's needs from its first parameter, and this one needs none.
+  folder: async ({}, use) => {
+    // Never inside the repository, whose folders lint and the checks read.
+    const folder = mkdtempSync(join(tmpdir(), "webforge-e2e-test-"));
+    try {
+      await use(folder);
+    } finally {
+      if (!removedBySession.delete(folder)) void removeWhenFree(folder);
+    }
+  },
+
+  session: async ({ launch, siteFile, folder }, use, testInfo) => {
     checkSiteFile(siteFile, launch);
     const written = siteFile === undefined ? undefined : writeSiteFile(siteFile);
     // The test's own user data, unless it gives its own: kept until the test ends, not removed as
@@ -210,8 +230,6 @@ export const test = base.extend<Options & Fixtures & { readonly session: Session
       userDataDir,
       args: [...(launch.args ?? []), ...(written === undefined ? [] : [written.path])],
     };
-    // Never inside the repository, whose folders lint and the checks read.
-    const folder = mkdtempSync(join(tmpdir(), "webforge-e2e-test-"));
     // Every app the test launched, by process: none may still run as its folders go.
     const launched: Launched[] = [];
     // The user data of relaunches on new user data, removed with the test's.
@@ -270,6 +288,8 @@ export const test = base.extend<Options & Fixtures & { readonly session: Session
       }
       if (closing !== undefined) throw closing.error;
     };
+    // From here the session's end removes the folder, once its apps have gone.
+    removedBySession.add(folder);
     try {
       running = await launchDesktopApp(given);
       track(running);
@@ -295,7 +315,7 @@ export const test = base.extend<Options & Fixtures & { readonly session: Session
         window = page;
         return { app, page };
       };
-      await use({ first, relaunch, folder });
+      await use({ first, relaunch });
     } finally {
       await endSession();
     }
@@ -307,10 +327,6 @@ export const test = base.extend<Options & Fixtures & { readonly session: Session
 
   relaunch: async ({ session }, use) => {
     await use(session.relaunch);
-  },
-
-  folder: async ({ session }, use) => {
-    await use(session.folder);
   },
 
   page: async ({ app, launch }, use) => {
