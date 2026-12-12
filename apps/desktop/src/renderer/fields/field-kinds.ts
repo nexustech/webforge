@@ -7,7 +7,7 @@ import type { FieldDef } from "@webforge/site-components";
  * has a renderer and a story.
  *
  * This is the checklist for a new kind (#979): docs/extending.md and docs/components.md link here.
- * Every kind touches the seven places `pnpm scaffold field-kind` writes:
+ * Every kind touches the nine places `pnpm scaffold field-kind` writes:
  *
  * 1. `FieldDef`, `StoredOne` and `ValueOne` (packages/site-components/src/schema.ts): how it's
  *    described, what it stores, and what a component's render gets; and `FieldValueShape` and
@@ -25,6 +25,10 @@ import type { FieldDef } from "@webforge/site-components";
  * 6. `specOf` (apps/desktop/src/renderer/editor/edit-panel-fields.ts): the Edit panel's spec for
  *    the field.
  * 7. A story of its renderer, next to it, and the kind in this list with the story's title.
+ * 8. `TYPED` (editor-ui's `form/form-engine.tsx`): whether a form checks its value key by key,
+ *    as it's typed, or at once, as a choice made whole (#1756).
+ * 9. `EMPTIABLE` (editor-ui's `form/use-form.ts`): whether a form may mark it optional, a value
+ *    that can be left empty (#1757).
  *
  * And, as the kind needs them:
  *

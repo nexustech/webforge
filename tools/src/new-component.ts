@@ -437,7 +437,11 @@ export function main(
       process.stdout.write(
         "Next: fill it in (docs/components.md) and word its help page's heading, then pnpm check:quick.\n" +
           "If it writes the page's main heading (<h1>), give it a mainHeading, so Site Check counts it.\n" +
-          "If it collects a message or a sign-up, give it collects, so Site Check checks it as a form.\n",
+          "If it collects a message or a sign-up, give it collects, so Site Check checks it as a form.\n" +
+          (place === "section"
+            ? "Give its entry in content-width.test.tsx's DEFAULTS a // New in <item> comment, " +
+              "as each since 3.21 has.\n"
+            : ""),
       );
     } else {
       process.exitCode = 1;

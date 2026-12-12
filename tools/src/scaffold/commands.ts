@@ -24,19 +24,25 @@ const DIAGNOSTICS_STRINGS = "packages/i18n/src/en/help.ts";
 const AREA_NAMES = '  "diagnostics.name.commandArea.';
 
 /**
- * Help › Diagnostics…'s name for the area `prefix` of a command's id, which its strings lack
- * (#2382): a command it can't find registered (Advanced mode's, another version's) is named by its
- * area, "A Bookings command" for `bookings.…`, or it shows as one this version doesn't list.
+ * Help › Diagnostics…'s words for a command of the area in `folder`: "A Bookings command". "An"
+ * before a vowel, by its letter only, so a name such as "An Uploads command" needs rewording.
  */
-function nameArea(text: string, prefix: string, folder: string): string {
+function areaWords(folder: string): string {
+  const words = folder.replaceAll("-", " ");
+  const area = `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
+  return `${/^[aeiou]/i.test(area) ? "An" : "A"} ${area} command`;
+}
+
+/**
+ * Help › Diagnostics…'s name `words` for the area `prefix` of a command's id, which its strings
+ * lack (#2382): a command it can't find registered (Advanced mode's, another version's) is named by
+ * its area, or it shows as one this version doesn't list.
+ */
+function nameArea(text: string, prefix: string, words: string): string {
   const last = text.lastIndexOf(AREA_NAMES);
   if (last === -1) throw new Error("can't find the command areas' names");
   const end = text.indexOf("\n", last) + 1;
-  const words = folder.replaceAll("-", " ");
-  const area = `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
-  const article = /^[aeiou]/i.test(area) ? "An" : "A";
-  const entry = `${AREA_NAMES}${prefix}": "${article} ${area} command",\n`;
-  return `${text.slice(0, end)}${entry}${text.slice(end)}`;
+  return `${text.slice(0, end)}${AREA_NAMES}${prefix}": "${words}",\n${text.slice(end)}`;
 }
 
 /**
@@ -52,7 +58,10 @@ export function commandsPlanFor(root: string, names: Names, folder: string, scop
   const prefix = camelOf(folder);
   const id = `${prefix}.${camel}`;
   const ids = readFileSync(join(root, COMMAND_IDS_FILE), "utf8");
-  const diagnostics = readFileSync(join(root, DIAGNOSTICS_STRINGS), "utf8");
+  const named = readFileSync(join(root, DIAGNOSTICS_STRINGS), "utf8").includes(
+    `${AREA_NAMES}${prefix}"`,
+  );
+  const words = areaWords(folder);
   if (ids.includes(`\n  ${camel}: "`)) {
     throw new Error(`COMMAND_IDS has ${camel} already: name the command another way`);
   }
@@ -126,10 +135,17 @@ export function commandsPlanFor(root: string, names: Names, folder: string, scop
           ),
       ],
       // Only for an area Diagnostics doesn't name yet, so another command in it changes nothing.
-      ...(diagnostics.includes(`${AREA_NAMES}${prefix}"`)
+      ...(named
         ? {}
-        : { [DIAGNOSTICS_STRINGS]: [(text: string) => nameArea(text, prefix, folder)] }),
+        : { [DIAGNOSTICS_STRINGS]: [(text: string) => nameArea(text, prefix, words)] }),
     }),
-    next: [`Fill in ${dir}/${file}-commands.ts: what ${label} does, and its test.`],
+    next: [
+      `Fill in ${dir}/${file}-commands.ts: what ${label} does, and its test.`,
+      ...(named
+        ? []
+        : [
+            `Check Help › Diagnostics…'s name for its area in i18n/en/help.ts reads right: "${words}".`,
+          ]),
+    ],
   };
 }

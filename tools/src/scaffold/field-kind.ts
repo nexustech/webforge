@@ -11,7 +11,7 @@ const FIELDS = `${RENDERER}/fields`;
 
 /**
  * `pnpm scaffold field-kind`: a kind of field storing a string, drawn by the app as a text box, in
- * all seven places a kind touches (renderer/fields/field-kinds.ts). Then make it store and draw
+ * all nine places a kind touches (renderer/fields/field-kinds.ts). Then make it store and draw
  * what it should.
  */
 export function fieldKindPlanFor(root: string, names: Names): Plan {
@@ -259,8 +259,9 @@ export function fieldKindPlanFor(root: string, names: Names): Plan {
     next: [
       `The "${kind}" kind stores a string and is drawn as a text box. Make it what it should be:`,
       "what it stores (schema.ts's StoredOne, define.ts's valueReader, field-values.ts's fieldValueSchema),",
-      `what its renderer needs (field-spec.ts) and how it draws (${dir}/${pascal}Field.tsx),`,
-      "and, if it isn't typed into, form-engine.tsx's TYPED and use-form.ts's EMPTIABLE.",
+      `what its renderer needs (field-spec.ts) and how it draws (${dir}/${pascal}Field.tsx).`,
+      "It's true in form-engine.tsx's TYPED and use-form.ts's EMPTIABLE, as text is: make it false",
+      "in TYPED if it isn't typed into, and in EMPTIABLE if it can't be left empty.",
       "Then the rest of field-kinds.ts's checklist, as it needs them: its Edit panel group, a file it",
       "holds (field-kind-files.test.ts lists it as holding none), the export, the model.",
     ],

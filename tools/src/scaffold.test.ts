@@ -281,7 +281,11 @@ describe("scaffold", () => {
   it("names a new area's commands in Help › Diagnostics… once, as An … before a vowel (#2382)", () => {
     const root = copyOfRepo([...AREA, ...COMMANDS]);
 
-    scaffold(planFor("commands", "OpenOrders", { root, folder: "orders" }), root, false);
+    const first = scaffold(
+      planFor("commands", "OpenOrders", { root, folder: "orders" }),
+      root,
+      false,
+    );
     const second = scaffold(
       planFor("commands", "CloseOrders", { root, folder: "orders" }),
       root,
@@ -293,6 +297,9 @@ describe("scaffold", () => {
       strings.match(/"diagnostics\.name\.commandArea\.orders": "An Orders command",\n/g),
     ).toHaveLength(1);
     expect(second.changed).not.toContain("packages/i18n/src/en/help.ts");
+    // Its "An" goes by the letter, so the scaffold asks for the name to be read, once.
+    expect(first.next.join(" ")).toContain('reads right: "An Orders command".');
+    expect(second.next.join(" ")).not.toContain("Diagnostics");
   });
 
   it("adds the window's commands to an area there is, with its strings", () => {

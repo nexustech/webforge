@@ -918,7 +918,7 @@ describe("the files whose reads count (#2379)", () => {
     expect(unread).not.toContain("fresh.title");
   });
 
-  it("lists tracked and untracked files, but not ignored, deleted or nested checkouts", () => {
+  it("lists tracked and untracked files, but not ignored, deleted or a submodule's folder", () => {
     const { root, git } = repo(
       {
         ".gitignore": "ignored.ts\n",
@@ -931,9 +931,16 @@ describe("the files whose reads count (#2379)", () => {
       ["untracked.ts", "ignored.ts", "nested.ts/inner.ts"],
     );
     rmSync(join(root, "deleted.ts"));
-    // A nested checkout, which `--others` lists as one folder ending in "/": a worktree, or a
-    // folder with its own `.git`, that nothing ignores on another machine.
-    git(["init", "-q"], join(root, "nested.ts"));
+    // A checkout of its own, entered in the index as a submodule (a gitlink): `--cached` lists it
+    // as "nested.ts", which the pattern matches, and it's a folder, no file to read.
+    const nested = join(root, "nested.ts");
+    git(["init", "-q"], nested);
+    git(
+      ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x"],
+      nested,
+    );
+    const commit = execFileSync("git", ["rev-parse", "HEAD"], { cwd: nested, encoding: "utf8" });
+    git(["update-index", "--add", "--cacheinfo", `160000,${commit.trim()},nested.ts`]);
     expect(sourceFiles(root).toSorted()).toEqual(["tracked.ts", "untracked.ts"]);
   });
 });
