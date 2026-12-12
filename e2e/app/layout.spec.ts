@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Locator, Page } from "@playwright/test";
 import { editor } from "./editor.js";
-import { APP_START_TIMEOUT_MS, type WebforgeApp } from "./launch.js";
+import { APP_START_TIMEOUT_MS, userDataOf, type WebforgeApp } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
 import { expect, test } from "./test.js";
 
@@ -15,10 +15,6 @@ let page: Page;
  * its path, and kept across a restart.
  */
 let userData: string;
-
-/** Where `app` keeps its user data. */
-const userDataOf = (app: WebforgeApp) =>
-  app.evaluate(({ app: electron }) => electron.getPath("userData"));
 
 /** The editor started: its left panels, and the canvas's page (the fixture waited for the canvas). */
 async function expectStarted(): Promise<void> {
