@@ -9,6 +9,7 @@
     "./renderer": "./src/renderer.ts",
     "./sources": "./src/sources.ts",
     "./sftp": "./src/sftp-server.ts",
+    "./electron": "./src/electron.ts",
     "./vitest": "./src/vitest.ts"
   },
   "devDependencies": {
