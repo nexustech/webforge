@@ -33,13 +33,14 @@ The brief carries:
 - what you know that the PR doesn't say: a test already known to be flaky (with its issue), a PR in flight that touches the same files, a ruling the change depends on;
 - **report only:** push nothing, comment nowhere, run no heavy command (`check:quick`, `check`, `e2e`, `e2e:packaged`, `visual`, `visual:docker`, `e2e:perf`, `bench`, `template-thumbnails`, `try-scaffolds`, or anything else CLAUDE.md or `docs/commands.md` counts as a heavy run); if a finding needs one, say so;
 - **no checkout in the shared tree:** read the PR with `gh pr diff`, `git show <sha>:<path>`, a fetch to `FETCH_HEAD`, or a throwaway worktree of its own, removed afterwards. Two reviews collided in the main checkout on 11 Dec;
-- what to return: the findings, a verdict of **pass** or **send back**, and the head it read.
+- what to return: the findings, a verdict of **pass** or **send back**, and the head it read. Until v1.0, a finding `/ui-review` marks **Deferred (PH6-16)** (one only a screen-reader or keyboard-only user would notice) is listed, not a reason to send back.
 
 The brief never carries the plan you critiqued or the author's reasoning.
 
 ## 3. Send the findings to the author
 
 - Send them to the PR's session as they came, with the head they were made on.
+- **A deferred finding (PH6-16)** isn't a fix for the PR: you file it as an issue (milestone _Phase 5: Beta hardening_, labels `accessibility` and `found-by/review`, planned after the beta has started and before v1.0), and the review can still pass.
 - **A claim about something outside the PR** ("this is already broken on `main`") is checked with one render or test before it's filed as a bug (#2289 was filed unchecked and was unreachable).
 - When a finding changes what the PR claims, ask for the title to be fixed as well as the description: the squash commit takes the title (PR 2248).
 - An approval or correction you gave the plan in a message is posted on the issue, quoted, so the next reviewer can find it.
