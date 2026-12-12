@@ -230,6 +230,26 @@ export function fieldKindPlanFor(root: string, names: Names): Plan {
             `  ${kind}: { kind: "${kind}", name: "${kind}", label: "${names.label}" },\n`,
           ),
       ],
+      // 4, still: whether a form checks it key by key (#1756), and may mark it optional (#1757).
+      // Every kind says which; a text box's value is typed and can be left empty, as text's is.
+      "packages/editor-ui/src/components/form/form-engine.tsx": [
+        (text) =>
+          addEntry(
+            text,
+            "const TYPED: Readonly<Record<FieldKind, boolean>> = {",
+            "\n};",
+            `${kind}: true,`,
+          ),
+      ],
+      "packages/editor-ui/src/components/form/use-form.ts": [
+        (text) =>
+          addEntry(
+            text,
+            "const EMPTIABLE: Readonly<Record<FieldKind, boolean>> = {",
+            "\n};",
+            `${kind}: true,`,
+          ),
+      ],
       // 9. Whether it holds a file: a string doesn't (#979). One that does gives a value there.
       [`${RENDERER}/media/field-kind-files.test.ts`]: [
         (text) =>
@@ -239,7 +259,8 @@ export function fieldKindPlanFor(root: string, names: Names): Plan {
     next: [
       `The "${kind}" kind stores a string and is drawn as a text box. Make it what it should be:`,
       "what it stores (schema.ts's StoredOne, define.ts's valueReader, field-values.ts's fieldValueSchema),",
-      `what its renderer needs (field-spec.ts) and how it draws (${dir}/${pascal}Field.tsx).`,
+      `what its renderer needs (field-spec.ts) and how it draws (${dir}/${pascal}Field.tsx),`,
+      "and, if it isn't typed into, form-engine.tsx's TYPED and use-form.ts's EMPTIABLE.",
       "Then the rest of field-kinds.ts's checklist, as it needs them: its Edit panel group, a file it",
       "holds (field-kind-files.test.ts lists it as holding none), the export, the model.",
     ],

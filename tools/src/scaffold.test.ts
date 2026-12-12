@@ -64,6 +64,8 @@ const FIELD_KIND = [
   "packages/engine/src/puck/config.tsx",
   "packages/engine/src/puck/config.test.tsx",
   "packages/editor-ui/src/components/edit/field-spec.ts",
+  "packages/editor-ui/src/components/form/form-engine.tsx",
+  "packages/editor-ui/src/components/form/use-form.ts",
 ];
 
 /** An IPC domain's. */
@@ -315,7 +317,7 @@ describe("scaffold", () => {
     );
   });
 
-  it("writes a kind of field in all seven places", () => {
+  it("writes a kind of field in all nine places", () => {
     const root = copyOfRepo(FIELD_KIND);
 
     const result = scaffold(planFor("field-kind", "Rating", { root }), root, false);
@@ -323,7 +325,7 @@ describe("scaffold", () => {
     expect(result.written).toContain(
       "apps/desktop/src/renderer/fields/rating/RatingField.stories.tsx",
     );
-    expect(result.changed).toHaveLength(11);
+    expect(result.changed).toHaveLength(13);
     // The form engine's story has a field of every kind, which it type-checks (#979).
     expect(read(root, "packages/editor-ui/src/components/form/form-engine.stories.tsx")).toContain(
       '  rating: { kind: "rating", name: "rating", label: "Rating" },\n} satisfies',
@@ -353,6 +355,13 @@ describe("scaffold", () => {
     );
     expect(read(root, "packages/editor-ui/src/components/edit/field-spec.ts")).toContain(
       "  readonly rating: Nothing;\n};",
+    );
+    // Typed into, and can be left empty, as a text box is: every kind says which (#2376).
+    expect(read(root, "packages/editor-ui/src/components/form/form-engine.tsx")).toMatch(
+      /const TYPED: [^=]+= \{[^}]*\n {2}rating: true,\n\};/,
+    );
+    expect(read(root, "packages/editor-ui/src/components/form/use-form.ts")).toMatch(
+      /const EMPTIABLE: [^=]+= \{[^}]*\n {2}rating: true,\n\};/,
     );
   });
 
