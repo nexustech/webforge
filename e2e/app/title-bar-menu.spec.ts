@@ -100,7 +100,8 @@ test("gives the focus back to where it was as a dialog opened from a menu closes
   await preview.focus();
   await page.getByRole("menuitem", { name: "Menu", exact: true }).click();
   await page.getByRole("menu").getByRole("menuitem", { name: "File", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Settings…", exact: true }).click();
+  // Its name has its shortcut after it.
+  await page.getByRole("menuitem", { name: /^Settings…/ }).click();
   await expect(settings).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(settings).toBeHidden();
