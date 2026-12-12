@@ -40,7 +40,7 @@ const AREA = [
 ];
 
 /** Commands': every command's id (#2002). */
-const COMMANDS = ["apps/desktop/src/shared/command-ids.ts"];
+const COMMANDS = ["apps/desktop/src/shared/command-ids.ts", "packages/i18n/src/en/help.ts"];
 
 /** A panel's: an area's, and the editor's test that lists the panels. */
 const PANEL = [...AREA, "apps/desktop/src/renderer/editor/Editor.test.tsx"];
@@ -244,6 +244,10 @@ describe("scaffold", () => {
     expect(commands.written).toContain(
       "apps/desktop/src/renderer/bookings/show-bookings-commands.ts",
     );
+    // Help › Diagnostics… names a command of the new area by the area (#2382).
+    expect(read(root, "packages/i18n/src/en/help.ts")).toMatch(
+      /"diagnostics\.name\.commandArea\.add": "An Add command",\n {2}"diagnostics\.name\.commandArea\.bookings": "A Bookings command",\n/,
+    );
     const areaFile = read(root, "apps/desktop/src/renderer/bookings/area.ts");
     expect(areaFile).toContain(
       'import { registerBookingsPanel } from "./register-bookings-panel.js";',
@@ -272,6 +276,23 @@ describe("scaffold", () => {
     );
     expect(commands.written).not.toContain("apps/desktop/src/shared/usage.ts");
     expect(area.formatted).toBe(false);
+  });
+
+  it("names a new area's commands in Help › Diagnostics… once, as An … before a vowel (#2382)", () => {
+    const root = copyOfRepo([...AREA, ...COMMANDS]);
+
+    scaffold(planFor("commands", "OpenOrders", { root, folder: "orders" }), root, false);
+    const second = scaffold(
+      planFor("commands", "CloseOrders", { root, folder: "orders" }),
+      root,
+      false,
+    );
+
+    const strings = read(root, "packages/i18n/src/en/help.ts");
+    expect(
+      strings.match(/"diagnostics\.name\.commandArea\.orders": "An Orders command",\n/g),
+    ).toHaveLength(1);
+    expect(second.changed).not.toContain("packages/i18n/src/en/help.ts");
   });
 
   it("adds the window's commands to an area there is, with its strings", () => {
@@ -304,6 +325,8 @@ describe("scaffold", () => {
     expect(read(root, "packages/i18n/src/en/panels.ts")).toContain(
       '"command.jumpHome": "Jump home",',
     );
+    // Diagnostics names the Site area's commands already: nothing more (#2382).
+    expect(result.changed).not.toContain("packages/i18n/src/en/help.ts");
   });
 
   it("puts an area's strings where the area keeps them, never in a file beside them", () => {

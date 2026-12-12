@@ -19,6 +19,26 @@ import {
 
 /** Every command's id (#2002), which a new command's goes in. */
 const COMMAND_IDS_FILE = "apps/desktop/src/shared/command-ids.ts";
+/** Where Help › Diagnostics… names a command's area (#1447). */
+const DIAGNOSTICS_STRINGS = "packages/i18n/src/en/help.ts";
+const AREA_NAMES = '  "diagnostics.name.commandArea.';
+
+/**
+ * Help › Diagnostics…'s name for the area `prefix` of a command's id, which its strings lack
+ * (#2382): a command it can't find registered (Advanced mode's, another version's) is named by its
+ * area, "A Bookings command" for `bookings.…`, or it shows as one this version doesn't list.
+ */
+function nameArea(text: string, prefix: string, folder: string): string {
+  const last = text.lastIndexOf(AREA_NAMES);
+  if (last === -1) throw new Error("can't find the command areas' names");
+  const end = text.indexOf("\n", last) + 1;
+  const words = folder.replaceAll("-", " ");
+  const area = `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
+  const article = /^[aeiou]/i.test(area) ? "An" : "A";
+  const entry = `${AREA_NAMES}${prefix}": "${article} ${area} command",\n`;
+  return `${text.slice(0, end)}${entry}${text.slice(end)}`;
+}
+
 /**
  * `pnpm scaffold commands`: a command, its registration, test and strings, as an area. Its id goes
  * in `COMMAND_IDS` (#2002), so the usage summary counts it, as it does every command (BD-1).
@@ -29,8 +49,10 @@ export function commandsPlanFor(root: string, names: Names, folder: string, scop
   const key = `command.${camel}`;
   refuseKeys(root, [key]);
   const register = `register${pascal}Commands`;
-  const id = `${camelOf(folder)}.${camel}`;
+  const prefix = camelOf(folder);
+  const id = `${prefix}.${camel}`;
   const ids = readFileSync(join(root, COMMAND_IDS_FILE), "utf8");
+  const diagnostics = readFileSync(join(root, DIAGNOSTICS_STRINGS), "utf8");
   if (ids.includes(`\n  ${camel}: "`)) {
     throw new Error(`COMMAND_IDS has ${camel} already: name the command another way`);
   }
@@ -103,6 +125,10 @@ export function commandsPlanFor(root: string, names: Names, folder: string, scop
             `// ${label} (pnpm scaffold commands).\n  ${camel}: "${id}",`,
           ),
       ],
+      // Only for an area Diagnostics doesn't name yet, so another command in it changes nothing.
+      ...(diagnostics.includes(`${AREA_NAMES}${prefix}"`)
+        ? {}
+        : { [DIAGNOSTICS_STRINGS]: [(text: string) => nameArea(text, prefix, folder)] }),
     }),
     next: [`Fill in ${dir}/${file}-commands.ts: what ${label} does, and its test.`],
   };
