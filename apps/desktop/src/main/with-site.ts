@@ -8,8 +8,10 @@ export type OpenSite = {
 /**
  * A handler for a call about the open site (#1988), for a domain's `impl` (#1987): `work`, once the
  * opening the call names (its first argument) is the open site's; otherwise `onStale` answers, with
- * why it isn't (R6). The one place a handler asks this before it starts. `onStale` is each call's
- * own, as calls answer it differently on purpose (`canceled`, a failure with the reason, `null`).
+ * why it isn't (R6). The usual place a handler asks this before it starts; the few that ask for
+ * themselves do something else first, count the answer inline, or hold the site rather than the
+ * session (export, preview). `onStale` is each call's own, as calls answer it differently on
+ * purpose (`canceled`, a failure with the reason, `null`).
  *
  * Only the check before the work: a call that then waits (for a dialog, the gate, a file) asks
  * again after, through its site's own `staleReason()`, as R6 and R13b need.
