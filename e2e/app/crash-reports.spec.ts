@@ -1,10 +1,8 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { createSite } from "@webforge/model";
-import { ProjectStore } from "@webforge/storage";
 import { APP_START_TIMEOUT_MS, type WebforgeApp } from "./launch.js";
 import type { RendererWindow } from "./sites.js";
-import { expect, test as fixture } from "./test.js";
+import { expect, test as fixture, writeSite } from "./test.js";
 
 // Local crash reports (F-SITE-7): a crash or uncaught error leaves a JSON report in the user-data
 // folder, with no site content or paths, and nothing is sent anywhere.
@@ -14,13 +12,16 @@ const SECRET = "Secret Bakery 4711";
 let dir: string;
 let userData: string;
 
-/** Writes a site whose name and text are {@link SECRET} to `sitePath`. */
+/** Writes a site whose name and home page's title are {@link SECRET} to `sitePath` (test.ts). */
 function writeSecretSite(sitePath: string): void {
-  const store = ProjectStore.create(sitePath, { name: SECRET });
-  store.saveSite(
-    createSite({ name: SECRET, language: "en", homeTitle: SECRET, notFoundTitle: "Not found" }),
-  );
-  store.close();
+  writeSite(sitePath, {
+    name: SECRET,
+    build: (site) => {
+      const home = site.pages[site.homePageId];
+      if (home === undefined) throw new Error("no home page");
+      home.title = SECRET;
+    },
+  });
 }
 
 /**
@@ -140,7 +141,8 @@ test("after a crash, the next start says so in the window once, after the tour's
     }, 0);
   });
   await onlyReport();
-  await app.close().catch(() => undefined);
+  // Webforge closes itself after the crash: waited for, not closed again.
+  await app.untilClosed();
 
   // The next start offers the tour, as after the quick start (OB-1): the notice waits for it.
   const preferences = join(userData, "preferences.json");

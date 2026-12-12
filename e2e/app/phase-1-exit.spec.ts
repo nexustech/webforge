@@ -2,6 +2,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { heroPhoto } from "@webforge/test-utils";
+import { timeForRun } from "./budget.js";
 import { clickOnCanvas } from "./canvas-click.js";
 import { placeCaret } from "./caret.js";
 import { dontPublish } from "./dont-publish.js";
@@ -29,7 +30,7 @@ test.beforeEach(({ folder }) => {
 });
 
 // The fixture launches before the test's body, so its timeout is set before then.
-test.describe.configure({ timeout: 240_000 });
+test.describe.configure({ timeout: timeForRun(240_000) });
 
 /** Waits for the start screen, which the app shows with nothing open. */
 async function startScreen(page: Page): Promise<void> {

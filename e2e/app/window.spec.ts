@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { editor } from "./editor.js";
-import { APP_START_TIMEOUT_MS, type WebforgeApp } from "./launch.js";
+import { APP_START_TIMEOUT_MS, userDataOf, type WebforgeApp } from "./launch.js";
 import { CANVAS_AREA } from "./selectors.js";
 import { expect, test } from "./test.js";
 
@@ -23,10 +23,6 @@ const windowState = (app: WebforgeApp) =>
   });
 
 const isMaximized = async (app: WebforgeApp) => (await windowState(app)) === "maximised";
-
-/** Where `app` keeps its user data: the fixture's (test.ts), whose preferences hold the window's. */
-const userDataOf = (app: WebforgeApp) =>
-  app.evaluate(({ app: electron }) => electron.getPath("userData"));
 
 /** The window's size and state as the preferences in `userData` keep them, or null. */
 const savedWindow = (
