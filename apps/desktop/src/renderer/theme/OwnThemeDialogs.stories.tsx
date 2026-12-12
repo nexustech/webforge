@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { t } from "@webforge/i18n";
-import { createOwnThemes, type OwnThemes } from "../editor/own-themes.js";
+import type { OwnThemes } from "../editor/own-themes.js";
 import { dialogStory } from "../testing/stories.js";
+import { ownThemesForTest } from "../testing/theme-fixtures.js";
 import { OwnThemeDialogs } from "./OwnThemeDialogs.js";
 
 // My themes' questions (2.23, PH2-17), each open, on a new site's theme.
@@ -12,11 +13,7 @@ type Story = StoryObj<typeof meta>;
 /** My themes with nothing kept, asking `ask`. */
 const asking = (ask: (themes: OwnThemes) => void): Story =>
   dialogStory((session) => {
-    const ownThemes = createOwnThemes(() => ({
-      list: () => Promise.resolve([]),
-      keep: () => Promise.resolve("kept" as const),
-      remove: () => Promise.resolve(null),
-    }));
+    const ownThemes = ownThemesForTest();
     ask(ownThemes);
     return (
       <OwnThemeDialogs ownThemes={ownThemes} site={session.history.document.getState().theme} />

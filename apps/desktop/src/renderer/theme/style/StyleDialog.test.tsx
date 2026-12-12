@@ -6,8 +6,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_PREFERENCES } from "../../../shared/ipc/prefs.js";
 import { starterSite } from "../../../shared/starter-site.js";
 import { createPreferencesStore } from "../../shell/preferences-store.js";
-import { sessionWith, siteWideForTest } from "../../testing/fixtures.js";
+import { sessionWith } from "../../testing/fixtures.js";
 import { followersOf } from "../../testing/followers.test-helper.js";
+import { themeAsksForTest } from "../../testing/theme-fixtures.js";
 import { StyleDialog } from "./StyleDialog.js";
 import type { StyleScope } from "./style-apply.js";
 import { openStyle } from "./style-apply.js";
@@ -46,7 +47,7 @@ function setUp(
     <StyleDialog
       session={session}
       state={state}
-      asks={{ siteWide: siteWideForTest() }}
+      asks={themeAsksForTest()}
       preferences={createPreferencesStore({ preferences: { ...DEFAULT_PREFERENCES, editorLevel } })}
       itemPreviews={previews}
       itemCss={
@@ -215,7 +216,7 @@ describe("StyleDialog (3.13a, CT-2)", () => {
       <StyleDialog
         session={session}
         state={state}
-        asks={{ siteWide: siteWideForTest() }}
+        asks={themeAsksForTest()}
         preferences={createPreferencesStore({ preferences: DEFAULT_PREFERENCES })}
         itemPreviews={() => null}
       />,

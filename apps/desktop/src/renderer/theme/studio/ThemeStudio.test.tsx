@@ -11,7 +11,8 @@ import type { OwnTheme, ThemesApi } from "../../../shared/ipc/themes.js";
 import { starterSite } from "../../../shared/starter-site.js";
 import type { Announcement } from "../../editor/editor-session.js";
 import { createOwnThemes } from "../../editor/own-themes.js";
-import { sessionWith } from "../../testing/fixtures.js";
+import { sessionWith, siteWideForTest } from "../../testing/fixtures.js";
+import { ownThemesForTest } from "../../testing/theme-fixtures.js";
 import { OwnThemeDialogs } from "../OwnThemeDialogs.js";
 import { ThemePanel } from "../ThemePanel.js";
 import { createStudio, type StudioSection } from "./studio-state.js";
@@ -24,8 +25,15 @@ function setUp(section: StudioSection = "themes") {
   const session = sessionWith();
   const studio = createStudio();
   studio.setState({ open: true, section });
-  const siteWide = { confirmSiteWide: vi.fn(() => Promise.resolve(true)) };
-  render(<ThemeStudio session={session} studio={studio} siteWide={siteWide} />);
+  const siteWide = siteWideForTest();
+  render(
+    <ThemeStudio
+      ownThemes={ownThemesForTest()}
+      session={session}
+      studio={studio}
+      siteWide={siteWide}
+    />,
+  );
   return {
     session,
     studio,
@@ -43,8 +51,18 @@ describe("Theme Studio (2.3b, F-DS-7)", () => {
     const studio = createStudio();
     render(
       <>
-        <ThemePanel session={session} studio={studio} />
-        <ThemeStudio session={session} studio={studio} />
+        <ThemePanel
+          siteWide={siteWideForTest()}
+          ownThemes={ownThemesForTest()}
+          session={session}
+          studio={studio}
+        />
+        <ThemeStudio
+          siteWide={siteWideForTest()}
+          ownThemes={ownThemesForTest()}
+          session={session}
+          studio={studio}
+        />
       </>,
     );
 
@@ -76,9 +94,10 @@ describe("Theme Studio (2.3b, F-DS-7)", () => {
     studio.setState({ open: true, section: "themes" });
     render(
       <ThemeStudio
+        ownThemes={ownThemesForTest()}
         session={session}
         studio={studio}
-        siteWide={{ confirmSiteWide: () => Promise.resolve(true) }}
+        siteWide={siteWideForTest()}
         itemPreviews={(node, device, theme) => (
           <span data-testid={`${node.type}-${device}`}>
             {JSON.stringify(theme?.colors.primary)}
@@ -121,7 +140,7 @@ describe("Theme Studio (2.3b, F-DS-7)", () => {
     expect(light.getAttribute("aria-pressed")).toBe("true");
     await user.click(dialog().getByRole("button", { name: /Bistro/ }));
 
-    expect(siteWide.confirmSiteWide).toHaveBeenCalledOnce();
+    expect(siteWide.asked).toHaveLength(1);
     await vi.waitFor(() => expect(theme().preset).toBe("bistro"));
     expect(labels()).toEqual(["Changed theme to “Bistro”"]);
   });
@@ -148,9 +167,17 @@ describe("Theme Studio (2.3b, F-DS-7)", () => {
     const warnings = (level: "simple" | "advanced") => {
       const studio = createStudio();
       studio.setState({ open: true, section: "colors" });
-      render(<ThemeStudio session={sessionWith(site)} studio={studio} />, {
-        wrapper: atLevel(level),
-      });
+      render(
+        <ThemeStudio
+          siteWide={siteWideForTest()}
+          ownThemes={ownThemesForTest()}
+          session={sessionWith(site)}
+          studio={studio}
+        />,
+        {
+          wrapper: atLevel(level),
+        },
+      );
       const shown = screen.getAllByText(/ is hard to read on /);
       const said = {
         texts: shown.map((each) => each.textContent ?? ""),
@@ -238,7 +265,12 @@ describe("Theme Studio's My themes (2.23, PH2-17)", () => {
     function Window() {
       return (
         <>
-          <ThemeStudio session={session} studio={studio} ownThemes={ownThemes} />
+          <ThemeStudio
+            siteWide={siteWideForTest()}
+            session={session}
+            studio={studio}
+            ownThemes={ownThemes}
+          />
           <OwnThemeDialogs ownThemes={ownThemes} site={session.history.document.getState().theme} />
         </>
       );
@@ -331,7 +363,7 @@ describe("Theme Studio's Sections and elements (3.12, CT-1; M1)", () => {
     const session = sessionWith(site);
     const studio = createStudio();
     studio.setState({ open: true, section: "components", kind: "Button" });
-    const siteWide = { confirmSiteWide: vi.fn(() => Promise.resolve(true)) };
+    const siteWide = siteWideForTest();
     const notices: Announcement[] = [];
     session.onEntryAdded((_entry, _kind, announced) => {
       if (announced !== false) notices.push(announced);
@@ -340,6 +372,7 @@ describe("Theme Studio's Sections and elements (3.12, CT-1; M1)", () => {
       JSON.stringify((theme ?? session.history.document.getState().theme).looks?.[type] ?? {});
     render(
       <ThemeStudio
+        ownThemes={ownThemesForTest()}
         session={session}
         studio={studio}
         siteWide={siteWide}
@@ -405,7 +438,7 @@ describe("Theme Studio's Sections and elements (3.12, CT-1; M1)", () => {
       JSON.stringify({ lookCorners: "full", lookShadow: "large" }),
     );
     // Never asked (M1, amending D7): said after, one notice for the kind, replaced as it goes.
-    expect(siteWide.confirmSiteWide).not.toHaveBeenCalled();
+    expect(siteWide.asked).toEqual([]);
     const said = { message: "Changed every Button on your site (2)", id: "theme-look:Button" };
     expect(notices).toEqual([said, said]);
 
@@ -496,7 +529,14 @@ describe("Theme Studio's Sections and elements (3.12, CT-1; M1)", () => {
     const session = sessionWith(site);
     const studio = createStudio();
     studio.setState({ open: true, section: "components", kind: "Button" });
-    render(<ThemeStudio session={session} studio={studio} />);
+    render(
+      <ThemeStudio
+        siteWide={siteWideForTest()}
+        ownThemes={ownThemesForTest()}
+        session={session}
+        studio={studio}
+      />,
+    );
     const button = within(screen.getByRole("region", { name: "Button" }));
     const user = userEvent.setup({ delay: null });
 
@@ -577,7 +617,15 @@ describe("Theme Studio's colours outside your theme (5.32, TC-4)", () => {
     const session = sessionWith(site);
     const studio = createStudio();
     studio.setState({ open: true, section: "colors" });
-    render(<ThemeStudio session={session} studio={studio} />, { wrapper: atLevel("advanced") });
+    render(
+      <ThemeStudio
+        siteWide={siteWideForTest()}
+        ownThemes={ownThemesForTest()}
+        session={session}
+        studio={studio}
+      />,
+      { wrapper: atLevel("advanced") },
+    );
     return { session, studio, user: userEvent.setup({ delay: null }) };
   }
 
@@ -608,9 +656,17 @@ describe("Theme Studio's colours outside your theme (5.32, TC-4)", () => {
     };
     const studio = createStudio();
     studio.setState({ open: true, section: "colors" });
-    render(<ThemeStudio session={sessionWith(site)} studio={studio} />, {
-      wrapper: atLevel("advanced"),
-    });
+    render(
+      <ThemeStudio
+        siteWide={siteWideForTest()}
+        ownThemes={ownThemesForTest()}
+        session={sessionWith(site)}
+        studio={studio}
+      />,
+      {
+        wrapper: atLevel("advanced"),
+      },
+    );
 
     const where = within(screen.getByRole("listitem", { name: "#c0392b" })).getByRole("list", {
       name: "Where #c0392b is used",

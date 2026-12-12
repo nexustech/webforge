@@ -73,7 +73,7 @@ export type OneOffToOwn = {
    * Whether an add waits while Version History saves a version first (4.6, #1949): the first
    * change of an opening that asks nothing. Add to Your Colours says so meanwhile.
    */
-  readonly saving?: SavingFirst | undefined;
+  readonly saving: SavingFirst;
 };
 
 /** What the colour field needs besides its field's props. */

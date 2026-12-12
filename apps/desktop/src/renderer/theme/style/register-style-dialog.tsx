@@ -10,13 +10,14 @@ import { COMMAND_IDS } from "../../shell/command-ids.js";
 import { availability, type CommandRegistry, untilFirstUpdate } from "../../shell/commands.js";
 import { followLayoutLock, type PreferencesStore } from "../../shell/preferences-store.js";
 import type { WindowDialogRegistry } from "../../shell/window-dialogs.js";
+import type { ThemeAsks } from "../theme-edits.js";
 import { StyleDialog } from "./StyleDialog.js";
-import { openStyle, type StyleAsks, styledItem } from "./style-apply.js";
+import { openStyle, styledItem } from "./style-apply.js";
 import type { StyleDialogState } from "./style-state.js";
 
 /** What the dialog asks with and draws, where the window has them. */
 type StyleDialogOptions = {
-  readonly asks: StyleAsks;
+  readonly asks: ThemeAsks;
   readonly itemPreviews?:
     | ((node: NodeDoc, device: "desktop" | "mobile", note: boolean) => ReactNode)
     | undefined;
