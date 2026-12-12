@@ -1,21 +1,16 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { heroPhoto } from "@webforge/test-utils";
 import { clickOnCanvas } from "./canvas-click.js";
 import { placeCaret } from "./caret.js";
 import { dontPublish } from "./dont-publish.js";
-import {
-  APP_START_TIMEOUT_MS,
-  launchDesktopApp,
-  removeWhenFree,
-  type WebforgeApp,
-  waitForCanvas,
-} from "./launch.js";
+import { editor } from "./editor.js";
+import { APP_START_TIMEOUT_MS, type WebforgeApp, waitForCanvas } from "./launch.js";
 import { chooseFromMenu, chooseFromSubmenu } from "./menus.js";
 import { saveStatus } from "./save-status.js";
 import { type RendererWindow, stubFileDialogs } from "./sites.js";
+import { expect, test } from "./test.js";
 
 // Phase 1's exit criterion 1 (spec/04, #436): a three-page site built from blank in the editor,
 // closed and reopened from the Recent list, comes back as it was, page by page. Its undo history
@@ -23,45 +18,34 @@ import { type RendererWindow, stubFileDialogs } from "./sites.js";
 // takes screenshots of the shell, dark and light, for the exit demo (attachments, not baselines).
 
 let dir: string;
-let userData: string;
-let app: WebforgeApp | undefined;
 
-test.beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "webforge-exit-"));
-  userData = join(dir, "user-data");
+// The fixture's app (test.ts) starts with nothing open, on the start screen.
+test.use({ launch: { site: false } });
+
+test.beforeEach(({ folder }) => {
+  // The fixture's folder, for the site the test saves and its photo: removed once the app has
+  // closed (#2342).
+  dir = folder;
 });
 
-test.afterEach(async () => {
-  await app?.close();
-  app = undefined;
-  void removeWhenFree(dir);
-});
+// The fixture launches before the test's body, so its timeout is set before then.
+test.describe.configure({ timeout: 240_000 });
 
-/** The running app; the test calls it once it has launched one. */
-function running(): ElectronApplication {
-  if (app === undefined) throw new Error("The app is not running");
-  return app;
-}
-
-/** Launches the app with nothing open: the start screen. */
-async function startWithoutSite(): Promise<Page> {
-  app = await launchDesktopApp({ userDataDir: userData, site: false });
-  const page = await app.firstWindow();
+/** Waits for the start screen, which the app shows with nothing open. */
+async function startScreen(page: Page): Promise<void> {
   await expect(page.getByRole("heading", { name: "Get started" })).toBeVisible({
     timeout: APP_START_TIMEOUT_MS,
   });
-  return page;
 }
 
-/** Closes the window as the person does, which saves the site and lists it in Recent. */
-async function closeWindow(): Promise<void> {
+/** Closes `app`'s window as the person does, which saves the site and lists it in Recent. */
+async function closeWindow(app: WebforgeApp): Promise<void> {
   // Once it has closed, not once Electron has torn its process down, which can take a minute (#534).
-  const closed = app?.untilClosed();
-  await app?.evaluate(({ BrowserWindow }) => {
+  const closed = app.untilClosed();
+  await app.evaluate(({ BrowserWindow }) => {
     BrowserWindow.getAllWindows()[0]?.close();
   });
   await closed;
-  app = undefined;
 }
 
 /** A name matched from its start, as it is: a page's name may hold brackets ("Home page"). */
@@ -97,12 +81,16 @@ function built(read: unknown) {
   return { pages, pageOrder, settings, sharedSections, layout };
 }
 
-test("a five-page site built from blank comes back as it was, page by page", async () => {
+test("a five-page site built from blank comes back as it was, page by page", async ({
+  app,
+  page: first,
+  relaunch,
+}) => {
   const testInfo = test.info();
-  test.setTimeout(240_000);
-  let page = await startWithoutSite();
+  let page = first;
+  await startScreen(page);
   const sitePath = join(dir, "Rosa's Bakery.wforge");
-  await stubFileDialogs(running(), sitePath);
+  await stubFileDialogs(app, sitePath);
   // New Site, Blank (2.14a); exactly, as the title bar's New Site… has the same name in another case.
   await page
     .getByRole("button", { name: "Choose a Template Yourself…", exact: true })
@@ -115,13 +103,13 @@ test("a five-page site built from blank comes back as it was, page by page", asy
   await expect(saveStatus(page)).toHaveText("Saved");
   const blank = built(await readSite(page));
 
-  const canvas = () => page.frameLocator(".editor__canvas iframe");
-  const left = () => page.getByRole("region", { name: "Left panels" });
-  const right = () => page.getByRole("region", { name: "Right panels" });
+  const canvas = () => editor(page).canvas;
+  const left = () => editor(page).left;
+  const right = () => editor(page).right;
   const pages = () => page.getByRole("list", { name: "Pages" });
   const tree = () => left().getByRole("tree", { name: "Layers" });
   const row = (name: string) => tree().getByRole("treeitem", { name: startsWith(name) });
-  const steps = () => page.locator(".undo-history__step");
+  const steps = () => editor(page).undoSteps;
   /**
    * The page's sections, as Layers lists them: its top-level rows, whatever kind each is, but for
    * the shared Header and Footer on every page (#673).
@@ -170,7 +158,7 @@ test("a five-page site built from blank comes back as it was, page by page", asy
   // Media: a photo, through the native file dialog (stubbed).
   const photoPath = join(dir, "Shop front.jpg");
   writeFileSync(photoPath, heroPhoto());
-  await stubFileDialogs(running(), photoPath);
+  await stubFileDialogs(app, photoPath);
   await page.getByRole("tab", { name: "Media" }).click();
   await page
     .getByRole("region", { name: "Media" })
@@ -216,7 +204,7 @@ test("a five-page site built from blank comes back as it was, page by page", asy
   await dontPublish(page, "Image");
 
   await selectSection();
-  await chooseFromSubmenu(running(), page, "Edit", "Shared Section", "Save as Shared Section…");
+  await chooseFromSubmenu(app, page, "Edit", "Shared Section", "Save as Shared Section…");
   const save = page.getByRole("dialog", { name: "Save as shared section" });
   await save.getByRole("textbox", { name: "Name" }).fill("Welcome");
   await save.getByRole("button", { name: "Save" }).click();
@@ -248,7 +236,7 @@ test("a five-page site built from blank comes back as it was, page by page", asy
   await expect(sections()).toHaveCount(1);
 
   // Site Settings: the business's email.
-  await chooseFromMenu(running(), page, "Site", "Site Settings…");
+  await chooseFromMenu(app, page, "Site", "Site Settings…");
   const settings = page.getByRole("dialog", { name: "Settings", exact: true });
   await settings.getByRole("tab", { name: "Contact & hours" }).click();
   await settings
@@ -273,7 +261,7 @@ test("a five-page site built from blank comes back as it was, page by page", asy
   await expect.poll(async () => built(await readSite(page))).toEqual(done);
 
   // The shell for the exit demo, 1280 × 800, the Heading selected so the Edit panel shows.
-  await running().evaluate(({ BrowserWindow }) => {
+  await app.evaluate(({ BrowserWindow }) => {
     const window = BrowserWindow.getAllWindows()[0];
     window?.unmaximize();
     window?.setContentSize(1280, 800);
@@ -287,15 +275,17 @@ test("a five-page site built from blank comes back as it was, page by page", asy
   });
   await expect(right().getByRole("heading", { name: "Heading", exact: true })).toBeVisible();
   for (const theme of ["dark", "light"] as const) {
-    if (theme === "light") await chooseFromMenu(running(), page, "View", "Use Light Appearance");
+    if (theme === "light") await chooseFromMenu(app, page, "View", "Use Light Appearance");
     const path = testInfo.outputPath(`phase-1-shell-${theme}.png`);
     await page.screenshot({ path });
     await testInfo.attach(`Phase 1 shell, ${theme}`, { path, contentType: "image/png" });
   }
-  await closeWindow();
+  await closeWindow(app);
 
-  // Reopened from Recent: everything as it was, and the history starts afresh.
-  page = await startWithoutSite();
+  // Reopened from Recent, on the same user data: everything as it was, and the history starts
+  // afresh.
+  ({ page } = await relaunch());
+  await startScreen(page);
   await page
     .getByRole("listitem")
     .filter({ hasText: "Rosa's Bakery" })
