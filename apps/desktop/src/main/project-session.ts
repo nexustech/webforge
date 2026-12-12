@@ -23,6 +23,7 @@ import {
   type VersionManifest,
   type VersionUpdate,
 } from "@webforge/storage";
+import type { StaleReason } from "../shared/ipc/project.js";
 import type {
   AddVersionPictureResult,
   CleanUpVersionsResult,
@@ -66,7 +67,7 @@ import {
   storeCopiedMedia,
 } from "./site-media.js";
 import { samePath, withProjectExtension } from "./site-paths.js";
-import { type SiteStore, type StaleReason, storeFailure } from "./site-store.js";
+import { type SiteStore, storeFailure } from "./site-store.js";
 import {
   addVersionPicture,
   deleteVersion,

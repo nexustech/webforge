@@ -4,6 +4,7 @@ import type { SaveSiteZipResult } from "../shared/ipc-contract.js";
 import { logFailure } from "./log.js";
 import { samePath } from "./site-paths.js";
 import type { SiteStore } from "./site-store.js";
+import { staleCanceled } from "./with-site.js";
 
 /**
  * Saves a copy of the site as a ZIP at `path` (4.7, F-SITE-5), a file the person chose. The site is
@@ -39,7 +40,6 @@ export function saveSiteZip(site: SiteStore, path: string): Promise<SaveSiteZipR
         return { status: "failed", reason: "unknown" };
       }
     },
-    (reason) =>
-      reason === "stale-session" ? { status: "canceled" } : { status: "failed", reason },
+    staleCanceled,
   );
 }

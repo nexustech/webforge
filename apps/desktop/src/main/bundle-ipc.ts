@@ -5,6 +5,7 @@ import { type BundleNetwork, downloadForBundle } from "./bundle-download.js";
 import { registerDomain } from "./ipc.js";
 import { log } from "./log.js";
 import type { ProjectSession } from "./project-session.js";
+import { staleFailure, withSite } from "./with-site.js";
 
 /** `url`'s host, the one part of a download the log may name; nothing when it has none. */
 function hostOf(url: string): string | undefined {
@@ -33,29 +34,31 @@ export function registerBundleHandlers(
     isTrustedSender,
     { bundleFile: siteChannels.bundleFile },
     {
-      bundleFile: async (sessionId, url): Promise<BundleResult> => {
-        const stale = session.staleReason(sessionId);
-        if (stale !== undefined) return { status: "failed", reason: stale };
-        const downloaded = await downloadForBundle(network, url);
-        if (downloaded.status === "failed") {
-          log.warn("Webforge could not download a file to keep with the site", {
-            host: hostOf(url),
-            reason: downloaded.reason,
-          });
-          return downloaded;
-        }
-        const stored = await session.forSession(sessionId).storeBlobs(downloaded.files);
-        if (stored.status === "failed") return stored;
-        return {
-          status: "bundled",
-          files: downloaded.files.map((file, index) => ({
-            url: file.url,
-            file: file.file,
-            hash: stored.hashes[index] ?? "",
-            mime: file.mime,
-          })),
-        };
-      },
+      bundleFile: withSite(
+        session,
+        async (sessionId, url): Promise<BundleResult> => {
+          const downloaded = await downloadForBundle(network, url);
+          if (downloaded.status === "failed") {
+            log.warn("Webforge could not download a file to keep with the site", {
+              host: hostOf(url),
+              reason: downloaded.reason,
+            });
+            return downloaded;
+          }
+          const stored = await session.forSession(sessionId).storeBlobs(downloaded.files);
+          if (stored.status === "failed") return stored;
+          return {
+            status: "bundled",
+            files: downloaded.files.map((file, index) => ({
+              url: file.url,
+              file: file.file,
+              hash: stored.hashes[index] ?? "",
+              mime: file.mime,
+            })),
+          };
+        },
+        staleFailure,
+      ),
     },
   );
 }

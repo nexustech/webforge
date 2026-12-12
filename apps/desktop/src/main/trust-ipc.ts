@@ -5,6 +5,7 @@ import type { CodeTrust } from "./code-trust.js";
 import { registerDomain } from "./ipc.js";
 import { logFailure } from "./log.js";
 import type { ProjectSession } from "./project-session.js";
+import { staleFailure, withSite } from "./with-site.js";
 
 /**
  * Registers the `trust` IPC calls (#649): which of the open site's code its owner trusts, and
@@ -17,37 +18,38 @@ export function registerTrustHandlers(
   trust: Pick<CodeTrust, "trusted" | "trust">,
   session: Pick<ProjectSession, "staleReason" | "projectId">,
 ): void {
-  const projectOf = (sessionId: string) => {
-    const reason = session.staleReason(sessionId);
-    const projectId = session.projectId();
-    return reason !== undefined || projectId === undefined
-      ? ({ status: "failed", reason: reason ?? "no-site" } as const)
-      : projectId;
-  };
   registerDomain(ipc, isTrustedSender, trustChannels, {
-    untrusted: async (sessionId, texts) => {
-      const projectId = projectOf(sessionId);
-      if (typeof projectId !== "string") return projectId;
-      try {
-        const trusted = await trust.trusted(projectId);
-        const untrusted = texts.flatMap((text, index) => (trusted(text) ? [] : [index]));
-        return { status: "checked", untrusted };
-      } catch (error) {
-        logFailure("Webforge could not read which code is trusted", error);
-        return { status: "failed", reason: "unknown" };
-      }
-    },
-    trust: async (sessionId, texts) => {
-      const projectId = projectOf(sessionId);
-      if (typeof projectId !== "string") return projectId;
-      try {
-        await trust.trust(projectId, texts);
-        return { status: "trusted" };
-      } catch (error) {
-        logFailure("Webforge could not remember which code is trusted", error);
-        return { status: "failed", reason: "unknown" };
-      }
-    },
+    untrusted: withSite(
+      session,
+      async (_sessionId, texts) => {
+        const projectId = session.projectId();
+        if (projectId === undefined) return staleFailure("no-site");
+        try {
+          const trusted = await trust.trusted(projectId);
+          const untrusted = texts.flatMap((text, index) => (trusted(text) ? [] : [index]));
+          return { status: "checked", untrusted };
+        } catch (error) {
+          logFailure("Webforge could not read which code is trusted", error);
+          return { status: "failed", reason: "unknown" };
+        }
+      },
+      staleFailure,
+    ),
+    trust: withSite(
+      session,
+      async (_sessionId, texts) => {
+        const projectId = session.projectId();
+        if (projectId === undefined) return staleFailure("no-site");
+        try {
+          await trust.trust(projectId, texts);
+          return { status: "trusted" };
+        } catch (error) {
+          logFailure("Webforge could not remember which code is trusted", error);
+          return { status: "failed", reason: "unknown" };
+        }
+      },
+      staleFailure,
+    ),
   });
 }
 
