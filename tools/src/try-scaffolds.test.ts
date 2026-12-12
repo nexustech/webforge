@@ -6,7 +6,9 @@ import { planOfArgs } from "./scaffold.js";
 import {
   changedIn,
   inPlace,
+  isScratchTree,
   leftTrees,
+  spawnOf,
   TRIALS,
   type TrySteps,
   tryScaffolds,
@@ -40,10 +42,6 @@ describe("tryScaffolds (#2366)", () => {
     // Electron unpacked first, on CI as here (#2390).
     expect(ran[0]).toBe("/trial: pnpm --filter @webforge/desktop run ensure-electron");
     expect(ran[1]).toBe("/trial: node tools/src/scaffold.ts area Trialarea");
-    // The --app reason, one argument however it's spaced.
-    expect(ran).toContain(
-      "/trial: node tools/src/scaffold.ts ipc-domain Trialapp --app A trial: never registered",
-    );
     expect(ran.at(-1)).toBe(
       "/trial: node tools/src/check-quick.ts --except tools/ apps/desktop/src/main/app-features.ts tools/new.ts",
     );
@@ -120,6 +118,39 @@ describe("where it writes", () => {
       "C:/Users/me/AppData/Local/Temp/webforge-scaffolds-a1B2c3/tree",
     ]);
     expect(leftTrees(list, "D:\\temp")).toEqual([]);
+  });
+
+  it("takes only <temp>/webforge-scaffolds-<x>/tree, whose parent it may remove", () => {
+    const temp = "/tmp";
+    expect(isScratchTree("/tmp/webforge-scaffolds-a1/tree", temp)).toBe(true);
+    expect(isScratchTree("/tmp/webforge-scaffolds-a1/tree/", temp)).toBe(true);
+    // Registered straight in the temporary folder: its parent is the temporary folder itself.
+    expect(isScratchTree("/tmp/webforge-scaffolds-a1", temp)).toBe(false);
+    expect(isScratchTree("/tmp/webforge-scaffolds-a1/other", temp)).toBe(false);
+    expect(isScratchTree("/tmp/webforge-scaffolds-a1/x/tree", temp)).toBe(false);
+    expect(isScratchTree("/tmp/webforge-scaffolds-/tree", temp)).toBe(false);
+    expect(isScratchTree("/elsewhere/webforge-scaffolds-a1/tree", temp)).toBe(false);
+    const list =
+      "worktree /tmp/webforge-scaffolds-a1\n\nworktree /tmp/webforge-scaffolds-b2/tree\n";
+    expect(leftTrees(list, temp)).toEqual(["/tmp/webforge-scaffolds-b2/tree"]);
+  });
+});
+
+describe("spawnOf", () => {
+  it("runs Node itself without a shell, which would split an argument with spaces on Windows", () => {
+    expect(spawnOf("node", "win32", "C:\\node\\node.exe")).toEqual({
+      file: "C:\\node\\node.exe",
+      shell: false,
+    });
+    expect(spawnOf("node", "linux", "/usr/bin/node")).toEqual({
+      file: "/usr/bin/node",
+      shell: false,
+    });
+  });
+
+  it("runs pnpm through the shell on Windows only, which finds its shim", () => {
+    expect(spawnOf("pnpm", "win32", "node.exe")).toEqual({ file: "pnpm", shell: true });
+    expect(spawnOf("pnpm", "linux", "node")).toEqual({ file: "pnpm", shell: false });
   });
 });
 

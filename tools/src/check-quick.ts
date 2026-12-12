@@ -299,7 +299,8 @@ export async function vitestRun(
  * one outside the repository, or the repository itself, which would leave every test out.
  */
 export function exceptFolder(root: string, folder: string): string {
-  const path = relative(root, resolve(root, folder)).replaceAll("\\", "/");
+  // Backslashes made slashes first: on Linux and macOS a backslash is part of a name.
+  const path = relative(root, resolve(root, folder.replaceAll("\\", "/"))).replaceAll("\\", "/");
   if (path === "" || path === ".." || path.startsWith("../") || isAbsolute(path)) {
     throw new Error(`--except takes a folder inside the repository, not ${folder}`);
   }

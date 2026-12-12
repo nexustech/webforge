@@ -18,7 +18,7 @@
 // This file has no relative imports so Node can run it directly with type stripping.
 
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -121,13 +121,33 @@ export function inPlace(env: NodeJS.ProcessEnv): boolean {
  * those under `temp` in a folder named as this tool names them.
  */
 export function leftTrees(list: string, temp: string): string[] {
-  const forward = (path: string) => path.replaceAll("\\", "/").toLowerCase();
-  const prefix = forward(join(temp, TREE_PREFIX));
   return list
     .split("\n")
     .filter((line) => line.startsWith("worktree "))
     .map((line) => line.slice("worktree ".length).trim())
-    .filter((path) => forward(path).startsWith(prefix));
+    .filter((path) => isScratchTree(path, temp));
+}
+
+/**
+ * Whether `path` is a scratch tree this tool made in `temp`: `<temp>/webforge-scaffolds-<x>/tree`
+ * exactly, never anything else there, as removing one removes its parent folder too.
+ */
+export function isScratchTree(path: string, temp: string): boolean {
+  const forward = (each: string) => each.replaceAll("\\", "/").replace(/\/+$/, "").toLowerCase();
+  const base = `${forward(temp)}/${TREE_PREFIX}`;
+  const at = forward(path);
+  return at.startsWith(base) && /^[^/]+\/tree$/.test(at.slice(base.length));
+}
+
+/** How `run` starts `command`: Node itself without a shell; anything else through Windows' one. */
+export function spawnOf(
+  command: string,
+  platform: NodeJS.Platform,
+  node: string,
+): { readonly file: string; readonly shell: boolean } {
+  return command === "node"
+    ? { file: node, shell: false }
+    : { file: command, shell: platform === "win32" };
 }
 
 /**
@@ -136,13 +156,8 @@ export function leftTrees(list: string, temp: string): string[] {
  * shell that finds its shim there.
  */
 function run(command: string, args: readonly string[], cwd: string): number {
-  const node = command === "node";
-  const spawned = spawnSync(node ? process.execPath : command, args, {
-    cwd,
-    stdio: "inherit",
-    shell: !node && process.platform === "win32",
-  });
-  return spawned.status ?? 1;
+  const { file, shell } = spawnOf(command, process.platform, process.execPath);
+  return spawnSync(file, args, { cwd, stdio: "inherit", shell }).status ?? 1;
 }
 
 /** `git` run in `cwd`: its output, or an error naming what failed. */
@@ -158,11 +173,19 @@ function git(args: readonly string[], cwd: string): string {
  * hand.
  */
 function removeTree(root: string, log: (line: string) => void): void {
-  try {
-    git(["-c", "core.longpaths=true", "worktree", "remove", "--force", root], ".");
-  } catch (error) {
-    log(`[scaffolds] Couldn't remove the scratch tree: delete ${dirname(root)} by hand.`);
-    log(error instanceof Error ? error.message : String(error));
+  // Only a tree this tool made, whose parent is its own folder: never the temporary folder.
+  if (!isScratchTree(root, tmpdir())) {
+    log(`[scaffolds] Not removing ${root}: it isn't a scratch tree of this tool's.`);
+    return;
+  }
+  // One whose folder has gone already only needs git to forget it.
+  if (existsSync(root)) {
+    try {
+      git(["-c", "core.longpaths=true", "worktree", "remove", "--force", root], ".");
+    } catch (error) {
+      log(`[scaffolds] Couldn't remove the scratch tree: delete ${dirname(root)} by hand.`);
+      log(error instanceof Error ? error.message : String(error));
+    }
   }
   try {
     rmSync(dirname(root), { recursive: true, force: true });
@@ -201,8 +224,10 @@ function thisCheckout(): { root: string; remove: () => void } {
 
 if (import.meta.main) {
   // Ctrl+C reaches this process and the one it's running alike: that one ends, its run returns
-  // non-zero and `finally` removes the tree. Without a handler, Node would end here first.
-  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.on(signal, () => {});
+  // non-zero and `finally` removes the tree. Without a handler, Node would end here first. Only
+  // Ctrl+C: a stop sent to this process alone (SIGTERM, SIGHUP) still ends it, and the tree it
+  // leaves goes when the next run starts.
+  process.on("SIGINT", () => {});
   const log = (line: string) => console.log(line);
   const passed = tryScaffolds({
     tree: () => (inPlace(process.env) ? thisCheckout() : worktree(log)),
