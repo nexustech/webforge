@@ -36,8 +36,13 @@ export function useAutosave(
       saved: loaded.saved,
       commit: (changes) => project.commit(siteSession(), changes),
     });
-    const removeTriggers = installSaveTriggers(window, autosave, session.ui, (save) =>
-      app.onFlushRequest(save),
+    const removeTriggers = installSaveTriggers(
+      window,
+      autosave,
+      session.ui,
+      (save) => app.onFlushRequest(save),
+      undefined,
+      () => session.sendHeldText(),
     );
     setStatus(autosave.status);
     return () => {

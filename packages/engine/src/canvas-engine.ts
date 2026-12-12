@@ -359,6 +359,13 @@ export interface CanvasEngine {
   showSelected(others: readonly string[]): void;
   /** Undo/redo shortcuts and Esc pressed inside the canvas (U4). */
   onHistoryCommand(cb: HistoryCommandHandler): Unsubscribe;
+  /**
+   * Runs `action` once the rich text being typed has all reached the document, as Undo and
+   * Alt + Enter wait for it (#146): the editor holds the last keystrokes back for a moment, and a
+   * save mustn't miss them (#2430). At once when none is held, and at most
+   * `RICH_TEXT_FLUSH_TIMEOUT_MS` later if they don't arrive.
+   */
+  whenTextSent(action: () => void): void;
   setViewport(v: Viewport): void;
   /**
    * The user switched the canvas to another device view with the canvas's own controls. A view

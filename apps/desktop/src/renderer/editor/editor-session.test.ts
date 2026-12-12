@@ -401,6 +401,36 @@ describe("connectEngine", () => {
     expect(doc()).toEqual(starterPage());
   });
 
+  it("waits for the canvas's held rich text to reach the document before a save (#2430)", async () => {
+    const { session, engine } = setup();
+    let send: (() => void) | undefined;
+    vi.spyOn(engine, "whenTextSent").mockImplementation((action) => {
+      send = action;
+    });
+    let sent = false;
+
+    const sending = session.sendHeldText().then(() => {
+      sent = true;
+    });
+    await Promise.resolve();
+    expect(sent).toBe(false);
+
+    send?.();
+    await sending;
+    expect(sent).toBe(true);
+  });
+
+  it("has no held rich text to wait for without a canvas, or once it's disconnected (#2430)", async () => {
+    const { session, engine, connection } = setup();
+    const whenTextSent = vi.spyOn(engine, "whenTextSent");
+    connection.disconnect();
+
+    await session.sendHeldText();
+    await sessionWith(siteWithAbout().site).sendHeldText();
+
+    expect(whenTextSent).not.toHaveBeenCalled();
+  });
+
   it("flush ends only a session whose grace period is running", () => {
     const { connection, labels, typeHeading, engine } = setup();
     typeHeading("A");

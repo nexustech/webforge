@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
+import { RICH_TEXT } from "@webforge/engine/puck-dom";
 import { ProjectStore } from "@webforge/storage";
 import { UNTIL_SAVED } from "./budget.js";
 import { placeCaret } from "./caret.js";
@@ -248,6 +249,41 @@ test.describe("autosave", () => {
 
     ({ page } = await relaunch({ freshUserData: true }));
     await expect(canvas(page).locator("h1")).toHaveText(`${STARTER_HEADING}!`);
+  });
+
+  test("keeps rich text typed just before the window closes (#2430)", async ({ app, page }) => {
+    await expect(saveStatus(page)).toHaveText("Saved", UNTIL_SAVED);
+    // The starter page's Text, its rich text being edited, the caret at its end.
+    const text = canvas(page).locator(".site-text").first();
+    const richText = text.locator(RICH_TEXT);
+    await text.click();
+    await richText.click();
+    await expect(richText).toBeFocused();
+    await page.keyboard.press("End");
+
+    // The window closes the moment the editor shows the text, after the keys as a person's close
+    // would come, but while the editor still holds them back (Puck sends them 50 ms later). From
+    // the page, `window.close()` goes through main's close, which asks the renderer to save first
+    // (flush-on-close.ts), as the title bar's button, Alt+F4 and quitting do.
+    await richText.evaluate((field) => {
+      const observer = new MutationObserver(() => {
+        if ((field.textContent ?? "").endsWith(" Open daily.")) {
+          observer.disconnect();
+          (window.top ?? window).close();
+        }
+      });
+      observer.observe(field, { subtree: true, childList: true, characterData: true });
+    });
+    const closed = app.untilClosed();
+    await page.keyboard.type(" Open daily.", { delay: 0 });
+    await closed;
+
+    const saved = ProjectStore.open(sitePath, { readOnly: true });
+    try {
+      expect(JSON.stringify(saved.readSite()), "the site as saved").toContain(" Open daily.");
+    } finally {
+      saved.close();
+    }
   });
 
   test("Ctrl/Cmd+S saves now", async ({ app, page }, testInfo) => {

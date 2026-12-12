@@ -8,6 +8,10 @@ type TriggerTarget = Pick<Window, "addEventListener" | "removeEventListener">;
  * Saves at the moments P2 names besides the timer: when the app loses focus, when another page is
  * shown, and when the main process asks (the window is closing, or Ctrl/Cmd+S was pressed, which
  * main sees even inside the canvas iframe). Returns a function that removes every trigger.
+ *
+ * When main asks, `beforeSave` runs first: the canvas sends the rich text its editor still holds
+ * back, which closing the window would otherwise lose (#2430). If it fails, the save goes ahead.
+ * Losing focus sends that text already, and a page change ends the editor's typing.
  */
 export function installSaveTriggers(
   target: TriggerTarget,
@@ -16,6 +20,8 @@ export function installSaveTriggers(
   onFlushRequest: (save: () => Promise<void>) => () => void,
   /** Whether the app's document (or a frame in it, like the canvas) has focus. */
   hasFocus: () => boolean = () => document.hasFocus(),
+  /** Settles once the canvas's held rich text has reached the document (#2430). */
+  beforeSave: () => Promise<void> = async () => undefined,
 ): () => void {
   const flush = () => void autosave.flush();
   let blurCheck: ReturnType<typeof setTimeout> | undefined;
@@ -31,7 +37,10 @@ export function installSaveTriggers(
   const unsubscribePage = ui.subscribe((next, previous) => {
     if (next.pageId !== previous.pageId) flush();
   });
-  const stopFlushRequests = onFlushRequest(() => autosave.flush());
+  const stopFlushRequests = onFlushRequest(async () => {
+    await beforeSave().catch(() => undefined);
+    await autosave.flush();
+  });
   return () => {
     clearTimeout(blurCheck);
     target.removeEventListener("blur", onBlur);
