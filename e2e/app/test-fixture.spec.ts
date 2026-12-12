@@ -2,12 +2,12 @@ import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { isRunning, REMOVE_POLL_MS } from "./launch.js";
-import { expect, removeOnceGone, test } from "./test.js";
+import { expect, removeOnceGone, test, writeSite } from "./test.js";
 
 // The app's specs' fixture (#1978, test.ts) checks itself: after a test that fails, the app it
 // launched is closed, the site file it wrote is gone with its folder, so is the test's own user data
-// folder (#1979), and the failure kept a screenshot of the window. The second test reads what the
-// first left.
+// folder (#1979), and the failure kept a screenshot of the window. The file runs in order, and a
+// check reads what the test before it left.
 
 /** What the failing test, and its fixtures' teardown, left for the next test to check. */
 const left: {
@@ -16,6 +16,8 @@ const left: {
   userData?: string | undefined;
   testFolder?: string | undefined;
   freshUserData?: string | undefined;
+  preLaunchSite?: string | undefined;
+  noAppFolder?: string | undefined;
   attachments?: readonly string[];
 } = {};
 
@@ -151,4 +153,55 @@ test("keeps a test's folder while an app it launched still runs, and says so (#2
     300,
   );
   await expect.poll(() => existsSync(folder), { timeout: REMOVE_POLL_MS }).toBe(false);
+});
+
+/**
+ * The fixture with a site the app opens, made in the test's own folder before the launch: the
+ * shape a spec's `launch` override takes for files the app needs from its start (#1979).
+ */
+const opening = test.extend({
+  launch: async ({ launch, folder }, use) => {
+    const site = join(folder, "Before the launch.wforge");
+    // A site saved under its own name: an empty one would open as the app's starter site.
+    writeSite(site, { name: "Before the launch", build: () => undefined });
+    left.preLaunchSite = site;
+    await use({ ...launch, args: [...(launch.args ?? []), site] });
+  },
+});
+
+opening.describe(() => {
+  // The site made before the launch is the one the app opens, not the file's siteFile.
+  opening.use({ siteFile: undefined });
+
+  opening(
+    "a launch override's file in the test's folder is there for the app's start",
+    async ({ page }) => {
+      await expect(page.getByRole("banner")).toContainText("Before the launch");
+    },
+  );
+});
+
+test("the launch override's file goes with the test's folder after the test", async () => {
+  // A removal waited for, up to REMOVE_POLL_MS.
+  test.setTimeout(REMOVE_POLL_MS + 30_000);
+  expect(left.preLaunchSite, "the site made before the launch").toBeDefined();
+  // The folder, which goes last, with the site in it.
+  await expect
+    .poll(() => existsSync(dirname(left.preLaunchSite ?? "")), { timeout: REMOVE_POLL_MS })
+    .toBe(false);
+});
+
+// A test that launches no app: the folder's own teardown removes it, as no session took it.
+test("a test with no app has a folder of its own too", ({ folder }) => {
+  writeFileSync(join(folder, "made.txt"), "");
+  left.noAppFolder = folder;
+});
+
+test("the folder of a test with no app goes after it", async () => {
+  // A removal waited for, up to REMOVE_POLL_MS.
+  test.setTimeout(REMOVE_POLL_MS + 30_000);
+  expect(left.noAppFolder, "the folder of the test with no app").toBeDefined();
+  await expect
+    .poll(() => existsSync(left.noAppFolder ?? ""), { timeout: REMOVE_POLL_MS })
+    .toBe(false);
 });
