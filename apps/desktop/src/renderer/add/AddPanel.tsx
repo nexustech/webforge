@@ -8,6 +8,7 @@ import {
   HoverCardTrigger,
   Input,
   LiveEmptyState,
+  type MenuDialogHandlers,
   PointMenu,
   RowActions,
   type RowMenu,
@@ -234,17 +235,17 @@ function SharedSectionMenu({
   item,
   onRename,
   onDelete,
-  onCloseAutoFocus,
+  menuDialog,
 }: {
   readonly item: AddItem;
   readonly onRename: () => void;
   readonly onDelete: () => void;
-  readonly onCloseAutoFocus: (event: Event) => void;
+  readonly menuDialog: MenuDialogHandlers;
 }) {
   return (
     <RowActions
       label={t("add.sharedActions", { name: item.label })}
-      onCloseAutoFocus={onCloseAutoFocus}
+      menuDialog={menuDialog}
       className="absolute top-0.5 right-0.5"
       items={() => (
         <>
@@ -361,7 +362,7 @@ export function AddPanel({
                           item={item}
                           onRename={() => menuDialog.choose({ kind: "rename", id: shared })}
                           onDelete={() => menuDialog.choose({ kind: "remove", id: shared })}
-                          onCloseAutoFocus={menuDialog.onCloseAutoFocus}
+                          menuDialog={menuDialog}
                         />
                       )}
                     </li>
