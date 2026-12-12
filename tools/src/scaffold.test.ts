@@ -260,6 +260,8 @@ describe("scaffold", () => {
     );
     const strings = read(root, "packages/i18n/src/en/bookings.ts");
     expect(strings).toContain('"bookings.panelTitle": "Bookings",');
+    // The site's name in T7's quotes, as ui-strings checks (#2378).
+    expect(strings).toContain('"bookings.panelEmpty": "Nothing in “{site}” to show here yet.",');
     expect(strings).toContain('"command.showBookings": "Show bookings",');
     expect(read(root, "apps/desktop/src/renderer/bookings/show-bookings-commands.ts")).toContain(
       "id: COMMAND_IDS.showBookings,",
