@@ -1,13 +1,11 @@
-import { mkdtempSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
-import { createSite } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
-import { needsKeychain, removeWhenFree, type WebforgeApp } from "./launch.js";
+import { needsKeychain, type WebforgeApp } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
 import { type MockNetlify, netlifyTest, publishable } from "./netlify-mock.js";
-import { expect } from "./test.js";
+import { expect, writeSite } from "./test.js";
 
 // A Netlify destination added in the Publish dialog (4.4b, #723), against the mock of Netlify's
 // API on this computer (`netlify-mock.ts`, 4.2 part 3): signed in with a pasted token, its site
@@ -20,40 +18,29 @@ let sitePath: string;
 /** A site with a contact form that has nowhere to send yet, saved at a new path in `dir`. */
 function siteWithContactForm(dir: string): string {
   const path = join(dir, "Rosa's Bakery.wforge");
-  const created = ProjectStore.create(path, { name: "Rosa's Bakery" });
-  const site = createSite({
+  writeSite(path, {
     name: "Rosa's Bakery",
-    language: "en",
-    homeTitle: "Home",
     notFoundTitle: "Not found",
+    build: (site) => {
+      site.settings.address.url = "https://rosas-bakery.netlify.app";
+      const home = site.pages[site.homePageId];
+      if (home === undefined) throw new Error("no home page");
+      home.doc.content.push({ type: "ContactForm", props: { id: "write", title: "Write to us" } });
+    },
   });
-  site.settings.address.url = "https://rosas-bakery.netlify.app";
-  const home = site.pages[site.homePageId];
-  if (home === undefined) throw new Error("no home page");
-  home.doc.content.push({ type: "ContactForm", props: { id: "write", title: "Write to us" } });
-  created.saveSite(site);
-  created.close();
   return path;
 }
 
 /**
  * The fixture (test.ts), each test given the mock of Netlify's API, which the app is pointed at,
- * and a folder of its own holding the site with a contact form, which the app opens; removed and
- * stopped after the app has closed. Its sign-in is kept in the OS keychain, so a system without one
- * skips the test before anything starts.
+ * and the site with a contact form, which the app opens, in the test's folder; removed and stopped
+ * after the app has closed. Its sign-in is kept in the OS keychain, so a system without one skips
+ * the test before anything starts.
  */
 const test = netlifyTest.extend({
-  launch: async ({ launch }, use) => {
-    const dir = mkdtempSync(join(tmpdir(), "webforge-netlify-ui-"));
-    try {
-      sitePath = siteWithContactForm(dir);
-      await use({
-        ...launch,
-        args: [...(launch.args ?? []), sitePath],
-      });
-    } finally {
-      void removeWhenFree(dir);
-    }
+  launch: async ({ launch, folder }, use) => {
+    sitePath = siteWithContactForm(folder);
+    await use({ ...launch, args: [...(launch.args ?? []), sitePath] });
   },
 });
 

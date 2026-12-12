@@ -1,6 +1,3 @@
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { timeForRun } from "./budget.js";
 import { CASES, type Context, connectAiApp, sideTab } from "./dialog-fit/cases.js";
@@ -15,7 +12,7 @@ import {
 } from "./dialog-fit/run.js";
 import { closeAll, removeFolders } from "./dialog-fit/state.js";
 import { type FitFault, sizeWindow, titleBarFaults, titleBarLayout } from "./fits.js";
-import { HAS_KEYCHAIN, removeWhenFree } from "./launch.js";
+import { HAS_KEYCHAIN } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
 import { settled } from "./settled.js";
 import { test as fixture } from "./test.js";
@@ -155,17 +152,12 @@ const FIRST_ROUND = ROUNDS[0];
 
 /**
  * The app specs' fixture (test.ts) on the rounds' seeded site, in the first round's appearance:
- * the site written to a folder of its own before the launch, removed after the app has closed.
+ * the site written in the test's folder before the launch, which the fixture removes once the app
+ * has closed.
  */
 const seeded = fixture.extend<{ seededSite: string }>({
-  // biome-ignore lint/correctness/noEmptyPattern: Playwright reads a fixture's needs from its first parameter, and this one needs none.
-  seededSite: async ({}, use) => {
-    const folder = mkdtempSync(join(tmpdir(), "webforge-fit-"));
-    try {
-      await use(seedSite(folder));
-    } finally {
-      void removeWhenFree(folder);
-    }
+  seededSite: async ({ folder }, use) => {
+    await use(seedSite(folder));
   },
   launch: async ({ launch, seededSite }, use) => {
     await use({

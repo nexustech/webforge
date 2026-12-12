@@ -43,6 +43,8 @@ let dir: string;
 let app: WebforgeApp | undefined;
 
 test.beforeEach(() => {
+  // A folder of its own, not the fixture's: this spec tests the launch itself, so it launches the
+  // app itself, as one of biome.json's exceptions (tools/biome/app-specs-use-fixture.grit).
   dir = mkdtempSync(join(tmpdir(), "webforge-startup-"));
 });
 

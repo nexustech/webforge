@@ -1,17 +1,14 @@
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { ACTION_BAR_ACTION, COMPONENT, RICH_TEXT } from "@webforge/engine/puck-dom";
-import { createSite, type MediaId } from "@webforge/model";
+import type { MediaId } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { heroPhoto } from "@webforge/test-utils";
 import { clickOnCanvas } from "./canvas-click.js";
 import { placeCaret } from "./caret.js";
 import { editor } from "./editor.js";
-import { removeWhenFree } from "./launch.js";
 import { chooseFromMenu, hasMenuItem } from "./menus.js";
-import { expect, test as fixture } from "./test.js";
+import { expect, test as fixture, writeSite } from "./test.js";
 
 // Design | Content (M3, 1.10): switching is instant, locks the layout in Content mode and is
 // remembered with the site. Simple | Advanced is a per-person preference.
@@ -37,75 +34,67 @@ async function selectHeading(page: Page): Promise<void> {
  */
 function writeContentSite(dir: string): string {
   const sitePath = join(dir, "Content.wforge");
-  const store = ProjectStore.create(sitePath, { name: "Content" });
-  const { hash } = store.putAsset({
-    mediaId: "shop",
-    data: heroPhoto(),
-    mime: "image/jpeg",
-    width: 1600,
-    height: 1000,
-    originalName: "Shop front.jpg",
-  });
-  const site = createSite({
+  writeSite(sitePath, {
     name: "Content",
     language: "en-GB",
-    homeTitle: "Home",
-    notFoundTitle: "Page not found",
-  });
-  site.media = {
-    ["shop" as MediaId]: {
-      id: "shop" as MediaId,
-      hash,
-      name: "shop-front",
-      fileName: "Shop front.jpg",
-      kind: "image",
-      mimeType: "image/jpeg",
-      width: 1600,
-      height: 1000,
-      alt: "Our shop front",
-    },
-  };
-  const home = site.pages[site.homePageId];
-  if (home === undefined) throw new Error("no home page");
-  home.doc.content = [
-    { type: "Hero", props: { id: "hero", title: "Fresh bread", buttonLabel: "Visit us" } },
-    { type: "Text", props: { id: "text", text: "<p>We bake every day.</p>" } },
-    {
-      type: "Faq",
-      props: {
-        id: "faq",
-        title: "Questions",
-        items: [
-          {
-            type: "FaqItem",
-            props: { id: "q1", question: "Open on Sunday?", answer: "<p>No</p>" },
+    build: (site, store) => {
+      const { hash } = store.putAsset({
+        mediaId: "shop",
+        data: heroPhoto(),
+        mime: "image/jpeg",
+        width: 1600,
+        height: 1000,
+        originalName: "Shop front.jpg",
+      });
+      site.media = {
+        ["shop" as MediaId]: {
+          id: "shop" as MediaId,
+          hash,
+          name: "shop-front",
+          fileName: "Shop front.jpg",
+          kind: "image",
+          mimeType: "image/jpeg",
+          width: 1600,
+          height: 1000,
+          alt: "Our shop front",
+        },
+      };
+      const home = site.pages[site.homePageId];
+      if (home === undefined) throw new Error("no home page");
+      home.doc.content = [
+        { type: "Hero", props: { id: "hero", title: "Fresh bread", buttonLabel: "Visit us" } },
+        { type: "Text", props: { id: "text", text: "<p>We bake every day.</p>" } },
+        {
+          type: "Faq",
+          props: {
+            id: "faq",
+            title: "Questions",
+            items: [
+              {
+                type: "FaqItem",
+                props: { id: "q1", question: "Open on Sunday?", answer: "<p>No</p>" },
+              },
+            ],
           },
-        ],
-      },
+        },
+      ];
     },
-  ];
-  store.saveSite(site);
-  store.close();
+  });
   return sitePath;
 }
 
 /**
- * The fixture (test.ts), each test given a folder of its own holding Modes, a new, empty site, and
- * Content when `opens` names it, removed after the app has closed. The app opens the site `opens`
- * names, as a double-click on its file does, so a relaunch opens it again.
+ * The fixture (test.ts), each test given Modes, a new, empty site, and Content when `opens` names
+ * it, in the test's folder, which the fixture removes once the app has closed. The app opens the
+ * site `opens` names, as a double-click on its file does, so a relaunch opens it again.
  */
 const test = fixture.extend<{ readonly opens: "Modes" | "Content" }>({
   opens: ["Modes", { option: true }],
-  launch: async ({ launch, opens }, use) => {
-    const dir = mkdtempSync(join(tmpdir(), "webforge-modes-"));
-    try {
-      const modes = join(dir, "Modes.wforge");
-      ProjectStore.create(modes, { name: "Modes" }).close();
-      const sitePath = opens === "Content" ? writeContentSite(dir) : modes;
-      await use({ ...launch, args: [...(launch.args ?? []), sitePath] });
-    } finally {
-      void removeWhenFree(dir);
-    }
+  launch: async ({ launch, opens, folder }, use) => {
+    const modes = join(folder, "Modes.wforge");
+    ProjectStore.create(modes, { name: "Modes" }).close();
+    const sitePath = opens === "Content" ? writeContentSite(folder) : modes;
+    await use({ ...launch, args: [...(launch.args ?? []), sitePath] });
   },
 });
 
