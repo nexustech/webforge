@@ -1250,6 +1250,14 @@ export function checkEmptyStateFolders(
   return checkEach(folders, root, isCheckedFile, findEmptyStates);
 }
 
+/**
+ * The folders among `folders` that hold no .tsx source to check. A folder that's gone throws, but
+ * one whose components moved out would find nothing and pass, so the check refuses it (#2423).
+ */
+export function foldersWithNothingToCheck(folders: readonly string[]): string[] {
+  return folders.filter((folder) => listFiles(folder, isCheckedFile).length === 0);
+}
+
 /** One line per hand-written empty state, for the terminal. */
 export function formatEmptyStateViolations(violations: readonly EmptyStateViolation[]): string {
   return [
@@ -1370,6 +1378,14 @@ function main(): void {
   const titles = checkTitleFolders(titled, process.cwd(), titledProperties);
   if (titles.length > 0) {
     console.error(formatTitleViolations(titles));
+    process.exitCode = 1;
+    return;
+  }
+  const bare = foldersWithNothingToCheck(emptyChecked);
+  if (bare.length > 0) {
+    console.error(
+      `No .tsx source to check for empty states in ${bare.join(", ")}. If the editor's components moved, point --empty-states in package.json's ui-strings script at where they are now (#2423).`,
+    );
     process.exitCode = 1;
     return;
   }
