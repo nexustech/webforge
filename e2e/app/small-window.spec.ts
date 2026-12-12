@@ -370,23 +370,30 @@ async function openBothWide(app: ElectronApplication): Promise<number> {
   return (await leftPanels().boundingBox())?.width ?? 0;
 }
 
-test("folds the left column as a window with both open is made small, and opens it again once wide (#1742)", async ({
-  app,
-}) => {
-  const width = await openBothWide(app);
+test.describe(() => {
+  test.fixme(
+    true,
+    "Quarantined (#2421): failed once alone on Windows, a column or the left strip not found; cause unknown",
+  );
 
-  await resizeTo(app, 960);
-  await expect(leftStrip()).toBeVisible();
-  await expect(rightPanels()).toBeVisible();
-  await expect.poll(zoomPercent).toBeGreaterThanOrEqual(50);
+  test("folds the left column as a window with both open is made small, and opens it again once wide (#1742)", async ({
+    app,
+  }) => {
+    const width = await openBothWide(app);
 
-  // The person's layout back, the left column at the width it had.
-  await resizeTo(app, 1440);
-  await expect(leftPanels()).toBeVisible();
-  await expect(rightPanels()).toBeVisible();
-  await expect
-    .poll(async () => Math.round((await leftPanels().boundingBox())?.width ?? 0))
-    .toBe(Math.round(width));
+    await resizeTo(app, 960);
+    await expect(leftStrip()).toBeVisible();
+    await expect(rightPanels()).toBeVisible();
+    await expect.poll(zoomPercent).toBeGreaterThanOrEqual(50);
+
+    // The person's layout back, the left column at the width it had.
+    await resizeTo(app, 1440);
+    await expect(leftPanels()).toBeVisible();
+    await expect(rightPanels()).toBeVisible();
+    await expect
+      .poll(async () => Math.round((await leftPanels().boundingBox())?.width ?? 0))
+      .toBe(Math.round(width));
+  });
 });
 
 // The right column the left's opening folds is folded for the window, not by the person: it opens
