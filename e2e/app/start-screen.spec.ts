@@ -1,44 +1,28 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { expectWorkWithin, measureWork, OPEN_WAIT, openBudget } from "./budget.js";
 import { canvasAxe } from "./canvas-axe.js";
 import { placeCaret } from "./caret.js";
+import { editor } from "./editor.js";
 import { sizeWindow } from "./fits.js";
-import {
-  APP_START_TIMEOUT_MS,
-  launchDesktopApp,
-  removeWhenFree,
-  type WebforgeApp,
-  waitForCanvas,
-} from "./launch.js";
+import { APP_START_TIMEOUT_MS, type WebforgeApp, waitForCanvas } from "./launch.js";
 import { chooseFromMenu, chooseFromSubmenu, submenuItems } from "./menus.js";
 import { saveStatus } from "./save-status.js";
 import { coloursOf, type Point } from "./screen-colour.js";
 import { type RendererWindow, stubFileDialogs } from "./sites.js";
+import { expect, test } from "./test.js";
 
 // The start screen (F-SITE-1, F-SITE-2): new → edit → quit → reopen from the Recent list.
 
 // The Blank template's home page (2.15c).
 const STARTER_HEADING = "Welcome";
 
-let dir: string;
-let userData: string;
-let app: WebforgeApp | undefined;
+// Each test's app starts without a site, on the start screen; a restart keeps its user data
+// (test.ts' relaunch), so its Recent list.
+test.use({ launch: { site: false } });
 
-test.beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "webforge-start-"));
-  userData = join(dir, "user-data");
-});
-
-test.afterEach(async () => {
-  await app?.close();
-  app = undefined;
-  void removeWhenFree(dir);
-});
-
-const canvas = (page: Page) => page.frameLocator(".editor__canvas iframe");
+const canvas = (page: Page) => editor(page).canvas;
 
 /**
  * How long File › Close Site may take to show the start screen: the last save, then the home
@@ -46,34 +30,30 @@ const canvas = (page: Page) => page.frameLocator(".editor__canvas iframe");
  */
 const CLOSE_SITE_WAIT = 15_000;
 
-/** The running app; tests call it once they have launched one. */
-function running(): ElectronApplication {
-  if (app === undefined) throw new Error("The app is not running");
-  return app;
-}
-
-async function startWithoutSite(): Promise<Page> {
-  app = await launchDesktopApp({ userDataDir: userData, site: false });
-  const page = await app.firstWindow();
+/** `page`, the window of an app started without a site, once it shows the start screen. */
+async function startScreen(page: Page): Promise<Page> {
   await expect(page.getByRole("heading", { name: "Get started" })).toBeVisible({
     timeout: APP_START_TIMEOUT_MS,
   });
   return page;
 }
 
-/** Closes the window as the user does, which saves and captures the Recent thumbnail. */
-async function closeWindow(): Promise<void> {
+/** Closes `app`'s window as the user does, which saves and captures the Recent thumbnail. */
+async function closeWindow(app: WebforgeApp): Promise<void> {
   // Once it has closed, not once Electron has torn its process down, which can take a minute (#534).
-  const closed = app?.untilClosed();
-  await app?.evaluate(({ BrowserWindow }) => {
+  const closed = app.untilClosed();
+  await app.evaluate(({ BrowserWindow }) => {
     BrowserWindow.getAllWindows()[0]?.close();
   });
   await closed;
-  app = undefined;
 }
 
-test("opens Settings on the start screen, and File › Close Site goes back to it, saved (#1016)", async () => {
-  const page = await startWithoutSite();
+test("opens Settings on the start screen, and File › Close Site goes back to it, saved (#1016)", async ({
+  app,
+  page: start,
+  folder,
+}) => {
+  const page = await startScreen(start);
   // Its keys: Settings… is in File here, and in the app's menu on a Mac.
   await page.keyboard.press("ControlOrMeta+Comma");
   const settings = page.getByRole("dialog", { name: "Settings" });
@@ -87,8 +67,8 @@ test("opens Settings on the start screen, and File › Close Site goes back to i
   await settings.getByRole("button", { name: "Cancel" }).click();
   await expect(settings).toBeHidden();
 
-  const sitePath = join(dir, "Rosa's Bakery.wforge");
-  await stubFileDialogs(running(), sitePath);
+  const sitePath = join(folder, "Rosa's Bakery.wforge");
+  await stubFileDialogs(app, sitePath);
   await page
     .getByRole("button", { name: "Choose a Template Yourself…", exact: true })
     .first()
@@ -98,7 +78,7 @@ test("opens Settings on the start screen, and File › Close Site goes back to i
   await newSite.getByRole("button", { name: "Create" }).click();
   await waitForCanvas(page);
 
-  await chooseFromMenu(running(), page, "File", "Close Site");
+  await chooseFromMenu(app, page, "File", "Close Site");
   // Saved, and its picture taken for the Recent list (#1175): up to a few seconds on a cold start.
   await expect(page.getByRole("heading", { name: "Get started" })).toBeVisible({
     timeout: CLOSE_SITE_WAIT,
@@ -111,9 +91,13 @@ test("opens Settings on the start screen, and File › Close Site goes back to i
   await waitForCanvas(page);
 });
 
-test("pictures the home page for the Recent list, not the editor with its selection (#1175)", async () => {
-  const page = await startWithoutSite();
-  await stubFileDialogs(running(), join(dir, "Rosa's Bakery.wforge"));
+test("pictures the home page for the Recent list, not the editor with its selection (#1175)", async ({
+  app,
+  page: start,
+  folder,
+}) => {
+  const page = await startScreen(start);
+  await stubFileDialogs(app, join(folder, "Rosa's Bakery.wforge"));
   await page
     .getByRole("button", { name: "Choose a Template Yourself…", exact: true })
     .first()
@@ -126,7 +110,7 @@ test("pictures the home page for the Recent list, not the editor with its select
   await canvas(page).locator("h1").first().click();
   await expect(page.getByRole("navigation", { name: "Where the selection is" })).toBeVisible();
 
-  await chooseFromMenu(running(), page, "File", "Close Site");
+  await chooseFromMenu(app, page, "File", "Close Site");
   // Saved, and its picture taken for the Recent list (#1175): up to a few seconds on a cold start.
   await expect(page.getByRole("heading", { name: "Get started" })).toBeVisible({
     timeout: CLOSE_SITE_WAIT,
@@ -167,19 +151,24 @@ test("pictures the home page for the Recent list, not the editor with its select
 
 /** Opens the Theme tab, for its Animations row (5.46). */
 async function animationsRow(page: Page) {
-  const right = page.getByRole("region", { name: "Right panels" });
+  const { right } = editor(page);
   await right.getByRole("tab", { name: "Theme", exact: true }).click();
   return right.getByRole("combobox", { name: "Animations", exact: true });
 }
 
-test("creates a blank site, keeps an edit and reopens it from the Recent list", async () => {
-  let page = await startWithoutSite();
+test("creates a blank site, keeps an edit and reopens it from the Recent list", async ({
+  app,
+  page: start,
+  folder,
+  relaunch,
+}) => {
+  let page = await startScreen(start);
   await expect(page.getByText("Sites you open or create appear here.")).toBeVisible();
   await expect(page).toHaveTitle("Webforge");
 
   // New Site, Blank: the save dialog (stubbed) names the file, and the editor opens on it.
-  const sitePath = join(dir, "Rosa's Bakery.wforge");
-  await stubFileDialogs(running(), sitePath);
+  const sitePath = join(folder, "Rosa's Bakery.wforge");
+  await stubFileDialogs(app, sitePath);
   // The start screen's own (the welcome offers it too), not the title bar's New Site….
   await page
     .getByRole("button", { name: "Choose a Template Yourself…", exact: true })
@@ -208,10 +197,10 @@ test("creates a blank site, keeps an edit and reopens it from the Recent list", 
   await placeCaret(heading, "end");
   await page.keyboard.type(" today", { delay: 20 });
   await expect(canvas(page).locator("h1")).toHaveText(`${STARTER_HEADING} today`);
-  await closeWindow();
+  await closeWindow(app);
 
   // Next launch: the start screen lists the site with its thumbnail and when it was edited.
-  page = await startWithoutSite();
+  page = await startScreen((await relaunch()).page);
   const card = page.getByRole("listitem").filter({ hasText: "Rosa's Bakery" });
   await expect(card).toContainText("Edited");
   await expect(card).toContainText("Rosa's Bakery.wforge");
@@ -223,9 +212,13 @@ test("creates a blank site, keeps an edit and reopens it from the Recent list", 
   });
 });
 
-test("makes a site from a template, named as typed and in the chosen theme, within its opening budget", async () => {
-  const page = await startWithoutSite();
-  await stubFileDialogs(running(), join(dir, "Rosa's Bakery.wforge"));
+test("makes a site from a template, named as typed and in the chosen theme, within its opening budget", async ({
+  app,
+  page: start,
+  folder,
+}) => {
+  const page = await startScreen(start);
+  await stubFileDialogs(app, join(folder, "Rosa's Bakery.wforge"));
 
   // New Site (2.14a, F-SITE-1): the name, a template (which brings its theme), then another theme.
   // The start screen's own (the welcome offers it too), not the title bar's New Site….
@@ -239,18 +232,15 @@ test("makes a site from a template, named as typed and in the chosen theme, with
   await expect(newSite.getByRole("radio", { name: "Bistro" })).toBeChecked();
   await newSite.getByText("Atelier", { exact: true }).click();
 
-  const opened = await measureWork(running());
+  const opened = await measureWork(app);
   await newSite.getByRole("button", { name: "Create" }).click();
   // Opening (F-SITE-1): the template's home page on the canvas. Nearly all of it is the editor
   // starting again on the new site, as for every site opened; the fill itself is quick. Checked
   // here by its CPU time and a wall-clock backstop; its 3 s by `pnpm e2e:perf` (ADR 0014).
   const hero = canvas(page).locator("h1", { hasText: "Good coffee and proper breakfasts" });
   await expect(hero).toBeVisible({ timeout: OPEN_WAIT });
-  await expectWorkWithin(
-    await opened(),
-    await openBudget(running()),
-    "Opening the new Café site",
-    () => openBudget(running(), { fresh: true }),
+  await expectWorkWithin(await opened(), await openBudget(app), "Opening the new Café site", () =>
+    openBudget(app, { fresh: true }),
   );
   // With its photo, which came into the site's Media.
   await expect(canvas(page).locator("section img").first()).toHaveJSProperty("complete", true);
@@ -272,9 +262,13 @@ test("makes a site from a template, named as typed and in the chosen theme, with
   await expect(await animationsRow(page)).toHaveValue("subtle");
 });
 
-test("makes a Personal / CV site within its opening budget, accessible on the canvas (2.15c)", async () => {
-  const page = await startWithoutSite();
-  await stubFileDialogs(running(), join(dir, "Sam Lee.wforge"));
+test("makes a Personal / CV site within its opening budget, accessible on the canvas (2.15c)", async ({
+  app,
+  page: start,
+  folder,
+}) => {
+  const page = await startScreen(start);
+  await stubFileDialogs(app, join(folder, "Sam Lee.wforge"));
 
   await page
     .getByRole("button", { name: "Choose a Template Yourself…", exact: true })
@@ -285,16 +279,16 @@ test("makes a Personal / CV site within its opening budget, accessible on the ca
   await newSite.getByText("Personal / CV", { exact: true }).click();
   await expect(newSite.getByRole("radio", { name: "Studio" })).toBeChecked();
 
-  const opened = await measureWork(running());
+  const opened = await measureWork(app);
   await newSite.getByRole("button", { name: "Create" }).click();
   // The name typed, in place of the template's sample person (QS-2, 3.11a).
   const hero = canvas(page).locator("h1", { hasText: "Hello, I'm Sam Lee" });
   await expect(hero).toBeVisible({ timeout: OPEN_WAIT });
   await expectWorkWithin(
     await opened(),
-    await openBudget(running()),
+    await openBudget(app),
     "Opening the new Personal / CV site",
-    () => openBudget(running(), { fresh: true }),
+    () => openBudget(app, { fresh: true }),
   );
   await expect(canvas(page).locator("section img").first()).not.toHaveJSProperty("naturalWidth", 0);
 
@@ -310,19 +304,23 @@ test("makes a Personal / CV site within its opening budget, accessible on the ca
   expect(results.passes).toBeGreaterThan(5);
 });
 
-test("tries the example: a pre-filled site named after it, within its opening budget (2.14b, PG-3)", async () => {
-  const page = await startWithoutSite();
-  await stubFileDialogs(running(), join(dir, "Café - Restaurant.wforge"));
+test("tries the example: a pre-filled site named after it, within its opening budget (2.14b, PG-3)", async ({
+  app,
+  page: start,
+  folder,
+}) => {
+  const page = await startScreen(start);
+  await stubFileDialogs(app, join(folder, "Café - Restaurant.wforge"));
 
-  const opened = await measureWork(running());
+  const opened = await measureWork(app);
   // Straight from the start screen: no New Site dialog, the example's own name and theme.
   // Exactly: the first start's welcome has a Try an example card too.
   await page.getByRole("button", { name: /^Try an Example/ }).click();
   // The first example the app ships: Café / Restaurant (Trades is the second).
   const hero = canvas(page).locator("h1", { hasText: "Good coffee and proper breakfasts" });
   await expect(hero).toBeVisible({ timeout: OPEN_WAIT });
-  await expectWorkWithin(await opened(), await openBudget(running()), "Opening the example", () =>
-    openBudget(running(), { fresh: true }),
+  await expectWorkWithin(await opened(), await openBudget(app), "Opening the example", () =>
+    openBudget(app, { fresh: true }),
   );
 
   const site = await page.evaluate(async () => {
@@ -333,15 +331,21 @@ test("tries the example: a pre-filled site named after it, within its opening bu
   expect(site.site.pageOrder.length).toBeGreaterThan(1);
 });
 
-test("pins a site to the top of the Recent list, which it keeps after a restart (2.14b)", async () => {
+test("pins a site to the top of the Recent list, which it keeps after a restart (2.14b)", async ({
+  app: first,
+  page: start,
+  folder,
+  relaunch,
+}) => {
   // Four launches, as in Open Recent's test below: two to make the sites, then the start screen
   // twice. It ran out of the one-launch time under load (#1147).
   test.slow();
-  // Two sites on the list, the newer first.
+  let app = first;
+  let page = start;
+  // Two sites on the list, the newer first, each made in a launch of its own on the same user data.
   for (const name of ["Older", "Newer"]) {
-    app = await launchDesktopApp({ userDataDir: userData, site: false });
-    const page = await app.firstWindow();
-    await stubFileDialogs(running(), join(dir, `${name}.wforge`));
+    if (name === "Newer") ({ app, page } = await relaunch());
+    await stubFileDialogs(app, join(folder, `${name}.wforge`));
     await page
       .getByRole("button", { name: "Choose a Template Yourself…", exact: true })
       .first()
@@ -350,17 +354,18 @@ test("pins a site to the top of the Recent list, which it keeps after a restart 
     await newSite.getByRole("textbox", { name: "Site name" }).fill(name);
     await newSite.getByRole("button", { name: "Create" }).click();
     await waitForCanvas(page);
-    await closeWindow();
+    await closeWindow(app);
   }
 
-  let page = await startWithoutSite();
+  ({ app, page } = await relaunch());
+  page = await startScreen(page);
   const cards = page.getByRole("listitem");
   await expect(cards.first()).toContainText("Newer");
   await page.getByRole("button", { name: "Pin “Older”" }).click();
   await expect(cards.first()).toContainText("Older");
-  await closeWindow();
+  await closeWindow(app);
 
-  page = await startWithoutSite();
+  page = await startScreen((await relaunch()).page);
   await expect(page.getByRole("listitem").first()).toContainText("Older");
   await expect(page.getByRole("button", { name: "Pin “Older”" })).toHaveAttribute(
     "aria-pressed",
@@ -400,14 +405,20 @@ test("pins a site to the top of the Recent list, which it keeps after a restart 
   await cdp.detach();
 });
 
-test("opens a site from File › Open Recent, and Clear Recent keeps the pinned ones (3.18)", async () => {
+test("opens a site from File › Open Recent, and Clear Recent keeps the pinned ones (3.18)", async ({
+  app: first,
+  page: start,
+  folder,
+  relaunch,
+}) => {
   // Four launches: two to make the sites, then the start screen twice.
   test.slow();
-  // Two sites on the list, the newer first.
+  let app = first;
+  let page = start;
+  // Two sites on the list, the newer first, each made in a launch of its own on the same user data.
   for (const name of ["Older", "Newer"]) {
-    app = await launchDesktopApp({ userDataDir: userData, site: false });
-    const page = await app.firstWindow();
-    await stubFileDialogs(running(), join(dir, `${name}.wforge`));
+    if (name === "Newer") ({ app, page } = await relaunch());
+    await stubFileDialogs(app, join(folder, `${name}.wforge`));
     await page
       .getByRole("button", { name: "Choose a Template Yourself…", exact: true })
       .first()
@@ -416,11 +427,12 @@ test("opens a site from File › Open Recent, and Clear Recent keeps the pinned 
     await newSite.getByRole("textbox", { name: "Site name" }).fill(name);
     await newSite.getByRole("button", { name: "Create" }).click();
     await waitForCanvas(page);
-    await closeWindow();
+    await closeWindow(app);
   }
 
   // Newer pinned, and open in the editor from the start screen.
-  let page = await startWithoutSite();
+  ({ app, page } = await relaunch());
+  page = await startScreen(page);
   await page.getByRole("button", { name: "Pin “Newer”" }).click();
   await page
     .getByRole("button", { name: /^Newer/ })
@@ -440,7 +452,7 @@ test("opens a site from File › Open Recent, and Clear Recent keeps the pinned 
   // Most recently opened first, pinned or not; the open site can't be opened again, and says why
   // under its name (#1714, #2187).
   await expect
-    .poll(() => submenuItems(running(), page, "File", "Open Recent"))
+    .poll(() => submenuItems(app, page, "File", "Open Recent"))
     .toEqual([
       { label: "Newer", enabled: false, reason: "This site is open now." },
       { label: "Older", enabled: true },
@@ -454,19 +466,19 @@ test("opens a site from File › Open Recent, and Clear Recent keeps the pinned 
     document.documentElement.dataset.firstSiteMark = "";
   });
   const reloaded = page.waitForEvent("load", { timeout: OPEN_WAIT });
-  await chooseFromSubmenu(running(), page, "File", "Open Recent", "Older");
+  await chooseFromSubmenu(app, page, "File", "Open Recent", "Older");
   await reloaded;
   await expect.poll(current, { timeout: OPEN_WAIT }).toBe("Older");
   await waitForCanvas(page);
   expect(await page.evaluate(() => document.documentElement.dataset.firstSiteMark)).toBeUndefined();
 
   // Clear Recent asks, then keeps the pinned site only, in the menu and on the start screen.
-  await chooseFromSubmenu(running(), page, "File", "Open Recent", "Clear Recent…");
+  await chooseFromSubmenu(app, page, "File", "Open Recent", "Clear Recent…");
   const question = page.getByRole("alertdialog", { name: "Clear the list of recent sites?" });
   await expect(question).toContainText("Sites you've pinned stay");
   await question.getByRole("button", { name: "Clear Recent" }).click();
   await expect
-    .poll(() => submenuItems(running(), page, "File", "Open Recent"))
+    .poll(() => submenuItems(app, page, "File", "Open Recent"))
     .toEqual([
       { label: "Newer", enabled: true },
       {
@@ -475,56 +487,67 @@ test("opens a site from File › Open Recent, and Clear Recent keeps the pinned 
         reason: "Only pinned sites are listed: unpin one to clear it.",
       },
     ]);
-  await closeWindow();
+  await closeWindow(app);
 
-  page = await startWithoutSite();
+  page = await startScreen((await relaunch()).page);
   await expect(page.getByRole("listitem")).toHaveCount(1);
   await expect(page.getByRole("listitem")).toContainText("Newer");
 });
 
-test("says when a site can't be opened, and removes sites from the list", async () => {
-  // Open a site once, so it is on the list, then lose the file.
-  app = await launchDesktopApp({ userDataDir: userData });
-  await app.firstWindow();
-  await app.close();
-  app = undefined;
+test.describe(() => {
+  // Its first launch opens a new site, as the app does without `site: false`.
+  test.use({ launch: {} });
 
-  const page = await startWithoutSite();
-  const card = page.getByRole("listitem");
-  await expect(card).toHaveCount(1);
-  await page.getByRole("button", { name: /^Remove .+ from the list$/ }).click();
-  // With none left, the first start's welcome says what to do next (SC-3).
-  await expect(page.getByRole("heading", { name: "Welcome to Webforge" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Remove .+ from the list$/ })).toHaveCount(0);
+  test("says when a site can't be opened, and removes sites from the list", async ({
+    app: first,
+    folder,
+    relaunch,
+  }) => {
+    // Open a site once, so it is on the list, then lose the file: the launch's new site goes as the
+    // app closes (launch.ts), and it starts again on the same user data, without a site (test.ts).
+    await first.firstWindow();
+    const { app, page: start } = await relaunch({ site: false });
 
-  // A file that isn't a site.
-  const notes = join(dir, "notes.wforge");
-  writeFileSync(notes, "just text");
-  await stubFileDialogs(running(), notes);
-  // The welcome's card: its actions show once, as cards, until there are recent sites (#1167).
-  await page.getByRole("button", { name: /^Open a Site…/ }).click();
-  // Where the person is looking, saying what to choose, and offering another (#1167).
-  const alert = page.getByRole("main").getByRole("alert");
-  await expect(alert).toContainText(
-    "This file isn't a Webforge site. Choose a file ending in .wforge.",
-  );
-  await expect(alert.getByRole("button", { name: "Choose Another File…" })).toBeVisible();
+    const page = await startScreen(start);
+    const card = page.getByRole("listitem");
+    await expect(card).toHaveCount(1);
+    await page.getByRole("button", { name: /^Remove .+ from the list$/ }).click();
+    // With none left, the first start's welcome says what to do next (SC-3).
+    await expect(page.getByRole("heading", { name: "Welcome to Webforge" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Remove .+ from the list$/ })).toHaveCount(0);
 
-  // With nothing to save, the window closes. That it doesn't sit out the save request's 5 s
-  // timeout is the unit tests': the start screen answers the request (StartScreen.test.tsx), and
-  // the window closes on the answer (flush-on-close.test.ts). Timed here, a busy disk's wait for
-  // the store gate (ADR 0013) looked the same (ADR 0014).
-  await closeWindow();
+    // A file that isn't a site.
+    const notes = join(folder, "notes.wforge");
+    writeFileSync(notes, "just text");
+    await stubFileDialogs(app, notes);
+    // The welcome's card: its actions show once, as cards, until there are recent sites (#1167).
+    await page.getByRole("button", { name: /^Open a Site…/ }).click();
+    // Where the person is looking, saying what to choose, and offering another (#1167).
+    const alert = page.getByRole("main").getByRole("alert");
+    await expect(alert).toContainText(
+      "This file isn't a Webforge site. Choose a file ending in .wforge.",
+    );
+    await expect(alert.getByRole("button", { name: "Choose Another File…" })).toBeVisible();
+
+    // With nothing to save, the window closes. That it doesn't sit out the save request's 5 s
+    // timeout is the unit tests': the start screen answers the request (StartScreen.test.tsx), and
+    // the window closes on the answer (flush-on-close.test.ts). Timed here, a busy disk's wait for
+    // the store gate (ADR 0013) looked the same (ADR 0014).
+    await closeWindow(app);
+  });
 });
 
 for (const size of [
   { width: 960, height: 600 },
   { width: 1366, height: 768 },
 ]) {
-  test(`New Site at ${size.width} × ${size.height}: Sort beside its list, no name cut, its scrollbar shown (#1448)`, async () => {
-    const page = await startWithoutSite();
-    await sizeWindow(running(), page, size);
-    await chooseFromMenu(running(), page, "File", "New Site…");
+  test(`New Site at ${size.width} × ${size.height}: Sort beside its list, no name cut, its scrollbar shown (#1448)`, async ({
+    app,
+    page: start,
+  }) => {
+    const page = await startScreen(start);
+    await sizeWindow(app, page, size);
+    await chooseFromMenu(app, page, "File", "New Site…");
     const newSite = page.getByRole("dialog", { name: "New Site" });
     await expect(newSite.getByRole("combobox", { name: "Sort" })).toBeVisible();
 
