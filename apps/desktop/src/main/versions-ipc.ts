@@ -10,10 +10,11 @@ import { registerDomain } from "./ipc.js";
 import type { OpenQueue } from "./open-queue.js";
 import type { ProjectDialogs } from "./project-ipc.js";
 import type { ProjectSession } from "./project-session.js";
+import { staleFailure, withSite } from "./with-site.js";
 
 /** What the `versions` calls are made with: injectable for tests. */
 export type VersionsOptions = {
-  readonly session: Pick<ProjectSession, "forSession" | "create" | "cleanUp">;
+  readonly session: Pick<ProjectSession, "staleReason" | "forSession" | "create" | "cleanUp">;
   readonly dialogs: Pick<ProjectDialogs, "chooseNewProjectPath">;
   /**
    * A version's picture (#1561): page `page` of `site`, drawn off screen as the export draws it,
@@ -96,60 +97,67 @@ export function registerVersionsHandlers(
    * Saves the site's file as it is as a version of the opening `sessionId`. Its picture comes
    * after (#1561): drawing it takes a build, which the save doesn't wait for.
    */
-  const save = async (
-    sessionId: string,
-    name: string,
-    reason: RequestedVersionReason,
-  ): Promise<SaveVersionResult> => {
-    const site = session.forSession(sessionId);
-    const stale = site.staleReason();
-    if (stale !== undefined) return { status: "failed", reason: stale };
-    const throttled = reason === "before-site-wide";
-    if (throttled) {
-      const last = lastBeforeSiteWide.get(sessionId);
-      if (last !== undefined && now() - last < BEFORE_SITE_WIDE_GAP_MS)
-        return { status: "skipped" };
-      // Taken now, so a second request while this one saves is skipped too.
-      lastBeforeSiteWide.set(sessionId, now());
-    }
-    if (slowSaveMs > 0) await new Promise((resolve) => setTimeout(resolve, slowSaveMs));
-    // The site as the person sees it: autosave's last changes saved first (ADR 0018 §3).
-    await flush?.();
-    const saved = await site.saveVersion({ name, reason, kept: await versionsKept() });
-    if (saved.status === "saved") options.saved?.(sessionId, saved.version.id);
-    // One that wasn't saved doesn't count: the next change tries again.
-    if (throttled && saved.status !== "saved") lastBeforeSiteWide.delete(sessionId);
-    return saved;
-  };
+  const save = withSite(
+    session,
+    async (
+      sessionId: string,
+      name: string,
+      reason: RequestedVersionReason,
+    ): Promise<SaveVersionResult> => {
+      const throttled = reason === "before-site-wide";
+      if (throttled) {
+        const last = lastBeforeSiteWide.get(sessionId);
+        if (last !== undefined && now() - last < BEFORE_SITE_WIDE_GAP_MS)
+          return { status: "skipped" };
+        // Taken now, so a second request while this one saves is skipped too.
+        lastBeforeSiteWide.set(sessionId, now());
+      }
+      if (slowSaveMs > 0) await new Promise((resolve) => setTimeout(resolve, slowSaveMs));
+      // The site as the person sees it: autosave's last changes saved first (ADR 0018 §3).
+      await flush?.();
+      const saved = await session
+        .forSession(sessionId)
+        .saveVersion({ name, reason, kept: await versionsKept() });
+      if (saved.status === "saved") options.saved?.(sessionId, saved.version.id);
+      // One that wasn't saved doesn't count: the next change tries again.
+      if (throttled && saved.status !== "saved") lastBeforeSiteWide.delete(sessionId);
+      return saved;
+    },
+    // A promise either way: saveVersionBefore's callers await it.
+    async (reason) => staleFailure(reason),
+  );
   registerDomain(ipc, isTrustedSender, versionsChannels, {
     list: (sessionId) => session.forSession(sessionId).listVersions(),
     save: (sessionId, { name, reason }) => save(sessionId, name, reason),
     update: (sessionId, id, update) => session.forSession(sessionId).updateVersion(id, update),
     delete: (sessionId, id) => session.forSession(sessionId).deleteVersion(id),
     // Clean up (P3): the last changes saved first, then collection and a VACUUM while saves wait.
-    cleanUp: async (sessionId) => {
-      const stale = session.forSession(sessionId).staleReason();
-      if (stale !== undefined) return { status: "failed", reason: stale };
-      await flush?.();
-      return session.cleanUp(sessionId);
-    },
+    cleanUp: withSite(
+      session,
+      async (sessionId) => {
+        await flush?.();
+        return session.cleanUp(sessionId);
+      },
+      staleFailure,
+    ),
     // A version's picture (#1561), from its site as the renderer gives it: drawn, then added.
-    addPicture: async (sessionId, id, content, page) => {
-      const site = session.forSession(sessionId);
-      const stale = site.staleReason();
-      if (stale !== undefined) return { status: "failed", reason: stale };
-      const picture = await pictureOf(sessionId, content, page);
-      if (picture === undefined) return { status: "failed", reason: "draw" };
-      return site.addVersionPicture(id, picture);
-    },
+    addPicture: withSite(
+      session,
+      async (sessionId, id, content, page) => {
+        const picture = await pictureOf(sessionId, content, page);
+        if (picture === undefined) return { status: "failed", reason: "draw" };
+        // Stored only if the site is still open once it's drawn (R6).
+        return session.forSession(sessionId).addVersionPicture(id, picture);
+      },
+      staleFailure,
+    ),
     readSite: (sessionId, id) => session.forSession(sessionId).readVersionSite(id),
     // Open version as new site (P5): the version read first, then a new site where the person
     // chooses, with its pages, Media and choices but no destinations (ADR 0018 §2).
     openAsNewSite: async (sessionId, id, name) => {
-      const site = session.forSession(sessionId);
-      const stale = site.staleReason();
-      if (stale === "stale-session") return { status: "canceled" };
-      const read = await site.versionPackage(id);
+      // No site open answers as the version not read, below.
+      if (session.staleReason(sessionId) === "stale-session") return { status: "canceled" };
+      const read = await session.forSession(sessionId).versionPackage(id);
       if (!("pack" in read)) {
         return read.status === "failed" && read.reason === "stale-session"
           ? { status: "canceled" }

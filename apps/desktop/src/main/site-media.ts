@@ -1,5 +1,6 @@
 import { FILE_MIME_TYPES, IMAGE_MIME_TYPES, type MediaMeta } from "@webforge/model";
 import type { BlobAsset, NewBlob, StoredBlob } from "@webforge/storage";
+import type { StaleReason } from "../shared/ipc/project.js";
 import type {
   ImportSource,
   PreparedImport,
@@ -7,7 +8,7 @@ import type {
 } from "../shared/storage-writer-protocol.js";
 import { BUNDLE_MIME_TYPES } from "./bundle-download.js";
 import { log } from "./log.js";
-import type { SiteStore, StaleReason } from "./site-store.js";
+import type { SiteStore } from "./site-store.js";
 
 /** The blob types a Media item's file can have; documents (JSON) are never served as media. */
 const MEDIA_MIME_TYPES: ReadonlySet<string> = new Set([...IMAGE_MIME_TYPES, ...FILE_MIME_TYPES]);
@@ -61,6 +62,7 @@ export async function importFile(
   fileName: string,
   source: ImportSource,
 ): Promise<ImportFileResult> {
+  // Asked per file, after the call may have waited, as well as before it (R6, R13b).
   const stale = site.staleReason();
   if (stale !== undefined) return { status: "failed", reason: stale };
   // First read, check and hash it, outside the gate: saves go on meanwhile, however slow the

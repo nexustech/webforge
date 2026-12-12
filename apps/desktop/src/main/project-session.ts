@@ -23,6 +23,7 @@ import {
   type VersionManifest,
   type VersionUpdate,
 } from "@webforge/storage";
+import type { StaleReason } from "../shared/ipc/project.js";
 import type {
   AddVersionPictureResult,
   CleanUpVersionsResult,
@@ -66,7 +67,7 @@ import {
   storeCopiedMedia,
 } from "./site-media.js";
 import { samePath, withProjectExtension } from "./site-paths.js";
-import { type SiteStore, type StaleReason, storeFailure } from "./site-store.js";
+import { type SiteStore, storeFailure } from "./site-store.js";
 import {
   addVersionPicture,
   deleteVersion,
@@ -467,6 +468,7 @@ export class ProjectSession {
       },
       writerTurn: (work, none) =>
         this.#gate.run("exclusive", async () => {
+          // Asked once the gate lets it in, not only before (R13b): a hand-off may have come first.
           const reason = this.#staleFor(sessionId);
           const path = this.#path;
           if (reason !== undefined || path === undefined) return none(reason ?? "no-site");
@@ -504,6 +506,7 @@ export class ProjectSession {
     none: (reason: StaleReason) => T,
   ): Promise<T> {
     return this.#gate.run(kind, () => {
+      // Asked once the gate lets it in, not only before (R13b): a hand-off may have come first.
       const reason = this.#staleFor(sessionId);
       const store = this.#store;
       return reason !== undefined || store === undefined ? none(reason ?? "no-site") : work(store);
@@ -732,6 +735,7 @@ export class ProjectSession {
    */
   cleanUp(sessionId: string): Promise<CleanUpVersionsResult> {
     return this.#gate.run("exclusive", async (): Promise<CleanUpVersionsResult> => {
+      // Asked once the gate lets it in, not only before (R13b): a hand-off may have come first.
       const stale = this.#staleFor(sessionId);
       const store = this.#store;
       const path = this.#path;
