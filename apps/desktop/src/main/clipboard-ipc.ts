@@ -5,6 +5,7 @@ import { registerDomain } from "./ipc.js";
 import { importMediaFiles } from "./media-import.js";
 import { importFilesAt } from "./media-ipc.js";
 import type { ProjectSession } from "./project-session.js";
+import { staleFailure, withSite } from "./with-site.js";
 
 /**
  * Registers the clipboard IPC calls (1.25): copying and pasting elements, only from a renderer
@@ -21,22 +22,23 @@ export function registerClipboardHandlers(
   copySecret: (secret: string) => Promise<void>,
 ): void {
   registerDomain(ipc, isTrustedSender, clipboardChannels, {
-    write: (sessionId, elements) => {
-      const reason = session.staleReason(sessionId);
-      return reason === undefined
-        ? clipboard.write(session.forSession(sessionId), elements)
-        : { status: "failed", reason };
-    },
-    read: (sessionId) => {
-      const reason = session.staleReason(sessionId);
-      if (reason !== undefined) return { status: "failed", reason };
-      // Reading the clipboard waits: what it stores, it stores only if the site is still open.
-      const site = session.forSession(sessionId);
-      return clipboard.read(site, {
-        files: (paths) => importFilesAt(site, paths),
-        image: (file) => importMediaFiles(site, [file]),
-      });
-    },
+    write: withSite(
+      session,
+      (sessionId, elements) => clipboard.write(session.forSession(sessionId), elements),
+      staleFailure,
+    ),
+    read: withSite(
+      session,
+      (sessionId) => {
+        // Reading the clipboard waits: what it stores, it stores only if the site is still open.
+        const site = session.forSession(sessionId);
+        return clipboard.read(site, {
+          files: (paths) => importFilesAt(site, paths),
+          image: (file) => importMediaFiles(site, [file]),
+        });
+      },
+      staleFailure,
+    ),
     copyText: (text) => {
       writeText(text);
     },

@@ -6,6 +6,7 @@ import { registerDomain } from "./ipc.js";
 import { importMediaFiles } from "./media-import.js";
 import type { ProjectSession, SessionSite } from "./project-session.js";
 import { recordUsage } from "./usage.js";
+import { staleFailure, withSite } from "./with-site.js";
 
 /**
  * Counts in the usage summary (5.40) the files an import left out and why, or why it failed: by
@@ -48,27 +49,25 @@ export function registerMediaHandlers(
     isTrustedSender,
     { import: mediaChannels.import, choose: mediaChannels.choose },
     {
-      import: (sessionId, files) => {
-        const reason = session.staleReason(sessionId);
-        return counted(
-          reason === undefined
-            ? importMediaFiles(session.forSession(sessionId), files)
-            : { status: "failed", reason },
-        );
-      },
-      choose: async (sessionId) => {
-        // No dialog without the site to import into.
-        const reason = session.staleReason(sessionId);
-        if (reason !== undefined) {
-          return { status: "failed", reason };
-        }
-        const paths = await dialogs.chooseMediaFiles();
-        if (paths === undefined || paths.length === 0) {
-          return { status: "canceled" };
-        }
-        // The dialog may have stayed open while a hand-off opened another site: stored only if not.
-        return counted(importFilesAt(session.forSession(sessionId), paths));
-      },
+      import: withSite(
+        session,
+        (sessionId, files) => counted(importMediaFiles(session.forSession(sessionId), files)),
+        (reason) => counted(staleFailure(reason)),
+      ),
+      // No dialog without the site to import into.
+      choose: withSite(
+        session,
+        async (sessionId) => {
+          const paths = await dialogs.chooseMediaFiles();
+          if (paths === undefined || paths.length === 0) {
+            return { status: "canceled" };
+          }
+          // The dialog may have stayed open while a hand-off opened another site: stored only if
+          // not (R6), as each file is stored.
+          return counted(importFilesAt(session.forSession(sessionId), paths));
+        },
+        staleFailure,
+      ),
     },
   );
   // Dropped files by the paths the preload found for them (R13b): read in the storage writer,

@@ -62,6 +62,7 @@ export async function importFile(
   fileName: string,
   source: ImportSource,
 ): Promise<ImportFileResult> {
+  // Asked per file, after the call may have waited, as well as before it (R6, R13b).
   const stale = site.staleReason();
   if (stale !== undefined) return { status: "failed", reason: stale };
   // First read, check and hash it, outside the gate: saves go on meanwhile, however slow the

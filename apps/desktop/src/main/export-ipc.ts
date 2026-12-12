@@ -153,7 +153,8 @@ export function registerExportHandlers(
     },
     {
       export: async (sessionId, request, operationId) => {
-        // The site the export is of, taken once: it reads that site's Media only (#663).
+        // The site the export is of, taken once: it reads that site's Media only (#663). Its deps
+        // hold the site, not the session, so it asks the site, here and again after the dialog.
         const site = deps.site(sessionId);
         if (site.staleReason() !== undefined) return { status: "canceled" };
         // Under way from the start, the id with it: a Cancel while the dialog is open, or while
@@ -170,7 +171,8 @@ export function registerExportHandlers(
                 ? await deps.dialogs.chooseExportZip(request.snapshot.name)
                 : await deps.dialogs.chooseExportFolder();
             // Cancelled, or a hand-off replaced the site while the dialog was open: nothing is
-            // written, and its choices aren't kept with the next site.
+            // written, and its choices aren't kept with the next site. Asked after the wait, so not
+            // a check withSite can make before it (R6).
             if (destination === undefined || signal.aborted || site.staleReason() !== undefined) {
               return canceled;
             }
