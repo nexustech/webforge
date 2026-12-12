@@ -1,6 +1,7 @@
 import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { ProjectStore } from "@webforge/storage";
 import { isRunning, REMOVE_POLL_MS, userDataOf } from "./launch.js";
 import { expect, removeOnceGone, test, writeSite } from "./test.js";
 
@@ -202,4 +203,40 @@ test("the folder of a test with no app goes after it", async () => {
   await expect
     .poll(() => existsSync(left.noAppFolder ?? ""), { timeout: REMOVE_POLL_MS })
     .toBe(false);
+});
+
+// writeSite's defaults are the site every `siteFile` and launch override without them has always
+// had (#2377): a spec that sets them gets its own site, one that doesn't keeps this one.
+test("writeSite writes a site in English, with Home and Page not found, unless told", ({
+  folder,
+}) => {
+  const read = (file: string) => {
+    const store = ProjectStore.open(join(folder, file), { readOnly: true });
+    try {
+      const site = store.readSite();
+      const titles = site.pageOrder.map((id) => site.pages[id]?.title);
+      return { name: site.settings.general.name, language: site.settings.general.language, titles };
+    } finally {
+      store.close();
+    }
+  };
+  writeSite(join(folder, "Plain.wforge"), { build: () => undefined });
+  writeSite(join(folder, "Told.wforge"), {
+    name: "Told",
+    language: "en-GB",
+    homeTitle: "Fresh bread",
+    notFoundTitle: "Not found",
+    build: () => undefined,
+  });
+
+  expect(read("Plain.wforge")).toEqual({
+    name: "Site",
+    language: "en",
+    titles: ["Home", "Page not found"],
+  });
+  expect(read("Told.wforge")).toEqual({
+    name: "Told",
+    language: "en-GB",
+    titles: ["Fresh bread", "Not found"],
+  });
 });

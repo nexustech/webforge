@@ -1,16 +1,13 @@
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
-import { createSite, type PageId } from "@webforge/model";
+import type { PageId } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { UNTIL_SAVED } from "./budget.js";
 import { editor } from "./editor.js";
 import { expectGone } from "./gone.js";
-import { removeWhenFree } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
 import { CANVAS_AREA, CANVAS_FRAME } from "./selectors.js";
-import { expect, test as fixture } from "./test.js";
+import { expect, test as fixture, writeSite } from "./test.js";
 
 // Version History (F-SITE-4, 4.6): Save Version…, the version saved before a confirmed change to
 // every page, and Restore as one undo step.
@@ -21,32 +18,25 @@ let sitePath: string;
 let page: Page;
 
 /**
- * The fixture (test.ts), each test given a folder of its own holding Versions, the Bakery with an
- * About page, which the app opens; removed after the app has closed.
+ * The fixture (test.ts), each test given Versions, the Bakery with an About page, which the app
+ * opens, in the test's folder, which the fixture removes once the app has closed.
  */
 const test = fixture.extend({
-  launch: async ({ launch }, use) => {
-    dir = mkdtempSync(join(tmpdir(), "webforge-versions-"));
-    try {
-      sitePath = join(dir, "Versions.wforge");
-      const site = createSite({
-        name: "Bakery",
-        language: "en",
-        homeTitle: "Home",
-        notFoundTitle: "Not found",
-      });
-      const home = site.pages[site.homePageId];
-      if (home === undefined) throw new Error("no home page");
-      const about = "page-about" as PageId;
-      site.pages[about] = { ...structuredClone(home), id: about, slug: "about", title: "About" };
-      site.pageOrder.splice(1, 0, about);
-      const store = ProjectStore.create(sitePath, { name: "Bakery" });
-      store.saveSite(site);
-      store.close();
-      await use({ ...launch, args: [...(launch.args ?? []), sitePath] });
-    } finally {
-      void removeWhenFree(dir);
-    }
+  launch: async ({ launch, folder }, use) => {
+    dir = folder;
+    sitePath = join(folder, "Versions.wforge");
+    writeSite(sitePath, {
+      name: "Bakery",
+      notFoundTitle: "Not found",
+      build: (site) => {
+        const home = site.pages[site.homePageId];
+        if (home === undefined) throw new Error("no home page");
+        const about = "page-about" as PageId;
+        site.pages[about] = { ...structuredClone(home), id: about, slug: "about", title: "About" };
+        site.pageOrder.splice(1, 0, about);
+      },
+    });
+    await use({ ...launch, args: [...(launch.args ?? []), sitePath] });
   },
 });
 
@@ -143,22 +133,19 @@ test("a version's picture is the page alone, without the canvas's marks (#1561)"
   // the selection's outline and bar.
   await app.close();
   const marked = join(dir, "Marked.wforge");
-  const site = createSite({
+  writeSite(marked, {
     name: "Bakery",
-    language: "en",
-    homeTitle: "Home",
     notFoundTitle: "Not found",
+    build: (site) => {
+      const home = site.pages[site.homePageId];
+      if (home === undefined) throw new Error("no home page");
+      home.doc.content = [
+        { type: "Heading", props: { id: "title", text: "Fresh bread daily" } },
+        { type: "Heading", props: { id: "noted", text: "Order ahead", note: "Check the times" } },
+        { type: "Heading", props: { id: "soon", text: "Opening soon", hidden: true } },
+      ];
+    },
   });
-  const home = site.pages[site.homePageId];
-  if (home === undefined) throw new Error("no home page");
-  home.doc.content = [
-    { type: "Heading", props: { id: "title", text: "Fresh bread daily" } },
-    { type: "Heading", props: { id: "noted", text: "Order ahead", note: "Check the times" } },
-    { type: "Heading", props: { id: "soon", text: "Opening soon", hidden: true } },
-  ];
-  const store = ProjectStore.create(marked, { name: "Bakery" });
-  store.saveSite(site);
-  store.close();
   // Started again on Marked, on new user data, its canvas waited for (test.ts).
   ({ app, page } = await relaunch({ args: [marked], freshUserData: true }));
   const canvas = editor(page).canvas;
