@@ -14,7 +14,7 @@ import {
   useMenuDialog,
 } from "@webforge/editor-ui";
 import { type DisabledReasonText, reason, t } from "@webforge/i18n";
-import { Fragment, useLayoutEffect, useState } from "react";
+import { Fragment, useEffect, useEffectEvent, useLayoutEffect, useState } from "react";
 import { CommandLabel, commandItemProps, reasonOf } from "../shell/CommandLabel.js";
 import { useCommand, useCommandRegistry } from "../shell/command-context.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
@@ -83,6 +83,12 @@ export function ElementMenu({
   // Rename and Style this… open their dialogs as the other menus open theirs: once the menu has
   // closed.
   const menuDialog = useMenuDialog<() => void>((open) => open());
+  // Radix tells a menu opened by its `open` prop nothing, so each right-click, a new point, says it
+  // opened: one opened again as it fades out opens a dialog still waiting at once (#2397).
+  const opened = useEffectEvent(() => menuDialog.onOpenChange(true));
+  useEffect(() => {
+    if (at !== null) opened();
+  }, [at]);
   // The Edit menu's own commands (1.35), so an item has the same label, shortcut, confirmations
   // (D7) and undo step, and is off when its command is.
   const duplicate = useCommand(COMMAND_IDS.duplicate);
@@ -206,7 +212,10 @@ export function ElementMenu({
   }, [at, clearance, content]);
 
   return (
+    // Not modal: one opened again as it fades out opens a dialog chosen in it, and has to close as
+    // the dialog takes the focus, which a modal one doesn't (#2397).
     <DropdownMenu
+      modal={false}
       open={at !== null}
       onOpenChange={(open) => {
         if (!open) onClose();
