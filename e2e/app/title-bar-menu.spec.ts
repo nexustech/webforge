@@ -59,7 +59,9 @@ async function chooseFromView(): Promise<void> {
   await view.getByRole("menuitem", { name: "Show or Hide Bottom Panel" }).click();
 }
 
-test("opens a menu clicked while it is still closing (#689)", async () => {
+test("opens a menu clicked while it is still closing (#689), the choice made in it done at once (#2385)", async () => {
+  const bottom = page.getByRole("region", { name: "Bottom panel" });
+  const shownBefore = await bottom.isVisible();
   await chooseFromView();
   // Straight away, while View's menu fades out.
   await title("View").click();
@@ -69,6 +71,8 @@ test("opens a menu clicked while it is still closing (#689)", async () => {
   // And it stays open.
   await closingDone();
   await expect(view).toBeVisible();
+  // The bottom panel was shown or hidden as View opened again, not once it next closes.
+  await expect(bottom).toBeVisible({ visible: !shownBefore });
 });
 
 test("opens another menu clicked while the first is still closing (#689)", async () => {
@@ -79,6 +83,33 @@ test("opens another menu clicked while the first is still closing (#689)", async
   await expect(file).toHaveAttribute("data-state", "open");
   await closingDone();
   await expect(file).toBeVisible();
+});
+
+test("gives the focus back to where it was as a dialog opened from a menu closes, folded too (#2385)", async ({
+  app,
+}) => {
+  const preview = page.getByRole("button", { name: "Preview", exact: true }).first();
+  const settings = page.getByRole("dialog", { name: "Settings", exact: true });
+
+  await preview.focus();
+  await title("Site").click();
+  await page.getByRole("menuitem", { name: "Site Settings…" }).click();
+  await expect(settings).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(settings).toBeHidden();
+  await expect(preview).toBeFocused();
+
+  // Folded into the Menu button, in the app's smallest window.
+  await sizeWindow(app, page, { width: 960, height: 600 });
+  await preview.focus();
+  await page.getByRole("menuitem", { name: "Menu", exact: true }).click();
+  await page.getByRole("menu").getByRole("menuitem", { name: "File", exact: true }).click();
+  // Its name has its shortcut after it.
+  await page.getByRole("menuitem", { name: /^Settings…/ }).click();
+  await expect(settings).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(settings).toBeHidden();
+  await expect(preview).toBeFocused();
 });
 
 test("closes an open menu from its title, or a press outside it", async () => {

@@ -6,8 +6,8 @@
 // - launch-failures, single-instance, startup, startup-stages and start-time, which test the launch
 //   itself;
 // - templates, whose beforeAll warms the app up once (#1595);
-// - long-names and smoke, whose tests share one app and lean on each other's state, until they
-//   stand alone (#2375).
+// - smoke, whose tests share one app and lean on each other's state, until they stand alone
+//   (#2375).
 // Another that must is added to that list, by its exact path, with its reason here. A
 // `// biome-ignore lint/plugin/app-specs-use-fixture: <reason>` on its own clears the call but not
 // its import, which biome.json's noRestrictedImports refuses too: that needs
