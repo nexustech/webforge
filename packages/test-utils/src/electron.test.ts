@@ -18,7 +18,7 @@ describe("readyElectron (#2390)", () => {
     expect(ready).toThrow(/Couldn't get Electron's binary ready.*ENOTFOUND github\.com/);
     expect(ready).toThrow(/needs the network once/);
     expect(ready).toThrow(/ELECTRON_OVERRIDE_DIST_PATH/);
-    expect(ready).toThrow(/delete node_modules\/electron\/dist once/);
+    expect(ready).toThrow(/delete apps\/desktop\/node_modules\/electron\/dist once/);
     try {
       ready();
     } catch (error) {

@@ -26,6 +26,7 @@ import {
   findTitleAttributes,
   findUiStrings,
   findUnquotedNames,
+  foldersWithNothingToCheck,
   formatAppNameViolations,
   formatAvoidedWords,
   formatClassRuleViolations,
@@ -707,8 +708,6 @@ describe("class names: one focus style, never hidden (#1734)", () => {
 });
 
 describe("empty states written by hand (#1741)", () => {
-  const ROOT = join(import.meta.dirname, "../..");
-
   it("reports muted text holding only a message of what's missing, in a <p> or a <li>", () => {
     const source = [
       "export const A = () => (",
@@ -781,22 +780,55 @@ describe("empty states written by hand (#1741)", () => {
     ]);
   });
 
-  it("finds none in the editor but the ones let through, each with its reason", () => {
-    const found = checkEmptyStateFolders(
-      [join(ROOT, "apps/desktop/src/renderer"), join(ROOT, "packages/editor-ui/src")],
-      ROOT,
-    );
-    expect(found.filter((each) => each.escaped === undefined)).toEqual([]);
-    // Still looking: the seven let through are found, so the check hasn't gone quiet.
-    expect(found.map((each) => each.key).toSorted()).toEqual([
-      "blog.noPosts",
-      "pageSettings.preview.noDescription",
-      "pageSettings.preview.noImage",
-      "quickStart.noType",
-      "site.start.noRecent",
-      "theme.studio.oneOff.none",
-      "theme.studio.own.none",
-    ]);
+  describe("in folders", () => {
+    const folders: string[] = [];
+    afterEach(() => {
+      for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true });
+    });
+
+    /** A folder holding `files`, by their paths within it. */
+    const folderOf = (files: Record<string, string>) => {
+      const folder = mkdtempSync(join(tmpdir(), "empty-states-"));
+      folders.push(folder);
+      for (const [path, text] of Object.entries(files)) {
+        mkdirSync(dirname(join(folder, path)), { recursive: true });
+        writeFileSync(join(folder, path), text);
+      }
+      return folder;
+    };
+    const HAND_WRITTEN =
+      'export const A = () => <p className="text-muted-foreground">{t("pages.none")}</p>;';
+
+    it("reads every component source under a folder, its tests and stories left out", () => {
+      const folder = folderOf({
+        "site/A.tsx": HAND_WRITTEN,
+        "site/A.test.tsx": HAND_WRITTEN,
+        "site/A.stories.tsx": HAND_WRITTEN,
+      });
+      expect(checkEmptyStateFolders([folder], folder)).toEqual([
+        { file: "site/A.tsx", line: 1, key: "pages.none" },
+      ]);
+    });
+
+    it("names a folder with no component source left in it, as when the editor's moved", () => {
+      const moved = folderOf({ "a.ts": "export const a = 1;", "A.test.tsx": HAND_WRITTEN });
+      const kept = folderOf({ "site/A.tsx": "export const A = () => null;" });
+      expect(foldersWithNothingToCheck([moved, kept])).toEqual([moved]);
+    });
+
+    // The whole repository is checked by `pnpm ui-strings` (its `--empty-states` folders), once a
+    // run and with no worker's timeout; here, that the check refuses a folder it would find nothing
+    // in rather than pass (#2423).
+    it("fails pnpm ui-strings for a folder with nothing to check", () => {
+      const moved = folderOf({ "a.ts": "export const a = 1;" });
+      const run = () =>
+        execFileSync(
+          process.execPath,
+          ["tools/src/check-ui-strings.ts", "--empty-states", moved, moved],
+          { cwd: join(import.meta.dirname, "../.."), stdio: "pipe" },
+        );
+      expect(run).toThrow(/No \.tsx source to check for empty states in .*point --empty-states/s);
+    });
   });
 
   it("formats one line per empty state", () => {
