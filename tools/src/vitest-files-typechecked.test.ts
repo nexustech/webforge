@@ -6,13 +6,13 @@ import { trackedFiles } from "./lib/biome-plugin.js";
 
 // Every Vitest file is type-checked (#2401): `pnpm typecheck` (`tsc -b`) checks what the root's
 // tsconfig.tools.json includes, and no package's or app's own config takes in its Vitest files.
-// One in a folder its globs don't reach (a new top-level folder) would pass whatever it held, as
-// the desktop app's and `bench/`'s did until #2401.
+// One its globs don't reach (in a new top-level folder, or a `.mts`) would pass whatever it held,
+// as the apps', the packages' and `bench/`'s did until #2401.
 
 const ROOT = join(import.meta.dirname, "../..");
 
-/** A Vitest config or setup file: `vitest.config.ts`, `vitest.waits.ts` and so on. */
-const VITEST_FILE = /(^|\/)vitest\.[^/]+\.ts$/;
+/** A Vitest config or setup file: `vitest.config.ts`, `vitest.waits.ts`, `vitest.config.mts`. */
+const VITEST_FILE = /(^|\/)vitest\.[^/]+\.[cm]?ts$/;
 
 /** The patterns tsconfig.tools.json includes. */
 const INCLUDES = z
@@ -43,9 +43,14 @@ describe("Vitest files are type-checked (#2401)", () => {
   it("names one its patterns don't reach", () => {
     expect(
       unchecked(
-        ["docs/vitest.config.ts", "packages/new/vitest.config.ts", "docs/src/a.ts"],
+        [
+          "docs/vitest.config.ts",
+          "packages/new/vitest.config.ts",
+          "packages/new/vitest.config.mts",
+          "docs/src/a.ts",
+        ],
         INCLUDES,
       ),
-    ).toEqual(["docs/vitest.config.ts"]);
+    ).toEqual(["docs/vitest.config.ts", "packages/new/vitest.config.mts"]);
   });
 });
