@@ -22,7 +22,6 @@ import { useDocument } from "./editor/use-document.js";
 import { CanvasView, PanelControls } from "./editor/window-services.js";
 import { HelpProvider, openHelpWith } from "./help/index.js";
 import { reportFailure } from "./log.js";
-import { SettingsHost } from "./settings/SettingsHost.js";
 import { AdvancedModeMark } from "./shell/AdvancedModeMark.js";
 import { CanvasToolbarHost } from "./shell/CanvasToolbarHost.js";
 import { CommandButton } from "./shell/CommandButton.js";
@@ -42,7 +41,7 @@ import { useShownTheme } from "./shell/shown-theme.js";
 import { TitleBar } from "./shell/TitleBar.js";
 import { UndoStepsMenu } from "./shell/UndoStepsMenu.js";
 import { createWindowDialogs, WindowDialogs } from "./shell/window-dialogs.js";
-import { SiteCommands } from "./start/SiteCommands.js";
+import { createRecentList } from "./start/recent-list.js";
 import { SiteOpeningNotice } from "./start/SiteOpeningNotice.js";
 import { AutosaveStatus } from "./storage/AutosaveStatus.js";
 import type { LoadedSite } from "./storage/load-site.js";
@@ -136,6 +135,10 @@ export function App({
     info,
     // The editor's window always has a site open (#2008).
     siteOpen: true,
+    // File › Open Recent's list (3.18), read as its area registers.
+    recentSites: createRecentList(api.project, t("site.start.listUnreadable")),
+    // A site opened from File › Open or the like loads in this window, started over (1.8).
+    startOver: () => window.location.reload(),
     siteUiState: uiState ?? undefined,
     windowDialogs,
   }));
@@ -250,15 +253,9 @@ export function App({
                     />
                   </main>
                 </div>
-                <SiteCommands
-                  api={api}
-                  // Content mode refuses an AI app's brief for a new site (4.12a, §5.10).
-                  refuseBrief={() => preferences.getState().mode === "content"}
-                />
                 {/* While another site opens, from File › Open or the like, a second does nothing:
                   this says why, after the one delay (#1745). */}
                 <SiteOpeningNotice className="fixed top-14 left-1/2 -translate-x-1/2" />
-                <SettingsHost registry={settings} />
                 <WindowDialogs registry={windowDialogs} />
                 <Toaster theme={theme} />
               </EditorLevelProvider>

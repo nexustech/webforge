@@ -19,14 +19,14 @@ import {
   WandSparklesIcon,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useStore } from "zustand";
 import { DEFAULT_PREFERENCES, type Preferences } from "../../shared/ipc/prefs.js";
 import type { ProjectApi } from "../../shared/ipc/project.js";
-import type { AppInfo, RecentSite } from "../../shared/ipc-contract.js";
+import type { AppInfo } from "../../shared/ipc-contract.js";
 import type { WebforgeApi } from "../../shared/webforge-api.js";
 import { createSettingsRegistry } from "../editor/settings-registry.js";
 import { openHelpWith } from "../help/index.js";
 import { reportFailure } from "../log.js";
-import { SettingsHost } from "../settings/index.js";
 import { AppMark } from "../shell/AppMark.js";
 import {
   CommandRegistryProvider,
@@ -49,7 +49,7 @@ import {
   useSiteOpeningShown,
 } from "./open-site.js";
 import { RecentSites } from "./RecentSites.js";
-import { SiteCommands } from "./SiteCommands.js";
+import { createRecentList } from "./recent-list.js";
 import { SiteOpeningNotice } from "./SiteOpeningNotice.js";
 import { StartHelp } from "./StartHelp.js";
 import { crashNoticeIfUnseen } from "./startup-notices.js";
@@ -80,7 +80,11 @@ export function StartScreen({ info, preferences, api, restart, locale }: StartSc
   const [windowDialogs] = useState(createWindowDialogs);
   // Unknown until main first answers: neither the welcome nor the list shows before then, so a
   // returning user never sees the first start's welcome flash past (#456 review).
-  const [recent, setRecent] = useState<readonly RecentSite[]>();
+  // The recent sites, which File › Open Recent shows too (3.18), read as its area registers.
+  const [recentList] = useState(() =>
+    createRecentList(api.project, t("site.start.listUnreadableHere")),
+  );
+  const recent = useStore(recentList.sites);
   // Why something couldn't be done, and whether it was opening a file, which a button offers again.
   const [message, setMessage] = useState<{ readonly text: string; readonly open: boolean }>();
   // The site calls: `api` is fixed for the window's life, so the effects below run once.
@@ -110,8 +114,10 @@ export function StartScreen({ info, preferences, api, restart, locale }: StartSc
         siteOpen: false,
         preferences: preferenceStore,
         settings,
+        recentSites: recentList,
+        startOver: restart ?? (() => window.location.reload()),
       }),
-    [api, registry, windowDialogs, info, preferenceStore, settings],
+    [api, registry, windowDialogs, info, preferenceStore, settings, recentList, restart],
   );
   // The theme chosen in Settings, and the computer's while the person follows it (#1169): the
   // window's, and the toasts' too (#1970).
@@ -130,27 +136,6 @@ export function StartScreen({ info, preferences, api, restart, locale }: StartSc
 
   // An update ready to install says so here as in the editor (0.5a).
   useEffect(() => watchUpdates(api.updates), [api]);
-
-  useEffect(() => {
-    let current = true;
-    project.listRecent().then(
-      (sites) => {
-        if (current) setRecent(sites);
-      },
-      // A list that can't be read is an empty one: the welcome says how to start.
-      () => {
-        if (current) setRecent([]);
-      },
-    );
-    return () => {
-      current = false;
-    };
-  }, [project]);
-
-  // File › Open Recent's commands call it from an effect event, so it may be new on every render.
-  const relist = () => {
-    project.listRecent().then(setRecent, () => undefined);
-  };
 
   /**
    * Whether a site is opening (#1745), however it was asked for: a card, Open…, the title bar, the
@@ -177,13 +162,15 @@ export function StartScreen({ info, preferences, api, restart, locale }: StartSc
   }, [busy]);
 
   const screen = useRef<HTMLElement>(null);
-  /** Whether the focus was on a site that has left the list, and needs a new place (#1745). */
-  const lostFocus = useRef(false);
+  /** The site whose card was pressed and didn't open, while the list is read again (#1745). */
+  const unopened = useRef<string | undefined>(undefined);
   // A missing site's card leaves the list once it's read again, and the focus with it: it goes to
   // the message's Choose Another File…, or else the search.
   useEffect(() => {
-    if (!lostFocus.current || recent === undefined) return;
-    lostFocus.current = false;
+    const site = unopened.current;
+    if (site === undefined || recent === undefined) return;
+    unopened.current = undefined;
+    if (recent.some((each) => each.id === site)) return;
     const active = document.activeElement;
     if (active !== null && active !== document.body && active.isConnected) return;
     screen.current
@@ -212,9 +199,8 @@ export function StartScreen({ info, preferences, api, restart, locale }: StartSc
     setOpening(undefined);
     setMessage(text === undefined ? undefined : { text, open: true });
     // A site that turned out to be missing has left the list.
-    const sites = await project.listRecent().catch(() => recent ?? []);
-    lostFocus.current = site !== undefined && !sites.some((each) => each.id === site);
-    setRecent(sites);
+    unopened.current = site;
+    await recentList.relist();
   };
 
   /** What the screen says while a site opens: the pressed card's name, or that one is. */
@@ -230,7 +216,7 @@ export function StartScreen({ info, preferences, api, restart, locale }: StartSc
       setMessage({ text: t("site.start.listFailed"), open: false });
     }
     // Main orders the list: pinned sites first.
-    setRecent(await project.listRecent().catch(() => recent ?? []));
+    await recentList.relist();
   };
 
   return (
@@ -310,14 +296,6 @@ export function StartScreen({ info, preferences, api, restart, locale }: StartSc
             </main>
           </div>
         </div>
-        <SiteCommands
-          example
-          api={api}
-          // File › Open Recent lists what the Recent list shows, and Clear Recent updates it (3.18).
-          recent={{ sites: recent, changed: relist }}
-          {...(restart === undefined ? {} : { restart })}
-        />
-        <SettingsHost registry={settings} site={false} />
         <WindowDialogs registry={windowDialogs} />
         <Toaster theme={theme} />
       </TooltipProvider>
