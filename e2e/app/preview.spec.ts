@@ -1,55 +1,20 @@
 // CommonJS: the module is the function, with `default` pointing at itself. TypeScript sees the
 // module as the namespace's `default`, so the function is its `default` again.
-import {
-  type Browser,
-  chromium,
-  type ElectronApplication,
-  expect,
-  type Page,
-  test,
-} from "@playwright/test";
+import type { Page } from "@playwright/test";
 import * as jsqr from "jsqr";
 import { expectMedianWithin, hotSwapBudgetMs, UNTIL_SAVED } from "./budget.js";
 import { editOnCanvas } from "./canvas-click.js";
 import { selectText } from "./caret.js";
 import { chooseColour } from "./colour-picker.js";
-import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import { editor } from "./editor.js";
 import { chooseFromMenu } from "./menus.js";
-import { CANVAS_FRAME } from "./selectors.js";
-import { openPreview } from "./sites.js";
+import { openPreview, previewAddress } from "./sites.js";
+import { expect, test } from "./test.js";
 
 // Preview (3.2, F-PV-1): the title bar's Preview opens the site in the default browser (stubbed:
 // the address it would open is kept, and opened here in Chromium), served by the preview server
 // from the open site, unsaved edits included. Each edit reaches the browser: a page reloads, a
 // colour of the theme swaps the stylesheet in place, and a page switch takes the browser along.
-
-let app: ElectronApplication;
-let page: Page;
-let browser: Browser;
-
-test.beforeAll(async () => {
-  app = await launchDesktopApp();
-  page = await app.firstWindow();
-  await waitForCanvas(page);
-  // The addresses Preview would open in the default browser, instead of opening them.
-  await app.evaluate(({ shell }) => {
-    const opened: string[] = [];
-    Object.assign(globalThis, { opened });
-    Object.assign(shell, {
-      openExternal: async (url: string) => {
-        opened.push(url);
-      },
-    });
-  });
-  browser = await chromium.launch();
-});
-
-test.afterAll(async () => {
-  await browser?.close();
-  await app?.close();
-});
-
-const canvas = () => page.frameLocator(CANVAS_FRAME);
 
 /** The theme's brand colour as the page in the browser has it, from its stylesheet. */
 const brand = (site: Page) =>
@@ -57,43 +22,36 @@ const brand = (site: Page) =>
     getComputedStyle(document.documentElement).getPropertyValue("--color-primary").trim(),
   );
 
-/** What Preview asked the system to open. */
-const opened = () =>
-  app.evaluate(() => (globalThis as unknown as { opened: string[] }).opened.slice());
-
-test("opens the site in the browser, and every edit reaches it", async () => {
-  await page.getByRole("banner").getByRole("button", { name: "Preview", exact: true }).click();
-  await expect.poll(opened).toHaveLength(1);
-  const [url] = await opened();
+// The pages Preview opens are the test's own `context`'s, in Playwright's Chromium, closed with it.
+test("opens the site in the browser, and every edit reaches it", async ({ app, page, context }) => {
+  // The first address Preview asks for: the poll fails if two come before it reads one.
+  const url = await previewAddress(app, page);
   // This computer only, under the preview's secret path.
   expect(url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/[0-9a-f]{32}\/index\.html$/);
 
-  const site = await browser.newPage();
-  await openPreview(site, url ?? "");
+  const site = await context.newPage();
+  await openPreview(site, url);
   await expect(site.locator("h1")).toHaveText("Welcome to our business");
   // Nothing without the secret path.
-  const { origin } = new URL(url ?? "");
-  expect((await openPreview(await browser.newPage(), `${origin}/index.html`))?.status()).toBe(404);
+  const { origin } = new URL(url);
+  expect((await openPreview(await context.newPage(), `${origin}/index.html`))?.status()).toBe(404);
 
   // A word changed on the canvas: the page reloads with it. Every letter on the canvas before the
   // click that ends the edit: one typed as the click came was lost once under load (#1147).
-  const heading = canvas().locator("h1 [contenteditable]");
+  const heading = editor(page).canvas.locator("h1 [contenteditable]");
   await editOnCanvas(heading);
   await selectText(heading);
   await page.keyboard.type("Fresh bread daily");
-  await expect(canvas().locator("h1")).toHaveText("Fresh bread daily");
-  await canvas()
-    .locator("body")
+  await expect(editor(page).canvas.locator("h1")).toHaveText("Fresh bread daily");
+  await editor(page)
+    .canvas.locator("body")
     .click({ position: { x: 5, y: 5 } });
   await expect(site.locator("h1")).toHaveText("Fresh bread daily", { timeout: 15_000 });
 
   // A colour of the theme: the stylesheet is swapped in place, the page not reloaded.
   await site.evaluate(() => Object.assign(window, { stillHere: true }));
   const before = await brand(site);
-  await page
-    .getByRole("region", { name: "Right panels" })
-    .getByRole("tab", { name: "Theme", exact: true })
-    .click();
+  await editor(page).right.getByRole("tab", { name: "Theme", exact: true }).click();
   // Its picker: Simple mode's Theme tab shows no hex code (LF-16). At once, nothing asked (LF-15).
   await chooseColour(
     page,
@@ -162,21 +120,17 @@ function timeSwaps() {
   Object.defineProperty(EventSource.prototype, "addEventListener", { value: timed });
 }
 
-test("swaps the stylesheet in place in under 100 ms, the median of five (#622)", async () => {
-  // Opened by the test above, or now when it runs alone.
-  if ((await opened()).length === 0) {
-    await page.getByRole("banner").getByRole("button", { name: "Preview", exact: true }).click();
-    await expect.poll(opened).toHaveLength(1);
-  }
-  const [url] = (await opened()).slice(-1);
-  const site = await browser.newPage();
+test("swaps the stylesheet in place in under 100 ms, the median of five (#622)", async ({
+  app,
+  page,
+  context,
+}) => {
+  const url = await previewAddress(app, page);
+  const site = await context.newPage();
   await site.addInitScript(timeSwaps);
-  await openPreview(site, (url ?? "").replace(/\/404\.html$/, "/index.html"));
+  await openPreview(site, url);
   await expect(site.locator("h1")).toBeVisible();
-  await page
-    .getByRole("region", { name: "Right panels" })
-    .getByRole("tab", { name: "Theme", exact: true })
-    .click();
+  await editor(page).right.getByRole("tab", { name: "Theme", exact: true }).click();
   const swaps = () =>
     site.evaluate(
       () => (window as unknown as { stylesheetSwaps: number[] }).stylesheetSwaps.length,
@@ -229,7 +183,10 @@ function decode(path: string, size: number): string | undefined {
   return jsqr.default.default(pixels, width, width)?.data;
 }
 
-test("shows the preview's address on the local network as a QR code a phone reads (3.2)", async () => {
+test("shows the preview's address on the local network as a QR code a phone reads (3.2)", async ({
+  app,
+  page,
+}) => {
   // The E2E launch keeps the phone's listener on 127.0.0.1 (WEBFORGE_E2E_PHONE, #748), so no test
   // listens beyond this computer and Windows Firewall never asks; the app chooses a private
   // network's address otherwise, as main's unit tests check.
@@ -253,20 +210,24 @@ test("shows the preview's address on the local network as a QR code a phone read
   await page.keyboard.press("Escape");
 });
 
-test("moves the page's sections in once the Theme tab's Animations are on (5.46)", async () => {
-  await page.getByRole("banner").getByRole("button", { name: "Preview", exact: true }).click();
-  await expect.poll(async () => (await opened()).length).toBeGreaterThan(0);
-  const url = (await opened()).at(-1) ?? "";
-  const site = await browser.newPage();
+test("moves the page's sections in once the Theme tab's Animations are on (5.46)", async ({
+  app,
+  page,
+  context,
+}) => {
+  const url = await previewAddress(app, page);
+  const site = await context.newPage();
   await openPreview(site, url);
   // The page's own sections, set to no entrance of their own, follow the theme: Off, still.
   const moving = site.locator("main [data-wf-entrance]");
   await expect(moving).toHaveCount(0);
 
-  const right = page.getByRole("region", { name: "Right panels" });
+  const right = editor(page).right;
   await right.getByRole("tab", { name: "Theme", exact: true }).click();
   await right.getByRole("combobox", { name: "Animations", exact: true }).selectOption("lively");
-  // The page reloads with them: its sections slide up as visitors scroll to them.
-  await expect(moving.first()).toHaveAttribute("data-wf-entrance", "slideUp", { timeout: 15_000 });
+  // The page reloads with them: its sections slide up as visitors scroll to them. The theme's first
+  // change in the app's opening, so a version is saved before it, then the site rebuilt and the
+  // page reloaded: up to UNTIL_SAVED's limit on a slow runner (anti-pattern 27).
+  await expect(moving.first()).toHaveAttribute("data-wf-entrance", "slideUp", UNTIL_SAVED);
   await site.close();
 });
