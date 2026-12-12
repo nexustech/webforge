@@ -21,6 +21,7 @@ Each of these is a heavy run and takes its turn by itself. `pnpm machine-busy` s
   - `--update` goes before any `--`: `pnpm visual:docker --update -- --grep X`.
   - A PR that rewords strings in `packages/i18n` redraws **every** story, not a `--grep` (PR 1799 failed on ten stories it hadn't redrawn).
   - A small change within the tolerance keeps the old screenshot. Delete that story's PNGs and draw them again, then look at the image.
+- When the change touches a scaffold or a file one edits: `pnpm try-scaffolds`. CI's Scaffolds job runs it on such PRs too.
 - A failure on a missing file inside `node_modules/.pnpm/` is a broken install, not the change: see `ci-failure`.
 
 ## 2. Open it as a draft
