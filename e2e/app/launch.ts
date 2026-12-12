@@ -568,6 +568,13 @@ export type ClosingApp<App> = App & {
 export type WebforgeApp = ClosingApp<ElectronApplication>;
 
 /**
+ * The folder `app` keeps its user data in (preferences.json, backups, crash reports), as Electron
+ * gives it: for a spec that reads it, the fixture's own or one a launch was given.
+ */
+export const userDataOf = (app: Pick<ElectronApplication, "evaluate">): Promise<string> =>
+  app.evaluate(({ app: electron }) => electron.getPath("userData"));
+
+/**
  * Ends `child` and, on Windows, every process it started: there, ending a process leaves its
  * children running, and an orphaned renderer or GPU process keeps the test's folders busy (EPERM).
  * Elsewhere Electron's helpers end with their parent. `force` kills outright (SIGKILL), which
