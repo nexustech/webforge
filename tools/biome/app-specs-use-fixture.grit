@@ -6,8 +6,6 @@
 // - launch-failures, single-instance, startup, startup-stages and start-time, which test the launch
 //   itself;
 // - templates, whose beforeAll warms the app up once (#1595);
-// - preview, whose tests share one app and lean on each other's state, until they stand alone
-//   (#2375);
 // - security: read-only checks of the app's security settings, which share one app to save a
 //   launch each (#2375). A check that changes anything belongs in a spec on the fixture instead.
 // Another that must is added to that list, by its exact path, with its reason here. A

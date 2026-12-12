@@ -31,7 +31,7 @@ The brief carries:
 - the PR's number;
 - "Run `/code-review high` on it" and, where it applies, "then `/ui-review <n>`". The first is a skill and the second a command: say to run them, or paste their text if the reviewer can't run one;
 - what you know that the PR doesn't say: a test already known to be flaky (with its issue), a PR in flight that touches the same files, a ruling the change depends on;
-- **report only:** push nothing, comment nowhere, run no heavy command (`check:quick`, `check`, `e2e`, `e2e:packaged`, `visual`, `visual:docker`, `e2e:perf`, `bench`, `template-thumbnails`, or anything else CLAUDE.md or `docs/commands.md` counts as a heavy run); if a finding needs one, say so;
+- **report only:** push nothing, comment nowhere, run no heavy command (`check:quick`, `check`, `e2e`, `e2e:packaged`, `visual`, `visual:docker`, `e2e:perf`, `bench`, `template-thumbnails`, `try-scaffolds`, or anything else CLAUDE.md or `docs/commands.md` counts as a heavy run); if a finding needs one, say so;
 - **no checkout in the shared tree:** read the PR with `gh pr diff`, `git show <sha>:<path>`, a fetch to `FETCH_HEAD`, or a throwaway worktree of its own, removed afterwards. Two reviews collided in the main checkout on 11 Dec;
 - what to return: the findings, a verdict of **pass** or **send back**, and the head it read.
 
