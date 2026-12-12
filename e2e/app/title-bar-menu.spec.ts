@@ -59,7 +59,9 @@ async function chooseFromView(): Promise<void> {
   await view.getByRole("menuitem", { name: "Show or Hide Bottom Panel" }).click();
 }
 
-test("opens a menu clicked while it is still closing (#689)", async () => {
+test("opens a menu clicked while it is still closing (#689), the choice made in it done at once (#2385)", async () => {
+  const bottom = page.getByRole("region", { name: "Bottom panel" });
+  const shownBefore = await bottom.isVisible();
   await chooseFromView();
   // Straight away, while View's menu fades out.
   await title("View").click();
@@ -69,6 +71,8 @@ test("opens a menu clicked while it is still closing (#689)", async () => {
   // And it stays open.
   await closingDone();
   await expect(view).toBeVisible();
+  // The bottom panel was shown or hidden as View opened again, not once it next closes.
+  await expect(bottom).toBeVisible({ visible: !shownBefore });
 });
 
 test("opens another menu clicked while the first is still closing (#689)", async () => {

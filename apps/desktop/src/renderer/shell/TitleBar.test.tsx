@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
 
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { type EditorLevel, EditorLevelProvider, TooltipProvider } from "@webforge/editor-ui";
 import { reason } from "@webforge/i18n";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TITLE_BAR_HEIGHT } from "../../shared/title-bar.js";
 import { registerAbout } from "./AboutDialog.js";
 import { CommandRegistryProvider } from "./command-context.js";
@@ -876,5 +876,154 @@ describe("the title bar's menus run a chosen command once the menu has closed (#
     await act(async () => undefined);
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.activeElement).toBe(preview);
+  });
+});
+
+describe("the title bar's menus while a closed menu fades out (#2385, #689)", () => {
+  // happy-dom runs no animations: the menu's content says it fades out as it closes, so it stays on
+  // the page until its animation ends, as in the app.
+  const real = window.getComputedStyle;
+  beforeEach(() => {
+    vi.spyOn(window, "getComputedStyle").mockImplementation((element, pseudo) => {
+      const style = real(element, pseudo);
+      if (!(element instanceof HTMLElement) || element.dataset.slot !== "menubar-content") {
+        return style;
+      }
+      return new Proxy(style, {
+        get(target, property) {
+          if (property === "animationName") {
+            return element.dataset.state === "closed" ? "exit" : "enter";
+          }
+          const value = Reflect.get(target, property);
+          return typeof value === "function" ? value.bind(target) : value;
+        },
+      });
+    });
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  /** Ends the closing menu's fade, which takes its content off the page. */
+  async function endFade() {
+    const closing = document.querySelector('[data-slot="menubar-content"][data-state="closed"]');
+    expect(closing).not.toBeNull();
+    const end = Object.assign(new Event("animationend", { bubbles: true }), {
+      animationName: "exit",
+    });
+    await act(async () => {
+      closing?.dispatchEvent(end);
+    });
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+  }
+
+  /** Opens `title`'s menu, its content fading in as in the app, which #689 tells closing by. */
+  async function openMenu(title: HTMLElement) {
+    await userEvent.click(title);
+    const content = document.querySelector('[data-slot="menubar-content"][data-state="open"]');
+    await act(async () => {
+      content?.dispatchEvent(new Event("animationstart", { bubbles: true }));
+    });
+  }
+
+  function draw() {
+    const registry = createCommandRegistry();
+    const ran: (string | undefined)[] = [];
+    for (const [id, label] of [
+      ["site.settings", "Site Settings…"],
+      ["site.check", "Site Check"],
+    ] as const) {
+      registry.register({
+        id,
+        label,
+        menu: "file",
+        run: () => {
+          const active = document.activeElement;
+          ran.push(
+            `${label} from ${active?.getAttribute("aria-label") ?? active?.textContent ?? ""}`,
+          );
+        },
+      });
+    }
+    registry.register({ id: COMMAND_IDS.help, label: "Help Topics", menu: "help", run: vi.fn() });
+    render(
+      <CommandRegistryProvider registry={registry}>
+        <TooltipProvider>
+          <button type="button">Preview</button>
+          <input aria-label="Field" />
+          <TitleBar siteName="Bloom Bakery" />
+        </TooltipProvider>
+      </CommandRegistryProvider>,
+    );
+    const [wide] = screen.getAllByRole("menubar", { name: "App menu" });
+    const bar = wide as HTMLElement;
+    return {
+      ran,
+      title: (name: string) => within(bar).getByRole("menuitem", { name }),
+      preview: screen.getByRole("button", { name: "Preview" }),
+    };
+  }
+
+  it("runs a choice whose menu is opened again while it fades out, at once, the menu kept open (#689)", async () => {
+    const { ran, title, preview } = draw();
+    preview.focus();
+    await openMenu(title("File"));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Site Settings…" }));
+
+    await userEvent.click(title("File"));
+
+    // On the title pressed: moving the focus would close the menu just opened.
+    expect(ran).toEqual(["Site Settings… from File"]);
+    expect(screen.getByRole("menu", { name: "File" })).toBeTruthy();
+  });
+
+  it("runs both of two choices, the first never lost to the second", async () => {
+    const { ran, title, preview } = draw();
+    preview.focus();
+    await openMenu(title("File"));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Site Settings…" }));
+    await openMenu(title("File"));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Site Check" }));
+    await endFade();
+
+    // The second opening began on the fading menu's item, which it doesn't keep: its title.
+    expect(ran).toEqual(["Site Settings… from File", "Site Check from File"]);
+  });
+
+  it("gives the focus back where it was after a double-click on an item", async () => {
+    const { ran, title, preview } = draw();
+    preview.focus();
+    await openMenu(title("File"));
+    const item = await screen.findByRole("menuitem", { name: "Site Settings…" });
+    await userEvent.click(item);
+    fireEvent.pointerDown(item);
+    await userEvent.click(item);
+    await endFade();
+
+    expect(ran).toEqual(["Site Settings… from Preview"]);
+    expect(document.activeElement).toBe(preview);
+  });
+
+  it("runs a choice at once when another menu's title is pressed during the fade, that menu kept open", async () => {
+    const { ran, title, preview } = draw();
+    preview.focus();
+    await openMenu(title("File"));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Site Settings…" }));
+
+    await userEvent.click(title("Help"));
+
+    expect(ran).toEqual(["Site Settings… from Help"]);
+    expect(screen.getByRole("menu", { name: "Help" })).toBeTruthy();
+  });
+
+  it("leaves the focus in a field the person clicked while the menu faded out", async () => {
+    const { ran, title, preview } = draw();
+    preview.focus();
+    await openMenu(title("File"));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Site Settings…" }));
+    const field = screen.getByRole("textbox", { name: "Field" });
+    field.focus();
+    await endFade();
+
+    expect(ran).toEqual(["Site Settings… from Field"]);
+    expect(document.activeElement).toBe(field);
   });
 });

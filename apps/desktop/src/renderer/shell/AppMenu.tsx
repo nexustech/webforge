@@ -1,4 +1,5 @@
 import {
+  focusMovedAway,
   formatShortcut,
   Menubar,
   MenubarContent,
@@ -16,7 +17,7 @@ import {
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { MenuIcon } from "lucide-react";
-import { Fragment, type ReactNode, useRef } from "react";
+import { Fragment, type KeyboardEvent, type PointerEvent, type ReactNode, useRef } from "react";
 import { CommandLabel, commandItemProps, reasonOf } from "./CommandLabel.js";
 import { useCommandRegistry, useCommands } from "./command-context.js";
 import { type Command, type MenuId, menuEntries } from "./commands.js";
@@ -24,8 +25,23 @@ import { entryId, inGroups, isOwnSubmenu } from "./menu-groups.js";
 
 const MENUS: readonly MenuId[] = ["file", "edit", "view", "site", "help"];
 
+/** A menu's title, and a menu's content or submenu. */
+const TITLE = '[data-slot="menubar-trigger"]';
+const MENU = '[data-slot="menubar-content"], [data-slot="menubar-sub-content"]';
+
 /** The keys that open a focused title's menu (Radix's Menubar). */
 const OPENING_KEYS: ReadonlySet<string> = new Set(["Enter", " ", "ArrowDown"]);
+
+/**
+ * Whether `event` is a press that opens a title's menu: a plain left press, or a key that opens
+ * one, on the menu bar itself. Presses on a menu reach the bar through React's tree too.
+ */
+function opens(event: PointerEvent<HTMLElement> | KeyboardEvent<HTMLElement>): boolean {
+  if (!(event.target instanceof Node) || !event.currentTarget.contains(event.target)) return false;
+  return "key" in event
+    ? OPENING_KEYS.has(event.key)
+    : event.button === 0 && !event.ctrlKey && !event.metaKey;
+}
 
 const MENU_LABELS = {
   file: "shell.menu.file",
@@ -52,46 +68,73 @@ export function AppMenu() {
   const registry = useCommandRegistry();
   const commands = useCommands();
 
-  // What had the focus as this opening of the menus began, and the title it began at (#2385).
+  // What had the focus as this opening of the menus began, and the title pressed to begin it
+  // (#2385).
   const opening = useRef<{
     readonly before: HTMLElement | null;
     readonly title: HTMLElement | null;
-  } | null>(null);
+  }>({
+    before: null,
+    title: null,
+  });
   // Whether a menu is open: moving from one menu to the next is the same opening.
   const open = useRef(false);
   // Whether `remember` has seen the press that opens the next menu.
   const seen = useRef(false);
-  const remember = (event: { readonly target: EventTarget | null; readonly key?: string }) => {
-    // A press on a closed title that opens its menu: the pointer, or a key a title opens with.
-    if (open.current || (event.key !== undefined && !OPENING_KEYS.has(event.key))) return;
+  const remember = (event: PointerEvent<HTMLElement> | KeyboardEvent<HTMLElement>) => {
+    if (open.current || !opens(event)) return;
     seen.current = true;
-    const document = event.target instanceof Node ? event.target.ownerDocument : null;
-    const active = document?.activeElement;
-    const title = event.target instanceof Element ? event.target.closest("button") : null;
+    const document = event.currentTarget.ownerDocument;
+    const active = document.activeElement;
+    const title = event.target instanceof Element ? event.target.closest(TITLE) : null;
     opening.current = {
-      // From the keyboard, on a title: the title, which is where the person was.
-      before: active instanceof HTMLElement && active !== document?.body ? active : null,
+      // From the keyboard, on a title: the title, which is where the person was. Not an item of a
+      // menu still fading out, which goes with it.
+      before:
+        active instanceof HTMLElement && active !== document.body && active.closest(MENU) === null
+          ? active
+          : null,
       title: title instanceof HTMLElement ? title : null,
     };
   };
-  const menuDialog = useMenuDialog<Command["id"]>((id) => {
-    const back = opening.current;
-    opening.current = null;
-    const to = [back?.before, back?.title].find((each) => each?.isConnected === true);
-    to?.focus({ preventScroll: true });
+  // Where the focus goes as a choice runs, when not where the choice keeps (`back`).
+  const focusTo = useRef<HTMLElement | null | "stay">(null);
+  // Where the focus goes back to is kept with the choice, as later presses change `opening`.
+  const menuDialog = useMenuDialog<{
+    readonly id: Command["id"];
+    readonly back: HTMLElement | null;
+  }>(({ id, back }) => {
+    const to = focusTo.current ?? back;
+    if (to !== "stay" && to?.isConnected === true) to.focus({ preventScroll: true });
     registry.run(id);
   });
+  const choose = (command: Command) => {
+    // A second press on an item of a menu already closing (a double-click) chooses nothing more.
+    if (!open.current) return;
+    // With nothing kept, the menu's title, as Radix gives it on a close without a choice.
+    const title = document.querySelector<HTMLElement>(`${TITLE}[data-state="open"]`);
+    menuDialog.choose({ id: command.id, back: opening.current.before ?? title });
+  };
   const closed = (event: Event) => {
+    // Put somewhere else while the menu faded out (a field clicked): it stays there.
+    focusTo.current = focusMovedAway(event) ? "stay" : null;
     menuDialog.onCloseAutoFocus(event);
+    focusTo.current = null;
     // An opening's element serves that opening only, until the menus close: a menu that closes as
     // the person moves on to the next is the same opening.
-    if (!open.current) opening.current = null;
+    if (!open.current) opening.current = { before: null, title: null };
   };
   const changed = (value: string) => {
     if (value !== "" && !open.current) {
       // An opening these handlers didn't see goes back to no element of an earlier one.
-      if (!seen.current) opening.current = null;
+      if (!seen.current) opening.current = { before: null, title: null };
       seen.current = false;
+      // A choice still waiting for its menu to fade out runs now: opened again, it won't (#689).
+      // The focus goes to the title just pressed, where a dialog it opens gives it back: anywhere
+      // else would close the menu just opened.
+      focusTo.current = opening.current.title ?? "stay";
+      menuDialog.flush();
+      focusTo.current = null;
     }
     open.current = value !== "";
   };
@@ -106,7 +149,7 @@ export function AppMenu() {
     <MenubarItem
       key={command.id}
       {...commandItemProps(command, shown)}
-      onSelect={() => menuDialog.choose(command.id)}
+      onSelect={() => choose(command)}
     >
       <CommandLabel command={command} reasonShown={shown} />
       {command.shortcut !== undefined && (
