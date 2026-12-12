@@ -1,5 +1,41 @@
 # Changelog
 
+## [0.7.0](https://github.com/nexustech/webforge/compare/v0.6.0...v0.7.0) (2026-12-12)
+
+
+### Features
+
+* **ai:** a theme change says what it leaves hard to read; checkThemeTokens checks one first ([#2110](https://github.com/nexustech/webforge/issues/2110)) ([#2189](https://github.com/nexustech/webforge/issues/2189)) ([82288f3](https://github.com/nexustech/webforge/commit/82288f311e63ab38372d4d310d8116465c6b2d92))
+* **desktop:** every menu item that's off says why; a menu item has no disabled ([#2251](https://github.com/nexustech/webforge/issues/2251)) ([#2303](https://github.com/nexustech/webforge/issues/2303)) ([b5a535a](https://github.com/nexustech/webforge/commit/b5a535a21340903f095201b483755bc90abc3ae6))
+* **editor-ui:** a control that's off always says why, held by the types ([#2187](https://github.com/nexustech/webforge/issues/2187)) ([#2260](https://github.com/nexustech/webforge/issues/2260)) ([fb3477a](https://github.com/nexustech/webforge/commit/fb3477a8b1873e4b631e3c23fdea95a9d99521b9))
+* **editor-ui:** a form checks a field as it's left, and a held Save says why ([#1756](https://github.com/nexustech/webforge/issues/1756)) ([#2209](https://github.com/nexustech/webforge/issues/2209)) ([6ddb95f](https://github.com/nexustech/webforge/commit/6ddb95fb546e54c22cd947d5570bb4650b4fad09))
+* **editor-ui:** a menu item that's off says why; a walk of every menu checks it ([#2251](https://github.com/nexustech/webforge/issues/2251), part 1) ([#2280](https://github.com/nexustech/webforge/issues/2280)) ([c37edb7](https://github.com/nexustech/webforge/commit/c37edb74bbb2c81e49e33dac2a1b60f569827e91))
+* **editor-ui:** every form's labels above its fields, and optional ones marked ([#1757](https://github.com/nexustech/webforge/issues/1757)) ([#2228](https://github.com/nexustech/webforge/issues/2228)) ([8df12c8](https://github.com/nexustech/webforge/commit/8df12c874eaa09552fe3031fcb62308a207a5fab))
+* **model:** a site format floor at 24 before the beta; an older site is refused in words ([#2091](https://github.com/nexustech/webforge/issues/2091)) ([#2252](https://github.com/nexustech/webforge/issues/2252)) ([2aff2d1](https://github.com/nexustech/webforge/commit/2aff2d1665aaa362148c6695d0acfacdf47871cf))
+* **site-check:** forms are found by what a component declares it collects, not its name ([#1643](https://github.com/nexustech/webforge/issues/1643)) ([#2211](https://github.com/nexustech/webforge/issues/2211)) ([3868202](https://github.com/nexustech/webforge/commit/3868202b21676caa0ddd4738853f011c5ade171e))
+* **storage:** an edited close gives back space left free; Version History suggests Clean Up ([#2247](https://github.com/nexustech/webforge/issues/2247)) ([#2254](https://github.com/nexustech/webforge/issues/2254)) ([1d2f06b](https://github.com/nexustech/webforge/commit/1d2f06b799d58a1ed89b73e09d37c83ead3b52ac))
+* **tools:** the IPC domain scaffold writes one definition per call ([#1987](https://github.com/nexustech/webforge/issues/1987), part 7a) ([#2367](https://github.com/nexustech/webforge/issues/2367)) ([c5ba4ce](https://github.com/nexustech/webforge/commit/c5ba4ce487348a1a391318fdfcfad93ec03fdf24))
+
+
+### Bug Fixes
+
+* **ci:** unit tests on Linux keep their temporary files in memory, as the runner's disk can stall ([#2326](https://github.com/nexustech/webforge/issues/2326)) ([de17b5c](https://github.com/nexustech/webforge/commit/de17b5cbe5c32dd00c8650c2dd87b23cf329ba10))
+* **desktop:** a dialog opened from the title bar's menu gives the focus back ([#2385](https://github.com/nexustech/webforge/issues/2385)) ([#2395](https://github.com/nexustech/webforge/issues/2395)) ([3208f0d](https://github.com/nexustech/webforge/commit/3208f0d65479faf22e55c7a08ee84a75f39e4beb))
+* **desktop:** the clean-up suggestion's mark moves only after a committed collection ([#2255](https://github.com/nexustech/webforge/issues/2255)) ([#2258](https://github.com/nexustech/webforge/issues/2258)) ([b704a63](https://github.com/nexustech/webforge/commit/b704a63442fa6fa7cb9f2e7261584d95f97f66b8))
+* **desktop:** the tests unpack Electron's binary once before they start, not in racing workers ([#2399](https://github.com/nexustech/webforge/issues/2399)) ([be77b40](https://github.com/nexustech/webforge/commit/be77b40aba1fa209194f76e3ac67833378e8ca70))
+* **e2e:** a browser that won't close has its own processes ended, orphans included ([#2329](https://github.com/nexustech/webforge/issues/2329)) ([#2336](https://github.com/nexustech/webforge/issues/2336)) ([506aa37](https://github.com/nexustech/webforge/commit/506aa37107d4dfa4059c72f427d8573e0ad800ef))
+* **e2e:** a launch that fails part way closes the app and removes its folders ([#2292](https://github.com/nexustech/webforge/issues/2292)) ([#2295](https://github.com/nexustech/webforge/issues/2295)) ([c39b7b3](https://github.com/nexustech/webforge/commit/c39b7b399ef8ec5c4ae434094d4d9220f59ad4b0))
+* **e2e:** a test's own folder goes only once its app has closed ([#2342](https://github.com/nexustech/webforge/issues/2342)) ([#2358](https://github.com/nexustech/webforge/issues/2358)) ([6173967](https://github.com/nexustech/webforge/commit/6173967fa2187697d53bfb8b1729d5006f91052b))
+* **e2e:** autosave's kill test waits its 3 s on the runner's clock, from the edit ([#2389](https://github.com/nexustech/webforge/issues/2389)) ([#2396](https://github.com/nexustech/webforge/issues/2396)) ([4b47413](https://github.com/nexustech/webforge/commit/4b4741362ae992fa62edeec1e1c27c9e60e24827))
+* **e2e:** the update test's installer builds run as steps that report, and it runs on Windows again ([#2301](https://github.com/nexustech/webforge/issues/2301)) ([#2309](https://github.com/nexustech/webforge/issues/2309)) ([710fb30](https://github.com/nexustech/webforge/commit/710fb30efc38cd6d04cbe63072df30a9a6e806ee))
+* **editor-ui:** one kind of right-click menu, which leaves the focus where a press put it ([#1975](https://github.com/nexustech/webforge/issues/1975), part 1) ([#2313](https://github.com/nexustech/webforge/issues/2313)) ([9b85412](https://github.com/nexustech/webforge/commit/9b85412aa63e0b5a0ef6edf92156338ebca7eb21))
+* **engine:** the spacing grips and the + measure their room against the page, not its scroll size ([#2242](https://github.com/nexustech/webforge/issues/2242)) ([#2257](https://github.com/nexustech/webforge/issues/2257)) ([c9b4f17](https://github.com/nexustech/webforge/commit/c9b4f1782cdf79bc4c66ecbb5b0ecc3dbc44264e))
+* **renderer:** naming an element's place no longer throws on a form field's options ([#2199](https://github.com/nexustech/webforge/issues/2199)) ([#2202](https://github.com/nexustech/webforge/issues/2202)) ([1f8a436](https://github.com/nexustech/webforge/commit/1f8a43655f204e5d6424f519e4735443a0b89e31))
+* **site-components:** an inner shadow set per device draws on each device from its own toggle ([#2281](https://github.com/nexustech/webforge/issues/2281)) ([#2288](https://github.com/nexustech/webforge/issues/2288)) ([b1b12b9](https://github.com/nexustech/webforge/commit/b1b12b949a6bc96b49fc870debaebb2d83c9d928))
+* **tools:** the guard count gives Biome the checkout's real path, so it runs on macOS ([#2310](https://github.com/nexustech/webforge/issues/2310)) ([842558b](https://github.com/nexustech/webforge/commit/842558b8c7b6dad700537e8c7cdfd5664260265a))
+* **tools:** the raw-send guard covers more sends and listeners, and names its limits ([#1986](https://github.com/nexustech/webforge/issues/1986), part 2) ([#2302](https://github.com/nexustech/webforge/issues/2302)) ([53eb659](https://github.com/nexustech/webforge/commit/53eb6596b0286997b58e4a3b8be069ab3d624f48))
+* **tools:** the scaffolds write what the checks require ([#2384](https://github.com/nexustech/webforge/issues/2384)) ([38cac89](https://github.com/nexustech/webforge/commit/38cac896ddf985da31edc4b38fa87d495751649c))
+
 ## [0.6.0](https://github.com/nexustech/webforge/compare/v0.5.0...v0.6.0) (2026-12-08)
 
 
