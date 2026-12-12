@@ -20,9 +20,10 @@ export function readyElectron(load: Load): void {
     const why = error instanceof Error ? error.message : String(error);
     throw new Error(
       `Couldn't get Electron's binary ready for the desktop app's tests (#2390): ${why}\n` +
-        "Electron downloads it the first time it's used, so this needs the network once. Then " +
-        "run `pnpm --filter @webforge/desktop run ensure-electron`, or set " +
-        "ELECTRON_OVERRIDE_DIST_PATH to an unpacked Electron.",
+        "Electron downloads it the first time it's used, so this needs the network once: run " +
+        "the tests again once online, or set ELECTRON_OVERRIDE_DIST_PATH to an unpacked " +
+        "Electron. If an earlier run failed part-way, delete node_modules/electron/dist once " +
+        "first: Electron checks only that its executable is there.",
       { cause: error },
     );
   }

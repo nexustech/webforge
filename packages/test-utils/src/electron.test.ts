@@ -17,11 +17,20 @@ describe("readyElectron (#2390)", () => {
 
     expect(ready).toThrow(/Couldn't get Electron's binary ready.*ENOTFOUND github\.com/);
     expect(ready).toThrow(/needs the network once/);
-    expect(ready).toThrow(/ensure-electron/);
+    expect(ready).toThrow(/ELECTRON_OVERRIDE_DIST_PATH/);
+    expect(ready).toThrow(/delete node_modules\/electron\/dist once/);
     try {
       ready();
     } catch (error) {
       expect(error instanceof Error ? error.cause : undefined).toBe(offline);
     }
+  });
+
+  it("says what was thrown when it isn't an Error", () => {
+    expect(() =>
+      readyElectron(() => {
+        throw "no binary for this platform";
+      }),
+    ).toThrow(/ready for the desktop app's tests \(#2390\): no binary for this platform/);
   });
 });

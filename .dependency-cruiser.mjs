@@ -290,8 +290,9 @@ export default {
       name: "test-utils-only-in-tests",
       severity: "error",
       comment:
-        "test-utils holds fixtures and helpers for tests only. A package's Vitest setup files " +
-        "(vitest.<name>.ts beside its config) run only in its test runs, so they may use it too.",
+        "test-utils holds fixtures and helpers for tests only. A package's Vitest files " +
+        "(vitest.<name>.ts: its vitest.config.ts and the setup files beside it) run only in its " +
+        "test runs, so they may use it too.",
       from: {
         pathNot: [
           "\\.test\\.tsx?$",
