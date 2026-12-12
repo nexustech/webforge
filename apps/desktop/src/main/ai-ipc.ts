@@ -10,10 +10,10 @@ import {
   aiInternalChannels,
   aiRequestSchema,
 } from "../shared/ipc/ai.js";
-import type { StaleReason } from "../shared/ipc/project.js";
 import { e2eSwitch } from "./e2e-hooks.js";
 import { registerDomain } from "./ipc.js";
 import { sendEvent } from "./send-event.js";
+import type { OpenSite } from "./with-site.js";
 
 /** How long a query waits for the renderer's answer. */
 const QUERY_TIMEOUT_MS = 15_000;
@@ -90,9 +90,7 @@ export type AiWindow = {
 };
 
 /** Whether the opening a window listens for is still the open site's (R6). */
-export type AiSite = {
-  staleReason(sessionId: string): StaleReason | undefined;
-};
+export type AiSite = OpenSite;
 
 /** Forwards AI apps' requests to the open site's window (F-AI-1); the MCP server (4.9) uses it. */
 export type AiBridge = {
