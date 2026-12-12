@@ -10,9 +10,8 @@ import {
 import { boxOf, drag } from "./drag.js";
 import { editor } from "./editor.js";
 import { sizeWindow } from "./fits.js";
-import type { WebforgeApp } from "./launch.js";
 import { LEFT_PANELS, RIGHT_PANELS } from "./selectors.js";
-import { openPreview } from "./sites.js";
+import { openPreview, previewAddress } from "./sites.js";
 import { expect, type SiteFile, test } from "./test.js";
 
 // Cards in a row are the same height on the canvas as on the site (#1511): Features, Pricing,
@@ -45,24 +44,6 @@ test.beforeEach(async ({ app, page: window }) => {
 
 const canvas = () => editor(page).canvas;
 
-/** The address Preview opens in the default browser, caught instead. */
-async function previewAddress(app: WebforgeApp): Promise<string> {
-  await app.evaluate(({ shell }) => {
-    const opened: string[] = [];
-    Object.assign(globalThis, { opened });
-    Object.assign(shell, {
-      openExternal: async (url: string) => {
-        opened.push(url);
-      },
-    });
-  });
-  const opened = () =>
-    app.evaluate(() => (globalThis as unknown as { opened: string[] }).opened.slice());
-  await page.getByRole("banner").getByRole("button", { name: "Preview", exact: true }).click();
-  await expect.poll(opened).toHaveLength(1);
-  return (await opened())[0] ?? "";
-}
-
 test.describe(() => {
   test.use({ siteFile: cards(CARD_ROW_SECTIONS) });
 
@@ -81,7 +62,7 @@ test.describe(() => {
     let inPreview: Measured;
     try {
       const site = await browser.newPage({ viewport: { width, height: 800 } });
-      await openPreview(site, await previewAddress(app));
+      await openPreview(site, await previewAddress(app, page));
       inPreview = await cardRows(site);
     } finally {
       await browser.close();

@@ -76,6 +76,27 @@ export async function exportFromEditor(
 }
 
 /**
+ * Opens the site with the title bar's Preview, in `app`'s window `page`; the address Preview asked
+ * the system to open, caught instead of opened in the default browser. Preview asks once a click.
+ */
+export async function previewAddress(app: ElectronApplication, page: Page): Promise<string> {
+  await app.evaluate(({ shell }) => {
+    const opened: string[] = [];
+    Object.assign(globalThis, { opened });
+    Object.assign(shell, {
+      openExternal: async (url: string) => {
+        opened.push(url);
+      },
+    });
+  });
+  const opened = () =>
+    app.evaluate(() => (globalThis as unknown as { opened: string[] }).opened.slice());
+  await page.getByRole("banner").getByRole("button", { name: "Preview", exact: true }).click();
+  await expect.poll(opened).toHaveLength(1);
+  return (await opened())[0] ?? "";
+}
+
+/**
  * Opens the preview server's `url` in a browser's `site` page, once more if Windows had no socket
  * buffer free for the connection (WSAENOBUFS, `net::ERR_NO_BUFFER_SPACE`). That happened once on
  * CI's busy runner (#678), 50 ms after the same server had answered: the connection fails in the

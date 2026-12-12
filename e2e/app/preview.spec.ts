@@ -1,60 +1,25 @@
 // CommonJS: the module is the function, with `default` pointing at itself. TypeScript sees the
 // module as the namespace's `default`, so the function is its `default` again.
-import { type Browser, chromium, type ElectronApplication, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import * as jsqr from "jsqr";
 import { expectMedianWithin, hotSwapBudgetMs, UNTIL_SAVED } from "./budget.js";
 import { editOnCanvas } from "./canvas-click.js";
 import { selectText } from "./caret.js";
 import { chooseColour } from "./colour-picker.js";
 import { editor } from "./editor.js";
-import type { WebforgeApp } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
-import { openPreview } from "./sites.js";
-import { expect, test as fixture } from "./test.js";
+import { openPreview, previewAddress } from "./sites.js";
+import { expect, test } from "./test.js";
 
 // Preview (3.2, F-PV-1): the title bar's Preview opens the site in the default browser (stubbed:
 // the address it would open is kept, and opened here in Chromium), served by the preview server
 // from the open site, unsaved edits included. Each edit reaches the browser: a page reloads, a
 // colour of the theme swaps the stylesheet in place, and a page switch takes the browser along.
 
-/**
- * The app specs' fixture (test.ts), with Chromium for the pages Preview opens: one for the worker,
- * as it holds nothing of an app's, so each test's app is its own (#2375).
- */
-const test = fixture.extend<object, { readonly browser: Browser }>({
-  browser: [
-    // biome-ignore lint/correctness/noEmptyPattern: Playwright reads a fixture's needs from its first parameter, and this one needs none.
-    async ({}, use) => {
-      const browser = await chromium.launch();
-      await use(browser);
-      await browser.close();
-    },
-    { scope: "worker" },
-  ],
-});
-
-/** The addresses Preview would open in the default browser, kept instead of opened. */
-async function keepOpenedAddresses(app: Pick<ElectronApplication, "evaluate">): Promise<void> {
-  await app.evaluate(({ shell }) => {
-    const opened: string[] = [];
-    Object.assign(globalThis, { opened });
-    Object.assign(shell, {
-      openExternal: async (url: string) => {
-        opened.push(url);
-      },
-    });
-  });
-}
-
-// Each test's app keeps them from its start.
-test.use({ launch: { afterStart: keepOpenedAddresses } });
-
-/** The fixture's window, its app launched for each test. */
+/** The fixture's window, its app launched for each test (test.ts). */
 let page: Page;
-let app: WebforgeApp;
 
-test.beforeEach(({ app: launched, page: window }) => {
-  app = launched;
+test.beforeEach(({ page: window }) => {
   page = window;
 });
 
@@ -66,30 +31,19 @@ const brand = (site: Page) =>
     getComputedStyle(document.documentElement).getPropertyValue("--color-primary").trim(),
   );
 
-/** What Preview asked the system to open. */
-const opened = () =>
-  app.evaluate(() => (globalThis as unknown as { opened: string[] }).opened.slice());
-
-/** Opens the site with the title bar's Preview; the address it asked the system to open. */
-async function previewAddress(): Promise<string> {
-  const before = (await opened()).length;
-  await page.getByRole("banner").getByRole("button", { name: "Preview", exact: true }).click();
-  await expect.poll(async () => (await opened()).length).toBeGreaterThan(before);
-  return (await opened()).at(-1) ?? "";
-}
-
-test("opens the site in the browser, and every edit reaches it", async ({ browser }) => {
-  const url = await previewAddress();
-  expect(await opened()).toHaveLength(1);
+// The pages Preview opens are the test's own `context`'s, in Playwright's Chromium, closed with it.
+test("opens the site in the browser, and every edit reaches it", async ({ app, context }) => {
+  // Asked once, as `previewAddress` checks.
+  const url = await previewAddress(app, page);
   // This computer only, under the preview's secret path.
   expect(url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/[0-9a-f]{32}\/index\.html$/);
 
-  const site = await browser.newPage();
+  const site = await context.newPage();
   await openPreview(site, url);
   await expect(site.locator("h1")).toHaveText("Welcome to our business");
   // Nothing without the secret path.
   const { origin } = new URL(url);
-  expect((await openPreview(await browser.newPage(), `${origin}/index.html`))?.status()).toBe(404);
+  expect((await openPreview(await context.newPage(), `${origin}/index.html`))?.status()).toBe(404);
 
   // A word changed on the canvas: the page reloads with it. Every letter on the canvas before the
   // click that ends the edit: one typed as the click came was lost once under load (#1147).
@@ -176,10 +130,11 @@ function timeSwaps() {
 }
 
 test("swaps the stylesheet in place in under 100 ms, the median of five (#622)", async ({
-  browser,
+  app,
+  context,
 }) => {
-  const url = await previewAddress();
-  const site = await browser.newPage();
+  const url = await previewAddress(app, page);
+  const site = await context.newPage();
   await site.addInitScript(timeSwaps);
   await openPreview(site, url);
   await expect(site.locator("h1")).toBeVisible();
@@ -236,7 +191,9 @@ function decode(path: string, size: number): string | undefined {
   return jsqr.default.default(pixels, width, width)?.data;
 }
 
-test("shows the preview's address on the local network as a QR code a phone reads (3.2)", async () => {
+test("shows the preview's address on the local network as a QR code a phone reads (3.2)", async ({
+  app,
+}) => {
   // The E2E launch keeps the phone's listener on 127.0.0.1 (WEBFORGE_E2E_PHONE, #748), so no test
   // listens beyond this computer and Windows Firewall never asks; the app chooses a private
   // network's address otherwise, as main's unit tests check.
@@ -261,10 +218,11 @@ test("shows the preview's address on the local network as a QR code a phone read
 });
 
 test("moves the page's sections in once the Theme tab's Animations are on (5.46)", async ({
-  browser,
+  app,
+  context,
 }) => {
-  const url = await previewAddress();
-  const site = await browser.newPage();
+  const url = await previewAddress(app, page);
+  const site = await context.newPage();
   await openPreview(site, url);
   // The page's own sections, set to no entrance of their own, follow the theme: Off, still.
   const moving = site.locator("main [data-wf-entrance]");
