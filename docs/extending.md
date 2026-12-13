@@ -370,6 +370,7 @@ A change to what a site file may hold (a new value in a select, a new component,
   - `sessionWith(site?, pageId?)`: an editor session on a new site's starter page, unless given another;
   - `registriesForTest({ mac? })`: empty panel, command and toolbar registries, as the app creates them (Windows' keys unless `mac`), with what the window gives every area: `preferences` (a `preferencesForTest()`), `siteWide` (a `siteWideForTest()`, which agrees unless told) and `canvas` (a `canvasPointerForTest()`, which records what it's told to show);
   - `preferencesForTest({ preferences?, mode? })`: the default preferences with any given over them, in Design mode unless told; it saves nowhere and keeps each change in `saved`;
+  - `appSettingsDepsForTest(deps)`: what the app's parts of Settings are registered with, as the window gives it; `addPanelOptionsForTest(options)` (`testing/add-fixtures.ts`), and `sitePanelDepsForTest(deps)` and `pagesPanelDepsForTest(deps)` (`testing/site-fixtures.ts`), the same for the Add panel, the Site panel and the Pages actions;
   - `fakePreloadApi(overrides)`: a `window.webforge` in which every call not overridden is a `vi.fn()`, for `App`'s `api`, `Editor`'s and an area's context;
   - `storyPreloadApi(overrides)` (`testing/story-preload.ts`): the same without Vitest, which Storybook doesn't load: a call not overridden does nothing;
   - `panelStory()` and `dialogStory()`: the story helpers;

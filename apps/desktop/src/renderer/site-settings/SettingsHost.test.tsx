@@ -14,7 +14,6 @@ import { registerSiteSettings } from "./site-part.js";
 afterEach(cleanup);
 
 /** Settings… and its dialog as a window registers them (#2008), drawn with the window's dialogs. */
-
 function drawHost(commands: CommandRegistry, settings: SettingsRegistry, siteOpen: boolean) {
   const windowDialogs = createWindowDialogs();
   registerSettingsHost({ commands, windowDialogs, settings, siteOpen });
@@ -40,7 +39,7 @@ function setUp(session = sessionWith()) {
       },
     }),
   );
-  registerSiteSettings(settings, session);
+  registerSiteSettings(settings, session, () => false);
   drawHost(commands, settings, true);
   const run = (id: CommandId) =>
     act(() => {
@@ -130,7 +129,7 @@ describe("Settings… and its dialog (LF-12)", () => {
 
     let remove: () => void = () => undefined;
     act(() => {
-      remove = registerSiteSettings(settings, sessionWith());
+      remove = registerSiteSettings(settings, sessionWith(), () => false);
     });
     expect(commands.get(COMMAND_IDS.siteSettings)?.enabled).toBe(true);
     act(() => remove());

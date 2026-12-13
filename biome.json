@@ -218,21 +218,6 @@
     },
     {
       "includes": [
-        "apps/desktop/src/renderer/**/*.ts",
-        "apps/desktop/src/renderer/**/*.tsx",
-        "!**/*.test.ts",
-        "!**/*.test.tsx",
-        "!**/*.test-helper.ts",
-        "!**/*.test-helper.tsx",
-        "!**/*.stories.tsx",
-        "!apps/desktop/src/renderer/testing/**",
-        "!apps/desktop/src/renderer/shell/area.ts",
-        "!apps/desktop/src/renderer/shell/SavingFirstNote.tsx"
-      ],
-      "plugins": ["./tools/biome/no-optional-site-wide.grit"]
-    },
-    {
-      "includes": [
         "apps/desktop/src/main/log.ts",
         "apps/desktop/src/renderer/log.ts",
         "**/*.test.ts",
