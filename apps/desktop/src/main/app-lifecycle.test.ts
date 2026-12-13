@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AppLifecycle, closeThenExit } from "./app-lifecycle.js";
+import { AppLifecycle, closeThenExit, handleQuitting, type QuittingDeps } from "./app-lifecycle.js";
 
 /** A window that records how it was brought forward. */
 function fakeWindow(minimized = false) {
@@ -243,5 +243,85 @@ describe("closeThenExit", () => {
     await exiting;
 
     expect(exit).toHaveBeenCalledWith(0);
+  });
+});
+
+describe("handleQuitting (#2003)", () => {
+  /** An app whose events the test fires, recording what quitting does in `order`. */
+  function quitting(primaryInstance: boolean) {
+    const order: string[] = [];
+    const handlers = new Map<string, (event: { preventDefault(): void }) => void>();
+    let exited: () => void = () => undefined;
+    const exit = new Promise<void>((resolve) => {
+      exited = resolve;
+    });
+    const step = (name: string) => async () => {
+      order.push(name);
+    };
+    handleQuitting({
+      app: {
+        on: (event: string, handler: (event: { preventDefault(): void }) => void) => {
+          handlers.set(event, handler);
+        },
+        quit: () => order.push("quit"),
+        exit: (code?: number) => {
+          order.push(`exit ${code}`);
+          exited();
+        },
+        releaseSingleInstanceLock: () => order.push("release"),
+        isPackaged: false,
+      } as unknown as QuittingDeps["app"],
+      lifecycle: new AppLifecycle(() => []),
+      primaryInstance,
+      elementClipboard: { forgetKept: () => order.push("forget copied images") },
+      secretClipboard: { clearIfHeld: step("clear secret") },
+      aiApps: { close: step("close AI apps' server") },
+      session: { close: step("close site") },
+      features: [{ quit: step("feature's last work") }],
+      install: () => order.push("install update"),
+    });
+    const fire = (event: string) =>
+      handlers.get(event)?.({ preventDefault: () => order.push(`held ${event}`) });
+    return { order, fire, exit };
+  }
+
+  it("forgets copied images, clears the secret, closes AI apps' server, then the site, then the rest", async () => {
+    const { order, fire, exit } = quitting(true);
+
+    fire("will-quit");
+    await exit;
+
+    expect(order).toEqual([
+      "held will-quit",
+      "forget copied images",
+      "clear secret",
+      "close AI apps' server",
+      "close site",
+      "feature's last work",
+      "install update",
+      "release",
+      "exit 0",
+    ]);
+  });
+
+  it("forgets no copied images on a second launch's quit, nor releases a lock it hasn't", async () => {
+    const { order, fire, exit } = quitting(false);
+
+    fire("will-quit");
+    await exit;
+
+    expect(order).not.toContain("forget copied images");
+    expect(order).not.toContain("release");
+    expect(order.at(-1)).toBe("exit 0");
+  });
+
+  it("quits once, however often Electron says it will", async () => {
+    const { order, fire, exit } = quitting(true);
+
+    fire("will-quit");
+    fire("will-quit");
+    await exit;
+
+    expect(order.filter((each) => each === "close site")).toHaveLength(1);
   });
 });
