@@ -18,6 +18,10 @@ export function editor(page: Page) {
     left,
     /** The right panels: Edit, Site, Theme… */
     right,
+    /** The left panels folded to a strip of their tabs' icons (#1166). */
+    leftStrip: page.getByRole("navigation", { name: `${LEFT_PANELS}, collapsed` }),
+    /** The right panels folded to a strip of their tabs' icons. */
+    rightStrip: page.getByRole("navigation", { name: `${RIGHT_PANELS}, collapsed` }),
     /** The bottom panel: the Stylesheet, the AI chat… */
     drawer: page.getByRole("region", { name: "Bottom panel" }),
     /** The canvas's toolbar: zoom, device view, page shown. */

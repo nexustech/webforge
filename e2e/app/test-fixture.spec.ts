@@ -2,7 +2,10 @@ import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { ProjectStore } from "@webforge/storage";
+import { editor } from "./editor.js";
+import { sizeWindow } from "./fits.js";
 import { isRunning, REMOVE_POLL_MS, userDataOf } from "./launch.js";
+import { chooseFromMenu } from "./menus.js";
 import { expect, removeOnceGone, test, writeSite } from "./test.js";
 
 // The app's specs' fixture (#1978, test.ts) checks itself: after a test that fails, the app it
@@ -239,4 +242,30 @@ test("writeSite writes a site in English, with Home and Page not found, unless t
     language: "en-GB",
     titles: ["Fresh bread", "Not found"],
   });
+});
+
+test("a launched app's window renders while it isn't on screen, so what waits on a frame comes (#2421)", async ({
+  app,
+  page,
+}) => {
+  // Both side columns open in a wide window: the window folds the left as it's made narrow,
+  // on the resize a rendered frame fires (#1742).
+  const { left, right, leftStrip } = editor(page);
+  await sizeWindow(app, page, { width: 1440, height: 600 });
+  if (!(await left.isVisible()))
+    await chooseFromMenu(app, page, "View", "Show or Hide Left Panels");
+  await expect(left).toBeVisible();
+  await expect(right).toBeVisible();
+
+  // Hidden, as another window covering it on a shared machine would leave it, then made narrow.
+  await app.evaluate(({ BrowserWindow }) => {
+    const window = BrowserWindow.getAllWindows()[0];
+    window?.hide();
+    window?.setContentSize(960, 600);
+  });
+  try {
+    await expect(leftStrip, "the left column, folded while the window is hidden").toBeVisible();
+  } finally {
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.show());
+  }
 });

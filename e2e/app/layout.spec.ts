@@ -175,7 +175,7 @@ test.describe("window layout", () => {
   test("leaves a strip of panel icons when a column is collapsed, which opens it at a panel (UX-13)", async () => {
     const toggle = page.getByRole("button", { name: "Show or Hide Left Panels" });
     await toggle.click();
-    const strip = page.getByRole("navigation", { name: "Left panels, collapsed" });
+    const strip = editor(page).leftStrip;
     // Its own button that opens it (#1412), then the panels' icons: Layers too, from the column's
     // lower pane (ADR 0011), and the Assistant (6.9c).
     await expect(strip.getByRole("button")).toHaveText(["", "", "", "", "", ""]);
@@ -201,10 +201,7 @@ test.describe("window layout", () => {
     await expect.poll(leftWidth).toBeLessThan(2);
 
     // The strip's button opens the column on the panel it last showed.
-    await page
-      .getByRole("navigation", { name: "Left panels, collapsed" })
-      .getByRole("button", { name: "Show Left Panels" })
-      .click();
+    await editor(page).leftStrip.getByRole("button", { name: "Show Left Panels" }).click();
     await expect.poll(leftWidth).toBeGreaterThan(150);
     await expect(left.getByRole("tab", { name: "Version History" })).toHaveAttribute(
       "aria-selected",
@@ -219,9 +216,7 @@ test.describe("window layout", () => {
     await hideRight.focus();
     await page.keyboard.press("Enter");
     await expect(right).toBeHidden();
-    const showRight = page
-      .getByRole("navigation", { name: "Right panels, collapsed" })
-      .getByRole("button", { name: "Show Right Panels" });
+    const showRight = editor(page).rightStrip.getByRole("button", { name: "Show Right Panels" });
     await expect(showRight).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(right).toBeVisible();
@@ -245,7 +240,7 @@ test.describe("window layout", () => {
     await expect(right).toBeVisible();
     await page.keyboard.press("ControlOrMeta+Alt+Shift+B");
     await expect(right).toBeHidden();
-    await expect(page.getByRole("navigation", { name: "Right panels, collapsed" })).toBeVisible();
+    await expect(editor(page).rightStrip).toBeVisible();
     await page.keyboard.press("ControlOrMeta+Alt+Shift+B");
     await expect(right).toBeVisible();
     // The left panels keep their own key.

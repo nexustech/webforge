@@ -316,6 +316,7 @@ async function launch(options: LaunchOptions): Promise<WebforgeApp> {
     }
     sayingHowFarItGot(app, child === undefined ? () => "" : outputTail(child));
     if (!(options.motion ?? taggedForMotion())) await stillWindows(app);
+    await rendersOffScreen(app);
     await options.afterStart?.(app);
   });
 }
@@ -495,6 +496,25 @@ async function stillWindows(app: ElectronApplication): Promise<void> {
   };
   app.on("window", (page) => void still(page));
   await Promise.all(app.windows().map(still));
+}
+
+/**
+ * Keeps each of `app`'s windows rendering when it isn't on screen: background throttling off, in
+ * every web contents now and to come (#2421). A person looks at the window they work in, and a
+ * window on screen renders frames; a test's window on this shared machine can be covered by
+ * another session's, or hidden by a test, and with Electron's default it then renders none. The
+ * `resize`, `requestAnimationFrame` and observer callbacks a frame runs wait with it, so a column
+ * that folds as the window narrows didn't (#2421), and a dialog's closing animation stalled
+ * (`gone.ts`, #1671). It changes nothing for a window on screen, as every CI runner's is, so
+ * `e2e:perf`'s timings stay comparable. The app's own windows keep Electron's default.
+ */
+async function rendersOffScreen(app: ElectronApplication): Promise<void> {
+  await app.evaluate(({ app: electronApp, webContents }) => {
+    for (const contents of webContents.getAllWebContents()) contents.setBackgroundThrottling(false);
+    electronApp.on("web-contents-created", (_event, contents) => {
+      contents.setBackgroundThrottling(false);
+    });
+  });
 }
 
 /** How often {@link removeWhenFree} tries a folder still held, and how long it waits more each time. */
