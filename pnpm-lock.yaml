@@ -1326,6 +1326,9 @@ importers:
       '@webforge/i18n':
         specifier: workspace:*
         version: link:../i18n
+      '@webforge/test-utils':
+        specifier: workspace:*
+        version: link:../test-utils
       fast-check:
         specifier: 4.10.2
         version: 4.10.2

@@ -9,6 +9,7 @@
   },
   "devDependencies": {
     "@webforge/i18n": "workspace:*",
+    "@webforge/test-utils": "workspace:*",
     "fast-check": "4.10.2",
     "happy-dom": "21.0.4",
     "vitest": "catalog:"

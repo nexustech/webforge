@@ -6,6 +6,7 @@ import {
   type ThemeTokens,
   themeTokensSchema,
 } from "@webforge/model";
+import { scaledTestTimeout } from "@webforge/test-utils/vitest";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { inverseColors } from "./colors.js";
@@ -245,31 +246,37 @@ describe("themeContrast (AS-6)", () => {
     }
   });
 
-  it("gives fixes that, sent in any order, leave every pair they're given for reading", () => {
-    fc.assert(
-      fc.property(
-        fc.constantFrom(...bases),
-        somePage,
-        someReversed,
-        fc.boolean(),
-        (before, page, reversed, backwards) => {
-          const after = themeTokensSchema.parse({
-            ...before,
-            colors: { ...before.colors, ...page },
-            ...(before.inverse === undefined
-              ? {}
-              : { inverse: { ...before.inverse, ...reversed } }),
-          });
-          const contrast = themeContrast(before, after);
-          if (contrast === undefined) return;
-          themeContrastSchema.parse(contrast);
-          const all = allSent(after, contrast, backwards);
-          for (const pair of contrast.pairs) {
-            if (pair.fix !== undefined) expect(reads(all, pair)).toBe(true);
-          }
-        },
-      ),
-      { numRuns: 300 },
-    );
-  });
+  it(
+    "gives fixes that, sent in any order, leave every pair they're given for reading",
+    () => {
+      fc.assert(
+        fc.property(
+          fc.constantFrom(...bases),
+          somePage,
+          someReversed,
+          fc.boolean(),
+          (before, page, reversed, backwards) => {
+            const after = themeTokensSchema.parse({
+              ...before,
+              colors: { ...before.colors, ...page },
+              ...(before.inverse === undefined
+                ? {}
+                : { inverse: { ...before.inverse, ...reversed } }),
+            });
+            const contrast = themeContrast(before, after);
+            if (contrast === undefined) return;
+            themeContrastSchema.parse(contrast);
+            const all = allSent(after, contrast, backwards);
+            for (const pair of contrast.pairs) {
+              if (pair.fix !== undefined) expect(reads(all, pair)).toBe(true);
+            }
+          },
+        ),
+        { numRuns: 300 },
+      );
+    },
+    // 300 whole-palette changes on every curated theme, the size at which the property found a
+    // counterexample (PR 2189), take 1.9–5.2 s on Windows runners against the project's 5 s (#2464).
+    scaledTestTimeout(20_000),
+  );
 });
