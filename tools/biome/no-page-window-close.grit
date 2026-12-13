@@ -4,7 +4,8 @@
 // menu's. A test closes the app as a person does: `closeAsAPerson` (`e2e/cdp-app.ts`), or main's
 // `BrowserWindow.close()`. A main-process window in a test is never named `window`, so the rule
 // can tell the two apart. It can't see types: a local of its own named `top`, `parent` or `self`
-// whose `close()` is called is refused too (rename it), and an alias (`const w = window`),
+// whose `close()` is called, or a member in parentheses that names one (`(o.window).close()`), is
+// refused too (rename it, or drop the parentheses), and an alias (`const w = window`),
 // `window["close"]()` or a bare `close()` get past it.
 language js
 

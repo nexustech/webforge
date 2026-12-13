@@ -8,7 +8,7 @@ import { CommandRegistryProvider } from "../shell/command-context.js";
 import { COMMAND_IDS, type CommandId } from "../shell/command-ids.js";
 import { type CommandRegistry, createCommandRegistry } from "../shell/commands.js";
 import { createWindowDialogs, WindowDialogs } from "../shell/window-dialogs.js";
-import { preferencesForTest, sessionWith } from "../testing/fixtures.js";
+import { appSettingsDepsForTest, preferencesForTest, sessionWith } from "../testing/fixtures.js";
 import { registerSiteSettings } from "./site-part.js";
 
 afterEach(cleanup);
@@ -32,13 +32,14 @@ function setUp(session = sessionWith()) {
   // As the window's settings area does: the line runs AI apps' command (#752).
   registerAppSettings(
     settings,
-    preferences,
-    () => {
-      commands.run(COMMAND_IDS.aiApps);
-    },
-    "1.0.0",
+    appSettingsDepsForTest({
+      preferences,
+      openAiApps: () => {
+        commands.run(COMMAND_IDS.aiApps);
+      },
+    }),
   );
-  registerSiteSettings(settings, session);
+  registerSiteSettings(settings, session, () => false);
   drawHost(commands, settings, true);
   const run = (id: CommandId) =>
     act(() => {
@@ -55,10 +56,10 @@ function setUp(session = sessionWith()) {
 }
 
 describe("Settings… without a site (#1016)", () => {
-  it("offers Settings… alone, on the app's parts, with no Site Settings… to grey out", async () => {
+  it("offers Settings… alone, on the app's parts, AI apps included (#2008), with no Site Settings… to grey out", async () => {
     const commands = createCommandRegistry();
     const settings = createSettingsRegistry();
-    registerAppSettings(settings, preferencesForTest(), undefined, "1.0.0");
+    registerAppSettings(settings, appSettingsDepsForTest());
     drawHost(commands, settings, false);
 
     expect(commands.list().map((command) => command.id)).toEqual([COMMAND_IDS.settings]);
@@ -70,7 +71,7 @@ describe("Settings… without a site (#1016)", () => {
       within(dialog)
         .getAllByRole("tab")
         .map((tab) => tab.textContent),
-    ).toEqual(["Interface", "Devices", "Updates"]);
+    ).toEqual(["Interface", "Devices", "Updates", "AI apps"]);
   });
 });
 
@@ -122,13 +123,13 @@ describe("Settings… and its dialog (LF-12)", () => {
   it("keeps Site Settings… off while no site's part is there (#432 review)", () => {
     const commands = createCommandRegistry();
     const settings = createSettingsRegistry();
-    registerAppSettings(settings, preferencesForTest(), () => undefined, "1.0.0");
+    registerAppSettings(settings, appSettingsDepsForTest());
     drawHost(commands, settings, true);
     expect(commands.get(COMMAND_IDS.siteSettings)?.enabled).toBe(false);
 
     let remove: () => void = () => undefined;
     act(() => {
-      remove = registerSiteSettings(settings, sessionWith());
+      remove = registerSiteSettings(settings, sessionWith(), () => false);
     });
     expect(commands.get(COMMAND_IDS.siteSettings)?.enabled).toBe(true);
     act(() => remove());

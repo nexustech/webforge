@@ -83,6 +83,16 @@ export function removeSharedSection(
     });
 }
 
+/** What the shared-section commands take besides the registry and the session. */
+type SharedSectionCommandsDeps = {
+  /** Records the canvas's pending edits first. */
+  readonly beforeAction: () => void;
+  /** Asks for a shared section's name, to save or rename it. */
+  readonly askName: (naming: SharedSectionNaming) => void;
+  /** Asks before Delete removes copies from pages (D7). */
+  readonly siteWide: Pick<SiteWideConfirm, "confirmSiteWide">;
+};
+
 /**
  * Registers the shared-section commands (1.29, F-ED-23) in the Edit menu and the command box:
  * *Save as shared section…* for a section of the page itself; *Rename shared section…*, *Detach
@@ -94,9 +104,7 @@ export function removeSharedSection(
 export function registerSharedSectionCommands(
   registry: CommandRegistry,
   session: EditorSession,
-  beforeAction: () => void,
-  askName: (naming: SharedSectionNaming) => void,
-  siteWide: Pick<SiteWideConfirm, "confirmSiteWide">,
+  { beforeAction, askName, siteWide }: SharedSectionCommandsDeps,
 ): { readonly remove: () => void; readonly setLayoutLocked: (locked: boolean) => void } {
   let locked = false;
   /** The element of a copy selected on the page shown, if one is. */

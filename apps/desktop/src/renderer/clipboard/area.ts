@@ -48,13 +48,11 @@ export const styleCommandsArea: Area<EditorContext> = {
   register: ({ engine, session, commands, preferences, use }) =>
     engine.whileMounted(({ connection }) => {
       const styleCommands = registerStyleCommands(commands, session, connection.flush);
-      const lookCommands = registerLookCommands(
-        commands,
-        session,
-        connection.flush,
-        use(SiteWide),
-        (message) => toast(message),
-      );
+      const lookCommands = registerLookCommands(commands, session, {
+        beforeAction: connection.flush,
+        siteWide: use(SiteWide),
+        notify: (message) => toast(message),
+      });
       // Newest first: the layout locks, then the look's commands, then the style's.
       return disposers(
         styleCommands.remove,

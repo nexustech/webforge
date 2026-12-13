@@ -63,12 +63,15 @@ export async function appWindow(browser: Browser): Promise<Page> {
  * - it finds the app's processes: that one, Electron's main process, which owns the window, and
  *   each process under it that started after its parent from the same executable. A process whose
  *   parent id was reused by another program, or one the app opened (a browser), is never among
- *   them.
+ *   them;
+ * - it runs `Get-Process` once, and the window search given no process, so it posts nothing: all
+ *   that's left to load after the deadline is the few calls a window match makes, a few ms.
  * Then, on a `close` line only:
- * - past the deadline the line may give (ms since 1970), it says `late` and posts nothing;
- * - each of those processes still the one found (its start time to 10 ms) has every visible,
- *   unowned top-level window (as the taskbar shows them) sent `WM_CLOSE`, as its title bar's close
- *   button sends it;
+ * - it keeps those processes still the ones found (their start time to 10 ms);
+ * - past the deadline the line may give (ms since 1970), checked last, it says `late` and posts
+ *   nothing (#2433's review: a late post could let autosave's own save pass for the close's);
+ * - otherwise every visible, unowned top-level window of theirs (as the taskbar shows them) is
+ *   sent `WM_CLOSE`, as its title bar's close button sends it;
  * - the count posted is printed, and none exits 3.
  */
 const CLOSE_WINDOWS = String.raw`
@@ -113,18 +116,23 @@ do {
     }
   }
 } while ($added)
+# Warmed up before ready, so the close does no first-time loading after its deadline is checked:
+# Get-Process's module, and the window search (EnumWindows), given no process, so it posts nothing.
+Get-Process -Id $PID | Out-Null
+[void][WebforgeClose]::Close([uint32[]]@())
 [Console]::Out.WriteLine('ready'); [Console]::Out.Flush()
 $line = [Console]::In.ReadLine()
 if ($null -eq $line) { exit 2 }
 $parts = $line.Split(' ')
 if ($parts[0] -ne 'close') { exit 2 }
-if ($parts.Length -gt 1 -and [DateTimeOffset]::Now.ToUnixTimeMilliseconds() -gt [long]$parts[1]) {
-  [Console]::Out.WriteLine('late'); exit 5
-}
 $ids = @($app | Where-Object {
   $now = Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue
   $null -ne $now -and [Math]::Abs(($now.StartTime - $_.CreationDate).TotalMilliseconds) -lt 10
 } | ForEach-Object { [uint32]$_.ProcessId })
+# The deadline last, just before the windows are told: only the window search comes after it.
+if ($parts.Length -gt 1 -and [DateTimeOffset]::Now.ToUnixTimeMilliseconds() -gt [long]$parts[1]) {
+  [Console]::Out.WriteLine('late'); exit 5
+}
 $posted = [WebforgeClose]::Close([uint32[]]$ids)
 [Console]::Out.WriteLine($posted)
 if ($posted -lt 1) { exit 3 }
