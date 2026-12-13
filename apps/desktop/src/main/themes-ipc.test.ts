@@ -19,7 +19,7 @@ function fakeThemes(): MyThemes {
 /** My themes' calls, registered as the app registers them, on `themes` (#1981). */
 function setUp(themes: MyThemes) {
   const fake = fakeIpc();
-  myThemesFeature({ themes: themes }).register?.(fake.ipc, trustedSender);
+  myThemesFeature({ themes }).register?.(fake.ipc, trustedSender);
   return fake;
 }
 

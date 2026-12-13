@@ -122,15 +122,6 @@ export type AiBridge = {
 };
 
 /**
- * Registers the `ai` IPC calls and returns the bridge that uses them (4.8): main holds no
- * document, so each request goes to the renderer, which runs it through the command layer
- * (`@webforge/commands`) and answers with `ai:answer`. The renderer says with `ai:listening`
- * whether a site is open to ask, and which opening of it (#663): a request goes only while that
- * opening is the open site's. Once the window starts loading again (a reload, a hand-off), it
- * listens no more, and requests waiting on it settle as `not-found` at once, rather than time out
- * as `busy` and be tried again.
- */
-/**
  * Puts `ai` on main's globals (`webforgeAi`) for the E2E tests, which reach main through
  * Playwright's Electron launcher: only in an unpackaged app launched with `WEBFORGE_E2E_AI=1`, as
  * the tests launch it. Never in the installed app, nor in `pnpm dev`. Only main's own code can
@@ -158,8 +149,14 @@ export type AiDeps = {
 };
 
 /**
- * AI apps' requests to the window as a feature (4.8, #2003): `ask`, `cancel` and `changeStatus` for
- * the MCP server, and the window's answers, registered once Electron is ready.
+ * AI apps' requests to the window as a calls-only feature (4.8, #2003): the bridge (`ask`, `cancel`
+ * and `changeStatus`) for the MCP server, and the `ai` calls its `register` registers. Main holds
+ * no document, so each request goes to the renderer, which runs it through the command layer
+ * (`@webforge/commands`) and answers with `ai:answer`. The renderer says with `ai:listening`
+ * whether a site is open to ask, and which opening of it (#663): a request goes only while that
+ * opening is the open site's, so the bridge answers no site until `register` has run. Once the
+ * window starts loading again (a reload, a hand-off), it listens no more, and requests waiting on
+ * it settle as `not-found` at once, rather than time out as `busy` and be tried again.
  */
 export function aiFeature(deps: AiDeps): CallsFeature & AiBridge {
   const { window, site, timeouts = {} } = deps;

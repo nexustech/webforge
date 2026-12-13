@@ -60,7 +60,7 @@ const REPLY = "0b0c8f4e-2a6d-4c1e-9e10-3f6b1b2c4d5e";
  */
 function handlers(service: AssistantService) {
   const fake = fakeIpc();
-  assistantCallsFeature({ service: service }).register?.(fake.ipc, trustedSender);
+  assistantCallsFeature({ service }).register?.(fake.ipc, trustedSender);
   return fake;
 }
 

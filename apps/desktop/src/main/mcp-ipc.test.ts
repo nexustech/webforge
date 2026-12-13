@@ -100,7 +100,7 @@ function setUp(
 ) {
   const fake = fakeIpc();
   mcpFeature({
-    service: service,
+    service,
     installs: clientInstalls({ extensions, openExternal }),
   }).register?.(fake.ipc, trustedSender);
   return fake;

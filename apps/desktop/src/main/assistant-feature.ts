@@ -72,7 +72,7 @@ export function assistantFeature(deps: AssistantFeatureDeps): AppFeature {
           return saved.status === "skipped" ? { status: "held" } : { status: "failed" };
         },
       });
-      assistantCallsFeature({ service: service }).register(ipc, isTrustedSender);
+      assistantCallsFeature({ service }).register(ipc, isTrustedSender);
     },
   };
 }

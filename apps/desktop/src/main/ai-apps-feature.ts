@@ -63,7 +63,10 @@ export function aiAppsFeature(deps: AiAppsFeatureDeps): AiAppsFeature {
       const ai = aiFeature({ window: deps.window, site: deps.site });
       ai.register(ipc, isTrustedSender);
       bridge = ai;
-      exposeForE2eTests(ai, deps.packaged);
+      exposeForE2eTests(
+        { ask: ai.ask, cancel: ai.cancel, changeStatus: ai.changeStatus },
+        deps.packaged,
+      );
       const briefs = createSiteBriefs({ window: deps.window, templates: deps.templates });
       briefs.register(ipc, isTrustedSender);
       // Nothing listens until the person turns *AI apps* on.
@@ -116,7 +119,7 @@ export function aiAppsFeature(deps: AiAppsFeatureDeps): AiAppsFeature {
         );
       // Each kind's install (#980). Looked up as it's called: the E2E tests replace `openExternal`.
       mcpFeature({
-        service: service,
+        service,
         installs: clientInstalls({
           extensions,
           openExternal: (url) => deps.shell().openExternal(url),
