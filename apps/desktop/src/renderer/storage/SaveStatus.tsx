@@ -33,7 +33,9 @@ function failedKey(failure: AutosaveState["failure"]) {
  * A failed save is "Not saved" with a mark in the error colour, as a button (#2447): its message,
  * which says what went wrong and what to do next, is too long for the title bar (two or three
  * lines at 960 px). The message is its tooltip and its description, and a click shows it until
- * dismissed, so it never lives on hover alone.
+ * dismissed, so it never lives on hover alone. While the title bar is under 1280 px, where the app
+ * menu folds too, it's the mark alone, still named "Not saved": its words don't fit beside every
+ * other control (dialog-fit's rule 6), as "Saved"'s tick doesn't below 960 px.
  *
  * One live region holds every state, so a screen reader reads out each change, a failure's
  * message included: a region that arrives with its words already in it isn't reliably read.
@@ -85,8 +87,9 @@ function SaveFailed({ message }: { readonly message: string }) {
         <Button
           ref={button}
           variant="ghost"
-          size="sm"
-          className="gap-1"
+          size="icon"
+          // Written out in full: Tailwind finds its classes in the source as they are.
+          className="gap-1 text-xs @min-[1280px]/title-bar:w-auto @min-[1280px]/title-bar:px-2"
           aria-describedby={described}
           aria-expanded={offset !== null}
           aria-haspopup="dialog"
@@ -101,7 +104,9 @@ function SaveFailed({ message }: { readonly message: string }) {
           {/* The mark carries the colour, as the title bar's other icons do (UI1): the error red
               is under 4.5:1 as text on the title bar, and 3:1 as a mark (contrast.test.ts). */}
           <CircleAlertIcon aria-hidden className="size-3.5 text-destructive-text" />
-          {t("storage.notSaved")}
+          <span className="sr-only @min-[1280px]/title-bar:not-sr-only">
+            {t("storage.notSaved")}
+          </span>
         </Button>
       </WithTooltip>
       {/* Its description, and what the live region reads out when the save fails. */}
