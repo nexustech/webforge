@@ -237,19 +237,27 @@ const itemOf = (device: CustomDevice): DeviceItem => ({
   height: String(device.height),
 });
 
+/** What the app's parts of Settings take besides Settings' registry. */
+export type AppSettingsDeps = {
+  readonly preferences: PreferencesStore;
+  /** Opens AI apps' own dialog. */
+  readonly openAiApps: () => void;
+  /** The app's version, whose channel Updates follows until the person chooses one (5.2). */
+  readonly appVersion: string;
+  /** Whether this build looks for updates by itself, once main has said (#1746). */
+  readonly updatesAutomatic: () => boolean | undefined;
+};
+
 /**
  * The app's parts of Settings (LF-12): Interface, Devices and Updates, which save the person's
  * preferences, never an undo step; and AI apps, a line that opens its own dialog with `openAiApps`
- * (#752), left out without it (the start screen, #1016). Updates shows the channel `appVersion`
- * follows until the person chooses one (5.2). Backups joins when it has settings of its own.
+ * (#752), in both windows since the start screen has AI apps too (#2008). Updates shows the channel
+ * `appVersion` follows until the person chooses one (5.2). Backups joins when it has settings of
+ * its own.
  */
 export function registerAppSettings(
   registry: SettingsRegistry,
-  preferences: PreferencesStore,
-  openAiApps: (() => void) | undefined,
-  appVersion: string,
-  /** Whether this build looks for updates by itself, once main has said (#1746). */
-  updatesAutomatic: () => boolean | undefined = () => undefined,
+  { preferences, openAiApps, appVersion, updatesAutomatic }: AppSettingsDeps,
 ): () => void {
   const now = () => preferences.getState().preferences;
   const channel = () => updateChannelFor(now().updateChannel, appVersion);
@@ -324,26 +332,22 @@ export function registerAppSettings(
           },
         }),
     }),
-    ...(openAiApps === undefined
-      ? []
-      : [
-          registry.register({
-            id: "aiApps",
-            heading: "app",
-            // The last of App's parts.
-            order: 4,
-            open: () =>
-              settingsPart({
-                id: "aiApps",
-                heading: "app",
-                label: t("settings.aiApps"),
-                spec: aiAppsSpec(openAiApps),
-                initial: {},
-                // Nothing to keep: what AI apps changes, it changes at once.
-                save: () => undefined,
-              }),
-          }),
-        ]),
+    registry.register({
+      id: "aiApps",
+      heading: "app",
+      // The last of App's parts.
+      order: 4,
+      open: () =>
+        settingsPart({
+          id: "aiApps",
+          heading: "app",
+          label: t("settings.aiApps"),
+          spec: aiAppsSpec(openAiApps),
+          initial: {},
+          // Nothing to keep: what AI apps changes, it changes at once.
+          save: () => undefined,
+        }),
+    }),
   );
   return () => {
     stops.dispose();

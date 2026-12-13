@@ -3,7 +3,7 @@ import { join } from "node:path";
 import type { SiteSnapshot } from "@webforge/model";
 import type { Shell } from "electron";
 import type { AppFeature } from "./app-feature.js";
-import { type ExportDeps, type RunExport, registerExportHandlers } from "./export-ipc.js";
+import { type ExportDeps, exportFeature, type RunExport } from "./export-ipc.js";
 import { createExportRunner, type ExportRunner } from "./export-worker-client.js";
 import type { SiteFonts } from "./site-fonts.js";
 import type { WorkerProcess } from "./worker-process.js";
@@ -85,14 +85,14 @@ export function createExportFeature(
   return {
     runner: exports,
     register: (ipc, isTrustedSender) => {
-      registerExportHandlers(ipc, isTrustedSender, {
+      exportFeature({
         dialogs: deps.dialogs,
         runExport,
         sendProgress: deps.sendProgress,
         site: deps.site,
         open: openExport(deps.shell, deps.exists),
         show: showExport(deps.shell, deps.exists),
-      });
+      }).register(ipc, isTrustedSender);
     },
     // The worker goes, and the images it kept in memory with it (R15).
     site: { closed: () => exports.close() },

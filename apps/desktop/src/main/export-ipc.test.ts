@@ -8,8 +8,8 @@ import {
   type ExportDeps,
   type ExportDialogs,
   type ExportSite,
+  exportFeature,
   type RunExport,
-  registerExportHandlers,
   toExportResult,
 } from "./export-ipc.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
@@ -98,7 +98,7 @@ function setUp(dialogs: ExportDialogs, run: RunExport | ExportOutcome = exported
     open: vi.fn(async (): Promise<"opened" | "missing"> => "opened"),
     show: vi.fn(async (): Promise<"opened" | "missing"> => "opened"),
   } satisfies ExportDeps;
-  registerExportHandlers(fake.ipc, trustedSender, deps);
+  exportFeature(deps).register?.(fake.ipc, trustedSender);
   // Each call as the window loaded for opening A sends it, typed by the contract (#1981).
   return {
     ...deps,
@@ -123,7 +123,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("registerExportHandlers", () => {
+describe("exportFeature", () => {
   it("exports to the folder the person chose, returning its name and what the report needs", async () => {
     const { invoke, runExport, choices } = setUp(toFolder("/sites/my-site"));
 

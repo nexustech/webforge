@@ -12,7 +12,6 @@ import {
   type Preview,
   type PreviewDeps,
   previewFeature,
-  registerPreviewHandlers,
   savePage,
 } from "./preview-ipc.js";
 import type { PreviewBuild, PreviewServer } from "./preview-server.js";
@@ -505,12 +504,15 @@ describe("createPreview (3.2)", () => {
   });
 });
 
-describe("registerPreviewHandlers (3.2)", () => {
+describe("previewFeature (3.2)", () => {
   /** The preview's calls over a preview of their own, registered as the app registers them. */
   function setUp() {
     const fake = fakeIpc();
     const made = previewOf();
-    registerPreviewHandlers(fake.ipc, trustedSender, made.preview, PAGE_SAVES);
+    previewFeature({ preview: made.preview, saves: PAGE_SAVES }).register?.(
+      fake.ipc,
+      trustedSender,
+    );
     return { ...made, fake };
   }
 
@@ -627,7 +629,7 @@ describe("previewFeature (A12)", () => {
   it("handles the preview calls, and stops the preview when the site closes", () => {
     const close = vi.fn(async () => undefined);
     const preview = { close } as Partial<Preview> as Preview;
-    const feature = previewFeature(preview, PAGE_SAVES);
+    const feature = previewFeature({ preview, saves: PAGE_SAVES });
     const fake = fakeIpc();
 
     feature.register?.(fake.ipc, trustedSender);

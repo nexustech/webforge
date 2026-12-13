@@ -5,7 +5,7 @@ import { publishChannels } from "../shared/ipc/publish.js";
 import { createExportRunner } from "./export-worker-client.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { loggedLines, MARKER } from "./log-capture.test-helper.js";
-import { registerPublishRun } from "./publish-run.js";
+import { publishRunFeature } from "./publish-run.js";
 import type { WorkerProcess } from "./worker-process.js";
 
 // A publish job carries the destination's sign-in to the worker (ADR 0018 §1). Nothing on its way
@@ -74,7 +74,7 @@ describe("a publish's sign-in reaches no log (ADR 0018 §1)", () => {
   it("not when something the handler didn't expect throws with it", async () => {
     const lines = loggedLines();
     const fake = fakeIpc();
-    registerPublishRun(fake.ipc, trustedSender, {
+    publishRunFeature({
       site: () => ({
         withStore: async () => {
           throw new Error(`could not read with ${MARKER}`);
@@ -92,7 +92,7 @@ describe("a publish's sign-in reaches no log (ADR 0018 §1)", () => {
       flush: async () => undefined,
       openExternal: async () => undefined,
       holdManifest: () => () => undefined,
-    });
+    }).register?.(fake.ipc, trustedSender);
 
     const result = await fake.invoke(
       publishChannels.publish,

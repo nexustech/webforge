@@ -115,6 +115,16 @@ const CHANGES_LAYOUT: ReadonlySet<CanvasAction> = new Set([
   "moveDown",
 ]);
 
+/** What the canvas's commands take besides the registry. */
+export type CanvasCommandsDeps = {
+  /** The canvas engine, which performs each action on its selected element. */
+  readonly engine: CanvasEngine;
+  /** Records the canvas's pending edits first. */
+  readonly beforeAction: () => void;
+  /** Duplicates, deletes or moves every element selected, while several are (1.31). */
+  readonly bulk: (action: BulkCanvasAction) => void;
+};
+
 /**
  * Registers the canvas's keyboard actions as commands, so the Edit menu, the command box and their
  * shortcuts all reach them: arrows select, Mod+arrows walk the page's tree (parent, child,
@@ -128,9 +138,7 @@ const CHANGES_LAYOUT: ReadonlySet<CanvasAction> = new Set([
  */
 export function registerCanvasCommands(
   registry: CommandRegistry,
-  engine: CanvasEngine,
-  beforeAction: () => void,
-  bulk?: (action: BulkCanvasAction) => void,
+  { engine, beforeAction, bulk }: CanvasCommandsDeps,
 ): {
   readonly remove: () => void;
   readonly setHasSelection: (selected: boolean) => void;
@@ -145,8 +153,7 @@ export function registerCanvasCommands(
     for (const command of CANVAS_COMMANDS) {
       if (NEEDS_SELECTION.has(command.action)) {
         const layout = CHANGES_LAYOUT.has(command.action);
-        const one =
-          ONE_ELEMENT.has(command.action) || (isBulk(command.action) && bulk === undefined);
+        const one = ONE_ELEMENT.has(command.action);
         // Why it's off, for the Edit menu, the command box and the Layers toolbar (#1010): with
         // several selected, one that acts on one element asks for one (#2187).
         const why = !selected
@@ -171,7 +178,7 @@ export function registerCanvasCommands(
         ),
         run: () => {
           beforeAction();
-          if (several && bulk !== undefined && isBulk(command.action)) {
+          if (several && isBulk(command.action)) {
             bulk(command.action);
             return;
           }

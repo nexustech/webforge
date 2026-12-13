@@ -10,9 +10,9 @@ import { IPC_FAILED } from "./ipc.js";
 import {
   createKeyFiles,
   type KeyFiles,
+  publishCallsFeature,
   readHostKey,
   readKeyFile,
-  registerPublishHandlers,
   testConnection,
 } from "./publish-ipc.js";
 
@@ -25,7 +25,10 @@ function setUp(
   keys: KeyFiles = createKeyFiles(),
 ) {
   const fake = fakeIpc();
-  registerPublishHandlers(fake.ipc, trustedSender, { chooseKeyFile, timeoutMs: 2_000 }, keys);
+  publishCallsFeature({ parts: { chooseKeyFile, timeoutMs: 2_000 }, keys: keys }).register?.(
+    fake.ipc,
+    trustedSender,
+  );
   return fake;
 }
 

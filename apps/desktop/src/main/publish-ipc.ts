@@ -9,7 +9,6 @@ import {
   PRIVATE_KEY_MAX,
 } from "@webforge/model";
 import { PublishError } from "@webforge/publish/light";
-import type { IpcMain } from "electron";
 import type {
   ConnectionResult,
   HostKeyResult,
@@ -157,37 +156,40 @@ export async function readKeyFile(path: string, keys: KeyFiles): Promise<KeyFile
   }
 }
 
-/** Registers the `publish` IPC calls (Phase 4): file-transfer destinations' tests (4.3). */
-export function registerPublishHandlers(
-  ipc: Pick<IpcMain, "handle">,
-  isTrustedSender: (senderUrl: string) => boolean,
-  parts: PublishParts,
-  keys: KeyFiles = createKeyFiles(),
-): void {
-  const timeoutMs = parts.timeoutMs ?? TIMEOUT_MS;
-  registerDomain(
-    ipc,
-    isTrustedSender,
-    {
-      testConnection: publishChannels.testConnection,
-      readHostKey: publishChannels.readHostKey,
-      chooseKeyFile: publishChannels.chooseKeyFile,
-    },
-    {
-      testConnection: (destination, signIn, trust) =>
-        testConnection(destination, signIn, trust, keys, timeoutMs),
-      readHostKey: (host, port) => readHostKey(host, port, timeoutMs),
-      chooseKeyFile: async () => {
-        const path = await parts.chooseKeyFile();
-        return path === undefined ? { status: "cancelled" } : readKeyFile(path, keys);
-      },
-    },
-  );
-}
+/** What the `publish` calls work with (#2003). */
+export type PublishCallsDeps = {
+  readonly parts: PublishParts;
+  /** Where a destination's key files are read from: the app's own (`createKeyFiles`). */
+  readonly keys: KeyFiles;
+};
 
-/** The `publish` calls as a feature of the app (A12, #985). */
-export function publishCallsFeature(parts: PublishParts, keys: KeyFiles): AppFeature {
+/**
+ * The `publish` calls as a feature of the app (Phase 4, A12, #985, #2003): file-transfer
+ * destinations' tests (4.3).
+ */
+export function publishCallsFeature(deps: PublishCallsDeps): AppFeature {
   return {
-    register: (ipc, isTrustedSender) => registerPublishHandlers(ipc, isTrustedSender, parts, keys),
+    register(ipc, isTrustedSender) {
+      const { parts, keys } = deps;
+      const timeoutMs = parts.timeoutMs ?? TIMEOUT_MS;
+      registerDomain(
+        ipc,
+        isTrustedSender,
+        {
+          testConnection: publishChannels.testConnection,
+          readHostKey: publishChannels.readHostKey,
+          chooseKeyFile: publishChannels.chooseKeyFile,
+        },
+        {
+          testConnection: (destination, signIn, trust) =>
+            testConnection(destination, signIn, trust, keys, timeoutMs),
+          readHostKey: (host, port) => readHostKey(host, port, timeoutMs),
+          chooseKeyFile: async () => {
+            const path = await parts.chooseKeyFile();
+            return path === undefined ? { status: "cancelled" } : readKeyFile(path, keys);
+          },
+        },
+      );
+    },
   };
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createSettingsRegistry } from "../editor/settings-registry.js";
-import { preferencesForTest } from "../testing/fixtures.js";
+import { appSettingsDepsForTest, preferencesForTest } from "../testing/fixtures.js";
 import { registerAppSettings } from "./app-settings.js";
 
 /** The part `id` of Settings › App as the window opens it, for an app at `version`. */
@@ -13,10 +13,7 @@ function appPart(
   const registry = createSettingsRegistry();
   registerAppSettings(
     registry,
-    preferences,
-    () => undefined,
-    version,
-    () => automatic,
+    appSettingsDepsForTest({ preferences, appVersion: version, updatesAutomatic: () => automatic }),
   );
   const part = registry
     .list()
