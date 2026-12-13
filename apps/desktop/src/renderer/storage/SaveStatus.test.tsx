@@ -48,29 +48,36 @@ describe("SaveStatus (P2, #1195)", () => {
 
   it("is a short Not saved button when a save failed, described by the message (#2447)", () => {
     const store = renderStatus("saving");
+    const status = screen.getByRole("status");
 
     act(() => store.setState({ status: "error" }));
     const button = screen.getByRole("button", { name: "Not saved" });
-    expect(screen.getByRole("status").getAttribute("data-status")).toBe("error");
+    // The same live region, its words changed, so a screen reader reads the failure out.
+    expect(screen.getByRole("status")).toBe(status);
+    expect(status.getAttribute("data-status")).toBe("error");
+    expect(status.textContent).toBe("Not savedNot saved. Webforge will try again.");
     expect(button.getAttribute("aria-expanded")).toBe("false");
     expect(described(button)).toBe("Not saved. Webforge will try again.");
   });
 
-  it("shows the message on a click, until it's dismissed (#2447)", async () => {
+  it("shows the message on a click until it's dismissed, the focus kept on Not saved (#2447)", async () => {
     const store = renderStatus("saving");
     act(() => store.setState({ status: "error", failure: "stale-session" }));
     const button = screen.getByRole("button", { name: "Not saved" });
+    act(() => button.focus());
 
     act(() => button.click());
     const popover = await screen.findByRole("dialog", { name: "Not saved" });
     expect(popover.textContent).toBe(NOT_OPEN);
     expect(button.getAttribute("aria-expanded")).toBe("true");
+    expect(document.activeElement).toBe(button);
 
     act(() => {
-      popover.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      button.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     });
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(button.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(button);
   });
 
   it("says why, by what stopped the save: an older version's copy, or another site (#1525, #2447)", () => {

@@ -8,7 +8,8 @@ import { reportFailure } from "../log.js";
 /**
  * What the title bar shows (P2): `saved` once every change is in the file, `unsaved` while a save
  * is due, `saving` during one, `error` when the last save failed (the next change or Ctrl/Cmd+S
- * tries again).
+ * tries again, unless main refused the window's site as no longer open: `stale-session`, after
+ * which nothing does).
  */
 export type SaveStatus = "saved" | "unsaved" | "saving" | "error";
 
@@ -78,6 +79,8 @@ export function createAutosave(options: AutosaveOptions): Autosave {
   /** The save in progress; saves run one after another so they never race in the file. */
   let running: Promise<void> | undefined;
   let disposed = false;
+  /** Main refused this window's site as no longer open (#2447): nothing more is sent. */
+  let refused = false;
 
   const clearTimers = () => {
     if (idleTimer !== undefined) timers.clearTimeout(idleTimer);
@@ -118,6 +121,7 @@ export function createAutosave(options: AutosaveOptions): Autosave {
       // Until it does, the title bar says these changes weren't saved, not "Saving…" for good
       // (#2447). Nothing tries again: autosave stops here.
       status.setState({ status: "error", failure: "stale-session" });
+      refused = true;
       disposed = true;
       clearTimers();
       unsubscribe();
@@ -148,6 +152,10 @@ export function createAutosave(options: AutosaveOptions): Autosave {
     // Wait for a save in progress, then save what changed since it started.
     while (running !== undefined) {
       await running;
+    }
+    // The save it waited for was refused: another would be too, and would say "Saving…" for good.
+    if (refused) {
+      return;
     }
     if (saved === options.document.getState() && status.getState().status === "saved") {
       clearTimers();

@@ -1,7 +1,7 @@
 import { Button, PointPopover, useMenuClearance, WithTooltip } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { CheckIcon, InfoIcon } from "lucide-react";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
 import type { AutosaveState } from "./autosave.js";
@@ -30,26 +30,34 @@ function failedKey(failure: AutosaveState["failure"]) {
  * for its save already counts as saving. While the title bar is narrow (#1195), "Saved" is its
  * tick, its words in its tooltip and still read out; saving keeps its words.
  *
- * A failed save is "Not saved" with a mark in the error colour, as a button (#2447): its message, which says
- * what went wrong and what to do next, is too long for the title bar (two or three lines at 960 px).
- * The message is its tooltip and its description, and a click shows it until dismissed, so it
- * never lives on hover alone.
+ * A failed save is "Not saved" with a mark in the error colour, as a button (#2447): its message,
+ * which says what went wrong and what to do next, is too long for the title bar (two or three
+ * lines at 960 px). The message is its tooltip and its description, and a click shows it until
+ * dismissed, so it never lives on hover alone.
+ *
+ * One live region holds every state, so a screen reader reads out each change, a failure's
+ * message included: a region that arrives with its words already in it isn't reliably read.
  */
 export function SaveStatus({ status }: SaveStatusProps) {
   const current = useStore(status, (state) => state.status);
   const failure = useStore(status, (state) => state.failure);
-  if (current === "error") {
-    return <SaveFailed message={t(failedKey(failure))} />;
-  }
-  const label = current === "saved" ? t("storage.saved") : t("storage.saving");
-  const saved = current === "saved";
+  return (
+    <div role="status" data-status={current} className="flex items-center">
+      {current === "error" ? (
+        <SaveFailed message={t(failedKey(failure))} />
+      ) : (
+        <SavedOrSaving saved={current === "saved"} />
+      )}
+    </div>
+  );
+}
+
+/** "Saved", or "Saving…". */
+function SavedOrSaving({ saved }: { readonly saved: boolean }) {
+  const label = saved ? t("storage.saved") : t("storage.saving");
   return (
     <WithTooltip tooltip={label}>
-      <p
-        className="m-0 flex items-center text-sm text-muted-foreground"
-        role="status"
-        data-status={current}
-      >
+      <p className="m-0 flex items-center text-sm text-muted-foreground">
         {/* Written out in full: Tailwind finds its classes in the source as they are. */}
         {saved ? <CheckIcon aria-hidden className="size-4 @min-[960px]/title-bar:hidden" /> : null}
         <span className={saved ? "sr-only @min-[960px]/title-bar:not-sr-only" : undefined}>
@@ -60,23 +68,35 @@ export function SaveStatus({ status }: SaveStatusProps) {
   );
 }
 
-/** A failed save's status: "Not saved", whose tooltip and popover say `message`. */
+/** A failed save's status: "Not saved", whose tooltip, description and popover say `message`. */
 function SaveFailed({ message }: { readonly message: string }) {
-  const [shown, setShown] = useState<DOMRect | null>(null);
+  // How far below the button the popover opens, while it's open.
+  const [offset, setOffset] = useState<number | null>(null);
+  const button = useRef<HTMLButtonElement>(null);
   const described = useId();
   // Below the title bar, as its menus open (#1536): it holds the window's controls.
   const clearance = useMenuClearance();
   return (
-    <div role="status" data-status="error" className="flex items-center">
-      <WithTooltip tooltip={message}>
+    <>
+      {/* No tooltip while the popover says it: it would repeat it, and as the top layer take the
+          Escape meant for the popover. WithTooltip, as it keeps the button when its tooltip goes
+          (Button's own `tooltip` would remount it, and the focus with it). */}
+      <WithTooltip tooltip={offset === null ? message : undefined}>
         <Button
+          ref={button}
           variant="ghost"
           size="sm"
           className="gap-1"
           aria-describedby={described}
-          aria-expanded={shown !== null}
+          aria-expanded={offset !== null}
           aria-haspopup="dialog"
-          onClick={(event) => setShown(event.currentTarget.getBoundingClientRect())}
+          onClick={(event) =>
+            setOffset(
+              offset === null
+                ? Math.max(4, clearance - event.currentTarget.getBoundingClientRect().bottom)
+                : null,
+            )
+          }
         >
           {/* The mark carries the colour, as the title bar's other icons do (UI1): the error red
               is under 4.5:1 as text on the title bar, and 3:1 as a mark (contrast.test.ts). */}
@@ -84,25 +104,25 @@ function SaveFailed({ message }: { readonly message: string }) {
           {t("storage.notSaved")}
         </Button>
       </WithTooltip>
-      {/* Its description whenever it has the focus, not only while the tooltip shows. */}
-      <span id={described} hidden>
+      {/* Its description, and what the live region reads out when the save fails. */}
+      <span id={described} className="sr-only">
         {message}
       </span>
-      {shown === null ? null : (
-        <PointPopover
-          at={{ x: shown.left, y: shown.top }}
-          size={{ width: shown.width, height: shown.height }}
-          open
-          onOpenChange={(open) => {
-            if (!open) setShown(null);
-          }}
-          label={t("storage.notSaved")}
-          side="bottom"
-          sideOffset={Math.max(4, clearance - shown.bottom)}
-        >
-          <p className="m-0 max-w-72 text-xs">{message}</p>
-        </PointPopover>
-      )}
-    </div>
+      <PointPopover
+        anchor={button}
+        open={offset !== null}
+        onOpenChange={(open) => {
+          if (!open) setOffset(null);
+        }}
+        label={t("storage.notSaved")}
+        side="bottom"
+        sideOffset={offset ?? 4}
+        // The focus stays on "Not saved", which shows it and already has the message as its
+        // description; the popover holds nothing to focus. Escape still closes it.
+        onOpenAutoFocus={(event) => event.preventDefault()}
+      >
+        <p className="m-0 max-w-72 text-xs">{message}</p>
+      </PointPopover>
+    </>
   );
 }

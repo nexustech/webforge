@@ -210,6 +210,22 @@ describe("createAutosave", () => {
     expect(autosave.status.getState()).toEqual({ status: "error", failure: "stale-session" });
   });
 
+  it("sends nothing more from a flush that waited on the refused save (#2447)", async () => {
+    let release: (result: CommitResult) => void = () => undefined;
+    commit.mockImplementationOnce(() => new Promise((resolve) => (release = resolve)));
+    start();
+    edit("One");
+    const refusedSave = autosave.flush();
+    // A blur, Ctrl/Cmd+S or main's flush request while that save is still out.
+    edit("Two");
+    const waiting = autosave.flush();
+    release({ status: "failed", reason: "stale-session" });
+    await Promise.all([refusedSave, waiting]);
+
+    expect(commit).toHaveBeenCalledOnce();
+    expect(autosave.status.getState()).toEqual({ status: "error", failure: "stale-session" });
+  });
+
   it("stops saving once disposed", async () => {
     start();
     edit("One");

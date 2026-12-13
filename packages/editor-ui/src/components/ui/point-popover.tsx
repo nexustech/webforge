@@ -1,5 +1,5 @@
 import { Popover as PopoverPrimitive } from "radix-ui";
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps, ReactNode, RefObject } from "react";
 import { cn } from "../../lib/cn.js";
 import { useMenuCollision } from "./menu-clearance.js";
 import type { MenuPoint } from "./row-actions.js";
@@ -22,41 +22,71 @@ export const POPOVER_EDGE_ROOM = 8;
  * menu: for a field a menu can't hold, as a menu holds only its items (a spacing grip's size in px,
  * #1830). With a `size`, it opens from the box of that size at `at`, never covering it. Not modal:
  * the rest of the window stays as it is. It sits inside the window and below its title bar.
+ *
+ * Or it opens from an `anchor`, a control of the caller's that acts as its trigger (#2447): it
+ * follows the control as the window lays out again, a click on the control isn't a click outside
+ * (so the control's own click can close it), and closing gives the control the focus back.
  */
 export function PointPopover({
   at,
   size,
+  anchor,
   open,
   onOpenChange,
   label,
   side,
   sideOffset = 4,
+  onOpenAutoFocus,
   onCloseAutoFocus,
   className,
   children,
-}: {
-  readonly at: MenuPoint;
-  readonly size?: { readonly width: number; readonly height: number } | undefined;
+}: (
+  | {
+      readonly at: MenuPoint;
+      readonly size?: { readonly width: number; readonly height: number } | undefined;
+      readonly anchor?: undefined;
+    }
+  | {
+      readonly anchor: RefObject<HTMLElement | null>;
+      readonly at?: undefined;
+      readonly size?: undefined;
+    }
+) & {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
   /** Its name, as a dialog's. */
   readonly label: string;
   readonly side?: ComponentProps<typeof PopoverPrimitive.Content>["side"];
   readonly sideOffset?: number;
+  /** As Radix's: prevent it to leave the focus where it is, on the `anchor`, say. */
+  readonly onOpenAutoFocus?: ComponentProps<typeof PopoverPrimitive.Content>["onOpenAutoFocus"];
   readonly onCloseAutoFocus?: ComponentProps<typeof PopoverPrimitive.Content>["onCloseAutoFocus"];
   readonly className?: string;
   readonly children: ReactNode;
 }) {
   const collision = useMenuCollision(POPOVER_EDGE_ROOM);
+  // The anchor's focus back when it closes, unless the caller says where it goes.
+  const closeAutoFocus =
+    onCloseAutoFocus ??
+    (anchor === undefined
+      ? undefined
+      : (event: Event) => {
+          event.preventDefault();
+          anchor.current?.focus();
+        });
   return (
     <PopoverPrimitive.Root open={open} onOpenChange={onOpenChange}>
-      <PopoverPrimitive.Anchor asChild>
-        <span
-          aria-hidden
-          className="pointer-events-none fixed size-0"
-          style={{ left: at.x, top: at.y, width: size?.width, height: size?.height }}
-        />
-      </PopoverPrimitive.Anchor>
+      {anchor === undefined ? (
+        <PopoverPrimitive.Anchor asChild>
+          <span
+            aria-hidden
+            className="pointer-events-none fixed size-0"
+            style={{ left: at.x, top: at.y, width: size?.width, height: size?.height }}
+          />
+        </PopoverPrimitive.Anchor>
+      ) : (
+        <PopoverPrimitive.Anchor virtualRef={anchor} />
+      )}
       <PopoverPrimitive.Portal>
         <PopoverPrimitive.Content
           aria-label={label}
@@ -65,7 +95,13 @@ export function PointPopover({
           sideOffset={sideOffset}
           collisionPadding={collision}
           className={cn(POPOVER_SURFACE_CLASSES, "p-2", className)}
-          {...(onCloseAutoFocus === undefined ? {} : { onCloseAutoFocus })}
+          onInteractOutside={(event) => {
+            // The anchor is its trigger: its own click opens and closes it.
+            const target = event.target;
+            if (target instanceof Node && anchor?.current?.contains(target)) event.preventDefault();
+          }}
+          {...(onOpenAutoFocus === undefined ? {} : { onOpenAutoFocus })}
+          {...(closeAutoFocus === undefined ? {} : { onCloseAutoFocus: closeAutoFocus })}
         >
           {children}
         </PopoverPrimitive.Content>

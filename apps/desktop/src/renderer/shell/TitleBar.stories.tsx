@@ -586,6 +586,27 @@ const openNotSaved: Story["play"] = async ({ canvasElement }) => {
   await within(canvasElement.ownerDocument.body).findByRole("dialog", { name: "Not saved" });
 };
 
+/**
+ * Opens "Not saved" as {@link openNotSaved} does, having first checked, in a browser, what
+ * happy-dom can't show: a second click closes it, as its expanded state says; Escape closes it
+ * with the focus left on "Not saved", never dropped on the page (#2447).
+ */
+const notSavedOpensAndCloses: Story["play"] = async (context) => {
+  const body = within(context.canvasElement.ownerDocument.body);
+  const button = within(context.canvasElement).getByRole("button", { name: "Not saved" });
+  await userEvent.click(button);
+  await body.findByRole("dialog", { name: "Not saved" });
+  await expect(button).toHaveFocus();
+  await userEvent.click(button);
+  await expect(button).toHaveAttribute("aria-expanded", "false");
+  await userEvent.click(button);
+  await body.findByRole("dialog", { name: "Not saved" });
+  await userEvent.keyboard("{Escape}");
+  await expect(button).toHaveAttribute("aria-expanded", "false");
+  await expect(button).toHaveFocus();
+  await openNotSaved(context);
+};
+
 /** A failed save clicked, at 960 px: what went wrong, and that it will be tried again. */
 export const SaveFailedOpenAt960: Story = {
   tags: ["wide-window"],
@@ -596,7 +617,7 @@ export const SaveFailedOpenAt960: Story = {
       saveStatus={savedAs({ status: "error", failure: "unknown" })}
     />
   ),
-  play: openNotSaved,
+  play: notSavedOpensAndCloses,
 };
 
 /**
