@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { NodeDoc, SiteDoc } from "@webforge/model";
 import { within } from "storybook/test";
 import { starterSite } from "../../../shared/starter-site.js";
-import { createPreferencesStore } from "../../shell/preferences-store.js";
+import { preferencesForTest } from "../../testing/fixtures.js";
 import { stylePreviewsForTest } from "../../testing/item-previews.js";
 import { dialogStory, scrollToTop } from "../../testing/stories.js";
 import { itemCssForTest, themeAsksForTest } from "../../testing/theme-fixtures.js";
@@ -59,7 +59,7 @@ const groupStory = (
           session={session}
           state={state}
           asks={themeAsksForTest()}
-          preferences={createPreferencesStore()}
+          preferences={preferencesForTest()}
           itemPreviews={stylePreviewsForTest}
           itemCss={itemCssForTest()}
         />

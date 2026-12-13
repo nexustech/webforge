@@ -4,10 +4,9 @@ import { inAdvancedMode } from "@webforge/editor-ui/simple-mode";
 import type { NodeDoc, SiteDoc } from "@webforge/model";
 import { useState } from "react";
 import { userEvent, within } from "storybook/test";
-import { DEFAULT_PREFERENCES } from "../../shared/ipc/prefs.js";
 import { starterSite } from "../../shared/starter-site.js";
 import { fieldRenderers } from "../fields/index.js";
-import { createPreferencesStore } from "../shell/preferences-store.js";
+import { preferencesForTest } from "../testing/fixtures.js";
 import { dialogStory } from "../testing/stories.js";
 import { storyPreloadApi } from "../testing/story-preload.js";
 import { EditPanelHost } from "./EditPanelHost.js";
@@ -67,8 +66,8 @@ function Panel({
     return fieldRenderers({
       api: storyPreloadApi(),
       session,
-      preferences: createPreferencesStore({
-        preferences: { ...DEFAULT_PREFERENCES, editorLevel: "advanced" },
+      preferences: preferencesForTest({
+        preferences: { editorLevel: "advanced" },
       }),
       imagePicks: { request: () => undefined, take: () => false, subscribe: () => () => undefined },
     });

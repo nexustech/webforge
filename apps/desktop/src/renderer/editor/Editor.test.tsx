@@ -17,8 +17,8 @@ import { ContextualToolbarsProvider } from "../shell/contextual-toolbar-context.
 import { createContextualToolbars } from "../shell/contextual-toolbars.js";
 import { PanelRegistryProvider, usePanels } from "../shell/panel-context.js";
 import { createPanelRegistry, type PanelRegistry } from "../shell/panels.js";
-import { createPreferencesStore, type PreferencesStore } from "../shell/preferences-store.js";
-import { sessionWith } from "../testing/fixtures.js";
+import type { PreferencesStore } from "../shell/preferences-store.js";
+import { preferencesForTest, sessionWith } from "../testing/fixtures.js";
 import { fakePreloadApi } from "../testing/preload.js";
 import { windowServicesForTest } from "../testing/window-services.js";
 import type { WindowContext } from "./areas.js";
@@ -66,7 +66,7 @@ describe("Editor", () => {
     registry = createCommandRegistry();
     panels = createPanelRegistry();
     api = fakePreloadApi({ canvas: { compileCss } });
-    preferences = createPreferencesStore();
+    preferences = preferencesForTest();
     services = windowServicesForTest({
       api,
       session,
@@ -389,11 +389,9 @@ describe("Editor", () => {
   });
 
   it("shows the favourites it is given, and saves what the Add panel changes, once (1.34)", async () => {
-    const save = vi.fn(async () => undefined);
-    const preferences = createPreferencesStore(
-      { preferences: { ...DEFAULT_PREFERENCES, add: { favourites: ["Faq"], recent: [] } } },
-      { preferences: save },
-    );
+    const preferences = preferencesForTest({
+      preferences: { add: { favourites: ["Faq"], recent: [] } },
+    });
     await act(async () =>
       root.render(
         <CommandRegistryProvider registry={registry}>
@@ -415,17 +413,15 @@ describe("Editor", () => {
     );
     const firstGroup = () => container.querySelector("ul[aria-label]")?.getAttribute("aria-label");
     expect(firstGroup()).toBe("Favourites");
-    expect(save).not.toHaveBeenCalled();
+    expect(preferences.saved).toEqual([]);
 
     await act(async () => registry.run("add.item.Hero"));
-    expect(save).toHaveBeenCalledExactlyOnceWith({
-      add: { favourites: ["Faq"], recent: ["Hero"] },
-    });
+    expect(preferences.saved).toEqual([{ add: { favourites: ["Faq"], recent: ["Hero"] } }]);
 
     // Preferences changed elsewhere are shown, and saved once, by what changed them.
     await act(async () => preferences.change({ add: { favourites: [], recent: ["Faq"] } }));
     expect(firstGroup()).toBe("Recently used");
-    expect(save).toHaveBeenCalledTimes(2);
+    expect(preferences.saved).toHaveLength(2);
   });
 
   it("undoes back to a step from the title bar in one jump, a gesture in progress dropped first (UX-16)", async () => {
@@ -557,7 +553,7 @@ describe("Editor", () => {
                 services={services}
                 api={api}
                 createEngine={() => content}
-                preferences={createPreferencesStore({ mode: "content" })}
+                preferences={preferencesForTest({ mode: "content" })}
               />
             </ContextualToolbarsProvider>
           </PanelRegistryProvider>

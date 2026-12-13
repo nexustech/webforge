@@ -11,16 +11,14 @@ import {
 import { siteLibrary } from "@webforge/site-components";
 import { describedText } from "@webforge/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_PREFERENCES } from "../../shared/ipc/prefs.js";
 import { starterSite } from "../../shared/starter-site.js";
 import { currentPage } from "../editor/editor-session.js";
 import { saveAsSharedSection } from "../editor/shared-sections.js";
 import { createCommandRegistry } from "../shell/commands.js";
 import { PanelRegistryProvider, usePanels } from "../shell/panel-context.js";
 import { createPanelRegistry, type PanelRegistry } from "../shell/panels.js";
-import { createPreferencesStore } from "../shell/preferences-store.js";
 import { addPanelOptionsForTest } from "../testing/add-fixtures.js";
-import { sessionWith } from "../testing/fixtures.js";
+import { preferencesForTest, sessionWith } from "../testing/fixtures.js";
 import { AddPanel } from "./AddPanel.js";
 import { addComponent, addItems } from "./add-items.js";
 import { registerAddPanel } from "./register-add-panel.js";
@@ -407,8 +405,8 @@ describe("registerAddPanel", () => {
   });
 
   const preferencesWith = (favourites: string[] = [], recent: string[] = []) =>
-    createPreferencesStore({
-      preferences: { ...DEFAULT_PREFERENCES, add: { favourites, recent } },
+    preferencesForTest({
+      preferences: { add: { favourites, recent } },
     });
   const groups = () =>
     screen.getAllByRole("list").map((list) => list.getAttribute("aria-label") ?? "");

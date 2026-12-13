@@ -15,14 +15,13 @@ import { currentPage, type EditorSession } from "../editor/editor-session.js";
 import { headerToolbar } from "../editor/HeaderToolbar.js";
 import { HEADING_LEVELS, headingToolbar } from "../editor/HeadingToolbar.js";
 import { CanvasTop } from "../testing/canvas-top.test-helper.js";
-import { sessionWith } from "../testing/fixtures.js";
+import { preferencesForTest, sessionWith } from "../testing/fixtures.js";
 import { CanvasToolbar } from "./CanvasToolbar.js";
 import { viewportFor, widthOf } from "./canvas-size.js";
 import { type CanvasZoom, connectCanvasView, createCanvasView } from "./canvas-view.js";
 import { ContextualToolbarsProvider } from "./contextual-toolbar-context.js";
 import { type ContextualToolbarRegistry, createContextualToolbars } from "./contextual-toolbars.js";
 import { openedDialog } from "./opened-dialog.test-helper.js";
-import { createPreferencesStore } from "./preferences-store.js";
 
 afterEach(cleanup);
 
@@ -612,7 +611,7 @@ function host(
 ) {
   render(
     <ContextualToolbarsProvider registry={toolbars}>
-      <CanvasTop session={session} view={view} preferences={createPreferencesStore()} />
+      <CanvasTop session={session} view={view} preferences={preferencesForTest()} />
     </ContextualToolbarsProvider>,
   );
   return toolbars;
@@ -704,7 +703,7 @@ describe("Heading level toolbar (SP-4)", () => {
     const session = sessionWith();
     const toolbars = createContextualToolbars();
     toolbars.register(headingToolbar({ session, flush: vi.fn() }));
-    const preferences = createPreferencesStore();
+    const preferences = preferencesForTest();
     preferences.changeMode("content");
     render(
       <ContextualToolbarsProvider registry={toolbars}>
@@ -757,7 +756,7 @@ describe("Show mobile menu (UX-26)", () => {
     const previews = createPreviewStore();
     const toolbars = createContextualToolbars();
     toolbars.register(headerToolbar({ session, previews }));
-    const preferences = createPreferencesStore();
+    const preferences = preferencesForTest();
     preferences.changeMode(mode);
     render(
       <ContextualToolbarsProvider registry={toolbars}>
