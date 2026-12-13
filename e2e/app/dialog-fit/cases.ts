@@ -80,12 +80,12 @@ const canvas = (page: Page) => editor(page).canvas;
  * show the column, from the strip it folds into (#1166).
  */
 export async function sideTab(page: Page, side: "Left" | "Right", tab: string): Promise<Locator> {
-  const region = page.getByRole("region", { name: `${side} panels` });
+  const { left, right, leftStrip, rightStrip } = editor(page);
+  const region = side === "Left" ? left : right;
   if (await region.isVisible()) {
     await region.getByRole("tab", { name: tab, exact: true }).click();
   } else {
-    await page
-      .getByRole("navigation", { name: `${side} panels, collapsed` })
+    await (side === "Left" ? leftStrip : rightStrip)
       .getByRole("button", { name: tab, exact: true })
       .click();
   }

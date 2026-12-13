@@ -6,7 +6,7 @@ import { electronBundleFetch } from "./bundle-net.js";
 import type { ElementClipboard } from "./clipboard.js";
 import { registerClipboardHandlers } from "./clipboard-ipc.js";
 import { filePostsParts, registerPostsHandlers } from "./posts-ipc.js";
-import { type ProjectDialogs, registerProjectHandlers } from "./project-ipc.js";
+import { type ProjectDeps, type ProjectDialogs, registerProjectHandlers } from "./project-ipc.js";
 import type { ProjectSession } from "./project-session.js";
 
 /** What the open site's own calls work with (#985). */
@@ -14,7 +14,7 @@ export type SiteCallsDeps = {
   readonly session: ProjectSession;
   readonly dialogs: ProjectDialogs;
   /** Damaged sites' recovery, the Recent list, and what runs before another site replaces one. */
-  readonly options: Parameters<typeof registerProjectHandlers>[4];
+  readonly options: ProjectDeps;
   /** Download and bundle (3.9): the only download besides fonts, on the person's click. */
   readonly net: Pick<Net, "request">;
   readonly packaged: boolean;

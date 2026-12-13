@@ -1,6 +1,6 @@
 import { type ElectronApplication, expect, type Locator, type Page } from "@playwright/test";
 import { timeForRun } from "./budget.js";
-import { LEFT_PANELS, RIGHT_PANELS } from "./selectors.js";
+import { editor } from "./editor.js";
 import { settled } from "./settled.js";
 
 // Whether a dialog or panel fits the window (product owner, 26 Nov 2026; CLAUDE.md, "Every dialog
@@ -219,7 +219,7 @@ export async function openBothColumns(page: Page): Promise<void> {
         requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
       ),
   );
-  const strip = page.getByRole("navigation", { name: "Left panels, collapsed" });
+  const strip = editor(page).leftStrip;
   if (!(await strip.isVisible())) return;
   const edge = page.getByRole("separator", { name: "Resize the left panels", exact: true });
   const box = await edge.boundingBox();
@@ -235,8 +235,8 @@ export async function openBothColumns(page: Page): Promise<void> {
   await page.mouse.move(x + 2, y);
   await page.mouse.move(x + 264, y, { steps: 66 });
   await page.mouse.up();
-  await expect(page.getByRole("region", { name: LEFT_PANELS })).toBeVisible();
-  await expect(page.getByRole("region", { name: RIGHT_PANELS })).toBeVisible();
+  await expect(editor(page).left).toBeVisible();
+  await expect(editor(page).right).toBeVisible();
 }
 
 /**

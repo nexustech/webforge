@@ -5,9 +5,9 @@ import { projectChannels } from "../shared/ipc/project.js";
 import { siteChannels } from "../shared/ipc/site.js";
 import type { ElementClipboard } from "./clipboard.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
-import { createOpenQueue } from "./open-queue.js";
 import type { ProjectDialogs } from "./project-ipc.js";
 import type { ProjectSession } from "./project-session.js";
+import { projectDepsForTest } from "./project-session.test-helper.js";
 import { siteCallsFeature } from "./site-calls.js";
 
 describe("siteCallsFeature (#985)", () => {
@@ -16,7 +16,7 @@ describe("siteCallsFeature (#985)", () => {
     const feature = siteCallsFeature({
       session: {} as ProjectSession,
       dialogs: {} as ProjectDialogs,
-      options: { queue: createOpenQueue() },
+      options: projectDepsForTest(),
       net: { request: vi.fn() },
       packaged: true,
       clipboard: {} as ElementClipboard,
