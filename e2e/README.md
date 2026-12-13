@@ -137,6 +137,6 @@ A test about motion itself turns it back on, and says why:
 - **The exported site:** `test.use({ motion: true, reducedMotion: "no-preference" })` in its `describe`.
 - **A test of reduced motion itself** still asks for it with `page.emulateMedia({ reducedMotion: "reduce" })`, so it reads the same either way.
 
-### A test's window renders off screen (#2421)
+### A window that isn't on screen
 
-`launchDesktopApp()` turns background throttling off in each window, so a window that's hidden or minimised (Win+D on a shared machine) still renders frames, and the resizes, animation frames and observers a test waits on still come. A covered window already renders, as Playwright's Electron loader passes `--disable-backgrounding-occluded-windows`. A hidden test window's `document.visibilityState` therefore stays "visible". The app's own windows keep Electron's default.
+A minimised test window still renders frames, and ignores a resize (`setContentSize`): it keeps its size, once restored too. A covered one renders as well, as Playwright's Electron loader passes `--disable-backgrounding-occluded-windows`. Only a hidden one (`hide()`) stops rendering, so the resizes, animation frames and observers a test waits on don't come until it's shown (#2421).

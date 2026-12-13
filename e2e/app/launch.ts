@@ -316,7 +316,6 @@ async function launch(options: LaunchOptions): Promise<WebforgeApp> {
     }
     sayingHowFarItGot(app, child === undefined ? () => "" : outputTail(child));
     if (!(options.motion ?? taggedForMotion())) await stillWindows(app);
-    await rendersOffScreen(app);
     await options.afterStart?.(app);
   });
 }
@@ -496,27 +495,6 @@ async function stillWindows(app: ElectronApplication): Promise<void> {
   };
   app.on("window", (page) => void still(page));
   await Promise.all(app.windows().map(still));
-}
-
-/**
- * Keeps each of `app`'s windows rendering when it isn't on screen: background throttling off, in
- * every web contents now and to come (#2421). A person looks at the window they work in, and a
- * window on screen renders frames. A test's window that's hidden or minimised (Win+D, Show desktop,
- * on this shared machine) renders none with Electron's default, so the `resize`,
- * `requestAnimationFrame` and observer callbacks a frame runs wait with it: a column that folds as
- * the window narrows doesn't, until it's shown (#2421). A covered window already keeps rendering,
- * as Playwright's Electron loader passes `--disable-backgrounding-occluded-windows`. It changes
- * nothing for a window on screen, as every CI runner's is, so `e2e:perf`'s timings stay comparable,
- * and a hidden window's `document.visibilityState` stays "visible". The app's own windows keep
- * Electron's default.
- */
-async function rendersOffScreen(app: ElectronApplication): Promise<void> {
-  await app.evaluate(({ app: electronApp, webContents }) => {
-    for (const contents of webContents.getAllWebContents()) contents.setBackgroundThrottling(false);
-    electronApp.on("web-contents-created", (_event, contents) => {
-      contents.setBackgroundThrottling(false);
-    });
-  });
 }
 
 /** How often {@link removeWhenFree} tries a folder still held, and how long it waits more each time. */
