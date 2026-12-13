@@ -33,6 +33,16 @@ export function createPageSettings(session: Pick<EditorSession, "ui">) {
   return service;
 }
 
+/** What *Page Settings…* takes besides the command registry and the session. */
+type PageSettingsCommandDeps = {
+  /** Where the dialog is drawn: the window's dialogs. */
+  readonly windowDialogs: WindowDialogRegistry;
+  /** Whether the site has been published: a new file name then keeps the old address (#862). */
+  readonly published: () => boolean;
+  /** The window's service, which opens the same dialog on a tab: see {@link createPageSettings}. */
+  readonly pageSettings: PageSettingsOpener;
+};
+
 /**
  * *Page Settings…* for the page shown (3.17), in the command palette: the dialog the Pages panel's
  * page menu opens, drawn in the window, so another area can open it too, as Site Check's *Fix* on a
@@ -41,12 +51,8 @@ export function createPageSettings(session: Pick<EditorSession, "ui">) {
  */
 export function registerPageSettingsCommand(
   commands: CommandRegistry,
-  windowDialogs: WindowDialogRegistry,
   session: PagesSession & Pick<EditorSession, "ui">,
-  /** Whether the site has been published: a new file name then keeps the old address (#862). */
-  published: () => boolean = () => false,
-  /** The window's service, which opens the same dialog on a tab. */
-  pageSettings: PageSettingsOpener = createPageSettings(session),
+  { windowDialogs, published, pageSettings }: PageSettingsCommandDeps,
 ): () => void {
   const made = openedBy.get(pageSettings);
   if (made === undefined) throw new Error("Page Settings' opener wasn't made here");

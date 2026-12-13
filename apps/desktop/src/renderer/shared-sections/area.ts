@@ -29,13 +29,11 @@ export const sharedSectionCommandsArea: Area<EditorContext> = {
       // The store outlives the editor: an editor drawn again asks for no name it didn't ask for.
       () => naming.close(),
       engine.whileMounted(({ connection }) => {
-        const sharedCommands = registerSharedSectionCommands(
-          commands,
-          session,
-          connection.flush,
-          (asked) => naming.open(asked),
-          use(SiteWide),
-        );
+        const sharedCommands = registerSharedSectionCommands(commands, session, {
+          beforeAction: connection.flush,
+          askName: (asked) => naming.open(asked),
+          siteWide: use(SiteWide),
+        });
         const stopLock = followLayoutLock(preferences, sharedCommands.setLayoutLocked);
         return () => {
           stopLock();

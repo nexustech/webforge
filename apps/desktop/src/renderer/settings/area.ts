@@ -26,15 +26,14 @@ export const settingsArea: ShellArea<StartContext> = {
     return disposers(
       // Settings… and Site Settings…, and the dialog they open (#2008: drawn by the window).
       registerSettingsHost(ctx),
-      registerAppSettings(
-        settings,
+      registerAppSettings(settings, {
         preferences,
-        () => {
+        openAiApps: () => {
           commands.run(COMMAND_IDS.aiApps);
         },
-        info.version,
-        () => automatic,
-      ),
+        appVersion: info.version,
+        updatesAutomatic: () => automatic,
+      }),
     ).dispose;
   },
 };

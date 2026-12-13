@@ -57,7 +57,7 @@ export function siteSettingsPart(
 export function registerSiteSettings(
   registry: SettingsRegistry,
   session: EditorSession,
-  onNetlify: () => boolean = () => false,
+  onNetlify: () => boolean,
 ): () => void {
   return registry.register({
     id: "site",

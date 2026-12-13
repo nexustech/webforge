@@ -17,7 +17,11 @@ function setUp() {
   const commands = createCommandRegistry();
   const dialogs = createWindowDialogs();
   const pageSettings = createPageSettings(session);
-  const remove = registerPageSettingsCommand(commands, dialogs, session, undefined, pageSettings);
+  const remove = registerPageSettingsCommand(commands, session, {
+    windowDialogs: dialogs,
+    published: () => false,
+    pageSettings,
+  });
   render(<WindowDialogs registry={dialogs} />);
   return { session, commands, dialogs, remove, pageSettings };
 }
@@ -62,7 +66,11 @@ describe("registerPageSettingsCommand (3.17)", () => {
     const followers = followersOf(session.history.document);
     const commands = createCommandRegistry();
     const dialogs = createWindowDialogs();
-    registerPageSettingsCommand(commands, dialogs, session);
+    registerPageSettingsCommand(commands, session, {
+      windowDialogs: dialogs,
+      published: () => false,
+      pageSettings: createPageSettings(session),
+    });
     render(<WindowDialogs registry={dialogs} />);
     const about = addPage(session, "About");
     if (about === null) throw new Error("not added");

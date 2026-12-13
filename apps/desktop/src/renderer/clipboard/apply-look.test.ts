@@ -384,7 +384,11 @@ describe("registerLookCommands (2.27)", () => {
     const registry = createCommandRegistry();
     const notify = vi.fn();
     const siteWide = siteWideForTest();
-    const commands = registerLookCommands(registry, session, () => undefined, siteWide, notify);
+    const commands = registerLookCommands(registry, session, {
+      beforeAction: () => undefined,
+      siteWide,
+      notify,
+    });
     return { registry, commands, siteWide, notify };
   }
 

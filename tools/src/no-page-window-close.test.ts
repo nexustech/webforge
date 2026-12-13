@@ -33,6 +33,8 @@ const PROBES: GritProbes = [
   [["globalThis.self.close();"], true],
   [["window.window.close();"], true],
   [["top!.close();"], true],
+  // A known false positive, named in the rule: a member in parentheses that names one of them.
+  [["(o.window).close();"], true],
   [["window.top!.close();"], true],
   // Main's window, a store, an app or a dialog closing is not the page closing its window.
   [["main.close();"], false],
@@ -52,7 +54,7 @@ const PROBES: GritProbes = [
 /** What the probes use, declared. */
 const DECLARATIONS = [
   "type Closes = { close(): void };",
-  "declare const main: Closes, store: Closes, dialog: Closes;",
+  "declare const main: Closes, store: Closes, dialog: Closes, o: { window: Closes };",
   "declare const app: { close(): Promise<void> };",
   "declare const BrowserWindow: { getAllWindows(): (Closes | undefined)[] };",
 ];
