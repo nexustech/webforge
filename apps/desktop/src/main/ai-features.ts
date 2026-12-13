@@ -11,11 +11,9 @@ export type AiFeaturesDeps = Pick<
   AiAppsFeatureDeps,
   "userData" | "packaged" | "info" | "templates" | "shell"
 > &
-  Required<
-    Pick<
-      VersionsOptions,
-      "session" | "dialogs" | "pictureOf" | "beforeSwitch" | "queue" | "chosen" | "flush"
-    >
+  Pick<
+    VersionsOptions,
+    "session" | "dialogs" | "pictureOf" | "beforeSwitch" | "queue" | "chosen" | "flush"
   > & {
     readonly site: AiAppsFeatureDeps["site"] & AssistantFeatureDeps["site"];
     /** The editor's window, which answers AI apps' requests and is told of the assistant's work. */
