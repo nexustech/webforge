@@ -74,9 +74,10 @@ export type AppFeatureParts = {
  * (A12). Each site event goes to them in this order, synchronously. As Webforge quits, their work
  * before the site closes (`closing`) runs in this order too (#2003): the clipboards are cleared,
  * then AI apps' server stops taking requests, then the site closes. A feature added goes last,
- * unless its `closing` must run before another's, as the clipboards' does, or it must be
- * registered first, as the preferences and the window's two calls are, as Webforge starts. The
- * first five are told of no site, so going first moves no site event.
+ * unless its `closing` must run before another's, as the clipboards' does. The preferences and the
+ * window's two calls are first only because that's where `startApp` registered them before #2003;
+ * nothing needs them there. The first five are told of no site, so going first moves no site
+ * event.
  */
 export const APP_FEATURE_ORDER = [
   "preferences",

@@ -266,7 +266,7 @@ describe("preferencesFeature (#2003)", () => {
     const { feature } = setUp(false);
 
     expect(() => feature.register?.(fakeIpc().ipc, trustedSender)).toThrow(
-      "Their calls were registered before the preferences were read",
+      "The preferences' calls were registered before the preferences were read",
     );
   });
 

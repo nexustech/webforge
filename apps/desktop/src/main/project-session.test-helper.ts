@@ -1,3 +1,5 @@
+import { createOpenQueue } from "./open-queue.js";
+import type { ProjectDeps } from "./project-ipc.js";
 import {
   ProjectSession,
   type ProjectSessionEvents,
@@ -23,4 +25,47 @@ export function sessionForTest(
 /** The open site, as a call for its opening reaches it (R6, #663). */
 export function scoped(session: ProjectSession): SessionSite {
   return session.forSession(session.current()?.sessionId ?? "");
+}
+
+/**
+ * What the site's calls work with, for a test (#2003): each part a stand-in that does nothing a
+ * test would notice, and a queue of its own, unless `overrides` gives one.
+ *
+ * - **recovery:** offers no backups, so a damaged site fails as it is, and its dialogs throw if
+ *   they're asked.
+ * - **recent:** empty, and remembers nothing.
+ * - **beforeSwitch, flush, chosen, asking:** do nothing.
+ * - **template:** throws for every template, as no test's site is made from one unless given.
+ * - **keptCopies:** no site has a copy from before an update.
+ */
+export function projectDepsForTest(overrides: Partial<ProjectDeps> = {}): ProjectDeps {
+  const unasked = (): never => {
+    throw new Error("The backups' dialogs aren't asked in this test");
+  };
+  return {
+    recovery: {
+      backups: { list: () => [], restore: unasked },
+      dialogs: { ask: unasked, chooseBackup: unasked },
+    },
+    recent: {
+      list: async () => [],
+      pathOf: async () => undefined,
+      remove: async () => undefined,
+      setPinned: async () => undefined,
+      clearUnpinned: async () => undefined,
+    },
+    beforeSwitch: async () => undefined,
+    template: (id) => {
+      throw new Error(`No template ${id} in this test`);
+    },
+    flush: async () => undefined,
+    keptCopies: {
+      backups: { keptBeforeUpdate: () => undefined },
+      version: "0.0.0-test",
+    },
+    chosen: () => undefined,
+    asking: () => undefined,
+    queue: createOpenQueue(),
+    ...overrides,
+  };
 }

@@ -104,6 +104,53 @@ function siteStarted(request: NewSiteRequest): UsageEvent {
 }
 
 /**
+ * What the site's calls work with (#2003): all of it the app gives, so none is optional here; a
+ * test takes {@link projectDepsForTest}'s stand-ins for what it doesn't check.
+ */
+export type ProjectDeps = {
+  /** Offers a damaged site's backups when it opens as `corrupt` (1.7). */
+  readonly recovery: {
+    readonly backups: Pick<Backups, "list" | "restore">;
+    readonly dialogs: RecoveryDialogs;
+  };
+  /** The start screen's Recent list (1.8). */
+  readonly recent: Pick<RecentSites, "list" | "pathOf" | "remove" | "setPinned" | "clearUnpinned">;
+  /**
+   * Runs before another site replaces the open one: the renderer saves its last changes and
+   * the canvas is captured for the Recent list.
+   */
+  readonly beforeSwitch: () => Promise<void>;
+  /** Reads a template the app ships, which New Site makes a site from (2.14a, 2.15c). */
+  readonly template: TemplateReader;
+  /** Asks the renderer to save its last changes, before a copy of the site is saved (4.7). */
+  readonly flush: () => Promise<void>;
+  /**
+   * The copies kept from before an update (#1525), and the running version, which names the
+   * releases that wrote a copy's format.
+   */
+  readonly keptCopies: {
+    readonly backups: Pick<Backups, "keptBeforeUpdate">;
+    readonly version: string;
+  };
+  /**
+   * Tells the window the person has chosen a file in a dialog here, so it says the site is
+   * opening only from then, never while the dialog is up (#1745).
+   */
+  readonly chosen: () => void;
+  /**
+   * Tells the window main asks the person something again before the site opens: Open Site from
+   * ZIP's Save dialog, or a damaged site's backups. It hides its notice until `chosen` (#1788).
+   */
+  readonly asking: () => void;
+  /**
+   * Main's one switch of site at a time (#1778), shared with a site the system hands over, so
+   * neither opens over the other. Each switch runs in it from `beforeSwitch` on; the dialogs
+   * before it don't.
+   */
+  readonly queue: OpenQueue;
+};
+
+/**
  * Registers the site IPC calls. The renderer never sends a file path: the main process asks the
  * user with a native dialog, so a compromised renderer cannot open or overwrite arbitrary files.
  */
@@ -112,63 +159,9 @@ export function registerProjectHandlers(
   isTrustedSender: (senderUrl: string) => boolean,
   session: ProjectSession,
   dialogs: ProjectDialogs,
-  options: {
-    /** Offers a damaged site's backups when it opens as `corrupt` (1.7). */
-    readonly recovery?: {
-      readonly backups: Pick<Backups, "list" | "restore">;
-      readonly dialogs: RecoveryDialogs;
-    };
-    /** The start screen's Recent list (1.8). */
-    readonly recent?: Pick<
-      RecentSites,
-      "list" | "pathOf" | "remove" | "setPinned" | "clearUnpinned"
-    >;
-    /**
-     * Runs before another site replaces the open one: the renderer saves its last changes and
-     * the canvas is captured for the Recent list.
-     */
-    readonly beforeSwitch?: () => Promise<void>;
-    /** Reads a template the app ships, which New Site makes a site from (2.14a, 2.15c). */
-    readonly template?: TemplateReader;
-    /** Asks the renderer to save its last changes, before a copy of the site is saved (4.7). */
-    readonly flush?: () => Promise<void>;
-    /**
-     * The copies kept from before an update (#1525), and the running version, which names the
-     * releases that wrote a copy's format.
-     */
-    readonly keptCopies?: {
-      readonly backups: Pick<Backups, "keptBeforeUpdate">;
-      readonly version: string;
-    };
-    /**
-     * Tells the window the person has chosen a file in a dialog here, so it says the site is
-     * opening only from then, never while the dialog is up (#1745).
-     */
-    readonly chosen?: () => void;
-    /**
-     * Tells the window main asks the person something again before the site opens: Open Site from
-     * ZIP's Save dialog, or a damaged site's backups. It hides its notice until `chosen` (#1788).
-     */
-    readonly asking?: () => void;
-    /**
-     * Main's one switch of site at a time (#1778), shared with a site the system hands over, so
-     * neither opens over the other. Each switch runs in it from `beforeSwitch` on; the dialogs
-     * before it don't.
-     */
-    readonly queue: OpenQueue;
-  },
+  options: ProjectDeps,
 ): void {
-  const {
-    recovery,
-    recent,
-    beforeSwitch,
-    queue,
-    flush,
-    keptCopies,
-    template = (id) => {
-      throw new Error(`No template ${id}`);
-    },
-  } = options;
+  const { recovery, recent, beforeSwitch, queue, flush, keptCopies, template } = options;
   // The quick start's *Tell us about your business* (QS-7, #873), for the site it made: in memory
   // only, until that opening's editor takes it or another site opens here; only that opening can
   // take it. Never written or logged.
@@ -179,34 +172,31 @@ export function registerProjectHandlers(
   const asked =
     <A extends unknown[], R>(question: (...args: A) => Promise<R>) =>
     async (...args: A): Promise<R> => {
-      options.asking?.();
+      options.asking();
       try {
         return await question(...args);
       } finally {
-        options.chosen?.();
+        options.chosen();
       }
     };
-  const recoveryAsked =
-    recovery === undefined
-      ? undefined
-      : {
-          backups: recovery.backups,
-          dialogs: {
-            ask: asked((backups: Parameters<RecoveryDialogs["ask"]>[0]) =>
-              recovery.dialogs.ask(backups),
-            ),
-            chooseBackup: asked((folder: string) => recovery.dialogs.chooseBackup(folder)),
-          },
-        };
+  const recoveryAsked = {
+    backups: recovery.backups,
+    dialogs: {
+      ask: asked((backups: Parameters<RecoveryDialogs["ask"]>[0]) => recovery.dialogs.ask(backups)),
+      chooseBackup: asked((folder: string) => recovery.dialogs.chooseBackup(folder)),
+    },
+  };
   const open = (path: string) =>
     queue.run(async () => {
       about = undefined;
-      await beforeSwitch?.();
+      await beforeSwitch();
       const began = performance.now();
-      const result =
-        recoveryAsked === undefined
-          ? await session.open(path)
-          : await openOrRecover(session, path, recoveryAsked.backups, recoveryAsked.dialogs);
+      const result = await openOrRecover(
+        session,
+        path,
+        recoveryAsked.backups,
+        recoveryAsked.dialogs,
+      );
       if (result.status === "opened") {
         recordUsage({ kind: "siteOpened", ms: performance.now() - began });
       }
@@ -218,7 +208,7 @@ export function registerProjectHandlers(
     const sitePath = session.currentPath();
     if (session.staleReason(sessionId) !== undefined) return undefined;
     if (projectId === undefined || sitePath === undefined) return undefined;
-    return keptCopies?.backups.keptBeforeUpdate(projectId, sitePath);
+    return keptCopies.backups.keptBeforeUpdate(projectId, sitePath);
   };
   registerDomain(ipc, isTrustedSender, projectChannels, {
     create: async (request) => {
@@ -226,9 +216,9 @@ export function registerProjectHandlers(
       if (path === undefined) {
         return { status: "canceled" };
       }
-      options.chosen?.();
+      options.chosen();
       return queue.run(async () => {
-        await beforeSwitch?.();
+        await beforeSwitch();
         about = undefined;
         const result = await session.create(path, {
           name: request.name,
@@ -251,7 +241,7 @@ export function registerProjectHandlers(
     open: async () => {
       const path = await dialogs.chooseProjectToOpen();
       if (path === undefined) return { status: "canceled" };
-      options.chosen?.();
+      options.chosen();
       return open(path);
     },
     // Save a Copy as ZIP… (4.7): the site with its last changes, where the person chooses. A copy
@@ -263,7 +253,7 @@ export function registerProjectHandlers(
         if (current === null) return { status: "failed", reason: "no-site" };
         const path = await dialogs.chooseSiteZipToSave(current.name);
         if (path === undefined) return { status: "canceled" };
-        await flush?.();
+        await flush();
         // Asked again after the dialog and the flush, which a hand-off can come during (R6).
         return session.forSession(sessionId).saveSiteZip(path);
       },
@@ -272,7 +262,7 @@ export function registerProjectHandlers(
     // The copy from before an update (#1525): whether the open site has one.
     keptCopy: async (sessionId) => {
       const kept = keptCopyOf(sessionId);
-      if (kept === undefined || keptCopies === undefined) return { status: "none" };
+      if (kept === undefined) return { status: "none" };
       const releases = releasesThatOpen(kept, keptCopies.version);
       return {
         status: "kept",
@@ -290,7 +280,7 @@ export function registerProjectHandlers(
         const current = session.current();
         if (current === null) return { status: "failed", reason: "no-site" };
         const kept = keptCopyOf(sessionId);
-        if (kept === undefined || keptCopies === undefined) {
+        if (kept === undefined) {
           return { status: "failed", reason: "no-copy" };
         }
         const releases = releasesThatOpen(kept, keptCopies.version);
@@ -327,16 +317,16 @@ export function registerProjectHandlers(
       const zipPath = await dialogs.chooseSiteZipToOpen();
       if (zipPath === undefined) return { status: "canceled" };
       // The ZIP chosen: the window says the site is opening while a large one is read (#1788).
-      options.chosen?.();
+      options.chosen();
       const site = await readSiteZipFile(zipPath);
       if ("reason" in site) return { status: "failed", reason: site.reason };
       // Where to save it is the person's to choose: nothing shows under that dialog.
-      options.asking?.();
+      options.asking();
       const path = await dialogs.chooseNewProjectPath(site.name);
       if (path === undefined) return { status: "canceled" };
-      options.chosen?.();
+      options.chosen();
       return queue.run(async () => {
-        await beforeSwitch?.();
+        await beforeSwitch();
         about = undefined;
         return session.create(path, {
           name: site.name,
@@ -344,26 +334,26 @@ export function registerProjectHandlers(
         });
       }, superseded);
     },
-    listRecent: async () => (await recent?.list(session.currentPath())) ?? [],
+    listRecent: async () => await recent.list(session.currentPath()),
     openRecent: async (id) => {
-      const path = await recent?.pathOf(id);
+      const path = await recent.pathOf(id);
       if (path === undefined) {
         return { status: "failed", reason: "not-found" };
       }
       const result = await open(path);
       if (result.status === "failed" && result.reason === "not-found") {
-        await recent?.remove(id);
+        await recent.remove(id);
       }
       return result;
     },
     pinRecent: async (id, pinned) => {
-      await recent?.setPinned(id, pinned);
+      await recent.setPinned(id, pinned);
     },
     removeRecent: async (id) => {
-      await recent?.remove(id);
+      await recent.remove(id);
     },
     clearRecent: async () => {
-      await recent?.clearUnpinned();
+      await recent.clearUnpinned();
     },
     // File › Close Site (#1016): saved and its canvas kept for Recent, as before a switch, then
     // closed. Only by the editor loaded for the site open now: one a hand-off replaced closes
@@ -374,7 +364,7 @@ export function registerProjectHandlers(
           // Asked again once its turn comes, not before (R6): a site handed over meanwhile is never
           // closed by it.
           if (session.staleReason(sessionId) !== undefined) return null;
-          await beforeSwitch?.();
+          await beforeSwitch();
           about = undefined;
           await session.close();
           return null;

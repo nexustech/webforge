@@ -77,10 +77,19 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
+/** What the app always gives, as stand-ins that do nothing, for the tests that don't check them. */
+const quiet = {
+  saved: () => undefined,
+  beforeSwitch: async () => undefined,
+  chosen: () => undefined,
+  flush: async () => undefined,
+} satisfies Partial<VersionsOptions>;
+
 function setUp(options: Partial<VersionsOptions> = {}) {
   const fake = fakeIpc();
   const beforeSwitch = vi.fn(async () => undefined);
   registerVersionsHandlers(fake.ipc, trustedSender, {
+    ...quiet,
     session,
     dialogs: { chooseNewProjectPath: async (name) => join(dir, `${name}.wforge`) },
     pictureOf: async () => JPEG,
@@ -301,6 +310,7 @@ describe("the versions IPC calls (4.6)", () => {
 
   it("counts main's own version before an app's changes in the same burst (4.9, S20)", async () => {
     const versions = registerVersionsHandlers(fakeIpc().ipc, trustedSender, {
+      ...quiet,
       session,
       dialogs: { chooseNewProjectPath: async () => undefined },
       queue: createOpenQueue(),
@@ -522,6 +532,7 @@ describe("the versions IPC calls (4.6)", () => {
   it("refuses a renderer it doesn't trust", async () => {
     const fake = fakeIpc();
     registerVersionsHandlers(fake.ipc, trustedSender, {
+      ...quiet,
       session,
       dialogs: { chooseNewProjectPath: async () => undefined },
       queue: createOpenQueue(),
@@ -573,6 +584,7 @@ describe("the versions IPC calls (4.6)", () => {
     const flush = vi.fn(async () => undefined);
     const saved = vi.fn();
     const versions = registerVersionsHandlers(fakeIpc().ipc, trustedSender, {
+      ...quiet,
       session,
       dialogs: { chooseNewProjectPath: async () => undefined },
       queue: createOpenQueue(),
@@ -632,6 +644,7 @@ describe("the versions IPC calls (4.6)", () => {
 
 describe("versionsFeature (#985)", () => {
   const options = (): VersionsOptions => ({
+    ...quiet,
     session,
     dialogs: { chooseNewProjectPath: async (name) => join(dir, `${name}.wforge`) },
     queue: createOpenQueue(),
