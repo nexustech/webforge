@@ -109,7 +109,7 @@ export function createTemplatesFeature(dir: string): AppFeature & {
           shipped ??= readTemplates(dir);
           return shipped;
         },
-      }).register?.(ipc, isTrustedSender);
+      }).register(ipc, isTrustedSender);
     },
     template: shippedTemplateReader(dir),
   };

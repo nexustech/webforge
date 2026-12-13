@@ -53,7 +53,7 @@ export function usageFeature(
         diagnosticsFeature({
           ...diagnostics,
           summary: async () => (made === undefined ? undefined : made),
-        }).register?.(ipc, isTrustedSender);
+        }).register(ipc, isTrustedSender);
       }
     },
     started: () => {

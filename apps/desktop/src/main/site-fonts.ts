@@ -63,7 +63,7 @@ export function createSiteFonts({ bundled, library }: SiteFontSources) {
   // downloading is read again next time): each edit sends them to its worker again.
   let previewFonts: { readonly key: string; readonly fonts: ThemeFonts } | undefined;
   const register: NonNullable<AppFeature["register"]> = (ipc, isTrustedSender) => {
-    fontsFeature({ library: downloaded() }).register?.(ipc, isTrustedSender);
+    fontsFeature({ library: downloaded() }).register(ipc, isTrustedSender);
   };
 
   return {
