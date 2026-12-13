@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MENU_LABEL_MAX } from "@webforge/model";
@@ -6,8 +7,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import { openedDialog } from "../shell/opened-dialog.test-helper.js";
 import { createPanelRegistry } from "../shell/panels.js";
 import { addPage, registerSitePanel, setHiddenFromNavigation } from "../site/index.js";
-import { sessionWith, siteWideForTest } from "../testing/fixtures.js";
+import { sessionWith } from "../testing/fixtures.js";
 import { dragRow } from "../testing/row-drag.js";
+import { sitePanelDepsForTest } from "../testing/site-fixtures.js";
 import { addMenuItem } from "./menu-actions.js";
 
 afterEach(cleanup);
@@ -16,7 +18,7 @@ function setUp() {
   const session = sessionWith();
   addPage(session, "About");
   const panels = createPanelRegistry();
-  const remove = registerSitePanel(panels, session, siteWideForTest());
+  const remove = registerSitePanel(panels, session, sitePanelDepsForTest());
   const SitePanel = panels.list()[0]?.component;
   if (SitePanel === undefined) throw new Error("not registered");
   render(<SitePanel />);

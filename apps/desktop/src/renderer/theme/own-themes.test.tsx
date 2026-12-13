@@ -152,7 +152,10 @@ describe("My themes (2.23)", () => {
     const themes = createOwnThemes(() => api, { notify: () => undefined, delayMs: 0 });
     const session = sessionWith();
     const dialogs = createWindowDialogs();
-    const remove = registerOwnThemes(dialogs, session, themes, new EventTarget());
+    const remove = registerOwnThemes(dialogs, session, {
+      ownThemes: themes,
+      unload: new EventTarget(),
+    });
     render(<WindowDialogs registry={dialogs} />);
 
     // The first change to the built-in theme saves the person's own, without asking (LF-15).
@@ -193,7 +196,10 @@ describe("My themes (2.23)", () => {
     const api = fakeApi();
     const themes = createOwnThemes(() => api, { notify: () => undefined, delayMs: 0 });
     const session = sessionWith();
-    const remove = registerOwnThemes(createWindowDialogs(), session, themes, new EventTarget());
+    const remove = registerOwnThemes(createWindowDialogs(), session, {
+      ownThemes: themes,
+      unload: new EventTarget(),
+    });
 
     await setColor(session, themeAsksForTest({ names: themes }), "primary", {
       l: 0.5,
@@ -224,7 +230,7 @@ describe("My themes (2.23)", () => {
     const api = fakeApi();
     const themes = createOwnThemes(() => api, { notify: () => undefined, delayMs: 60_000 });
     const unload = new EventTarget();
-    registerOwnThemes(createWindowDialogs(), sessionWith(), themes, unload);
+    registerOwnThemes(createWindowDialogs(), sessionWith(), { ownThemes: themes, unload });
 
     themes.keep(own(1, "Bakery"));
     expect(api.keep).not.toHaveBeenCalled();
@@ -237,7 +243,10 @@ describe("My themes (2.23)", () => {
     const api = fakeApi();
     const themes = createOwnThemes(() => api, { notify: () => undefined, delayMs: 0 });
     const session = sessionWith();
-    registerOwnThemes(createWindowDialogs(), session, themes, new EventTarget());
+    registerOwnThemes(createWindowDialogs(), session, {
+      ownThemes: themes,
+      unload: new EventTarget(),
+    });
     const night = own(1, "Night");
     await switchPreset(session, themeAsksForTest({ names: themes }), night);
     await waitFor(() => expect(api.keep).toHaveBeenCalledTimes(1));

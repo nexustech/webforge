@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { siteWideForTest } from "../testing/fixtures.js";
+import { sitePanelDepsForTest } from "../testing/site-fixtures.js";
 import { panelStory } from "../testing/stories.js";
 import { registerSitePanel } from "./register-site-panel.js";
 
@@ -10,5 +10,5 @@ type Story = StoryObj<typeof meta>;
 
 /** As the area registers it, on a new site's starter page. */
 export const Site: Story = panelStory((panels, session) =>
-  registerSitePanel(panels, session, siteWideForTest()),
+  registerSitePanel(panels, session, sitePanelDepsForTest()),
 );

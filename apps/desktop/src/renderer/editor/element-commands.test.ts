@@ -56,15 +56,13 @@ function setUp() {
   const pickImage = vi.fn();
   const rename = vi.fn();
   const notify = vi.fn();
-  const commands = registerElementCommands(
-    registry,
-    session,
+  const commands = registerElementCommands(registry, session, {
     engine,
     beforeAction,
     pickImage,
     rename,
     notify,
-  );
+  });
   const hidden = () =>
     (currentPage(session)?.doc.content[0]?.props.content as NodeDoc[] | undefined)?.[0]?.props
       .hidden;
