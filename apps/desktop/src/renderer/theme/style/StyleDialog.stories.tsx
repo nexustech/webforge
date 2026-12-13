@@ -1,7 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { NodeDoc, SiteDoc } from "@webforge/model";
 import { userEvent, within } from "storybook/test";
-import { DEFAULT_PREFERENCES } from "../../../shared/ipc/prefs.js";
 import { starterSite } from "../../../shared/starter-site.js";
 import { preferencesForTest } from "../../testing/fixtures.js";
 import { stylePreviewsForTest } from "../../testing/item-previews.js";
@@ -96,7 +95,7 @@ export const CssTab: Story = {
           state={state}
           asks={themeAsksForTest()}
           preferences={preferencesForTest({
-            preferences: { ...DEFAULT_PREFERENCES, editorLevel: "advanced" },
+            preferences: { editorLevel: "advanced" },
           })}
           itemPreviews={stylePreviewsForTest}
           itemCss={{

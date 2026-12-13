@@ -4,7 +4,6 @@ import { inAdvancedMode } from "@webforge/editor-ui/simple-mode";
 import type { NodeDoc, SiteDoc } from "@webforge/model";
 import { useState } from "react";
 import { userEvent, within } from "storybook/test";
-import { DEFAULT_PREFERENCES } from "../../shared/ipc/prefs.js";
 import { starterSite } from "../../shared/starter-site.js";
 import { fieldRenderers } from "../fields/index.js";
 import { preferencesForTest } from "../testing/fixtures.js";
@@ -68,7 +67,7 @@ function Panel({
       api: storyPreloadApi(),
       session,
       preferences: preferencesForTest({
-        preferences: { ...DEFAULT_PREFERENCES, editorLevel: "advanced" },
+        preferences: { editorLevel: "advanced" },
       }),
       imagePicks: { request: () => undefined, take: () => false, subscribe: () => () => undefined },
     });

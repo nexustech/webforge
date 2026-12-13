@@ -4,7 +4,6 @@ import { describedText } from "@webforge/test-utils";
 import { scaledTestTimeout } from "@webforge/test-utils/vitest";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
-import { DEFAULT_PREFERENCES } from "../../shared/ipc/prefs.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { preferencesForTest, registriesForTest, sessionWith } from "../testing/fixtures.js";
 import { fakePreloadApi } from "../testing/preload.js";
@@ -26,7 +25,7 @@ function setUp(level: "simple" | "advanced") {
   const session = sessionWith();
   const { panels, commands } = registriesForTest();
   const preferences = preferencesForTest({
-    preferences: { ...DEFAULT_PREFERENCES, editorLevel: level },
+    preferences: { editorLevel: level },
   });
   const show = vi.spyOn(panels, "show");
   const api = fakePreloadApi();

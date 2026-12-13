@@ -1,6 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { createStore } from "zustand/vanilla";
-import { DEFAULT_PREFERENCES } from "../../shared/ipc/prefs.js";
 import { preferencesForTest } from "../testing/fixtures.js";
 import { panelStory } from "../testing/stories.js";
 import { storyPreloadApi } from "../testing/story-preload.js";
@@ -20,7 +19,7 @@ export const Stylesheet: Story = panelStory((panels, session, { commands }) =>
     panels,
     commands,
     preferences: preferencesForTest({
-      preferences: { ...DEFAULT_PREFERENCES, editorLevel: "advanced" },
+      preferences: { editorLevel: "advanced" },
     }),
     canvas: () => api.canvas,
     allowListConfirmed: createStore(() => false),

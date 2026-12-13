@@ -15,9 +15,7 @@ import { registerVersionSettings } from "./versions/versions-settings.js";
 describe("Settings' ? links (5.4b)", () => {
   it("has a topic for every section of Settings, as the dialog lists them", () => {
     const settings = createSettingsRegistry();
-    const preferences = preferencesForTest({
-      preferences: { ...preferencesForTest().getState().preferences, editorLevel: "advanced" },
-    });
+    const preferences = preferencesForTest({ preferences: { editorLevel: "advanced" } });
     const session = sessionWith();
     registerAppSettings(settings, preferences, () => undefined, "1.0.0");
     registerVersionSettings(settings, preferences);

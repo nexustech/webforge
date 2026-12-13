@@ -12,7 +12,6 @@ import { createTour } from "./tour-store.js";
 function tourWith(tour: OnboardingPreferences["tour"]) {
   const preferences = preferencesForTest({
     preferences: {
-      ...DEFAULT_PREFERENCES,
       onboarding: { ...DEFAULT_PREFERENCES.onboarding, tour },
     },
   });

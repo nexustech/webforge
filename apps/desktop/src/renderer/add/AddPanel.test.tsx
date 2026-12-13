@@ -11,7 +11,6 @@ import {
 import { siteLibrary } from "@webforge/site-components";
 import { describedText } from "@webforge/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_PREFERENCES } from "../../shared/ipc/prefs.js";
 import { starterSite } from "../../shared/starter-site.js";
 import { currentPage } from "../editor/editor-session.js";
 import { saveAsSharedSection } from "../editor/shared-sections.js";
@@ -407,7 +406,7 @@ describe("registerAddPanel", () => {
 
   const preferencesWith = (favourites: string[] = [], recent: string[] = []) =>
     preferencesForTest({
-      preferences: { ...DEFAULT_PREFERENCES, add: { favourites, recent } },
+      preferences: { add: { favourites, recent } },
     });
   const groups = () =>
     screen.getAllByRole("list").map((list) => list.getAttribute("aria-label") ?? "");

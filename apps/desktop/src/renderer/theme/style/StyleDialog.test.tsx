@@ -3,7 +3,6 @@ import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { NodeDoc } from "@webforge/model";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_PREFERENCES } from "../../../shared/ipc/prefs.js";
 import { starterSite } from "../../../shared/starter-site.js";
 import { preferencesForTest, sessionWith } from "../../testing/fixtures.js";
 import { followersOf } from "../../testing/followers.test-helper.js";
@@ -43,7 +42,7 @@ function setUp(editorLevel: "simple" | "advanced" = "simple", scope: StyleScope 
       session={session}
       state={state}
       asks={themeAsksForTest()}
-      preferences={preferencesForTest({ preferences: { ...DEFAULT_PREFERENCES, editorLevel } })}
+      preferences={preferencesForTest({ preferences: { editorLevel } })}
       itemPreviews={previews}
       itemCss={itemCssForTest()}
     />,
@@ -199,7 +198,7 @@ describe("StyleDialog (3.13a, CT-2)", () => {
         session={session}
         state={state}
         asks={themeAsksForTest()}
-        preferences={preferencesForTest({ preferences: DEFAULT_PREFERENCES })}
+        preferences={preferencesForTest()}
         itemPreviews={() => null}
         itemCss={itemCssForTest()}
       />,

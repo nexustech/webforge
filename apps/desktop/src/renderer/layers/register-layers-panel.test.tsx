@@ -19,10 +19,9 @@ import { currentPage } from "../editor/editor-session.js";
 import { copyLayer } from "../editor/layers.js";
 import { selectedIds } from "../editor/selection.js";
 import { CommandRegistryProvider } from "../shell/command-context.js";
-import { createCommandRegistry } from "../shell/commands.js";
-import { createPanelRegistry, panelsInSlot } from "../shell/panels.js";
+import { panelsInSlot } from "../shell/panels.js";
 import { insertBlog } from "../site/index.js";
-import { canvasPointerForTest, preferencesForTest, sessionWith } from "../testing/fixtures.js";
+import { registriesForTest, sessionWith } from "../testing/fixtures.js";
 import { dragRow } from "../testing/row-drag.js";
 import { registerLayersPanel } from "./register-layers-panel.js";
 
@@ -30,12 +29,8 @@ afterEach(cleanup);
 
 function setUp(site: SiteDoc = starterSite(), pageId?: PageId) {
   const session = sessionWith(site, pageId);
-  const panels = createPanelRegistry();
-  const commands = createCommandRegistry();
-  const remove = registerLayersPanel(panels, session, {
-    preferences: preferencesForTest(),
-    canvas: canvasPointerForTest(),
-  });
+  const { panels, commands, preferences, canvas } = registriesForTest();
+  const remove = registerLayersPanel(panels, session, { preferences, canvas });
   const panel = panels.list()[0];
   if (panel === undefined) throw new Error("not registered");
   const Layers = panel.component;
