@@ -91,7 +91,7 @@ export const versionHistoryArea: Area<WindowContext> = {
             }),
         },
       ),
-      registerVersionHistoryPanel(panels, list, actions, askName),
+      registerVersionHistoryPanel(panels, { list, actions, onSave: askName }),
       // Site › Version History, and the command box (#1165): its panel was only a tab's icon.
       commands.register({
         id: COMMAND_IDS.versionHistory,

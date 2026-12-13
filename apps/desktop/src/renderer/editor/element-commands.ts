@@ -15,6 +15,20 @@ import {
 } from "./layers.js";
 import { splitText } from "./split-text.js";
 
+/** What registering the element commands takes besides the registry and the session. */
+type ElementCommandsDeps = {
+  /** The canvas engine: the chip's Edit, Style and Hide, Alt + Enter's splits, and editing text. */
+  readonly engine: CanvasEngine;
+  /** Records the canvas's pending edits first. */
+  readonly beforeAction: () => void;
+  /** Opens the image picker for *Edit* on an image. */
+  readonly pickImage: (nodeId: string) => void;
+  /** Asks for a layer's name (*Rename…*, F2). */
+  readonly rename: (layer: Layer) => void;
+  /** Says why Mod + / can't hide or show the elements selected (1.31), or a split didn't happen. */
+  readonly notify: (message: string) => void;
+};
+
 /**
  * *Leave Off the Website*, or *Put Back on the Website* for an element that's off it (F-ED-27:
  * Mod + /, named by what it will do, #1016), in the Edit menu and the command box, and what the canvas's quick actions ask of the app (F-ED-25): hiding or showing an element,
@@ -31,11 +45,7 @@ import { splitText } from "./split-text.js";
 export function registerElementCommands(
   registry: CommandRegistry,
   session: LayersSession & Pick<EditorSession, "selectElements">,
-  engine: CanvasEngine,
-  beforeAction: () => void,
-  pickImage: (nodeId: string) => void,
-  rename: (layer: Layer) => void,
-  notify: (message: string) => void = () => undefined,
+  { engine, beforeAction, pickImage, rename, notify }: ElementCommandsDeps,
 ): {
   readonly remove: () => void;
   readonly setLayoutLocked: (locked: boolean) => void;

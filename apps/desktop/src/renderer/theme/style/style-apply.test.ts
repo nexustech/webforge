@@ -187,18 +187,14 @@ describe("registerStyleDialog (3.13a)", () => {
     const { session } = setUp();
     const { commands, preferences } = registriesForTest();
     const state = createStyleDialog();
-    const remove = registerStyleDialog(
-      createWindowDialogs(),
+    const remove = registerStyleDialog(createWindowDialogs(), session, {
       commands,
-      session,
       preferences,
       state,
-      {
-        asks: themeAsksForTest(),
-        itemPreviews: stylePreviewsForTest,
-        itemCss: itemCssForTest(),
-      },
-    );
+      asks: themeAsksForTest(),
+      itemPreviews: stylePreviewsForTest,
+      itemCss: itemCssForTest(),
+    });
     const command = () => commands.list().find((each) => each.id === COMMAND_IDS.styleThis);
 
     expect(command()).toMatchObject({ label: "Style This Button…", enabled: true });

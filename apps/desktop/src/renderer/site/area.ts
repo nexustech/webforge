@@ -25,10 +25,14 @@ export const sitePanelArea: Area<WindowContext> = {
   id: "sitePanel",
   uses: [PublishedYear, SiteWide],
   register: ({ api, panels, session, use }) =>
-    registerSitePanel(panels, session, use(SiteWide), use(PublishedYear), {
-      chooseFiles: () => api.posts.chooseFiles(),
-      notify: (message, failed, description) =>
-        failed ? toast.error(message) : toast.success(message, { description }),
+    registerSitePanel(panels, session, {
+      siteWide: use(SiteWide),
+      publishedYear: use(PublishedYear),
+      imports: {
+        chooseFiles: () => api.posts.chooseFiles(),
+        notify: (message, failed, description) =>
+          failed ? toast.error(message) : toast.success(message, { description }),
+      },
     }),
 };
 

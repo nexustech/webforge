@@ -170,7 +170,11 @@ export function registerSiteCheckPanel(
   const removeCommand =
     titleBar === undefined
       ? undefined
-      : registerSiteCheckCommand(titleBar, panels, SITE_CHECK_PANEL_ID, siteCheck.state);
+      : registerSiteCheckCommand(titleBar, {
+          panels,
+          panelId: SITE_CHECK_PANEL_ID,
+          state: siteCheck.state,
+        });
   return () => {
     stopToFix();
     removeCommand?.();
