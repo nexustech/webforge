@@ -154,7 +154,7 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     testAnswer: testDialogAnswer,
   });
 
-  const fonts = siteFontsOf(app, electron.net);
+  const fonts = siteFontsOf({ app, net: electron.net });
 
   // Copied elements, their images' bytes kept in the user's data while copied (1.25, R13d).
   const elementClipboard = createElementClipboard(

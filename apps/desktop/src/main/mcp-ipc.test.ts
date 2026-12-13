@@ -5,7 +5,7 @@ import { clientInstalls } from "./ai-clients/index.js";
 import type { ExtensionPairing } from "./claude-extension.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { IPC_FAILED } from "./ipc.js";
-import { registerMcpHandlers } from "./mcp-ipc.js";
+import { mcpFeature } from "./mcp-ipc.js";
 import type { McpService, McpServiceStatus } from "./mcp-service.js";
 
 const CLAUDE: PairedApp = {
@@ -99,12 +99,10 @@ function setUp(
   openExternal: (url: string) => Promise<void> = async () => undefined,
 ) {
   const fake = fakeIpc();
-  registerMcpHandlers(
-    fake.ipc,
-    trustedSender,
+  mcpFeature({
     service,
-    clientInstalls({ extensions, openExternal }),
-  );
+    installs: clientInstalls({ extensions, openExternal }),
+  }).register?.(fake.ipc, trustedSender);
   return fake;
 }
 

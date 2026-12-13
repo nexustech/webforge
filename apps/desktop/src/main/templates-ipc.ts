@@ -75,6 +75,10 @@ export function templatesFeature(deps: TemplatesDeps): CallsFeature {
  * The templates New Site offers (2.14a, A12), in `dir`: the packaged app's resources, or where the
  * build copied them while developing. The list is read once, when first shown; New Site reads only
  * the template it makes (`template`, 2.15c), so a damaged one never stops Blank.
+ *
+ * This is the templates' feature in the app's list (`APP_FEATURE_ORDER`). It registers the
+ * calls-only `templatesFeature` itself, as `siteFontsOf` registers the fonts', so nothing lists
+ * both (#2003).
  */
 export function createTemplatesFeature(dir: string): AppFeature & {
   readonly template: TemplateReader;

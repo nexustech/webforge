@@ -1,23 +1,22 @@
 import type { UpdateStatus } from "../shared/ipc/updates.js";
 import { updatesChannels } from "../shared/ipc/updates.js";
 import type { UpdateChannel } from "../shared/update-channel.js";
-import type { AppFeature } from "./app-feature.js";
+import type { AppFeature, CallsFeature } from "./app-feature.js";
 import { registerDomain } from "./ipc.js";
 import { logFailure } from "./log.js";
 import { createUpdateService, type Updater, type UpdateService } from "./updates.js";
 
 /**
- * Webforge's own updates as a feature (0.5a): `updates:status` tells the window the update's state,
+ * Webforge's own updates' calls, a calls-only feature that `createUpdates` registers (0.5a, #2003):
+ * `updates:status` tells the window the update's state,
  * and `updates:automatic` whether this build looks for them by itself (#1746).
  * Installing a downloaded one is quitting's last step (`closeThenExit`'s `install`), not this
  * feature's `quit`, so it never starts while other features are still writing. `service` is looked
  * up as it's called: it starts after the window opens, and never in a build that doesn't update
  * itself, whose state is always `idle`.
  */
-export function updatesFeature(
-  service: () => UpdateService | undefined,
-  supported: boolean,
-): AppFeature {
+export function updatesFeature(deps: UpdatesCallsDeps): CallsFeature {
+  const { service, supported } = deps;
   return {
     register: (ipc, isTrustedSender) => {
       registerDomain(ipc, isTrustedSender, updatesChannels, {
@@ -28,6 +27,14 @@ export function updatesFeature(
     },
   };
 }
+
+/** What updates' calls work with (#2003). */
+export type UpdatesCallsDeps = {
+  /** The update service, once it has started. */
+  readonly service: () => UpdateService | undefined;
+  /** Whether this build updates itself (`updatesSupported`). */
+  readonly supported: boolean;
+};
 
 /** What Webforge's own updates start with (0.5a): its build, its updater and where it tells. */
 export type UpdatesDeps = {
@@ -52,7 +59,7 @@ export function createUpdates(
 ): AppFeature & { readonly service: () => UpdateService | undefined } {
   let service: UpdateService | undefined;
   return {
-    ...updatesFeature(() => service, deps.supported),
+    ...updatesFeature({ service: () => service, supported: deps.supported }),
     service: () => service,
     started() {
       if (!deps.supported) return;

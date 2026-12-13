@@ -41,9 +41,28 @@ export function deferredCommands(
       return;
     }
     clearTimeout(waiting.timer);
+    // The actions held so far: one held back while these run waits for its own send.
     const { actions } = waiting;
     waiting = null;
-    for (const action of actions) action();
+    // Each runs even if one before it throws, so a save waiting behind a failed Undo still goes
+    // ahead (#2437). Their errors are thrown once all have run, never swallowed.
+    const errors: unknown[] = [];
+    for (const action of actions) {
+      try {
+        action();
+      } catch (error) {
+        errors.push(error);
+      }
+    }
+    const [first, ...more] = errors;
+    for (const error of more) {
+      // Each on its own tick, so each reaches the window's error reporting as a report of its
+      // own, with its own stack frames: one AggregateError's report would keep only these.
+      setTimeout(() => {
+        throw error;
+      }, 0);
+    }
+    if (errors.length > 0) throw first;
   };
   /** Holds `action` back if keystrokes are on their way; true if it did. */
   const holdBack = (action: () => void): boolean => {

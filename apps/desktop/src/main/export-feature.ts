@@ -69,7 +69,8 @@ export function showExport(
  * goes when the site closes. The worker resolves nothing itself: it gets the site's font files,
  * read and checked here, and asks for each image and document as it reaches it, read from the site
  * the export's handler took as it started (#663). Its runner publishes too (4.5, ADR 0018 §1), in
- * the same worker: the feature gives it for Publish.
+ * the same worker: the feature gives it for Publish. This is the export's feature in the app's
+ * list, and it registers the calls-only `exportFeature` itself, so nothing lists both (#2003).
  */
 export function createExportFeature(
   deps: ExportFeatureDeps,

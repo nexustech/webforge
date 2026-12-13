@@ -75,6 +75,7 @@ describe("a publish's sign-in reaches no log (ADR 0018 §1)", () => {
     const lines = loggedLines();
     const fake = fakeIpc();
     publishRunFeature({
+      netlifyApi: undefined,
       site: () => ({
         withStore: async () => {
           throw new Error(`could not read with ${MARKER}`);

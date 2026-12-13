@@ -314,9 +314,10 @@ async function everyFlow(faults: ReadonlySet<string> = new Set()) {
   }).register?.(fake.ipc, fake.trustedSender);
   publishCallsFeature({
     parts: { chooseKeyFile: async () => undefined, timeoutMs: 200 },
-    keys: keys,
+    keys,
   }).register?.(fake.ipc, fake.trustedSender);
   publishRunFeature({
+    netlifyApi: undefined,
     site: () => ({
       ...site,
       staleReason: () => undefined,
