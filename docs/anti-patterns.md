@@ -125,9 +125,8 @@ The examples are the ones the reviews gave; most have been fixed since, and they
   - `registriesForTest()` gives the registries an area registers into, with those preferences, a `siteWide` and a `canvas`, so a story or a test registers a panel as its area does.
   - A `register…` function's deps have one too: `addPanelOptionsForTest()` for the Add panel, `sitePanelDepsForTest()` and `pagesPanelDepsForTest()` for the Site panel and the Pages actions.
 
-  A fixture that stories import too stays free of Vitest. A `register…` with more than three parameters takes one deps object: `(registry, session, deps)`, its type named beside it (#2011).
+  A fixture that stories import too stays free of Vitest. A `register…` with more than three parameters takes one deps object: `(registry, session, deps)`, or `(registry, deps)` with no session, its type named beside it (#2011).
 - **Checked by:** the Biome plugin `tools/biome/no-optional-site-wide.grit`, in renderer code outside tests, stories and `testing/`. It refuses a `siteWide?:`, `siteWide` compared with `undefined`, `siteWide?.`, and `createSiteWideConfirm(` outside `shell/area.ts`. `shell/SavingFirstNote.tsx` is left out, as its `undefined` means nothing waits. Any other dependency made optional for tests is for review to catch.
-- **Found by:** [code structure review](reviews/2026-12-05-code-structure-review.md) RN10, and MN9 and MN10 in main (#2011).
 - **Found by:** the [code structure review](reviews/2026-12-05-code-structure-review.md) RN10, MN9 and MN10; #2011, #2003 and #1989.
 
 ## Truth

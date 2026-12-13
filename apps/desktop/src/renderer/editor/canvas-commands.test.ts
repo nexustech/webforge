@@ -119,7 +119,7 @@ describe("registerCanvasCommands", () => {
     // Walking the page's tree selects from the one shown, ending the multi-selection.
     expect(enabled("edit.selectParent")).toBe(true);
     commands.setSeveral(false);
-    expect(enabled("edit.delete")).toBe(true);
+    expect(enabled(COMMAND_IDS.editText)).toBe(true);
   });
 
   it("gives duplicate, delete and the moves to `bulk` while several are selected (1.31)", () => {

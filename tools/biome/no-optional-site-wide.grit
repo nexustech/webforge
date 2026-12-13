@@ -4,26 +4,37 @@
 // site changed without asking, which the app never takes. biome.json gives this to renderer code,
 // its tests, stories and `testing/` left out, with `shell/area.ts`, which creates the window's, and
 // `shell/SavingFirstNote.tsx`, whose `siteWide` may be undefined when nothing waits (a colour field
-// not adding a colour). It reports a `siteWide?:` member or parameter, `siteWide` compared with
-// undefined, `siteWide?.`, and `createSiteWideConfirm(`. A syntactic guard can't follow a rename:
+// not adding a colour). It reports `siteWide` made optional: a `siteWide?:` or `siteWide: … |
+// undefined` member, an optional parameter or one with a default; its absence tested: `!siteWide`,
+// `siteWide ??`, `&&` or `||`, `siteWide` compared with undefined or null; `siteWide?.`; and
+// `createSiteWideConfirm(`. It matches the name, not the type: another value called `siteWide`
+// (Media's set of the site's uses) gets the same rule. A syntactic guard can't follow a rename:
 // review catches `const confirm = siteWide` tested later.
 language js
 
 or {
   TsPropertySignatureTypeMember() as $member where {
-    $member <: r"(?s)\s*(?:readonly\s+)?siteWide\s*\?.*",
+    $member <: r"(?s)\s*(?:readonly\s+)?siteWide\s*(?:\?|:.*\|\s*undefined\b).*",
     register_diagnostic(span=$member, severity="error", message="A site-wide change asks first (D7, #2011): siteWide is required wherever it's taken, as the window always gives it. Tests and stories take siteWideForTest(), and only shell/area.ts creates the window's.")
   },
   JsFormalParameter() as $parameter where {
-    $parameter <: r"(?s)\s*siteWide\s*\?.*",
+    $parameter <: r"(?s)\s*siteWide\s*(?:\?|:[^=]*=|=).*",
     register_diagnostic(span=$parameter, severity="error", message="A site-wide change asks first (D7, #2011): siteWide is required wherever it's taken, as the window always gives it. Tests and stories take siteWideForTest(), and only shell/area.ts creates the window's.")
   },
+  JsUnaryExpression() as $test where {
+    $test <: r"(?s)\s*!\s*(?:[\w$]+\??\.)*siteWide\s*",
+    register_diagnostic(span=$test, severity="error", message="A site-wide change asks first (D7, #2011): siteWide is required wherever it's taken, as the window always gives it. Tests and stories take siteWideForTest(), and only shell/area.ts creates the window's.")
+  },
+  JsLogicalExpression() as $test where {
+    $test <: r"(?s)\s*(?:[\w$]+\??\.)*siteWide\s*(?:\?\?|&&|\|\|).*",
+    register_diagnostic(span=$test, severity="error", message="A site-wide change asks first (D7, #2011): siteWide is required wherever it's taken, as the window always gives it. Tests and stories take siteWideForTest(), and only shell/area.ts creates the window's.")
+  },
   JsBinaryExpression() as $test where {
-    $test <: r"(?s)\s*(?:[\w$]+\??\.)*siteWide\s*[!=]==?\s*undefined\s*|\s*undefined\s*[!=]==?\s*(?:[\w$]+\??\.)*siteWide\s*",
+    $test <: r"(?s)\s*(?:[\w$]+\??\.)*siteWide\s*[!=]==?\s*(?:undefined|null)\s*|\s*(?:undefined|null)\s*[!=]==?\s*(?:[\w$]+\??\.)*siteWide\s*",
     register_diagnostic(span=$test, severity="error", message="A site-wide change asks first (D7, #2011): siteWide is required wherever it's taken, as the window always gives it. Tests and stories take siteWideForTest(), and only shell/area.ts creates the window's.")
   },
   JsStaticMemberExpression() as $use where {
-    $use <: r"(?s)(?:[\w$]+\??\.)*siteWide\?\.[\w$]+",
+    $use <: r"(?s)\s*(?:[\w$]+\??\.)*siteWide\?\.[\w$]+",
     register_diagnostic(span=$use, severity="error", message="A site-wide change asks first (D7, #2011): siteWide is required wherever it's taken, as the window always gives it. Tests and stories take siteWideForTest(), and only shell/area.ts creates the window's.")
   },
   `createSiteWideConfirm($arguments)` as $call where {

@@ -19,18 +19,28 @@ const PROBES: GritProbes = [
   [["await siteWide?.confirmSiteWide(question);"], true],
   [["await asks.siteWide?.confirmSiteWide(question);"], true],
   [["const confirm = createSiteWideConfirm();"], true],
+  [["type Deps = { readonly siteWide: SiteWide | undefined };"], true],
+  [["const run = (siteWide: SiteWide = { confirmSiteWide: async () => true }) => siteWide;"], true],
+  [["if (!siteWide) return;"], true],
+  [["if (!asks.siteWide) return;"], true],
+  [["const confirm = siteWide ?? fallback;"], true],
+  [["const asked = siteWide && (await siteWide.confirmSiteWide(question));"], true],
+  [["if (siteWide == null) return;"], true],
+  [["siteWide?.confirmSiteWide(question);"], true],
   [["type Deps = { readonly siteWide: SiteWide };"], false],
   [["const run = (siteWide: SiteWide) => siteWide;"], false],
   [["await siteWide.confirmSiteWide(question);"], false],
   [["await asks.siteWide.confirmSiteWide(question);"], false],
   [["type Other = { readonly flush?: () => void };"], false],
   [["if (question === undefined) return;"], false],
+  [["const shown = !question;"], false],
+  [["const confirm = fallback ?? siteWide;"], false],
 ];
 
 /** What the probes use, declared. */
 const DECLARATIONS = [
   "type SiteWide = { confirmSiteWide(question: object): Promise<boolean> };",
-  "declare const siteWide: SiteWide, asks: { siteWide: SiteWide }, question: object;",
+  "declare const siteWide: SiteWide, asks: { siteWide: SiteWide }, question: object, fallback: SiteWide;",
   "declare function createSiteWideConfirm(): SiteWide;",
   "export {};",
 ];

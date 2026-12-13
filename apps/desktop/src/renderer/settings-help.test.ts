@@ -6,7 +6,7 @@ import { registerAppSettings } from "./settings/index.js";
 import { createCommandRegistry } from "./shell/commands.js";
 import { registerSiteCode } from "./site-settings/code-part.js";
 import { registerSiteSettings } from "./site-settings/site-part.js";
-import { preferencesForTest, sessionWith } from "./testing/fixtures.js";
+import { appSettingsDepsForTest, preferencesForTest, sessionWith } from "./testing/fixtures.js";
 import { registerVersionSettings } from "./versions/versions-settings.js";
 
 // Across areas: every part of Settings, as the window registers them, against Help's **?** topics
@@ -17,12 +17,7 @@ describe("Settings' ? links (5.4b)", () => {
     const settings = createSettingsRegistry();
     const preferences = preferencesForTest({ preferences: { editorLevel: "advanced" } });
     const session = sessionWith();
-    registerAppSettings(settings, {
-      preferences,
-      openAiApps: () => undefined,
-      appVersion: "1.0.0",
-      updatesAutomatic: () => undefined,
-    });
+    registerAppSettings(settings, appSettingsDepsForTest({ preferences }));
     registerVersionSettings(settings, preferences);
     registerSiteSettings(settings, session);
     registerSiteCode(settings, session, { preferences, commands: createCommandRegistry() });

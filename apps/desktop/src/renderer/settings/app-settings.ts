@@ -238,7 +238,7 @@ const itemOf = (device: CustomDevice): DeviceItem => ({
 });
 
 /** What the app's parts of Settings take besides Settings' registry. */
-type AppSettingsDeps = {
+export type AppSettingsDeps = {
   readonly preferences: PreferencesStore;
   /** Opens AI apps' own dialog. */
   readonly openAiApps: () => void;

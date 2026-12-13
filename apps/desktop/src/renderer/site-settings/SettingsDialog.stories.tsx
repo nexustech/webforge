@@ -3,29 +3,30 @@ import { DEFAULT_PREFERENCES } from "../../shared/ipc/prefs.js";
 import { starterSite } from "../../shared/starter-site.js";
 import { createSettingsRegistry } from "../editor/settings-registry.js";
 import { registerAppSettings, SettingsDialog } from "../settings/index.js";
-import { preferencesForTest } from "../testing/fixtures.js";
+import { appSettingsDepsForTest, preferencesForTest } from "../testing/fixtures.js";
 import { siteCodePart } from "./code-part.js";
 import { siteSettingsPart } from "./site-part.js";
 
 /** Settings as the window opens them: the app's parts with one device of the person's, and a site. */
 function parts() {
   const registry = createSettingsRegistry();
-  registerAppSettings(registry, {
-    preferences: preferencesForTest({
-      preferences: {
-        canvas: {
-          ...DEFAULT_PREFERENCES.canvas,
-          devices: [{ id: "kiosk", name: "Shop kiosk", width: 1080, height: 1920 }],
+  registerAppSettings(
+    registry,
+    appSettingsDepsForTest({
+      preferences: preferencesForTest({
+        preferences: {
+          canvas: {
+            ...DEFAULT_PREFERENCES.canvas,
+            devices: [{ id: "kiosk", name: "Shop kiosk", width: 1080, height: 1920 }],
+          },
         },
-      },
+      }),
+      // A beta version: Updates follows Beta until the person chooses (5.2).
+      appVersion: "0.9.0",
+      // A Windows install, which looks for updates by itself and says so (#1746).
+      updatesAutomatic: () => true,
     }),
-    // AI apps opens in the window, not in a story.
-    openAiApps: () => undefined,
-    // A beta version: Updates follows Beta until the person chooses (5.2).
-    appVersion: "0.9.0",
-    // A Windows install, which looks for updates by itself and says so (#1746).
-    updatesAutomatic: () => true,
-  });
+  );
   const site = starterSite();
   site.settings.general = { name: "Rosa's Bakery", description: "", language: "en-GB" };
   return [

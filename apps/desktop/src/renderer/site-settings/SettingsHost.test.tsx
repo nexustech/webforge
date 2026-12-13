@@ -7,19 +7,13 @@ import { registerAppSettings, registerSettingsHost } from "../settings/index.js"
 import { CommandRegistryProvider } from "../shell/command-context.js";
 import { COMMAND_IDS, type CommandId } from "../shell/command-ids.js";
 import { type CommandRegistry, createCommandRegistry } from "../shell/commands.js";
-import type { PreferencesStore } from "../shell/preferences-store.js";
 import { createWindowDialogs, WindowDialogs } from "../shell/window-dialogs.js";
-import { preferencesForTest, sessionWith } from "../testing/fixtures.js";
+import { appSettingsDepsForTest, preferencesForTest, sessionWith } from "../testing/fixtures.js";
 import { registerSiteSettings } from "./site-part.js";
 
 afterEach(cleanup);
 
 /** Settings… and its dialog as a window registers them (#2008), drawn with the window's dialogs. */
-/** What the app's parts of Settings are registered with, as the window gives it, at version 1.0.0. */
-const appSettingsDeps = (
-  preferences: PreferencesStore = preferencesForTest(),
-  openAiApps: () => void = () => undefined,
-) => ({ preferences, openAiApps, appVersion: "1.0.0", updatesAutomatic: () => undefined });
 
 function drawHost(commands: CommandRegistry, settings: SettingsRegistry, siteOpen: boolean) {
   const windowDialogs = createWindowDialogs();
@@ -39,8 +33,11 @@ function setUp(session = sessionWith()) {
   // As the window's settings area does: the line runs AI apps' command (#752).
   registerAppSettings(
     settings,
-    appSettingsDeps(preferences, () => {
-      commands.run(COMMAND_IDS.aiApps);
+    appSettingsDepsForTest({
+      preferences,
+      openAiApps: () => {
+        commands.run(COMMAND_IDS.aiApps);
+      },
     }),
   );
   registerSiteSettings(settings, session);
@@ -63,7 +60,7 @@ describe("Settings… without a site (#1016)", () => {
   it("offers Settings… alone, on the app's parts, AI apps included (#2008), with no Site Settings… to grey out", async () => {
     const commands = createCommandRegistry();
     const settings = createSettingsRegistry();
-    registerAppSettings(settings, appSettingsDeps());
+    registerAppSettings(settings, appSettingsDepsForTest());
     drawHost(commands, settings, false);
 
     expect(commands.list().map((command) => command.id)).toEqual([COMMAND_IDS.settings]);
@@ -127,7 +124,7 @@ describe("Settings… and its dialog (LF-12)", () => {
   it("keeps Site Settings… off while no site's part is there (#432 review)", () => {
     const commands = createCommandRegistry();
     const settings = createSettingsRegistry();
-    registerAppSettings(settings, appSettingsDeps());
+    registerAppSettings(settings, appSettingsDepsForTest());
     drawHost(commands, settings, true);
     expect(commands.get(COMMAND_IDS.siteSettings)?.enabled).toBe(false);
 

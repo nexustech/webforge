@@ -91,6 +91,20 @@ export type AddPanelOptions = {
   readonly preview: (item: AddItem) => ReactNode;
 };
 
+/** What the command palette's *Add* group takes, inside {@link registerAddPanel}. */
+type AddCommandsDeps = {
+  readonly registry: CommandRegistry;
+  /** The sections and elements the panel lists. */
+  readonly list: () => {
+    readonly sections: readonly AddItem[];
+    readonly elements: readonly AddItem[];
+  };
+  /** Whether an item has somewhere to go now. */
+  readonly isAddable: (item: AddItem) => boolean;
+  /** Adds it where a click in the panel would; false when it couldn't. */
+  readonly addItem: (item: AddItem) => boolean;
+};
+
 /**
  * Adds the Add panel to the left column's top, first (UI1). Register it in Design mode only: it is
  * hidden in Content mode (M3), and so are the palette's Add commands it contributes.
@@ -332,18 +346,7 @@ export function registerAddPanel(
     list,
     isAddable,
     addItem,
-  }: {
-    readonly registry: CommandRegistry;
-    /** The sections and elements the panel lists. */
-    readonly list: () => {
-      readonly sections: readonly AddItem[];
-      readonly elements: readonly AddItem[];
-    };
-    /** Whether an item has somewhere to go now. */
-    readonly isAddable: (item: AddItem) => boolean;
-    /** Adds it where a click in the panel would; false when it couldn't. */
-    readonly addItem: (item: AddItem) => boolean;
-  }): () => void {
+  }: AddCommandsDeps): () => void {
     const registered = new Map<
       string,
       { readonly remove: () => void; why: DisabledReasonText | undefined; label: string }
