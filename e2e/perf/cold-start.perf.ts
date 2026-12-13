@@ -15,6 +15,7 @@ import {
 } from "../app/launch.js";
 import { stubFileDialogs } from "../app/sites.js";
 import { createFromTemplate, TEMPLATES } from "../app/templates.js";
+import { closeAsAPerson } from "../cdp-app.js";
 
 // A cold start to an editable canvas (architecture §10, #891): Webforge launched with a site file,
 // as a double-click does, timed from the launch to the canvas showing the site with its CSS, with
@@ -212,16 +213,19 @@ async function timeLaunch(userData: string, { site = true } = {}): Promise<Stage
   const output = watchOutput(child);
   let browser: Browser | undefined;
   let page: Page | undefined;
-  // Closed as the person closes it, so the profile keeps what Chromium writes on the way out.
+  // Closed as the person closes it, so the profile keeps what Chromium writes on the way out. The
+  // times are taken before this, so how it closes doesn't change them. A launch that never showed
+  // its window, or has exited, isn't closed so: its own error stands, and closingWithin's time
+  // limit ends it.
   const app = closingWithin({
     process: () => child,
     close: async () => {
       const exited = once(child, "exit");
-      await page
-        ?.evaluate(() => {
-          setTimeout(() => window.close(), 0);
-        })
-        .catch(() => undefined);
+      if (page !== undefined && child.exitCode === null && child.signalCode === null) {
+        await closeAsAPerson(child).catch((error: unknown) => {
+          console.log(`[cold start] not closed as a person: ${String(error)}`);
+        });
+      }
       await exited;
     },
   });

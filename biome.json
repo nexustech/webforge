@@ -149,6 +149,20 @@
       "plugins": ["./tools/biome/no-forced-click.grit"]
     },
     {
+      "includes": [
+        "e2e/**/*.ts",
+        "apps/desktop/src/renderer/**/*.ts",
+        "apps/desktop/src/renderer/**/*.tsx",
+        "apps/desktop/src/preload/**/*.ts",
+        "packages/editor-ui/src/**/*.ts",
+        "packages/editor-ui/src/**/*.tsx",
+        "packages/engine/src/**/*.ts",
+        "packages/engine/src/**/*.tsx",
+        "packages/commands/src/**/*.ts"
+      ],
+      "plugins": ["./tools/biome/no-page-window-close.grit"]
+    },
+    {
       "includes": ["e2e/**/*.ts"],
       "plugins": ["./tools/biome/no-interface-zoom-pref.grit"]
     },
