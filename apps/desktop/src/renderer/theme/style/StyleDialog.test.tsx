@@ -8,7 +8,7 @@ import { starterSite } from "../../../shared/starter-site.js";
 import { createPreferencesStore } from "../../shell/preferences-store.js";
 import { sessionWith } from "../../testing/fixtures.js";
 import { followersOf } from "../../testing/followers.test-helper.js";
-import { themeAsksForTest } from "../../testing/theme-fixtures.js";
+import { itemCssForTest, themeAsksForTest } from "../../testing/theme-fixtures.js";
 import { StyleDialog } from "./StyleDialog.js";
 import type { StyleScope } from "./style-apply.js";
 import { openStyle } from "./style-apply.js";
@@ -25,11 +25,7 @@ const button = (id: string): NodeDoc => ({
  * The dialog open on the Button `styled` of a page with another Button, previews recorded, its
  * changes applying to `scope`.
  */
-function setUp(
-  editorLevel: "simple" | "advanced" = "simple",
-  css = false,
-  scope: StyleScope = "this",
-) {
+function setUp(editorLevel: "simple" | "advanced" = "simple", scope: StyleScope = "this") {
   const site = starterSite();
   const home = site.pages[site.homePageId];
   if (home === undefined) throw new Error("no home page");
@@ -50,20 +46,7 @@ function setUp(
       asks={themeAsksForTest()}
       preferences={createPreferencesStore({ preferences: { ...DEFAULT_PREFERENCES, editorLevel } })}
       itemPreviews={previews}
-      itemCss={
-        css
-          ? {
-              api: {
-                itemHtml: async () => ({ status: "html", html: '<a class="btn">Book</a>' }),
-                classCss: async (_theme, classes) => ({
-                  status: "css",
-                  css: classes.map((name) => `.${name} {}`),
-                }),
-              },
-              copyText: async () => null,
-            }
-          : undefined
-      }
+      itemCss={itemCssForTest()}
     />,
   );
   const props = (id: string) => {
@@ -196,7 +179,7 @@ describe("StyleDialog (3.13a, CT-2)", () => {
   });
 
   it("has a CSS tab beside the groups in Advanced mode only (3.14)", async () => {
-    const { dialog, user } = setUp("advanced", true);
+    const { dialog, user } = setUp("advanced");
 
     await user.click(dialog().getByRole("tab", { name: "CSS" }));
     expect(await dialog().findByText('<a class="btn">Book</a>')).toBeTruthy();
@@ -204,7 +187,7 @@ describe("StyleDialog (3.13a, CT-2)", () => {
     expect(dialog().getByRole("button", { name: "Appearance" })).toBeTruthy();
 
     cleanup();
-    const simple = setUp("simple", true);
+    const simple = setUp("simple");
     expect(simple.dialog().queryByRole("tab")).toBeNull();
   });
 
@@ -219,6 +202,7 @@ describe("StyleDialog (3.13a, CT-2)", () => {
         asks={themeAsksForTest()}
         preferences={createPreferencesStore({ preferences: DEFAULT_PREFERENCES })}
         itemPreviews={() => null}
+        itemCss={itemCssForTest()}
       />,
     );
 
@@ -256,7 +240,7 @@ describe("StyleDialog (3.13a, CT-2)", () => {
   });
 
   it("says a place chosen before it opened, as Style Every… chooses one (H3)", () => {
-    const { dialog } = setUp("simple", false, "site");
+    const { dialog } = setUp("simple", "site");
     expect(dialog().getByText("Applies to: Every Button on the site")).toBeTruthy();
   });
 

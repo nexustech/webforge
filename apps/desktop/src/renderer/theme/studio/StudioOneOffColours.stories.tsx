@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { inAdvancedMode } from "@webforge/editor-ui/simple-mode";
 import type { OwnColor } from "@webforge/model";
+import { siteWideForTest } from "../../testing/fixtures.js";
 import { StudioOneOffColours } from "./StudioOneOffColours.js";
 
 // Theme Studio's Colours outside your theme (5.32, TC-4): every one-off the site uses, where, and
@@ -15,9 +16,10 @@ const meta = {
     colours: [],
     own: [SKY],
     nearest: () => SKY,
-    onAdd: async () => true,
+    onAdd: () => Promise.resolve(true),
     onUseNearest: () => undefined,
     onShow: () => undefined,
+    saving: siteWideForTest(),
   },
   render: (args) => (
     <div className="w-[44rem] bg-panel p-3">

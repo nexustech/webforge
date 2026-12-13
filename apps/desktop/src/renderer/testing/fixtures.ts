@@ -21,6 +21,7 @@ import {
 } from "../shell/contextual-toolbars.js";
 import { createPanelRegistry, type PanelRegistry } from "../shell/panels.js";
 import { createPreferencesStore, type PreferencesStore } from "../shell/preferences-store.js";
+import type { SavingFirst } from "../shell/SavingFirstNote.js";
 
 /**
  * The renderer's own fixtures (2.20, B6), for tests and stories in every area: an editor session
@@ -129,6 +130,14 @@ export function siteWideForTest({
     },
   };
   return fixture;
+}
+
+/**
+ * Version History saving a version first, as a change waiting for it reads it (#1949): always, or
+ * never. For a control that says it waits, without a site-wide question to start the save.
+ */
+export function savingFirstForTest(saving = true): SavingFirst {
+  return { savingFirst: () => saving, subscribe: () => () => undefined };
 }
 
 /** A {@link canvasPointerForTest}: a canvas pointer, with what it was told to show. */

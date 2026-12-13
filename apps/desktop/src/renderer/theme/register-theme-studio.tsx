@@ -12,7 +12,7 @@ type ThemeStudioOptions = {
   readonly siteWide: ThemeSiteWide;
   readonly ownThemes: OwnThemes;
   /** Its preview strip's drawings, on Desktop and Mobile, before and after a draft look (CT-11). */
-  readonly itemPreviews?: ItemPreviews | undefined;
+  readonly itemPreviews: ItemPreviews;
 };
 
 /**

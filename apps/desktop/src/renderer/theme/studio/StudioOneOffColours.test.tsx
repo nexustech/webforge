@@ -6,6 +6,7 @@ import type { EditorLevel } from "@webforge/editor-ui";
 import { atLevel, simpleModeCodesIn } from "@webforge/editor-ui/simple-mode";
 import type { OwnColor } from "@webforge/model";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { savingFirstForTest, siteWideForTest } from "../../testing/fixtures.js";
 import { StudioOneOffColours, type StudioOneOffColoursProps } from "./StudioOneOffColours.js";
 
 afterEach(cleanup);
@@ -30,6 +31,7 @@ function shown(props: Partial<StudioOneOffColoursProps> = {}, level: EditorLevel
     onAdd: vi.fn(async () => true),
     onUseNearest: vi.fn(),
     onShow: vi.fn(),
+    saving: siteWideForTest(),
     ...props,
   };
   render(<StudioOneOffColours {...all} />, { wrapper: atLevel(level) });
@@ -107,6 +109,22 @@ describe("StudioOneOffColours (5.32, TC-4)", () => {
     expect(onAdd).toHaveBeenCalledWith("#1f6feb", "Ocean");
     // Closed on the next render, which a loaded run can draw a moment later.
     await waitFor(() => expect(within(blue).queryByRole("textbox", { name: "Name" })).toBeNull());
+  });
+
+  it("says an add waits while a version is saved first, as a colour field does (#1949, #2011)", async () => {
+    const { user } = shown({
+      // A version being saved first, which the add waits for.
+      saving: savingFirstForTest(),
+      onAdd: () => new Promise<boolean>(() => undefined),
+    });
+    const blue = screen.getByRole("listitem", { name: "#1f6feb" });
+    await user.click(within(blue).getByRole("button", { name: "Add to Your Colours…" }));
+    const add = within(blue).getByRole("button", { name: "Add to Your Colours" });
+    await user.click(add);
+
+    const why = document.getElementById(add.getAttribute("aria-describedby") ?? "");
+    expect(why?.textContent).toBe("Saving a version first.");
+    expect(add.getAttribute("aria-disabled")).toBe("true");
   });
 
   it("says when the site uses its theme's colours only", () => {
