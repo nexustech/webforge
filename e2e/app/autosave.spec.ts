@@ -259,7 +259,7 @@ test.describe("autosave", () => {
     await text.click();
     await richText.click();
     await expect(richText).toBeFocused();
-    await page.keyboard.press("End");
+    await placeCaret(richText, "end");
 
     // The window closes the moment the editor shows the text: after the keys, as a person's close
     // would come, but while the editor still holds them back (Puck sends them 50 ms later). Main

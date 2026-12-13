@@ -5,6 +5,20 @@ import type { Autosave } from "./autosave.js";
 /** Where the triggers listen; the window in the app, a fake in tests. */
 type TriggerTarget = Pick<Window, "addEventListener" | "removeEventListener">;
 
+/** What {@link installSaveTriggers} listens to, and what it calls. */
+export type SaveTriggerDeps = {
+  /** Where the triggers listen: the window in the app, a fake in tests. */
+  readonly target: TriggerTarget;
+  readonly autosave: Autosave;
+  readonly ui: Pick<StoreApi<{ readonly pageId: string }>, "getState" | "subscribe">;
+  /** The main process's save requests (`app.onFlushRequest`). */
+  readonly onFlushRequest: (save: () => Promise<void>) => () => void;
+  /** Whether the app's document (or a frame in it, like the canvas) has focus. */
+  readonly hasFocus?: () => boolean;
+  /** Settles once the canvas's held rich text has reached the document (#2430). */
+  readonly beforeSave: () => Promise<void>;
+};
+
 /**
  * Saves at the moments P2 names besides the timer: when the app loses focus, when another page is
  * shown, and when the main process asks (the window is closing, or Ctrl/Cmd+S was pressed, which
@@ -14,16 +28,14 @@ type TriggerTarget = Pick<Window, "addEventListener" | "removeEventListener">;
  * back, which closing the window would otherwise lose (#2430). If it fails, the save goes ahead.
  * Losing focus sends that text already, and a page change ends the editor's typing.
  */
-export function installSaveTriggers(
-  target: TriggerTarget,
-  autosave: Autosave,
-  ui: Pick<StoreApi<{ readonly pageId: string }>, "getState" | "subscribe">,
-  onFlushRequest: (save: () => Promise<void>) => () => void,
-  /** Whether the app's document (or a frame in it, like the canvas) has focus. */
-  hasFocus: () => boolean = () => document.hasFocus(),
-  /** Settles once the canvas's held rich text has reached the document (#2430). */
-  beforeSave: () => Promise<void> = async () => undefined,
-): () => void {
+export function installSaveTriggers({
+  target,
+  autosave,
+  ui,
+  onFlushRequest,
+  hasFocus = () => document.hasFocus(),
+  beforeSave,
+}: SaveTriggerDeps): () => void {
   const flush = () => void autosave.flush();
   let blurCheck: ReturnType<typeof setTimeout> | undefined;
   // The window also blurs when focus moves into the canvas iframe; that is still editing. Once the

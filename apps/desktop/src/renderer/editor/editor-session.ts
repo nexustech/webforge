@@ -409,9 +409,27 @@ export function connectEngine(engine: CanvasEngine, session: EditorSession): Eng
 
   const pageDoc = (site: SiteDoc, pageId: PageId): PageDoc | undefined => site.pages[pageId]?.doc;
 
+  /**
+   * Saves waiting for the engine's held rich text ({@link EditorSession.sendHeldText}). A canvas
+   * that goes meanwhile drops what its engine holds back, so its disconnect lets them go ahead.
+   */
+  const sending = new Set<() => void>();
+  const sendHeldText = () =>
+    new Promise<void>((resolve) => {
+      const sent = () => {
+        sending.delete(sent);
+        resolve();
+      };
+      sending.add(sent);
+      engine.whenTextSent(sent);
+    });
+
   const unsubscribers = disposers(
     session.onFlush(() => flush()),
-    session.onSendHeldText(() => new Promise((sent) => engine.whenTextSent(sent))),
+    session.onSendHeldText(sendHeldText),
+    () => {
+      for (const sent of [...sending]) sent();
+    },
     engine.onUserEdit((edit) => {
       const { pageId, viewport } = ui.getState();
       const page = pageDoc(history.document.getState(), pageId);

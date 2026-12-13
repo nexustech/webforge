@@ -403,21 +403,33 @@ describe("connectEngine", () => {
 
   it("waits for the canvas's held rich text to reach the document before a save (#2430)", async () => {
     const { session, engine } = setup();
-    let send: (() => void) | undefined;
-    vi.spyOn(engine, "whenTextSent").mockImplementation((action) => {
-      send = action;
+    const sends: (() => void)[] = [];
+    const whenTextSent = vi.spyOn(engine, "whenTextSent").mockImplementation((action) => {
+      sends.push(action);
     });
     let sent = false;
 
     const sending = session.sendHeldText().then(() => {
       sent = true;
     });
-    await Promise.resolve();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(whenTextSent).toHaveBeenCalledTimes(1);
     expect(sent).toBe(false);
 
-    send?.();
+    for (const send of sends) send();
     await sending;
     expect(sent).toBe(true);
+  });
+
+  it("lets a save waiting for held rich text go ahead once the canvas goes (#2430)", async () => {
+    const { session, engine, connection } = setup();
+    // An engine destroyed mid-wait drops what it holds back, and never runs the action.
+    vi.spyOn(engine, "whenTextSent").mockImplementation(() => undefined);
+
+    const sending = session.sendHeldText();
+    connection.disconnect();
+
+    await expect(sending).resolves.toBeUndefined();
   });
 
   it("has no held rich text to wait for without a canvas, or once it's disconnected (#2430)", async () => {

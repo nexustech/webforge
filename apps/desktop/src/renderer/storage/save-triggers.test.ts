@@ -11,17 +11,17 @@ function setUp(beforeSave: () => Promise<void> = async () => undefined) {
   let flushRequest: (() => Promise<void>) | undefined;
   const stopFlushRequests = vi.fn();
   const focus = { inApp: false };
-  const uninstall = installSaveTriggers(
-    target as unknown as Window,
+  const uninstall = installSaveTriggers({
+    target: target as unknown as Window,
     autosave,
     ui,
-    (save) => {
+    onFlushRequest: (save) => {
       flushRequest = save;
       return stopFlushRequests;
     },
-    () => focus.inApp,
+    hasFocus: () => focus.inApp,
     beforeSave,
-  );
+  });
   const blur = async () => {
     target.dispatchEvent(new Event("blur"));
     await vi.advanceTimersByTimeAsync(0);
@@ -93,7 +93,8 @@ describe("installSaveTriggers", () => {
     const saving = flushRequest()?.();
     await vi.advanceTimersByTimeAsync(0);
     expect(beforeSave).toHaveBeenCalledTimes(1);
-    // However long it takes: the engine's own limit (RICH_TEXT_FLUSH_TIMEOUT_MS) ends the wait.
+    // However long it takes: the engine's own limit (RICH_TEXT_FLUSH_TIMEOUT_MS), or the canvas
+    // going, ends the wait (editor-session.test.ts).
     expect(flush).not.toHaveBeenCalled();
 
     sent?.();
