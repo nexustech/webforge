@@ -1,4 +1,5 @@
 import type { StoreApi } from "zustand/vanilla";
+import { reportFailure } from "../log.js";
 import type { Autosave } from "./autosave.js";
 
 /** Where the triggers listen; the window in the app, a fake in tests. */
@@ -38,7 +39,7 @@ export function installSaveTriggers(
     if (next.pageId !== previous.pageId) flush();
   });
   const stopFlushRequests = onFlushRequest(async () => {
-    await beforeSave().catch(() => undefined);
+    await beforeSave().catch((error: unknown) => reportFailure("autosave.sendHeldText", error));
     await autosave.flush();
   });
   return () => {
