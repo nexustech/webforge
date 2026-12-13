@@ -381,8 +381,9 @@ async function resizeTo(app: ElectronApplication, width: number): Promise<void> 
  *
  * The columns are read in one go in the page, never waiting, so a column folding while it's read
  * can't throw. The page and main are read apart, so one that can't be read still leaves the
- * other's half, and its reason, in a line that matches nothing: the poll tries again, where a
- * throw would end it at once and print none of this.
+ * other's half, and its reason. A page that can't be read makes a line that matches nothing, so
+ * the poll tries again, where a throw would end it at once and print none of this; main's half
+ * is only reported.
  */
 async function layoutSeen(app: ElectronApplication): Promise<string> {
   const [inPage, inMain] = await Promise.allSettled([

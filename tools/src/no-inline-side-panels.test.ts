@@ -20,6 +20,8 @@ const PROBES: GritProbes = [
   [["const open = page.locator('section[aria-label=\"Left panels\"]');"], true],
   [["const name = `Right panels`;"], true],
   [["const names = [LEFT_PANELS];"], true],
+  [['const left = page.getByRole("region", { name: /^Left panels$/ });'], true],
+  [['import { RIGHT_PANELS as R } from "./selectors.js";', "void R;"], true],
   // editor(page)'s locators, other regions, and words that only look alike.
   [["const left = editor(page).left;"], false],
   [["const strip = editor(page).leftStrip;"], false],
