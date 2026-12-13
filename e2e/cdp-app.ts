@@ -55,10 +55,46 @@ export async function appWindow(browser: Browser): Promise<Page> {
 }
 
 /**
+ * What {@link closeAsAPerson} runs in PowerShell on Windows: each visible, unowned top-level window
+ * of process `$Id` (its own windows, as the taskbar shows them) gets `WM_CLOSE`, as its title bar's
+ * close button sends it; the count closed is printed. No other process's windows are touched.
+ */
+const CLOSE_WINDOWS = String.raw`
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class WebforgeClose {
+  delegate bool EachWindow(IntPtr window, IntPtr data);
+  [DllImport("user32.dll")] static extern bool EnumWindows(EachWindow each, IntPtr data);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint id);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+  [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr window, uint relation);
+  [DllImport("user32.dll")] static extern bool PostMessage(IntPtr window, uint message, IntPtr w, IntPtr l);
+  public static int Close(uint process) {
+    int closed = 0;
+    EnumWindows((window, data) => {
+      uint id;
+      GetWindowThreadProcessId(window, out id);
+      // GW_OWNER (4): a window with no owner is one the taskbar shows. WM_CLOSE is 0x10.
+      if (id == process && IsWindowVisible(window) && GetWindow(window, 4) == IntPtr.Zero) {
+        PostMessage(window, 0x10, IntPtr.Zero, IntPtr.Zero);
+        closed++;
+      }
+      return true;
+    }, IntPtr.Zero);
+    return closed;
+  }
+}
+'@
+[WebforgeClose]::Close(__PID__)
+`;
+
+/**
  * Closes the app `child` as a person does, so main's last save runs first (#2433), never with
  * `window.close()` from the page, which destroys the window without its `close` event.
- * - Windows: its window's close, as the title bar's button sends it (`WM_CLOSE`), through .NET's
- *   `Process.CloseMainWindow()` for `child`'s own process id. No other process is touched.
+ * - Windows: each of `child`'s own windows gets the close its title bar's button sends
+ *   (`WM_CLOSE`, {@link CLOSE_WINDOWS}). .NET's `Process.CloseMainWindow()` finds no main window
+ *   for Electron's, so it isn't used.
  * - macOS and Linux: `SIGTERM`, which Electron turns into `app.quit()` (its `Browser::Quit`): the
  *   path Cmd+Q and a log-out take, asking each window to close through its `close` event.
  * It returns once the close is asked for; the caller waits for the app's exit.
@@ -70,11 +106,16 @@ export function closeAsAPerson(child: ChildProcess): void {
     child.kill("SIGTERM");
     return;
   }
-  const script = [
-    `$app = Get-Process -Id ${pid} -ErrorAction Stop`,
-    "if (-not $app.CloseMainWindow()) { throw 'The app has no window to close' }",
-  ].join("; ");
-  execFileSync("powershell", ["-NoProfile", "-NonInteractive", "-Command", script], {
-    stdio: ["ignore", "ignore", "pipe"],
-  });
+  const script = CLOSE_WINDOWS.replace("__PID__", String(pid));
+  const closed = execFileSync(
+    "powershell",
+    [
+      "-NoProfile",
+      "-NonInteractive",
+      "-EncodedCommand",
+      Buffer.from(script, "utf16le").toString("base64"),
+    ],
+    { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+  );
+  if (Number(closed.trim()) < 1) throw new Error(`The app (process ${pid}) has no window to close`);
 }
