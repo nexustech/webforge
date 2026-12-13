@@ -12,7 +12,7 @@ import type { ExportRequest } from "../shared/ipc/site.js";
 import { siteChannels } from "../shared/ipc/site.js";
 import { exportFeature } from "./export-ipc.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
-import { registerMediaHandlers } from "./media-ipc.js";
+import { mediaCallsFeature } from "./media-ipc.js";
 import { projectFeature } from "./project-ipc.js";
 import type { ProjectSession } from "./project-session.js";
 import { projectDepsForTest } from "./project-session.test-helper.js";
@@ -61,10 +61,18 @@ describe("the usage summary holds nothing of a site (BD-1)", () => {
     });
     // Main's own registration and sender check, called from the app's page (#1981).
     const { ipc, invoke } = fakeIpc();
-    const feature = usageFeature(
-      async () => summary,
-      () => 1500,
-    );
+    const feature = usageFeature({
+      make: async () => summary,
+      startupMs: () => 1500,
+      // Diagnostics, which nothing here opens.
+      diagnostics: {
+        crashReports: () => [],
+        folder: dir,
+        openPath: async () => "",
+        chooseFile: async () => undefined,
+        writeFile: async () => undefined,
+      },
+    });
     feature.register?.(ipc, trustedSender);
     feature.started?.();
 
@@ -169,6 +177,7 @@ describe("the usage summary holds nothing of a site (BD-1)", () => {
 
     // Published: a failure whose error carries the marker.
     publishRunFeature({
+      netlifyApi: undefined,
       site: () => ({
         withStore: async () => {
           throw new Error(`could not read ${MARKER}`);
@@ -196,17 +205,15 @@ describe("the usage summary holds nothing of a site (BD-1)", () => {
     );
 
     // Files: one the site couldn't take, named with the marker.
-    registerMediaHandlers(
-      ipc,
-      trustedSender,
-      {
+    mediaCallsFeature({
+      session: {
         staleReason: () => undefined,
         forSession: () => ({
           importFile: async () => ({ status: "rejected", reason: "unsupported" }),
         }),
       } as never,
-      { chooseMediaFiles: async () => undefined },
-    );
+      dialogs: { chooseMediaFiles: async () => undefined },
+    }).register?.(ipc, trustedSender);
     await invoke(mediaChannels.import, SESSION, [
       { fileName: `${MARKER}.png`, data: new Uint8Array([1, 2, 3, 4]) },
     ]);

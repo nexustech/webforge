@@ -4,7 +4,7 @@ import { themesChannels } from "../shared/ipc/themes.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { IPC_FAILED } from "./ipc.js";
 import type { MyThemes } from "./my-themes.js";
-import { registerThemesHandlers } from "./themes-ipc.js";
+import { myThemesFeature } from "./themes-ipc.js";
 
 /** My themes as a fake that records what it's asked. */
 function fakeThemes(): MyThemes {
@@ -19,13 +19,13 @@ function fakeThemes(): MyThemes {
 /** My themes' calls, registered as the app registers them, on `themes` (#1981). */
 function setUp(themes: MyThemes) {
   const fake = fakeIpc();
-  registerThemesHandlers(fake.ipc, trustedSender, themes);
+  myThemesFeature({ themes }).register?.(fake.ipc, trustedSender);
   return fake;
 }
 
 const mine = { ...DEFAULT_THEME, own: { id: "theme0000000000a", name: "Bakery" } };
 
-describe("registerThemesHandlers (2.23)", () => {
+describe("myThemesFeature (2.23)", () => {
   it("lists, keeps and removes the person's own themes", async () => {
     const themes = fakeThemes();
     const fake = setUp(themes);
