@@ -10,7 +10,6 @@ import {
 import { boxOf, drag } from "./drag.js";
 import { editor } from "./editor.js";
 import { sizeWindow } from "./fits.js";
-import { LEFT_PANELS, RIGHT_PANELS } from "./selectors.js";
 import { openPreview, previewAddress } from "./sites.js";
 import { expect, type SiteFile, test } from "./test.js";
 
@@ -96,8 +95,8 @@ test.describe(() => {
   test.use({ siteFile: cards(SAME_HEIGHT_FOUR) });
 
   test("offers Card height for the cards layout only, and Fit the text draws each card its own height (#1511)", async () => {
-    const left = page.getByRole("region", { name: LEFT_PANELS });
-    const right = page.getByRole("region", { name: RIGHT_PANELS });
+    const left = editor(page).left;
+    const right = editor(page).right;
     await left.getByRole("treeitem", { name: /^Features/ }).click();
     // With the section's layout, on the Edit panel's Style tab.
     await right.getByRole("tab", { name: "Style", exact: true }).click();

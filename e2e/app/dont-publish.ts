@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { LEFT_PANELS } from "./selectors.js";
+import { editor } from "./editor.js";
 
 /**
  * Sets `item` to Don't Publish from its row's eye in Layers (UX-23). The row is found by that eye,
@@ -7,9 +7,7 @@ import { LEFT_PANELS } from "./selectors.js";
  * its buttons, so a pattern from the start of it also takes "Text 2" for "Text" (#1850).
  */
 export async function dontPublish(page: Page, item: string): Promise<void> {
-  const tree = page
-    .getByRole("region", { name: LEFT_PANELS })
-    .getByRole("tree", { name: "Layers" });
+  const tree = editor(page).left.getByRole("tree", { name: "Layers" });
   const eye = (state: string) =>
     ({ name: `${state} Choose whether ${item} shows…`, exact: true }) as const;
   const row = tree

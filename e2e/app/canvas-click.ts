@@ -2,8 +2,9 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { CANVAS } from "@webforge/engine/puck-dom";
 import { PADDED_COLUMN_CLASS } from "@webforge/model";
 import { timeForRun } from "./budget.js";
-import { CANVAS_FRAME, LEFT_PANELS, RIGHT_PANELS } from "./selectors.js";
+import { CANVAS_FRAME } from "./selectors.js";
 import { coveredAt, settled, stillForFrames, watchPress } from "./settled.js";
+import { sidePanels } from "./side-panels.js";
 
 /**
  * The canvas toolbar's size readout, "1600 × 640 @ 100%", or "" before the canvas has measured the
@@ -180,7 +181,7 @@ export async function editOnCanvas(field: Locator): Promise<void> {
   const page = field.page();
   await expect(async () => {
     // Off the canvas, onto the editor's left panels, and back onto the field.
-    const left = page.getByRole("region", { name: LEFT_PANELS });
+    const left = sidePanels(page).left;
     await left.hover({ position: { x: 20, y: 40 } });
     // Forced as the click is: Puck's wrapper takes the pointer for everything in it (#465).
     await field.hover({ force: true });
@@ -235,7 +236,7 @@ export async function selectSection(
   );
   await clickOnCanvas(target, { position: { x: point.x, y: point.y } });
   await expect(
-    page.getByRole("region", { name: RIGHT_PANELS }).getByRole("heading", {
+    sidePanels(page).right.getByRole("heading", {
       name,
       exact: true,
     }),

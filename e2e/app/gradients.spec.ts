@@ -2,7 +2,6 @@ import type { Locator, Page } from "@playwright/test";
 import { UNTIL_SAVED } from "./budget.js";
 import { editor } from "./editor.js";
 import { chooseFromMenu } from "./menus.js";
-import { LEFT_PANELS, RIGHT_PANELS } from "./selectors.js";
 import { expect, test } from "./test.js";
 
 // A gradient's direction turns it on (CT-10, 5.11): chosen in *Style this Hero…* or for every Hero
@@ -18,8 +17,8 @@ test.beforeEach(({ page: window }) => {
 });
 
 const canvas = () => editor(page).canvas;
-const left = () => page.getByRole("region", { name: LEFT_PANELS });
-const panel = () => page.getByRole("region", { name: RIGHT_PANELS });
+const left = () => editor(page).left;
+const panel = () => editor(page).right;
 const hero = () => canvas().locator(".site-hero");
 
 /** Adds a Hero, which is selected. */

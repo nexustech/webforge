@@ -2,7 +2,7 @@ import type { MediaId } from "@webforge/model";
 import { heroPhoto } from "@webforge/test-utils";
 import { clickOnCanvas } from "./canvas-click.js";
 import { editor } from "./editor.js";
-import { LEFT_PANELS, RIGHT_PANELS, UNDO_STEP } from "./selectors.js";
+import { UNDO_STEP } from "./selectors.js";
 import { openPreview, previewAddress } from "./sites.js";
 import { expect, test } from "./test.js";
 
@@ -76,9 +76,8 @@ test("selects the Image clicked on the canvas, opening nothing and following no 
   await expect(canvas.getByRole("dialog")).toHaveCount(0);
   expect(await canvas.locator("body").evaluate(() => window.location.href)).toBe(before);
   await expect(
-    page
-      .getByRole("region", { name: LEFT_PANELS })
-      .getByRole("tree", { name: "Layers" })
+    editor(page)
+      .left.getByRole("tree", { name: "Layers" })
       .getByRole("treeitem", { name: /^Image/ }),
   ).toHaveAttribute("aria-selected", "true");
 });
@@ -124,7 +123,7 @@ test("a link on the picture takes Open larger's place, which comes back as it wa
   page,
 }) => {
   const { canvas } = editor(page);
-  const left = page.getByRole("region", { name: LEFT_PANELS });
+  const left = editor(page).left;
   await left.getByRole("tab", { name: "Layers" }).click();
   await left
     .getByRole("tree", { name: "Layers" })
@@ -133,7 +132,7 @@ test("a link on the picture takes Open larger's place, which comes back as it wa
   // Undo History beside it, to read each change's label.
   await left.getByRole("tab", { name: "Undo History" }).click();
   const steps = editor(page).undoSteps;
-  const panel = page.getByRole("region", { name: RIGHT_PANELS });
+  const panel = editor(page).right;
   await panel.getByRole("tab", { name: "Content" }).click();
   const enlarge = panel.getByRole("switch", { name: "Open larger when clicked" });
   await expect(enlarge).toBeChecked();

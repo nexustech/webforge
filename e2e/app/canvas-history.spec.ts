@@ -6,7 +6,7 @@ import { placeCaret } from "./caret.js";
 import { below, boxOf, drag, lowerHalf } from "./drag.js";
 import { editor } from "./editor.js";
 import { expectNoRendererErrors, watchRendererErrors } from "./renderer-errors.js";
-import { CANVAS_AREA, CANVAS_FRAME, LEFT_PANELS, RIGHT_PANELS, UNDO_STEP } from "./selectors.js";
+import { CANVAS_AREA, CANVAS_FRAME, UNDO_STEP } from "./selectors.js";
 import { expect, test as fixture } from "./test.js";
 
 // Phase 0 spike (spec/02-mvp-spec.md §6, ADR 0004): Puck runs on the canvas, but every change goes
@@ -27,10 +27,7 @@ const test = fixture.extend({
     pageErrors.length = 0;
     const window = await app.firstWindow();
     // Undo History is the left column's second tab, after Add.
-    await window
-      .getByRole("region", { name: LEFT_PANELS })
-      .getByRole("tab", { name: "Undo History" })
-      .click();
+    await editor(window).left.getByRole("tab", { name: "Undo History" }).click();
     watchRendererErrors(window, pageErrors);
     await use(app);
   },
@@ -67,7 +64,7 @@ async function pauseTyping(): Promise<void> {
     .toBeGreaterThan(start + COALESCE_WINDOW_MS + 200);
 }
 
-const left = () => page.getByRole("region", { name: LEFT_PANELS });
+const left = () => editor(page).left;
 
 /** The Add panel's element `name`, on its Elements tab (1.13), to drag onto the canvas. */
 async function addPanelElement(name: string): Promise<Locator> {
@@ -322,7 +319,7 @@ test.describe("Puck canvas with Webforge history", () => {
     const box = await heading.boundingBox();
     if (box === null) throw new Error("Heading not visible");
     await clickOnCanvas(heading, { position: { x: box.width * 0.97, y: 2 } });
-    const panel = page.getByRole("region", { name: RIGHT_PANELS });
+    const panel = editor(page).right;
     await panel.getByRole("tab", { name: "Style" }).click();
     await panel.getByLabel("Size", { exact: true }).selectOption("small");
     await expect(canvas().locator("h3")).toHaveCount(1);
@@ -332,11 +329,11 @@ test.describe("Puck canvas with Webforge history", () => {
     if (sectionBox === null) throw new Error("Section not visible");
     await clickOnCanvas(section, { position: { x: 10, y: sectionBox.height - 4 } });
 
-    const editor = canvas().locator(`.site-text ${RICH_TEXT}`);
+    const richText = canvas().locator(`.site-text ${RICH_TEXT}`);
     await canvas().getByText(STARTER_TEXT).click();
-    await editor.click();
-    await expect(editor).toBeFocused();
-    await placeCaret(editor, "end");
+    await richText.click();
+    await expect(richText).toBeFocused();
+    await placeCaret(richText, "end");
     await page.keyboard.type(" Indeed.", { delay: 20 });
     await page.keyboard.press("ControlOrMeta+z");
     await page.keyboard.press("ControlOrMeta+z");

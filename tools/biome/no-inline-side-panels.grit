@@ -1,0 +1,22 @@
+// #2441: e2e finds the editor's side panels in one place, `sidePanels(page)` in
+// `e2e/app/side-panels.ts`, which `editor(page)` gives as `.left`, `.right`, `.leftStrip` and
+// `.rightStrip`. About 40 copies of `page.getByRole("region", { name: LEFT_PANELS })` had built
+// up in specs and helpers before it, so the panels' names are refused everywhere else in e2e:
+// the `LEFT_PANELS` and `RIGHT_PANELS` constants (an aliased import too), and "Left panels" or
+// "Right panels" in a string, template or regex. A concatenated string gets past it.
+// biome.json leaves out `side-panels.ts`, `selectors.ts`, which defines them, and two files that
+// use the names themselves rather than to find the panels: `accessibility.spec.ts`, which compares
+// the focused region's name, and `small-window.spec.ts`, whose `layoutSeen` reads the page from
+// inside it.
+language js
+
+or {
+  `LEFT_PANELS`,
+  `RIGHT_PANELS`,
+  JsStringLiteralExpression() as $text where { $text <: r"(?s).*\b(?:Left|Right) panels\b.*" },
+  JsTemplateExpression() as $text where { $text <: r"(?s).*\b(?:Left|Right) panels\b.*" },
+  JsRegexLiteralExpression() as $text where { $text <: r"(?s).*\b(?:Left|Right) panels\b.*" },
+  JsNamedImportSpecifier() as $text where { $text <: r"(?s)\s*(?:LEFT|RIGHT)_PANELS\b.*" }
+} as $name where {
+  register_diagnostic(span=$name, message="Find the side panels with editor(page).left, .right, .leftStrip or .rightStrip (sidePanels(page) in e2e/app/side-panels.ts for a helper editor.ts imports), not by their names (#2441).")
+}

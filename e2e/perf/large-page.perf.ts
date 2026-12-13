@@ -3,6 +3,7 @@ import { cpus, totalmem } from "node:os";
 import { join } from "node:path";
 import { type ElectronApplication, expect, type Locator, type Page, test } from "@playwright/test";
 import { countNodes, largePage } from "@webforge/test-utils";
+import { editor } from "../app/editor.js";
 import { launchDesktopApp, waitForCanvas } from "../app/launch.js";
 import { chooseFromMenu } from "../app/menus.js";
 
@@ -352,7 +353,7 @@ test("a page with 200+ elements against the editing budgets", async () => {
   });
 
   await test.step("a theme colour dragged: shown on the canvas as it moves (5.30, OL-18)", async () => {
-    const rightPanels = page.getByRole("region", { name: "Right panels" });
+    const rightPanels = editor(page).right;
     // The tab shown before, shown again after, so the steps after this one measure as before.
     // The column's own tabs come first; a panel in it may have tabs of its own. None when the
     // column is a strip of icons, as on macOS' smaller screen (#1166, #1337).

@@ -10,7 +10,7 @@ import { OPEN_WAIT } from "./budget.js";
 import { clickOnCanvas, editOnCanvas } from "./canvas-click.js";
 import { drag } from "./drag.js";
 import { editor } from "./editor.js";
-import { CANVAS_FRAME, LEFT_PANELS, RIGHT_PANELS } from "./selectors.js";
+import { CANVAS_FRAME } from "./selectors.js";
 import { settled } from "./settled.js";
 import { expect, test } from "./test.js";
 
@@ -26,8 +26,8 @@ test.beforeEach(({ page: window }) => {
 });
 
 const canvas = () => page.frameLocator(CANVAS_FRAME);
-const left = () => page.getByRole("region", { name: LEFT_PANELS });
-const right = () => page.getByRole("region", { name: RIGHT_PANELS });
+const left = () => editor(page).left;
+const right = () => editor(page).right;
 
 /**
  * How long a poll waits for the Table to be laid out, or outlined, as it should be (#1209). The
