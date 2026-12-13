@@ -189,6 +189,8 @@ describe("deferredCommands when a held action throws (#2437)", () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    // The microtask test's queueMicrotask, put back for the tests after it.
+    vi.restoreAllMocks();
   });
 
   it("runs what waits behind a failed Undo, in order, then throws its error", () => {
@@ -214,9 +216,12 @@ describe("deferredCommands when a held action throws (#2437)", () => {
     const saving = new Promise<void>((resolve) => commands.whenSent(resolve)).then(save);
 
     expect(() => vi.advanceTimersByTime(500)).toThrow("undo failed");
-    await saving;
+    // The send's promise settles, then the save: a few microtasks, never a wait for the test's
+    // timeout, so without the fix it fails here, naming the save.
+    for (let tick = 0; tick < 3; tick++) await Promise.resolve();
 
     expect(save).toHaveBeenCalledTimes(1);
+    await saving;
   });
 
   it("throws the first error once all have run, and each further one on a tick of its own", () => {
