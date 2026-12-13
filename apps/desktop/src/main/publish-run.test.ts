@@ -279,9 +279,8 @@ describe("Publish (4.5, ADR 0018)", () => {
   it("reads the site anyway once a window that doesn't answer has had the close path's time", async () => {
     // The close path's own request, with a window that never says it has saved: the flush is
     // asked for before the gate is taken (autosave commits through it), and never blocks for ever.
-    const flushOnClose = createFlushOnClose(fakeIpc().ipc, trustedSender, {
-      timeoutMs: 20,
-    });
+    const flushOnClose = createFlushOnClose({ timeoutMs: 20 });
+    flushOnClose.register(fakeIpc().ipc, trustedSender);
     const silent = {
       on: vi.fn(),
       close: vi.fn(),
