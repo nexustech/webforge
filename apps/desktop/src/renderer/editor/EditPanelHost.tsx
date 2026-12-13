@@ -115,7 +115,9 @@ export function EditPanelHost({
     );
   }
   if (target === undefined) {
-    return <EditPanel fields={[]} onChange={() => undefined} onCommit={() => undefined} />;
+    return (
+      <EditPanel kind="none" fields={[]} onChange={() => undefined} onCommit={() => undefined} />
+    );
   }
   const { node, component, id } = target;
   const own = fieldsFor(target, {
@@ -139,6 +141,7 @@ export function EditPanelHost({
   return (
     <EditPanel
       heading={component.label}
+      kind={node.type}
       headingAside={headingAside}
       headingHidden={appearanceOnly}
       fields={fields}

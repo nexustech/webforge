@@ -279,6 +279,38 @@ test("a change to a built-in theme saves the person's own, which another site ca
     .toMatchObject({ own: { name: "Light (yours)" } });
 });
 
+test("the first change to a built-in theme keeps the Theme tab's place and the focus (#2434)", async ({
+  page,
+}) => {
+  await openTheme(page);
+  const card = page.getByRole("combobox", { name: "Card style" });
+  // The Theme tab's fields: the tab panel nearest the control, inside the right column's own.
+  const fields = card.locator("xpath=ancestor::*[@role='tabpanel'][1]");
+  // Scrolled down to the card style, as someone changing it would be, with the focus on it. The
+  // focus first: focusing scrolls a control into view, so the place is read after it.
+  await fields.evaluate((element) => {
+    element.scrollTop = Math.min(300, element.scrollHeight - element.clientHeight);
+  });
+  await card.focus();
+  const scrolled = await fields.evaluate((element) => element.scrollTop);
+  expect(scrolled).toBeGreaterThan(0);
+  // Marked, to tell the same elements from new ones drawn in their place.
+  await card.evaluate((element) => element.setAttribute("data-e2e-mark", "card"));
+  await fields.evaluate((element) => element.setAttribute("data-e2e-mark", "fields"));
+
+  await card.selectOption("raised");
+  await expect(page.getByRole("heading", { name: "Theme: Light (yours)" })).toBeVisible(
+    UNTIL_SAVED,
+  );
+
+  // The heading names the person's own copy now, and the fields are where they were.
+  await expect(page.locator('[data-e2e-mark="card"]')).toBeFocused();
+  const same = page.locator('[data-e2e-mark="fields"]');
+  await expect(same).toHaveCount(1);
+  // A reset to the top never comes back, so polling loses nothing, and a failure shows both.
+  await expect.poll(() => same.evaluate((element) => element.scrollTop)).toBe(scrolled);
+});
+
 test.describe(() => {
   // A site file of the test's own, which a relaunch opens again: a new site's goes as its app closes.
   test.use({ siteFile: { name: "Theme", build: () => undefined } });

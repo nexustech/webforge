@@ -98,6 +98,13 @@ export type GroupAction = {
 export type EditPanelProps = {
   /** The selected element's name, such as "Heading"; undefined when nothing is selected. */
   readonly heading?: string | undefined;
+  /**
+   * What kind of item the panel edits: an element's type, or the theme (#2434). Moving between items
+   * of one kind keeps the tab shown and where it's scrolled; another kind starts on its first tab
+   * with fields. Not the heading, which can change while the item stays: a built-in theme's first
+   * change saves the person's own, "Light (yours)".
+   */
+  readonly kind: string;
   /** Drawn at the end of the heading's row: a **?** for the Edit panel (5.4b). */
   readonly headingAside?: ReactNode;
   readonly fields: readonly EditPanelField[];
