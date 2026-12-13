@@ -284,7 +284,8 @@ test("the first change to a built-in theme keeps the Theme tab's place and the f
 }) => {
   await openTheme(page);
   const card = page.getByRole("combobox", { name: "Card style" });
-  const fields = page.getByRole("tabpanel").filter({ has: card });
+  // The Theme tab's fields: the tab panel nearest the control, inside the right column's own.
+  const fields = card.locator("xpath=ancestor::*[@role='tabpanel'][1]");
   // Scrolled down to the card style, as someone changing it would be, with the focus on it.
   await fields.evaluate((element) => {
     element.scrollTop = Math.min(300, element.scrollHeight - element.clientHeight);
