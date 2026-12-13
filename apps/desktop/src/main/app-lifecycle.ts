@@ -1,9 +1,10 @@
 import type { App, BrowserWindow } from "electron";
-import type { AppFeature } from "./app-feature.js";
+import type { AppFeature, NamedFeature } from "./app-feature.js";
 import { announceClosedForE2eTests } from "./e2e-closed.js";
 import type { createFlushOnClose } from "./flush-on-close.js";
 import { log, logFailure } from "./log.js";
 import type { PreferencesStore } from "./preferences.js";
+import { CLOSE_WAIT_MS } from "./project-session.js";
 import type { createSitePicture } from "./site-picture.js";
 import { defaultTimers, type Timers } from "./timers.js";
 
@@ -66,21 +67,36 @@ const QUIT_CLOSE_WAIT_MS = 10_000;
 const FEATURE_CLOSING_WAIT_MS = 2_000;
 
 /**
- * Closes the site, then lets each feature finish its last work (`quit`, A12), then exits, whatever
- * closing does: at most {@link QUIT_CLOSE_WAIT_MS} in all, and a failure is logged, so Webforge never
- * lingers without a window. Before the site closes, each feature's `closing` runs, one after another
- * in their order, each for at most {@link FEATURE_CLOSING_WAIT_MS}: one that fails or runs out of time
- * is logged, and the next still runs. A site that fails to close still has the features finish, and
- * a feature that fails stops none of the others. `install` comes next, once every feature has
- * finished and only if the site closed in time: it starts a downloaded update's installer (0.5a),
- * which ends a Webforge still running, so nothing may still be writing. `releaseLock` runs then: a
- * launch from then on opens Webforge itself (#413).
+ * How long quitting waits for all the features' work before the site closes (#2003): what's left
+ * of {@link QUIT_CLOSE_WAIT_MS} once closing the site has its own wait ({@link CLOSE_WAIT_MS}), so
+ * several slow features still leave the site time to close.
+ */
+const CLOSING_WAIT_MS = QUIT_CLOSE_WAIT_MS - CLOSE_WAIT_MS;
+
+/** The features as quitting is given them: each with its name, which a failure is logged by. */
+type QuittingFeatures = readonly NamedFeature<Pick<AppFeature, "closing" | "quit">>[];
+
+/**
+ * Closes the site, then lets each feature finish its last work (`quit`, A12), then exits,
+ * whatever closing does: at most {@link QUIT_CLOSE_WAIT_MS} in all, and a failure is logged, so
+ * Webforge never lingers without a window.
+ *
+ * Before the site closes, each feature's `closing` runs, one after another in their order: each
+ * for at most {@link FEATURE_CLOSING_WAIT_MS}, and all of them for at most {@link CLOSING_WAIT_MS}.
+ * One that fails or runs out of time is logged by its name, and the next still runs; once the
+ * time for all of them is up, the site closes and no other starts.
+ *
+ * A site that fails to close still has the features finish, and a feature that fails stops none
+ * of the others. `install` comes next, once every feature has finished and only if the site
+ * closed in time: it starts a downloaded update's installer (0.5a), which ends a Webforge still
+ * running, so nothing may still be writing. `releaseLock` runs then: a launch from then on opens
+ * Webforge itself (#413).
  */
 export async function closeThenExit(
   steps: {
     /** Closes the site. */
     close(): Promise<void>;
-    readonly features?: readonly Pick<AppFeature, "closing" | "quit">[];
+    readonly features?: QuittingFeatures;
     /** Last, once the site has closed and every feature has finished; never after the timeout. */
     install?(): void;
     releaseLock(): void;
@@ -89,33 +105,65 @@ export async function closeThenExit(
   timers: Timers = defaultTimers,
 ): Promise<void> {
   const features = steps.features ?? [];
-  /** A feature's `closing`, for at most {@link FEATURE_CLOSING_WAIT_MS}. */
-  const beforeClose = async (feature: Pick<AppFeature, "closing">) => {
-    if (feature.closing === undefined) return;
+  /** Whether `work` settled within `ms`; its timer is cleared either way. */
+  const within = async (work: Promise<void>, ms: number): Promise<boolean> => {
     let timer: unknown;
     try {
       const timedOut = new Promise<"timed-out">((resolve) => {
-        timer = timers.setTimeout(() => resolve("timed-out"), FEATURE_CLOSING_WAIT_MS);
+        timer = timers.setTimeout(() => resolve("timed-out"), ms);
       });
-      if ((await Promise.race([feature.closing(), timedOut])) === "timed-out") {
-        log.error("Webforge closed the site before a feature had finished its work");
-      }
-    } catch (error) {
-      logFailure("Webforge could not finish a feature's work before closing the site", error);
+      return (await Promise.race([work, timedOut])) !== "timed-out";
     } finally {
       timers.clearTimeout(timer);
     }
   };
-  const finish = async (feature: Pick<AppFeature, "quit">) => {
+  /** A feature's `closing`, for at most {@link FEATURE_CLOSING_WAIT_MS}; never throws. */
+  const beforeClose = async ({ name, feature }: QuittingFeatures[number]) => {
+    try {
+      if (feature.closing !== undefined) {
+        if (!(await within(feature.closing(), FEATURE_CLOSING_WAIT_MS))) {
+          log.error("Webforge closed the site before a feature had finished its work", {
+            feature: name,
+          });
+        }
+      }
+    } catch (error) {
+      logFailure("Webforge could not finish a feature's work before closing the site", error, {
+        feature: name,
+      });
+    }
+  };
+  /** Every feature's `closing` in their order, for at most {@link CLOSING_WAIT_MS} in all. */
+  const beforeCloseAll = async () => {
+    let ended = false;
+    let running: string | undefined;
+    const each = async () => {
+      for (const named of features) {
+        if (ended) return;
+        running = named.name;
+        await beforeClose(named);
+      }
+      running = undefined;
+    };
+    if (!(await within(each(), CLOSING_WAIT_MS))) {
+      ended = true;
+      log.error("Webforge closed the site before the features had finished their work", {
+        feature: running,
+      });
+    }
+  };
+  const finish = async ({ name, feature }: QuittingFeatures[number]) => {
     try {
       await feature.quit?.();
     } catch (error) {
-      logFailure("Webforge could not finish a feature's work before quitting", error);
+      logFailure("Webforge could not finish a feature's work before quitting", error, {
+        feature: name,
+      });
     }
   };
   /** Whether the site closed: false if closing it failed. */
   const closing = async (): Promise<boolean> => {
-    for (const feature of features) await beforeClose(feature);
+    await beforeCloseAll();
     let closed = true;
     try {
       await steps.close();
@@ -158,7 +206,8 @@ export type QuittingDeps = {
   /** Whether this launch holds the single-instance lock: a second launch quits as well. */
   readonly primaryInstance: boolean;
   readonly session: { close(): Promise<void> };
-  readonly features: readonly Pick<AppFeature, "closing" | "quit">[];
+  /** The features, by their names in `APP_FEATURE_ORDER`, which a failure is logged by. */
+  readonly features: QuittingFeatures;
   /** Starts a downloaded update's installer (0.5a), if there is one. */
   readonly install: () => void;
 };
@@ -182,12 +231,15 @@ export function handleQuitting(deps: QuittingDeps): void {
     if (lifecycle.exiting) return;
     lifecycle.exiting = true;
     void closeThenExit({
-      // Each feature's work before the site closes, such as stopping AI apps' server, so no AI
-      // app's request reaches a site that is closing; then the site.
+      // Each feature's work before the site closes, such as AI apps' server no longer taking
+      // requests; then the site.
       close: () => deps.session.close(),
       // Then each feature's last work, such as My themes' and the Recent list's last writes, and
       // the preferences' last writes: a panel resized just before quitting keeps its size (#740).
-      features: [...deps.features, { quit: async () => await lifecycle.preferences?.idle() }],
+      features: [
+        ...deps.features,
+        { name: "preferences", feature: { quit: async () => await lifecycle.preferences?.idle() } },
+      ],
       // Last, once all of that has finished: a downloaded update's installer (0.5a), which ends a
       // Webforge still running.
       install: deps.install,

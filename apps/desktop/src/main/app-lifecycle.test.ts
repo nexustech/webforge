@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { AppFeature } from "./app-feature.js";
 import { AppLifecycle, closeThenExit, handleQuitting, type QuittingDeps } from "./app-lifecycle.js";
 
 /** A window that records how it was brought forward. */
@@ -12,6 +13,10 @@ function fakeWindow(minimized = false) {
     focus: () => calls.push("focus"),
   };
 }
+
+/** Features as quitting is given them, named by their place: "feature 1", "feature 2"… */
+const named = (...features: Pick<AppFeature, "closing" | "quit">[]) =>
+  features.map((feature, index) => ({ name: `feature ${index + 1}`, feature }));
 
 afterEach(() => {
   vi.useRealTimers();
@@ -90,7 +95,7 @@ describe("closeThenExit", () => {
       close: async () => {
         order.push("close");
       },
-      features: [
+      features: named(
         {
           quit: () =>
             new Promise<void>((resolve) => {
@@ -104,7 +109,7 @@ describe("closeThenExit", () => {
             order.push("recent");
           },
         },
-      ],
+      ),
       releaseLock: () => order.push("release"),
       exit: (code) => order.push(`exit ${code}`),
     });
@@ -127,14 +132,14 @@ describe("closeThenExit", () => {
       close: async () => {
         throw Object.assign(new Error("EBUSY"), { code: "EBUSY" });
       },
-      features: [
+      features: named(
         {
           quit: async () => {
             throw Object.assign(new Error("EPERM: C:UsersSam"), { code: "EPERM" });
           },
         },
         { quit },
-      ],
+      ),
       releaseLock: () => undefined,
       exit,
     });
@@ -142,7 +147,7 @@ describe("closeThenExit", () => {
     expect(quit).toHaveBeenCalledOnce();
     expect(exit).toHaveBeenCalledWith(0);
     expect(error).toHaveBeenCalledWith(
-      "Webforge could not finish a feature's work before quitting (code=Error EPERM)",
+      "Webforge could not finish a feature's work before quitting (feature=feature 1, code=Error EPERM)",
     );
   });
 
@@ -154,15 +159,13 @@ describe("closeThenExit", () => {
       close: async () => {
         order.push("close");
       },
-      features: [
-        {
-          quit: () =>
-            new Promise<void>((resolve) => {
-              order.push("themes");
-              finishThemes = resolve;
-            }),
-        },
-      ],
+      features: named({
+        quit: () =>
+          new Promise<void>((resolve) => {
+            order.push("themes");
+            finishThemes = resolve;
+          }),
+      }),
       install: () => order.push("install"),
       releaseLock: () => order.push("release"),
       exit: (code) => order.push(`exit ${code}`),
@@ -235,7 +238,7 @@ describe("closeThenExit", () => {
     });
 
     const exiting = closeThenExit({
-      features: [
+      features: named(
         {
           closing: async () => {
             order.push("first begins");
@@ -245,7 +248,7 @@ describe("closeThenExit", () => {
         },
         { quit: async () => void order.push("last work") },
         { closing: async () => void order.push("second") },
-      ],
+      ),
       close: async () => void order.push("close site"),
       releaseLock: () => undefined,
       exit: () => order.push("exit"),
@@ -271,10 +274,10 @@ describe("closeThenExit", () => {
     const order: string[] = [];
 
     const exiting = closeThenExit({
-      features: [
+      features: named(
         { closing: () => new Promise(() => undefined) },
         { closing: async () => void order.push("next feature") },
-      ],
+      ),
       close: async () => void order.push("close site"),
       install: () => order.push("install"),
       releaseLock: () => undefined,
@@ -286,8 +289,39 @@ describe("closeThenExit", () => {
     await exiting;
 
     expect(order).toEqual(["next feature", "close site", "install", "exit"]);
-    expect(error.mock.calls.flat().join(" ")).toContain(
-      "Webforge closed the site before a feature had finished its work",
+    expect(error.mock.calls.flat().join(" ")).toMatch(
+      /Webforge closed the site before a feature had finished its work \(feature=\W?feature 1\W?\)/,
+    );
+  });
+
+  it("closes the site 5 s into the features' work, starting no more, so it has its own 5 s (#2003)", async () => {
+    vi.useFakeTimers();
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const order: string[] = [];
+    const hangs = (name: string) => () => {
+      order.push(name);
+      return new Promise<void>(() => undefined);
+    };
+
+    const exiting = closeThenExit({
+      features: named(
+        { closing: hangs("first") },
+        { closing: hangs("second") },
+        { closing: hangs("third") },
+        { closing: hangs("fourth") },
+      ),
+      close: async () => void order.push("close site"),
+      releaseLock: () => undefined,
+      exit: () => order.push("exit"),
+    });
+    await vi.advanceTimersByTimeAsync(4_999);
+    expect(order).toEqual(["first", "second", "third"]);
+    await vi.advanceTimersByTimeAsync(1);
+    await exiting;
+
+    expect(order).toEqual(["first", "second", "third", "close site", "exit"]);
+    expect(error.mock.calls.flat().join(" ")).toMatch(
+      /Webforge closed the site before the features had finished their work \(feature=\W?feature 3\W?\)/,
     );
   });
 
@@ -296,22 +330,22 @@ describe("closeThenExit", () => {
     const order: string[] = [];
 
     await closeThenExit({
-      features: [
+      features: named(
         {
           closing: async () => {
             throw new Error("the server wouldn't stop");
           },
         },
         { closing: async () => void order.push("next feature") },
-      ],
+      ),
       close: async () => void order.push("close site"),
       releaseLock: () => undefined,
       exit: () => order.push("exit"),
     });
 
     expect(order).toEqual(["next feature", "close site", "exit"]);
-    expect(error.mock.calls.flat().join(" ")).toContain(
-      "Webforge could not finish a feature's work before closing the site",
+    expect(error.mock.calls.flat().join(" ")).toMatch(
+      /Webforge could not finish a feature's work before closing the site \(feature=\W?feature 1\W?, code=/,
     );
   });
 
@@ -358,16 +392,17 @@ describe("handleQuitting (#2003)", () => {
         },
         releaseSingleInstanceLock: () => order.push("release"),
         isPackaged: false,
+        // Only what quitting calls: Electron's `App` has far more, which nothing here reaches.
       } as unknown as QuittingDeps["app"],
       lifecycle: new AppLifecycle(() => []),
       primaryInstance,
       session: { close: step("close site") },
       // As the app lists them: the clipboards, then AI apps' server (#2003).
-      features: [
+      features: named(
         { closing: step("forget copied images") },
         { closing: step("clear secret"), quit: step("feature's last work") },
         { closing: step("close AI apps' server") },
-      ],
+      ),
       install: () => order.push("install update"),
     });
     const fire = (event: string) =>

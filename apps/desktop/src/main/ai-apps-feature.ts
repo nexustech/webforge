@@ -46,7 +46,7 @@ export type AiAppsFeature = AppFeature & {
   connectAssistant: McpService["connectAssistant"];
   /** Gives up on the requests of the app with id `appId` waiting for the window. */
   cancel(appId: string): void;
-  /** Stops the MCP server, before the site closes: no AI app's request reaches a closing site. */
+  /** Stops the MCP server, so it takes no more AI apps' requests, before the site closes. */
   closing(): Promise<void>;
 };
 
