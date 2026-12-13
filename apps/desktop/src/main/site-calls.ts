@@ -36,7 +36,7 @@ export function siteCallsFeature(deps: SiteCallsDeps): AppFeature {
     register(ipc, isTrustedSender) {
       // Calls only (`CallsFeature`): what this registers is all any of them does.
       const parts: readonly CallsFeature[] = [
-        // The site's own session and dialogs, whatever `options` holds.
+        // The site's own session and dialogs: `options` is typed without them.
         projectFeature({ ...deps.options, session: deps.session, dialogs: deps.dialogs }),
         bundleFeature({
           session: deps.session,
@@ -53,7 +53,7 @@ export function siteCallsFeature(deps: SiteCallsDeps): AppFeature {
         }),
         postsFeature(filePostsParts(deps.choosePostFiles)),
       ];
-      for (const part of parts) part.register?.(ipc, isTrustedSender);
+      for (const part of parts) part.register(ipc, isTrustedSender);
     },
   };
 }
