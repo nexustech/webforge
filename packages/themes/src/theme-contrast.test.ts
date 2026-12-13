@@ -245,6 +245,8 @@ describe("themeContrast (AS-6)", () => {
     }
   });
 
+  // 300 whole-palette changes on every curated theme, the size at which this property found a
+  // counterexample (PR 2189): 1.9–5.2 s on Windows runners, inside the project's 20 s (#2464).
   it("gives fixes that, sent in any order, leave every pair they're given for reading", () => {
     fc.assert(
       fc.property(
