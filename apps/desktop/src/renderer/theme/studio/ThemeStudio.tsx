@@ -100,9 +100,9 @@ export type ThemeStudioProps = {
   readonly ownThemes: OwnThemes;
   /**
    * Draws a section or element on Desktop or Mobile, in the site's theme or another (3.13a, 4.10):
-   * the preview strip's. No strip without it (no CSS compiler).
+   * the preview strip's, by the canvas's CSS compiler.
    */
-  readonly itemPreviews?: ItemPreviews | undefined;
+  readonly itemPreviews: ItemPreviews;
 };
 
 /**
@@ -230,7 +230,7 @@ export function ThemeStudio({
 
   /** The strip at the top: none for Themes, whose cards show each theme in full. */
   const preview = (() => {
-    if (itemPreviews === undefined || section === "themes") return undefined;
+    if (section === "themes") return undefined;
     if (section === "components") {
       if (shown === undefined) return undefined;
       const node = previewNode(library, previewTypeOf(library, shown));
@@ -391,6 +391,7 @@ export function ThemeStudio({
                 })),
               }))}
               own={theme.ownColors ?? []}
+              saving={siteWide}
               nearest={(hex) => nearestColour(hexToOklch(hex), theme.ownColors ?? [])}
               onAdd={async (hex, name) =>
                 (await addOneOffToOwnColors(session, asks, hex, name, isColorField)) !== undefined

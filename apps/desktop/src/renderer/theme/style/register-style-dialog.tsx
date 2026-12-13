@@ -15,14 +15,12 @@ import { StyleDialog } from "./StyleDialog.js";
 import { openStyle, styledItem } from "./style-apply.js";
 import type { StyleDialogState } from "./style-state.js";
 
-/** What the dialog asks with and draws, where the window has them. */
+/** What the dialog asks with and draws. */
 type StyleDialogOptions = {
   readonly asks: ThemeAsks;
-  readonly itemPreviews?:
-    | ((node: NodeDoc, device: "desktop" | "mobile", note: boolean) => ReactNode)
-    | undefined;
-  /** The worker and clipboard for the *CSS* tab in Advanced mode (3.14); no tab without them. */
-  readonly itemCss?: Omit<ItemCssServices, "onOpenStylesheet"> | undefined;
+  readonly itemPreviews: (node: NodeDoc, device: "desktop" | "mobile", note: boolean) => ReactNode;
+  /** The worker and clipboard for the *CSS* tab in Advanced mode (3.14). */
+  readonly itemCss: Omit<ItemCssServices, "onOpenStylesheet">;
 };
 
 /**
@@ -41,10 +39,10 @@ export function registerStyleDialog(
   { asks, itemPreviews, itemCss }: StyleDialogOptions,
 ): () => void {
   // The CSS tab points at the Stylesheet panel (3.14, 6.8), through its command.
-  const css: ItemCssServices | undefined =
-    itemCss === undefined
-      ? undefined
-      : { ...itemCss, onOpenStylesheet: () => void registry.run(COMMAND_IDS.stylesheet) };
+  const css: ItemCssServices = {
+    ...itemCss,
+    onOpenStylesheet: () => void registry.run(COMMAND_IDS.stylesheet),
+  };
   function Style() {
     return (
       <StyleDialog

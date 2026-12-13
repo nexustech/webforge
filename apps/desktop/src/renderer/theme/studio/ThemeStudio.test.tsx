@@ -12,7 +12,8 @@ import { starterSite } from "../../../shared/starter-site.js";
 import type { Announcement } from "../../editor/editor-session.js";
 import { createOwnThemes } from "../../editor/own-themes.js";
 import { sessionWith, siteWideForTest } from "../../testing/fixtures.js";
-import { ownThemesForTest } from "../../testing/theme-fixtures.js";
+import { itemPreviewsForTest } from "../../testing/item-previews.js";
+import { ownThemesForTest, themePanelPropsForTest } from "../../testing/theme-fixtures.js";
 import { OwnThemeDialogs } from "../OwnThemeDialogs.js";
 import { ThemePanel } from "../ThemePanel.js";
 import { createStudio, type StudioSection } from "./studio-state.js";
@@ -28,6 +29,7 @@ function setUp(section: StudioSection = "themes") {
   const siteWide = siteWideForTest();
   render(
     <ThemeStudio
+      itemPreviews={itemPreviewsForTest}
       ownThemes={ownThemesForTest()}
       session={session}
       studio={studio}
@@ -51,13 +53,9 @@ describe("Theme Studio (2.3b, F-DS-7)", () => {
     const studio = createStudio();
     render(
       <>
-        <ThemePanel
-          siteWide={siteWideForTest()}
-          ownThemes={ownThemesForTest()}
-          session={session}
-          studio={studio}
-        />
+        <ThemePanel {...themePanelPropsForTest()} session={session} studio={studio} />
         <ThemeStudio
+          itemPreviews={itemPreviewsForTest}
           siteWide={siteWideForTest()}
           ownThemes={ownThemesForTest()}
           session={session}
@@ -169,6 +167,7 @@ describe("Theme Studio (2.3b, F-DS-7)", () => {
       studio.setState({ open: true, section: "colors" });
       render(
         <ThemeStudio
+          itemPreviews={itemPreviewsForTest}
           siteWide={siteWideForTest()}
           ownThemes={ownThemesForTest()}
           session={sessionWith(site)}
@@ -261,11 +260,12 @@ describe("Theme Studio's My themes (2.23, PH2-17)", () => {
       keep: vi.fn(() => Promise.resolve("kept" as const)),
       remove: vi.fn(() => Promise.resolve(null)),
     } satisfies ThemesApi;
-    const ownThemes = createOwnThemes(() => api);
+    const ownThemes = createOwnThemes(() => api, { notify: () => undefined });
     function Window() {
       return (
         <>
           <ThemeStudio
+            itemPreviews={itemPreviewsForTest}
             siteWide={siteWideForTest()}
             session={session}
             studio={studio}
@@ -531,6 +531,7 @@ describe("Theme Studio's Sections and elements (3.12, CT-1; M1)", () => {
     studio.setState({ open: true, section: "components", kind: "Button" });
     render(
       <ThemeStudio
+        itemPreviews={itemPreviewsForTest}
         siteWide={siteWideForTest()}
         ownThemes={ownThemesForTest()}
         session={session}
@@ -619,6 +620,7 @@ describe("Theme Studio's colours outside your theme (5.32, TC-4)", () => {
     studio.setState({ open: true, section: "colors" });
     render(
       <ThemeStudio
+        itemPreviews={itemPreviewsForTest}
         siteWide={siteWideForTest()}
         ownThemes={ownThemesForTest()}
         session={session}
@@ -658,6 +660,7 @@ describe("Theme Studio's colours outside your theme (5.32, TC-4)", () => {
     studio.setState({ open: true, section: "colors" });
     render(
       <ThemeStudio
+        itemPreviews={itemPreviewsForTest}
         siteWide={siteWideForTest()}
         ownThemes={ownThemesForTest()}
         session={sessionWith(site)}

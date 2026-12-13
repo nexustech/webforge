@@ -4,6 +4,7 @@ import type { OwnColor } from "@webforge/model";
 import { oklchCss } from "@webforge/themes";
 import { useId, useState } from "react";
 import { AddToColours, newColourName } from "../../fields/index.js";
+import type { SavingFirst } from "../../shell/SavingFirstNote.js";
 
 /**
  * A use of a one-off, as the list shows it: where it is, in words, and whether it can be gone to:
@@ -28,6 +29,8 @@ export type StudioOneOffColoursProps = {
   readonly onUseNearest: (hex: string) => void;
   /** Goes to a use that can be shown on the canvas, selected: Theme Studio closes first. */
   readonly onShow: (hex: string, key: string) => void;
+  /** Whether an add waits while Version History saves a version first, which it says (#1949). */
+  readonly saving: SavingFirst;
 };
 
 /**
@@ -98,6 +101,7 @@ export function StudioOneOffColours(props: StudioOneOffColoursProps) {
                     uses={uses.length}
                     initialName={newColourName(props.own)}
                     taken={props.own.map((each) => each.name)}
+                    saving={props.saving}
                     onAdd={async (name) => {
                       const added = await props.onAdd(hex, name);
                       if (added) setAdding(undefined);

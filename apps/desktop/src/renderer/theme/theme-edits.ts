@@ -88,7 +88,7 @@ export type ThemeAsks = {
    * Says that a change was cancelled at one of its questions ("Not changed", #614): an Escape
    * meant for the dialog behind can answer one, and the control goes back as it was.
    */
-  readonly notify?: ((message: string) => void) | undefined;
+  readonly notify: (message: string) => void;
 };
 
 /** What a theme saved unasked needs of My themes (LF-15). */
@@ -231,7 +231,7 @@ async function confirmed(
 
 /** Says that a change was cancelled at a question, so nothing changed (#614). */
 function sayNotChanged(asks: ThemeAsks): void {
-  asks.notify?.(t("theme.notChanged"));
+  asks.notify(t("theme.notChanged"));
 }
 
 /** The person's own versions saved unasked in each opening of a site, by its history: see below. */

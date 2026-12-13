@@ -39,12 +39,10 @@ export type StyleDialogProps = {
   readonly preferences: PreferencesStore;
   /** What applying asks with: D7 beyond the page, a theme's name. */
   readonly asks: ThemeAsks;
-  /** The item drawn on a device, in the site's theme; none without a CSS compiler. */
-  readonly itemPreviews?:
-    | ((node: NodeDoc, device: "desktop" | "mobile", note: boolean) => ReactNode)
-    | undefined;
-  /** The *CSS* tab beside the groups in Advanced mode (3.14); none without it. */
-  readonly itemCss?: ItemCssServices | undefined;
+  /** The item drawn on a device, in the site's theme, by the canvas's CSS compiler. */
+  readonly itemPreviews: (node: NodeDoc, device: "desktop" | "mobile", note: boolean) => ReactNode;
+  /** The *CSS* tab beside the groups in Advanced mode (3.14). */
+  readonly itemCss: ItemCssServices;
 };
 
 /**
@@ -135,7 +133,7 @@ function OpenStyleDialog({
         preview={
           <PreviewStrip
             label={t("style.preview")}
-            draw={(device, first) => itemPreviews?.(node, device, first)}
+            draw={(device, first) => itemPreviews(node, device, first)}
           />
         }
         actions={
@@ -166,7 +164,7 @@ function OpenStyleDialog({
         {/* The groups, as wide as the dialog: the Appearance fields, and 3.13b's groups in
             StyleGroups; in Advanced mode, the item's CSS in a tab beside them (3.14). */}
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-md border border-border">
-          {advanced && itemCss !== undefined ? (
+          {advanced ? (
             <Tabs defaultValue="style" className="min-h-0 flex-1">
               <TabsList aria-label={t("style.tabs")}>
                 <TabsTrigger value="style">{t("editPanel.style")}</TabsTrigger>

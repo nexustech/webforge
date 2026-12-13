@@ -3,8 +3,8 @@ import { DEFAULT_THEME, themeIdSchema } from "@webforge/model";
 import { themePreset } from "@webforge/themes";
 import type { OwnTheme } from "../../../shared/ipc/themes.js";
 import { starterSite } from "../../../shared/starter-site.js";
-import type { ItemPreviews } from "../../editor/areas.js";
 import { siteWideForTest } from "../../testing/fixtures.js";
+import { itemPreviewsForTest } from "../../testing/item-previews.js";
 import { dialogStory } from "../../testing/stories.js";
 import { ownThemesForTest } from "../../testing/theme-fixtures.js";
 import { createStudio, type StudioSection } from "./studio-state.js";
@@ -15,19 +15,6 @@ import { ThemeStudio } from "./ThemeStudio.js";
 const meta = { title: "Dialogs/Theme Studio", tags: ["full-window"] } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
-
-/**
- * Stand-ins for the preview strip's drawings, which use the canvas's CSS compiler that Storybook
- * doesn't have: a box as wide as its place, saying what it would draw and the look it would draw.
- */
-const itemPreviews: ItemPreviews = (node, device, theme) => (
-  <div
-    className="flex w-full items-center justify-center rounded-sm border border-dashed border-border p-2 text-center text-xs [overflow-wrap:anywhere] text-muted-foreground"
-    style={{ height: device === "desktop" ? 120 : 200 }}
-  >
-    {`${node.type}: ${JSON.stringify(theme?.looks?.[node.type] ?? {})}`}
-  </div>
-);
 
 /** Theme Studio open on `section`, with a preview strip but on Themes. */
 const openOn = (section: StudioSection): Story =>
@@ -40,7 +27,7 @@ const openOn = (section: StudioSection): Story =>
         studio={studio}
         siteWide={siteWideForTest()}
         ownThemes={ownThemesForTest()}
-        itemPreviews={itemPreviews}
+        itemPreviews={itemPreviewsForTest}
       />
     );
   });
@@ -81,6 +68,7 @@ export const MyThemes: Story = dialogStory((session) => {
   ]);
   return (
     <ThemeStudio
+      itemPreviews={itemPreviewsForTest}
       session={session}
       studio={studio}
       siteWide={siteWideForTest()}
@@ -101,7 +89,7 @@ const componentsOn = (kind: string): Story =>
           studio={studio}
           siteWide={siteWideForTest()}
           ownThemes={ownThemesForTest()}
-          itemPreviews={itemPreviews}
+          itemPreviews={itemPreviewsForTest}
         />
       );
     },

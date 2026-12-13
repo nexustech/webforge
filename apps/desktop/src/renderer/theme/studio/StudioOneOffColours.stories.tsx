@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { LOADING_DELAY_MS } from "@webforge/editor-ui";
 import { inAdvancedMode } from "@webforge/editor-ui/simple-mode";
 import type { OwnColor } from "@webforge/model";
+import { siteWideForTest } from "../../testing/fixtures.js";
 import { StudioOneOffColours } from "./StudioOneOffColours.js";
 
 // Theme Studio's Colours outside your theme (5.32, TC-4): every one-off the site uses, where, and
@@ -15,9 +17,10 @@ const meta = {
     colours: [],
     own: [SKY],
     nearest: () => SKY,
-    onAdd: async () => true,
+    onAdd: () => Promise.resolve(true),
     onUseNearest: () => undefined,
     onShow: () => undefined,
+    saving: siteWideForTest(),
   },
   render: (args) => (
     <div className="w-[44rem] bg-panel p-3">
@@ -50,3 +53,24 @@ export const SomeAdvanced: Story = { ...Some, decorators: [inAdvancedMode] };
 
 /** None: the site uses its theme's colours only. */
 export const None: Story = {};
+
+/**
+ * Add to Your Colours pressed while a version of the site is saved first (#1949, #2011): off, saying
+ * why, with the spinner and its words once a second has passed, as a colour field does.
+ */
+export const AddingWhileSavingFirst: Story = {
+  args: {
+    ...Some.args,
+    saving: { savingFirst: () => true, subscribe: () => () => undefined },
+    onAdd: () => new Promise<boolean>(() => undefined),
+  },
+  play: async ({ canvasElement }) => {
+    const buttons = () => [...canvasElement.querySelectorAll<HTMLButtonElement>("button")];
+    buttons()
+      .find((button) => button.textContent === "Add to Your Colours…")
+      ?.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    canvasElement.querySelector<HTMLButtonElement>('button[type="submit"]')?.click();
+    await new Promise((resolve) => setTimeout(resolve, LOADING_DELAY_MS + 200));
+  },
+};
