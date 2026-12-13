@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { ElectronApplication, Page } from "@playwright/test";
+import type { ElectronApplication, Locator, Page } from "@playwright/test";
 import { editor } from "./editor.js";
 import { sizeWindow, titleBarFaults, titleBarLayout } from "./fits.js";
 import { userDataOf, waitForCanvas } from "./launch.js";
@@ -349,9 +349,59 @@ test("opens the left column from its strip's own button, folding the right (#141
   await expectLeftOpen();
 });
 
-/** `app`'s window's content made `width` × 600, as dragging its edge would. */
-const resizeTo = (app: ElectronApplication, width: number) =>
-  sizeWindow(app, page, { width, height: 600 });
+/** When `resizeTo` last had the page at its size, for {@link layoutSeen}. */
+let sizedAt = 0;
+
+/**
+ * `app`'s window's content made `width` × 600, as dragging its edge would. The page counts its
+ * `resize` events from here, for {@link layoutSeen}.
+ */
+async function resizeTo(app: ElectronApplication, width: number): Promise<void> {
+  await page.evaluate(() => {
+    const counted = window as Window & { e2eResizes?: number };
+    if (counted.e2eResizes === undefined) {
+      window.addEventListener("resize", () => {
+        counted.e2eResizes = (counted.e2eResizes ?? 0) + 1;
+      });
+    }
+    counted.e2eResizes = 0;
+  });
+  await sizeWindow(app, page, { width, height: 600 });
+  sizedAt = Date.now();
+}
+
+/** A side column as seen: its width in px, folded to its strip, or neither there. */
+async function columnSeen(open: Locator, strip: Locator): Promise<number | "strip" | "neither"> {
+  if ((await open.count()) > 0 && (await open.isVisible())) {
+    return Math.round((await open.boundingBox({ timeout: 1_000 }))?.width ?? -1);
+  }
+  return (await strip.count()) > 0 && (await strip.isVisible()) ? "strip" : "neither";
+}
+
+/**
+ * The side columns as the page shows them, with what the window had been through, so a fold that
+ * fails says what it saw (#2421, anti-pattern 20): the page's width, its `resize` events since the
+ * last `resizeTo`, the time since that one had the page at its size, and whether the window is
+ * shown (a hidden one draws nothing, e2e/README.md).
+ */
+async function layoutSeen(app: ElectronApplication) {
+  const [left, right, inPage, shown] = await Promise.all([
+    columnSeen(leftPanels(), leftStrip()),
+    columnSeen(rightPanels(), editor(page).rightStrip),
+    page.evaluate(() => ({
+      innerWidth: window.innerWidth,
+      resizes: (window as Window & { e2eResizes?: number }).e2eResizes ?? "not counted",
+      visibility: document.visibilityState,
+    })),
+    app.evaluate(({ BrowserWindow }) => {
+      const main = BrowserWindow.getAllWindows()[0];
+      return main === undefined
+        ? "no window"
+        : { visible: main.isVisible(), minimised: main.isMinimized(), focused: main.isFocused() };
+    }),
+  ]);
+  return { left, right, ...inPage, msSinceSized: Date.now() - sizedAt, window: shown };
+}
 
 /** Both side columns open in `app`'s wide window, by the person: their layout, saved. */
 async function openBothWide(app: ElectronApplication): Promise<number> {
@@ -362,30 +412,23 @@ async function openBothWide(app: ElectronApplication): Promise<number> {
   return (await leftPanels().boundingBox())?.width ?? 0;
 }
 
-test.describe(() => {
-  test.fixme(
-    true,
-    "Quarantined (#2421): failed once alone on Windows, a column or the left strip not found; cause unknown",
-  );
+test("folds the left column as a window with both open is made small, and opens it again once wide (#1742)", async ({
+  app,
+}) => {
+  const width = await openBothWide(app);
 
-  test("folds the left column as a window with both open is made small, and opens it again once wide (#1742)", async ({
-    app,
-  }) => {
-    const width = await openBothWide(app);
+  // Each step polls the layout whole, so a failure names the columns and the window (#2421).
+  await resizeTo(app, 960);
+  await expect
+    .poll(() => layoutSeen(app))
+    .toMatchObject({ left: "strip", right: expect.any(Number) });
+  await expect.poll(zoomPercent).toBeGreaterThanOrEqual(50);
 
-    await resizeTo(app, 960);
-    await expect(leftStrip()).toBeVisible();
-    await expect(rightPanels()).toBeVisible();
-    await expect.poll(zoomPercent).toBeGreaterThanOrEqual(50);
-
-    // The person's layout back, the left column at the width it had.
-    await resizeTo(app, 1440);
-    await expect(leftPanels()).toBeVisible();
-    await expect(rightPanels()).toBeVisible();
-    await expect
-      .poll(async () => Math.round((await leftPanels().boundingBox())?.width ?? 0))
-      .toBe(Math.round(width));
-  });
+  // The person's layout back, the left column at the width it had.
+  await resizeTo(app, 1440);
+  await expect
+    .poll(() => layoutSeen(app))
+    .toMatchObject({ left: Math.round(width), right: expect.any(Number) });
 });
 
 // The right column the left's opening folds is folded for the window, not by the person: it opens
