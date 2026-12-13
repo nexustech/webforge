@@ -26,6 +26,7 @@ import {
 } from "../shared/ipc/clipboard.js";
 import { MAX_MEDIA_BYTES } from "../shared/ipc/media.js";
 import type { MediaImportResult } from "../shared/ipc-contract.js";
+import type { AppFeature } from "./app-feature.js";
 import { logFailure } from "./log.js";
 import type { ImportFile } from "./media-import.js";
 import type { SessionSite } from "./project-session.js";
@@ -367,3 +368,19 @@ export function createElementClipboard(system: SystemClipboard, dir: string) {
 
 /** The element clipboard. */
 export type ElementClipboard = ReturnType<typeof createElementClipboard>;
+
+/**
+ * Copied elements as a feature (#2003): as Webforge quits, before the site closes, their images go,
+ * so no site's images stay on disk outside it (R13d). Not on a second launch's quit: the images
+ * are the running Webforge's, in the same user data.
+ */
+export function elementClipboardFeature(
+  clipboard: { forgetKept(): void },
+  primaryInstance: boolean,
+): AppFeature {
+  return {
+    closing: async () => {
+      if (primaryInstance) clipboard.forgetKept();
+    },
+  };
+}

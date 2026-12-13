@@ -1,20 +1,20 @@
 import type { aiFeatures } from "./ai-features.js";
 import { appCallsFeature } from "./app-calls.js";
-import type { AppFeature } from "./app-feature.js";
+import type { AppFeature, NamedFeature } from "./app-feature.js";
 import type { AppLifecycle } from "./app-lifecycle.js";
 import type { AppElectron, AppParts } from "./app-parts.js";
 import type { helpWindowsFor } from "./app-setup.js";
 import type { createBackupSchedule } from "./backup-schedule.js";
 import type { createBackups, createKeptCopies } from "./backups.js";
 import { canvasStylesFeature, type createCanvasStyles } from "./canvas-css.js";
-import type { createElementClipboard } from "./clipboard.js";
+import { type createElementClipboard, elementClipboardFeature } from "./clipboard.js";
 import type { createCodeTrust } from "./code-trust.js";
 import type { createNativeDialogs } from "./dialogs.js";
 import { mediaFeature } from "./media-feature.js";
 import type { createMyThemes } from "./my-themes.js";
 import type { ProjectSession } from "./project-session.js";
 import { type createRecentSites, recentSitesFeature } from "./recent-sites.js";
-import type { createSecretClipboard } from "./secret-clipboard.js";
+import { type createSecretClipboard, secretClipboardFeature } from "./secret-clipboard.js";
 import { siteCallsFeature } from "./site-calls.js";
 import type { siteFontsOf } from "./site-fonts.js";
 import type { siteOutput } from "./site-output.js";
@@ -34,6 +34,8 @@ export type AppFeatureParts = {
   readonly parts: Pick<AppParts, "recoveryDialogs">;
   readonly devServerUrl: string | undefined;
   readonly lifecycle: AppLifecycle;
+  /** Whether this launch holds the single-instance lock: a second launch only quits. */
+  readonly primaryInstance: boolean;
   readonly projectSession: ProjectSession;
   readonly backups: ReturnType<typeof createBackups>;
   readonly backupSchedule: ReturnType<typeof createBackupSchedule>;
@@ -61,9 +63,15 @@ export type AppFeatureParts = {
 
 /**
  * The order the features are registered, told as sites open, are saved and close, and started in
- * (A12). Each site event goes to them in this order, synchronously; a feature added goes last.
+ * (A12). Each site event goes to them in this order, synchronously. As Webforge quits, their work
+ * before the site closes (`closing`) runs in this order too (#2003): the clipboards are cleared,
+ * then AI apps' server stops taking requests, then the site closes. A feature added goes last,
+ * unless its `closing` must run before another's, as the clipboards' does (they're told of no
+ * site, so going first moves no site event).
  */
 export const APP_FEATURE_ORDER = [
+  "elementClipboard",
+  "secretClipboard",
   "backups",
   "recentSites",
   "myThemes",
@@ -91,16 +99,17 @@ export const APP_FEATURE_ORDER = [
 type AppFeatureName = (typeof APP_FEATURE_ORDER)[number];
 
 /**
- * The app's features (A12), in {@link APP_FEATURE_ORDER}: each is told as sites open, are saved and
- * close (a hand-off's included), registered once Electron is ready, and given its last work before
- * Webforge exits.
+ * The app's features (A12), in {@link APP_FEATURE_ORDER}, each with its name there: each is told
+ * as sites open, are saved and close (a hand-off's included), registered once Electron is ready,
+ * given its work before the site closes as Webforge quits, and its last work before it exits.
  */
-export function appFeatures(featureParts: AppFeatureParts): readonly AppFeature[] {
+export function appFeatures(featureParts: AppFeatureParts): readonly NamedFeature[] {
   const {
     electron,
     parts,
     devServerUrl,
     lifecycle,
+    primaryInstance,
     projectSession,
     backups,
     backupSchedule,
@@ -125,6 +134,10 @@ export function appFeatures(featureParts: AppFeatureParts): readonly AppFeature[
   } = featureParts;
   const { app, BrowserWindow, Menu, session } = electron;
   const byName: { readonly [Name in AppFeatureName]: AppFeature } = {
+    // As Webforge quits, before the site closes: copied elements' images go (R13d), and an AI
+    // app's key copied is cleared (4.9).
+    elementClipboard: elementClipboardFeature(elementClipboard, primaryInstance),
+    secretClipboard: secretClipboardFeature(secretClipboard),
     // Rolling backups of the open site: as it opens, then every 30 minutes it was edited.
     backups: { site: backupSchedule },
     recentSites: recentSitesFeature(recentSites, projectSession),
@@ -187,5 +200,5 @@ export function appFeatures(featureParts: AppFeatureParts): readonly AppFeature[
     netlify: output.netlify,
     usage: usageFeatureFor(electron, crashReports, dialogs, lifecycle),
   };
-  return APP_FEATURE_ORDER.map((name) => byName[name]);
+  return APP_FEATURE_ORDER.map((name) => ({ name, feature: byName[name] }));
 }

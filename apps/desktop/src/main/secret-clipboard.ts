@@ -1,4 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto";
+import type { AppFeature } from "./app-feature.js";
 import { logFailure } from "./log.js";
 
 /** How long a copied secret stays on the clipboard before it's cleared, as password managers do. */
@@ -96,5 +97,20 @@ export function createSecretClipboard(system: SecretClipboardSystem, timers: Tim
     },
     /** Clears a secret still on the clipboard now: Webforge is quitting. */
     clearIfHeld,
+  };
+}
+
+/**
+ * The secret clipboard as a feature (#2003): as Webforge quits, before the site closes, an AI
+ * app's key it copied is cleared, so none stays on the clipboard (4.9). A failure is logged.
+ */
+export function secretClipboardFeature(clipboard: { clearIfHeld(): Promise<void> }): AppFeature {
+  return {
+    closing: () =>
+      clipboard
+        .clearIfHeld()
+        .catch((error: unknown) =>
+          logFailure("Webforge could not clear a secret it put on the clipboard", error),
+        ),
   };
 }
