@@ -139,7 +139,7 @@ A test about motion itself turns it back on, and says why:
 
 ### A window that isn't on screen
 
-A minimised test window still renders frames, and ignores a resize (`setContentSize`): it keeps its size, once restored too. A covered one renders as well, as Playwright's Electron loader passes `--disable-backgrounding-occluded-windows`. Only a hidden one (`hide()`) stops rendering, so the resizes, animation frames and observers a test waits on don't come until it's shown (#2421).
+On Windows, a minimised test window still renders frames, and ignores a resize (`setContentSize`): it keeps its size, once restored too. A covered one renders as well, as Playwright's Electron loader passes `--disable-backgrounding-occluded-windows`. Only a hidden one (`hide()`) stops rendering, so the resizes, animation frames and observers a test waits on don't come until it's shown (#2421).
 
 ### Closing the app as a person does (#2433)
 
