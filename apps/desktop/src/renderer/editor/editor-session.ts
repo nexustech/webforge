@@ -143,6 +143,13 @@ export type EditorSession = {
   /** How the canvas ends its edit in progress on {@link flush} ({@link connectEngine}). */
   onFlush(flush: () => void): Unsubscribe;
   /**
+   * Settles once the rich text being typed on the canvas has all reached the document, so a save
+   * that follows keeps the last keystrokes the editor held back (#2430). At once without a canvas.
+   */
+  sendHeldText(): Promise<void>;
+  /** How the canvas sends its held rich text on {@link sendHeldText} ({@link connectEngine}). */
+  onSendHeldText(send: () => Promise<void>): Unsubscribe;
+  /**
    * Undoes back to step `entryId`, that step included, in one jump (UX-16: the title bar's list
    * of steps), after the canvas's edit in progress; a gesture in progress is dropped first, as
    * Ctrl/Cmd+Z drops it. False if the step is gone.
@@ -220,6 +227,8 @@ export function createEditorSession(
   const flushCanvas = () => {
     flushes.emit();
   };
+  /** Each connected canvas's way to send its held rich text ({@link EditorSession.sendHeldText}). */
+  const textSenders = new Set<() => Promise<void>>();
   /** What holds outside changes, each released once ({@link EditorSession.hold}). */
   const holds = new Set<object>();
   /** A canvas edit or another gesture can't wait for a gesture to end: it ends it as it is. */
@@ -310,6 +319,15 @@ export function createEditorSession(
     onFlush(flush) {
       return flushes.add(flush);
     },
+    async sendHeldText() {
+      await Promise.all([...textSenders].map((send) => send()));
+    },
+    onSendHeldText(send) {
+      textSenders.add(send);
+      return () => {
+        textSenders.delete(send);
+      };
+    },
     undoTo(entryId) {
       flushCanvas();
       if (gesture?.active === true) gesture.cancel();
@@ -391,8 +409,27 @@ export function connectEngine(engine: CanvasEngine, session: EditorSession): Eng
 
   const pageDoc = (site: SiteDoc, pageId: PageId): PageDoc | undefined => site.pages[pageId]?.doc;
 
+  /**
+   * Saves waiting for the engine's held rich text ({@link EditorSession.sendHeldText}). A canvas
+   * that goes meanwhile drops what its engine holds back, so its disconnect lets them go ahead.
+   */
+  const sending = new Set<() => void>();
+  const sendHeldText = () =>
+    new Promise<void>((resolve) => {
+      const sent = () => {
+        sending.delete(sent);
+        resolve();
+      };
+      sending.add(sent);
+      engine.whenTextSent(sent);
+    });
+
   const unsubscribers = disposers(
     session.onFlush(() => flush()),
+    session.onSendHeldText(sendHeldText),
+    () => {
+      for (const sent of [...sending]) sent();
+    },
     engine.onUserEdit((edit) => {
       const { pageId, viewport } = ui.getState();
       const page = pageDoc(history.document.getState(), pageId);

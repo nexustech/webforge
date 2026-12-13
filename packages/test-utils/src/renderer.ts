@@ -94,6 +94,8 @@ export function createFakeEngine(options: { readonly unstyled?: boolean } = {}):
       commands.add(handler);
       return () => commands.delete(handler);
     },
+    // No rich text is ever held back here.
+    whenTextSent: (action) => action(),
     setViewport: vi.fn(),
     onViewportChange: views.add,
     setZoom: vi.fn(),

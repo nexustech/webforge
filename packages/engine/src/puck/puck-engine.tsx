@@ -475,6 +475,7 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
         commandHandlers.delete(handler);
       };
     },
+    whenTextSent: commands.whenSent,
 
     outline(nodeId) {
       const doc = canvasDocument();
