@@ -118,7 +118,7 @@ export function preferencesFeature(deps: PreferencesFeatureDeps): AppFeature {
     register(ipc, isTrustedSender) {
       const store = deps.preferences();
       if (store === undefined) {
-        throw new Error("The preferences are read before their calls are registered");
+        throw new Error("Their calls were registered before the preferences were read");
       }
       const followWindows = deps.follow(store.get());
       registerPreferencesHandlers(ipc, isTrustedSender, store, (next) => {
