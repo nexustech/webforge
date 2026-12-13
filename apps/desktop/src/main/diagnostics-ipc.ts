@@ -20,8 +20,8 @@ export type DiagnosticsParts = {
 };
 
 /**
- * Registers Help › Diagnostics…'s calls (5.41, BD-2) at start-up. What they do is in
- * `diagnostics.ts`, imported when first used, never with main at start-up (#892).
+ * Help › Diagnostics…'s calls as a feature (5.41, BD-2, #2003), registered at start-up. What they
+ * do is in `diagnostics.ts`, imported when first used, never with main at start-up (#892).
  */
 export function diagnosticsFeature(parts: DiagnosticsParts): CallsFeature {
   return {

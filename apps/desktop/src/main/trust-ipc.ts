@@ -23,8 +23,8 @@ export function codeTrustFeature(deps: CodeTrustDeps): AppFeature {
     register(ipc, isTrustedSender) {
       const { trust, session } = deps;
       /**
-       * A handler that does `work` with the open site's project id, which what's trusted is kept under,
-       * once the call's opening is the open site's; a failure saying why otherwise.
+       * A handler that does `work` with the open site's project id, which what's trusted is kept
+       * under, once the call's opening is the open site's; a failure saying why otherwise.
        */
       const withProject = <A extends readonly unknown[], R>(
         work: (projectId: string, ...args: A) => R,

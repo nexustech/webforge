@@ -1,5 +1,4 @@
 import { fillFromSitePackage } from "@webforge/storage";
-import type { IpcMain } from "electron";
 import type { PreviewPage } from "../shared/ipc/preview.js";
 import type { SiteContent } from "../shared/ipc/site.js";
 import type { RequestedVersionReason, SaveVersionResult } from "../shared/ipc/versions.js";
@@ -26,11 +25,15 @@ export type VersionsOptions = {
     site: SiteContent,
     page: PreviewPage,
   ) => Promise<Uint8Array | undefined>;
-  /** Tells the window version `id` of opening `sessionId` is saved, which then asks for its picture. */
+  /**
+   * Tells the window version `id` of opening `sessionId` is saved, which then asks for its picture.
+   */
   readonly saved: (sessionId: string, id: string) => void;
   /** How many of Webforge's own versions the person keeps (P3). */
   readonly versionsKept: () => Promise<number>;
-  /** Runs before another site replaces the open one, as for Open Site (the Recent list's picture). */
+  /**
+   * Runs before another site replaces the open one, as for Open Site (the Recent list's picture).
+   */
   readonly beforeSwitch: () => Promise<void>;
   /** Main's one switch of site at a time (#1778), which Open as New Site takes its turn in. */
   readonly queue: OpenQueue;
@@ -79,120 +82,110 @@ export type Versions = {
 };
 
 /**
- * Registers the `versions` IPC calls (F-SITE-4, 4.6): each on the opening of the site the renderer
- * was loaded for (R6), never on one a hand-off opened since.
- */
-export function registerVersionsHandlers(
-  ipc: Pick<IpcMain, "handle">,
-  isTrustedSender: (senderUrl: string) => boolean,
-  options: VersionsOptions,
-): Versions {
-  const { session, dialogs, pictureOf, versionsKept, beforeSwitch, flush } = options;
-  const { queue } = options;
-  const now = options.now ?? Date.now;
-  const { slowSaveMs } = options;
-  /** When each opening's last version before a change to every page was saved. */
-  const lastBeforeSiteWide = new Map<string, number>();
-  /**
-   * Saves the site's file as it is as a version of the opening `sessionId`. Its picture comes
-   * after (#1561): drawing it takes a build, which the save doesn't wait for.
-   */
-  const save = withSite(
-    session,
-    async (
-      sessionId: string,
-      name: string,
-      reason: RequestedVersionReason,
-    ): Promise<SaveVersionResult> => {
-      const throttled = reason === "before-site-wide";
-      if (throttled) {
-        const last = lastBeforeSiteWide.get(sessionId);
-        if (last !== undefined && now() - last < BEFORE_SITE_WIDE_GAP_MS)
-          return { status: "skipped" };
-        // Taken now, so a second request while this one saves is skipped too.
-        lastBeforeSiteWide.set(sessionId, now());
-      }
-      if (slowSaveMs > 0) await new Promise((resolve) => setTimeout(resolve, slowSaveMs));
-      // The site as the person sees it: autosave's last changes saved first (ADR 0018 §3).
-      await flush();
-      const saved = await session
-        .forSession(sessionId)
-        .saveVersion({ name, reason, kept: await versionsKept() });
-      if (saved.status === "saved") options.saved(sessionId, saved.version.id);
-      // One that wasn't saved doesn't count: the next change tries again.
-      if (throttled && saved.status !== "saved") lastBeforeSiteWide.delete(sessionId);
-      return saved;
-    },
-    // A promise either way: saveVersionBefore's callers await it.
-    async (reason) => staleFailure(reason),
-  );
-  registerDomain(ipc, isTrustedSender, versionsChannels, {
-    list: (sessionId) => session.forSession(sessionId).listVersions(),
-    save: (sessionId, { name, reason }) => save(sessionId, name, reason),
-    update: (sessionId, id, update) => session.forSession(sessionId).updateVersion(id, update),
-    delete: (sessionId, id) => session.forSession(sessionId).deleteVersion(id),
-    // Clean up (P3): the last changes saved first, then collection and a VACUUM while saves wait.
-    cleanUp: withSite(
-      session,
-      async (sessionId) => {
-        await flush();
-        return session.cleanUp(sessionId);
-      },
-      staleFailure,
-    ),
-    // A version's picture (#1561), from its site as the renderer gives it: drawn, then added.
-    addPicture: withSite(
-      session,
-      async (sessionId, id, content, page) => {
-        const picture = await pictureOf(sessionId, content, page);
-        if (picture === undefined) return { status: "failed", reason: "draw" };
-        // Stored only if the site is still open once it's drawn (R6).
-        return session.forSession(sessionId).addVersionPicture(id, picture);
-      },
-      staleFailure,
-    ),
-    readSite: (sessionId, id) => session.forSession(sessionId).readVersionSite(id),
-    // Open version as new site (P5): the version read first, then a new site where the person
-    // chooses, with its pages, Media and choices but no destinations (ADR 0018 §2).
-    openAsNewSite: async (sessionId, id, name) => {
-      // No site open answers as the version not read, below.
-      if (session.staleReason(sessionId) === "stale-session") return { status: "canceled" };
-      const read = await session.forSession(sessionId).versionPackage(id);
-      if (!("pack" in read)) {
-        return read.status === "failed" && read.reason === "stale-session"
-          ? { status: "canceled" }
-          : { status: "failed", reason: read.status === "not-found" ? "not-found" : "corrupt" };
-      }
-      const path = await dialogs.chooseNewProjectPath(name);
-      if (path === undefined) return { status: "canceled" };
-      options.chosen();
-      return queue.run(
-        async () => {
-          await beforeSwitch();
-          return session.create(path, {
-            name,
-            fill: async ({ store }) => fillFromSitePackage(store, read.pack),
-          });
-        },
-        () => ({ status: "canceled" as const }),
-      );
-    },
-  });
-  return {
-    saveVersionBefore: (sessionId, name) => save(sessionId, name, "before-site-wide"),
-  };
-}
-
-/**
- * Version History as one of the app's features (4.6, #985): its calls, registered once Electron is
- * ready, and the versions main saves itself, before AI apps' and the assistant's changes. One asked
- * for before then fails, as with no site open.
+ * Version History as one of the app's features (F-SITE-4, 4.6, #985, #2003): its calls, each on
+ * the opening of the site the renderer was loaded for (R6), never on one a hand-off opened since,
+ * registered once Electron is ready; and the versions main saves itself, before AI apps' and the
+ * assistant's changes. One asked for before then fails, as with no site open.
  */
 export function versionsFeature(options: VersionsOptions): AppFeature & Versions {
   let versions: Versions | undefined;
   return {
     register(ipc, isTrustedSender) {
-      versions = registerVersionsHandlers(ipc, isTrustedSender, options);
+      const { session, dialogs, pictureOf, versionsKept, beforeSwitch, flush } = options;
+      const { queue } = options;
+      const now = options.now ?? Date.now;
+      const { slowSaveMs } = options;
+      /** When each opening's last version before a change to every page was saved. */
+      const lastBeforeSiteWide = new Map<string, number>();
+      /**
+       * Saves the site's file as it is as a version of the opening `sessionId`. Its picture comes
+       * after (#1561): drawing it takes a build, which the save doesn't wait for.
+       */
+      const save = withSite(
+        session,
+        async (
+          sessionId: string,
+          name: string,
+          reason: RequestedVersionReason,
+        ): Promise<SaveVersionResult> => {
+          const throttled = reason === "before-site-wide";
+          if (throttled) {
+            const last = lastBeforeSiteWide.get(sessionId);
+            if (last !== undefined && now() - last < BEFORE_SITE_WIDE_GAP_MS)
+              return { status: "skipped" };
+            // Taken now, so a second request while this one saves is skipped too.
+            lastBeforeSiteWide.set(sessionId, now());
+          }
+          if (slowSaveMs > 0) await new Promise((resolve) => setTimeout(resolve, slowSaveMs));
+          // The site as the person sees it: autosave's last changes saved first (ADR 0018 §3).
+          await flush();
+          const saved = await session
+            .forSession(sessionId)
+            .saveVersion({ name, reason, kept: await versionsKept() });
+          if (saved.status === "saved") options.saved(sessionId, saved.version.id);
+          // One that wasn't saved doesn't count: the next change tries again.
+          if (throttled && saved.status !== "saved") lastBeforeSiteWide.delete(sessionId);
+          return saved;
+        },
+        // A promise either way: saveVersionBefore's callers await it.
+        async (reason) => staleFailure(reason),
+      );
+      registerDomain(ipc, isTrustedSender, versionsChannels, {
+        list: (sessionId) => session.forSession(sessionId).listVersions(),
+        save: (sessionId, { name, reason }) => save(sessionId, name, reason),
+        update: (sessionId, id, update) => session.forSession(sessionId).updateVersion(id, update),
+        delete: (sessionId, id) => session.forSession(sessionId).deleteVersion(id),
+        // Clean up (P3): the last changes saved first, then collection and a VACUUM while saves
+        // wait.
+        cleanUp: withSite(
+          session,
+          async (sessionId) => {
+            await flush();
+            return session.cleanUp(sessionId);
+          },
+          staleFailure,
+        ),
+        // A version's picture (#1561), from its site as the renderer gives it: drawn, then added.
+        addPicture: withSite(
+          session,
+          async (sessionId, id, content, page) => {
+            const picture = await pictureOf(sessionId, content, page);
+            if (picture === undefined) return { status: "failed", reason: "draw" };
+            // Stored only if the site is still open once it's drawn (R6).
+            return session.forSession(sessionId).addVersionPicture(id, picture);
+          },
+          staleFailure,
+        ),
+        readSite: (sessionId, id) => session.forSession(sessionId).readVersionSite(id),
+        // Open version as new site (P5): the version read first, then a new site where the person
+        // chooses, with its pages, Media and choices but no destinations (ADR 0018 §2).
+        openAsNewSite: async (sessionId, id, name) => {
+          // No site open answers as the version not read, below.
+          if (session.staleReason(sessionId) === "stale-session") return { status: "canceled" };
+          const read = await session.forSession(sessionId).versionPackage(id);
+          if (!("pack" in read)) {
+            return read.status === "failed" && read.reason === "stale-session"
+              ? { status: "canceled" }
+              : { status: "failed", reason: read.status === "not-found" ? "not-found" : "corrupt" };
+          }
+          const path = await dialogs.chooseNewProjectPath(name);
+          if (path === undefined) return { status: "canceled" };
+          options.chosen();
+          return queue.run(
+            async () => {
+              await beforeSwitch();
+              return session.create(path, {
+                name,
+                fill: async ({ store }) => fillFromSitePackage(store, read.pack),
+              });
+            },
+            () => ({ status: "canceled" as const }),
+          );
+        },
+      });
+      versions = {
+        saveVersionBefore: (sessionId, name) => save(sessionId, name, "before-site-wide"),
+      };
     },
     saveVersionBefore: async (sessionId, name) =>
       versions === undefined

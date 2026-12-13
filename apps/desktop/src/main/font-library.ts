@@ -479,7 +479,7 @@ export type FontsDeps = {
   readonly library: FontLibrary;
 };
 
-/** Registers the `fonts` IPC calls (2.2) on `library`. */
+/** The `fonts` calls as a feature (2.2, #2003), on `library`. */
 export function fontsFeature(deps: FontsDeps): CallsFeature {
   return {
     register(ipc, isTrustedSender) {

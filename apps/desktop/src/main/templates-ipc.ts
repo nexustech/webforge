@@ -1,10 +1,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import type { TemplateCategory } from "@webforge/templates";
 import { readTemplates, type TemplateFolder } from "@webforge/templates/node";
-import type { IpcMain } from "electron";
 import type { TemplateSummary } from "../shared/ipc/templates.js";
 import { templatesChannels } from "../shared/ipc/templates.js";
-import type { AppFeature } from "./app-feature.js";
+import type { AppFeature, CallsFeature } from "./app-feature.js";
 import { registerDomain } from "./ipc.js";
 import { shippedTemplateReader, type TemplateReader } from "./new-site.js";
 import type { BriefTemplate } from "./site-brief.js";
@@ -39,30 +38,37 @@ function templateSummary(
   };
 }
 
+/** What the templates' calls work with (#2003). */
+export type TemplatesDeps = {
+  /** The templates the app ships, read once. */
+  readonly templates: () => readonly TemplateFolder[];
+};
+
 /**
- * Registers the `templates` IPC calls (2.14a): the templates the app ships, as `templates` gives
- * them (read once, from the folder the installer puts beside app.asar). Not Blank (2.15c), which
- * has no business type: New Site offers it on its own and makes it when no template is chosen.
- * Their summaries, thumbnails and all, are made once too, when first listed: they never change
- * while the app runs, and each New Site would otherwise read and encode every thumbnail again on
- * the main thread (#456 review).
+ * The `templates` calls as a feature (2.14a, #2003): the templates the app ships, as `templates`
+ * gives them (read once, from the folder the installer puts beside app.asar). Not Blank (2.15c),
+ * which has no business type: New Site offers it on its own and makes it when no template is
+ * chosen. Their summaries, thumbnails and all, are made once too, when first listed: they never
+ * change while the app runs, and each New Site would otherwise read and encode every thumbnail
+ * again on the main thread (#456 review).
  */
-export function registerTemplatesHandlers(
-  ipc: Pick<IpcMain, "handle">,
-  isTrustedSender: (senderUrl: string) => boolean,
-  templates: () => readonly TemplateFolder[],
-): void {
-  let summaries: readonly TemplateSummary[] | undefined;
-  registerDomain(ipc, isTrustedSender, templatesChannels, {
-    list: () => {
-      summaries ??= templates().flatMap((folder) =>
-        folder.template.category === null
-          ? []
-          : [templateSummary(folder, folder.template.category)],
-      );
-      return [...summaries];
+export function templatesFeature(deps: TemplatesDeps): CallsFeature {
+  return {
+    register(ipc, isTrustedSender) {
+      const { templates } = deps;
+      let summaries: readonly TemplateSummary[] | undefined;
+      registerDomain(ipc, isTrustedSender, templatesChannels, {
+        list: () => {
+          summaries ??= templates().flatMap((folder) =>
+            folder.template.category === null
+              ? []
+              : [templateSummary(folder, folder.template.category)],
+          );
+          return [...summaries];
+        },
+      });
     },
-  });
+  };
 }
 
 /**
@@ -98,10 +104,12 @@ export function createTemplatesFeature(dir: string): AppFeature & {
       });
     },
     register: (ipc, isTrustedSender) => {
-      registerTemplatesHandlers(ipc, isTrustedSender, () => {
-        shipped ??= readTemplates(dir);
-        return shipped;
-      });
+      templatesFeature({
+        templates: () => {
+          shipped ??= readTemplates(dir);
+          return shipped;
+        },
+      }).register?.(ipc, isTrustedSender);
     },
     template: shippedTemplateReader(dir),
   };

@@ -1,4 +1,3 @@
-import type { IpcMain } from "electron";
 import { z } from "zod";
 import {
   applyPreferencesChange,
@@ -78,26 +77,6 @@ export function parsePreferences(raw: unknown): Preferences {
   };
 }
 
-/**
- * Serves `prefs:get` and `prefs:set`. `onChange` runs after each change, e.g. to recolour the
- * native window controls when the theme changes.
- */
-export function registerPreferencesHandlers(
-  ipc: Pick<IpcMain, "handle">,
-  isTrustedSender: (senderUrl: string) => boolean,
-  store: Pick<PreferencesStore, "get" | "set">,
-  onChange: (preferences: Preferences) => void,
-): void {
-  registerDomain(ipc, isTrustedSender, prefsChannels, {
-    get: () => store.get(),
-    set: async (change) => {
-      const preferences = await store.set(change);
-      onChange(preferences);
-      return preferences;
-    },
-  });
-}
-
 /** What the preferences' feature is built from. */
 export type PreferencesFeatureDeps = {
   /** The preferences, once read: Electron is ready, before any IPC handler is registered. */
@@ -121,9 +100,18 @@ export function preferencesFeature(deps: PreferencesFeatureDeps): AppFeature {
         throw new Error("The preferences' calls were registered before the preferences were read");
       }
       const followWindows = deps.follow(store.get());
-      registerPreferencesHandlers(ipc, isTrustedSender, store, (next) => {
+      // Each change reaches the rest (the update channel), then the windows (#1169).
+      const onChange = (next: Preferences) => {
         deps.onChange(next);
         followWindows(next);
+      };
+      registerDomain(ipc, isTrustedSender, prefsChannels, {
+        get: () => store.get(),
+        set: async (change) => {
+          const preferences = await store.set(change);
+          onChange(preferences);
+          return preferences;
+        },
       });
     },
     quit: async () => {
