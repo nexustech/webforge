@@ -7,7 +7,9 @@ import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { IPC_FAILED } from "./ipc.js";
 import {
   openPreferencesStore,
+  type PreferencesStore,
   parsePreferences,
+  preferencesFeature,
   registerPreferencesHandlers,
 } from "./preferences.js";
 
@@ -219,5 +221,60 @@ describe("registerPreferencesHandlers", () => {
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ theme: "light" }));
     // A request the contract refuses, sent as it is.
     await expect(fake.invokeRaw(prefsChannels.set, { theme: "blue" })).rejects.toThrow(IPC_FAILED);
+  });
+});
+
+describe("preferencesFeature (#2003)", () => {
+  /** A store whose writes are recorded, and a feature built on it once it's read. */
+  function setUp(read: boolean) {
+    const calls: string[] = [];
+    const store: PreferencesStore = {
+      get: () => DEFAULT_PREFERENCES,
+      set: async (change) => {
+        calls.push(`set ${JSON.stringify(change)}`);
+        return { ...DEFAULT_PREFERENCES, ...change } as typeof DEFAULT_PREFERENCES;
+      },
+      idle: async () => void calls.push("idle"),
+    };
+    const feature = preferencesFeature({
+      preferences: () => (read ? store : undefined),
+      follow: (initial) => {
+        calls.push(`follow from ${initial.theme}`);
+        return (next) => void calls.push(`windows follow ${next.theme}`);
+      },
+      onChange: (next) => void calls.push(`changed ${next.theme}`),
+    });
+    return { calls, feature };
+  }
+
+  it("registers the calls once read, the windows following from the read preferences", async () => {
+    const { calls, feature } = setUp(true);
+    const fake = fakeIpc();
+
+    feature.register?.(fake.ipc, trustedSender);
+    await fake.invoke(prefsChannels.set, { theme: "light" });
+
+    expect(calls).toEqual([
+      `follow from ${DEFAULT_PREFERENCES.theme}`,
+      'set {"theme":"light"}',
+      "changed light",
+      "windows follow light",
+    ]);
+  });
+
+  it("refuses to register before the preferences are read", () => {
+    const { feature } = setUp(false);
+
+    expect(() => feature.register?.(fakeIpc().ipc, trustedSender)).toThrow(
+      "The preferences are read before their calls are registered",
+    );
+  });
+
+  it("waits for their last writes as Webforge quits, and has none if never read", async () => {
+    const read = setUp(true);
+    await read.feature.quit?.();
+    expect(read.calls).toEqual(["idle"]);
+
+    await expect(setUp(false).feature.quit?.()).resolves.toBeUndefined();
   });
 });

@@ -8,6 +8,7 @@ import {
   preferencesSchema,
   prefsChannels,
 } from "../shared/ipc/prefs.js";
+import type { AppFeature } from "./app-feature.js";
 import { registerDomain } from "./ipc.js";
 import { createJsonStore } from "./json-store.js";
 
@@ -95,4 +96,38 @@ export function registerPreferencesHandlers(
       return preferences;
     },
   });
+}
+
+/** What the preferences' feature is built from. */
+export type PreferencesFeatureDeps = {
+  /** The preferences, once read: Electron is ready, before any IPC handler is registered. */
+  readonly preferences: () => PreferencesStore | undefined;
+  /** Starts the windows following the preferences from these (`MainWindows.follow`, #1169). */
+  readonly follow: (initial: Preferences) => (next: Preferences) => void;
+  /** Anything else a change reaches, such as the update channel the person chose (5.2). */
+  readonly onChange: (next: Preferences) => void;
+};
+
+/**
+ * The person's preferences as a feature (#2003): their calls, the windows following them from the
+ * start, and their last writes before Webforge exits, so a panel resized just before quitting
+ * keeps its size (#740). Registered once they've been read, which `startApp` does first.
+ */
+export function preferencesFeature(deps: PreferencesFeatureDeps): AppFeature {
+  return {
+    register(ipc, isTrustedSender) {
+      const store = deps.preferences();
+      if (store === undefined) {
+        throw new Error("The preferences are read before their calls are registered");
+      }
+      const followWindows = deps.follow(store.get());
+      registerPreferencesHandlers(ipc, isTrustedSender, store, (next) => {
+        deps.onChange(next);
+        followWindows(next);
+      });
+    },
+    quit: async () => {
+      await deps.preferences()?.idle();
+    },
+  };
 }

@@ -38,25 +38,10 @@ export type PicturedWindow = CapturedWindow & {
  * {@link DRAW_TIMEOUT_MS} gives no picture, nor does a capture still in one colour after
  * {@link REFUSE_ONE_COLOUR}'s retakes, of nothing drawn: the Recent list keeps the one it had.
  */
-export function createSitePicture(
-  ipc: Pick<IpcMain, "handle">,
-  isTrustedSender: (senderUrl: string) => boolean,
-  options: { readonly drawTimeoutMs?: number } = {},
-) {
+export function createSitePicture(options: { readonly drawTimeoutMs?: number } = {}) {
   const timeoutMs = options.drawTimeoutMs ?? DRAW_TIMEOUT_MS;
   const waiting = new Map<number, (drawn: boolean) => void>();
   let nextId = 1;
-
-  registerDomain(
-    ipc,
-    isTrustedSender,
-    { sitePictureDrawn: projectInternalChannels.sitePictureDrawn },
-    {
-      sitePictureDrawn: (id, drawn) => {
-        waiting.get(id)?.(drawn);
-      },
-    },
-  );
 
   /** Asks the renderer to draw the home page; whether it did, in time. */
   const draw = (window: PicturedWindow, id: number): Promise<boolean> =>
@@ -72,6 +57,22 @@ export function createSitePicture(
     });
 
   return {
+    /**
+     * Listens for the renderer's answer, once Electron is ready (#2003): a feature, built before
+     * then, so what takes pictures holds it from the start. No window opens before.
+     */
+    register(ipc: Pick<IpcMain, "handle">, isTrustedSender: (senderUrl: string) => boolean): void {
+      registerDomain(
+        ipc,
+        isTrustedSender,
+        { sitePictureDrawn: projectInternalChannels.sitePictureDrawn },
+        {
+          sitePictureDrawn: (id, drawn) => {
+            waiting.get(id)?.(drawn);
+          },
+        },
+      );
+    },
     /** The open site's home page as a 480-pixel-wide JPEG, if the renderer draws it in time. */
     async capture(window: PicturedWindow | undefined): Promise<Uint8Array | undefined> {
       if (window === undefined || window.isDestroyed() || window.webContents.isCrashed()) {

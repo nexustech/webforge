@@ -1,3 +1,4 @@
+import { updateChannelFor } from "../shared/update-channel.js";
 import type { aiFeatures } from "./ai-features.js";
 import { appCallsFeature } from "./app-calls.js";
 import type { AppFeature } from "./app-feature.js";
@@ -10,14 +11,18 @@ import { canvasStylesFeature, type createCanvasStyles } from "./canvas-css.js";
 import { type createElementClipboard, elementClipboardFeature } from "./clipboard.js";
 import type { createCodeTrust } from "./code-trust.js";
 import type { createNativeDialogs } from "./dialogs.js";
+import type { createFlushOnClose } from "./flush-on-close.js";
+import type { createMainWindows } from "./main-window.js";
 import { mediaFeature } from "./media-feature.js";
 import type { createMyThemes } from "./my-themes.js";
+import { preferencesFeature } from "./preferences.js";
 import type { ProjectSession } from "./project-session.js";
 import { type createRecentSites, recentSitesFeature } from "./recent-sites.js";
 import { type createSecretClipboard, secretClipboardFeature } from "./secret-clipboard.js";
 import { siteCallsFeature } from "./site-calls.js";
 import type { siteFontsOf } from "./site-fonts.js";
 import type { siteOutput } from "./site-output.js";
+import type { createSitePicture } from "./site-picture.js";
 import type { createSiteSwitch } from "./site-switch.js";
 import type { createTemplatesFeature } from "./templates-ipc.js";
 import { myThemesFeature } from "./themes-ipc.js";
@@ -36,6 +41,9 @@ export type AppFeatureParts = {
   readonly lifecycle: AppLifecycle;
   /** Whether this launch holds the single-instance lock: a second launch only quits. */
   readonly primaryInstance: boolean;
+  readonly mainWindows: ReturnType<typeof createMainWindows>;
+  readonly sitePicture: ReturnType<typeof createSitePicture>;
+  readonly flushOnClose: ReturnType<typeof createFlushOnClose>;
   readonly projectSession: ProjectSession;
   readonly backups: ReturnType<typeof createBackups>;
   readonly backupSchedule: ReturnType<typeof createBackupSchedule>;
@@ -65,10 +73,13 @@ export type AppFeatureParts = {
  * The order the features are registered, told as sites open, are saved and close, and started in
  * (A12). Each site event goes to them in this order, synchronously; a feature added goes last. As
  * Webforge quits, their work before the site closes (`closing`) runs in this order too (#2003): the
- * clipboards are cleared, then AI apps' server stops, then the site closes. The two clipboards are
- * told of no site.
+ * clipboards are cleared, then AI apps' server stops, then the site closes. The first five are told
+ * of no site: the preferences and the window's two calls are registered first, as Webforge starts.
  */
 export const APP_FEATURE_ORDER = [
+  "preferences",
+  "sitePicture",
+  "flushOnClose",
   "elementClipboard",
   "secretClipboard",
   "backups",
@@ -109,6 +120,9 @@ export function appFeatures(featureParts: AppFeatureParts): readonly AppFeature[
     devServerUrl,
     lifecycle,
     primaryInstance,
+    mainWindows,
+    sitePicture,
+    flushOnClose,
     projectSession,
     backups,
     backupSchedule,
@@ -133,6 +147,17 @@ export function appFeatures(featureParts: AppFeatureParts): readonly AppFeature[
   } = featureParts;
   const { app, BrowserWindow, Menu, session } = electron;
   const byName: { readonly [Name in AppFeatureName]: AppFeature } = {
+    // The person's preferences: read before the window opens, and the windows follow them.
+    preferences: preferencesFeature({
+      preferences: () => lifecycle.preferences,
+      follow: (initial) => mainWindows.follow(initial),
+      // The person chose an update channel in Settings (5.2).
+      onChange: (next) =>
+        updates.service()?.setChannel(updateChannelFor(next.updateChannel, app.getVersion())),
+    }),
+    // Pictures of the open site for the Recent list (#1175), and the renderer's last save (P2).
+    sitePicture,
+    flushOnClose,
     // As Webforge quits, before the site closes: copied elements' images go (R13d), and an AI
     // app's key copied is cleared (4.9).
     elementClipboard: elementClipboardFeature(elementClipboard, primaryInstance),

@@ -55,8 +55,6 @@ function isSaveShortcut(input: KeyInput): boolean {
  * those typed into the canvas iframe, which the renderer's own key handlers never get.
  */
 export function createFlushOnClose(
-  ipc: Pick<IpcMain, "handle">,
-  isTrustedSender: (senderUrl: string) => boolean,
   options: {
     readonly timeoutMs?: number;
     /** After the last save and before the window goes, e.g. to capture the Recent thumbnail. */
@@ -67,17 +65,6 @@ export function createFlushOnClose(
   const timeoutMs = options.timeoutMs ?? FLUSH_TIMEOUT_MS;
   const waiting = new Map<number, () => void>();
   let nextId = 1;
-
-  registerDomain(
-    ipc,
-    isTrustedSender,
-    { flushed: projectInternalChannels.flushed },
-    {
-      flushed: (id) => {
-        waiting.get(id)?.();
-      },
-    },
-  );
 
   /** Sends `app:flush` and resolves when the renderer answers or the timeout passes. */
   const requestFlush = (window: ClosableWindow): Promise<void> =>
@@ -98,6 +85,22 @@ export function createFlushOnClose(
     });
 
   return {
+    /**
+     * Listens for the renderer's answer, once Electron is ready (#2003): a feature, built before
+     * then, so what asks for a save holds it from the start. No window opens before.
+     */
+    register(ipc: Pick<IpcMain, "handle">, isTrustedSender: (senderUrl: string) => boolean): void {
+      registerDomain(
+        ipc,
+        isTrustedSender,
+        { flushed: projectInternalChannels.flushed },
+        {
+          flushed: (id) => {
+            waiting.get(id)?.();
+          },
+        },
+      );
+    },
     requestFlush,
     /** Holds back the window's first close until its renderer has saved, and handles Ctrl/Cmd+S. */
     install(window: ClosableWindow): void {

@@ -47,7 +47,6 @@ describe("AppLifecycle", () => {
     expect(lifecycle).toMatchObject({ quitting: false, exiting: false });
     expect(lifecycle.projectFromFinder).toBeUndefined();
     expect(lifecycle.preferences).toBeUndefined();
-    expect(lifecycle.flushOnClose).toBeUndefined();
   });
 });
 
