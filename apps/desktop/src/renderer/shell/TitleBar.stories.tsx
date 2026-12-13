@@ -1,11 +1,14 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { type EditorLevel, EditorLevelProvider } from "@webforge/editor-ui";
+import { type EditorLevel, EditorLevelProvider, MenuClearance } from "@webforge/editor-ui";
 import type { HistoryState } from "@webforge/history";
 import { reason } from "@webforge/i18n";
 import { CheckIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { expect, userEvent, within } from "storybook/test";
 import { createStore } from "zustand/vanilla";
+import { TITLE_BAR_HEIGHT } from "../../shared/title-bar.js";
+import type { AutosaveState } from "../storage/autosave.js";
+import { SaveStatus } from "../storage/SaveStatus.js";
 import { LONG_NAMES } from "../testing/fixtures.js";
 import { AdvancedModeMark } from "./AdvancedModeMark.js";
 import { CommandRegistryProvider } from "./command-context.js";
@@ -61,6 +64,8 @@ function WithCommands({
   searchHelp,
   level = "simple",
   tools,
+  saveStatus,
+  textZoom = 1,
 }: {
   readonly commands: readonly CommandSpec[];
   readonly undoSteps?: ReactNode;
@@ -74,6 +79,13 @@ function WithCommands({
   readonly level?: EditorLevel;
   /** Design | Content and what App puts beside it: nothing unless given. */
   readonly tools?: ReactNode;
+  /** The save status: "Saved" unless given. */
+  readonly saveStatus?: ReactNode;
+  /**
+   * The interface's text size, as Settings sets it (1.25 for 125%): the window's `width` drawn at
+   * that zoom, `width / textZoom` CSS px wide, as the app draws it.
+   */
+  readonly textZoom?: number;
 }) {
   const [registry] = useState(() => {
     const created = createCommandRegistry();
@@ -83,17 +95,19 @@ function WithCommands({
   return (
     <CommandRegistryProvider registry={registry}>
       <EditorLevelProvider level={level}>
-        <div style={width === undefined ? undefined : { width }}>
+        <div style={width === undefined ? undefined : { width: width / textZoom, zoom: textZoom }}>
           <TitleBar
             siteName={siteName}
             undoSteps={undoSteps}
             searchHelp={searchHelp}
             tools={tools}
             saveStatus={
-              <span className="flex items-center gap-1 px-1 text-xs text-save-status">
-                <CheckIcon className="size-3.5" />
-                Saved
-              </span>
+              saveStatus ?? (
+                <span className="flex items-center gap-1 px-1 text-xs text-save-status">
+                  <CheckIcon className="size-3.5" />
+                  Saved
+                </span>
+              )
             }
           />
         </div>
@@ -526,4 +540,93 @@ export const EditMenuNothingSelected: Story = {
     );
     await expect(page.getAllByText("Nothing selected: select an element first.")).toHaveLength(2);
   },
+};
+
+/**
+ * The title bar's save status as autosave left it: the real SaveStatus, from a store, below the
+ * title bar's clearance as the window sets it.
+ */
+function savedAs(state: AutosaveState): ReactNode {
+  return (
+    <MenuClearance top={TITLE_BAR_HEIGHT}>
+      <SaveStatus status={createStore<AutosaveState>()(() => state)} />
+    </MenuClearance>
+  );
+}
+
+/** A failed save, at 960 px: "Not saved" in the error colour, clear of the controls (#2447). */
+export const SaveFailedAt960: Story = {
+  tags: ["wide-window"],
+  render: () => (
+    <WithCommands
+      commands={COMMANDS}
+      width={960}
+      saveStatus={savedAs({ status: "error", failure: "unknown" })}
+    />
+  ),
+};
+
+/** A failed save, at 960 px with the interface's text at 125% (#2447). */
+export const SaveFailedAt960Text125: Story = {
+  tags: ["wide-window"],
+  render: () => (
+    <WithCommands
+      commands={COMMANDS}
+      width={960}
+      textZoom={1.25}
+      saveStatus={savedAs({ status: "error", failure: "unknown" })}
+    />
+  ),
+};
+
+/** Clicks "Not saved", so its popover shows the message until it's dismissed (#2447). */
+const openNotSaved: Story["play"] = async ({ canvasElement }) => {
+  await userEvent.click(within(canvasElement).getByRole("button", { name: "Not saved" }));
+  // In a portal on the body. Found, not checked as visible: it fades in.
+  await within(canvasElement.ownerDocument.body).findByRole("dialog", { name: "Not saved" });
+};
+
+/** A failed save clicked, at 960 px: what went wrong, and that it will be tried again. */
+export const SaveFailedOpenAt960: Story = {
+  tags: ["wide-window"],
+  render: () => (
+    <WithCommands
+      commands={COMMANDS}
+      width={960}
+      saveStatus={savedAs({ status: "error", failure: "unknown" })}
+    />
+  ),
+  play: openNotSaved,
+};
+
+/**
+ * A save that failed as an older version's copy couldn't be kept (#1525), clicked, at 960 px: its
+ * long message in the popover, not across the title bar (#2447).
+ */
+export const SaveFailedNoCopyOpenAt960: Story = {
+  tags: ["wide-window"],
+  render: () => (
+    <WithCommands
+      commands={COMMANDS}
+      width={960}
+      saveStatus={savedAs({ status: "error", failure: "no-copy" })}
+    />
+  ),
+  play: openNotSaved,
+};
+
+/**
+ * A save refused as another site has replaced this one in the window, clicked, at 960 px: that the
+ * changes weren't saved, and to open the site again (#2447).
+ */
+export const SaveFailedNotOpenOpenAt960: Story = {
+  tags: ["wide-window"],
+  render: () => (
+    <WithCommands
+      commands={COMMANDS}
+      width={960}
+      saveStatus={savedAs({ status: "error", failure: "stale-session" })}
+    />
+  ),
+  play: openNotSaved,
 };

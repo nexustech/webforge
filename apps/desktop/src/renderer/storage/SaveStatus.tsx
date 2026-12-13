@@ -1,6 +1,7 @@
-import { WithTooltip } from "@webforge/editor-ui";
+import { Button, PointPopover, useMenuClearance, WithTooltip } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
-import { CheckIcon } from "lucide-react";
+import { CheckIcon, InfoIcon } from "lucide-react";
+import { useId, useState } from "react";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
 import type { AutosaveState } from "./autosave.js";
@@ -10,22 +11,37 @@ export type SaveStatusProps = {
   readonly status: StoreApi<AutosaveState>;
 };
 
+/** What a failed save says, by why it failed. */
+function failedKey(failure: AutosaveState["failure"]) {
+  switch (failure) {
+    // The site's file couldn't be kept as an older version wrote it (#1525).
+    case "no-copy":
+      return "storage.saveFailed.noCopy";
+    // Another site replaced this one in the window: nothing will try again (#2447).
+    case "stale-session":
+      return "storage.saveFailed.notOpen";
+    default:
+      return "storage.saveFailed";
+  }
+}
+
 /**
  * "Saved" or "Saving…" in the title bar (P2), instead of an unsaved-changes dot: a change waiting
- * for its save already counts as saving. A failed save says so; the next change tries again. While
- * the title bar is narrow (#1195), "Saved" is its tick, its words in its tooltip and still read out;
- * saving and a failed save keep their words, which are what someone needs to see then.
+ * for its save already counts as saving. While the title bar is narrow (#1195), "Saved" is its
+ * tick, its words in its tooltip and still read out; saving keeps its words.
+ *
+ * A failed save is "Not saved", in the error colour, as a button (#2447): its message, which says
+ * what went wrong and what to do next, is too long for the title bar (two or three lines at 960 px).
+ * The message is its tooltip and its description, and a click shows it until dismissed, so it
+ * never lives on hover alone.
  */
 export function SaveStatus({ status }: SaveStatusProps) {
   const current = useStore(status, (state) => state.status);
   const failure = useStore(status, (state) => state.failure);
-  const label =
-    current === "saved"
-      ? t("storage.saved")
-      : current === "error"
-        ? // The site's file couldn't be kept as an older version wrote it (#1525).
-          t(failure === "no-copy" ? "storage.saveFailed.noCopy" : "storage.saveFailed")
-        : t("storage.saving");
+  if (current === "error") {
+    return <SaveFailed message={t(failedKey(failure))} />;
+  }
+  const label = current === "saved" ? t("storage.saved") : t("storage.saving");
   const saved = current === "saved";
   return (
     <WithTooltip tooltip={label}>
@@ -41,5 +57,50 @@ export function SaveStatus({ status }: SaveStatusProps) {
         </span>
       </p>
     </WithTooltip>
+  );
+}
+
+/** A failed save's status: "Not saved", whose tooltip and popover say `message`. */
+function SaveFailed({ message }: { readonly message: string }) {
+  const [shown, setShown] = useState<DOMRect | null>(null);
+  const described = useId();
+  // Below the title bar, as its menus open (#1536): it holds the window's controls.
+  const clearance = useMenuClearance();
+  return (
+    <div role="status" data-status="error" className="flex items-center">
+      <WithTooltip tooltip={message}>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="gap-1 text-destructive-text"
+          aria-describedby={described}
+          aria-expanded={shown !== null}
+          aria-haspopup="dialog"
+          onClick={(event) => setShown(event.currentTarget.getBoundingClientRect())}
+        >
+          <InfoIcon aria-hidden className="size-3.5" />
+          {t("storage.notSaved")}
+        </Button>
+      </WithTooltip>
+      {/* Its description whenever it has the focus, not only while the tooltip shows. */}
+      <span id={described} hidden>
+        {message}
+      </span>
+      {shown === null ? null : (
+        <PointPopover
+          at={{ x: shown.left, y: shown.top }}
+          size={{ width: shown.width, height: shown.height }}
+          open
+          onOpenChange={(open) => {
+            if (!open) setShown(null);
+          }}
+          label={t("storage.notSaved")}
+          side="bottom"
+          sideOffset={Math.max(4, clearance - shown.bottom)}
+        >
+          <p className="m-0 max-w-72 text-xs">{message}</p>
+        </PointPopover>
+      )}
+    </div>
   );
 }

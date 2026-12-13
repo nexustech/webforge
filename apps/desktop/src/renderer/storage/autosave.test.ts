@@ -199,12 +199,15 @@ describe("createAutosave", () => {
     edit("Rosa's");
     await vi.advanceTimersByTimeAsync(2_000);
     expect(commit).toHaveBeenCalledOnce();
+    // Said as a failed save, not "Saving…" for good (#2447).
+    expect(autosave.status.getState()).toEqual({ status: "error", failure: "stale-session" });
     // Neither later edits, nor a flush, nor the 30 s timer send anything to the new site.
     edit("Rosa's Bakery");
     await autosave.flush();
     await vi.advanceTimersByTimeAsync(30_000);
 
     expect(commit).toHaveBeenCalledOnce();
+    expect(autosave.status.getState()).toEqual({ status: "error", failure: "stale-session" });
   });
 
   it("stops saving once disposed", async () => {

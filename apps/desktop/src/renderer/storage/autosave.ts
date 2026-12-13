@@ -115,6 +115,9 @@ export function createAutosave(options: AutosaveOptions): Autosave {
     if (result.status === "failed" && result.reason === "stale-session") {
       // Another site has replaced this one in the window (a hand-off, R6): what was still to save
       // belongs to a site no longer open, so it is dropped, and the window reloads with the new one.
+      // Until it does, the title bar says these changes weren't saved, not "Saving…" for good
+      // (#2447). Nothing tries again: autosave stops here.
+      status.setState({ status: "error", failure: "stale-session" });
       disposed = true;
       clearTimers();
       unsubscribe();
