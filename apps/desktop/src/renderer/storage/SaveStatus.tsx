@@ -30,7 +30,7 @@ function failedKey(failure: AutosaveState["failure"]) {
  * for its save already counts as saving. While the title bar is narrow (#1195), "Saved" is its
  * tick, its words in its tooltip and still read out; saving keeps its words.
  *
- * A failed save is "Not saved", in the error colour, as a button (#2447): its message, which says
+ * A failed save is "Not saved" with a mark in the error colour, as a button (#2447): its message, which says
  * what went wrong and what to do next, is too long for the title bar (two or three lines at 960 px).
  * The message is its tooltip and its description, and a click shows it until dismissed, so it
  * never lives on hover alone.
@@ -72,13 +72,15 @@ function SaveFailed({ message }: { readonly message: string }) {
         <Button
           variant="ghost"
           size="sm"
-          className="gap-1 text-destructive-text"
+          className="gap-1"
           aria-describedby={described}
           aria-expanded={shown !== null}
           aria-haspopup="dialog"
           onClick={(event) => setShown(event.currentTarget.getBoundingClientRect())}
         >
-          <InfoIcon aria-hidden className="size-3.5" />
+          {/* The mark carries the colour, as the title bar's other icons do (UI1): the error red
+              is under 4.5:1 as text on the title bar, and 3:1 as a mark (contrast.test.ts). */}
+          <InfoIcon aria-hidden className="size-3.5 text-destructive-text" />
           {t("storage.notSaved")}
         </Button>
       </WithTooltip>
