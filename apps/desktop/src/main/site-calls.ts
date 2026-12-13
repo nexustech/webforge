@@ -1,5 +1,5 @@
 import type { Net } from "electron";
-import type { AppFeature } from "./app-feature.js";
+import type { AppFeature, CallsFeature } from "./app-feature.js";
 import { bundleNetworkFor, resolveHost } from "./bundle-download.js";
 import { bundleFeature } from "./bundle-ipc.js";
 import { electronBundleFetch } from "./bundle-net.js";
@@ -34,8 +34,10 @@ export type SiteCallsDeps = {
 export function siteCallsFeature(deps: SiteCallsDeps): AppFeature {
   return {
     register(ipc, isTrustedSender) {
-      const parts = [
-        projectFeature({ session: deps.session, dialogs: deps.dialogs, ...deps.options }),
+      // Calls only (`CallsFeature`): what this registers is all any of them does.
+      const parts: readonly CallsFeature[] = [
+        // The site's own session and dialogs: `options` is typed without them.
+        projectFeature({ ...deps.options, session: deps.session, dialogs: deps.dialogs }),
         bundleFeature({
           session: deps.session,
           network: bundleNetworkFor(
@@ -51,7 +53,7 @@ export function siteCallsFeature(deps: SiteCallsDeps): AppFeature {
         }),
         postsFeature(filePostsParts(deps.choosePostFiles)),
       ];
-      for (const part of parts) part.register?.(ipc, isTrustedSender);
+      for (const part of parts) part.register(ipc, isTrustedSender);
     },
   };
 }

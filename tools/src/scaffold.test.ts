@@ -423,6 +423,8 @@ describe("scaffold", () => {
     expect(features).toContain("    calendar: calendarFeature(),\n  };");
     const handlers = read(root, "apps/desktop/src/main/calendar-ipc.ts");
     expect(handlers).toContain("export function calendarFeature(): AppFeature {");
+    // One feature, never a register function beside it (#2003).
+    expect(handlers).not.toMatch(/export function register\w*Handlers/);
     // One definition per call (#1987): the domain's record registered whole, never a call by name.
     expect(handlers).toContain("registerDomain(ipc, isTrustedSender, calendarChannels, {");
     expect(handlers).not.toContain("registerIpcHandler");
@@ -453,9 +455,12 @@ describe("scaffold", () => {
     const contract = read(root, "apps/desktop/src/shared/ipc/calendar.ts");
     expect(contract).toContain("request: z.tuple([sessionIdSchema]),");
     expect(contract).toContain("export type CalendarApi = ApiOf<typeof calendarChannels>;");
-    expect(read(root, "apps/desktop/src/main/calendar-ipc.ts")).toContain(
-      "if (!deps.isOpen(session)) throw",
-    );
+    const handlers = read(root, "apps/desktop/src/main/calendar-ipc.ts");
+    expect(handlers).toContain("if (!deps.isOpen(session)) throw");
+    // Its deps named, and one feature that takes them, never a register function (#2003).
+    expect(handlers).toContain("export type CalendarDeps = {");
+    expect(handlers).toContain("export function calendarFeature(deps: CalendarDeps): AppFeature {");
+    expect(handlers).not.toMatch(/export function register\w*Handlers/);
     expect(read(root, "apps/desktop/src/main/calendar-ipc.test.ts")).toContain(
       "refuses a site a hand-off has replaced",
     );

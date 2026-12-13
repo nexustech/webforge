@@ -6,9 +6,9 @@ import { IPC_FAILED } from "./ipc.js";
 import {
   contextMenuTemplate,
   installContextMenu,
-  registerSpellCheckHandlers,
   setSpellCheckLanguage,
   spellCheckAvailable,
+  spellCheckFeature,
   spellCheckLanguageFor,
 } from "./spellcheck.js";
 
@@ -140,7 +140,10 @@ describe("spell check languages", () => {
       setSpellCheckerLanguages: vi.fn(),
       setSpellCheckerDictionaryDownloadURL: vi.fn(),
     };
-    registerSpellCheckHandlers(fake.ipc, trustedSender, session, "win32");
+    spellCheckFeature({ session, platform: "win32", systemLanguages: [] }).register?.(
+      fake.ipc,
+      trustedSender,
+    );
     // Dictionaries are never downloaded: the system's own checkers only.
     expect(session.setSpellCheckerDictionaryDownloadURL).toHaveBeenCalledWith(
       "http://127.0.0.1:9/",

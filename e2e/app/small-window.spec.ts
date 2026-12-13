@@ -6,6 +6,7 @@ import { sizeWindow, titleBarFaults, titleBarLayout } from "./fits.js";
 import { userDataOf, waitForCanvas } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
 import { saveStatus } from "./save-status.js";
+import { LEFT_PANELS, RIGHT_PANELS } from "./selectors.js";
 import { stubFileDialogs } from "./sites.js";
 import { expect, test as fixture } from "./test.js";
 
@@ -349,9 +350,75 @@ test("opens the left column from its strip's own button, folding the right (#141
   await expectLeftOpen();
 });
 
-/** `app`'s window's content made `width` × 600, as dragging its edge would. */
-const resizeTo = (app: ElectronApplication, width: number) =>
-  sizeWindow(app, page, { width, height: 600 });
+/** When `resizeTo` last had the page at its size, for {@link layoutSeen}. */
+let sizedAt = 0;
+
+/**
+ * `app`'s window's content made `width` × 600, as dragging its edge would. The page counts its
+ * `resize` events from here, for {@link layoutSeen}.
+ */
+async function resizeTo(app: ElectronApplication, width: number): Promise<void> {
+  await page.evaluate(() => {
+    const counted = window as Window & { e2eResizes?: number };
+    if (counted.e2eResizes === undefined) {
+      window.addEventListener("resize", () => {
+        counted.e2eResizes = (counted.e2eResizes ?? 0) + 1;
+      });
+    }
+    counted.e2eResizes = 0;
+  });
+  await sizeWindow(app, page, { width, height: 600 });
+  sizedAt = Date.now();
+}
+
+/**
+ * The side columns as the page shows them, then what the window had been through: one line,
+ * which a fold that fails prints whole, saying what it saw (#2421, anti-pattern 20):
+ * - each column's width in px, `strip` when folded to its strip, or `neither`;
+ * - the page's width, its `resize` events since the last `resizeTo`, and the time since that one
+ *   had the page at its size;
+ * - whether the window is shown (a hidden one draws nothing, e2e/README.md).
+ *
+ * The columns are read in one go in the page, never waiting, so a column folding while it's read
+ * can't throw; anything that does throw becomes a line that matches nothing, so the poll tries
+ * again (a throw would end it at once, and print none of this).
+ */
+async function layoutSeen(app: ElectronApplication): Promise<string> {
+  try {
+    const [inPage, shown] = await Promise.all([
+      page.evaluate(
+        ({ left, right }) => {
+          const seen = (label: string) => {
+            const open = document.querySelector(`section[aria-label="${CSS.escape(label)}"]`);
+            if (open?.checkVisibility()) return Math.round(open.getBoundingClientRect().width);
+            const strip = document.querySelector(
+              `nav[aria-label="${CSS.escape(`${label}, collapsed`)}"]`,
+            );
+            return strip?.checkVisibility() ? "strip" : "neither";
+          };
+          return {
+            left: seen(left),
+            right: seen(right),
+            innerWidth: window.innerWidth,
+            resizes: (window as Window & { e2eResizes?: number }).e2eResizes ?? "not counted",
+            visibility: document.visibilityState,
+          };
+        },
+        { left: LEFT_PANELS, right: RIGHT_PANELS },
+      ),
+      app.evaluate(({ BrowserWindow }) => {
+        const main = BrowserWindow.getAllWindows()[0];
+        return main === undefined
+          ? "no window"
+          : { visible: main.isVisible(), minimised: main.isMinimized(), focused: main.isFocused() };
+      }),
+    ]);
+    const how = typeof shown === "string" ? shown : JSON.stringify(shown);
+    return `left ${inPage.left}, right ${inPage.right} | the page ${inPage.innerWidth} px wide, ${inPage.resizes} resizes, ${Date.now() - sizedAt} ms after resizeTo, ${inPage.visibility}; the window ${how}`;
+  } catch (error) {
+    return `unreadable: ${error instanceof Error ? error.message : String(error)}`;
+  }
+}
 
 /** Both side columns open in `app`'s wide window, by the person: their layout, saved. */
 async function openBothWide(app: ElectronApplication): Promise<number> {
@@ -362,30 +429,21 @@ async function openBothWide(app: ElectronApplication): Promise<number> {
   return (await leftPanels().boundingBox())?.width ?? 0;
 }
 
-test.describe(() => {
-  test.fixme(
-    true,
-    "Quarantined (#2421): failed once alone on Windows, a column or the left strip not found; cause unknown",
-  );
+test("folds the left column as a window with both open is made small, and opens it again once wide (#1742)", async ({
+  app,
+}) => {
+  const width = await openBothWide(app);
 
-  test("folds the left column as a window with both open is made small, and opens it again once wide (#1742)", async ({
-    app,
-  }) => {
-    const width = await openBothWide(app);
+  // Each step polls the layout as one line, so a failure names the columns and the window (#2421).
+  await resizeTo(app, 960);
+  await expect.poll(() => layoutSeen(app)).toMatch(/^left strip, right \d+ \|/);
+  await expect.poll(zoomPercent).toBeGreaterThanOrEqual(50);
 
-    await resizeTo(app, 960);
-    await expect(leftStrip()).toBeVisible();
-    await expect(rightPanels()).toBeVisible();
-    await expect.poll(zoomPercent).toBeGreaterThanOrEqual(50);
-
-    // The person's layout back, the left column at the width it had.
-    await resizeTo(app, 1440);
-    await expect(leftPanels()).toBeVisible();
-    await expect(rightPanels()).toBeVisible();
-    await expect
-      .poll(async () => Math.round((await leftPanels().boundingBox())?.width ?? 0))
-      .toBe(Math.round(width));
-  });
+  // The person's layout back, the left column at the width it had.
+  await resizeTo(app, 1440);
+  await expect
+    .poll(() => layoutSeen(app))
+    .toMatch(new RegExp(String.raw`^left ${Math.round(width)}, right \d+ \|`));
 });
 
 // The right column the left's opening folds is folded for the window, not by the person: it opens

@@ -14,7 +14,7 @@ import {
 import type { NewSiteRequest, ProjectResult } from "../shared/ipc/project.js";
 import { projectChannels } from "../shared/ipc/project.js";
 import type { ProjectFailureReason } from "../shared/ipc-contract.js";
-import type { AppFeature } from "./app-feature.js";
+import type { CallsFeature } from "./app-feature.js";
 import type { Backups } from "./backups.js";
 import { releasesThatOpen } from "./format-releases.js";
 import { registerDomain } from "./ipc.js";
@@ -159,7 +159,7 @@ export type ProjectDeps = {
  * asks the person with a native dialog, so a compromised renderer cannot open or overwrite
  * arbitrary files.
  */
-export function projectFeature(deps: ProjectDeps): AppFeature {
+export function projectFeature(deps: ProjectDeps): CallsFeature {
   return {
     register(ipc, isTrustedSender) {
       const {

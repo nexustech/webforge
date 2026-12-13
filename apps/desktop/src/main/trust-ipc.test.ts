@@ -3,7 +3,7 @@ import { trustChannels } from "../shared/ipc/trust.js";
 import type { CodeTrust } from "./code-trust.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { IPC_FAILED } from "./ipc.js";
-import { codeTrustFeature, registerTrustHandlers } from "./trust-ipc.js";
+import { codeTrustFeature } from "./trust-ipc.js";
 
 const SITE = "8f7c2a9e-1b3d-4e5f-9a7b-2c4d6e8f0a1b";
 const SESSION = "0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f";
@@ -14,16 +14,20 @@ function handlers({ open = true } = {}) {
   const trust = {
     trusted: vi.fn(async (_projectId: string) => (text: string) => text === "go()"),
     trust: vi.fn(async (_projectId: string, _texts: readonly string[]) => {}),
-  } satisfies Pick<CodeTrust, "trusted" | "trust">;
-  registerTrustHandlers(fake.ipc, trustedSender, trust, {
-    staleReason: (sessionId) =>
-      !open ? "no-site" : sessionId === SESSION ? undefined : "stale-session",
-    projectId: () => (open ? SITE : undefined),
-  });
+    idle: async () => {},
+  } satisfies Pick<CodeTrust, "trusted" | "trust" | "idle">;
+  codeTrustFeature({
+    trust,
+    session: {
+      staleReason: (sessionId) =>
+        !open ? "no-site" : sessionId === SESSION ? undefined : "stale-session",
+      projectId: () => (open ? SITE : undefined),
+    },
+  }).register?.(fake.ipc, trustedSender);
   return { invoke: fake.invoke, invokeFrom: fake.invokeFrom, trust };
 }
 
-describe("registerTrustHandlers (#649)", () => {
+describe("codeTrustFeature (#649)", () => {
   it("says which of the open site's code isn't trusted, by position", async () => {
     const { invoke, trust } = handlers();
 
@@ -66,9 +70,9 @@ describe("codeTrustFeature (A12)", () => {
   it("handles the trust calls, and finishes the record's last write before Webforge exits", async () => {
     const fake = fakeIpc();
     const trust = { trusted: vi.fn(), trust: vi.fn(), idle: vi.fn(async () => {}) };
-    const feature = codeTrustFeature(trust, {
-      staleReason: () => undefined,
-      projectId: () => SITE,
+    const feature = codeTrustFeature({
+      trust,
+      session: { staleReason: () => undefined, projectId: () => SITE },
     });
 
     feature.register?.(fake.ipc, trustedSender);

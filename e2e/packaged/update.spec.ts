@@ -7,7 +7,7 @@ import { homedir, tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { listenOnUsablePort } from "@webforge/publish/ports";
-import { appWindow, startOverCdp } from "../cdp-app.js";
+import { appWindow, closeAsAPerson, startOverCdp } from "../cdp-app.js";
 import { killTree } from "../processes.js";
 
 // Webforge updates itself (0.5a, ADR 0024): an unsigned 0.0.1, installed as a person installs it,
@@ -258,8 +258,9 @@ test("an installed 0.0.1 downloads 0.0.2 from its feed, says so, and installs it
   expect(installState()).toBe("0.0.1 idle");
 
   // Closed as the person closes it: the installer starts once Webforge has closed its site.
-  const exited = once(child as ChildProcess, "exit");
-  await page.evaluate(() => window.close());
+  const running = child as ChildProcess;
+  const exited = once(running, "exit");
+  await closeAsAPerson(running);
   await exited;
   await endWebforge();
   await expect.poll(installState, { timeout: 2 * 60_000, intervals: [2_000] }).toBe("0.0.2 idle");

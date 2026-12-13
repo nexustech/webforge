@@ -5,7 +5,7 @@ import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fontsChannels } from "../shared/ipc/fonts.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
-import { createFontLibrary, type FontFetch, registerFontHandlers } from "./font-library.js";
+import { createFontLibrary, type FontFetch, fontsFeature } from "./font-library.js";
 import { IPC_FAILED } from "./ipc.js";
 
 const SOURCES = {
@@ -409,7 +409,7 @@ describe("createFontLibrary: browsing (S4)", () => {
   });
 });
 
-describe("registerFontHandlers (2.2)", () => {
+describe("fontsFeature (2.2)", () => {
   it("downloads by Fontsource id only, refusing anything else", async () => {
     const fake = fakeIpc();
     const { invoke } = fake;
@@ -418,7 +418,7 @@ describe("registerFontHandlers (2.2)", () => {
       fetch: fakeSources().fetch,
       sources: SOURCES,
     });
-    registerFontHandlers(fake.ipc, trustedSender, library);
+    fontsFeature({ library: library }).register?.(fake.ipc, trustedSender);
     vi.spyOn(console, "error").mockImplementation(() => undefined);
 
     expect(await invoke(fontsChannels.download, "comic-neue")).toMatchObject({

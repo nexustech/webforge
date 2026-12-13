@@ -1,15 +1,15 @@
-import { execFileSync, spawn } from "node:child_process";
-import { once } from "node:events";
+import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { RICH_TEXT } from "@webforge/engine/puck-dom";
 import { ProjectStore } from "@webforge/storage";
+import { preparedPowerShell } from "../windows-shell.js";
 import { UNTIL_SAVED } from "./budget.js";
 import { placeCaret } from "./caret.js";
 import { editor } from "./editor.js";
 import { type LargeSiteEdits, largeSiteEdits } from "./large-site.js";
 import type { WebforgeApp } from "./launch.js";
-import { saveStatus } from "./save-status.js";
+import { IDLE_MS, saveStatus } from "./save-status.js";
 import type { RendererWindow } from "./sites.js";
 import { expect, test as fixture } from "./test.js";
 
@@ -17,12 +17,6 @@ import { expect, test as fixture } from "./test.js";
 // window closes, so a crash loses at most the last few seconds.
 
 const STARTER_HEADING = "Welcome to our business";
-
-/**
- * How long autosave waits after the last change before it saves: `IDLE_MS` in
- * apps/desktop/src/renderer/storage/autosave.ts, copied here as the renderer can't be imported.
- */
-const IDLE_MS = 2_000;
 
 /**
  * How soon after the last key a save must begin to be autosave's save after the pause, not its
@@ -79,7 +73,7 @@ async function killApp(app: WebforgeApp): Promise<void> {
  * straight after, as "Shut down anyway" does. Nothing is shut down, and only the test app's window
  * gets them, through `user32`'s `SendMessage` to its handle:
  * - PowerShell sends only on `send`'s own line, never on its input closing (a worker that ends
- *   early), and `dispose` ends it if `send` never came;
+ *   early), and `dispose` ends it if `send` never came ({@link preparedPowerShell});
  * - before each message it checks the handle is still a window of the app's main process, so a
  *   handle Windows has given to another program's window since gets nothing.
  * PowerShell starts, and compiles the calls, before this returns, so `send` reaches the window at
@@ -114,42 +108,18 @@ async function sessionEnder(
       : []),
     "[Console]::Out.WriteLine([long]$answer)",
   ].join("; ");
-  const shell = spawn("powershell", ["-NoProfile", "-NonInteractive", "-Command", script], {
-    stdio: ["pipe", "pipe", "inherit"],
-  });
-  let output = "";
-  shell.stdout.setEncoding("utf8");
-  shell.stdout.on("data", (chunk: string) => {
-    output += chunk;
-  });
-  const exited = once(shell, "exit");
-  const ended = () => shell.exitCode !== null || shell.signalCode !== null;
-  try {
-    await expect
-      .poll(() => output.includes("ready"), {
-        message: "PowerShell, ready to send",
-        timeout: 30_000,
-      })
-      .toBe(true);
-  } catch (error) {
-    shell.kill();
-    throw error;
-  }
+  const shell = await preparedPowerShell(script, { word: "send" });
   return {
     async send() {
-      shell.stdin.end("send\n");
-      await exited;
-      const said =
-        output
-          .trim()
-          .split(/\r\n|\n/)
-          .at(-1) ?? "";
-      if (!/^-?\d+$/.test(said)) throw new Error(`PowerShell didn't send: ${said}`);
-      return Number(said);
+      const result = await shell.act();
+      if (result.code !== 0 || !/^-?\d+$/.test(result.last)) {
+        throw new Error(
+          `PowerShell didn't send: it exited ${String(result.code)}, printing ${result.output || "nothing"}`,
+        );
+      }
+      return Number(result.last);
     },
-    dispose() {
-      if (!ended()) shell.kill();
-    },
+    dispose: () => shell.dispose(),
   };
 }
 

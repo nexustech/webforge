@@ -2,12 +2,12 @@ import { t } from "@webforge/i18n/main";
 import type {
   BrowserWindow,
   ContextMenuParams,
-  IpcMain,
   MenuItemConstructorOptions,
   Session,
   WebContents,
 } from "electron";
 import { appChannels } from "../shared/ipc/app.js";
+import type { CallsFeature } from "./app-feature.js";
 import { registerDomain } from "./ipc.js";
 
 /**
@@ -154,32 +154,38 @@ export function installContextMenu(
  */
 const NO_DICTIONARY_DOWNLOADS = "http://127.0.0.1:9/";
 
-/**
- * Serves `app:set-spellcheck-language` for the editor's session, and stops that session from ever
- * downloading dictionaries (see {@link NO_DICTIONARY_DOWNLOADS}).
- */
-export function registerSpellCheckHandlers(
-  ipc: Pick<IpcMain, "handle">,
-  isTrustedSender: (senderUrl: string) => boolean,
-  session: Pick<
+/** What spell check's calls work with (#2003). */
+export type SpellCheckDeps = {
+  readonly session: Pick<
     Session,
     | "availableSpellCheckerLanguages"
     | "setSpellCheckerLanguages"
     | "setSpellCheckerDictionaryDownloadURL"
-  >,
-  platform: NodeJS.Platform,
+  >;
+  readonly platform: NodeJS.Platform;
   /** The system's languages, most preferred first (`app.getPreferredSystemLanguages()`). */
-  systemLanguages: readonly string[] = [],
-): void {
-  session.setSpellCheckerDictionaryDownloadURL(NO_DICTIONARY_DOWNLOADS);
-  registerDomain(
-    ipc,
-    isTrustedSender,
-    { setSpellCheckLanguage: appChannels.setSpellCheckLanguage },
-    {
-      setSpellCheckLanguage: (language) => {
-        setSpellCheckLanguage(session, language, platform, systemLanguages);
-      },
+  readonly systemLanguages: readonly string[];
+};
+
+/**
+ * Serves `app:set-spellcheck-language` for the editor's session, and stops that session from ever
+ * downloading dictionaries (see {@link NO_DICTIONARY_DOWNLOADS}).
+ */
+export function spellCheckFeature(deps: SpellCheckDeps): CallsFeature {
+  return {
+    register(ipc, isTrustedSender) {
+      const { session, platform, systemLanguages } = deps;
+      session.setSpellCheckerDictionaryDownloadURL(NO_DICTIONARY_DOWNLOADS);
+      registerDomain(
+        ipc,
+        isTrustedSender,
+        { setSpellCheckLanguage: appChannels.setSpellCheckLanguage },
+        {
+          setSpellCheckLanguage: (language) => {
+            setSpellCheckLanguage(session, language, platform, systemLanguages);
+          },
+        },
+      );
     },
-  );
+  };
 }

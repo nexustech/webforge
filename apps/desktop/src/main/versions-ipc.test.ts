@@ -27,7 +27,6 @@ import { sessionForTest } from "./project-session.test-helper.js";
 import {
   BEFORE_SITE_WIDE_GAP_MS,
   e2eSlowSaveMs,
-  registerVersionsHandlers,
   type VersionsOptions,
   versionsFeature,
 } from "./versions-ipc.js";
@@ -89,7 +88,7 @@ const quiet = {
 function setUp(options: Partial<VersionsOptions> = {}) {
   const fake = fakeIpc();
   const beforeSwitch = vi.fn(async () => undefined);
-  registerVersionsHandlers(fake.ipc, trustedSender, {
+  versionsFeature({
     ...quiet,
     session,
     dialogs: { chooseNewProjectPath: async (name) => join(dir, `${name}.wforge`) },
@@ -98,7 +97,7 @@ function setUp(options: Partial<VersionsOptions> = {}) {
     beforeSwitch,
     queue: createOpenQueue(),
     ...options,
-  });
+  }).register?.(fake.ipc, trustedSender);
   return {
     invoke: fake.invoke,
     invokeRaw: fake.invokeRaw,
@@ -310,7 +309,7 @@ describe("the versions IPC calls (4.6)", () => {
   });
 
   it("counts main's own version before an app's changes in the same burst (4.9, S20)", async () => {
-    const versions = registerVersionsHandlers(fakeIpc().ipc, trustedSender, {
+    const versions = versionsFeature({
       ...quiet,
       session,
       dialogs: { chooseNewProjectPath: async () => undefined },
@@ -319,6 +318,7 @@ describe("the versions IPC calls (4.6)", () => {
       versionsKept: async () => 5,
       now: () => 0,
     });
+    versions.register?.(fakeIpc().ipc, trustedSender);
     const sessionId = session.current()?.sessionId ?? "";
 
     expect(await versions.saveVersionBefore(sessionId, "Before Claude's changes")).toMatchObject({
@@ -532,14 +532,14 @@ describe("the versions IPC calls (4.6)", () => {
 
   it("refuses a renderer it doesn't trust", async () => {
     const fake = fakeIpc();
-    registerVersionsHandlers(fake.ipc, trustedSender, {
+    versionsFeature({
       ...quiet,
       session,
       dialogs: { chooseNewProjectPath: async () => undefined },
       queue: createOpenQueue(),
       pictureOf: async () => undefined,
       versionsKept: async () => 5,
-    });
+    }).register?.(fake.ipc, trustedSender);
     // A session the contract takes, so only the sender check refuses it.
     await expect(
       fake.invokeFrom("https://x", versionsChannels.list, crypto.randomUUID()),
@@ -584,7 +584,7 @@ describe("the versions IPC calls (4.6)", () => {
   it("saves main's own version before an app's changes, the last changes saved first (4.9, S20)", async () => {
     const flush = vi.fn(async () => undefined);
     const saved = vi.fn();
-    const versions = registerVersionsHandlers(fakeIpc().ipc, trustedSender, {
+    const versions = versionsFeature({
       ...quiet,
       session,
       dialogs: { chooseNewProjectPath: async () => undefined },
@@ -594,6 +594,7 @@ describe("the versions IPC calls (4.6)", () => {
       flush,
       saved,
     });
+    versions.register?.(fakeIpc().ipc, trustedSender);
     const sessionId = session.current()?.sessionId ?? "";
 
     expect(await versions.saveVersionBefore(sessionId, "Before Claude's changes")).toMatchObject({
