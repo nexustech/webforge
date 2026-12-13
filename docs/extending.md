@@ -368,7 +368,8 @@ A change to what a site file may hold (a new value in a select, a new component,
 - **A local SFTP server** is `startSftpServer()` from `@webforge/test-utils/sftp` (#1977): one user signing in with a password or a key, a `site` folder to publish to, nothing above it reachable. Publish's tests and the E2E suite share it; `readableKeyPair()` there makes every test's ed25519 key. Only tests and `e2e/` may import test-utils (`test-utils-only-in-tests`).
 - **The app's fixtures** are in `renderer/testing/`:
   - `sessionWith(site?, pageId?)`: an editor session on a new site's starter page, unless given another;
-  - `registriesForTest({ mac? })`: empty panel, command and toolbar registries, and preferences;
+  - `registriesForTest({ mac? })`: empty panel, command and toolbar registries, as the app creates them (Windows' keys unless `mac`), with what the window gives every area: `preferences` (a `preferencesForTest()`), `siteWide` (a `siteWideForTest()`, which agrees unless told) and `canvas` (a `canvasPointerForTest()`, which records what it's told to show);
+  - `preferencesForTest({ preferences?, mode? })`: the default preferences with any given over them, in Design mode unless told; it saves nowhere and keeps each change in `saved`;
   - `fakePreloadApi(overrides)`: a `window.webforge` in which every call not overridden is a `vi.fn()`, for `App`'s `api`, `Editor`'s and an area's context;
   - `storyPreloadApi(overrides)` (`testing/story-preload.ts`): the same without Vitest, which Storybook doesn't load: a call not overridden does nothing;
   - `panelStory()` and `dialogStory()`: the story helpers;

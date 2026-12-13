@@ -61,7 +61,11 @@ export const canvasCommandsArea: Area<EditorContext> = {
               : moveSelected(session, action === "moveUp" ? "up" : "down");
         if (refused !== undefined) toast(refused);
       };
-      const canvasCommands = registerCanvasCommands(commands, canvas, connection.flush, bulk);
+      const canvasCommands = registerCanvasCommands(commands, {
+        engine: canvas,
+        beforeAction: connection.flush,
+        bulk,
+      });
       canvasCommands.setHasSelection(session.ui.getState().nodeId !== null);
       const stopLock = followLayoutLock(preferences, canvasCommands.setLayoutLocked);
       const stopSelection = session.ui.subscribe((ui) => {

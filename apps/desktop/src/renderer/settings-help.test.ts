@@ -17,7 +17,12 @@ describe("Settings' ? links (5.4b)", () => {
     const settings = createSettingsRegistry();
     const preferences = preferencesForTest({ preferences: { editorLevel: "advanced" } });
     const session = sessionWith();
-    registerAppSettings(settings, preferences, () => undefined, "1.0.0");
+    registerAppSettings(settings, {
+      preferences,
+      openAiApps: () => undefined,
+      appVersion: "1.0.0",
+      updatesAutomatic: () => undefined,
+    });
     registerVersionSettings(settings, preferences);
     registerSiteSettings(settings, session);
     registerSiteCode(settings, session, { preferences, commands: createCommandRegistry() });

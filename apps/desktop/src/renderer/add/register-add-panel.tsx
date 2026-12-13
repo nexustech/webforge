@@ -290,7 +290,12 @@ export function registerAddPanel(
     );
   }
 
-  const stopPalette = registerAddCommands(commands, items, canAdd, add);
+  const stopPalette = registerAddCommands({
+    registry: commands,
+    list: items,
+    isAddable: canAdd,
+    addItem: add,
+  });
 
   const remove = panels.register({
     id: ADD_PANEL_ID,
@@ -322,12 +327,23 @@ export function registerAddPanel(
    * doesn't take it, or, when no element can go anywhere, why not. Kept in step with the shared
    * sections and the page.
    */
-  function registerAddCommands(
-    registry: CommandRegistry,
-    list: () => { readonly sections: readonly AddItem[]; readonly elements: readonly AddItem[] },
-    isAddable: (item: AddItem) => boolean,
-    addItem: (item: AddItem) => boolean,
-  ): () => void {
+  function registerAddCommands({
+    registry,
+    list,
+    isAddable,
+    addItem,
+  }: {
+    readonly registry: CommandRegistry;
+    /** The sections and elements the panel lists. */
+    readonly list: () => {
+      readonly sections: readonly AddItem[];
+      readonly elements: readonly AddItem[];
+    };
+    /** Whether an item has somewhere to go now. */
+    readonly isAddable: (item: AddItem) => boolean;
+    /** Adds it where a click in the panel would; false when it couldn't. */
+    readonly addItem: (item: AddItem) => boolean;
+  }): () => void {
     const registered = new Map<
       string,
       { readonly remove: () => void; why: DisabledReasonText | undefined; label: string }

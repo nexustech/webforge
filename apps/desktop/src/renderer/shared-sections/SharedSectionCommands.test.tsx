@@ -32,13 +32,11 @@ function setUp(siteWide: Pick<SiteWideConfirm, "confirmSiteWide"> = siteWideForT
   const { commands } = registriesForTest();
   const askName = vi.fn();
   const beforeAction = vi.fn();
-  const registered = registerSharedSectionCommands(
-    commands,
-    session,
+  const registered = registerSharedSectionCommands(commands, session, {
     beforeAction,
     askName,
     siteWide,
-  );
+  });
   const enabled = (id: CommandId) => commands.get(id)?.enabled;
   const reason = (id: CommandId) => commands.get(id)?.disabledReason;
   return { session, commands, askName, beforeAction, registered, enabled, reason };

@@ -10,11 +10,9 @@ import { siteSettingsPart } from "./site-part.js";
 /** Settings as the window opens them: the app's parts with one device of the person's, and a site. */
 function parts() {
   const registry = createSettingsRegistry();
-  registerAppSettings(
-    registry,
-    preferencesForTest({
+  registerAppSettings(registry, {
+    preferences: preferencesForTest({
       preferences: {
-        ...DEFAULT_PREFERENCES,
         canvas: {
           ...DEFAULT_PREFERENCES.canvas,
           devices: [{ id: "kiosk", name: "Shop kiosk", width: 1080, height: 1920 }],
@@ -22,12 +20,12 @@ function parts() {
       },
     }),
     // AI apps opens in the window, not in a story.
-    () => undefined,
+    openAiApps: () => undefined,
     // A beta version: Updates follows Beta until the person chooses (5.2).
-    "0.9.0",
+    appVersion: "0.9.0",
     // A Windows install, which looks for updates by itself and says so (#1746).
-    () => true,
-  );
+    updatesAutomatic: () => true,
+  });
   const site = starterSite();
   site.settings.general = { name: "Rosa's Bakery", description: "", language: "en-GB" };
   return [

@@ -76,13 +76,11 @@ function useLookCommands(session: EditorSession) {
   useEffect(() => {
     session.select("styled");
     const style = registerStyleCommands(registry, session, () => undefined);
-    const look = registerLookCommands(
-      registry,
-      session,
-      () => undefined,
-      confirm,
-      () => undefined,
-    );
+    const look = registerLookCommands(registry, session, {
+      beforeAction: () => undefined,
+      siteWide: confirm,
+      notify: () => undefined,
+    });
     return () => {
       look.remove();
       style.remove();

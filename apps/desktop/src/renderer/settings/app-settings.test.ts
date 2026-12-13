@@ -11,13 +11,12 @@ function appPart(
   automatic: boolean | undefined = undefined,
 ) {
   const registry = createSettingsRegistry();
-  registerAppSettings(
-    registry,
+  registerAppSettings(registry, {
     preferences,
-    () => undefined,
-    version,
-    () => automatic,
-  );
+    openAiApps: () => undefined,
+    appVersion: version,
+    updatesAutomatic: () => automatic,
+  });
   const part = registry
     .list()
     .flatMap((entry) => entry.open() ?? [])
