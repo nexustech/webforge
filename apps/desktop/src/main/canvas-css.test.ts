@@ -2,7 +2,7 @@ import { DEFAULT_THEME } from "@webforge/model";
 import { sampleSite } from "@webforge/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { canvasChannels } from "../shared/ipc/canvas.js";
-import { createCanvasStyles, registerCanvasHandlers } from "./canvas-css.js";
+import { canvasStylesFeature, createCanvasStyles } from "./canvas-css.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { fakeWorker } from "./fake-worker.test-helper.js";
 import { IPC_FAILED } from "./ipc.js";
@@ -296,17 +296,20 @@ describe("createCanvasStyles' item HTML (3.14)", () => {
   });
 });
 
-describe("registerCanvasHandlers", () => {
+describe("canvasStylesFeature", () => {
   it("compiles for the app's own page only", async () => {
     const fake = fakeIpc();
     const compile = vi.fn(async () => ({ status: "failed" }) as const);
-    registerCanvasHandlers(fake.ipc, trustedSender, {
-      compileCss: compile,
-      classCatalogue: vi.fn(),
-      classCss: vi.fn(),
-      itemHtml: vi.fn(),
-      start: vi.fn(),
-    });
+    canvasStylesFeature({
+      styles: {
+        compileCss: compile,
+        classCatalogue: vi.fn(),
+        classCss: vi.fn(),
+        itemHtml: vi.fn(),
+        start: vi.fn(),
+      },
+      hasSite: () => false,
+    }).register?.(fake.ipc, trustedSender);
     await expect(fake.invoke(canvasChannels.compileCss, request(["btn"]))).resolves.toEqual({
       status: "failed",
     });

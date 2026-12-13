@@ -23,7 +23,6 @@ import {
   planFamily,
   previewFileOf,
 } from "@webforge/themes";
-import type { IpcMain } from "electron";
 import { z } from "zod";
 import type {
   BrowsableFont,
@@ -32,6 +31,7 @@ import type {
   InstalledFont,
 } from "../shared/ipc/fonts.js";
 import { fontsChannels } from "../shared/ipc/fonts.js";
+import type { CallsFeature } from "./app-feature.js";
 import { type BundleFetch, bodyOf } from "./bundle-download.js";
 import { createFontReader, type ExpectedFont, type FontReader } from "./fonts.js";
 import { registerDomain } from "./ipc.js";
@@ -474,15 +474,21 @@ export function createFontLibrary({
   };
 }
 
+/** What the fonts' calls work with (#2003). */
+export type FontsDeps = {
+  readonly library: FontLibrary;
+};
+
 /** Registers the `fonts` IPC calls (2.2) on `library`. */
-export function registerFontHandlers(
-  ipc: Pick<IpcMain, "handle">,
-  isTrustedSender: (senderUrl: string) => boolean,
-  library: FontLibrary,
-): void {
-  registerDomain(ipc, isTrustedSender, fontsChannels, {
-    list: () => library.list(),
-    browse: () => library.browse(),
-    download: (id) => library.download(id),
-  });
+export function fontsFeature(deps: FontsDeps): CallsFeature {
+  return {
+    register(ipc, isTrustedSender) {
+      const { library } = deps;
+      registerDomain(ipc, isTrustedSender, fontsChannels, {
+        list: () => library.list(),
+        browse: () => library.browse(),
+        download: (id) => library.download(id),
+      });
+    },
+  };
 }

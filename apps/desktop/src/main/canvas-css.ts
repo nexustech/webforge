@@ -1,6 +1,5 @@
 import type { Theme, ThemeTokens } from "@webforge/model";
 import type { CatalogueFont } from "@webforge/themes";
-import type { IpcMain } from "electron";
 import type { ItemHtmlRequest } from "../shared/export-worker-protocol.js";
 import type {
   CanvasCssRequest,
@@ -89,30 +88,31 @@ export function createCanvasStyles(
   };
 }
 
-/** Registers the canvas IPC calls. */
-export function registerCanvasHandlers(
-  ipc: Pick<IpcMain, "handle">,
-  isTrustedSender: (senderUrl: string) => boolean,
-  styles: CanvasStyles,
-): void {
-  registerDomain(ipc, isTrustedSender, canvasChannels, {
-    compileCss: styles.compileCss,
-    classCatalogue: styles.classCatalogue,
-    classCss: styles.classCss,
-    itemHtml: styles.itemHtml,
-  });
-}
+/** What the canvas's styles work with (#2003). */
+export type CanvasStylesDeps = {
+  readonly styles: CanvasStyles;
+  /** Whether a site is open, so the worker starts as the window opens with one (#894). */
+  readonly hasSite: () => boolean;
+};
 
 /**
- * The canvas's styles as a feature (1.12, #985): its calls, and its worker started as the window
- * opens with a site, while the editor loads (#894). Never for the start screen, which may never
- * open a site.
+ * The canvas's styles as a feature (1.12, #985, #2003): its calls, and its worker started as the
+ * window opens with a site, while the editor loads (#894). Never for the start screen, which may
+ * never open a site.
  */
-export function canvasStylesFeature(styles: CanvasStyles, hasSite: () => boolean): AppFeature {
+export function canvasStylesFeature(deps: CanvasStylesDeps): AppFeature {
   return {
-    register: (ipc, isTrustedSender) => registerCanvasHandlers(ipc, isTrustedSender, styles),
+    register(ipc, isTrustedSender) {
+      const { styles } = deps;
+      registerDomain(ipc, isTrustedSender, canvasChannels, {
+        compileCss: styles.compileCss,
+        classCatalogue: styles.classCatalogue,
+        classCss: styles.classCss,
+        itemHtml: styles.itemHtml,
+      });
+    },
     started: () => {
-      if (hasSite()) styles.start();
+      if (deps.hasSite()) deps.styles.start();
     },
   };
 }

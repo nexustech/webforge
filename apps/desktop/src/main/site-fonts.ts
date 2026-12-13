@@ -10,7 +10,7 @@ import {
   createFontLibrary,
   type FontFetch,
   type FontLibrary,
-  registerFontHandlers,
+  fontsFeature,
 } from "./font-library.js";
 import { catalogueFile, createFontReader, createFontResponder, type FontReader } from "./fonts.js";
 
@@ -63,7 +63,7 @@ export function createSiteFonts({ bundled, library }: SiteFontSources) {
   // downloading is read again next time): each edit sends them to its worker again.
   let previewFonts: { readonly key: string; readonly fonts: ThemeFonts } | undefined;
   const register: NonNullable<AppFeature["register"]> = (ipc, isTrustedSender) => {
-    registerFontHandlers(ipc, isTrustedSender, downloaded());
+    fontsFeature({ library: downloaded() }).register?.(ipc, isTrustedSender);
   };
 
   return {
