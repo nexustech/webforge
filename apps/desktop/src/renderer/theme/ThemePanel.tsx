@@ -372,6 +372,9 @@ export function ThemePanel({
             headingAside={
               <SavingFirstNote siteWide={siteWide} className="shrink-0 flex-row text-xs" />
             }
+            // The theme, whatever it's called: a built-in theme's first change saves the person's own,
+            // "Light (yours)", and the fields keep their place and the focus (#2434).
+            kind="theme"
             itemKey="theme"
             single
             fields={themeFields(theme, own, advanced)}

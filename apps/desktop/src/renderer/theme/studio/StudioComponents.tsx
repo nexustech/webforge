@@ -343,6 +343,7 @@ export function StudioComponents({
         <FieldRenderersProvider renderers={renderers}>
           <EditPanel
             heading={t("theme.components.look", { item: shown.label })}
+            kind={shown.type}
             single
             stickyHeadings
             scrolls={false}

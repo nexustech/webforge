@@ -33,6 +33,7 @@ function setup(extra: EditPanelField[] = []) {
   const onCommit = vi.fn();
   render(
     <EditPanel
+      kind="Heading"
       heading="Heading"
       fields={[...fields, ...extra]}
       onChange={onChange}
@@ -44,7 +45,7 @@ function setup(extra: EditPanelField[] = []) {
 
 describe("EditPanel", () => {
   it("asks for a selection when nothing is selected", () => {
-    render(<EditPanel fields={[]} onChange={vi.fn()} onCommit={vi.fn()} />);
+    render(<EditPanel kind="item" fields={[]} onChange={vi.fn()} onCommit={vi.fn()} />);
 
     expect(screen.getByText(t("editPanel.empty"))).toBeDefined();
     expect(screen.queryByRole("tablist")).toBeNull();
@@ -53,6 +54,7 @@ describe("EditPanel", () => {
   it("draws a help link beside the element's name, outside its heading (5.4b)", () => {
     render(
       <EditPanel
+        kind="Heading"
         heading="Heading"
         headingAside={<button type="button">Help: The Edit panel</button>}
         fields={fields}
@@ -76,6 +78,7 @@ describe("EditPanel", () => {
       }) as EditPanelField;
     render(
       <EditPanel
+        kind="Look for every Button"
         heading="Look for every Button"
         single
         fields={[
@@ -105,6 +108,7 @@ describe("EditPanel", () => {
   it("shows a group header's buttons at rest, quiet, not only on hover (#1697)", () => {
     render(
       <EditPanel
+        kind="Heading"
         heading="Heading"
         single
         fields={[
@@ -135,6 +139,7 @@ describe("EditPanel", () => {
   it("says why a group's Paste and Reset are off, in their tooltips (#1714)", async () => {
     render(
       <EditPanel
+        kind="Heading"
         heading="Heading"
         single
         fields={[
@@ -188,6 +193,7 @@ describe("EditPanel", () => {
       }) as EditPanelField;
     const props = {
       heading: "Heading",
+      kind: "Heading",
       single: true,
       onChange: vi.fn(),
       onCommit: vi.fn(),
@@ -234,6 +240,7 @@ describe("EditPanel", () => {
     const user = userEvent.setup();
     render(
       <EditPanel
+        kind="Feature"
         heading="Feature"
         headingHidden
         fields={fields}
@@ -256,7 +263,14 @@ describe("EditPanel", () => {
       { name: "more", kind: "text", label: "More", group: "content", value: "" },
     ];
     const { rerender } = render(
-      <EditPanel heading="Heading" single fields={grouped} onChange={vi.fn()} onCommit={vi.fn()} />,
+      <EditPanel
+        kind="Heading"
+        heading="Heading"
+        single
+        fields={grouped}
+        onChange={vi.fn()}
+        onCommit={vi.fn()}
+      />,
     );
     const header = () => screen.getByRole("button", { name: "First" }).parentElement;
     const scroller = () => screen.getByRole("tabpanel");
@@ -266,6 +280,7 @@ describe("EditPanel", () => {
 
     rerender(
       <EditPanel
+        kind="Heading"
         heading="Heading"
         single
         stickyHeadings
@@ -285,6 +300,7 @@ describe("EditPanel", () => {
     // Without scrolling of its own, its place scrolls it: no scroller in it, nor its height.
     rerender(
       <EditPanel
+        kind="Heading"
         heading="Heading"
         single
         stickyHeadings
@@ -303,6 +319,7 @@ describe("EditPanel", () => {
     render(
       <EditorLevelProvider level="advanced">
         <EditPanel
+          kind="Heading"
           heading="Heading"
           single
           fields={[
@@ -324,6 +341,7 @@ describe("EditPanel", () => {
     render(
       <EditorLevelProvider level="advanced">
         <EditPanel
+          kind="Heading"
           heading="Heading"
           fields={[
             ...fields,
@@ -348,7 +366,13 @@ describe("EditPanel", () => {
     const text = fields.filter((field) => field.group === "content");
     const tabs = () => screen.getAllByRole("tab").map((tab) => tab.textContent);
     const { rerender } = render(
-      <EditPanel heading="List item" fields={text} onChange={vi.fn()} onCommit={vi.fn()} />,
+      <EditPanel
+        kind="List item"
+        heading="List item"
+        fields={text}
+        onChange={vi.fn()}
+        onCommit={vi.fn()}
+      />,
     );
     expect(tabs()).toEqual([t("editPanel.content")]);
     expect(screen.getByLabelText("Text")).toBeDefined();
@@ -356,6 +380,7 @@ describe("EditPanel", () => {
     rerender(
       <EditorLevelProvider level="advanced">
         <EditPanel
+          kind="List item"
           heading="List item"
           fields={text}
           onChange={vi.fn()}
@@ -368,6 +393,7 @@ describe("EditPanel", () => {
     // *Style this ‹kind›…* alone is something to show on the Style tab.
     rerender(
       <EditPanel
+        kind="List item"
         heading="List item"
         fields={text}
         onChange={vi.fn()}
@@ -388,7 +414,15 @@ describe("EditPanel", () => {
       group: "style",
       value: "",
     } as EditPanelField;
-    render(<EditPanel heading="Logo" fields={[picture]} onChange={vi.fn()} onCommit={vi.fn()} />);
+    render(
+      <EditPanel
+        kind="Logo"
+        heading="Logo"
+        fields={[picture]}
+        onChange={vi.fn()}
+        onCommit={vi.fn()}
+      />,
+    );
     const tabs = screen.getAllByRole("tab");
     expect(tabs.map((tab) => tab.textContent)).toEqual([t("editPanel.content")]);
     expect(tabs[0]?.getAttribute("aria-selected")).toBe("true");
@@ -397,7 +431,15 @@ describe("EditPanel", () => {
 
   it("keeps the Style tab while a search leaves it empty (#1824)", async () => {
     const user = userEvent.setup();
-    render(<EditPanel heading="Heading" fields={fields} onChange={vi.fn()} onCommit={vi.fn()} />);
+    render(
+      <EditPanel
+        kind="Heading"
+        heading="Heading"
+        fields={fields}
+        onChange={vi.fn()}
+        onCommit={vi.fn()}
+      />,
+    );
 
     await user.type(screen.getByRole("searchbox"), "Text");
     expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
@@ -409,12 +451,15 @@ describe("EditPanel", () => {
   it("shows Content, not a blank panel, moving from a Button's Style tab to a List item (#1824)", async () => {
     const user = userEvent.setup();
     const props = { onChange: vi.fn(), onCommit: vi.fn() };
-    const { rerender } = render(<EditPanel heading="Button" fields={fields} {...props} />);
+    const { rerender } = render(
+      <EditPanel kind="Button" heading="Button" fields={fields} {...props} />,
+    );
     await user.click(screen.getByRole("tab", { name: t("editPanel.style") }));
     expect(screen.getByLabelText("Size")).toBeDefined();
 
     rerender(
       <EditPanel
+        kind="List item"
         heading="List item"
         fields={fields.filter((field) => field.group === "content")}
         {...props}
@@ -425,16 +470,33 @@ describe("EditPanel", () => {
     ).toBe("active");
     expect(screen.getByLabelText("Text")).toBeDefined();
     // Back to a Button: the panel starts each kind on its first tab with fields, as before.
-    rerender(<EditPanel heading="Button" fields={fields} {...props} />);
+    rerender(<EditPanel kind="Button" heading="Button" fields={fields} {...props} />);
     expect(
       screen.getByRole("tab", { name: t("editPanel.content") }).getAttribute("data-state"),
     ).toBe("active");
+  });
+
+  it("keeps the tab and its fields when the heading changes but the kind doesn't (#2434)", async () => {
+    const user = userEvent.setup();
+    const props = { kind: "theme", fields, onChange: vi.fn(), onCommit: vi.fn() };
+    const { rerender } = render(<EditPanel heading="Theme: Light" {...props} />);
+    await user.click(screen.getByRole("tab", { name: t("editPanel.style") }));
+    const size = screen.getByLabelText("Size");
+
+    // A built-in theme's first change saves the person's own, renaming it.
+    rerender(<EditPanel heading="Theme: Light (yours)" {...props} />);
+
+    expect(screen.getByRole("tab", { name: t("editPanel.style") }).getAttribute("data-state")).toBe(
+      "active",
+    );
+    expect(screen.getByLabelText("Size")).toBe(size);
   });
 
   it("shows Content when the Style tab goes for another item of the same kind (#1824)", async () => {
     const user = userEvent.setup();
     const props = {
       heading: "Embed",
+      kind: "Embed",
       fields: fields.filter((field) => field.group === "content"),
       onChange: vi.fn(),
       onCommit: vi.fn(),
@@ -522,6 +584,7 @@ describe("EditPanel", () => {
   it("starts on Style when the element has only style fields, and says when a tab is empty", () => {
     render(
       <EditPanel
+        kind="Section"
         heading="Section"
         fields={fields.filter((field) => field.group === "style")}
         onChange={vi.fn()}
@@ -542,6 +605,7 @@ describe("EditPanel", () => {
     render(
       <FieldRenderersProvider renderers={{ link: Shout }}>
         <EditPanel
+          kind="Button"
           heading="Button"
           fields={[
             { name: "loud", kind: "link", label: "Loud", group: "content", value: "hi" },
@@ -625,6 +689,7 @@ describe("EditPanel", () => {
       };
     const panel = (heading: string) => (
       <EditPanel
+        kind="item"
         heading={heading}
         fields={[{ name: "title", kind: "text", label: "Title", group: "content", value: "" }]}
         onChange={vi.fn()}
@@ -655,6 +720,7 @@ describe("EditPanel", () => {
     render(
       <EditorLevelProvider level="advanced">
         <EditPanel
+          kind="Heading"
           heading="Heading"
           fields={fields.filter((field) => field.group === "content")}
           onChange={vi.fn()}
@@ -716,6 +782,7 @@ describe("disabled fields and fields with an error (R11)", () => {
   const draw = (state: FieldAvailability & Pick<EditPanelField, "error">) =>
     render(
       <EditPanel
+        kind="Section"
         heading="Section"
         // A field's availability goes with it whole, which a spread of the union can't show TS.
         fields={every.map((field) => ({ ...field, ...state }) as EditPanelField)}
@@ -744,6 +811,7 @@ describe("disabled fields and fields with an error (R11)", () => {
     const onReset = vi.fn();
     render(
       <EditPanel
+        kind="Section"
         heading="Section"
         device="Mobile"
         fields={[
@@ -838,6 +906,7 @@ describe("style field renderers (1.14 part 2)", () => {
     const onResetToDefault = vi.fn();
     render(
       <EditPanel
+        kind="Section"
         heading="Section"
         device="Mobile"
         fields={styleFields.map((field) =>
@@ -874,6 +943,7 @@ describe("style field renderers (1.14 part 2)", () => {
     const onResetToDefault = vi.fn();
     const props = {
       heading: "Section",
+      kind: "Section",
       onChange: vi.fn(),
       onCommit: vi.fn(),
       onPaste,
@@ -919,7 +989,7 @@ describe("style field renderers (1.14 part 2)", () => {
       button: "Change in the Header",
       run,
     };
-    const props = { heading: "Hero", onChange: vi.fn(), onCommit: vi.fn(), onPaste };
+    const props = { heading: "Hero", kind: "Hero", onChange: vi.fn(), onCommit: vi.fn(), onPaste };
     const fields = [action, ...styleFields];
     const view = render(<EditPanel {...props} fields={fields} itemKey="a" />);
     const user = userEvent.setup();
@@ -971,6 +1041,7 @@ describe("style field renderers (1.14 part 2)", () => {
       const onChange = vi.fn();
       render(
         <EditPanel
+          kind="Hero"
           heading="Hero"
           fields={[
             { name: "overlay", kind: "slider", label: "Overlay", group: "style", value, steps },
@@ -1154,6 +1225,7 @@ describe("style field renderers (1.14 part 2)", () => {
     );
     render(
       <EditPanel
+        kind="Section"
         heading="Section"
         fields={styleFields}
         onChange={vi.fn()}
@@ -1188,6 +1260,7 @@ describe("style field renderers (1.14 part 2)", () => {
     const locked = reason("shell.disabled.layoutLocked");
     render(
       <EditPanel
+        kind="Section"
         heading="Section"
         fields={styleFields}
         onChange={vi.fn()}
@@ -1254,6 +1327,7 @@ describe("style field renderers (1.14 part 2)", () => {
     const user = userEvent.setup();
     render(
       <EditPanel
+        kind="Section"
         heading="Section"
         fields={[
           {
@@ -1288,6 +1362,7 @@ describe("style field renderers (1.14 part 2)", () => {
   it("starts with every field shown for another element: the search was the last one's", async () => {
     const props = {
       heading: "Section",
+      kind: "Section",
       fields: styleFields,
       onChange: vi.fn(),
       onCommit: vi.fn(),
@@ -1309,6 +1384,7 @@ describe("style field renderers (1.14 part 2)", () => {
     const text = { id: "text", label: "Text" };
     render(
       <EditPanel
+        kind="Heading"
         heading="Heading"
         fields={[
           { name: "title", kind: "text", label: "Title", group: "content", value: "Hi" },
@@ -1381,6 +1457,7 @@ describe("box renderer (1.32)", () => {
     const onCommit = vi.fn();
     render(
       <EditPanel
+        kind="Section"
         heading="Section"
         fields={[
           {
@@ -1465,7 +1542,13 @@ describe("box renderer (1.32)", () => {
     });
     const onChange = vi.fn();
     const panel = (value: unknown) => (
-      <EditPanel heading="Section" fields={[field(value)]} onChange={onChange} onCommit={vi.fn()} />
+      <EditPanel
+        kind="Section"
+        heading="Section"
+        fields={[field(value)]}
+        onChange={onChange}
+        onCommit={vi.fn()}
+      />
     );
     const view = render(panel({ top: "m", bottom: "m" }));
     const user = userEvent.setup();
@@ -1503,7 +1586,13 @@ describe("box renderer (1.32)", () => {
       sides,
     });
     const panel = (value: unknown) => (
-      <EditPanel heading="Section" fields={[field(value)]} onChange={vi.fn()} onCommit={vi.fn()} />
+      <EditPanel
+        kind="Section"
+        heading="Section"
+        fields={[field(value)]}
+        onChange={vi.fn()}
+        onCommit={vi.fn()}
+      />
     );
     const view = render(panel({ top: "m", bottom: "m" }));
     const user = userEvent.setup();
@@ -1551,6 +1640,7 @@ describe("list renderer (F-ED-6)", () => {
     const onCommit = vi.fn();
     const view = render(
       <EditPanel
+        kind="Testimonials"
         heading="Testimonials"
         fields={[{ ...testimonials, value }]}
         onChange={onChange}
@@ -1617,6 +1707,7 @@ describe("list renderer (F-ED-6)", () => {
     await user.click(screen.getByRole("button", { name: "Delete “Lovely bread”" }));
     view.rerender(
       <EditPanel
+        kind="Testimonials"
         heading="Testimonials"
         fields={[{ ...testimonials, value: [{ id: "b", quote: "" }] }]}
         onChange={vi.fn()}
@@ -1628,6 +1719,7 @@ describe("list renderer (F-ED-6)", () => {
     await user.click(screen.getByRole("button", { name: "Delete “Testimonial 1”" }));
     view.rerender(
       <EditPanel
+        kind="Testimonials"
         heading="Testimonials"
         fields={[{ ...testimonials, value: [] }]}
         onChange={vi.fn()}
@@ -1644,6 +1736,7 @@ describe("list renderer (F-ED-6)", () => {
     await user.click(screen.getByRole("button", { name: "Add Testimonial" }));
     view.rerender(
       <EditPanel
+        kind="Testimonials"
         heading="Testimonials"
         fields={[{ ...testimonials, value: [{ id: "new", quote: "" }] }]}
         onChange={vi.fn()}
@@ -1671,6 +1764,7 @@ describe("Advanced tab and checked text fields (F-ED-11)", () => {
     render(
       <EditorLevelProvider level={advanced ? "advanced" : "simple"}>
         <EditPanel
+          kind="Heading"
           heading="Heading"
           fields={[...fields, anchor]}
           onChange={onChange}
@@ -1715,6 +1809,7 @@ describe("Advanced tab and checked text fields (F-ED-11)", () => {
     const view = render(
       <EditorLevelProvider level="advanced">
         <EditPanel
+          kind="Heading"
           heading="Heading"
           fields={[anchor]}
           onChange={vi.fn()}
@@ -1730,6 +1825,7 @@ describe("Advanced tab and checked text fields (F-ED-11)", () => {
     view.rerender(
       <EditorLevelProvider level="advanced">
         <EditPanel
+          kind="Heading"
           heading="Heading"
           fields={[anchor]}
           onChange={vi.fn()}
@@ -1746,6 +1842,7 @@ describe("Advanced tab and checked text fields (F-ED-11)", () => {
   it("offers no moves in a list whose order means nothing", () => {
     render(
       <EditPanel
+        kind="Heading"
         heading="Heading"
         fields={[
           {
@@ -1815,6 +1912,7 @@ describe("Reset's reason and menu (#2251)", () => {
   it("opens no menu on an option's label where the panel can't reset", () => {
     render(
       <EditPanel
+        kind="Heading"
         heading="Heading"
         fields={[field({ changed: true })]}
         onChange={vi.fn()}

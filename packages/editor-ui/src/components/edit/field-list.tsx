@@ -121,7 +121,7 @@ function GroupButton({
 }
 
 /** Props of {@link FieldList}. */
-type FieldListProps = Omit<EditPanelProps, "heading" | "fields"> & {
+type FieldListProps = Omit<EditPanelProps, "heading" | "kind" | "fields"> & {
   readonly idPrefix: string;
   /** The tab the fields are on: its option groups are its own. */
   readonly tab: FieldGroup;
