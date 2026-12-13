@@ -541,8 +541,8 @@ describe("the storage writer thread (R13b)", () => {
     );
     expect(sent.filter(holdsBytes)).toEqual([]);
     // The check on `sent` is the guard. This is a coarse backstop that catches only a block of half
-    // a second or more: a loaded machine's import read 109 ms (#2458), and one that hashed the image
-    // on this thread 203–313 ms. Scaled to the run's workers (ADR 0014), as the close's check is.
+    // a second or more: a loaded machine's import read 109 ms (#2458), and one that hashed the
+    // image on this thread 203–313 ms. Scaled to the run's workers (ADR 0014), as the close's is.
     expect(busy).toBeLessThan(scaledTestTimeout(IMPORT_BACKSTOP_MS));
     const blob = await scoped(session).readMedia(result.status === "stored" ? result.hash : "");
     expect(blob?.data.byteLength).toBe(MAX_MEDIA_BYTES);
