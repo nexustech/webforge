@@ -19,6 +19,7 @@ import { createCommandRegistry } from "../shell/commands.js";
 import { PanelRegistryProvider, usePanels } from "../shell/panel-context.js";
 import { createPanelRegistry, type PanelRegistry } from "../shell/panels.js";
 import { createPreferencesStore } from "../shell/preferences-store.js";
+import { addPanelOptionsForTest } from "../testing/add-fixtures.js";
 import { sessionWith } from "../testing/fixtures.js";
 import { AddPanel } from "./AddPanel.js";
 import { addComponent, addItems } from "./add-items.js";
@@ -237,10 +238,7 @@ describe("registerAddPanel", () => {
     const shown = vi.fn();
     panels.onShow(shown);
     const flush = vi.fn();
-    const addPanel = registerAddPanel(panels, session, {
-      flush,
-      preferences: createPreferencesStore(),
-    });
+    const addPanel = registerAddPanel(panels, session, addPanelOptionsForTest({ flush }));
     render(<Host panels={panels} />);
 
     act(() => addPanel.openAt({ index: 1 }));
@@ -258,7 +256,7 @@ describe("registerAddPanel", () => {
   it("leads the Elements tab with what fits inside the selection, which a click adds there (SP-12)", async () => {
     const session = sessionWith();
     const panels = createPanelRegistry();
-    registerAddPanel(panels, session, { preferences: createPreferencesStore() });
+    registerAddPanel(panels, session, addPanelOptionsForTest());
     render(<Host panels={panels} />);
     await userEvent.click(screen.getByRole("tab", { name: "Elements" }));
     expect(screen.queryByText("Suggested")).toBeNull();
@@ -284,7 +282,7 @@ describe("registerAddPanel", () => {
   it("offers no Favourites on a suggested item, which is listed only there (SP-12)", async () => {
     const session = sessionWith();
     const panels = createPanelRegistry();
-    registerAddPanel(panels, session, { preferences: createPreferencesStore() });
+    registerAddPanel(panels, session, addPanelOptionsForTest());
     render(<Host panels={panels} />);
     await userEvent.click(screen.getByRole("tab", { name: "Elements" }));
     act(() => {
@@ -302,7 +300,7 @@ describe("registerAddPanel", () => {
   it("keeps the + button's place with its section while the page changes, and drops it once gone", async () => {
     const session = sessionWith();
     const panels = createPanelRegistry();
-    const addPanel = registerAddPanel(panels, session, { preferences: createPreferencesStore() });
+    const addPanel = registerAddPanel(panels, session, addPanelOptionsForTest());
     render(<Host panels={panels} />);
 
     act(() => addPanel.openAt({ index: 1 }));
@@ -324,7 +322,7 @@ describe("registerAddPanel", () => {
   it("forgets the + button's place when cancelled or when another page is shown", async () => {
     const session = sessionWith();
     const panels = createPanelRegistry();
-    const addPanel = registerAddPanel(panels, session, { preferences: createPreferencesStore() });
+    const addPanel = registerAddPanel(panels, session, addPanelOptionsForTest());
     render(<Host panels={panels} />);
 
     act(() => addPanel.openAt({ index: 0 }));
@@ -343,7 +341,7 @@ describe("registerAddPanel", () => {
   it("lists the site's shared sections first, and places a copy of one at the + button's place", async () => {
     const session = sessionWith(withHours());
     const panels = createPanelRegistry();
-    const addPanel = registerAddPanel(panels, session, { preferences: createPreferencesStore() });
+    const addPanel = registerAddPanel(panels, session, addPanelOptionsForTest());
     render(<Host panels={panels} />);
     const groups = () =>
       screen.getAllByRole("list").map((list) => list.getAttribute("aria-label") ?? "");
@@ -367,7 +365,7 @@ describe("registerAddPanel", () => {
   it("lists a shared section once the site has one, and none once it is gone", () => {
     const session = sessionWith();
     const panels = createPanelRegistry();
-    registerAddPanel(panels, session, { preferences: createPreferencesStore() });
+    registerAddPanel(panels, session, addPanelOptionsForTest());
     render(<Host panels={panels} />);
     expect(screen.queryByRole("list", { name: "Shared sections" })).toBeNull();
 
@@ -389,7 +387,7 @@ describe("registerAddPanel", () => {
     const session = sessionWith(withHours());
     const panels = createPanelRegistry();
     const sharedActions = { rename: vi.fn(), remove: vi.fn() };
-    registerAddPanel(panels, session, { sharedActions, preferences: createPreferencesStore() });
+    registerAddPanel(panels, session, addPanelOptionsForTest({ sharedActions }));
     render(<Host panels={panels} />);
     const user = userEvent.setup();
 
@@ -420,7 +418,11 @@ describe("registerAddPanel", () => {
     const panels = createPanelRegistry();
     const preferences = preferencesWith(["Faq"]);
     // With previews, as in the app: the menu and the card share the item.
-    registerAddPanel(panels, session, { preferences, preview: () => <span>Preview</span> });
+    registerAddPanel(
+      panels,
+      session,
+      addPanelOptionsForTest({ preferences, preview: () => <span>Preview</span> }),
+    );
     render(<Host panels={panels} />);
     expect(groups()[0]).toBe("Favourites");
 
@@ -446,10 +448,11 @@ describe("registerAddPanel", () => {
     try {
       const session = sessionWith();
       const panels = createPanelRegistry();
-      registerAddPanel(panels, session, {
-        preview: () => <span>Preview of it</span>,
-        preferences: createPreferencesStore(),
-      });
+      registerAddPanel(
+        panels,
+        session,
+        addPanelOptionsForTest({ preview: () => <span>Preview of it</span> }),
+      );
       render(<Host panels={panels} />);
       const hero = within(screen.getByRole("list", { name: "All sections" })).getByRole("button", {
         name: "Hero",
@@ -476,7 +479,7 @@ describe("registerAddPanel", () => {
     const session = sessionWith();
     const panels = createPanelRegistry();
     const preferences = preferencesWith();
-    registerAddPanel(panels, session, { preferences });
+    registerAddPanel(panels, session, addPanelOptionsForTest({ preferences }));
     render(<Host panels={panels} />);
 
     await userEvent.click(button("FAQ"));
@@ -495,7 +498,11 @@ describe("registerAddPanel", () => {
     const panels = createPanelRegistry();
     const registry = createCommandRegistry();
     const preferences = preferencesWith();
-    const addPanel = registerAddPanel(panels, session, { commands: registry, preferences });
+    const addPanel = registerAddPanel(
+      panels,
+      session,
+      addPanelOptionsForTest({ commands: registry, preferences }),
+    );
     const added = registry.list().filter((command) => command.palette === "add");
     expect(added.map((command) => command.label)).toContain("Add Hero");
     expect(added.map((command) => command.label)).toContain("Add Heading");
@@ -512,10 +519,11 @@ describe("registerAddPanel", () => {
   it("names a shared section's Add in the palette by its name now", () => {
     const session = sessionWith();
     const registry = createCommandRegistry();
-    registerAddPanel(createPanelRegistry(), session, {
-      commands: registry,
-      preferences: createPreferencesStore(),
-    });
+    registerAddPanel(
+      createPanelRegistry(),
+      session,
+      addPanelOptionsForTest({ commands: registry }),
+    );
     session.select("section-1");
     saveAsSharedSection(session, "Welcome");
     const [id] = Object.keys(session.history.document.getState().sharedSections);
@@ -534,10 +542,11 @@ describe("registerAddPanel", () => {
     home.doc.content = [];
     const session = sessionWith(site);
     const registry = createCommandRegistry();
-    registerAddPanel(createPanelRegistry(), session, {
-      commands: registry,
-      preferences: createPreferencesStore(),
-    });
+    registerAddPanel(
+      createPanelRegistry(),
+      session,
+      addPanelOptionsForTest({ commands: registry }),
+    );
 
     expect(registry.get("add.item.Heading")?.enabled).toBe(false);
     act(() => void addComponent(session, "Section"));
@@ -559,10 +568,11 @@ describe("registerAddPanel", () => {
       footer.props.columns = [{ type: "FooterColumn", props: { id: "col", content: [] } }];
       const session = sessionWith(site);
       const registry = createCommandRegistry();
-      registerAddPanel(createPanelRegistry(), session, {
-        commands: registry,
-        preferences: createPreferencesStore(),
-      });
+      registerAddPanel(
+        createPanelRegistry(),
+        session,
+        addPanelOptionsForTest({ commands: registry }),
+      );
       const state = (type: string) => {
         const command = registry.get(`add.item.${type}`);
         return { enabled: command?.enabled, why: command?.disabledReason };

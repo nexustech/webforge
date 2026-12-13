@@ -36,7 +36,7 @@ const names = (themes: readonly OwnTheme[]) => themes.map((each) => each.own.nam
 describe("My themes (2.23)", () => {
   it("lists, keeps and removes the person's own themes, most recent first", async () => {
     const api = fakeApi([own(1, "Bakery"), own(2, "Shop")]);
-    const themes = createOwnThemes(() => api);
+    const themes = createOwnThemes(() => api, { notify: () => undefined });
     await themes.refresh();
     expect(names(themes.store.getState().themes)).toEqual(["Bakery", "Shop"]);
 
@@ -52,7 +52,7 @@ describe("My themes (2.23)", () => {
   it("keeps a run of changes to a theme as one write, after the last (#500 review)", async () => {
     vi.useFakeTimers();
     const api = fakeApi();
-    const themes = createOwnThemes(() => api);
+    const themes = createOwnThemes(() => api, { notify: () => undefined });
 
     themes.keep(own(1, "Bakery"));
     themes.keep(own(1, "Bakery, warmer"));
@@ -77,7 +77,7 @@ describe("My themes (2.23)", () => {
           }),
       ),
     };
-    const themes = createOwnThemes(() => api, { delayMs: 60_000 });
+    const themes = createOwnThemes(() => api, { notify: () => undefined, delayMs: 60_000 });
 
     const stale = themes.refresh();
     themes.keep(own(1, "Bakery"));
@@ -119,7 +119,7 @@ describe("My themes (2.23)", () => {
   });
 
   it("asks one question at a time: asking again cancels the one open", async () => {
-    const themes = createOwnThemes(() => fakeApi());
+    const themes = createOwnThemes(() => fakeApi(), { notify: () => undefined });
     const first = themes.askName({ title: "A", initial: "a", confirm: "OK" });
     const second = themes.confirmDelete("Shop", false);
     expect(themes.store.getState().question).toEqual({
@@ -149,7 +149,7 @@ describe("My themes (2.23)", () => {
 
   it("keeps the site's theme whenever it changes while it's the person's own, undo included", async () => {
     const api = fakeApi();
-    const themes = createOwnThemes(() => api, { delayMs: 0 });
+    const themes = createOwnThemes(() => api, { notify: () => undefined, delayMs: 0 });
     const session = sessionWith();
     const dialogs = createWindowDialogs();
     const remove = registerOwnThemes(dialogs, session, themes, new EventTarget());
@@ -191,7 +191,7 @@ describe("My themes (2.23)", () => {
 
   it("keeps one theme for a colour tried, undone and tried again (LF-15)", async () => {
     const api = fakeApi();
-    const themes = createOwnThemes(() => api, { delayMs: 0 });
+    const themes = createOwnThemes(() => api, { notify: () => undefined, delayMs: 0 });
     const session = sessionWith();
     const remove = registerOwnThemes(createWindowDialogs(), session, themes, new EventTarget());
 
@@ -222,7 +222,7 @@ describe("My themes (2.23)", () => {
 
   it("sends what's waiting as the window closes", async () => {
     const api = fakeApi();
-    const themes = createOwnThemes(() => api, { delayMs: 60_000 });
+    const themes = createOwnThemes(() => api, { notify: () => undefined, delayMs: 60_000 });
     const unload = new EventTarget();
     registerOwnThemes(createWindowDialogs(), sessionWith(), themes, unload);
 
@@ -235,7 +235,7 @@ describe("My themes (2.23)", () => {
 
   it("deletes the theme the site uses for good, until the site uses another (#500 review)", async () => {
     const api = fakeApi();
-    const themes = createOwnThemes(() => api, { delayMs: 0 });
+    const themes = createOwnThemes(() => api, { notify: () => undefined, delayMs: 0 });
     const session = sessionWith();
     registerOwnThemes(createWindowDialogs(), session, themes, new EventTarget());
     const night = own(1, "Night");

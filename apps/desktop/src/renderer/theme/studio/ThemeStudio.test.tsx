@@ -12,11 +12,12 @@ import { starterSite } from "../../../shared/starter-site.js";
 import type { Announcement } from "../../editor/editor-session.js";
 import { createOwnThemes } from "../../editor/own-themes.js";
 import { sessionWith, siteWideForTest } from "../../testing/fixtures.js";
-import { ownThemesForTest } from "../../testing/theme-fixtures.js";
+import { itemPreviewsForTest } from "../../testing/item-previews.js";
+import { ownThemesForTest, themePanelPropsForTest } from "../../testing/theme-fixtures.js";
 import { OwnThemeDialogs } from "../OwnThemeDialogs.js";
 import { ThemePanel } from "../ThemePanel.js";
 import { createStudio, type StudioSection } from "./studio-state.js";
-import { ThemeStudio } from "./ThemeStudio.js";
+import { ThemeStudio, type ThemeStudioProps } from "./ThemeStudio.js";
 
 afterEach(cleanup);
 
@@ -28,6 +29,7 @@ function setUp(section: StudioSection = "themes") {
   const siteWide = siteWideForTest();
   render(
     <ThemeStudio
+      itemPreviews={itemPreviewsForTest}
       ownThemes={ownThemesForTest()}
       session={session}
       studio={studio}
@@ -51,13 +53,9 @@ describe("Theme Studio (2.3b, F-DS-7)", () => {
     const studio = createStudio();
     render(
       <>
-        <ThemePanel
-          siteWide={siteWideForTest()}
-          ownThemes={ownThemesForTest()}
-          session={session}
-          studio={studio}
-        />
+        <ThemePanel {...themePanelPropsForTest()} session={session} studio={studio} />
         <ThemeStudio
+          itemPreviews={itemPreviewsForTest}
           siteWide={siteWideForTest()}
           ownThemes={ownThemesForTest()}
           session={session}
@@ -169,6 +167,7 @@ describe("Theme Studio (2.3b, F-DS-7)", () => {
       studio.setState({ open: true, section: "colors" });
       render(
         <ThemeStudio
+          itemPreviews={itemPreviewsForTest}
           siteWide={siteWideForTest()}
           ownThemes={ownThemesForTest()}
           session={sessionWith(site)}
@@ -261,11 +260,12 @@ describe("Theme Studio's My themes (2.23, PH2-17)", () => {
       keep: vi.fn(() => Promise.resolve("kept" as const)),
       remove: vi.fn(() => Promise.resolve(null)),
     } satisfies ThemesApi;
-    const ownThemes = createOwnThemes(() => api);
+    const ownThemes = createOwnThemes(() => api, { notify: () => undefined });
     function Window() {
       return (
         <>
           <ThemeStudio
+            itemPreviews={itemPreviewsForTest}
             siteWide={siteWideForTest()}
             session={session}
             studio={studio}
@@ -531,6 +531,7 @@ describe("Theme Studio's Sections and elements (3.12, CT-1; M1)", () => {
     studio.setState({ open: true, section: "components", kind: "Button" });
     render(
       <ThemeStudio
+        itemPreviews={itemPreviewsForTest}
         siteWide={siteWideForTest()}
         ownThemes={ownThemesForTest()}
         session={session}
@@ -608,7 +609,7 @@ describe("Theme Studio's Sections and elements (3.12, CT-1; M1)", () => {
 describe("Theme Studio's colours outside your theme (5.32, TC-4)", () => {
   /** Studio on Colours, with a Heading on the home page in one-off `#1f6feb`: in Advanced mode,
    * which names a one-off by its hex (#1738). */
-  function withOneOff() {
+  function withOneOff(siteWide: ThemeStudioProps["siteWide"] = siteWideForTest()) {
     const site = starterSite();
     site.pages[site.homePageId]?.doc.content.push({
       type: "Heading",
@@ -619,7 +620,8 @@ describe("Theme Studio's colours outside your theme (5.32, TC-4)", () => {
     studio.setState({ open: true, section: "colors" });
     render(
       <ThemeStudio
-        siteWide={siteWideForTest()}
+        itemPreviews={itemPreviewsForTest}
+        siteWide={siteWide}
         ownThemes={ownThemesForTest()}
         session={session}
         studio={studio}
@@ -628,6 +630,28 @@ describe("Theme Studio's colours outside your theme (5.32, TC-4)", () => {
     );
     return { session, studio, user: userEvent.setup({ delay: null }) };
   }
+
+  it("says an add waits for a version once, in its bar, and why Add is off (#1949, #2011)", async () => {
+    // A version being saved first, which never finishes: the add waits.
+    const { user } = withOneOff({
+      ...siteWideForTest(),
+      savingFirst: () => true,
+      beforeUnaskedChange: () => new Promise<void>(() => undefined),
+    });
+    const listed = screen.getByRole("listitem", { name: "#1f6feb" });
+    await user.click(within(listed).getByRole("button", { name: "Add to Your Colours…" }));
+    await user.click(within(listed).getByRole("button", { name: "Add to Your Colours" }));
+
+    const form = within(listed).getByRole("form");
+    expect(
+      within(form)
+        .getByRole("button", { name: "Add to Your Colours" })
+        .getAttribute("aria-disabled"),
+    ).toBe("true");
+    expect(within(form).queryByRole("status")).toBeNull();
+    // The bar's note is still there, outside the list.
+    expect(screen.getAllByRole("status").some((each) => !listed.contains(each))).toBe(true);
+  });
 
   it("lists the site's one-offs and goes to a use: Studio closes, the element selected", async () => {
     const { session, studio, user } = withOneOff();
@@ -658,6 +682,7 @@ describe("Theme Studio's colours outside your theme (5.32, TC-4)", () => {
     studio.setState({ open: true, section: "colors" });
     render(
       <ThemeStudio
+        itemPreviews={itemPreviewsForTest}
         siteWide={siteWideForTest()}
         ownThemes={ownThemesForTest()}
         session={sessionWith(site)}

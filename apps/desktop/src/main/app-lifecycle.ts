@@ -1,10 +1,8 @@
 import type { App, BrowserWindow } from "electron";
 import type { AppFeature, NamedFeature } from "./app-feature.js";
 import { announceClosedForE2eTests } from "./e2e-closed.js";
-import type { createFlushOnClose } from "./flush-on-close.js";
 import { log, logFailure } from "./log.js";
 import type { PreferencesStore } from "./preferences.js";
-import type { createSitePicture } from "./site-picture.js";
 import { defaultTimers, type Timers } from "./timers.js";
 
 /** The parts of a window the lifecycle brings forward; a fake in tests. */
@@ -25,12 +23,11 @@ export class AppLifecycle<W extends MainWindow = BrowserWindow> {
   exiting = false;
   /** A site double-clicked in Finder (P1) before the app was ready, to open once it is. */
   projectFromFinder: string | undefined;
-  /** The preferences, once read; a window can't be created before. */
+  /**
+   * The preferences, once read; a window can't be created before. Unset until Electron is ready,
+   * when they're read from the user's data: so its readers ask, and aren't given it (#2003).
+   */
   preferences: PreferencesStore | undefined;
-  /** Saves the renderer's last changes before its window closes (P2), once registered. */
-  flushOnClose: ReturnType<typeof createFlushOnClose> | undefined;
-  /** Pictures of the open site for the Recent list (#1175), once IPC is registered. */
-  sitePicture: ReturnType<typeof createSitePicture> | undefined;
 
   readonly #windows: () => readonly W[];
 
@@ -205,7 +202,7 @@ export async function closeThenExit(
  */
 export type QuittingDeps = {
   readonly app: Pick<App, "on" | "quit" | "exit" | "releaseSingleInstanceLock" | "isPackaged">;
-  readonly lifecycle: Pick<AppLifecycle, "quitting" | "exiting" | "preferences">;
+  readonly lifecycle: Pick<AppLifecycle, "quitting" | "exiting">;
   /** Whether this launch holds the single-instance lock: a second launch quits as well. */
   readonly primaryInstance: boolean;
   readonly session: { close(): Promise<void> };
@@ -237,12 +234,9 @@ export function handleQuitting(deps: QuittingDeps): void {
       // Each feature's work before the site closes, such as AI apps' server no longer taking
       // requests; then the site.
       close: () => deps.session.close(),
-      // Then each feature's last work, such as My themes' and the Recent list's last writes, and
-      // the preferences' last writes: a panel resized just before quitting keeps its size (#740).
-      features: [
-        ...deps.features,
-        { name: "preferences", feature: { quit: async () => await lifecycle.preferences?.idle() } },
-      ],
+      // Then each feature's last work, such as My themes', the Recent list's and the preferences'
+      // last writes.
+      features: deps.features,
       // Last, once all of that has finished: a downloaded update's installer (0.5a), which ends a
       // Webforge still running.
       install: deps.install,

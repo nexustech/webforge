@@ -10,7 +10,8 @@ import { starterSite } from "../../../shared/starter-site.js";
 import { COMMAND_IDS } from "../../shell/command-ids.js";
 import { createWindowDialogs } from "../../shell/window-dialogs.js";
 import { registriesForTest, sessionWith } from "../../testing/fixtures.js";
-import { themeAsksForTest } from "../../testing/theme-fixtures.js";
+import { stylePreviewsForTest } from "../../testing/item-previews.js";
+import { itemCssForTest, themeAsksForTest } from "../../testing/theme-fixtures.js";
 import { registerStyleDialog } from "./register-style-dialog.js";
 import { applyStyle, cancelStyle, openStyle, styledItem } from "./style-apply.js";
 import { createStyleDialog } from "./style-state.js";
@@ -192,7 +193,11 @@ describe("registerStyleDialog (3.13a)", () => {
       session,
       preferences,
       state,
-      { asks: themeAsksForTest() },
+      {
+        asks: themeAsksForTest(),
+        itemPreviews: stylePreviewsForTest,
+        itemCss: itemCssForTest(),
+      },
     );
     const command = () => commands.list().find((each) => each.id === COMMAND_IDS.styleThis);
 
