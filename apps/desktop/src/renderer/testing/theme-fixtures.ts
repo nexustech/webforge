@@ -28,17 +28,13 @@ export function ownThemesForTest(listed: readonly OwnTheme[] = []): OwnThemes {
   );
 }
 
-/** A {@link themeAsksForTest}: what a theme change asks with, its confirmations and notices to hand. */
-export type ThemeAsksForTest = ThemeAsks & {
-  readonly siteWide: SiteWideForTest;
-  /** Each notice `notify` gave, in order ("Not changed"). */
-  readonly said: readonly string[];
-};
+/** A {@link themeAsksForTest}: what a theme change asks with, its confirmations to hand. */
+export type ThemeAsksForTest = ThemeAsks & { readonly siteWide: SiteWideForTest };
 
 /**
  * What a theme change asks with (D7, 2.23), as the window gives it: {@link siteWideForTest}, the
  * names of the person's own themes, so a change to a built-in theme saves their own as in the app,
- * and its notices, kept in `said`. *Style this ‹kind›…* applies with it too (3.13a).
+ * and notices that go nowhere. *Style this ‹kind›…* applies with it too (3.13a).
  */
 export function themeAsksForTest({
   agree = true,
@@ -47,13 +43,7 @@ export function themeAsksForTest({
   readonly agree?: boolean;
   readonly names?: ThemeAsks["names"];
 } = {}): ThemeAsksForTest {
-  const said: string[] = [];
-  return {
-    siteWide: siteWideForTest({ agree }),
-    names,
-    said,
-    notify: (message) => said.push(message),
-  };
+  return { siteWide: siteWideForTest({ agree }), names, notify: () => undefined };
 }
 
 /** What the Theme tab is registered with (2.3a), as the window gives it, in Simple mode unless told. */

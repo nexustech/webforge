@@ -32,6 +32,13 @@ import {
 import type { StyleDialogState } from "./style-state.js";
 
 /** Props of {@link StyleDialog}. */
+/** The item drawn on a device, in the site's theme, by the canvas's CSS compiler. */
+export type StylePreviews = (
+  node: NodeDoc,
+  device: "desktop" | "mobile",
+  note: boolean,
+) => ReactNode;
+
 export type StyleDialogProps = {
   readonly session: EditorSession;
   readonly state: StoreApi<StyleDialogState>;
@@ -40,7 +47,7 @@ export type StyleDialogProps = {
   /** What applying asks with: D7 beyond the page, a theme's name. */
   readonly asks: ThemeAsks;
   /** The item drawn on a device, in the site's theme, by the canvas's CSS compiler. */
-  readonly itemPreviews: (node: NodeDoc, device: "desktop" | "mobile", note: boolean) => ReactNode;
+  readonly itemPreviews: StylePreviews;
   /** The *CSS* tab beside the groups in Advanced mode (3.14). */
   readonly itemCss: ItemCssServices;
 };

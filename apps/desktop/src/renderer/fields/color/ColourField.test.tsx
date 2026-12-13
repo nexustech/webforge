@@ -11,7 +11,7 @@ import { contrastNeeded, contrastRatio, hexToOklch, type Surface } from "@webfor
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 import { starterSite } from "../../../shared/starter-site.js";
-import { sessionWith, siteWideForTest } from "../../testing/fixtures.js";
+import { savingFirstForTest, sessionWith, siteWideForTest } from "../../testing/fixtures.js";
 import {
   AddToColours,
   ColourField,
@@ -514,7 +514,7 @@ describe("ColourField: a one-off made one of your colours (TC-3, #1221)", () => 
         uses={2}
         initialName=""
         taken={[]}
-        saving={{ savingFirst: () => true, subscribe: () => () => undefined }}
+        saving={savingFirstForTest()}
         onAdd={() =>
           new Promise((done) => {
             added = done;

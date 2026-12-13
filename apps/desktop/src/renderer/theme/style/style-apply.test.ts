@@ -10,7 +10,7 @@ import { starterSite } from "../../../shared/starter-site.js";
 import { COMMAND_IDS } from "../../shell/command-ids.js";
 import { createWindowDialogs } from "../../shell/window-dialogs.js";
 import { registriesForTest, sessionWith } from "../../testing/fixtures.js";
-import { itemPreviewsForTest } from "../../testing/item-previews.js";
+import { stylePreviewsForTest } from "../../testing/item-previews.js";
 import { itemCssForTest, themeAsksForTest } from "../../testing/theme-fixtures.js";
 import { registerStyleDialog } from "./register-style-dialog.js";
 import { applyStyle, cancelStyle, openStyle, styledItem } from "./style-apply.js";
@@ -195,7 +195,7 @@ describe("registerStyleDialog (3.13a)", () => {
       state,
       {
         asks: themeAsksForTest(),
-        itemPreviews: (node, device) => itemPreviewsForTest(node, device),
+        itemPreviews: stylePreviewsForTest,
         itemCss: itemCssForTest(),
       },
     );

@@ -1,4 +1,5 @@
 import type { ItemPreviews } from "../editor/areas.js";
+import type { StylePreviews } from "../theme/style/StyleDialog.js";
 
 /**
  * Stand-ins for the drawings of an item on a device, which use the canvas's CSS compiler that
@@ -15,3 +16,7 @@ export const itemPreviewsForTest: ItemPreviews = (node, device, theme) => (
       : `${node.type}: ${JSON.stringify(theme.looks?.[node.type] ?? {})}`}
   </div>
 );
+
+/** {@link itemPreviewsForTest} for *Style this ‹kind›…*, which draws in the site's theme: no look. */
+export const stylePreviewsForTest: StylePreviews = (node, device) =>
+  itemPreviewsForTest(node, device);

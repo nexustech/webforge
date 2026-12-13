@@ -1,6 +1,4 @@
 import { t } from "@webforge/i18n";
-import type { NodeDoc } from "@webforge/model";
-import type { ReactNode } from "react";
 import type { StoreApi } from "zustand/vanilla";
 import { ownLookRefusal } from "../../clipboard/index.js";
 import { disposers } from "../../editor/disposers.js";
@@ -11,14 +9,14 @@ import { availability, type CommandRegistry, untilFirstUpdate } from "../../shel
 import { followLayoutLock, type PreferencesStore } from "../../shell/preferences-store.js";
 import type { WindowDialogRegistry } from "../../shell/window-dialogs.js";
 import type { ThemeAsks } from "../theme-edits.js";
-import { StyleDialog } from "./StyleDialog.js";
+import { StyleDialog, type StylePreviews } from "./StyleDialog.js";
 import { openStyle, styledItem } from "./style-apply.js";
 import type { StyleDialogState } from "./style-state.js";
 
 /** What the dialog asks with and draws. */
 type StyleDialogOptions = {
   readonly asks: ThemeAsks;
-  readonly itemPreviews: (node: NodeDoc, device: "desktop" | "mobile", note: boolean) => ReactNode;
+  readonly itemPreviews: StylePreviews;
   /** The worker and clipboard for the *CSS* tab in Advanced mode (3.14). */
   readonly itemCss: Omit<ItemCssServices, "onOpenStylesheet">;
 };

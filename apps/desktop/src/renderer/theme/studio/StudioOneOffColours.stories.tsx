@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { LOADING_DELAY_MS } from "@webforge/editor-ui";
 import { inAdvancedMode } from "@webforge/editor-ui/simple-mode";
 import type { OwnColor } from "@webforge/model";
-import { siteWideForTest } from "../../testing/fixtures.js";
+import { savingFirstForTest, siteWideForTest } from "../../testing/fixtures.js";
 import { StudioOneOffColours } from "./StudioOneOffColours.js";
 
 // Theme Studio's Colours outside your theme (5.32, TC-4): every one-off the site uses, where, and
@@ -61,7 +61,7 @@ export const None: Story = {};
 export const AddingWhileSavingFirst: Story = {
   args: {
     ...Some.args,
-    saving: { savingFirst: () => true, subscribe: () => () => undefined },
+    saving: savingFirstForTest(),
     onAdd: () => new Promise<boolean>(() => undefined),
   },
   play: async ({ canvasElement }) => {

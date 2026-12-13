@@ -6,7 +6,7 @@ import type { EditorLevel } from "@webforge/editor-ui";
 import { atLevel, simpleModeCodesIn } from "@webforge/editor-ui/simple-mode";
 import type { OwnColor } from "@webforge/model";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { siteWideForTest } from "../../testing/fixtures.js";
+import { savingFirstForTest, siteWideForTest } from "../../testing/fixtures.js";
 import { StudioOneOffColours, type StudioOneOffColoursProps } from "./StudioOneOffColours.js";
 
 afterEach(cleanup);
@@ -114,7 +114,7 @@ describe("StudioOneOffColours (5.32, TC-4)", () => {
   it("says an add waits while a version is saved first, as a colour field does (#1949, #2011)", async () => {
     const { user } = shown({
       // A version being saved first, which the add waits for.
-      saving: { savingFirst: () => true, subscribe: () => () => undefined },
+      saving: savingFirstForTest(),
       onAdd: () => new Promise<boolean>(() => undefined),
     });
     const blue = screen.getByRole("listitem", { name: "#1f6feb" });

@@ -522,10 +522,7 @@ describe("registerAddPanel", () => {
     registerAddPanel(
       createPanelRegistry(),
       session,
-      addPanelOptionsForTest({
-        commands: registry,
-        preferences: createPreferencesStore(),
-      }),
+      addPanelOptionsForTest({ commands: registry }),
     );
     session.select("section-1");
     saveAsSharedSection(session, "Welcome");
@@ -548,10 +545,7 @@ describe("registerAddPanel", () => {
     registerAddPanel(
       createPanelRegistry(),
       session,
-      addPanelOptionsForTest({
-        commands: registry,
-        preferences: createPreferencesStore(),
-      }),
+      addPanelOptionsForTest({ commands: registry }),
     );
 
     expect(registry.get("add.item.Heading")?.enabled).toBe(false);
@@ -577,10 +571,7 @@ describe("registerAddPanel", () => {
       registerAddPanel(
         createPanelRegistry(),
         session,
-        addPanelOptionsForTest({
-          commands: registry,
-          preferences: createPreferencesStore(),
-        }),
+        addPanelOptionsForTest({ commands: registry }),
       );
       const state = (type: string) => {
         const command = registry.get(`add.item.${type}`);
