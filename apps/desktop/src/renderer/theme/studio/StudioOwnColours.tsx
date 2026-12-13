@@ -20,7 +20,8 @@ import { hexOf, hexToOklch, type OwnColorIssue } from "@webforge/themes";
 import { PlusIcon, Trash2Icon, TriangleAlertIcon } from "lucide-react";
 import { useId, useState } from "react";
 import { shownRatio, type ThemeColorPreview } from "../../fields/index.js";
-import { type OwnColorUses, ROLE_NAMES } from "../theme-edits.js";
+import type { OwnColorUses } from "../own-colours.js";
+import { ROLE_NAMES } from "../theme-edits.js";
 
 /** Props of {@link StudioOwnColours}. */
 export type StudioOwnColoursProps = {

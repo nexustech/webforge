@@ -8,18 +8,9 @@ import { SITE_CSS_DEBOUNCE_MS } from "../editor/site-css.js";
 import { previewTheme, themePreviewOf } from "../editor/theme-preview.js";
 import { canvasSettingsContext } from "../site-settings/index.js";
 import { stubFrames } from "../testing/frames.test-helper.js";
-import {
-  createItemPreviews,
-  createSectionPreviews,
-  itemFit,
-  ownItemContexts,
-  previewContext,
-  SAMPLE_LIST,
-  sampleNode,
-  showsAnything,
-  smallestText,
-  textOf,
-} from "./section-preview.js";
+import { createItemPreviews, smallestText } from "./item-preview.js";
+import { ownItemContexts, previewContext, SAMPLE_LIST, sampleNode } from "./preview-samples.js";
+import { createSectionPreviews, itemFit, showsAnything, textOf } from "./section-preview.js";
 
 afterEach(() => {
   cleanup();
