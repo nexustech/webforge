@@ -9,8 +9,8 @@ import { starterSite } from "../../shared/starter-site.js";
 import { createCanvasView } from "../shell/canvas-view.js";
 import { ContextualToolbarsProvider } from "../shell/contextual-toolbar-context.js";
 import { createContextualToolbars } from "../shell/contextual-toolbars.js";
-import { createPreferencesStore } from "../shell/preferences-store.js";
 import { CanvasTop } from "../testing/canvas-top.test-helper.js";
+import { preferencesForTest } from "../testing/fixtures.js";
 import { type Announcement, createEditorSession } from "./editor-session.js";
 import { footerToolbar } from "./FooterToolbar.js";
 
@@ -25,7 +25,7 @@ function setUp(columns: NodeDoc[] = []) {
   const session = createEditorSession(siteLibrary, site);
   const toolbars = createContextualToolbars();
   toolbars.register(footerToolbar({ session, flush: vi.fn() }));
-  const preferences = createPreferencesStore();
+  const preferences = preferencesForTest();
   preferences.changeMode("design");
   render(
     <TooltipProvider>

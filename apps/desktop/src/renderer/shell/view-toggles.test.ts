@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
+import { preferencesForTest } from "../testing/fixtures.js";
 import { COMMAND_IDS, type CommandId } from "./command-ids.js";
 import { createCommandRegistry } from "./commands.js";
-import { createPreferencesStore } from "./preferences-store.js";
 import { registerViewToggles } from "./view-toggles.js";
 
 /** A window whose computer is dark or light as `dark` says, telling `listeners` as it changes. */
@@ -27,7 +27,7 @@ function setUp(dark = false) {
   const commands = createCommandRegistry({ mac: false });
   const register = vi.spyOn(commands, "register");
   const update = vi.spyOn(commands, "update");
-  const preferences = createPreferencesStore();
+  const preferences = preferencesForTest();
   const shown = computer(dark);
   const remove = registerViewToggles(commands, preferences, shown.page);
   const label = (id: CommandId) => commands.get(id)?.label;

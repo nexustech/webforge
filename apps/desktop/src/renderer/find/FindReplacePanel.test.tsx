@@ -6,8 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import { createSettingsRegistry } from "../editor/settings-registry.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
-import { createCommandRegistry } from "../shell/commands.js";
-import { registriesForTest, sessionWith, siteWideForTest } from "../testing/fixtures.js";
+import { registriesForTest, sessionWith } from "../testing/fixtures.js";
 import { FindReplacePanel } from "./FindReplacePanel.js";
 import { FIND_REPLACE_PANEL_ID, registerFindReplacePanel } from "./register-find-replace-panel.js";
 
@@ -23,9 +22,7 @@ function setUp() {
   home.title = "Home";
   home.doc.content = [heading("hello", "Smith & Sons"), heading("again", "Ask Smith")];
   const session = sessionWith(site);
-  const { panels } = registriesForTest();
-  const commands = createCommandRegistry();
-  const siteWide = siteWideForTest();
+  const { panels, commands, siteWide } = registriesForTest();
   const show = vi.spyOn(panels, "show");
   const remove = registerFindReplacePanel({
     session,

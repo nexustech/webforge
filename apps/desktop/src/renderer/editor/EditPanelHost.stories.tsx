@@ -5,7 +5,7 @@ import { useState } from "react";
 import { userEvent, within } from "storybook/test";
 import { starterSite } from "../../shared/starter-site.js";
 import { fieldRenderers } from "../fields/index.js";
-import { createPreferencesStore } from "../shell/preferences-store.js";
+import { preferencesForTest } from "../testing/fixtures.js";
 import { dialogStory } from "../testing/stories.js";
 import { storyPreloadApi } from "../testing/story-preload.js";
 import { EditPanelHost } from "./EditPanelHost.js";
@@ -32,7 +32,7 @@ function Panel({ session }: { readonly session: Parameters<typeof fieldRenderers
     return fieldRenderers({
       api: storyPreloadApi(),
       session,
-      preferences: createPreferencesStore(),
+      preferences: preferencesForTest(),
       // No image picker asked for from the canvas in a story.
       imagePicks: { request: () => undefined, take: () => false, subscribe: () => () => undefined },
     });

@@ -1,7 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { DEFAULT_PREFERENCES } from "../../shared/ipc/prefs.js";
 import { starterSite } from "../../shared/starter-site.js";
-import { createPreferencesStore } from "../shell/preferences-store.js";
+import { preferencesForTest } from "../testing/fixtures.js";
 import { panelStory } from "../testing/stories.js";
 import { themePanelDepsForTest } from "../testing/theme-fixtures.js";
 import { registerThemePanel } from "./register-theme-panel.js";
@@ -36,8 +35,8 @@ export const Advanced: Story = panelStory(
       panels,
       session,
       themePanelDepsForTest({
-        preferences: createPreferencesStore({
-          preferences: { ...DEFAULT_PREFERENCES, editorLevel: "advanced" },
+        preferences: preferencesForTest({
+          preferences: { editorLevel: "advanced" },
         }),
       }),
     ),

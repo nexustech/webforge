@@ -8,9 +8,8 @@ import { starterSite } from "../../shared/starter-site.js";
 import { createCanvasView } from "../shell/canvas-view.js";
 import { ContextualToolbarsProvider } from "../shell/contextual-toolbar-context.js";
 import { createContextualToolbars } from "../shell/contextual-toolbars.js";
-import { createPreferencesStore } from "../shell/preferences-store.js";
 import { CanvasTop } from "../testing/canvas-top.test-helper.js";
-import { sessionWith } from "../testing/fixtures.js";
+import { preferencesForTest, sessionWith } from "../testing/fixtures.js";
 import { currentPage } from "./editor-session.js";
 import { listToolbar } from "./ListToolbar.js";
 import { saveAsSharedSection } from "./shared-sections.js";
@@ -34,7 +33,7 @@ function setUp(mode: "design" | "content" = "design") {
   const flush = vi.fn();
   const toolbars = createContextualToolbars();
   toolbars.register(listToolbar({ session, flush }));
-  const preferences = createPreferencesStore();
+  const preferences = preferencesForTest();
   preferences.changeMode(mode);
   render(
     <ContextualToolbarsProvider registry={toolbars}>

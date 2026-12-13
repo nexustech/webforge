@@ -6,11 +6,14 @@ import { simpleModeCodesIn } from "@webforge/editor-ui/simple-mode";
 import { t } from "@webforge/i18n";
 import { DEFAULT_THEME, themeIdSchema } from "@webforge/model";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_PREFERENCES } from "../../shared/ipc/prefs.js";
 import { starterSite } from "../../shared/starter-site.js";
 import { themePreviewOf } from "../editor/theme-preview.js";
-import { createPreferencesStore } from "../shell/preferences-store.js";
-import { registriesForTest, sessionWith, siteWideForTest } from "../testing/fixtures.js";
+import {
+  preferencesForTest,
+  registriesForTest,
+  sessionWith,
+  siteWideForTest,
+} from "../testing/fixtures.js";
 import {
   ownThemesForTest,
   themePanelDepsForTest,
@@ -298,8 +301,8 @@ describe("the Theme tab's reveal (3.12, CT-3)", () => {
     unmount();
     remove();
 
-    const advanced = createPreferencesStore({
-      preferences: { ...DEFAULT_PREFERENCES, editorLevel: "advanced" },
+    const advanced = preferencesForTest({
+      preferences: { editorLevel: "advanced" },
     });
     const removeAdvanced = registerThemePanel(
       panels,
