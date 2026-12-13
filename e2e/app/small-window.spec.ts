@@ -1,11 +1,12 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { ElectronApplication, Locator, Page } from "@playwright/test";
+import type { ElectronApplication, Page } from "@playwright/test";
 import { editor } from "./editor.js";
 import { sizeWindow, titleBarFaults, titleBarLayout } from "./fits.js";
 import { userDataOf, waitForCanvas } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
 import { saveStatus } from "./save-status.js";
+import { LEFT_PANELS, RIGHT_PANELS } from "./selectors.js";
 import { stubFileDialogs } from "./sites.js";
 import { expect, test as fixture } from "./test.js";
 
@@ -370,38 +371,53 @@ async function resizeTo(app: ElectronApplication, width: number): Promise<void> 
   sizedAt = Date.now();
 }
 
-/** A side column as seen: its width in px, folded to its strip, or neither there. */
-async function columnSeen(open: Locator, strip: Locator): Promise<number | "strip" | "neither"> {
-  if ((await open.count()) > 0 && (await open.isVisible())) {
-    return Math.round((await open.boundingBox({ timeout: 1_000 }))?.width ?? -1);
-  }
-  return (await strip.count()) > 0 && (await strip.isVisible()) ? "strip" : "neither";
-}
-
 /**
- * The side columns as the page shows them, then what the window had been through: one line, which
- * a fold that fails prints whole, saying what it saw (#2421, anti-pattern 20): the page's width, its `resize` events since the
- * last `resizeTo`, the time since that one had the page at its size, and whether the window is
- * shown (a hidden one draws nothing, e2e/README.md).
+ * The side columns as the page shows them, then what the window had been through: one line,
+ * which a fold that fails prints whole, saying what it saw (#2421, anti-pattern 20):
+ * - each column's width in px, `strip` when folded to its strip, or `neither`;
+ * - the page's width, its `resize` events since the last `resizeTo`, and the time since that one
+ *   had the page at its size;
+ * - whether the window is shown (a hidden one draws nothing, e2e/README.md).
+ *
+ * The columns are read in one go in the page, never waiting, so a column folding while it's read
+ * can't throw; anything that does throw becomes a line that matches nothing, so the poll tries
+ * again (a throw would end it at once, and print none of this).
  */
-async function layoutSeen(app: ElectronApplication) {
-  const [left, right, inPage, shown] = await Promise.all([
-    columnSeen(leftPanels(), leftStrip()),
-    columnSeen(rightPanels(), editor(page).rightStrip),
-    page.evaluate(() => ({
-      innerWidth: window.innerWidth,
-      resizes: (window as Window & { e2eResizes?: number }).e2eResizes ?? "not counted",
-      visibility: document.visibilityState,
-    })),
-    app.evaluate(({ BrowserWindow }) => {
-      const main = BrowserWindow.getAllWindows()[0];
-      return main === undefined
-        ? "no window"
-        : { visible: main.isVisible(), minimised: main.isMinimized(), focused: main.isFocused() };
-    }),
-  ]);
-  const how = typeof shown === "string" ? shown : JSON.stringify(shown);
-  return `left ${left}, right ${right} | the page ${inPage.innerWidth} px wide, ${inPage.resizes} resizes, ${Date.now() - sizedAt} ms after resizeTo, ${inPage.visibility}; the window ${how}`;
+async function layoutSeen(app: ElectronApplication): Promise<string> {
+  try {
+    const [inPage, shown] = await Promise.all([
+      page.evaluate(
+        ({ left, right }) => {
+          const seen = (label: string) => {
+            const open = document.querySelector(`section[aria-label="${CSS.escape(label)}"]`);
+            if (open?.checkVisibility()) return Math.round(open.getBoundingClientRect().width);
+            const strip = document.querySelector(
+              `nav[aria-label="${CSS.escape(`${label}, collapsed`)}"]`,
+            );
+            return strip?.checkVisibility() ? "strip" : "neither";
+          };
+          return {
+            left: seen(left),
+            right: seen(right),
+            innerWidth: window.innerWidth,
+            resizes: (window as Window & { e2eResizes?: number }).e2eResizes ?? "not counted",
+            visibility: document.visibilityState,
+          };
+        },
+        { left: LEFT_PANELS, right: RIGHT_PANELS },
+      ),
+      app.evaluate(({ BrowserWindow }) => {
+        const main = BrowserWindow.getAllWindows()[0];
+        return main === undefined
+          ? "no window"
+          : { visible: main.isVisible(), minimised: main.isMinimized(), focused: main.isFocused() };
+      }),
+    ]);
+    const how = typeof shown === "string" ? shown : JSON.stringify(shown);
+    return `left ${inPage.left}, right ${inPage.right} | the page ${inPage.innerWidth} px wide, ${inPage.resizes} resizes, ${Date.now() - sizedAt} ms after resizeTo, ${inPage.visibility}; the window ${how}`;
+  } catch (error) {
+    return `unreadable: ${error instanceof Error ? error.message : String(error)}`;
+  }
 }
 
 /** Both side columns open in `app`'s wide window, by the person: their layout, saved. */
