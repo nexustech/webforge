@@ -10,7 +10,6 @@ import {
   type PreferencesStore,
   parsePreferences,
   preferencesFeature,
-  registerPreferencesHandlers,
 } from "./preferences.js";
 
 describe("parsePreferences", () => {
@@ -203,15 +202,20 @@ describe("openPreferencesStore", () => {
   });
 });
 
-describe("registerPreferencesHandlers", () => {
+describe("preferencesFeature's calls", () => {
   it("serves prefs:get and prefs:set to the app's own page, and reports changes", async () => {
     const fake = fakeIpc();
     const store = {
       get: vi.fn(() => DEFAULT_PREFERENCES),
       set: vi.fn(async () => ({ ...DEFAULT_PREFERENCES, theme: "light" as const })),
+      idle: async () => undefined,
     };
     const onChange = vi.fn();
-    registerPreferencesHandlers(fake.ipc, trustedSender, store, onChange);
+    preferencesFeature({
+      preferences: () => store,
+      follow: () => () => undefined,
+      onChange,
+    }).register?.(fake.ipc, trustedSender);
 
     await expect(fake.invoke(prefsChannels.get)).resolves.toEqual(DEFAULT_PREFERENCES);
     await expect(fake.invoke(prefsChannels.set, { theme: "light" })).resolves.toMatchObject({

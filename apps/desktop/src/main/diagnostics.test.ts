@@ -4,7 +4,7 @@ import { DIAGNOSTIC_COUNTS, DIAGNOSTIC_TIMINGS } from "../shared/diagnostic-coun
 import { diagnosticsSchema } from "../shared/diagnostics.js";
 import { appChannels } from "../shared/ipc/app.js";
 import { flattenSummary } from "./diagnostics.js";
-import { registerDiagnosticsHandlers } from "./diagnostics-ipc.js";
+import { diagnosticsFeature } from "./diagnostics-ipc.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import {
   loadUsageLists,
@@ -116,14 +116,14 @@ describe("Help › Diagnostics… in main (5.41, BD-2)", () => {
       { name: "crash-20261121-120000-main.json", report: { a: 1 } },
     ]);
     const openPath = vi.fn(async () => "");
-    registerDiagnosticsHandlers(fake.ipc, trustedSender, {
+    diagnosticsFeature({
       summary: async () => usage,
       crashReports,
       folder: "C:/Users/rosa/AppData/Roaming/Webforge",
       openPath,
       chooseFile: async () => "C:/Users/rosa/Desktop/diagnostics.json",
       writeFile,
-    });
+    }).register?.(fake.ipc, trustedSender);
 
     expect(await fake.invoke(appChannels.saveDiagnostics)).toBe("saved");
     expect(crashReports).toHaveBeenCalledWith(5);
@@ -146,14 +146,14 @@ describe("Help › Diagnostics… in main (5.41, BD-2)", () => {
   it("answers nothing while the summary hasn't loaded, and saves nothing", async () => {
     const fake = fakeIpc();
     const writeFile = vi.fn(async () => undefined);
-    registerDiagnosticsHandlers(fake.ipc, trustedSender, {
+    diagnosticsFeature({
       summary: async () => undefined,
       crashReports: () => [],
       folder: "x",
       openPath: async () => "",
       chooseFile: async () => "y",
       writeFile,
-    });
+    }).register?.(fake.ipc, trustedSender);
     expect(await fake.invoke(appChannels.getDiagnostics)).toBeNull();
     expect(await fake.invoke(appChannels.saveDiagnostics)).toBe("failed");
     expect(writeFile).not.toHaveBeenCalled();

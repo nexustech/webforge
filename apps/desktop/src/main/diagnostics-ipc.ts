@@ -1,5 +1,5 @@
-import type { IpcMain } from "electron";
 import { appChannels } from "../shared/ipc/app.js";
+import type { CallsFeature } from "./app-feature.js";
 import { registerDomain } from "./ipc.js";
 import type { UsageSummary } from "./usage-summary.js";
 
@@ -20,60 +20,60 @@ export type DiagnosticsParts = {
 };
 
 /**
- * Registers Help › Diagnostics…'s calls (5.41, BD-2) at start-up. What they do is in
- * `diagnostics.ts`, imported when first used, never with main at start-up (#892).
+ * Help › Diagnostics…'s calls as a feature (5.41, BD-2, #2003), registered at start-up. What they
+ * do is in `diagnostics.ts`, imported when first used, never with main at start-up (#892).
  */
-export function registerDiagnosticsHandlers(
-  ipc: Pick<IpcMain, "handle">,
-  isTrustedSender: (senderUrl: string) => boolean,
-  parts: DiagnosticsParts,
-): void {
-  const shown = async () => {
-    const summary = await parts.summary();
-    if (summary === undefined) return null;
-    const { flattenSummary } = await import("./diagnostics.js");
-    return flattenSummary(await summary.read());
-  };
-  registerDomain(
-    ipc,
-    isTrustedSender,
-    {
-      getDiagnostics: appChannels.getDiagnostics,
-      clearDiagnostics: appChannels.clearDiagnostics,
-      openDiagnosticsFolder: appChannels.openDiagnosticsFolder,
-      saveDiagnostics: appChannels.saveDiagnostics,
-    },
-    {
-      getDiagnostics: shown,
-      clearDiagnostics: async () => {
-        await (await parts.summary())?.clear();
-        return shown();
-      },
-      openDiagnosticsFolder: async () => {
-        // Electron answers an empty string when it opened the folder, and why not otherwise.
-        try {
-          return (await parts.openPath(parts.folder)) === "";
-        } catch {
-          return false;
-        }
-      },
-      saveDiagnostics: async () => {
+export function diagnosticsFeature(parts: DiagnosticsParts): CallsFeature {
+  return {
+    register(ipc, isTrustedSender) {
+      const shown = async () => {
         const summary = await parts.summary();
-        if (summary === undefined) return "failed";
-        const path = await parts.chooseFile();
-        if (path === undefined) return "cancelled";
-        try {
-          const { CRASH_REPORTS_SAVED, diagnosticsReport } = await import("./diagnostics.js");
-          const report = diagnosticsReport(
-            await summary.read(),
-            parts.crashReports(CRASH_REPORTS_SAVED),
-          );
-          await parts.writeFile(path, report);
-          return "saved";
-        } catch {
-          return "failed";
-        }
-      },
+        if (summary === undefined) return null;
+        const { flattenSummary } = await import("./diagnostics.js");
+        return flattenSummary(await summary.read());
+      };
+      registerDomain(
+        ipc,
+        isTrustedSender,
+        {
+          getDiagnostics: appChannels.getDiagnostics,
+          clearDiagnostics: appChannels.clearDiagnostics,
+          openDiagnosticsFolder: appChannels.openDiagnosticsFolder,
+          saveDiagnostics: appChannels.saveDiagnostics,
+        },
+        {
+          getDiagnostics: shown,
+          clearDiagnostics: async () => {
+            await (await parts.summary())?.clear();
+            return shown();
+          },
+          openDiagnosticsFolder: async () => {
+            // Electron answers an empty string when it opened the folder, and why not otherwise.
+            try {
+              return (await parts.openPath(parts.folder)) === "";
+            } catch {
+              return false;
+            }
+          },
+          saveDiagnostics: async () => {
+            const summary = await parts.summary();
+            if (summary === undefined) return "failed";
+            const path = await parts.chooseFile();
+            if (path === undefined) return "cancelled";
+            try {
+              const { CRASH_REPORTS_SAVED, diagnosticsReport } = await import("./diagnostics.js");
+              const report = diagnosticsReport(
+                await summary.read(),
+                parts.crashReports(CRASH_REPORTS_SAVED),
+              );
+              await parts.writeFile(path, report);
+              return "saved";
+            } catch {
+              return "failed";
+            }
+          },
+        },
+      );
     },
-  );
+  };
 }

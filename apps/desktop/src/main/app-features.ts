@@ -173,7 +173,7 @@ export function appFeatures(featureParts: AppFeatureParts): readonly NamedFeatur
     templates: templates,
     export: output.export,
     preview: output.preview,
-    codeTrust: codeTrustFeature(codeTrust, projectSession),
+    codeTrust: codeTrustFeature({ trust: codeTrust, session: projectSession }),
     destinations: output.destinations,
     publish: output.publish,
     // Media's images and imports (1.16).
@@ -184,7 +184,10 @@ export function appFeatures(featureParts: AppFeatureParts): readonly NamedFeatur
       protocol: () => session.defaultSession.protocol,
       whenFree: () => output.export.runner.whenIdle(),
     }),
-    canvasStyles: canvasStylesFeature(canvasStyles, () => projectSession.current() !== null),
+    canvasStyles: canvasStylesFeature({
+      styles: canvasStyles,
+      hasSite: () => projectSession.current() !== null,
+    }),
     // Webforge's own updates (0.5a): their state for the window. Quitting installs one, last.
     updates: updates,
     versions: ai.versions,
