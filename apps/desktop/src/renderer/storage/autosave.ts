@@ -51,7 +51,8 @@ export type Autosave = {
   dispose(): void;
 };
 
-// e2e/app/autosave.spec.ts copies this, to tell a Ctrl/Cmd+S save from the idle one (#2414).
+// e2e/app/autosave.spec.ts copies IDLE_MS, to tell a Ctrl/Cmd+S save from the idle one, and its
+// kill test needs MAX_WAIT_MS well over 10 s, to tell the idle save from this fallback (#2414).
 const IDLE_MS = 2_000;
 const MAX_WAIT_MS = 30_000;
 

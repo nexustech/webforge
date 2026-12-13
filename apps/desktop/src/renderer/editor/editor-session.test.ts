@@ -401,6 +401,48 @@ describe("connectEngine", () => {
     expect(doc()).toEqual(starterPage());
   });
 
+  it("waits for the canvas's held rich text to reach the document before a save (#2430)", async () => {
+    const { session, engine } = setup();
+    const sends: (() => void)[] = [];
+    const whenTextSent = vi.spyOn(engine, "whenTextSent").mockImplementation((action) => {
+      sends.push(action);
+    });
+    let sent = false;
+
+    const sending = session.sendHeldText().then(() => {
+      sent = true;
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(whenTextSent).toHaveBeenCalledTimes(1);
+    expect(sent).toBe(false);
+
+    for (const send of sends) send();
+    await sending;
+    expect(sent).toBe(true);
+  });
+
+  it("lets a save waiting for held rich text go ahead once the canvas goes (#2430)", async () => {
+    const { session, engine, connection } = setup();
+    // An engine destroyed mid-wait drops what it holds back, and never runs the action.
+    vi.spyOn(engine, "whenTextSent").mockImplementation(() => undefined);
+
+    const sending = session.sendHeldText();
+    connection.disconnect();
+
+    await expect(sending).resolves.toBeUndefined();
+  });
+
+  it("has no held rich text to wait for without a canvas, or once it's disconnected (#2430)", async () => {
+    const { session, engine, connection } = setup();
+    const whenTextSent = vi.spyOn(engine, "whenTextSent");
+    connection.disconnect();
+
+    await session.sendHeldText();
+    await sessionWith(siteWithAbout().site).sendHeldText();
+
+    expect(whenTextSent).not.toHaveBeenCalled();
+  });
+
   it("flush ends only a session whose grace period is running", () => {
     const { connection, labels, typeHeading, engine } = setup();
     typeHeading("A");
