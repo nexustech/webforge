@@ -43,6 +43,7 @@ export const viewCommandsArea: Area<WindowContext> = {
  */
 export const siteWideArea: Area<WindowContext> = {
   id: "siteWide",
+  // biome-ignore lint/plugin/no-optional-site-wide: the window's own confirmations, made once here
   provides: [provide(SiteWide, () => createSiteWideConfirm())],
   register: ({ commands, windowDialogs, use }) => {
     const confirm = use(SiteWide);
