@@ -8,7 +8,7 @@ import { MAX_MEDIA_BYTES, mediaChannels, mediaInternalChannels } from "../shared
 import { createWriterJobs, readAtMost } from "../worker/writer-jobs.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { IPC_FAILED } from "./ipc.js";
-import { registerMediaHandlers } from "./media-ipc.js";
+import { mediaCallsFeature } from "./media-ipc.js";
 import type { ProjectSession } from "./project-session.js";
 import { sessionForTest } from "./project-session.test-helper.js";
 import type { ImportFileResult, ImportSource } from "./site-media.js";
@@ -51,11 +51,14 @@ function setUp(chosen: readonly string[] | undefined, open = true) {
     forSession: vi.fn(() => session),
   } as unknown as Pick<ProjectSession, "staleReason" | "forSession">;
   const chooseMediaFiles = vi.fn(async () => chosen);
-  registerMediaHandlers(fake.ipc, trustedSender, withSession, { chooseMediaFiles });
+  mediaCallsFeature({ session: withSession, dialogs: { chooseMediaFiles } }).register?.(
+    fake.ipc,
+    trustedSender,
+  );
   return { invoke: fake.invoke, invokeRaw: fake.invokeRaw, session, chooseMediaFiles };
 }
 
-describe("registerMediaHandlers", () => {
+describe("mediaCallsFeature", () => {
   it("imports dropped files from their bytes", async () => {
     const { invoke, session } = setUp(undefined);
 
@@ -238,7 +241,7 @@ describe("readAtMost", () => {
   });
 });
 
-describe("registerMediaHandlers and a hand-off (R6)", () => {
+describe("mediaCallsFeature and a hand-off (R6)", () => {
   it("stores nothing in a site a hand-off opened while the Choose dialog was open", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const dir = tempDir();
@@ -254,7 +257,10 @@ describe("registerMediaHandlers and a hand-off (R6)", () => {
         choose = resolve;
       });
     const fake = fakeIpc();
-    registerMediaHandlers(fake.ipc, trustedSender, project, { chooseMediaFiles });
+    mediaCallsFeature({ session: project, dialogs: { chooseMediaFiles } }).register?.(
+      fake.ipc,
+      trustedSender,
+    );
     // Nothing reaches the file, whichever way the bytes would be stored.
     const store = vi.spyOn(ProjectStore.prototype, "putAsset");
     const write = vi.spyOn(SiteFileWriter.prototype, "putAll");

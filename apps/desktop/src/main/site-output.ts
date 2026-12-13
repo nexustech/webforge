@@ -84,7 +84,7 @@ export function siteOutput(deps: SiteOutputDeps) {
     phoneStopped: () => sendEvent(mainWindow(), previewEvents.phoneStopped),
   });
   // The export, whose runner Publish shares (ADR 0018 §1).
-  const exportFeature = createExportFeature({
+  const exported = createExportFeature({
     dialogs: deps.dialogs.export,
     startWorker: () => deps.forkWorker("Webforge export"),
     fontsOf: fonts.fontsOf,
@@ -109,10 +109,10 @@ export function siteOutput(deps: SiteOutputDeps) {
     return (await capture)(url, width, kind);
   };
   return {
-    export: exportFeature,
+    export: exported,
     // A page saved as a picture or a PDF (5.22), drawn from a build of its own.
     preview: previewFeature({
-      preview: preview,
+      preview,
       saves: {
         chooseFile: deps.dialogs.preview.choosePageFileToSave,
         capture: drawPage,
@@ -145,7 +145,7 @@ export function siteOutput(deps: SiteOutputDeps) {
       secrets,
       trusted: (projectId) => deps.codeTrust.trusted(projectId),
       fontsOf: fonts.fontsOf,
-      runner: exportFeature.runner,
+      runner: exported.runner,
       sendProgress: (operationId, progress) =>
         sendEvent(mainWindow(), publishEvents.progress, operationId, progress),
       versionsKept: deps.versionsKept,

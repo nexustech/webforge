@@ -1,7 +1,7 @@
 // Security review S21 (docs/reviews/2026-10-30-security-review.md), restored by #658.
 import { describe, expect, it } from "vitest";
 import { AI_INPUT_MAX_CHARS, type AiRequest, aiInternalChannels } from "../shared/ipc/ai.js";
-import { type AiWindow, registerAiHandlers } from "./ai-ipc.js";
+import { type AiWindow, aiFeature } from "./ai-ipc.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 
 const SESSION = "11111111-1111-4111-8111-111111111111";
@@ -16,13 +16,12 @@ function bridge() {
       on: () => undefined,
     },
   };
-  const ai = registerAiHandlers(
-    fake.ipc,
-    trustedSender,
-    () => window,
-    { staleReason: () => undefined },
-    { queryMs: 60_000, commandMs: 60_000 },
-  );
+  const ai = aiFeature({
+    window: () => window,
+    site: { staleReason: () => undefined },
+    timeouts: { queryMs: 60_000, commandMs: 60_000 },
+  });
+  ai.register(fake.ipc, trustedSender);
   return { ai, sent, invoke: fake.invoke };
 }
 

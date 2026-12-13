@@ -25,8 +25,8 @@ vi.mock("./ai-ipc.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./ai-ipc.js")>();
   return {
     ...actual,
-    registerAiHandlers: (...args: Parameters<typeof actual.registerAiHandlers>) => {
-      const real = actual.registerAiHandlers(...args);
+    aiFeature: (...args: Parameters<typeof actual.aiFeature>) => {
+      const real = actual.aiFeature(...args);
       return {
         ...real,
         ask: (...asked: Parameters<typeof real.ask>) => {

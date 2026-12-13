@@ -9,7 +9,7 @@ import {
   createAssistantService,
 } from "./assistant/assistant-service.js";
 import { createOpenRouterSignIn } from "./assistant/openrouter-sign-in.js";
-import { registerAssistantHandlers } from "./assistant-ipc.js";
+import { assistantCallsFeature } from "./assistant-ipc.js";
 import type { ProjectSession } from "./project-session.js";
 import { sendEvent } from "./send-event.js";
 import type { Versions } from "./versions-ipc.js";
@@ -72,7 +72,7 @@ export function assistantFeature(deps: AssistantFeatureDeps): AppFeature {
           return saved.status === "skipped" ? { status: "held" } : { status: "failed" };
         },
       });
-      registerAssistantHandlers(ipc, isTrustedSender, service);
+      assistantCallsFeature({ service }).register(ipc, isTrustedSender);
     },
   };
 }

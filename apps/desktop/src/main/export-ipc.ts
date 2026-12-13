@@ -123,7 +123,8 @@ export function snapshotOf(request: SiteContent): SiteSnapshot {
 }
 
 /**
- * The export's calls as a feature (3.1, #2003). The renderer sends the site snapshot and the
+ * The export's calls as a calls-only feature (3.1, #2003), which `createExportFeature` registers,
+ * as `siteFontsOf` registers the fonts'. The renderer sends the site snapshot and the
  * person's choices but never a path: the main process asks for the folder or ZIP file, so a
  * compromised renderer cannot write anywhere it likes, and opens only what it exported itself.
  * Image bytes come from the open site's file, as the export worker asks for them, never from the
