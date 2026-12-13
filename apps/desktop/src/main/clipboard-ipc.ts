@@ -18,8 +18,8 @@ export type ClipboardDeps = {
 };
 
 /**
- * The clipboard's calls as a feature (1.25, #2003): copying and pasting elements, only from a renderer
- * loaded for the site open now (R6), as pasting can store images in it.
+ * The clipboard's calls as a feature (1.25, #2003): copying and pasting elements, only from a
+ * renderer loaded for the site open now (R6), as pasting can store images in it.
  */
 export function clipboardFeature(deps: ClipboardDeps): AppFeature {
   return {
@@ -34,7 +34,8 @@ export function clipboardFeature(deps: ClipboardDeps): AppFeature {
         read: withSite(
           session,
           (sessionId) => {
-            // Reading the clipboard waits: what it stores, it stores only if the site is still open.
+            // Reading the clipboard waits: what it stores, it stores only if the site is still
+            // open.
             const site = session.forSession(sessionId);
             return clipboard.read(site, {
               files: (paths) => importFilesAt(site, paths),
