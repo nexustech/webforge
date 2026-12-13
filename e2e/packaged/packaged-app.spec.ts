@@ -293,6 +293,9 @@ test("answers the native file dialogs from the test's file in e2e builds (ADR 00
 
   expect(result).toEqual({ status: "opened", project: summary("From the dialog") });
   expect(existsSync(path)).toBe(true);
+  // The window starts over with the site, as the editor's New Site does once it's open: later tests
+  // work on it, never on the one before, whose saves main now refuses.
+  await page.reload();
 });
 
 test("ships the templates beside app.asar, and New Site lists them (2.14a)", async () => {
@@ -439,9 +442,6 @@ test("leaves no copied images in the user's data once it has quit (R13d)", async
   mkdirSync(kept, { recursive: true });
   writeFileSync(join(kept, "a".repeat(64)), "bytes");
 
-  // The site main has open, shown afresh: an earlier test opened it through the API, as the
-  // editor's New Site does before it reloads the window, so this window still showed the one before.
-  await page.reload();
   // An edit not yet saved: typed once the editor has saved the site as it opened, then closed
   // straight away, well inside autosave's 2 s pause.
   await expect(saveStatus(page)).toHaveText("Saved", { timeout: 30_000 });
