@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { projectInternalChannels } from "../shared/ipc/project.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { type ClosableWindow, createFlushOnClose } from "./flush-on-close.js";
+import { UNWATCHED_CLOSE_STEPS } from "./flush-on-close.test-helper.js";
 import { IPC_FAILED } from "./ipc.js";
 
 /** A fake `BrowserWindow` for the close flow: its listeners, by event, and what it was sent. */
@@ -11,9 +12,9 @@ function fakeWindow(crashed = false) {
   const emit = (event: string, ...args: unknown[]) =>
     (listeners.get(event) as ((...given: unknown[]) => void) | undefined)?.(...args);
   const window: ClosableWindow & { close: ReturnType<typeof vi.fn> } = {
-    on: ((event: string, listener: (...args: never[]) => void) => {
+    on: (event: string, listener: (...args: never[]) => void) => {
       listeners.set(event, listener);
-    }) as ClosableWindow["on"],
+    },
     close: vi.fn(() => {
       // A real close emits "close" again.
       emit("close", { preventDefault: () => undefined });
@@ -202,7 +203,11 @@ describe("createFlushOnClose when Windows ends the session (#2432)", () => {
   it("saves each open window before the end, every one asked once", async () => {
     const fake = fakeIpc();
     const onClosed = vi.fn();
-    const flushOnClose = createFlushOnClose({ timeoutMs: 5_000, onClosed, beforeClose: vi.fn() });
+    const flushOnClose = createFlushOnClose({
+      ...UNWATCHED_CLOSE_STEPS,
+      timeoutMs: 5_000,
+      onClosed,
+    });
     flushOnClose.register(fake.ipc, trustedSender);
     const first = fakeWindow();
     const second = fakeWindow();

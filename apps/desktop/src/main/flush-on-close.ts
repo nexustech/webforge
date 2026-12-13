@@ -67,7 +67,9 @@ function isSaveShortcut(input: KeyInput): boolean {
  * first (`query-session-end`), the end is held back while the renderer saves, at most `timeoutMs`,
  * and then the window closes, which quits Webforge, and Windows goes on. A `critical` end can't be
  * held back, so the save just starts. Nothing can be saved on `session-end` itself: the process
- * ends as it returns, and a save cut off there leaves the file as its last completed save.
+ * ends as it returns, and a save cut off there leaves the file as its last completed save. If the
+ * person cancels the shutdown meanwhile, Webforge has still saved and closed: Electron says nothing
+ * of a cancelled end, and the window has to go for Windows to carry on.
  */
 export function createFlushOnClose(options: {
   readonly timeoutMs?: number;
@@ -116,7 +118,10 @@ export function createFlushOnClose(options: {
       );
     },
     requestFlush,
-    /** Holds back the window's first close until its renderer has saved, and handles Ctrl/Cmd+S. */
+    /**
+     * Holds back the window's first close until its renderer has saved, handles Ctrl/Cmd+S, and
+     * saves before Windows ends the session.
+     */
     install(window: ClosableWindow): void {
       window.webContents.on("before-input-event", (event, input) => {
         if (isSaveShortcut(input)) {

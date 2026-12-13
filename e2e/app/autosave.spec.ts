@@ -1,4 +1,5 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { RICH_TEXT } from "@webforge/engine/puck-dom";
@@ -86,31 +87,54 @@ async function closesWithin(closed: Promise<unknown>, ms: number): Promise<boole
 }
 
 /**
- * Sends Windows' end-of-session messages to `app`'s own window, as a shutdown, restart or sign-out
+ * Windows' end-of-session messages for `app`'s own window, as a shutdown, restart or sign-out
  * sends them to every window (#2432): `WM_QUERYENDSESSION`, and with `end`, `WM_ENDSESSION`
  * straight after, as "Shut down anyway" does. Only the test app's window gets them, through
- * `user32`'s `SendMessage` to its handle, and nothing is shut down. Returns the query's answer:
- * 0 when the app holds the end back.
+ * `user32`'s `SendMessage` to its handle, and nothing is shut down. PowerShell starts, and compiles
+ * the call, before this returns, so `send` reaches the window at once, well inside autosave's
+ * 2 s; it resolves with the query's answer, 0 when the app holds the end back.
  */
-async function endSession(app: WebforgeApp, { end = false } = {}): Promise<number> {
-  const handle = await app.evaluate(({ BrowserWindow }) =>
-    String(BrowserWindow.getAllWindows()[0]?.getNativeWindowHandle().readBigUInt64LE(0) ?? 0n),
-  );
+async function sessionEnder(
+  app: WebforgeApp,
+  { end = false } = {},
+): Promise<{ send(): Promise<number> }> {
+  const handle = await app.evaluate(({ BrowserWindow }) => {
+    const main = BrowserWindow.getAllWindows()[0];
+    return main === undefined ? undefined : String(main.getNativeWindowHandle().readBigUInt64LE(0));
+  });
+  if (handle === undefined) throw new Error("The app has no window to send to");
   const script = [
     "Add-Type -Name User32 -Namespace Webforge -MemberDefinition '[DllImport(\"user32.dll\")] public static extern System.IntPtr SendMessage(System.IntPtr window, uint message, System.IntPtr w, System.IntPtr l);'",
     `$window = [System.IntPtr]::new([long]${handle})`,
+    "[Console]::Out.WriteLine('ready'); [Console]::Out.Flush()",
+    "[void][Console]::In.ReadLine()",
     "$answer = [Webforge.User32]::SendMessage($window, 0x11, [System.IntPtr]::Zero, [System.IntPtr]::Zero)",
     ...(end
       ? [
           "[void][Webforge.User32]::SendMessage($window, 0x16, [System.IntPtr]::new(1), [System.IntPtr]::Zero)",
         ]
       : []),
-    "[long]$answer",
+    "[Console]::Out.WriteLine([long]$answer)",
   ].join("; ");
-  const answer = execFileSync("powershell", ["-NoProfile", "-NonInteractive", "-Command", script], {
-    encoding: "utf8",
+  const shell = spawn("powershell", ["-NoProfile", "-NonInteractive", "-Command", script], {
+    stdio: ["pipe", "pipe", "inherit"],
   });
-  return Number(answer.trim());
+  let output = "";
+  shell.stdout.setEncoding("utf8");
+  shell.stdout.on("data", (chunk: string) => {
+    output += chunk;
+  });
+  const exited = once(shell, "exit");
+  await expect
+    .poll(() => output.includes("ready"), { message: "PowerShell, ready to send", timeout: 30_000 })
+    .toBe(true);
+  return {
+    async send() {
+      shell.stdin.end("\n");
+      await exited;
+      return Number(output.trim().split(/\r?\n/).at(-1));
+    },
+  };
 }
 
 /** Closes the window as the user does (the title bar's close button), then waits for the app. */
@@ -323,11 +347,13 @@ test.describe("autosave", () => {
     });
     const closed = app.untilClosed();
     await page.keyboard.type(" Open daily.", { delay: 0 });
-    // A close that never comes names what the editor last showed (anti-pattern 20).
-    if (!(await closesWithin(closed, UNTIL_SAVED.timeout))) {
+    // A close that never comes names what the editor last showed (anti-pattern 20), within 20 s:
+    // under the fixture's 30 s close, which would end the app first.
+    if (!(await closesWithin(app.saidClosed, 20_000))) {
       const shown = await richText.textContent().catch(() => "(the editor had gone)");
       throw new Error(`the window didn't close; the editor showed "${shown}"`);
     }
+    await closed;
 
     const saved = ProjectStore.open(sitePath, { readOnly: true });
     try {
@@ -347,18 +373,18 @@ test.describe("autosave", () => {
       page,
     }) => {
       await expect(saveStatus(page)).toHaveText("Saved", UNTIL_SAVED);
+      const ender = await sessionEnder(app);
       await typeIntoHeading(page, " today");
-      await expect(saveStatus(page)).toHaveText("Saving…");
+      // Not saved yet: autosave waits 2 s after the last key, and the query comes now.
+      await expect(saveStatus(page)).toHaveAttribute("data-status", "unsaved");
 
-      const closed = app.untilClosed();
-      expect(await endSession(app), "the query's answer: 0, the end held back").toBe(0);
-      expect(await closesWithin(closed, UNTIL_SAVED.timeout), "Webforge quit once saved").toBe(
-        true,
-      );
+      expect(await ender.send(), "the query's answer: 0, the end held back").toBe(0);
+      // Webforge's own word that it has closed, which a kill never gives, within 20 s: under the
+      // fixture's 30 s close, which ends an app that hasn't.
+      expect(await closesWithin(app.saidClosed, 20_000), "Webforge quit once saved").toBe(true);
 
       const saved = ProjectStore.open(sitePath, { readOnly: true });
       try {
-        expect(saved.readSite().pages, "the site as saved").toBeDefined();
         expect(JSON.stringify(saved.readSite()), "the site as saved").toContain(" today");
       } finally {
         saved.close();
@@ -370,15 +396,17 @@ test.describe("autosave", () => {
       page,
     }) => {
       await expect(saveStatus(page)).toHaveText("Saved", UNTIL_SAVED);
+      const ender = await sessionEnder(app, { end: true });
       await typeIntoHeading(page, " today");
 
-      // "Shut down anyway": Electron ends the process as the end comes, whatever the save's state.
+      // "Shut down anyway": Electron ends the process as the end comes, around the save's start.
       const closed = app.untilClosed();
-      await endSession(app, { end: true });
-      expect(await closesWithin(closed, UNTIL_SAVED.timeout), "Webforge ended").toBe(true);
+      await ender.send();
+      await closed;
 
-      // The last completed save, the edit's or the one before, never a half-written file.
-      const saved = ProjectStore.open(sitePath, { readOnly: true });
+      // The last completed save, the edit's or the one before, never a half-written file. Opened
+      // to write, as the app opens it, so SQLite rolls back a save cut off mid-commit.
+      const saved = ProjectStore.open(sitePath);
       try {
         expect(saved.readSite().pages[saved.readSite().homePageId], "the home page").toBeDefined();
       } finally {
