@@ -1,4 +1,5 @@
-import { statSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setFlagsFromString } from "node:v8";
 import { Worker } from "node:worker_threads";
@@ -395,7 +396,7 @@ describe("the storage writer thread (R13b)", () => {
   });
 
   it(
-    "stores a 50 MB image without keeping the main thread busy",
+    "imports a 50 MB image by sending the writer its path, never its bytes, nor hashing it here",
     async () => {
       const dir = tempDir();
       const sitePath = join(dir, "Large.wforge");
@@ -497,38 +498,46 @@ describe("the storage writer thread (R13b)", () => {
   /**
    * The most CPU time this thread may spend on a close (#664, #1052). Windows counts a thread's CPU
    * time in ticks of 15.6 ms, so a quiet run reads 0, 16, 31 or 47 ms, and a busy one a tick more:
-   * 50 ms failed under load. A VACUUM of the file here instead takes seconds. An import's check is
-   * of its messages, with a coarser backstop ({@link IMPORT_BACKSTOP_MS}, #2458).
+   * 50 ms failed under load. A VACUUM of the file here instead takes seconds. An import's check
+   * is of its messages, and of its time against hashing the image here (#2458).
    */
   const MAIN_THREAD_BUDGET_MS = 100;
 
-  /** The most CPU time this thread may spend on an import: a backstop for a long block (#2458). */
-  const IMPORT_BACKSTOP_MS = 500;
-
-  /** Whether `value` holds bytes anywhere in it: a typed array, a buffer or an `ArrayBuffer`. */
+  /** Whether `value` holds bytes anywhere: a typed array, a buffer, or either array buffer. */
   const holdsBytes = (value: unknown): boolean =>
     value instanceof ArrayBuffer ||
+    value instanceof SharedArrayBuffer ||
     ArrayBuffer.isView(value) ||
     (typeof value === "object" && value !== null && Object.values(value).some(holdsBytes));
 
+  /** What `work` gives, and this thread's CPU time, in ms, that it takes. */
+  const timed = async <T>(work: () => T | Promise<T>): Promise<{ value: T; ms: number }> => {
+    const before = process.threadCpuUsage();
+    const value = await work();
+    const { user, system } = process.threadCpuUsage(before);
+    return { value, ms: (user + system) / 1000 };
+  };
+
   /**
-   * Imports `photo`, checking the main thread never holds its bytes, and is never held up for long.
-   * `posted` is what the main thread has sent the writer thread so far.
+   * Imports `photo`, checking the main thread sends the writer thread its path and never its
+   * bytes, and spends less than half the CPU time that hashing them takes. `posted` is what
+   * the main thread has sent the writer thread so far.
    */
   async function expectQuickImport(session: ProjectSession, photo: string, posted: unknown[]) {
-    // The import's work is the writer thread's (#2458): the main thread sends it the file's path,
-    // and the writer reads, checks and hashes it, so no message to it carries the bytes. This is
-    // what the test holds; a main thread that read the file itself would send `{ data }` instead.
+    // The writer thread reads, checks and hashes the file (#2458). Two checks hold what this thread
+    // doesn't do. No message to the writer carries the bytes, so this thread never sends them. And
+    // the import costs this thread less than half of what hashing the image does, timed just
+    // before it, so this thread doesn't hash them for its own use, as a lookup of a file already
+    // stored might. (Reading them costs far less than hashing, so a bare read isn't caught.) CPU
+    // time rather than wall or event-loop time, and against the hash rather than a fixed budget:
+    // load stretches both alike. An import read 0–47 ms here, and 109 ms once in a full local
+    // run; the hash 219–407 ms, the more under load.
+    const bytes = readFileSync(photo);
+    const hashing = await timed(() => createHash("sha256").update(bytes).digest());
     const sentBefore = posted.length;
-    // The CPU time this thread spent while the import ran, which an IPC call would wait behind: a
-    // total under the budget means no single hold-up reached it. CPU time rather than wall or
-    // event-loop time, which a loaded machine stretches (CI runs test files side by side). It
-    // doesn't count waiting for the disk, so the import also writes nothing on this thread: its
-    // bytes, asset and fingerprint are all the writer's (SiteFileWriter).
-    const before = process.threadCpuUsage();
-    const result = await scoped(session).importFile("poster", "poster.png", { path: photo });
-    const { user, system } = process.threadCpuUsage(before);
-    const busy = (user + system) / 1000;
+    const { value: result, ms: busy } = await timed(() =>
+      scoped(session).importFile("poster", "poster.png", { path: photo }),
+    );
     const sent = posted.slice(sentBefore);
 
     expect(result).toMatchObject({
@@ -540,10 +549,7 @@ describe("the storage writer thread (R13b)", () => {
       expect.objectContaining({ type: "prepare", source: { path: photo } }),
     );
     expect(sent.filter(holdsBytes)).toEqual([]);
-    // The check on `sent` is the guard. This is a coarse backstop that catches only a block of half
-    // a second or more: a loaded machine's import read 109 ms (#2458), and one that hashed the
-    // image on this thread 203–313 ms. Scaled to the run's workers (ADR 0014), as the close's is.
-    expect(busy).toBeLessThan(scaledTestTimeout(IMPORT_BACKSTOP_MS));
+    expect(busy).toBeLessThan(hashing.ms / 2);
     const blob = await scoped(session).readMedia(result.status === "stored" ? result.hash : "");
     expect(blob?.data.byteLength).toBe(MAX_MEDIA_BYTES);
   }
