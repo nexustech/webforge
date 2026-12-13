@@ -58,10 +58,8 @@ describe("SaveStatus (P2, #1195)", () => {
     expect(status.textContent).toBe("Not savedNot saved. Webforge will try again.");
     expect(button.getAttribute("aria-expanded")).toBe("false");
     expect(described(button)).toBe("Not saved. Webforge will try again.");
-    // The mark alone, still named, below 1280 px, where its words don't fit beside every control.
-    expect(within(button).getByText("Not saved").className).toBe(
-      "sr-only @min-[1280px]/title-bar:not-sr-only",
-    );
+    // The mark alone, still named: its words don't fit beside every control (#2447).
+    expect(within(button).getByText("Not saved").className).toBe("sr-only");
   });
 
   it("shows the message on a click until it's dismissed, the focus kept on Not saved (#2447)", async () => {

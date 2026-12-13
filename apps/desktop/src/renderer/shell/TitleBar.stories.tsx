@@ -566,21 +566,6 @@ export const SaveFailedAt960: Story = {
   ),
 };
 
-/**
- * A failed save, at 1440 px: "Not saved" in words beside its mark, as the title bar is 1280 px and
- * wider (#2447). Narrower, the mark alone.
- */
-export const SaveFailedAt1440: Story = {
-  tags: ["wide-window"],
-  render: () => (
-    <WithCommands
-      commands={COMMANDS}
-      width={1440}
-      saveStatus={savedAs({ status: "error", failure: "unknown" })}
-    />
-  ),
-};
-
 /** A failed save, at 960 px with the interface's text at 125% (#2447). */
 export const SaveFailedAt960Text125: Story = {
   tags: ["wide-window"],
