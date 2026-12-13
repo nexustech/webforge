@@ -77,7 +77,9 @@ function inReferences(run: () => unknown, reference: () => unknown, pairs: numbe
 
 describe("the cost of a check (ADR 0016)", () => {
   // About 4 s of CPU time, in batches each long enough to measure: more on a busy machine.
-  it(
+  // Quarantined (#2324): on Windows runners it failed twice (11 and 13 Dec 2026, a rule at 3.03
+  // copies) and passed on the same code, so it's flaky until #2324 finds why.
+  it.skip(
     "runs each rule over five large pages in at most three copies of the site",
     () => {
       const site = largeSite(5);
