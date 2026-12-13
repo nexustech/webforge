@@ -59,7 +59,6 @@ describe("AppLifecycle", () => {
     expect(lifecycle).toMatchObject({ quitting: false, exiting: false });
     expect(lifecycle.projectFromFinder).toBeUndefined();
     expect(lifecycle.preferences).toBeUndefined();
-    expect(lifecycle.flushOnClose).toBeUndefined();
   });
 });
 
@@ -328,7 +327,7 @@ describe("closeThenExit", () => {
     );
   });
 
-  it("leaves the site all of its own time to close after the features' 3 s, and installs then (#2003)", async () => {
+  it("closes the site and installs after hung features' 3 s, for a close waiting CLOSE_WAIT_MS (#2003)", async () => {
     vi.useFakeTimers();
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const order: string[] = [];
@@ -352,6 +351,31 @@ describe("closeThenExit", () => {
       exit: () => order.push("exit"),
     });
     await vi.advanceTimersByTimeAsync(3_000 + CLOSE_WAIT_MS);
+    await exiting;
+
+    expect(order).toEqual(["first", "second", "site closed", "install", "exit"]);
+  });
+
+  it("gives a slow close its 10 s after the features' 3 s, so the 3 s come before them (#2003)", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const order: string[] = [];
+
+    const exiting = closeThenExit({
+      features: named({ closing: hangs(order, "first") }, { closing: hangs(order, "second") }),
+      // Closing takes 9 s: with the features' 3 s taken out of the 10 s, it would be cut off.
+      close: () =>
+        new Promise<void>((resolve) => {
+          setTimeout(() => {
+            order.push("site closed");
+            resolve();
+          }, 9_000);
+        }),
+      install: () => order.push("install"),
+      releaseLock: () => undefined,
+      exit: () => order.push("exit"),
+    });
+    await vi.advanceTimersByTimeAsync(12_000);
     await exiting;
 
     expect(order).toEqual(["first", "second", "site closed", "install", "exit"]);

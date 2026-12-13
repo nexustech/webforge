@@ -440,12 +440,12 @@ export function applyLookToAll(
   session: LookSession,
   scope: LookScope,
   siteWide: Pick<SiteWideConfirm, "confirmSiteWide">,
-  notify?: (message: string) => void,
+  notify: (message: string) => void,
 ): Promise<boolean> {
   const change = lookChange(session, scope);
   if (change === undefined) return Promise.resolve(false);
   if (change.targets.length === 0) {
-    notify?.(t(`look.same.${scope}`, { item: change.item }));
+    notify(t(`look.same.${scope}`, { item: change.item }));
     return Promise.resolve(false);
   }
   const { pageId } = session.ui.getState();
@@ -470,7 +470,7 @@ export function registerLookCommands(
   session: LookSession,
   beforeAction: () => void,
   siteWide: Pick<SiteWideConfirm, "confirmSiteWide">,
-  notify?: (message: string) => void,
+  notify: (message: string) => void,
 ): { readonly remove: () => void; readonly setLayoutLocked: (locked: boolean) => void } {
   let locked = false;
   // What the commands were last set for: found again only when the document, the page, the

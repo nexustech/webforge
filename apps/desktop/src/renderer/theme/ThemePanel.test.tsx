@@ -11,7 +11,11 @@ import { starterSite } from "../../shared/starter-site.js";
 import { themePreviewOf } from "../editor/theme-preview.js";
 import { createPreferencesStore } from "../shell/preferences-store.js";
 import { registriesForTest, sessionWith, siteWideForTest } from "../testing/fixtures.js";
-import { ownThemesForTest, themePanelDepsForTest } from "../testing/theme-fixtures.js";
+import {
+  ownThemesForTest,
+  themePanelDepsForTest,
+  themePanelPropsForTest,
+} from "../testing/theme-fixtures.js";
 import { registerThemePanel } from "./register-theme-panel.js";
 import { createStudio } from "./studio/studio-state.js";
 import { ThemePanel } from "./ThemePanel.js";
@@ -37,14 +41,7 @@ describe("the Theme tab (2.3a)", () => {
   });
 
   it("shows the theme as rows in groups: its preset, colours, fonts, sizes and tokens", () => {
-    render(
-      <ThemePanel
-        siteWide={siteWideForTest()}
-        ownThemes={ownThemesForTest()}
-        session={sessionWith()}
-        advanced
-      />,
-    );
+    render(<ThemePanel {...themePanelPropsForTest()} session={sessionWith()} advanced />);
 
     expect(screen.getByRole("heading", { name: "Theme: Light" })).toBeTruthy();
     expect((screen.getByRole("combobox", { name: "Theme" }) as HTMLSelectElement).value).toBe(
@@ -72,13 +69,7 @@ describe("the Theme tab (2.3a)", () => {
     const site = starterSite();
     // A name no preset has (2.13c added a Harbour), as a site from a newer Webforge may have.
     site.theme.preset = "from-a-newer-webforge";
-    render(
-      <ThemePanel
-        siteWide={siteWideForTest()}
-        ownThemes={ownThemesForTest()}
-        session={sessionWith(site)}
-      />,
-    );
+    render(<ThemePanel {...themePanelPropsForTest()} session={sessionWith(site)} />);
 
     const preset = screen.getByRole("combobox", { name: "Theme" }) as HTMLSelectElement;
     expect(preset.value).toBe("from-a-newer-webforge");
@@ -87,14 +78,7 @@ describe("the Theme tab (2.3a)", () => {
 
   it("makes a token's change one labelled step", async () => {
     const session = sessionWith();
-    render(
-      <ThemePanel
-        siteWide={siteWideForTest()}
-        ownThemes={ownThemesForTest()}
-        session={session}
-        advanced
-      />,
-    );
+    render(<ThemePanel {...themePanelPropsForTest()} session={session} advanced />);
 
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Card style" }), "raised");
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Heading 2" }), "4xl");
@@ -108,7 +92,7 @@ describe("the Theme tab (2.3a)", () => {
   it("asks before switching the preset, and switches once confirmed (D7)", async () => {
     const session = sessionWith();
     const siteWide = siteWideForTest();
-    render(<ThemePanel ownThemes={ownThemesForTest()} session={session} siteWide={siteWide} />);
+    render(<ThemePanel {...themePanelPropsForTest()} session={session} siteWide={siteWide} />);
 
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Theme" }), "atelier");
 
@@ -122,11 +106,7 @@ describe("the Theme tab (2.3a)", () => {
     // A pale brand colour: its own text, and the brand as text on the page, both fail.
     site.theme.colors.primary = { l: 0.85, c: 0.08, h: 277 };
     const { unmount } = render(
-      <ThemePanel
-        siteWide={siteWideForTest()}
-        ownThemes={ownThemesForTest()}
-        session={sessionWith(site)}
-      />,
+      <ThemePanel {...themePanelPropsForTest()} session={sessionWith(site)} />,
     );
 
     const row = (name: string) => {
@@ -140,14 +120,7 @@ describe("the Theme tab (2.3a)", () => {
     expect(row("Accent").textContent).not.toMatch(/hard to read/);
     unmount();
 
-    render(
-      <ThemePanel
-        siteWide={siteWideForTest()}
-        ownThemes={ownThemesForTest()}
-        session={sessionWith(site)}
-        advanced
-      />,
-    );
+    render(<ThemePanel {...themePanelPropsForTest()} session={sessionWith(site)} advanced />);
     expect(
       within(row("Brand")).getByText(/^Brand is hard to read on Surface: [\d.]+:1, needs 4\.5:1$/),
     ).toBeTruthy();
@@ -157,9 +130,7 @@ describe("the Theme tab (2.3a)", () => {
     const site = starterSite();
     site.theme.colors.primary = { l: 0.85, c: 0.08, h: 277 };
     const session = sessionWith(site);
-    render(
-      <ThemePanel siteWide={siteWideForTest()} ownThemes={ownThemesForTest()} session={session} />,
-    );
+    render(<ThemePanel {...themePanelPropsForTest()} session={session} />);
 
     await userEvent.click(screen.getByRole("button", { name: "Use a darker shade Brand" }));
 
@@ -175,9 +146,7 @@ describe("the Theme tab (2.3a)", () => {
 
   it("shows no codes in Simple mode: no hex codes, and one text size for the site (LF-16)", async () => {
     const session = sessionWith();
-    const { container } = render(
-      <ThemePanel siteWide={siteWideForTest()} ownThemes={ownThemesForTest()} session={session} />,
-    );
+    const { container } = render(<ThemePanel {...themePanelPropsForTest()} session={session} />);
 
     expect(screen.queryByRole("textbox", { name: /hex code/ })).toBeNull();
     expect(screen.queryByRole("combobox", { name: "Heading 1" })).toBeNull();
@@ -211,13 +180,7 @@ describe("the Theme tab (2.3a)", () => {
   it("says Your own for sizes set one by one, in Theme Studio or Advanced mode (LF-16)", () => {
     const site = starterSite();
     site.theme.typeScale.h2.size = "4xl";
-    render(
-      <ThemePanel
-        siteWide={siteWideForTest()}
-        ownThemes={ownThemesForTest()}
-        session={sessionWith(site)}
-      />,
-    );
+    render(<ThemePanel {...themePanelPropsForTest()} session={sessionWith(site)} />);
 
     const size = screen.getByRole("combobox", { name: "Text size" }) as HTMLSelectElement;
     expect(size.value).toBe("own");
@@ -228,7 +191,7 @@ describe("the Theme tab (2.3a)", () => {
     const session = sessionWith();
     const siteWide = siteWideForTest();
     render(
-      <ThemePanel ownThemes={ownThemesForTest()} session={session} siteWide={siteWide} advanced />,
+      <ThemePanel {...themePanelPropsForTest()} session={session} siteWide={siteWide} advanced />,
     );
 
     const hex = screen.getByRole("textbox", { name: "Accent hex code" });
@@ -242,9 +205,7 @@ describe("the Theme tab (2.3a)", () => {
   it("shows a colour while it's dragged, then makes it one step as the picker closes (5.30)", async () => {
     const session = sessionWith();
     const user = userEvent.setup({ delay: null });
-    render(
-      <ThemePanel siteWide={siteWideForTest()} ownThemes={ownThemesForTest()} session={session} />,
-    );
+    render(<ThemePanel {...themePanelPropsForTest()} session={session} />);
     const previews = themePreviewOf(session);
     const before = session.history.document.getState().theme.colors.primary;
 
@@ -270,9 +231,7 @@ describe("the Theme tab (2.3a)", () => {
   it("leaves the theme as it was when the picker is closed with Escape, with no step (5.30)", async () => {
     const session = sessionWith();
     const user = userEvent.setup({ delay: null });
-    render(
-      <ThemePanel siteWide={siteWideForTest()} ownThemes={ownThemesForTest()} session={session} />,
-    );
+    render(<ThemePanel {...themePanelPropsForTest()} session={session} />);
     const before = session.history.document.getState();
 
     await user.click(colourPicker("Accent"));
@@ -296,7 +255,7 @@ describe("the Theme tab's own themes (2.23, PH2-17)", () => {
     };
     const ownThemes = ownThemesForTest([night]);
     const askName = vi.spyOn(ownThemes, "askName");
-    render(<ThemePanel siteWide={siteWideForTest()} session={session} ownThemes={ownThemes} />);
+    render(<ThemePanel {...themePanelPropsForTest()} session={session} ownThemes={ownThemes} />);
 
     const preset = screen.getByRole("combobox", { name: "Theme" }) as HTMLSelectElement;
     await vi.waitFor(() => expect(preset.options[0]?.textContent).toBe("Night"));

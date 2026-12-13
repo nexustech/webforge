@@ -85,10 +85,15 @@ const KEEP_DELAY_MS = 500;
  */
 export function createOwnThemes(
   api: () => ThemesApi,
-  options: { readonly notify?: (message: string) => void; readonly delayMs?: number } = {},
+  {
+    notify,
+    delayMs = KEEP_DELAY_MS,
+  }: {
+    /** Says that a theme couldn't be kept, or My themes is full. */
+    readonly notify: (message: string) => void;
+    readonly delayMs?: number;
+  },
 ): OwnThemes {
-  const delayMs = options.delayMs ?? KEEP_DELAY_MS;
-  const notify = options.notify ?? (() => undefined);
   const store = createStore<OwnThemesState>()(() => ({ themes: [], question: null, deleted: [] }));
   let settle: ((answer: string | boolean | NewTheme | undefined) => void) | null = null;
   /** Themes changed but not kept yet, by id, with their timers. */

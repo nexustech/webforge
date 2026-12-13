@@ -7,11 +7,12 @@ import { IPC_FAILED } from "./ipc.js";
 function setUp(beforeClose?: () => Promise<void>, crashed = false) {
   const fake = fakeIpc();
   const onClosed = vi.fn();
-  const flushOnClose = createFlushOnClose(fake.ipc, trustedSender, {
+  const flushOnClose = createFlushOnClose({
     timeoutMs: 5_000,
     onClosed,
     ...(beforeClose === undefined ? {} : { beforeClose }),
   });
+  flushOnClose.register(fake.ipc, trustedSender);
   let closeListener: ((event: { preventDefault(): void }) => void) | undefined;
   let inputListener:
     | ((event: { preventDefault(): void }, input: Record<string, unknown>) => void)

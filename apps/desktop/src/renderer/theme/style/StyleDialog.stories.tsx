@@ -4,8 +4,9 @@ import { userEvent, within } from "storybook/test";
 import { DEFAULT_PREFERENCES } from "../../../shared/ipc/prefs.js";
 import { starterSite } from "../../../shared/starter-site.js";
 import { createPreferencesStore } from "../../shell/preferences-store.js";
+import { stylePreviewsForTest } from "../../testing/item-previews.js";
 import { dialogStory } from "../../testing/stories.js";
-import { themeAsksForTest } from "../../testing/theme-fixtures.js";
+import { itemCssForTest, themeAsksForTest } from "../../testing/theme-fixtures.js";
 import { StyleDialog } from "./StyleDialog.js";
 import { openStyle } from "./style-apply.js";
 import { createStyleDialog, type StyleDialogState } from "./style-state.js";
@@ -43,16 +44,6 @@ function site(): SiteDoc {
   return made;
 }
 
-/** A stand-in for the item's drawing on `device`: as wide as its place, a device's height. */
-const itemPreviews = (node: NodeDoc, device: "desktop" | "mobile") => (
-  <div
-    className="flex w-full items-center justify-center rounded-sm border border-dashed border-border text-xs text-muted-foreground"
-    style={{ height: device === "desktop" ? 160 : 260 }}
-  >
-    {`${node.type} (${device})`}
-  </div>
-);
-
 /** The dialog open on the styled Button, choosing `scope`. */
 const openWith = (scope: StyleDialogState["scope"]): Story =>
   dialogStory(
@@ -66,7 +57,8 @@ const openWith = (scope: StyleDialogState["scope"]): Story =>
           state={state}
           asks={themeAsksForTest()}
           preferences={createPreferencesStore()}
-          itemPreviews={itemPreviews}
+          itemPreviews={stylePreviewsForTest}
+          itemCss={itemCssForTest()}
         />
       );
     },
@@ -106,6 +98,7 @@ export const CssTab: Story = {
           preferences={createPreferencesStore({
             preferences: { ...DEFAULT_PREFERENCES, editorLevel: "advanced" },
           })}
+          itemPreviews={stylePreviewsForTest}
           itemCss={{
             api: {
               itemHtml: async () => ({

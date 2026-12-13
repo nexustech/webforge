@@ -11,8 +11,9 @@ import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { createHandOff } from "./hand-off.js";
 import { IPC_FAILED } from "./ipc.js";
 import { createOpenQueue } from "./open-queue.js";
-import { type ProjectDialogs, registerProjectHandlers } from "./project-ipc.js";
+import { type ProjectDeps, type ProjectDialogs, registerProjectHandlers } from "./project-ipc.js";
 import type { ProjectSession } from "./project-session.js";
+import { projectDepsForTest } from "./project-session.test-helper.js";
 import { setUsageSink, type UsageEvent } from "./usage.js";
 
 const tempDir = tempDirFactory();
@@ -30,10 +31,7 @@ const bakery: NewSiteRequest = {
   template: "cafe",
 };
 
-function setUp(
-  dialogs: Partial<ProjectDialogs> = {},
-  options: Partial<Parameters<typeof registerProjectHandlers>[4]> = {},
-) {
+function setUp(dialogs: Partial<ProjectDialogs> = {}, options: Partial<ProjectDeps> = {}) {
   const fake = fakeIpc();
   const session = {
     create: vi.fn(() => opened),
@@ -70,7 +68,7 @@ function setUp(
       ...dialogs,
     },
     // A queue of its own unless the test shares one (#1778, #1788).
-    { queue: createOpenQueue(), ...options },
+    projectDepsForTest(options),
   );
   // Typed from the app's page; invokeRaw for requests the contract refuses, invokeFrom for another
   // frame's (#1981).
@@ -389,7 +387,7 @@ describe("registerProjectHandlers", () => {
     expect(recent.remove).toHaveBeenCalledWith(id);
   });
 
-  it("has an empty Recent list without one configured", async () => {
+  it("answers an empty Recent list, and not-found for an id it doesn't know", async () => {
     const { invoke } = setUp();
 
     await expect(invoke(projectChannels.listRecent)).resolves.toEqual([]);

@@ -27,7 +27,7 @@ import {
 import { PaletteIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "zustand";
-import { createStore, type StoreApi } from "zustand/vanilla";
+import type { StoreApi } from "zustand/vanilla";
 import type { FontsApi } from "../../shared/ipc/fonts.js";
 import type { OwnTheme } from "../../shared/ipc/themes.js";
 import type { EditorSession } from "../editor/editor-session.js";
@@ -255,7 +255,7 @@ export type ThemePanelProps = {
   /** Asks before another theme replaces this one on every page (D7). */
   readonly siteWide: ThemeSiteWide;
   /** Theme Studio's state (2.3b): the tab's button opens it; the window draws it. */
-  readonly studio?: StoreApi<StudioState> | undefined;
+  readonly studio: StoreApi<StudioState>;
   /**
    * My themes (2.23): listed first; the first change to a built-in theme, which is read-only, saves
    * the person's own under a name clear of theirs.
@@ -265,18 +265,15 @@ export type ThemePanelProps = {
    * A field to reveal (CT-3): scrolled to and focused once drawn, then cleared. The Edit panel's
    * *Same as theme (Corners: Medium)* asks for its token's.
    */
-  readonly reveal?: StoreApi<{ readonly field?: string | undefined }> | undefined;
+  readonly reveal: StoreApi<{ readonly field?: string | undefined }>;
   /** The computer's fonts for the font picker: the preload API's (#668). */
-  readonly fonts?: (() => FontsApi) | undefined;
+  readonly fonts: () => FontsApi;
   /**
    * Advanced mode: each colour's hex code and contrast ratio, and a size for each text style. In
-   * Simple mode, the default, the tab shows no codes (LF-16).
+   * Simple mode the tab shows no codes (LF-16).
    */
-  readonly advanced?: boolean | undefined;
+  readonly advanced: boolean;
 };
-
-/** No field to reveal: the tab drawn without a registration's requests. */
-const NO_REVEAL = createStore<{ readonly field?: string | undefined }>()(() => ({}));
 
 /**
  * The Theme tab (2.3a, F-DS-2): the site's theme as the Edit panel's rows. Its preset; its colours
@@ -293,12 +290,12 @@ export function ThemePanel({
   ownThemes,
   reveal,
   fonts,
-  advanced = false,
+  advanced,
 }: ThemePanelProps) {
   const theme = useDocument(session, (site) => site.theme);
   const [renderers] = useState(() => themeFieldRenderers(fonts, colourPreview(session)));
   const root = useRef<HTMLDivElement>(null);
-  const field = useStore(reveal ?? NO_REVEAL, (state) => state.field);
+  const field = useStore(reveal, (state) => state.field);
   useEffect(() => {
     if (field === undefined) return;
     // A style's size is Simple mode's one Text size there (LF-16): the Edit panel's "Theme's:
@@ -307,7 +304,7 @@ export function ThemePanel({
     const row = root.current?.querySelector<HTMLElement>(`[data-field="${CSS.escape(shown)}"]`);
     row?.scrollIntoView({ block: "center" });
     row?.querySelector<HTMLElement>("input, select, button, [tabindex]")?.focus();
-    reveal?.setState({ field: undefined });
+    reveal.setState({ field: undefined });
   }, [field, reveal, advanced]);
   const own = useOwnThemeList(ownThemes, theme);
   useEffect(() => {
@@ -352,21 +349,19 @@ export function ThemePanel({
   return (
     <FieldRenderersProvider renderers={renderers}>
       <div ref={root} className="flex h-full flex-col">
-        {studio === undefined ? null : (
-          <div className="px-3 pt-2">
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="w-full"
-              aria-haspopup="dialog"
-              onClick={() => studio.setState({ open: true })}
-            >
-              <PaletteIcon aria-hidden className="size-3.5" />
-              {t("theme.studio.open")}
-            </Button>
-          </div>
-        )}
+        <div className="px-3 pt-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="w-full"
+            aria-haspopup="dialog"
+            onClick={() => studio.setState({ open: true })}
+          >
+            <PaletteIcon aria-hidden className="size-3.5" />
+            {t("theme.studio.open")}
+          </Button>
+        </div>
         <div className="min-h-0 flex-1">
           <EditPanel
             heading={t("theme.heading", {

@@ -307,7 +307,7 @@ async function expectTitleBarFits(count: string, width: number, spare = 4): Prom
   }).toPass({ timeout: 5_000 });
 }
 
-const leftStrip = () => page.getByRole("navigation", { name: "Left panels, collapsed" });
+const leftStrip = () => editor(page).leftStrip;
 const leftPanels = () => editor(page).left;
 const rightPanels = () => editor(page).right;
 

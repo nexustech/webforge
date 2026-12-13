@@ -76,19 +76,19 @@ export type AddPanelRegistration = {
 };
 
 /** What registering the Add panel takes besides the panels and the session. */
-type AddPanelOptions = {
+export type AddPanelOptions = {
   /** Records the canvas's pending edits before each add. */
-  readonly flush?: () => void;
+  readonly flush: () => void;
   /** The canvas engine's `addDragSource`: lets the items be dragged onto the canvas. */
   readonly dragSource?: AddPanelProps["dragSource"];
   /** Rename and Delete for the shared sections listed (1.29). */
-  readonly sharedActions?: SharedSectionActions;
+  readonly sharedActions: SharedSectionActions;
   /** The person's favourites and recently added items (1.34, F-ED-26), saved in preferences. */
   readonly preferences: Pick<PreferencesStore, "getState" | "subscribe" | "change">;
   /** The command palette, which gets an *Add ‹item›* command for each item (UX-11). */
-  readonly commands?: CommandRegistry;
+  readonly commands: CommandRegistry;
   /** A section's larger preview, shown on hover or focus (UX-10). */
-  readonly preview?: (item: AddItem) => ReactNode;
+  readonly preview: (item: AddItem) => ReactNode;
 };
 
 /**
@@ -98,14 +98,7 @@ type AddPanelOptions = {
 export function registerAddPanel(
   panels: PanelRegistry,
   session: AddSession,
-  {
-    flush = () => undefined,
-    dragSource,
-    sharedActions,
-    preferences,
-    commands,
-    preview,
-  }: AddPanelOptions,
+  { flush, dragSource, sharedActions, preferences, commands, preview }: AddPanelOptions,
 ): AddPanelRegistration {
   const { history, ui, library } = session;
   const sections = addItems(library, "sections");
@@ -297,8 +290,7 @@ export function registerAddPanel(
     );
   }
 
-  const stopPalette =
-    commands === undefined ? () => undefined : registerAddCommands(commands, items, canAdd, add);
+  const stopPalette = registerAddCommands(commands, items, canAdd, add);
 
   const remove = panels.register({
     id: ADD_PANEL_ID,

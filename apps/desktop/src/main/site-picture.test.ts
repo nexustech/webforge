@@ -25,7 +25,8 @@ function setUp(
   const shown = [...bitmaps];
   const bitmap = () => (shown.length > 1 ? shown.shift() : shown[0]);
   const fake = fakeIpc();
-  const pictures = createSitePicture(fake.ipc, trustedSender);
+  const pictures = createSitePicture();
+  pictures.register(fake.ipc, trustedSender);
   // From the app's page, typed; from another frame, refused (the handler rejects), and nothing
   // is answered (#1981).
   const entry = projectInternalChannels.sitePictureDrawn;

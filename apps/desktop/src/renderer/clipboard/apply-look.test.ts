@@ -138,7 +138,7 @@ describe("Apply Look to Every… (2.27, ST-4)", () => {
     const { session, home, about, props, labels } = setUp();
     const siteWide = siteWideForTest();
 
-    expect(await applyLookToAll(session, "site", siteWide)).toBe(true);
+    expect(await applyLookToAll(session, "site", siteWide, () => undefined)).toBe(true);
 
     for (const [page, id] of [
       [home, "plain"],
@@ -185,7 +185,7 @@ describe("Apply Look to Every… (2.27, ST-4)", () => {
       if (styled !== undefined) Object.assign(styled.props, deeper);
     });
 
-    expect(await applyLookToAll(session, "page", siteWideForTest())).toBe(true);
+    expect(await applyLookToAll(session, "page", siteWideForTest(), () => undefined)).toBe(true);
 
     expect(props(home, "plain")).toMatchObject(deeper);
   });
@@ -194,7 +194,9 @@ describe("Apply Look to Every… (2.27, ST-4)", () => {
     const { session, about, props, labels } = setUp();
     const before = session.history.document.getState();
 
-    expect(await applyLookToAll(session, "site", siteWideForTest({ agree: false }))).toBe(false);
+    expect(
+      await applyLookToAll(session, "site", siteWideForTest({ agree: false }), () => undefined),
+    ).toBe(false);
 
     expect(session.history.document.getState()).toBe(before);
     expect(lookOf(props(about, "other"))).toEqual({});
@@ -205,7 +207,7 @@ describe("Apply Look to Every… (2.27, ST-4)", () => {
     const { session, home, about, props, labels } = setUp();
     const siteWide = siteWideForTest();
 
-    expect(await applyLookToAll(session, "page", siteWide)).toBe(true);
+    expect(await applyLookToAll(session, "page", siteWide, () => undefined)).toBe(true);
 
     expect(siteWide.asked).toEqual([]);
     expect(lookOf(props(home, "plain"))).toEqual(LOOK);
@@ -220,7 +222,7 @@ describe("Apply Look to Every… (2.27, ST-4)", () => {
     });
     session.select("plain");
 
-    await applyLookToAll(session, "site", siteWideForTest());
+    await applyLookToAll(session, "site", siteWideForTest(), () => undefined);
 
     // Taken off, as Reset takes a value off: no key left holding nothing.
     expect(lookOf(props(about, "other"))).toEqual({});
@@ -236,7 +238,7 @@ describe("Apply Look to Every… (2.27, ST-4)", () => {
       Object.assign(other[0]?.props ?? {}, { lookBorder: "none" });
     });
 
-    await applyLookToAll(session, "site", siteWideForTest());
+    await applyLookToAll(session, "site", siteWideForTest(), () => undefined);
 
     // Not the component's default written in: each follows the theme's look for Buttons.
     expect(Object.hasOwn(props(home, "plain") ?? {}, "lookBorder")).toBe(false);
@@ -255,7 +257,7 @@ describe("Apply Look to Every… (2.27, ST-4)", () => {
     expect(lookChange(session, "site")?.targets.map((target) => target.node.props.id)).toEqual([
       "styled",
     ]);
-    await applyLookToAll(session, "site", siteWideForTest());
+    await applyLookToAll(session, "site", siteWideForTest(), () => undefined);
     expect(lookOf(props(home, "styled"))).toEqual({});
   });
 
@@ -297,7 +299,7 @@ describe("Apply Look to Every… (2.27, ST-4)", () => {
     });
     const siteWide = siteWideForTest();
 
-    await applyLookToAll(session, "page", siteWide);
+    await applyLookToAll(session, "page", siteWide, () => undefined);
 
     const footer = session.history.document.getState().layout.footer;
     const inside = (footer[0]?.props.content as NodeDoc[] | undefined) ?? [];
@@ -618,7 +620,7 @@ describe("Apply Look to Every… in a Blog's design (#936)", () => {
       1,
     );
 
-    await applyLookToAll(session, "site", siteWideForTest());
+    await applyLookToAll(session, "site", siteWideForTest(), () => undefined);
     expect(lookOf(designButton(session)?.props)).toEqual(LOOK);
   });
 
@@ -631,7 +633,7 @@ describe("Apply Look to Every… in a Blog's design (#936)", () => {
     session.select("mine");
     const siteWide = siteWideForTest();
 
-    await applyLookToAll(session, "page", siteWide);
+    await applyLookToAll(session, "page", siteWide, () => undefined);
 
     expect(lookOf(designButton(session)?.props)).toEqual(LOOK);
     expect(siteWide.asked[0]?.description).toBe(
