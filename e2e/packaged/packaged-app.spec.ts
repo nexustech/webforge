@@ -21,6 +21,7 @@ import { startSftpServer } from "@webforge/test-utils/sftp";
 import { FONT_BUDGET_BYTES, FONT_CATALOGUE } from "@webforge/themes";
 import { placeCaret } from "../app/caret.js";
 import { desktopVersion } from "../app/launch.js";
+import { saveStatus } from "../app/save-status.js";
 import { CANVAS_FRAME } from "../app/selectors.js";
 import { appWindow, closeAsAPerson, startOverCdp } from "../cdp-app.js";
 
@@ -438,7 +439,12 @@ test("leaves no copied images in the user's data once it has quit (R13d)", async
   mkdirSync(kept, { recursive: true });
   writeFileSync(join(kept, "a".repeat(64)), "bytes");
 
-  // An edit not yet saved: typed, then closed straight away, well inside autosave's 2 s pause.
+  // The site main has open, shown afresh: an earlier test opened it through the API, as the
+  // editor's New Site does before it reloads the window, so this window still showed the one before.
+  await page.reload();
+  // An edit not yet saved: typed once the editor has saved the site as it opened, then closed
+  // straight away, well inside autosave's 2 s pause.
+  await expect(saveStatus(page)).toHaveText("Saved", { timeout: 30_000 });
   const heading = page
     .frameLocator(CANVAS_FRAME)
     .locator(".site-heading [contenteditable]")
@@ -448,6 +454,21 @@ test("leaves no copied images in the user's data once it has quit (R13d)", async
   await placeCaret(heading, "end");
   await page.keyboard.type(" today");
   await expect(heading).toHaveText(/ today$/);
+  // The edit has reached the site: waiting for its save.
+  await expect(saveStatus(page)).toHaveAttribute("data-status", "unsaved");
+
+  // The site the edit is in: the last opened, in the tests' folder.
+  const fileName = await page.evaluate(
+    async () =>
+      (
+        await (
+          window as unknown as {
+            webforge: { project: { getCurrent(): Promise<{ fileName: string } | null> } };
+          }
+        ).webforge.project.getCurrent()
+      )?.fileName,
+  );
+  if (fileName === undefined) throw new Error("No site is open to save");
 
   // Closed as the person closes it, so Webforge saves the edit (#2433) and quits through
   // will-quit, not a kill.
@@ -456,7 +477,7 @@ test("leaves no copied images in the user's data once it has quit (R13d)", async
   const [code] = (await exited) as [number | null];
 
   expect(code).toBe(0);
-  const site = ProjectStore.open(join(siteDir, "From the dialog.wforge"), { readOnly: true });
+  const site = ProjectStore.open(join(siteDir, fileName), { readOnly: true });
   try {
     expect(JSON.stringify(site.readSite()), "the site, as its close saved it").toContain(" today");
   } finally {

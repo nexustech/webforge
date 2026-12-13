@@ -56,8 +56,10 @@ export async function appWindow(browser: Browser): Promise<Page> {
 
 /**
  * What {@link closeAsAPerson} runs in PowerShell on Windows: each visible, unowned top-level window
- * of process `$Id` (its own windows, as the taskbar shows them) gets `WM_CLOSE`, as its title bar's
- * close button sends it; the count closed is printed. No other process's windows are touched.
+ * (as the taskbar shows them) of the app's process or a process under it gets `WM_CLOSE`, as its
+ * title bar's close button sends it; the count closed is printed. The window belongs to Electron's
+ * main process, which can be a child of the one started (Playwright's launch). No other process's
+ * windows are touched.
  */
 const CLOSE_WINDOWS = String.raw`
 Add-Type -TypeDefinition @'
@@ -70,13 +72,13 @@ public static class WebforgeClose {
   [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
   [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr window, uint relation);
   [DllImport("user32.dll")] static extern bool PostMessage(IntPtr window, uint message, IntPtr w, IntPtr l);
-  public static int Close(uint process) {
+  public static int Close(uint[] processes) {
     int closed = 0;
     EnumWindows((window, data) => {
       uint id;
       GetWindowThreadProcessId(window, out id);
       // GW_OWNER (4): a window with no owner is one the taskbar shows. WM_CLOSE is 0x10.
-      if (id == process && IsWindowVisible(window) && GetWindow(window, 4) == IntPtr.Zero) {
+      if (Array.IndexOf(processes, id) >= 0 && IsWindowVisible(window) && GetWindow(window, 4) == IntPtr.Zero) {
         PostMessage(window, 0x10, IntPtr.Zero, IntPtr.Zero);
         closed++;
       }
@@ -86,15 +88,27 @@ public static class WebforgeClose {
   }
 }
 '@
-[WebforgeClose]::Close(__PID__)
+$ids = New-Object System.Collections.Generic.List[uint32]
+$ids.Add([uint32]__PID__)
+$all = @(Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId)
+do {
+  $added = $false
+  foreach ($each in $all) {
+    if ($ids.Contains([uint32]$each.ParentProcessId) -and -not $ids.Contains([uint32]$each.ProcessId)) {
+      $ids.Add([uint32]$each.ProcessId)
+      $added = $true
+    }
+  }
+} while ($added)
+[WebforgeClose]::Close($ids.ToArray())
 `;
 
 /**
  * Closes the app `child` as a person does, so main's last save runs first (#2433), never with
  * `window.close()` from the page, which destroys the window without its `close` event.
- * - Windows: each of `child`'s own windows gets the close its title bar's button sends
- *   (`WM_CLOSE`, {@link CLOSE_WINDOWS}). .NET's `Process.CloseMainWindow()` finds no main window
- *   for Electron's, so it isn't used.
+ * - Windows: each window of `child`, or of a process under it, gets the close its title bar's
+ *   button sends (`WM_CLOSE`, {@link CLOSE_WINDOWS}). .NET's `Process.CloseMainWindow()` looks at
+ *   the one process only, which isn't always the one that owns the window.
  * - macOS and Linux: `SIGTERM`, which Electron turns into `app.quit()` (its `Browser::Quit`): the
  *   path Cmd+Q and a log-out take, asking each window to close through its `close` event.
  * It returns once the close is asked for; the caller waits for the app's exit.
