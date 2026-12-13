@@ -359,6 +359,17 @@ describe("the storage writer thread (R13b)", () => {
     threads.push(thread);
     return thread;
   };
+  /** {@link startThread}, keeping each message the main thread posts to the writer in `posted`. */
+  const recordedThread = (posted: unknown[]) => () => {
+    const thread = startThread();
+    const post = thread.postMessage.bind(thread);
+    return Object.assign(thread, {
+      postMessage: (message: unknown, transfer?: readonly ArrayBuffer[]) => {
+        posted.push(message);
+        post(message, transfer);
+      },
+    });
+  };
 
   /** A 50 MB PNG: a real header claiming 2000 × 1500, then filler. */
   function bigPng(): Uint8Array {
@@ -391,11 +402,15 @@ describe("the storage writer thread (R13b)", () => {
       ProjectStore.create(sitePath, { name: "Large" }).close();
       const photo = join(dir, "poster.png");
       writeFileSync(photo, bigPng());
-      const session = new ProjectSession({}, { writer: createStorageWriter(startThread) });
+      const posted: unknown[] = [];
+      const session = new ProjectSession(
+        {},
+        { writer: createStorageWriter(recordedThread(posted)) },
+      );
       // Opening the site starts the writer thread, before the import.
       await session.open(sitePath);
       try {
-        await expectQuickImport(session, photo);
+        await expectQuickImport(session, photo, posted);
       } finally {
         await session.close();
       }
@@ -487,8 +502,21 @@ describe("the storage writer thread (R13b)", () => {
    */
   const MAIN_THREAD_BUDGET_MS = 100;
 
-  /** Imports `photo`, checking the main thread is never held up for long. */
-  async function expectQuickImport(session: ProjectSession, photo: string) {
+  /** Whether `value` holds bytes anywhere in it: a typed array, a buffer or an `ArrayBuffer`. */
+  const holdsBytes = (value: unknown): boolean =>
+    value instanceof ArrayBuffer ||
+    ArrayBuffer.isView(value) ||
+    (typeof value === "object" && value !== null && Object.values(value).some(holdsBytes));
+
+  /**
+   * Imports `photo`, checking the main thread never holds its bytes, and is never held up for long.
+   * `posted` is what the main thread has sent the writer thread so far.
+   */
+  async function expectQuickImport(session: ProjectSession, photo: string, posted: unknown[]) {
+    // The import's work is the writer thread's (#2458): the main thread sends it the file's path,
+    // and the writer reads, checks and hashes it, so no message to it carries the bytes. This is
+    // what the test holds; a main thread that read the file itself would send `{ data }` instead.
+    const sentBefore = posted.length;
     // The CPU time this thread spent while the import ran, which an IPC call would wait behind: a
     // total under the budget means no single hold-up reached it. CPU time rather than wall or
     // event-loop time, which a loaded machine stretches (CI runs test files side by side). It
@@ -498,13 +526,22 @@ describe("the storage writer thread (R13b)", () => {
     const result = await scoped(session).importFile("poster", "poster.png", { path: photo });
     const { user, system } = process.threadCpuUsage(before);
     const busy = (user + system) / 1000;
+    const sent = posted.slice(sentBefore);
 
     expect(result).toMatchObject({
       status: "stored",
       size: MAX_MEDIA_BYTES,
       media: { kind: "image", mimeType: "image/png", width: 2000, height: 1500 },
     });
-    expect(busy).toBeLessThan(MAIN_THREAD_BUDGET_MS);
+    expect(sent).toContainEqual(
+      expect.objectContaining({ type: "prepare", source: { path: photo } }),
+    );
+    expect(sent.filter(holdsBytes)).toEqual([]);
+    // A coarse backstop, scaled to the run's workers as the close's is (ADR 0014): a loaded
+    // machine's switching costs this thread CPU time too, and an import read 109 ms in a full local
+    // run (#2458). Not the guard itself: at a scale of 2 or more it would let through an import
+    // that hashed the image on this thread (203–313 ms), which the check on `sent` catches.
+    expect(busy).toBeLessThan(scaledTestTimeout(MAIN_THREAD_BUDGET_MS));
     const blob = await scoped(session).readMedia(result.status === "stored" ? result.hash : "");
     expect(blob?.data.byteLength).toBe(MAX_MEDIA_BYTES);
   }
