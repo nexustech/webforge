@@ -1,5 +1,5 @@
 import { simpleModeCodes } from "@webforge/editor-ui/simple-mode";
-import { countOneOffUses, type OneOffUse, OWN_COLORS_MAX } from "@webforge/model";
+import { countOneOffUses, DEFAULT_THEME, type OneOffUse, OWN_COLORS_MAX } from "@webforge/model";
 import { hexOf } from "@webforge/themes";
 import { describe, expect, it } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
@@ -15,7 +15,9 @@ import {
   pagesShowing,
   renameOwnColor,
   setOwnColor,
+  withOwnColor,
 } from "./own-colours.js";
+import { withPaletteColor } from "./theme-edits.js";
 
 describe("your colours (TC-1b, #1218)", () => {
   const SKY = { l: 0.7, c: 0.12, h: 230 };
@@ -283,5 +285,21 @@ describe("a one-off given the nearest of your colours (TC-4, #1222)", () => {
       await applyNearestOwnColor(session, themeAsksForTest(), "#1f6feb", isColorField, true),
     ).toBeUndefined();
     expect(labels().at(-1)).toBe("Used a colour twice");
+  });
+});
+
+describe("a colour being chosen, as its change would make the theme (5.30)", () => {
+  const RED = { l: 0.6, c: 0.2, h: 30 };
+
+  it("sets a reversed section's colour, and one of your colours", () => {
+    expect(
+      withPaletteColor(DEFAULT_THEME, "inverse", "base-100", RED).inverse?.["base-100"],
+    ).toEqual(RED);
+    const theme = {
+      ...DEFAULT_THEME,
+      ownColors: [{ id: "csky", name: "Sky", color: { l: 0.7, c: 0.12, h: 230 } }],
+    };
+    expect(withOwnColor(theme, "csky", RED).ownColors?.[0]?.color).toEqual(RED);
+    expect(theme.ownColors[0]?.color).toEqual({ l: 0.7, c: 0.12, h: 230 });
   });
 });

@@ -352,10 +352,10 @@ function ItemPreview({
  * of its CSS for each state of the item and theme (3.13a review); a before and after are kept
  * both, so switching between them draws nothing again.
  *
- * Drawn in `context`: Theme Studio's kinds and sample page with {@link previewContext}'s sample
- * details (#1450); the person's own item with what the canvas draws it with ({@link
- * ownItemContext}, #1772), a getter that gives a new context once Site Settings change, drawing the
- * preview shown again; or, without one, the editor's context. With `note` (unless false), a
+ * Drawn in `context`: Theme Studio's kinds and sample page with `previewContext`'s sample details
+ * (`preview-samples.ts`, #1450); the person's own item with what the canvas draws it with
+ * (`ownItemContexts` there, #1772), a getter that gives a new context once Site Settings change,
+ * drawing the preview shown again; or, without one, the editor's context. With `note` (unless false), a
  * preview says under it what the previews show of the samples, or why an item shows nothing
  * (#1785): the first device shown does, once for all.
  */

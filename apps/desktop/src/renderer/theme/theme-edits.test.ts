@@ -6,7 +6,6 @@ import type { Announcement } from "../editor/editor-session.js";
 import { siteWideForTest } from "../testing/fixtures.js";
 import { answering, BRAND, setUp, toastsOf } from "../testing/theme-edits.test-helper.js";
 import { themeAsksForTest } from "../testing/theme-fixtures.js";
-import { withOwnColor } from "./own-colours.js";
 import { TOKEN_CONTROLS, tokenKey } from "./theme-controls.js";
 import {
   lookReach,
@@ -702,17 +701,5 @@ describe("a colour being chosen, as its change would make the theme (5.30)", () 
     expect(next.colors.primary).toEqual(RED);
     expect(next.inverse?.primary).toMatchObject({ c: RED.c, h: RED.h });
     expect(theme.colors.primary).toEqual(DEFAULT_THEME.colors.primary);
-  });
-
-  it("sets a reversed section's colour, and one of your colours", () => {
-    expect(
-      withPaletteColor(DEFAULT_THEME, "inverse", "base-100", RED).inverse?.["base-100"],
-    ).toEqual(RED);
-    const theme = {
-      ...DEFAULT_THEME,
-      ownColors: [{ id: "csky", name: "Sky", color: { l: 0.7, c: 0.12, h: 230 } }],
-    };
-    expect(withOwnColor(theme, "csky", RED).ownColors?.[0]?.color).toEqual(RED);
-    expect(theme.ownColors[0]?.color).toEqual({ l: 0.7, c: 0.12, h: 230 });
   });
 });
