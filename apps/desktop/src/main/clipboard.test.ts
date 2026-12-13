@@ -17,6 +17,7 @@ import {
   type ClipboardMediaImport,
   type ClipboardSite,
   createElementClipboard,
+  elementClipboardFeature,
   filePaths,
   type SystemClipboard,
   systemClipboard,
@@ -465,5 +466,23 @@ describe("systemClipboard", () => {
       kind: "image",
       png: undefined,
     });
+  });
+});
+
+describe("elementClipboardFeature (#2003)", () => {
+  it("forgets copied images before the site closes, as the running Webforge quits", async () => {
+    const forgetKept = vi.fn();
+
+    await elementClipboardFeature({ forgetKept }, true).closing?.();
+
+    expect(forgetKept).toHaveBeenCalledOnce();
+  });
+
+  it("forgets none on a second launch's quit: they're the running Webforge's", async () => {
+    const forgetKept = vi.fn();
+
+    await elementClipboardFeature({ forgetKept }, false).closing?.();
+
+    expect(forgetKept).not.toHaveBeenCalled();
   });
 });
