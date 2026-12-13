@@ -565,7 +565,7 @@ export function AddToColours({
   /** The names the person's colours have: a new one can't repeat one, whatever its case. */
   readonly taken: readonly string[];
   /** Whether an add waits for a version to be saved first (#1949): see {@link OneOffToOwn}. */
-  readonly saving?: SavingFirst | undefined;
+  readonly saving: SavingFirst;
   readonly onAdd: (name: string) => Promise<boolean>;
   readonly onLater: () => void;
 }) {
