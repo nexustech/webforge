@@ -31,7 +31,10 @@ const bakery: NewSiteRequest = {
   template: "cafe",
 };
 
-function setUp(dialogs: Partial<ProjectDialogs> = {}, options: Partial<ProjectDeps> = {}) {
+function setUp(
+  dialogs: Partial<ProjectDialogs> = {},
+  options: Partial<Omit<ProjectDeps, "session" | "dialogs">> = {},
+) {
   const fake = fakeIpc();
   const session = {
     create: vi.fn(() => opened),
@@ -76,7 +79,7 @@ function setUp(dialogs: Partial<ProjectDialogs> = {}, options: Partial<ProjectDe
   return { invoke, invokeRaw, invokeFrom, session };
 }
 
-describe("registerProjectHandlers", () => {
+describe("projectFeature", () => {
   it("creates a site at the path chosen in the save dialog, which offers its name", async () => {
     const chooseNewProjectPath = vi.fn(async (_name: string) => "/sites/Bakery.wforge");
     const { invoke, session } = setUp({ chooseNewProjectPath });

@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 import { templatesChannels } from "../shared/ipc/templates.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { IPC_FAILED } from "./ipc.js";
-import { registerTemplatesHandlers } from "./templates-ipc.js";
+import { templatesFeature } from "./templates-ipc.js";
 
 /**
  * New Site's list of templates, called as from the app's page, or from another frame when
@@ -15,7 +15,7 @@ import { registerTemplatesHandlers } from "./templates-ipc.js";
  */
 function invoker(trusted = true) {
   const fake = fakeIpc();
-  registerTemplatesHandlers(fake.ipc, trustedSender, readTemplates);
+  templatesFeature({ templates: readTemplates }).register?.(fake.ipc, trustedSender);
   return () =>
     trusted
       ? fake.invoke(templatesChannels.list)
@@ -25,7 +25,7 @@ function invoker(trusted = true) {
 /** The templates New Site lists: every one the app ships but Blank, which it offers on its own. */
 const LISTED = TEMPLATE_IDS.filter((id) => id !== BLANK_TEMPLATE_ID);
 
-describe("registerTemplatesHandlers (2.14a)", () => {
+describe("templatesFeature (2.14a)", () => {
   const tempDir = tempDirFactory("webforge-thumbnails-");
 
   it("lists the templates the app ships, without their content, with their thumbnails", async () => {
@@ -57,9 +57,10 @@ describe("registerTemplatesHandlers (2.14a)", () => {
 
   it("sends no thumbnail for a template without one (2.14b)", async () => {
     const fake = fakeIpc();
-    registerTemplatesHandlers(fake.ipc, trustedSender, () =>
-      readTemplates().map((folder) => ({ ...folder, thumbnail: "/no/such/thumbnail.png" })),
-    );
+    templatesFeature({
+      templates: () =>
+        readTemplates().map((folder) => ({ ...folder, thumbnail: "/no/such/thumbnail.png" })),
+    }).register?.(fake.ipc, trustedSender);
     const listed = await fake.invoke(templatesChannels.list);
     expect(listed).toEqual(LISTED.map((id) => expect.objectContaining({ id, thumbnail: null })));
   });
@@ -74,7 +75,7 @@ describe("registerTemplatesHandlers (2.14a)", () => {
     writeFileSync(thumbnail, new Uint8Array([0x89, 0x50, 0x4e, 0x47]));
     const read = vi.fn(() => readTemplates().map((folder) => ({ ...folder, thumbnail })));
     const fake = fakeIpc();
-    registerTemplatesHandlers(fake.ipc, trustedSender, read);
+    templatesFeature({ templates: read }).register?.(fake.ipc, trustedSender);
     const list = () => fake.invoke(templatesChannels.list);
 
     const first = await list();

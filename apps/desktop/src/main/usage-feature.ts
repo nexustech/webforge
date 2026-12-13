@@ -4,7 +4,7 @@ import type { UpdateChannel } from "../shared/update-channel.js";
 import type { AppFeature } from "./app-feature.js";
 import type { AppElectron } from "./app-parts.js";
 import type { CrashReports } from "./crash-reports.js";
-import { type DiagnosticsParts, registerDiagnosticsHandlers } from "./diagnostics-ipc.js";
+import { type DiagnosticsParts, diagnosticsFeature } from "./diagnostics-ipc.js";
 import type { NativeDialogs } from "./dialogs.js";
 import { registerDomain } from "./ipc.js";
 import { logFailure } from "./log.js";
@@ -50,10 +50,10 @@ export function usageFeature(
       );
       // Help › Diagnostics… (5.41, BD-2): the summary once it has loaded.
       if (diagnostics !== undefined) {
-        registerDiagnosticsHandlers(ipc, isTrustedSender, {
+        diagnosticsFeature({
           ...diagnostics,
           summary: async () => (made === undefined ? undefined : made),
-        });
+        }).register(ipc, isTrustedSender);
       }
     },
     started: () => {
