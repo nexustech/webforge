@@ -10,12 +10,12 @@ import { expect } from "@playwright/test";
 // worker that ends early). Used by `cdp-app.ts`' close and `autosave.spec.ts`' session end.
 
 /** What a made-ready script did once told, as {@link PreparedShell.act} gives it. */
-export type ShellResult = {
+type ShellResult = {
   /** The script's exit code: 0 when it acted, its own codes otherwise. */
   readonly code: number | null;
   /** The last line it printed, its answer. */
   readonly last: string;
-  /** All it printed, for a failure's message. */
+  /** All it printed, and wrote as errors, for a failure's message. */
   readonly output: string;
 };
 
@@ -42,11 +42,17 @@ export async function preparedPowerShell(
       "-NoProfile",
       "-NonInteractive",
       "-EncodedCommand",
-      Buffer.from(script, "utf16le").toString("base64"),
+      // No progress records: PowerShell writes them to its error stream as CLIXML.
+      Buffer.from(`$ProgressPreference = 'SilentlyContinue'` + "\n" + script, "utf16le").toString(
+        "base64",
+      ),
     ],
     { stdio: ["pipe", "pipe", "pipe"] },
   );
+  /** What the script printed: its `ready` and its answer. */
   let output = "";
+  /** What it wrote as errors, kept apart so they're never taken for its answer. */
+  let errors = "";
   let failure: Error | undefined;
   shell.stdout.setEncoding("utf8");
   shell.stderr.setEncoding("utf8");
@@ -54,7 +60,7 @@ export async function preparedPowerShell(
     output += chunk;
   });
   shell.stderr.on("data", (chunk: string) => {
-    output += chunk;
+    errors += chunk;
   });
   shell.on("error", (error) => {
     failure = error;
@@ -68,8 +74,11 @@ export async function preparedPowerShell(
     () => null,
   );
   const running = () => shell.exitCode === null && shell.signalCode === null;
+  const printed = () =>
+    [output.trim(), errors.trim() && `errors: ${errors.trim()}`].filter(Boolean).join("; ") ||
+    "nothing";
   const said = () =>
-    `PowerShell ${failure === undefined ? `exited ${String(shell.exitCode)}` : `failed: ${failure.message}`}; it printed: ${output.trim() || "nothing"}`;
+    `PowerShell ${failure === undefined ? `exited ${String(shell.exitCode)}` : `failed: ${failure.message}`}; it printed: ${printed()}`;
   try {
     await expect
       .poll(() => /^ready\r?$/m.test(output) || !running() || failure !== undefined, {
@@ -91,7 +100,7 @@ export async function preparedPowerShell(
       shell.stdin.end(`${word}${args === undefined ? "" : ` ${args}`}\n`);
       const code = await exited;
       if (failure !== undefined) throw new Error(`PowerShell couldn't ${word}: ${said()}`);
-      return { code, last: output.trim().split(/\r?\n/).at(-1) ?? "", output: output.trim() };
+      return { code, last: output.trim().split(/\r?\n/).at(-1) ?? "", output: printed() };
     },
     dispose() {
       if (running()) shell.kill();
