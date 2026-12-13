@@ -70,25 +70,22 @@ export const themePanelArea: Area<WindowContext> = {
       preferences,
     });
     const removeCommands = registerThemeCommands(commands, panels, studio);
-    const removeStudio = registerThemeStudio(windowDialogs, session, studio, {
+    const removeStudio = registerThemeStudio(windowDialogs, session, {
+      studio,
       siteWide,
       ownThemes,
       itemPreviews: studioPreviews,
     });
-    const removeOwn = registerOwnThemes(windowDialogs, session, ownThemes);
-    const removeStyle = registerStyleDialog(
-      windowDialogs,
-      commands,
-      session,
+    const removeOwn = registerOwnThemes(windowDialogs, session, { ownThemes });
+    const removeStyle = registerStyleDialog(windowDialogs, session, {
+      registry: commands,
       preferences,
-      createStyleDialog(),
-      {
-        asks: { siteWide, names: ownThemes, notify: (message) => toast(message) },
-        // The first device shown says what the previews show, once (#1785).
-        itemPreviews: (node, device, note) => itemPreviews(node, device, undefined, note),
-        itemCss: itemCssThrough(api),
-      },
-    );
+      state: createStyleDialog(),
+      asks: { siteWide, names: ownThemes, notify: (message) => toast(message) },
+      // The first device shown says what the previews show, once (#1785).
+      itemPreviews: (node, device, note) => itemPreviews(node, device, undefined, note),
+      itemCss: itemCssThrough(api),
+    });
     return disposers(removePanel, removeCommands, removeStudio, removeOwn, removeStyle, stopTip)
       .dispose;
   },

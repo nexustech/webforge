@@ -15,8 +15,14 @@ import { OwnThemeDialogs } from "./OwnThemeDialogs.js";
 export function registerOwnThemes(
   dialogs: WindowDialogRegistry,
   session: EditorSession,
-  ownThemes: OwnThemes,
-  unload: Pick<EventTarget, "addEventListener" | "removeEventListener"> = window,
+  {
+    ownThemes,
+    unload = window,
+  }: {
+    readonly ownThemes: OwnThemes;
+    /** The window's own events, where it closes: the app's window, another in a test. */
+    readonly unload?: Pick<EventTarget, "addEventListener" | "removeEventListener">;
+  },
 ): () => void {
   function Dialogs() {
     const site = useDocument(session, (doc) => doc.theme);

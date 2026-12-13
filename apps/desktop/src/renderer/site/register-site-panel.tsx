@@ -2,7 +2,7 @@ import { plural, t } from "@webforge/i18n";
 import { type CollectionId, collectionById, type SiteDoc } from "@webforge/model";
 import { FilesIcon } from "lucide-react";
 import { useStore } from "zustand";
-import { createStore, type StoreApi } from "zustand/vanilla";
+import type { StoreApi } from "zustand/vanilla";
 import type { ChosenPostFiles } from "../../shared/ipc/posts.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { useDocument, useUi } from "../editor/use-document.js";
@@ -48,13 +48,21 @@ import {
  */
 export function pagesPanelActions(
   session: EditorSession,
-  siteWide: Pick<SiteWideConfirm, "confirmSiteWide">,
-  published: () => boolean = () => false,
-  imports?: PostImports,
+  {
+    siteWide,
+    published,
+    imports,
+  }: {
+    readonly siteWide: Pick<SiteWideConfirm, "confirmSiteWide">;
+    /** Whether the site has been published, so a page's old address is kept (#862). */
+    readonly published: () => boolean;
+    /** *Import Posts…*'s files and messages (6.10b). */
+    readonly imports: PostImports;
+  },
 ): PagesPanelActions {
   return {
     importPosts: (collectionId) => {
-      if (imports !== undefined) void importChosenPosts(session, collectionId, imports);
+      void importChosenPosts(session, collectionId, imports);
     },
     show: (pageId) => session.showPage(pageId),
     add: (name) => {
@@ -182,6 +190,16 @@ export async function importChosenPosts(
   }
 }
 
+/** What registering the Site panel takes besides the panels and the session. */
+export type SitePanelDeps = {
+  /** Asks before a change to every page (D7), and says while a version is saved first (#1949). */
+  readonly siteWide: Pick<SiteWideConfirm, "confirmSiteWide" | "savingFirst" | "subscribe">;
+  /** The year the site was last published in, none when it hasn't been (F-CM-8, #862). */
+  readonly publishedYear: StoreApi<number | undefined>;
+  /** *Import Posts…*'s files and messages (6.10b). */
+  readonly imports: PostImports;
+};
+
 /**
  * Adds the Site panel to the right column, as the tab after Edit (UI1, ADR 0008), in Simple and
  * Advanced mode: Pages, and the navigation Menu under them. Returns a function that removes it.
@@ -189,15 +207,10 @@ export async function importChosenPosts(
 export function registerSitePanel(
   panels: PanelRegistry,
   session: EditorSession,
-  /** Asks before a change to every page (D7), and says while a version is saved first (#1949). */
-  siteWide: Pick<SiteWideConfirm, "confirmSiteWide" | "savingFirst" | "subscribe">,
-  /** The year the site was last published in, none when it hasn't been (F-CM-8, #862). */
-  publishedYear: StoreApi<number | undefined> = createStore<number | undefined>(() => undefined),
-  /** *Import Posts…*'s files and messages (6.10b); none in stories, where it does nothing. */
-  imports?: PostImports,
+  { siteWide, publishedYear, imports }: SitePanelDeps,
 ): () => void {
   const published = () => publishedYear.getState() !== undefined;
-  const actions = pagesPanelActions(session, siteWide, published, imports);
+  const actions = pagesPanelActions(session, { siteWide, published, imports });
   const menuActions = menuPanelActions(session);
   const linkContext = () => {
     const site = session.history.document.getState();

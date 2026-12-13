@@ -13,8 +13,14 @@ import { StyleDialog, type StylePreviews } from "./StyleDialog.js";
 import { openStyle, styledItem } from "./style-apply.js";
 import type { StyleDialogState } from "./style-state.js";
 
-/** What the dialog asks with and draws. */
-type StyleDialogOptions = {
+/** What registering *Style this ‹kind›…* takes besides the window's dialogs and the session. */
+type StyleDialogDeps = {
+  /** The command palette and menus, where its command goes. */
+  readonly registry: CommandRegistry;
+  /** The editor level, Content mode's lock and the person's choices. */
+  readonly preferences: PreferencesStore;
+  /** Whether it's open, and what it's choosing. */
+  readonly state: StoreApi<StyleDialogState>;
   readonly asks: ThemeAsks;
   readonly itemPreviews: StylePreviews;
   /** The worker and clipboard for the *CSS* tab in Advanced mode (3.14). */
@@ -30,11 +36,8 @@ type StyleDialogOptions = {
  */
 export function registerStyleDialog(
   dialogs: WindowDialogRegistry,
-  registry: CommandRegistry,
   session: EditorSession,
-  preferences: PreferencesStore,
-  state: StoreApi<StyleDialogState>,
-  { asks, itemPreviews, itemCss }: StyleDialogOptions,
+  { registry, preferences, state, asks, itemPreviews, itemCss }: StyleDialogDeps,
 ): () => void {
   // The CSS tab points at the Stylesheet panel (3.14, 6.8), through its command.
   const css: ItemCssServices = {

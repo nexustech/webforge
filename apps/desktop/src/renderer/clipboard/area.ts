@@ -18,15 +18,13 @@ export const clipboardCommandsArea: Area<EditorContext> = {
   uses: [SiteWide],
   register: ({ api, engine, session, commands, preferences, use }) =>
     engine.whileMounted(({ connection }) => {
-      const clipboardCommands = registerClipboardCommands(
-        commands,
-        session,
-        api.clipboard,
-        connection.flush,
-        (message) => toast(message),
-        sharedCutConfirmation(session, use(SiteWide)),
-        () => preferences.getState().preferences.editorLevel,
-      );
+      const clipboardCommands = registerClipboardCommands(commands, session, {
+        clipboard: api.clipboard,
+        beforeAction: connection.flush,
+        notify: (message) => toast(message),
+        confirmSharedCut: sharedCutConfirmation(session, use(SiteWide)),
+        level: () => preferences.getState().preferences.editorLevel,
+      });
       const stopLock = followLayoutLock(preferences, clipboardCommands.setLayoutLocked);
       // Several selected elements (1.31): Cut and Copy act on one.
       const stopSelection = session.ui.subscribe((ui) =>

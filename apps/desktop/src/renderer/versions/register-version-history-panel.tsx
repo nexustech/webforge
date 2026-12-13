@@ -15,12 +15,28 @@ export const VERSION_HISTORY_PANEL_ID = "versionHistory";
  */
 export function registerVersionHistoryPanel(
   panels: PanelRegistry,
-  list: VersionList,
-  actions: Pick<
-    VersionActions,
-    "preview" | "restore" | "republish" | "rename" | "keep" | "remove" | "openAsNewSite" | "cleanUp"
-  >,
-  onSave: () => void,
+  {
+    list,
+    actions,
+    onSave,
+  }: {
+    /** The site's versions, listed again each time the panel is shown. */
+    readonly list: VersionList;
+    /** What each version's menu does. */
+    readonly actions: Pick<
+      VersionActions,
+      | "preview"
+      | "restore"
+      | "republish"
+      | "rename"
+      | "keep"
+      | "remove"
+      | "openAsNewSite"
+      | "cleanUp"
+    >;
+    /** *Save a Version…*: asks for its name. */
+    readonly onSave: () => void;
+  },
 ): () => void {
   function VersionHistory() {
     const state = useStore(list.state);

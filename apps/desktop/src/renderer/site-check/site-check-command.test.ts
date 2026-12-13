@@ -57,7 +57,7 @@ describe("registerSiteCheckCommand", () => {
     const commands = createCommandRegistry();
     const panels = { show: vi.fn() };
     const state = createStore<{ report: CheckReport }>()(() => ({ report }));
-    const remove = registerSiteCheckCommand(commands, panels, "siteCheck", state);
+    const remove = registerSiteCheckCommand(commands, { panels, panelId: "siteCheck", state });
     return { commands, panels, state, remove };
   }
 
@@ -112,7 +112,7 @@ describe("Site Check in the usage summary (5.40)", () => {
     const state = createStore<{ report: CheckReport }>()(() => ({
       report: reportOf({ must: 2, should: 0, tip: 1 }),
     }));
-    registerSiteCheckCommand(commands, panels, "siteCheck", state);
+    registerSiteCheckCommand(commands, { panels, panelId: "siteCheck", state });
 
     commands.run(COMMAND_IDS.siteCheck);
 

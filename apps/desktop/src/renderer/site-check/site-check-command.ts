@@ -34,9 +34,17 @@ export function siteCheckStatus(report: CheckReport): {
  */
 export function registerSiteCheckCommand(
   commands: Pick<CommandRegistry, "register" | "update">,
-  panels: Pick<PanelRegistry, "show">,
-  panelId: string,
-  state: ReadonlyStore<{ readonly report: CheckReport }>,
+  {
+    panels,
+    panelId,
+    state,
+  }: {
+    /** Where its panel is shown. */
+    readonly panels: Pick<PanelRegistry, "show">;
+    readonly panelId: string;
+    /** The latest check's report, which the button shows as it changes. */
+    readonly state: ReadonlyStore<{ readonly report: CheckReport }>;
+  },
 ): () => void {
   const remove = commands.register({
     id: COMMAND_IDS.siteCheck,

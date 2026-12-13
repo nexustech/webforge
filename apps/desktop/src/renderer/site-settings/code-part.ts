@@ -212,8 +212,15 @@ const hasOwnCode = ({ code, settings }: SiteDoc) =>
 export function registerSiteCode(
   registry: SettingsRegistry,
   session: EditorSession,
-  preferences: Pick<PreferencesStore, "getState" | "subscribe">,
-  commands: Pick<CommandRegistry, "register" | "update">,
+  {
+    preferences,
+    commands,
+  }: {
+    /** The editor level: Advanced mode shows Custom Code (T2). */
+    readonly preferences: Pick<PreferencesStore, "getState" | "subscribe">;
+    /** The command palette and menus. */
+    readonly commands: Pick<CommandRegistry, "register" | "update">;
+  },
 ): () => void {
   /** Whether Settings shows Custom Code: in Advanced mode, or once the site has code of its own. */
   const shown = () =>
