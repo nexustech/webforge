@@ -10,7 +10,7 @@ import type { ProjectSession } from "./project-session.js";
 import { projectDepsForTest } from "./project-session.test-helper.js";
 import { siteCallsFeature } from "./site-calls.js";
 
-/** The project calls' deps without the session and dialogs, as `SiteCallsDeps.options` takes them. */
+/** The project calls' deps without session and dialogs, as `SiteCallsDeps.options` has them. */
 const optionsOf = ({ session: _session, dialogs: _dialogs, ...options }: ProjectDeps) => options;
 
 describe("siteCallsFeature (#985)", () => {

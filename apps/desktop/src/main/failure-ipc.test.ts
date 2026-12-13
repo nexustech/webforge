@@ -9,7 +9,7 @@ import { publishEvents } from "../shared/ipc/publish.js";
 import { siteEvents } from "../shared/ipc/site.js";
 import { updatesEvents } from "../shared/ipc/updates.js";
 import { versionsEvents } from "../shared/ipc/versions.js";
-import { registerFailureLog } from "./failure-ipc.js";
+import { failureLogFeature } from "./failure-ipc.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { IPC_FAILED } from "./ipc.js";
 import { setLogSink } from "./log.js";
@@ -22,7 +22,7 @@ afterEach(() => {
 /** The failure log's call, registered as the app registers it (#1981). */
 function setUp(now?: () => number) {
   const fake = fakeIpc();
-  registerFailureLog(fake.ipc, trustedSender, now);
+  failureLogFeature(now === undefined ? {} : { now }).register?.(fake.ipc, trustedSender);
   return fake;
 }
 
@@ -33,7 +33,7 @@ function invoker(now?: () => number) {
     fake.invoke(appChannels.logFailure, ...args);
 }
 
-describe("registerFailureLog (R12)", () => {
+describe("failureLogFeature (R12)", () => {
   it("logs where a handled failure happened and its code", async () => {
     const lines: string[] = [];
     setLogSink((_level, line) => lines.push(line));

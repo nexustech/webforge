@@ -2,18 +2,18 @@ import { dirname } from "node:path";
 import { t } from "@webforge/i18n/main";
 import type { App, BrowserWindow, Menu, Session, Shell, WebContents } from "electron";
 import { appChannels, appEvents } from "../shared/ipc/app.js";
-import type { AppFeature } from "./app-feature.js";
+import type { AppFeature, CallsFeature } from "./app-feature.js";
 import { applicationMenu, runMenuCommand } from "./app-menu.js";
-import { registerFailureLog } from "./failure-ipc.js";
-import { registerGuideHandlers } from "./guides.js";
-import { registerHelpHandlers } from "./help-ipc.js";
+import { failureLogFeature } from "./failure-ipc.js";
+import { guidesFeature } from "./guides.js";
+import { helpFeature } from "./help-ipc.js";
 import type { HelpWindows } from "./help-window.js";
 import { registerDomain } from "./ipc.js";
-import { licenceFiles, registerLicenceHandlers } from "./licences.js";
-import { registerReportHandlers } from "./report-ipc.js";
+import { licenceFiles, licencesFeature } from "./licences.js";
+import { reportFeature } from "./report-ipc.js";
 import type { ReportCalls } from "./report-problem.js";
 import { sendEvent } from "./send-event.js";
-import { registerSpellCheckHandlers } from "./spellcheck.js";
+import { spellCheckFeature } from "./spellcheck.js";
 
 /** What the app's own calls work with (#985). */
 export type AppCallsDeps = {
@@ -78,45 +78,47 @@ export function appCallsFeature(deps: AppCallsDeps): AppFeature {
           },
         },
       );
-      registerSpellCheckHandlers(
-        ipc,
-        isTrustedSender,
-        deps.session(),
-        deps.platform,
-        deps.app.getPreferredSystemLanguages(),
-      );
       deps.crashReports.registerHandlers(ipc, isTrustedSender);
-      registerFailureLog(ipc, isTrustedSender);
       const openExternal = (url: string) => deps.shell().openExternal(url);
-      registerGuideHandlers(ipc, isTrustedSender, openExternal);
-      // Help → Open-Source Licences (5.3): the build's notices, and Chromium's own.
-      registerLicenceHandlers(
-        ipc,
-        isTrustedSender,
-        licenceFiles({
-          packaged: deps.app.isPackaged,
-          platform: deps.platform,
-          appPath: deps.app.getAppPath(),
-          resourcesPath: process.resourcesPath,
-          execDir: dirname(process.execPath),
-        }),
-        (path) => deps.shell().openPath(path),
-      );
-      registerHelpHandlers(ipc, isTrustedSender, deps.helpWindows, openExternal);
       // Help › Report a Problem (OL-10): opened in the browser or mail app; nothing sent from here.
       // Its code is loaded when first used, never with main at start-up (#892).
       let report: Promise<ReportCalls> | undefined;
-      registerReportHandlers(ipc, isTrustedSender, () => {
-        report ??= import("./report-problem.js").then((loaded) =>
-          loaded.createReportCalls({
-            ...loaded.reportParts(deps.mainWindow, deps.reportDialogs),
-            version: deps.app.getVersion(),
-            email: loaded.REPORT_EMAIL,
-            openExternal,
+      // Calls only (`CallsFeature`): what this registers is all any of them does.
+      const parts: readonly CallsFeature[] = [
+        spellCheckFeature({
+          session: deps.session(),
+          platform: deps.platform,
+          systemLanguages: deps.app.getPreferredSystemLanguages(),
+        }),
+        failureLogFeature(),
+        guidesFeature({ openExternal }),
+        // Help → Open-Source Licences (5.3): the build's notices, and Chromium's own.
+        licencesFeature({
+          files: licenceFiles({
+            packaged: deps.app.isPackaged,
+            platform: deps.platform,
+            appPath: deps.app.getAppPath(),
+            resourcesPath: process.resourcesPath,
+            execDir: dirname(process.execPath),
           }),
-        );
-        return report;
-      });
+          openPath: (path) => deps.shell().openPath(path),
+        }),
+        helpFeature({ help: deps.helpWindows, openExternal }),
+        reportFeature({
+          calls: () => {
+            report ??= import("./report-problem.js").then((loaded) =>
+              loaded.createReportCalls({
+                ...loaded.reportParts(deps.mainWindow, deps.reportDialogs),
+                version: deps.app.getVersion(),
+                email: loaded.REPORT_EMAIL,
+                openExternal,
+              }),
+            );
+            return report;
+          },
+        }),
+      ];
+      for (const part of parts) part.register?.(ipc, isTrustedSender);
     },
   };
 }

@@ -4,7 +4,7 @@ import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { appChannels } from "../shared/ipc/app.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
-import { licenceFiles, registerLicenceHandlers } from "./licences.js";
+import { licenceFiles, licencesFeature } from "./licences.js";
 
 const tempDir = tempDirFactory("webforge-licences-");
 let dir: string;
@@ -30,12 +30,10 @@ const REACT = {
 /** The handlers over notices in `dir`, Chromium's at `chromium`, opened with `openPath`. */
 function setUp(openPath: (path: string) => Promise<string> = async () => "") {
   const fake = fakeIpc();
-  registerLicenceHandlers(
-    fake.ipc,
-    trustedSender,
-    { noticesDir: dir, chromium: join(dir, "LICENSES.chromium.html") },
+  licencesFeature({
+    files: { noticesDir: dir, chromium: join(dir, "LICENSES.chromium.html") },
     openPath,
-  );
+  }).register?.(fake.ipc, trustedSender);
   return { invoke: fake.invoke };
 }
 
