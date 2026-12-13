@@ -103,21 +103,21 @@ describe("Site panel", () => {
 
   it("asks before deleting a page, saying how many pages it changes (D7)", async () => {
     const session = sessionWith();
-    const answers = [false, true];
-    const confirmSiteWide = vi.fn(async () => answers.shift() ?? false);
-    const actions = pagesPanelActions(session, { confirmSiteWide });
+    const siteWide = siteWideForTest({ agree: false });
+    const actions = pagesPanelActions(session, siteWide);
     actions.add("About");
     const about = session.ui.getState().pageId;
     const pages = () => Object.keys(session.history.document.getState().pages);
 
     actions.remove(about);
-    await vi.waitFor(() => expect(confirmSiteWide).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(siteWide.asked).toHaveLength(1));
     expect(pages()).toContain(about);
+    siteWide.agree = true;
     actions.remove(about);
     await vi.waitFor(() => expect(pages()).not.toContain(about));
 
     // It is in the menu that every page shows: all 3 pages change.
-    expect(confirmSiteWide).toHaveBeenLastCalledWith({
+    expect(siteWide.asked.at(-1)).toEqual({
       action: "Delete Page “About”?",
       description: "This deletes the page and its content.",
       confirm: "Delete Page",

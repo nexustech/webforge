@@ -1,11 +1,7 @@
 import type { ThemeTokens } from "@webforge/model";
 import { useStore } from "zustand";
-import { createStore } from "zustand/vanilla";
 import type { OwnTheme } from "../../shared/ipc/themes.js";
-import type { OwnThemes, OwnThemesState } from "../editor/own-themes.js";
-
-/** No themes: for a Theme tab or Studio without My themes (stories, tests). */
-const NONE = createStore<OwnThemesState>()(() => ({ themes: [], question: null, deleted: [] }));
+import type { OwnThemes } from "../editor/own-themes.js";
 
 /**
  * The person's own themes to list (2.23): those in My themes on this computer, the site's own
@@ -27,10 +23,7 @@ export function ownThemeList(
 }
 
 /** {@link ownThemeList} from `ownThemes`' store, as it changes. */
-export function useOwnThemeList(
-  ownThemes: OwnThemes | undefined,
-  site: ThemeTokens,
-): readonly OwnTheme[] {
-  const { themes, deleted } = useStore(ownThemes?.store ?? NONE);
+export function useOwnThemeList(ownThemes: OwnThemes, site: ThemeTokens): readonly OwnTheme[] {
+  const { themes, deleted } = useStore(ownThemes.store);
   return ownThemeList(themes, site, deleted);
 }

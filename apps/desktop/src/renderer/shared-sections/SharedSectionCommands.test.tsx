@@ -155,35 +155,35 @@ describe("the shared-section commands (1.29, F-ED-23)", () => {
   });
 
   it("asks before deleting a shared section a page has a copy of, and deletes only on yes (D7)", async () => {
-    const confirmSiteWide = vi.fn(async () => false);
-    const { session, commands } = setUp({ confirmSiteWide });
+    const siteWide = siteWideForTest({ agree: false });
+    const { session, commands } = setUp(siteWide);
     saveAndSelectCopy(session);
 
     commands.run(COMMAND_IDS.deleteSharedSection);
-    await vi.waitFor(() => expect(confirmSiteWide).toHaveBeenCalledOnce());
-    expect(confirmSiteWide).toHaveBeenCalledWith(expect.objectContaining({ affectedPages: 1 }));
+    await vi.waitFor(() => expect(siteWide.asked).toHaveLength(1));
+    expect(siteWide.asked[0]).toMatchObject({ affectedPages: 1 });
     expect(sharedIds(session)).toHaveLength(1);
 
-    confirmSiteWide.mockResolvedValueOnce(true);
+    siteWide.agree = true;
     commands.run(COMMAND_IDS.deleteSharedSection);
     await vi.waitFor(() => expect(sharedIds(session)).toEqual([]));
   });
 
   it("deletes one no page has a copy of without asking, and nothing for one that's gone", () => {
-    const confirmSiteWide = vi.fn(async () => true);
-    const { session, commands } = setUp({ confirmSiteWide });
+    const siteWide = siteWideForTest();
+    const { session, commands } = setUp(siteWide);
     const selected = saveAndSelectCopy(session);
     if (selected === undefined) throw new Error("no copy");
     const id = selected.shared.id;
     // Its only copy detached: no page has one now.
     commands.run(COMMAND_IDS.detachSharedSection);
 
-    removeSharedSection(session, id, { confirmSiteWide });
+    removeSharedSection(session, id, siteWide);
 
-    expect(confirmSiteWide).not.toHaveBeenCalled();
+    expect(siteWide.asked).toEqual([]);
     expect(sharedIds(session)).toEqual([]);
     const steps = labels(session).length;
-    removeSharedSection(session, id, { confirmSiteWide });
+    removeSharedSection(session, id, siteWide);
     expect(labels(session).length).toBe(steps);
   });
 

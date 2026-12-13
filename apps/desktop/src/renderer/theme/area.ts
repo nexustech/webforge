@@ -62,15 +62,13 @@ export const themePanelArea: Area<WindowContext> = {
       () => studio.getState().open,
       () => tips.reached("themeStudio"),
     );
-    const removePanel = registerThemePanel(
-      panels,
-      session,
+    const removePanel = registerThemePanel(panels, session, {
       siteWide,
       studio,
       ownThemes,
-      () => api.fonts,
+      fonts: () => api.fonts,
       preferences,
-    );
+    });
     const removeCommands = registerThemeCommands(commands, panels, studio);
     const removeStudio = registerThemeStudio(windowDialogs, session, studio, {
       siteWide,
@@ -85,11 +83,7 @@ export const themePanelArea: Area<WindowContext> = {
       preferences,
       createStyleDialog(),
       {
-        asks: {
-          siteWide,
-          theme: { siteWide, names: ownThemes, notify: (message) => toast(message) },
-          notify: (message) => toast(message),
-        },
+        asks: { siteWide, names: ownThemes, notify: (message) => toast(message) },
         // The first device shown says what the previews show, once (#1785).
         itemPreviews: (node, device, note) => itemPreviews(node, device, undefined, note),
         itemCss: itemCssThrough(api),

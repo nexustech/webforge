@@ -6,6 +6,7 @@ import type { OwnTheme, ThemesApi } from "../../shared/ipc/themes.js";
 import { createOwnThemes } from "../editor/own-themes.js";
 import { createWindowDialogs, WindowDialogs } from "../shell/window-dialogs.js";
 import { sessionWith } from "../testing/fixtures.js";
+import { themeAsksForTest } from "../testing/theme-fixtures.js";
 import { ownThemeList } from "./own-themes-list.js";
 import { registerOwnThemes } from "./register-own-themes.js";
 import { setColor, switchPreset } from "./theme-edits.js";
@@ -155,9 +156,13 @@ describe("My themes (2.23)", () => {
     render(<WindowDialogs registry={dialogs} />);
 
     // The first change to the built-in theme saves the person's own, without asking (LF-15).
-    expect(await setColor(session, { names: themes }, "primary", { l: 0.5, c: 0.2, h: 30 })).toBe(
-      true,
-    );
+    expect(
+      await setColor(session, themeAsksForTest({ names: themes }), "primary", {
+        l: 0.5,
+        c: 0.2,
+        h: 30,
+      }),
+    ).toBe(true);
     expect(screen.queryByRole("dialog")).toBeNull();
 
     await waitFor(() => expect(api.keep).toHaveBeenCalledTimes(1));
@@ -190,12 +195,20 @@ describe("My themes (2.23)", () => {
     const session = sessionWith();
     const remove = registerOwnThemes(createWindowDialogs(), session, themes, new EventTarget());
 
-    await setColor(session, { names: themes }, "primary", { l: 0.5, c: 0.2, h: 30 });
+    await setColor(session, themeAsksForTest({ names: themes }), "primary", {
+      l: 0.5,
+      c: 0.2,
+      h: 30,
+    });
     await waitFor(() => expect(api.keep).toHaveBeenCalledTimes(1));
     act(() => {
       session.history.undo();
     });
-    await setColor(session, { names: themes }, "primary", { l: 0.6, c: 0.1, h: 200 });
+    await setColor(session, themeAsksForTest({ names: themes }), "primary", {
+      l: 0.6,
+      c: 0.1,
+      h: 200,
+    });
     await waitFor(() => expect(api.keep).toHaveBeenCalledTimes(2));
 
     // The same theme kept twice, in place: one in My themes, not "Light (yours, 2)".
@@ -226,7 +239,7 @@ describe("My themes (2.23)", () => {
     const session = sessionWith();
     registerOwnThemes(createWindowDialogs(), session, themes, new EventTarget());
     const night = own(1, "Night");
-    await switchPreset(session, undefined, night);
+    await switchPreset(session, themeAsksForTest({ names: themes }), night);
     await waitFor(() => expect(api.keep).toHaveBeenCalledTimes(1));
 
     themes.remove(night.own.id);
@@ -234,7 +247,11 @@ describe("My themes (2.23)", () => {
     const { themes: library, deleted } = themes.store.getState();
     expect(ownThemeList(library, site(), deleted)).toEqual([]);
     // A change to the site's theme, its undo and redo, don't bring it back.
-    await setColor(session, undefined, "primary", { l: 0.5, c: 0.2, h: 30 });
+    await setColor(session, themeAsksForTest({ names: themes }), "primary", {
+      l: 0.5,
+      c: 0.2,
+      h: 30,
+    });
     act(() => {
       session.history.undo();
       session.history.redo();
@@ -243,7 +260,7 @@ describe("My themes (2.23)", () => {
     expect(api.keep).toHaveBeenCalledTimes(1);
 
     // Once the site uses another theme, the deleted one is forgotten: coming back keeps it again.
-    await switchPreset(session, undefined, own(2, "Day"));
+    await switchPreset(session, themeAsksForTest({ names: themes }), own(2, "Day"));
     act(() => {
       session.history.undo();
     });

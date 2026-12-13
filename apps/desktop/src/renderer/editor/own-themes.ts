@@ -27,7 +27,7 @@ type OwnThemeQuestion =
 type OwnThemeId = OwnTheme["own"]["id"];
 
 /** My themes as the editor has them: the list on this computer, and the question open, if any. */
-export type OwnThemesState = {
+type OwnThemesState = {
   /** The person's own themes on this computer, most recently kept first. */
   readonly themes: readonly OwnTheme[];
   readonly question: OwnThemeQuestion | null;
