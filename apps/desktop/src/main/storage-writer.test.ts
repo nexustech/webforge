@@ -495,12 +495,15 @@ describe("the storage writer thread (R13b)", () => {
   );
 
   /**
-   * The most CPU time this thread may spend on an import or a close (#664, #1052). Windows counts a
-   * thread's CPU time in ticks of 15.6 ms, so a quiet run reads 0, 16, 31 or 47 ms, and a busy one a
-   * tick more: 50 ms failed under load. Doing the work here instead costs far more: hashing the
-   * 50 MB image alone takes 280–313 ms of this thread, and a VACUUM of the file seconds.
+   * The most CPU time this thread may spend on a close (#664, #1052). Windows counts a thread's CPU
+   * time in ticks of 15.6 ms, so a quiet run reads 0, 16, 31 or 47 ms, and a busy one a tick more:
+   * 50 ms failed under load. A VACUUM of the file here instead takes seconds. An import's check is
+   * of its messages, with a coarser backstop ({@link IMPORT_BACKSTOP_MS}, #2458).
    */
   const MAIN_THREAD_BUDGET_MS = 100;
+
+  /** The most CPU time this thread may spend on an import: a backstop for a long block (#2458). */
+  const IMPORT_BACKSTOP_MS = 500;
 
   /** Whether `value` holds bytes anywhere in it: a typed array, a buffer or an `ArrayBuffer`. */
   const holdsBytes = (value: unknown): boolean =>
@@ -537,11 +540,10 @@ describe("the storage writer thread (R13b)", () => {
       expect.objectContaining({ type: "prepare", source: { path: photo } }),
     );
     expect(sent.filter(holdsBytes)).toEqual([]);
-    // A coarse backstop, scaled to the run's workers as the close's is (ADR 0014): a loaded
-    // machine's switching costs this thread CPU time too, and an import read 109 ms in a full local
-    // run (#2458). Not the guard itself: at a scale of 2 or more it would let through an import
-    // that hashed the image on this thread (203–313 ms), which the check on `sent` catches.
-    expect(busy).toBeLessThan(scaledTestTimeout(MAIN_THREAD_BUDGET_MS));
+    // The check on `sent` is the guard. This is a coarse backstop that catches only a block of half
+    // a second or more: a loaded machine's import read 109 ms (#2458), and one that hashed the image
+    // on this thread 203–313 ms. Scaled to the run's workers (ADR 0014), as the close's check is.
+    expect(busy).toBeLessThan(scaledTestTimeout(IMPORT_BACKSTOP_MS));
     const blob = await scoped(session).readMedia(result.status === "stored" ? result.hash : "");
     expect(blob?.data.byteLength).toBe(MAX_MEDIA_BYTES);
   }
