@@ -122,8 +122,10 @@ The examples are the ones the reviews gave; most have been fixed since, and they
   - `themeAsksForTest()` gives what a theme change and _Style this ‹kind›…_ ask with; `ownThemesForTest(listed)` gives My themes; `themePanelDepsForTest()` gives what the Theme tab is registered with.
   - `canvasPointerForTest()` records what it's told to show.
   - `preferencesForTest()` gives the default preferences, with any given over them, and keeps each change in `saved`.
+  - `registriesForTest()` gives the registries an area registers into, with those preferences, a `siteWide` and a `canvas`, so a story or a test registers a panel as its area does.
+  - A `register…` function's deps have one too: `addPanelOptionsForTest()` for the Add panel, `sitePanelDepsForTest()` and `pagesPanelDepsForTest()` for the Site panel and the Pages actions, `appSettingsDepsForTest()` for the app's parts of Settings.
 
-  A fixture that stories import too stays free of Vitest. A `register…` with more than three parameters takes one deps object.
+  A fixture that stories import too stays free of Vitest. A `register…` with more than three parameters takes one deps object: `(registry, session, deps)`, or `(registry, deps)` with no session, its type named beside it (#2011).
 - **Found by:** the [code structure review](reviews/2026-12-05-code-structure-review.md) RN10, MN9 and MN10; #2011, #2003 and #1989.
 
 ## Truth

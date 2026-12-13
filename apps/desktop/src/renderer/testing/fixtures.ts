@@ -11,6 +11,7 @@ import type { Preferences, PreferencesChange } from "../../shared/ipc-contract.j
 import { starterSite } from "../../shared/starter-site.js";
 import type { CanvasPointer } from "../editor/canvas-pointer.js";
 import { createEditorSession, type EditorSession } from "../editor/editor-session.js";
+import type { AppSettingsDeps } from "../settings/app-settings.js";
 import { type CommandRegistry, createCommandRegistry } from "../shell/commands.js";
 import {
   createSiteWideConfirm,
@@ -76,6 +77,21 @@ export const LONG_NAMES = {
  */
 export function sessionWith(site: SiteDoc = starterSite(), pageId?: PageId): EditorSession {
   return createEditorSession(siteLibrary, site, pageId ?? site.homePageId);
+}
+
+/**
+ * What the app's parts of Settings are registered with (LF-12), as the window gives it, for a test
+ * or a story (#2011): the default preferences, AI apps that opens nothing, version 1.0.0, and
+ * updates whose way of looking main hasn't said yet. `deps` replaces any of them.
+ */
+export function appSettingsDepsForTest(deps: Partial<AppSettingsDeps> = {}): AppSettingsDeps {
+  return {
+    preferences: preferencesForTest(),
+    openAiApps: () => undefined,
+    appVersion: "1.0.0",
+    updatesAutomatic: () => undefined,
+    ...deps,
+  };
 }
 
 /** A {@link preferencesForTest}: the editor's preferences, with each change it was given. */

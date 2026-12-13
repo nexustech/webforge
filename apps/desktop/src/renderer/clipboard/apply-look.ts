@@ -459,6 +459,16 @@ export function applyLookToAll(
   });
 }
 
+/** What Apply Look's commands take besides the registry and the session. */
+type LookCommandsDeps = {
+  /** Records the canvas's pending edits first. */
+  readonly beforeAction: () => void;
+  /** Asks before a look goes to every page (D7). */
+  readonly siteWide: Pick<SiteWideConfirm, "confirmSiteWide">;
+  /** Says when every one has the look already. */
+  readonly notify: (message: string) => void;
+};
+
 /**
  * Registers *Apply Look to Every ‹kind› on This Page* and *… on the Site* (2.27, ST-4) in the Edit
  * menu and the command box, named for the selected element's kind. Off with nothing selected that
@@ -468,9 +478,7 @@ export function applyLookToAll(
 export function registerLookCommands(
   registry: CommandRegistry,
   session: LookSession,
-  beforeAction: () => void,
-  siteWide: Pick<SiteWideConfirm, "confirmSiteWide">,
-  notify: (message: string) => void,
+  { beforeAction, siteWide, notify }: LookCommandsDeps,
 ): { readonly remove: () => void; readonly setLayoutLocked: (locked: boolean) => void } {
   let locked = false;
   // What the commands were last set for: found again only when the document, the page, the

@@ -45,13 +45,11 @@ export const pageCommandsArea: Area<WindowContext> = {
   register: ({ commands, session, windowDialogs, use }) => {
     const publishedYear = use(PublishedYear);
     const removeGoTo = registerPageCommands(commands, session);
-    const removeSettings = registerPageSettingsCommand(
-      commands,
+    const removeSettings = registerPageSettingsCommand(commands, session, {
       windowDialogs,
-      session,
-      () => publishedYear.getState() !== undefined,
-      use(PageSettings),
-    );
+      published: () => publishedYear.getState() !== undefined,
+      pageSettings: use(PageSettings),
+    });
     return disposers(removeGoTo, removeSettings).dispose;
   },
 };
