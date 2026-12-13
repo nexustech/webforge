@@ -21,7 +21,7 @@ export type FailureLogDeps = {
  * else through. Past {@link MAX_LOGGED_PER_MINUTE}, failures are counted instead, and the next line
  * that is logged says how many were left out.
  */
-export function failureLogFeature(deps: FailureLogDeps = {}): CallsFeature {
+export function failureLogFeature(deps: FailureLogDeps): CallsFeature {
   return {
     register(ipc, isTrustedSender) {
       const now = deps.now ?? Date.now;

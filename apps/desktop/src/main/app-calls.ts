@@ -90,7 +90,8 @@ export function appCallsFeature(deps: AppCallsDeps): AppFeature {
           platform: deps.platform,
           systemLanguages: deps.app.getPreferredSystemLanguages(),
         }),
-        failureLogFeature(),
+        // The log's clock is `Date.now`, its own default.
+        failureLogFeature({}),
         guidesFeature({ openExternal }),
         // Help → Open-Source Licences (5.3): the build's notices, and Chromium's own.
         licencesFeature({
@@ -118,7 +119,7 @@ export function appCallsFeature(deps: AppCallsDeps): AppFeature {
           },
         }),
       ];
-      for (const part of parts) part.register?.(ipc, isTrustedSender);
+      for (const part of parts) part.register(ipc, isTrustedSender);
     },
   };
 }
