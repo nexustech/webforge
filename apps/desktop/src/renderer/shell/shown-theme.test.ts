@@ -1,8 +1,7 @@
 // @vitest-environment happy-dom
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_PREFERENCES } from "../../shared/ipc/prefs.js";
-import { createPreferencesStore } from "./preferences-store.js";
+import { preferencesForTest } from "../testing/fixtures.js";
 import { useShownTheme } from "./shown-theme.js";
 
 /** The computer's light or dark setting, `dark` to begin with, which `flip` changes. */
@@ -25,10 +24,7 @@ function computer(dark: boolean) {
 }
 
 const storeWith = (theme: "system" | "dark" | "light") =>
-  createPreferencesStore(
-    { preferences: { ...DEFAULT_PREFERENCES, theme } },
-    { preferences: async () => undefined },
-  );
+  preferencesForTest({ preferences: { theme } });
 
 afterEach(() => {
   vi.restoreAllMocks();

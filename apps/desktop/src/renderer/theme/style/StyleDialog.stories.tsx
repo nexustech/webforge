@@ -1,9 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { NodeDoc, SiteDoc } from "@webforge/model";
 import { userEvent, within } from "storybook/test";
-import { DEFAULT_PREFERENCES } from "../../../shared/ipc/prefs.js";
 import { starterSite } from "../../../shared/starter-site.js";
-import { createPreferencesStore } from "../../shell/preferences-store.js";
+import { preferencesForTest } from "../../testing/fixtures.js";
 import { stylePreviewsForTest } from "../../testing/item-previews.js";
 import { dialogStory } from "../../testing/stories.js";
 import { itemCssForTest, themeAsksForTest } from "../../testing/theme-fixtures.js";
@@ -56,7 +55,7 @@ const openWith = (scope: StyleDialogState["scope"]): Story =>
           session={session}
           state={state}
           asks={themeAsksForTest()}
-          preferences={createPreferencesStore()}
+          preferences={preferencesForTest()}
           itemPreviews={stylePreviewsForTest}
           itemCss={itemCssForTest()}
         />
@@ -95,8 +94,8 @@ export const CssTab: Story = {
           session={session}
           state={state}
           asks={themeAsksForTest()}
-          preferences={createPreferencesStore({
-            preferences: { ...DEFAULT_PREFERENCES, editorLevel: "advanced" },
+          preferences={preferencesForTest({
+            preferences: { editorLevel: "advanced" },
           })}
           itemPreviews={stylePreviewsForTest}
           itemCss={{

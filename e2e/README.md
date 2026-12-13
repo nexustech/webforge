@@ -140,3 +140,11 @@ A test about motion itself turns it back on, and says why:
 ### A window that isn't on screen
 
 A minimised test window still renders frames, and ignores a resize (`setContentSize`): it keeps its size, once restored too. A covered one renders as well, as Playwright's Electron loader passes `--disable-backgrounding-occluded-windows`. Only a hidden one (`hide()`) stops rendering, so the resizes, animation frames and observers a test waits on don't come until it's shown (#2421).
+
+### Closing the app as a person does (#2433)
+
+A test never closes the window with `window.close()` from the page: Electron destroys it with no `close` event, so main's last save never runs. The Biome rule `no-page-window-close` refuses it.
+
+- **An app on the fixture:** close it with `BrowserWindow.close()` in main (`app.evaluate`).
+- **One driven over DevTools** (the packaged app, `cold-start.perf.ts`): use `closeAsAPerson(child)` from `cdp-app.ts`. On Windows it sends the app's own windows `WM_CLOSE`, as the title bar's button does; on macOS and Linux it sends `SIGTERM`, which Electron turns into its quit.
+- **To close at once after an edit,** inside autosave's 2 s, make the close ready first with `prepareCloseAsAPerson`, and call its `close()` after the edit. Its `dispose()` goes in a `finally`.

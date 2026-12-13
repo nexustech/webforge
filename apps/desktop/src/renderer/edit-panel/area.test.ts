@@ -2,7 +2,7 @@ import { t } from "@webforge/i18n";
 import { describe, expect, it } from "vitest";
 import { OwnThemes, SiteWide } from "../editor/window-services.js";
 import { editorContextForTest } from "../testing/editor-context.js";
-import { registriesForTest, siteWideForTest } from "../testing/fixtures.js";
+import { registriesForTest } from "../testing/fixtures.js";
 import { servicesForTest } from "../testing/services.js";
 import { ownThemesForTest } from "../testing/theme-fixtures.js";
 import { editPanelArea } from "./area.js";
@@ -12,7 +12,7 @@ describe("editPanelArea (#668)", () => {
     const registries = registriesForTest();
     const ctx = editorContextForTest({
       ...registries,
-      ...servicesForTest([SiteWide, siteWideForTest()], [OwnThemes, ownThemesForTest()]),
+      ...servicesForTest([SiteWide, registries.siteWide], [OwnThemes, ownThemesForTest()]),
     });
 
     const remove = editPanelArea.register(ctx);
