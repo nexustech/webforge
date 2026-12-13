@@ -72,6 +72,47 @@ async function killApp(app: WebforgeApp): Promise<void> {
   await closed;
 }
 
+/** Whether `closed` settles within `ms`. */
+async function closesWithin(closed: Promise<unknown>, ms: number): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<false>((resolve) => {
+    timer = setTimeout(() => resolve(false), ms);
+  });
+  try {
+    return await Promise.race([closed.then(() => true as const), late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Sends Windows' end-of-session messages to `app`'s own window, as a shutdown, restart or sign-out
+ * sends them to every window (#2432): `WM_QUERYENDSESSION`, and with `end`, `WM_ENDSESSION`
+ * straight after, as "Shut down anyway" does. Only the test app's window gets them, through
+ * `user32`'s `SendMessage` to its handle, and nothing is shut down. Returns the query's answer:
+ * 0 when the app holds the end back.
+ */
+async function endSession(app: WebforgeApp, { end = false } = {}): Promise<number> {
+  const handle = await app.evaluate(({ BrowserWindow }) =>
+    String(BrowserWindow.getAllWindows()[0]?.getNativeWindowHandle().readBigUInt64LE(0) ?? 0n),
+  );
+  const script = [
+    "Add-Type -Name User32 -Namespace Webforge -MemberDefinition '[DllImport(\"user32.dll\")] public static extern System.IntPtr SendMessage(System.IntPtr window, uint message, System.IntPtr w, System.IntPtr l);'",
+    `$window = [System.IntPtr]::new([long]${handle})`,
+    "$answer = [Webforge.User32]::SendMessage($window, 0x11, [System.IntPtr]::Zero, [System.IntPtr]::Zero)",
+    ...(end
+      ? [
+          "[void][Webforge.User32]::SendMessage($window, 0x16, [System.IntPtr]::new(1), [System.IntPtr]::Zero)",
+        ]
+      : []),
+    "[long]$answer",
+  ].join("; ");
+  const answer = execFileSync("powershell", ["-NoProfile", "-NonInteractive", "-Command", script], {
+    encoding: "utf8",
+  });
+  return Number(answer.trim());
+}
+
 /** Closes the window as the user does (the title bar's close button), then waits for the app. */
 async function closeWindow(app: WebforgeApp): Promise<void> {
   // Once it has closed, not once Electron has torn its process down, which can take a minute (#534).
@@ -266,9 +307,9 @@ test.describe("autosave", () => {
     // closes it, as the title bar's button, Alt+F4 and quitting do (flush-on-close.ts), told by
     // the page's console: `window.close()` from the page would skip main's save altogether.
     await app.evaluate(({ BrowserWindow }) => {
-      const window = BrowserWindow.getAllWindows()[0];
-      window?.webContents.on("console-message", (event) => {
-        if (event.message === "webforge-e2e: typed") window.close();
+      const main = BrowserWindow.getAllWindows()[0];
+      main?.webContents.on("console-message", (event) => {
+        if (event.message === "webforge-e2e: typed") main.close();
       });
     });
     await richText.evaluate((field) => {
@@ -282,7 +323,11 @@ test.describe("autosave", () => {
     });
     const closed = app.untilClosed();
     await page.keyboard.type(" Open daily.", { delay: 0 });
-    await closed;
+    // A close that never comes names what the editor last showed (anti-pattern 20).
+    if (!(await closesWithin(closed, UNTIL_SAVED.timeout))) {
+      const shown = await richText.textContent().catch(() => "(the editor had gone)");
+      throw new Error(`the window didn't close; the editor showed "${shown}"`);
+    }
 
     const saved = ProjectStore.open(sitePath, { readOnly: true });
     try {
@@ -290,6 +335,56 @@ test.describe("autosave", () => {
     } finally {
       saved.close();
     }
+  });
+
+  // Windows ending the session never sends the window its close (#2432): main holds the end back
+  // on its query, saves, and quits.
+  test.describe(() => {
+    test.skip(process.platform !== "win32", "Windows' end of a session; macOS and Linux quit");
+
+    test("saves the last edit when Windows ends the session, then quits (#2432)", async ({
+      app,
+      page,
+    }) => {
+      await expect(saveStatus(page)).toHaveText("Saved", UNTIL_SAVED);
+      await typeIntoHeading(page, " today");
+      await expect(saveStatus(page)).toHaveText("Saving…");
+
+      const closed = app.untilClosed();
+      expect(await endSession(app), "the query's answer: 0, the end held back").toBe(0);
+      expect(await closesWithin(closed, UNTIL_SAVED.timeout), "Webforge quit once saved").toBe(
+        true,
+      );
+
+      const saved = ProjectStore.open(sitePath, { readOnly: true });
+      try {
+        expect(saved.readSite().pages, "the site as saved").toBeDefined();
+        expect(JSON.stringify(saved.readSite()), "the site as saved").toContain(" today");
+      } finally {
+        saved.close();
+      }
+    });
+
+    test("leaves the site file whole when Windows ends the session at once (#2432)", async ({
+      app,
+      page,
+    }) => {
+      await expect(saveStatus(page)).toHaveText("Saved", UNTIL_SAVED);
+      await typeIntoHeading(page, " today");
+
+      // "Shut down anyway": Electron ends the process as the end comes, whatever the save's state.
+      const closed = app.untilClosed();
+      await endSession(app, { end: true });
+      expect(await closesWithin(closed, UNTIL_SAVED.timeout), "Webforge ended").toBe(true);
+
+      // The last completed save, the edit's or the one before, never a half-written file.
+      const saved = ProjectStore.open(sitePath, { readOnly: true });
+      try {
+        expect(saved.readSite().pages[saved.readSite().homePageId], "the home page").toBeDefined();
+      } finally {
+        saved.close();
+      }
+    });
   });
 
   test("Ctrl/Cmd+S saves now", async ({ app, page }, testInfo) => {

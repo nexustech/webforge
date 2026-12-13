@@ -2,7 +2,6 @@ import type { StoreApi } from "zustand/vanilla";
 import { reportFailure } from "../log.js";
 import type { Autosave } from "./autosave.js";
 
-/** Where the triggers listen; the window in the app, a fake in tests. */
 type TriggerTarget = Pick<Window, "addEventListener" | "removeEventListener">;
 
 /** What {@link installSaveTriggers} listens to, and what it calls. */
@@ -26,7 +25,8 @@ export type SaveTriggerDeps = {
  *
  * When main asks, `beforeSave` runs first: the canvas sends the rich text its editor still holds
  * back, which closing the window would otherwise lose (#2430). If it fails, the save goes ahead.
- * Losing focus sends that text already, and a page change ends the editor's typing.
+ * The other triggers don't wait for it: losing focus sends that text already (the Puck patch's
+ * blur). A page change doesn't wait for it either.
  */
 export function installSaveTriggers({
   target,
