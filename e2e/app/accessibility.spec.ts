@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { editor } from "./editor.js";
+// The names, not editor(page)'s locators: this compares the focused region's name (#2441).
 import { LEFT_PANELS, RIGHT_PANELS } from "./selectors.js";
 import { expect, test } from "./test.js";
 import { windowAxe } from "./window-axe.js";

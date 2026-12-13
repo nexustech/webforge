@@ -151,6 +151,16 @@
     {
       "includes": [
         "e2e/**/*.ts",
+        "!e2e/app/side-panels.ts",
+        "!e2e/app/selectors.ts",
+        "!e2e/app/accessibility.spec.ts",
+        "!e2e/app/small-window.spec.ts"
+      ],
+      "plugins": ["./tools/biome/no-inline-side-panels.grit"]
+    },
+    {
+      "includes": [
+        "e2e/**/*.ts",
         "apps/desktop/src/renderer/**/*.ts",
         "apps/desktop/src/renderer/**/*.tsx",
         "apps/desktop/src/preload/**/*.ts",

@@ -1,0 +1,53 @@
+import { fileURLToPath } from "node:url";
+import { tempDirForFile } from "@webforge/test-utils/vitest";
+import { describe, expect, it } from "vitest";
+import { type GritProbes, refusedProbes, reportedProbes } from "./lib/grit-probes.test-helper.js";
+
+// Timeouts (#1052): the test runs Biome with the plugin over its probes, seconds alone and several
+// times that on a busy machine, so it sets its own timeout.
+
+const plugin = fileURLToPath(new URL("../biome/no-inline-side-panels.grit", import.meta.url));
+
+/** Each probe: the lines of a spec, and whether the plugin refuses them. */
+const PROBES: GritProbes = [
+  [['const left = page.getByRole("region", { name: LEFT_PANELS });'], true],
+  [['const right = page.getByRole("region", { name: RIGHT_PANELS });'], true],
+  [['const right = page.getByRole("region", { name: "Right panels" });'], true],
+  [["const right = page.getByRole('region', { name: 'Left panels' });"], true],
+  // biome-ignore lint/suspicious/noTemplateCurlyInString: the probe's source, a template literal.
+  [['const strip = page.getByRole("navigation", { name: `${LEFT_PANELS}, collapsed` });'], true],
+  [['const strip = page.getByRole("navigation", { name: "Left panels, collapsed" });'], true],
+  [["const open = page.locator('section[aria-label=\"Left panels\"]');"], true],
+  [["const name = `Right panels`;"], true],
+  [["const names = [LEFT_PANELS];"], true],
+  // editor(page)'s locators, other regions, and words that only look alike.
+  [["const left = editor(page).left;"], false],
+  [["const strip = editor(page).leftStrip;"], false],
+  [['const drawer = page.getByRole("region", { name: "Bottom panel" });'], false],
+  [['const hint = "Show the left panels";'], false],
+  [['const text = "Left panelsBox";'], false],
+  [["const LEFT_PANELS_SHOWN = true;"], false],
+  // One that must stay, saying why on the line before.
+  [
+    [
+      "// biome-ignore lint/plugin/no-inline-side-panels: the probe's reason",
+      'const left = page.getByRole("region", { name: LEFT_PANELS });',
+    ],
+    false,
+  ],
+];
+
+/** What the probes use, declared. */
+const DECLARATIONS = [
+  "type Found = { left: unknown; leftStrip: unknown };",
+  "declare const page: { getByRole(role: string, o: object): unknown; locator(s: string): unknown };",
+  "declare function editor(page: unknown): Found;",
+];
+
+const folder = tempDirForFile("inline-side-panels-");
+
+describe("the Biome plugin against finding the side panels by name (#2441)", () => {
+  it("refuses the panels' names and their constants, and leaves editor(page), other names and one that says why", () => {
+    expect(reportedProbes(plugin, PROBES, DECLARATIONS, folder)).toEqual(refusedProbes(PROBES));
+  }, 30_000);
+});

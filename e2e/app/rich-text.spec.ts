@@ -3,7 +3,7 @@ import { RICH_TEXT, RICH_TEXT_MENU } from "@webforge/engine/puck-dom";
 import { selectSection } from "./canvas-click.js";
 import { placeCaret, selectText } from "./caret.js";
 import { editor as editorOf } from "./editor.js";
-import { CANVAS_AREA, CANVAS_FRAME, LEFT_PANELS } from "./selectors.js";
+import { CANVAS_AREA, CANVAS_FRAME } from "./selectors.js";
 import { expect, test } from "./test.js";
 
 // Rich text on the canvas (1.23, F-ED-3): the format toolbar offers only the formatting a site
@@ -17,10 +17,7 @@ let page: Page;
 test.beforeEach(async ({ page: window }) => {
   page = window;
   // Undo History is the left column's second tab, after Add.
-  await page
-    .getByRole("region", { name: LEFT_PANELS })
-    .getByRole("tab", { name: "Undo History" })
-    .click();
+  await editorOf(page).left.getByRole("tab", { name: "Undo History" }).click();
 });
 
 const canvas = () => page.frameLocator(CANVAS_FRAME);

@@ -374,50 +374,54 @@ async function resizeTo(app: ElectronApplication, width: number): Promise<void> 
 /**
  * The side columns as the page shows them, then what the window had been through: one line,
  * which a fold that fails prints whole, saying what it saw (#2421, anti-pattern 20):
- * - each column's width in px, `strip` when folded to its strip, or `neither`;
- * - the page's width, its `resize` events since the last `resizeTo`, and the time since that one
- *   had the page at its size;
- * - whether the window is shown (a hidden one draws nothing, e2e/README.md).
+ * - each column's width in px, `strip` when folded to a strip with a width, or `neither`;
+ * - the page's width, its `resize` events since the last `resizeTo`, the time since that one had
+ *   the page at its size, and `document.visibilityState`;
+ * - main's window: visible, minimised and focused (a hidden one draws nothing, e2e/README.md).
  *
  * The columns are read in one go in the page, never waiting, so a column folding while it's read
- * can't throw; anything that does throw becomes a line that matches nothing, so the poll tries
- * again (a throw would end it at once, and print none of this).
+ * can't throw. The page and main are read apart, so one that can't be read still leaves the
+ * other's half, and its reason, in a line that matches nothing: the poll tries again, where a
+ * throw would end it at once and print none of this.
  */
 async function layoutSeen(app: ElectronApplication): Promise<string> {
-  try {
-    const [inPage, shown] = await Promise.all([
-      page.evaluate(
-        ({ left, right }) => {
-          const seen = (label: string) => {
-            const open = document.querySelector(`section[aria-label="${CSS.escape(label)}"]`);
-            if (open?.checkVisibility()) return Math.round(open.getBoundingClientRect().width);
-            const strip = document.querySelector(
-              `nav[aria-label="${CSS.escape(`${label}, collapsed`)}"]`,
-            );
-            return strip?.checkVisibility() ? "strip" : "neither";
-          };
-          return {
-            left: seen(left),
-            right: seen(right),
-            innerWidth: window.innerWidth,
-            resizes: (window as Window & { e2eResizes?: number }).e2eResizes ?? "not counted",
-            visibility: document.visibilityState,
-          };
-        },
-        { left: LEFT_PANELS, right: RIGHT_PANELS },
-      ),
-      app.evaluate(({ BrowserWindow }) => {
-        const main = BrowserWindow.getAllWindows()[0];
-        return main === undefined
-          ? "no window"
-          : { visible: main.isVisible(), minimised: main.isMinimized(), focused: main.isFocused() };
-      }),
-    ]);
-    const how = typeof shown === "string" ? shown : JSON.stringify(shown);
-    return `left ${inPage.left}, right ${inPage.right} | the page ${inPage.innerWidth} px wide, ${inPage.resizes} resizes, ${Date.now() - sizedAt} ms after resizeTo, ${inPage.visibility}; the window ${how}`;
-  } catch (error) {
-    return `unreadable: ${error instanceof Error ? error.message : String(error)}`;
-  }
+  const [inPage, inMain] = await Promise.allSettled([
+    page.evaluate(
+      ({ left, right }) => {
+        // Shown, not merely in the layout: `visibility: hidden` counts as hidden too.
+        const shown = (element: Element | null) =>
+          element?.checkVisibility({ visibilityProperty: true }) === true;
+        const seen = (label: string) => {
+          const open = document.querySelector(`section[aria-label="${CSS.escape(label)}"]`);
+          if (shown(open)) return Math.round(open?.getBoundingClientRect().width ?? 0);
+          const strip = document.querySelector(
+            `nav[aria-label="${CSS.escape(`${label}, collapsed`)}"]`,
+          );
+          if (!shown(strip)) return "neither";
+          return (strip?.getBoundingClientRect().width ?? 0) > 0 ? "strip" : "a strip of no width";
+        };
+        const resizes = (window as Window & { e2eResizes?: number }).e2eResizes;
+        return `left ${seen(left)}, right ${seen(right)} | the page ${window.innerWidth} px wide, ${resizes ?? "not counted"} resizes, ${document.visibilityState}`;
+      },
+      // The names, not editor(page)'s locators, as this reads the page from inside it (#2441).
+      { left: LEFT_PANELS, right: RIGHT_PANELS },
+    ),
+    app.evaluate(({ BrowserWindow }) => {
+      const main = BrowserWindow.getAllWindows()[0];
+      return main === undefined
+        ? "no window"
+        : JSON.stringify({
+            visible: main.isVisible(),
+            minimised: main.isMinimized(),
+            focused: main.isFocused(),
+          });
+    }),
+  ]);
+  const said = (result: PromiseSettledResult<string>) =>
+    result.status === "fulfilled"
+      ? result.value
+      : `unreadable (${result.reason instanceof Error ? result.reason.message : String(result.reason)})`;
+  return `${said(inPage)}, ${Date.now() - sizedAt} ms after resizeTo; the window ${said(inMain)}`;
 }
 
 /** Both side columns open in `app`'s wide window, by the person: their layout, saved. */
@@ -436,14 +440,14 @@ test("folds the left column as a window with both open is made small, and opens 
 
   // Each step polls the layout as one line, so a failure names the columns and the window (#2421).
   await resizeTo(app, 960);
-  await expect.poll(() => layoutSeen(app)).toMatch(/^left strip, right \d+ \|/);
+  await expect.poll(() => layoutSeen(app)).toMatch(/^left strip, right [1-9]\d* \|/);
   await expect.poll(zoomPercent).toBeGreaterThanOrEqual(50);
 
   // The person's layout back, the left column at the width it had.
   await resizeTo(app, 1440);
   await expect
     .poll(() => layoutSeen(app))
-    .toMatch(new RegExp(String.raw`^left ${Math.round(width)}, right \d+ \|`));
+    .toMatch(new RegExp(String.raw`^left ${Math.round(width)}, right [1-9]\d* \|`));
 });
 
 // The right column the left's opening folds is folded for the window, not by the person: it opens
