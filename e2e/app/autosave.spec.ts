@@ -261,15 +261,21 @@ test.describe("autosave", () => {
     await expect(richText).toBeFocused();
     await page.keyboard.press("End");
 
-    // The window closes the moment the editor shows the text, after the keys as a person's close
-    // would come, but while the editor still holds them back (Puck sends them 50 ms later). From
-    // the page, `window.close()` goes through main's close, which asks the renderer to save first
-    // (flush-on-close.ts), as the title bar's button, Alt+F4 and quitting do.
+    // The window closes the moment the editor shows the text: after the keys, as a person's close
+    // would come, but while the editor still holds them back (Puck sends them 50 ms later). Main
+    // closes it, as the title bar's button, Alt+F4 and quitting do (flush-on-close.ts), told by
+    // the page's console: `window.close()` from the page would skip main's save altogether.
+    await app.evaluate(({ BrowserWindow }) => {
+      const window = BrowserWindow.getAllWindows()[0];
+      window?.webContents.on("console-message", (event) => {
+        if (event.message === "webforge-e2e: typed") window.close();
+      });
+    });
     await richText.evaluate((field) => {
       const observer = new MutationObserver(() => {
         if ((field.textContent ?? "").endsWith(" Open daily.")) {
           observer.disconnect();
-          (window.top ?? window).close();
+          console.info("webforge-e2e: typed");
         }
       });
       observer.observe(field, { subtree: true, childList: true, characterData: true });
