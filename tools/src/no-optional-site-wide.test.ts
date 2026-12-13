@@ -114,12 +114,26 @@ const PROBES: GritProbes = [
   [["const made = useState(createSiteWideConfirm);"], true],
   [["type Made = ReturnType<typeof createSiteWideConfirm>;"], false],
   [["const asked = Boolean(await siteWide.confirmSiteWide(question));"], false],
+  [["ns.createSiteWideConfirm();"], true],
+  [["g(Boolean(siteWide));"], true],
+  [["g(question, createSiteWideConfirm());"], true],
+  [["g(createSiteWideConfirm(), question);"], true],
+  [["if (undefined === siteWideCount) return;"], false],
+  [["if (null !== asks.siteWideCount) return;"], false],
+  [["if (siteWide === nullable) return;"], false],
+  [["if (siteWide !== undefinedOr) return;"], false],
+  [["recreateSiteWideConfirm();"], false],
+  [["myBoolean(siteWide);"], false],
 ];
 
 /** What the probes use, declared. */
 const DECLARATIONS = [
   "type SiteWide = { confirmSiteWide(question: object): Promise<boolean> };",
-  "declare const siteWide: SiteWide, asks: { siteWide: SiteWide }, question: object, fallback: SiteWide, ready: boolean;",
+  "declare const siteWide: SiteWide, asks: { siteWide: SiteWide; siteWideCount: number }, question: object, fallback: SiteWide, ready: boolean;",
+  "declare const siteWideCount: number, nullable: SiteWide | null, undefinedOr: SiteWide | undefined, ns: { createSiteWideConfirm(): SiteWide };",
+  "declare function recreateSiteWideConfirm(): SiteWide;",
+  "declare function myBoolean(value: unknown): boolean;",
+  "declare function g(...values: unknown[]): void;",
   "declare function createSiteWideConfirm(): SiteWide;",
   "declare function useDeps(): { siteWide: SiteWide };",
   "declare const deps: { siteWide: SiteWide }[];",
