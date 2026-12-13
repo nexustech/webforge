@@ -379,8 +379,8 @@ async function columnSeen(open: Locator, strip: Locator): Promise<number | "stri
 }
 
 /**
- * The side columns as the page shows them, with what the window had been through, so a fold that
- * fails says what it saw (#2421, anti-pattern 20): the page's width, its `resize` events since the
+ * The side columns as the page shows them, then what the window had been through: one line, which
+ * a fold that fails prints whole, saying what it saw (#2421, anti-pattern 20): the page's width, its `resize` events since the
  * last `resizeTo`, the time since that one had the page at its size, and whether the window is
  * shown (a hidden one draws nothing, e2e/README.md).
  */
@@ -400,7 +400,8 @@ async function layoutSeen(app: ElectronApplication) {
         : { visible: main.isVisible(), minimised: main.isMinimized(), focused: main.isFocused() };
     }),
   ]);
-  return { left, right, ...inPage, msSinceSized: Date.now() - sizedAt, window: shown };
+  const how = typeof shown === "string" ? shown : JSON.stringify(shown);
+  return `left ${left}, right ${right} | the page ${inPage.innerWidth} px wide, ${inPage.resizes} resizes, ${Date.now() - sizedAt} ms after resizeTo, ${inPage.visibility}; the window ${how}`;
 }
 
 /** Both side columns open in `app`'s wide window, by the person: their layout, saved. */
@@ -417,18 +418,16 @@ test("folds the left column as a window with both open is made small, and opens 
 }) => {
   const width = await openBothWide(app);
 
-  // Each step polls the layout whole, so a failure names the columns and the window (#2421).
+  // Each step polls the layout as one line, so a failure names the columns and the window (#2421).
   await resizeTo(app, 960);
-  await expect
-    .poll(() => layoutSeen(app))
-    .toMatchObject({ left: "strip", right: expect.any(Number) });
+  await expect.poll(() => layoutSeen(app)).toMatch(/^left strip, right \d+ \|/);
   await expect.poll(zoomPercent).toBeGreaterThanOrEqual(50);
 
   // The person's layout back, the left column at the width it had.
   await resizeTo(app, 1440);
   await expect
     .poll(() => layoutSeen(app))
-    .toMatchObject({ left: Math.round(width), right: expect.any(Number) });
+    .toMatch(new RegExp(String.raw`^left ${Math.round(width)}, right \d+ \|`));
 });
 
 // The right column the left's opening folds is folded for the window, not by the person: it opens
