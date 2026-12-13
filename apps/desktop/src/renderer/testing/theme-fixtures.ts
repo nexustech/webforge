@@ -2,13 +2,13 @@ import { createStore } from "zustand/vanilla";
 import type { OwnTheme } from "../../shared/ipc/themes.js";
 import type { ItemCssServices } from "../editor/ItemCssView.js";
 import { createOwnThemes, type OwnThemes } from "../editor/own-themes.js";
-import { createPreferencesStore, type PreferencesStore } from "../shell/preferences-store.js";
+import type { PreferencesStore } from "../shell/preferences-store.js";
 import type { ThemePanelDeps } from "../theme/register-theme-panel.js";
 import { createStudio } from "../theme/studio/studio-state.js";
 import type { ThemePanelProps } from "../theme/ThemePanel.js";
 import type { ThemeAsks } from "../theme/theme-edits.js";
 import { fakeFonts } from "./fake-fonts.js";
-import { type SiteWideForTest, siteWideForTest } from "./fixtures.js";
+import { preferencesForTest, type SiteWideForTest, siteWideForTest } from "./fixtures.js";
 
 /**
  * The theme's fixtures (#2011), for tests and stories of the Theme tab, Theme Studio, Style This
@@ -48,7 +48,7 @@ export function themeAsksForTest({
 
 /** What the Theme tab is registered with (2.3a), as the window gives it, in Simple mode unless told. */
 export function themePanelDepsForTest({
-  preferences = createPreferencesStore(),
+  preferences = preferencesForTest(),
 }: {
   readonly preferences?: PreferencesStore;
 } = {}): ThemePanelDeps {

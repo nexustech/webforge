@@ -2,10 +2,10 @@ import { reason } from "@webforge/i18n";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type AppApi, appChannels } from "../../shared/ipc/app.js";
 import { reportFailure } from "../log.js";
+import { preferencesForTest } from "../testing/fixtures.js";
 import { COMMAND_IDS } from "./command-ids.js";
 import { availability, createCommandRegistry, electronAccelerator } from "./commands.js";
 import { nativeMenusOf, syncNativeMenus } from "./native-menus.js";
-import { createPreferencesStore } from "./preferences-store.js";
 import { registerInterfaceZoomCommands } from "./view-commands.js";
 
 vi.mock("../log.js", () => ({ reportFailure: vi.fn() }));
@@ -248,7 +248,7 @@ describe("macOS's menu bar (LF-13)", () => {
 
   it("leaves Reset Interface Zoom out at 100%, and sends it again once the zoom changes (#2187)", () => {
     const { registry, app, doc } = setUp();
-    const preferences = createPreferencesStore();
+    const preferences = preferencesForTest();
     registerInterfaceZoomCommands(registry, preferences);
     const stop = syncNativeMenus(registry, app, doc);
     const viewIds = () =>

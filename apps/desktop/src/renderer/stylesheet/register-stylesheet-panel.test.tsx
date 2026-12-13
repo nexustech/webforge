@@ -6,8 +6,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 import { DEFAULT_PREFERENCES } from "../../shared/ipc/prefs.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
-import { createPreferencesStore } from "../shell/preferences-store.js";
-import { registriesForTest, sessionWith } from "../testing/fixtures.js";
+import { preferencesForTest, registriesForTest, sessionWith } from "../testing/fixtures.js";
 import { fakePreloadApi } from "../testing/preload.js";
 import { registerStylesheetPanel, STYLESHEET_PANEL_ID } from "./register-stylesheet-panel.js";
 
@@ -26,7 +25,7 @@ const findEditor = () => screen.findByRole("textbox", { name: "Stylesheet (custo
 function setUp(level: "simple" | "advanced") {
   const session = sessionWith();
   const { panels, commands } = registriesForTest();
-  const preferences = createPreferencesStore({
+  const preferences = preferencesForTest({
     preferences: { ...DEFAULT_PREFERENCES, editorLevel: level },
   });
   const show = vi.spyOn(panels, "show");

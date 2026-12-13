@@ -3,7 +3,7 @@ import { DEFAULT_PREFERENCES } from "../../shared/ipc/prefs.js";
 import { starterSite } from "../../shared/starter-site.js";
 import { createSettingsRegistry } from "../editor/settings-registry.js";
 import { registerAppSettings, SettingsDialog } from "../settings/index.js";
-import { createPreferencesStore } from "../shell/preferences-store.js";
+import { preferencesForTest } from "../testing/fixtures.js";
 import { siteCodePart } from "./code-part.js";
 import { siteSettingsPart } from "./site-part.js";
 
@@ -12,7 +12,7 @@ function parts() {
   const registry = createSettingsRegistry();
   registerAppSettings(
     registry,
-    createPreferencesStore({
+    preferencesForTest({
       preferences: {
         ...DEFAULT_PREFERENCES,
         canvas: {

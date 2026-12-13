@@ -9,8 +9,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_PREFERENCES } from "../../shared/ipc/prefs.js";
 import { starterSite } from "../../shared/starter-site.js";
 import { themePreviewOf } from "../editor/theme-preview.js";
-import { createPreferencesStore } from "../shell/preferences-store.js";
-import { registriesForTest, sessionWith, siteWideForTest } from "../testing/fixtures.js";
+import {
+  preferencesForTest,
+  registriesForTest,
+  sessionWith,
+  siteWideForTest,
+} from "../testing/fixtures.js";
 import {
   ownThemesForTest,
   themePanelDepsForTest,
@@ -298,7 +302,7 @@ describe("the Theme tab's reveal (3.12, CT-3)", () => {
     unmount();
     remove();
 
-    const advanced = createPreferencesStore({
+    const advanced = preferencesForTest({
       preferences: { ...DEFAULT_PREFERENCES, editorLevel: "advanced" },
     });
     const removeAdvanced = registerThemePanel(

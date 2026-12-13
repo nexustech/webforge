@@ -6,6 +6,8 @@ import {
   type SiteDoc,
 } from "@webforge/model";
 import { siteLibrary } from "@webforge/site-components";
+import { DEFAULT_PREFERENCES } from "../../shared/ipc/prefs.js";
+import type { Preferences, PreferencesChange } from "../../shared/ipc-contract.js";
 import { starterSite } from "../../shared/starter-site.js";
 import type { CanvasPointer } from "../editor/canvas-pointer.js";
 import { createEditorSession, type EditorSession } from "../editor/editor-session.js";
@@ -20,7 +22,11 @@ import {
   createContextualToolbars,
 } from "../shell/contextual-toolbars.js";
 import { createPanelRegistry, type PanelRegistry } from "../shell/panels.js";
-import { createPreferencesStore, type PreferencesStore } from "../shell/preferences-store.js";
+import {
+  createPreferencesStore,
+  type EditorPreferences,
+  type PreferencesStore,
+} from "../shell/preferences-store.js";
 import type { SavingFirst } from "../shell/SavingFirstNote.js";
 
 /**
@@ -72,17 +78,51 @@ export function sessionWith(site: SiteDoc = starterSite(), pageId?: PageId): Edi
   return createEditorSession(siteLibrary, site, pageId ?? site.homePageId);
 }
 
-/** The registries an area registers into, empty, and the preferences it reads. */
+/** A {@link preferencesForTest}: the editor's preferences, with each change it was given. */
+export type PreferencesForTest = PreferencesStore & {
+  /** Each change saved, in order, as the app would send it to main. */
+  readonly saved: readonly PreferencesChange[];
+};
+
+/**
+ * The editor's preferences for a test or a story (#2011): the defaults, with `preferences` over
+ * them, in Design mode unless `mode` says. It saves nowhere, keeping each change in `saved`.
+ */
+export function preferencesForTest({
+  preferences = {},
+  mode,
+}: {
+  readonly preferences?: Partial<Preferences>;
+  readonly mode?: EditorPreferences["mode"];
+} = {}): PreferencesForTest {
+  const saved: PreferencesChange[] = [];
+  const store = createPreferencesStore(
+    { preferences: { ...DEFAULT_PREFERENCES, ...preferences }, mode },
+    {
+      preferences: async (change) => {
+        saved.push(change);
+      },
+    },
+  );
+  return { ...store, saved };
+}
+
+/** The registries an area registers into, empty, and what the window gives them all. */
 export type TestRegistries = {
   readonly panels: PanelRegistry;
   readonly commands: CommandRegistry;
   readonly toolbars: ContextualToolbarRegistry;
-  readonly preferences: PreferencesStore;
+  readonly preferences: PreferencesForTest;
+  /** The window's site-wide confirmations (D7): see {@link siteWideForTest}. */
+  readonly siteWide: SiteWideForTest;
+  /** The canvas's pointer, for Layers and Find: see {@link canvasPointerForTest}. */
+  readonly canvas: CanvasPointerForTest;
 };
 
 /**
  * Empty registries, as the app creates them: commands with Windows' keys unless `mac`, so a test
- * doesn't depend on the machine it runs on.
+ * doesn't depend on the machine it runs on. With the default preferences, site-wide confirmations
+ * that agree, and a canvas pointer, so a story or a test registers a panel as its area does.
  */
 export function registriesForTest({
   mac = false,
@@ -93,7 +133,9 @@ export function registriesForTest({
     panels: createPanelRegistry(),
     commands: createCommandRegistry({ mac }),
     toolbars: createContextualToolbars(),
-    preferences: createPreferencesStore(),
+    preferences: preferencesForTest(),
+    siteWide: siteWideForTest(),
+    canvas: canvasPointerForTest(),
   };
 }
 

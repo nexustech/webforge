@@ -5,8 +5,7 @@ import type { NodeDoc } from "@webforge/model";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_PREFERENCES } from "../../../shared/ipc/prefs.js";
 import { starterSite } from "../../../shared/starter-site.js";
-import { createPreferencesStore } from "../../shell/preferences-store.js";
-import { sessionWith } from "../../testing/fixtures.js";
+import { preferencesForTest, sessionWith } from "../../testing/fixtures.js";
 import { followersOf } from "../../testing/followers.test-helper.js";
 import { itemCssForTest, themeAsksForTest } from "../../testing/theme-fixtures.js";
 import { StyleDialog } from "./StyleDialog.js";
@@ -44,7 +43,7 @@ function setUp(editorLevel: "simple" | "advanced" = "simple", scope: StyleScope 
       session={session}
       state={state}
       asks={themeAsksForTest()}
-      preferences={createPreferencesStore({ preferences: { ...DEFAULT_PREFERENCES, editorLevel } })}
+      preferences={preferencesForTest({ preferences: { ...DEFAULT_PREFERENCES, editorLevel } })}
       itemPreviews={previews}
       itemCss={itemCssForTest()}
     />,
@@ -200,7 +199,7 @@ describe("StyleDialog (3.13a, CT-2)", () => {
         session={session}
         state={state}
         asks={themeAsksForTest()}
-        preferences={createPreferencesStore({ preferences: DEFAULT_PREFERENCES })}
+        preferences={preferencesForTest({ preferences: DEFAULT_PREFERENCES })}
         itemPreviews={() => null}
         itemCss={itemCssForTest()}
       />,

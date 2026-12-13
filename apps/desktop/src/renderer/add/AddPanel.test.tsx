@@ -18,9 +18,8 @@ import { saveAsSharedSection } from "../editor/shared-sections.js";
 import { createCommandRegistry } from "../shell/commands.js";
 import { PanelRegistryProvider, usePanels } from "../shell/panel-context.js";
 import { createPanelRegistry, type PanelRegistry } from "../shell/panels.js";
-import { createPreferencesStore } from "../shell/preferences-store.js";
 import { addPanelOptionsForTest } from "../testing/add-fixtures.js";
-import { sessionWith } from "../testing/fixtures.js";
+import { preferencesForTest, sessionWith } from "../testing/fixtures.js";
 import { AddPanel } from "./AddPanel.js";
 import { addComponent, addItems } from "./add-items.js";
 import { registerAddPanel } from "./register-add-panel.js";
@@ -407,7 +406,7 @@ describe("registerAddPanel", () => {
   });
 
   const preferencesWith = (favourites: string[] = [], recent: string[] = []) =>
-    createPreferencesStore({
+    preferencesForTest({
       preferences: { ...DEFAULT_PREFERENCES, add: { favourites, recent } },
     });
   const groups = () =>

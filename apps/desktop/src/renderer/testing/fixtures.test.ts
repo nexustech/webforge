@@ -1,6 +1,13 @@
 import { graphemes } from "@webforge/model";
 import { describe, expect, it } from "vitest";
-import { canvasPointerForTest, LONG_NAMES, siteWideForTest } from "./fixtures.js";
+import { DEFAULT_PREFERENCES } from "../../shared/ipc/prefs.js";
+import {
+  canvasPointerForTest,
+  LONG_NAMES,
+  preferencesForTest,
+  registriesForTest,
+  siteWideForTest,
+} from "./fixtures.js";
 import { themeAsksForTest } from "./theme-fixtures.js";
 
 describe("LONG_NAMES (#1767)", () => {
@@ -47,5 +54,48 @@ describe("canvasPointerForTest (#2011)", () => {
       ["outline", "a"],
       ["markDrop", null],
     ]);
+  });
+});
+
+describe("preferencesForTest (#2011)", () => {
+  it("starts from the defaults with what it's given over them, in Design mode unless told", () => {
+    expect(preferencesForTest().getState()).toEqual({
+      preferences: DEFAULT_PREFERENCES,
+      mode: "design",
+    });
+    expect(
+      preferencesForTest({ preferences: { theme: "dark" }, mode: "content" }).getState(),
+    ).toEqual({ preferences: { ...DEFAULT_PREFERENCES, theme: "dark" }, mode: "content" });
+  });
+
+  it("keeps each change it saves, in order", () => {
+    const preferences = preferencesForTest();
+
+    preferences.change({ theme: "dark" });
+    preferences.change({ editorLevel: "advanced" });
+
+    expect(preferences.saved).toEqual([{ theme: "dark" }, { editorLevel: "advanced" }]);
+    expect(preferences.getState().preferences).toMatchObject({
+      theme: "dark",
+      editorLevel: "advanced",
+    });
+  });
+});
+
+describe("registriesForTest (#2011)", () => {
+  it("gives what the window gives every area: preferences, site-wide questions and the canvas", async () => {
+    const { preferences, siteWide, canvas } = registriesForTest();
+
+    expect(preferences.getState().preferences).toEqual(DEFAULT_PREFERENCES);
+    expect(
+      await siteWide.confirmSiteWide({
+        action: "Delete Page?",
+        confirm: "Delete",
+        destructive: true,
+        affectedPages: 2,
+      }),
+    ).toBe(true);
+    canvas.outline("a");
+    expect(canvas.calls).toEqual([["outline", "a"]]);
   });
 });
