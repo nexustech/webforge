@@ -64,7 +64,7 @@ export function ipcDomainPlanFor(root: string, names: Names, reach: IpcReach | u
   if (featureNamed(root, domain))
     throw new Error(`APP_FEATURE_ORDER has ${domain} already: pick another name`);
   const channel = `${domain}:status`;
-  const handlers = `register${pascal}Handlers`;
+  const feature = `${domain}Feature`;
   const { site } = reach;
   return {
     files: {
@@ -104,39 +104,43 @@ export function ipcDomainPlanFor(root: string, names: Names, reach: IpcReach | u
         "",
       ].join("\n"),
       [`apps/desktop/src/main/${domain}-ipc.ts`]: [
-        'import type { IpcMain } from "electron";',
         `import { ${domain}Channels } from "../shared/ipc/${domain}.js";`,
         'import type { AppFeature } from "./app-feature.js";',
         'import { registerDomain } from "./ipc.js";',
         "",
-        `/** Registers the \`${domain}\` IPC calls: say what the main process does for them. */`,
-        `export function ${handlers}(`,
-        '  ipc: Pick<IpcMain, "handle">,',
-        "  isTrustedSender: (senderUrl: string) => boolean,",
         ...(site
           ? [
+              `/** What the \`${domain}\` calls work with (#2003): say what main needs for them. */`,
+              `export type ${pascal}Deps = {`,
               "  /** Whether `session` is the opening of the site open in the window. */",
-              "  isOpen: (session: string) => boolean,",
-              "): void {",
-              `  registerDomain(ipc, isTrustedSender, ${domain}Channels, {`,
-              "    status: (session) => {",
-              "      // A call for a site a hand-off has replaced is refused (R6, #663).",
-              '      if (!isOpen(session)) throw new Error("Not the site open in the window");',
-              "      return { ready: true };",
-              "    },",
-              "  });",
+              "  readonly isOpen: (session: string) => boolean;",
+              "};",
+              "",
+            ]
+          : []),
+        `/** The \`${domain}\` calls as one of the app's features (A12, #2003): say what main does. */`,
+        site
+          ? `export function ${feature}(deps: ${pascal}Deps): AppFeature {`
+          : `export function ${feature}(): AppFeature {`,
+        "  return {",
+        "    register(ipc, isTrustedSender) {",
+        ...(site
+          ? [
+              `      registerDomain(ipc, isTrustedSender, ${domain}Channels, {`,
+              "        status: (session) => {",
+              "          // A call for a site a hand-off has replaced is refused (R6, #663).",
+              '          if (!deps.isOpen(session)) throw new Error("Not the site open in the window");',
+              "          return { ready: true };",
+              "        },",
+              "      });",
             ]
           : [
-              "): void {",
-              `  registerDomain(ipc, isTrustedSender, ${domain}Channels, { status: () => ({ ready: true }) });`,
+              `      registerDomain(ipc, isTrustedSender, ${domain}Channels, {`,
+              "        status: () => ({ ready: true }),",
+              "      });",
             ]),
-        "}",
-        "",
-        `/** The \`${domain}\` calls as one of the app's features (A12), listed in app-features.ts. */`,
-        site
-          ? `export function ${domain}Feature(isOpen: (session: string) => boolean): AppFeature {`
-          : `export function ${domain}Feature(): AppFeature {`,
-        `  return { register: (ipc, isTrustedSender) => ${handlers}(ipc, isTrustedSender${site ? ", isOpen" : ""}) };`,
+        "    },",
+        "  };",
         "}",
         "",
       ].join("\n"),
@@ -145,7 +149,7 @@ export function ipcDomainPlanFor(root: string, names: Names, reach: IpcReach | u
         `import { ${domain}Channels } from "../shared/ipc/${domain}.js";`,
         'import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";',
         'import { IPC_FAILED } from "./ipc.js";',
-        `import { ${handlers} } from "./${domain}-ipc.js";`,
+        `import { ${feature} } from "./${domain}-ipc.js";`,
         ...(site ? ["", 'const SESSION = "00000000-0000-4000-8000-000000000001";'] : []),
         "",
         site
@@ -153,11 +157,11 @@ export function ipcDomainPlanFor(root: string, names: Names, reach: IpcReach | u
           : "/** The calls, registered as the app registers them. */",
         `function setUp(${site ? "open = true" : ""}) {`,
         "  const fake = fakeIpc();",
-        `  ${handlers}(fake.ipc, trustedSender${site ? ", () => open" : ""});`,
+        `  ${feature}(${site ? "{ isOpen: () => open }" : ""}).register?.(fake.ipc, trustedSender);`,
         "  return fake;",
         "}",
         "",
-        `describe("${handlers}", () => {`,
+        `describe("${feature}", () => {`,
         '  it("says it is ready", async () => {',
         `    expect(await setUp().invoke(${domain}Channels.status${site ? ", SESSION" : ""})).toEqual({ ready: true });`,
         "  });",
@@ -228,7 +232,7 @@ export function ipcDomainPlanFor(root: string, names: Names, reach: IpcReach | u
             "const byName: { readonly [Name in AppFeatureName]: AppFeature } = {",
             "\n  };",
             site
-              ? `  ${domain}: ${domain}Feature((session) => projectSession.staleReason(session) === undefined),`
+              ? `  ${domain}: ${domain}Feature({ isOpen: (session) => projectSession.staleReason(session) === undefined }),`
               : `  ${domain}: ${domain}Feature(),`,
           ),
       ],

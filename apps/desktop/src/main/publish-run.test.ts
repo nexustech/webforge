@@ -8,6 +8,7 @@ import { publishChannels } from "../shared/ipc/publish.js";
 import type { ExportRunner } from "./export-worker-client.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { type ClosableWindow, createFlushOnClose } from "./flush-on-close.js";
+import { UNWATCHED_CLOSE_STEPS } from "./flush-on-close.test-helper.js";
 import { type PublishRunDeps, registerPublishRun } from "./publish-run.js";
 import { LIVE, publishableSite } from "./publish-run.test-helper.js";
 import type { SiteStore } from "./site-store.js";
@@ -279,7 +280,7 @@ describe("Publish (4.5, ADR 0018)", () => {
   it("reads the site anyway once a window that doesn't answer has had the close path's time", async () => {
     // The close path's own request, with a window that never says it has saved: the flush is
     // asked for before the gate is taken (autosave commits through it), and never blocks for ever.
-    const flushOnClose = createFlushOnClose({ timeoutMs: 20 });
+    const flushOnClose = createFlushOnClose({ timeoutMs: 20, ...UNWATCHED_CLOSE_STEPS });
     flushOnClose.register(fakeIpc().ipc, trustedSender);
     const silent = {
       on: vi.fn(),

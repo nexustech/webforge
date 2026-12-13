@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { siteChannels } from "../shared/ipc/site.js";
 import type { BundleFetch, BundleNetwork } from "./bundle-download.js";
-import { registerBundleHandlers } from "./bundle-ipc.js";
+import { bundleFeature } from "./bundle-ipc.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { setLogSink } from "./log.js";
 import type { ProjectSession } from "./project-session.js";
@@ -26,7 +26,7 @@ function setUp(fetch: BundleFetch, stored: StoreBlobsResult = { status: "stored"
     forSession: vi.fn(() => site),
   } as unknown as Pick<ProjectSession, "staleReason" | "forSession">;
   const network: BundleNetwork = { fetch, resolve: async () => ["93.184.215.14"] };
-  registerBundleHandlers(fake.ipc, trustedSender, session, network);
+  bundleFeature({ session, network }).register?.(fake.ipc, trustedSender);
   const bundle = (sessionId: string, url: string) =>
     fake.invoke(siteChannels.bundleFile, sessionId, url);
   return { bundle, site };
@@ -37,7 +37,7 @@ const script: BundleFetch = async () =>
 
 afterEach(() => setLogSink());
 
-describe("registerBundleHandlers (3.9)", () => {
+describe("bundleFeature (3.9)", () => {
   it("downloads the file and stores it in the site, answering what to keep", async () => {
     const { bundle, site } = setUp(script);
 

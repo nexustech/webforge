@@ -16,7 +16,7 @@ describe("siteCallsFeature (#985)", () => {
     const feature = siteCallsFeature({
       session: {} as ProjectSession,
       dialogs: {} as ProjectDialogs,
-      options: projectDepsForTest(),
+      options: projectDepsForTest({ session: {} as ProjectSession, dialogs: {} as ProjectDialogs }),
       net: { request: vi.fn() },
       packaged: true,
       clipboard: {} as ElementClipboard,
