@@ -83,6 +83,7 @@ const quiet = {
   beforeSwitch: async () => undefined,
   chosen: () => undefined,
   flush: async () => undefined,
+  slowSaveMs: 0,
 } satisfies Partial<VersionsOptions>;
 
 function setUp(options: Partial<VersionsOptions> = {}) {

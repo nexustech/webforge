@@ -42,9 +42,12 @@ export function projectDepsForTest(overrides: Partial<ProjectDeps> = {}): Projec
   const unasked = (): never => {
     throw new Error("The backups' dialogs aren't asked in this test");
   };
+  const unrestored = (): never => {
+    throw new Error("No backup is restored in this test");
+  };
   return {
     recovery: {
-      backups: { list: () => [], restore: unasked },
+      backups: { list: () => [], restore: unrestored },
       dialogs: { ask: unasked, chooseBackup: unasked },
     },
     recent: {

@@ -334,7 +334,7 @@ export function registerProjectHandlers(
         });
       }, superseded);
     },
-    listRecent: async () => await recent.list(session.currentPath()),
+    listRecent: () => recent.list(session.currentPath()),
     openRecent: async (id) => {
       const path = await recent.pathOf(id);
       if (path === undefined) {

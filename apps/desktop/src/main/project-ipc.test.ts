@@ -387,7 +387,7 @@ describe("registerProjectHandlers", () => {
     expect(recent.remove).toHaveBeenCalledWith(id);
   });
 
-  it("has an empty Recent list without one configured", async () => {
+  it("answers an empty Recent list, and not-found for an id it doesn't know", async () => {
     const { invoke } = setUp();
 
     await expect(invoke(projectChannels.listRecent)).resolves.toEqual([]);

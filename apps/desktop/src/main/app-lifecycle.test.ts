@@ -327,7 +327,7 @@ describe("closeThenExit", () => {
     );
   });
 
-  it("closes the site and installs after hung features' 3 s, for a close waiting its own 5 s (#2003)", async () => {
+  it("closes the site and installs after hung features' 3 s, for a close waiting CLOSE_WAIT_MS (#2003)", async () => {
     vi.useFakeTimers();
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const order: string[] = [];

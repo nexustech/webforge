@@ -47,7 +47,7 @@ export type VersionsOptions = {
    * How long each save waits before it starts, in milliseconds: none but in E2E tests, which slow
    * it to see what the person sees meanwhile (#1949, {@link e2eSlowSaveMs}).
    */
-  readonly slowSaveMs?: number;
+  readonly slowSaveMs: number;
 };
 
 /**
@@ -90,7 +90,7 @@ export function registerVersionsHandlers(
   const { session, dialogs, pictureOf, versionsKept, beforeSwitch, flush } = options;
   const { queue } = options;
   const now = options.now ?? Date.now;
-  const slowSaveMs = options.slowSaveMs ?? 0;
+  const { slowSaveMs } = options;
   /** When each opening's last version before a change to every page was saved. */
   const lastBeforeSiteWide = new Map<string, number>();
   /**
