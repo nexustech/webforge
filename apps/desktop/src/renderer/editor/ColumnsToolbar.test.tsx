@@ -9,8 +9,8 @@ import { starterSite } from "../../shared/starter-site.js";
 import { createCanvasView } from "../shell/canvas-view.js";
 import { ContextualToolbarsProvider } from "../shell/contextual-toolbar-context.js";
 import { createContextualToolbars } from "../shell/contextual-toolbars.js";
-import { createPreferencesStore } from "../shell/preferences-store.js";
 import { CanvasTop } from "../testing/canvas-top.test-helper.js";
+import { preferencesForTest } from "../testing/fixtures.js";
 import { ColumnsTools, columnsToolbar } from "./ColumnsToolbar.js";
 import { createPreviewStore } from "./edit-previews.js";
 import { createEditorSession, currentPage } from "./editor-session.js";
@@ -44,7 +44,7 @@ function setUp(
   const previews = createPreviewStore();
   const toolbars = createContextualToolbars();
   toolbars.register(columnsToolbar({ session, flush, previews }));
-  const preferences = createPreferencesStore();
+  const preferences = preferencesForTest();
   preferences.changeMode(mode);
   render(
     <TooltipProvider>

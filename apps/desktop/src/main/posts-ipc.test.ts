@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { POST_FILE_BYTES_MAX, POST_FILES_MAX, postsChannels } from "../shared/ipc/posts.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { IPC_FAILED } from "./ipc.js";
-import { chooseAndReadPostFiles, type PostsParts, registerPostsHandlers } from "./posts-ipc.js";
+import { chooseAndReadPostFiles, type PostsParts, postsFeature } from "./posts-ipc.js";
 
 /** Parts whose dialog gives `paths`, each file `size` bytes, its text its own path. */
 const parts = (paths: readonly string[] | undefined, size = 10): PostsParts => ({
@@ -14,7 +14,7 @@ const parts = (paths: readonly string[] | undefined, size = 10): PostsParts => (
 /** Import Posts…'s call, registered as the app registers it, over a dialog that gives one file. */
 function setUp() {
   const fake = fakeIpc();
-  registerPostsHandlers(fake.ipc, trustedSender, parts(["/posts/a.md"]));
+  postsFeature(parts(["/posts/a.md"])).register?.(fake.ipc, trustedSender);
   return fake;
 }
 

@@ -8,7 +8,7 @@ import {
   type ElementClipboard,
   type SystemClipboard,
 } from "./clipboard.js";
-import { registerClipboardHandlers } from "./clipboard-ipc.js";
+import { type ClipboardDeps, clipboardFeature } from "./clipboard-ipc.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { IPC_FAILED } from "./ipc.js";
 import { sessionForTest } from "./project-session.test-helper.js";
@@ -31,16 +31,19 @@ afterEach(() => {
 /** The clipboard's calls, registered as the app registers them (#1981). */
 function handlers(
   clipboard: ElementClipboard,
-  session: Parameters<typeof registerClipboardHandlers>[3],
+  session: ClipboardDeps["session"],
   writeText: (text: string) => void = vi.fn(),
   copySecret: (secret: string) => Promise<void> = vi.fn(async () => undefined),
 ) {
   const fake = fakeIpc();
-  registerClipboardHandlers(fake.ipc, trustedSender, clipboard, session, writeText, copySecret);
+  clipboardFeature({ clipboard, session, writeText, copySecret }).register?.(
+    fake.ipc,
+    trustedSender,
+  );
   return fake;
 }
 
-describe("registerClipboardHandlers (1.25)", () => {
+describe("clipboardFeature (1.25)", () => {
   const elements = { nodes: [{ type: "Heading", props: { id: "h" } }], media: [] };
   const site = { current: () => null, readMedia: () => undefined };
   const clipboard = () =>
@@ -51,7 +54,7 @@ describe("registerClipboardHandlers (1.25)", () => {
   const session = {
     staleReason: (sessionId: string) => (sessionId === SESSION ? undefined : "stale-session"),
     forSession: () => site,
-  } as unknown as Parameters<typeof registerClipboardHandlers>[3];
+  } as unknown as ClipboardDeps["session"];
 
   it("copies and pastes for a renderer loaded for the open site, through that session's site", async () => {
     const fake = clipboard();

@@ -8,14 +8,21 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** Saving that goes nowhere, for a test that doesn't check it. */
+const NO_SAVE = { preferences: async () => undefined };
+
 describe("createPreferencesStore (R9)", () => {
-  it("starts from the defaults in Design mode, unless given others", () => {
-    expect(createPreferencesStore().getState()).toEqual({
+  it("starts from the preferences it's given, in Design mode unless given another", () => {
+    expect(
+      createPreferencesStore({ preferences: DEFAULT_PREFERENCES }, NO_SAVE).getState(),
+    ).toEqual({
       preferences: DEFAULT_PREFERENCES,
       mode: "design",
     });
     const dark = { ...DEFAULT_PREFERENCES, theme: "dark" as const };
-    expect(createPreferencesStore({ preferences: dark, mode: "content" }).getState()).toEqual({
+    expect(
+      createPreferencesStore({ preferences: dark, mode: "content" }, NO_SAVE).getState(),
+    ).toEqual({
       preferences: dark,
       mode: "content",
     });
@@ -23,7 +30,10 @@ describe("createPreferencesStore (R9)", () => {
 
   it("changes several groups one after another, each kept, and saves each change", () => {
     const save = vi.fn(async () => undefined);
-    const store = createPreferencesStore({}, { preferences: save });
+    const store = createPreferencesStore(
+      { preferences: DEFAULT_PREFERENCES },
+      { preferences: save },
+    );
     const seen = vi.fn();
     store.subscribe(seen);
 
@@ -37,7 +47,10 @@ describe("createPreferencesStore (R9)", () => {
 
   it("switches the mode and remembers it, and does nothing for the mode it is in", () => {
     const save = vi.fn(async () => undefined);
-    const store = createPreferencesStore({}, { mode: save });
+    const store = createPreferencesStore(
+      { preferences: DEFAULT_PREFERENCES },
+      { ...NO_SAVE, mode: save },
+    );
 
     store.changeMode("design");
     expect(save).not.toHaveBeenCalled();
@@ -50,7 +63,7 @@ describe("createPreferencesStore (R9)", () => {
     const failures = vi.fn(async () => null);
     setFailureLog(failures);
     const store = createPreferencesStore(
-      {},
+      { preferences: DEFAULT_PREFERENCES },
       {
         preferences: async () => Promise.reject(new Error("disk full")),
         mode: async () => Promise.reject(new TypeError("gone")),
@@ -72,7 +85,7 @@ describe("createPreferencesStore (R9)", () => {
 
 describe("followLayoutLock (2.20, B1)", () => {
   it("says whether the mode locks the layout, now and as that changes", () => {
-    const store = createPreferencesStore();
+    const store = createPreferencesStore({ preferences: DEFAULT_PREFERENCES }, NO_SAVE);
     const locked: boolean[] = [];
 
     const stop = followLayoutLock(store, (next) => locked.push(next));

@@ -6,11 +6,11 @@ import { createSettingsRegistry } from "./editor/settings-registry.js";
 import { CommandRegistryProvider } from "./shell/command-context.js";
 import { COMMAND_IDS } from "./shell/command-ids.js";
 import { createCommandRegistry } from "./shell/commands.js";
-import { createPreferencesStore } from "./shell/preferences-store.js";
 import type { StartContext } from "./shell/shell-context.js";
 import { createWindowDialogs, WindowDialogs } from "./shell/window-dialogs.js";
 import { createRecentList } from "./start/recent-list.js";
 import { connectStartAreas, START_AREAS } from "./start-areas.js";
+import { preferencesForTest } from "./testing/fixtures.js";
 import { fakePreloadApi } from "./testing/preload.js";
 
 afterEach(cleanup);
@@ -39,7 +39,7 @@ function shellContext(siteOpen: boolean): StartContext {
     windowDialogs: createWindowDialogs(),
     info: { name: "Webforge", version: "1.0.0" },
     siteOpen,
-    preferences: createPreferencesStore(),
+    preferences: preferencesForTest(),
     settings: createSettingsRegistry(),
     recentSites: createRecentList(api.project, "The list couldn't be read."),
     startOver: () => undefined,

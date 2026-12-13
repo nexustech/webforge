@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createEngineHost } from "../editor/engine-host.js";
 import { SectionPreviews, SiteWide } from "../editor/window-services.js";
 import { editorContextForTest } from "../testing/editor-context.js";
-import { registriesForTest, siteWideForTest } from "../testing/fixtures.js";
+import { registriesForTest } from "../testing/fixtures.js";
 import { servicesForTest } from "../testing/services.js";
 import { addPanelArea } from "./area.js";
 
@@ -12,7 +12,7 @@ function setUp() {
   const engine = createEngineHost();
   const ctx = editorContextForTest({
     ...registries,
-    ...servicesForTest([SiteWide, siteWideForTest()], [SectionPreviews, () => null]),
+    ...servicesForTest([SiteWide, registries.siteWide], [SectionPreviews, () => null]),
     engine,
   });
   const mount = () => {

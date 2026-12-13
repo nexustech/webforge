@@ -3,11 +3,10 @@ import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describedText } from "@webforge/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_PREFERENCES } from "../../shared/ipc/prefs.js";
+import { preferencesForTest } from "../testing/fixtures.js";
 import { CommandRegistryProvider } from "./command-context.js";
 import { COMMAND_IDS } from "./command-ids.js";
 import { createCommandRegistry } from "./commands.js";
-import { createPreferencesStore } from "./preferences-store.js";
 import { type ReportProblemProps, registerReportProblem } from "./ReportProblem.js";
 import { createWindowDialogs, WindowDialogs } from "./window-dialogs.js";
 
@@ -27,11 +26,7 @@ function setUp(draft = "", info = INFO) {
     discardWindowCapture: vi.fn(async () => null),
   };
   const copyText = vi.fn(async () => null);
-  const saved = vi.fn(async () => null);
-  const preferences = createPreferencesStore(
-    { preferences: { ...DEFAULT_PREFERENCES, reportDraft: draft } },
-    { preferences: saved },
-  );
+  const preferences = preferencesForTest({ preferences: { reportDraft: draft } });
   const registry = createCommandRegistry({ mac: false });
   const windowDialogs = createWindowDialogs();
   registerReportProblem({ commands: registry, windowDialogs }, { api, copyText, preferences });
@@ -44,7 +39,7 @@ function setUp(draft = "", info = INFO) {
     act(() => registry.run(COMMAND_IDS.reportProblem));
     return within(await screen.findByRole("dialog", { name: "Report a Problem" }));
   };
-  return { api, copyText, saved, preferences, registry, open, user: userEvent.setup() };
+  return { api, copyText, preferences, registry, open, user: userEvent.setup() };
 }
 
 describe("Help › Report a Problem (5.23, OL-10)", () => {

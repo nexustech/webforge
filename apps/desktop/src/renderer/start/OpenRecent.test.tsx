@@ -11,10 +11,9 @@ import { reportFailure } from "../log.js";
 import { CommandRegistryProvider } from "../shell/command-context.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { type CommandRegistry, createCommandRegistry } from "../shell/commands.js";
-import { createPreferencesStore } from "../shell/preferences-store.js";
 import { TitleBar } from "../shell/TitleBar.js";
 import { createWindowDialogs, WindowDialogs } from "../shell/window-dialogs.js";
-import { LONG_NAMES } from "../testing/fixtures.js";
+import { LONG_NAMES, preferencesForTest } from "../testing/fixtures.js";
 import { fakePreloadApi } from "../testing/preload.js";
 import { endSiteOpening } from "./open-site.js";
 import { createRecentList } from "./recent-list.js";
@@ -78,7 +77,7 @@ async function setUp(fake: ReturnType<typeof api>) {
     windowDialogs,
     info: { name: "Webforge", version: "1.0.0" },
     siteOpen: true,
-    preferences: createPreferencesStore(),
+    preferences: preferencesForTest(),
     settings: createSettingsRegistry(),
     recentSites,
     startOver: restart,

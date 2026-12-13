@@ -121,7 +121,7 @@ The examples are the ones the reviews gave; most have been fixed since, and they
   - `siteWideForTest()` agrees at once. `agree: false` refuses, and setting its `agree` answers no, then yes.
   - `themeAsksForTest()` gives what a theme change and _Style this ‹kind›…_ ask with; `ownThemesForTest(listed)` gives My themes; `themePanelDepsForTest()` gives what the Theme tab is registered with.
   - `canvasPointerForTest()` records what it's told to show.
-  - For preferences, use the real `createPreferencesStore()` from `shell/preferences-store.ts`.
+  - `preferencesForTest()` gives the default preferences, with any given over them, and keeps each change in `saved`.
 
   A fixture that stories import too stays free of Vitest. A `register…` with more than three parameters takes one deps object.
 - **Found by:** the [code structure review](reviews/2026-12-05-code-structure-review.md) RN10, MN9 and MN10; #2011, #2003 and #1989.

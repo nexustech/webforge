@@ -13,7 +13,7 @@ import { siteChannels } from "../shared/ipc/site.js";
 import { registerExportHandlers } from "./export-ipc.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { registerMediaHandlers } from "./media-ipc.js";
-import { registerProjectHandlers } from "./project-ipc.js";
+import { projectFeature } from "./project-ipc.js";
 import type { ProjectSession } from "./project-session.js";
 import { projectDepsForTest } from "./project-session.test-helper.js";
 import { registerPublishRun } from "./publish-run.js";
@@ -82,19 +82,18 @@ describe("the usage summary holds nothing of a site (BD-1)", () => {
       commit: vi.fn(async () => ({ status: "failed", reason: "read-only" })),
       forSession: () => ({}),
     };
-    registerProjectHandlers(
-      ipc,
-      trustedSender,
-      session as unknown as ProjectSession,
-      {
-        chooseNewProjectPath: async () => `/sites/${MARKER}.wforge`,
-        chooseProjectToOpen: async () => undefined,
-        chooseKeptCopyToSave: async () => undefined,
-        chooseSiteZipToSave: async () => undefined,
-        chooseSiteZipToOpen: async () => undefined,
-      },
-      projectDepsForTest(),
-    );
+    projectFeature(
+      projectDepsForTest({
+        session: session as unknown as ProjectSession,
+        dialogs: {
+          chooseNewProjectPath: async () => `/sites/${MARKER}.wforge`,
+          chooseProjectToOpen: async () => undefined,
+          chooseKeptCopyToSave: async () => undefined,
+          chooseSiteZipToSave: async () => undefined,
+          chooseSiteZipToOpen: async () => undefined,
+        },
+      }),
+    ).register?.(ipc, trustedSender);
     await invoke(projectChannels.create, {
       name: snapshot.name,
       theme: "bistro",
