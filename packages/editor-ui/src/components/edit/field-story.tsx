@@ -21,6 +21,7 @@ export function FieldStory({
   const [value, setValue] = useState(field.value);
   return (
     <EditPanel
+      kind="item"
       heading={heading}
       device={device}
       fields={[{ ...field, value }]}

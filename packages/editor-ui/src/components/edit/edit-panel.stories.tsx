@@ -10,7 +10,7 @@ import type { ListChange } from "./field-spec.js";
 const meta = {
   title: "Edit/EditPanel",
   component: EditPanel,
-  args: { fields: [], onChange: () => undefined, onCommit: () => undefined },
+  args: { kind: "item", fields: [], onChange: () => undefined, onCommit: () => undefined },
   decorators: [
     (Story) => (
       <div className="h-96 w-72 bg-panel">
@@ -47,6 +47,7 @@ export const Hero: Story = {
     const [fields, setFields] = useState(heroFields);
     return (
       <EditPanel
+        kind="Hero"
         heading="Hero"
         fields={fields}
         onChange={(name, value) =>
@@ -232,6 +233,7 @@ export const StyleFields: Story = {
       );
     return (
       <EditPanel
+        kind="Section"
         heading="Section"
         device="Mobile"
         fields={fields}
@@ -523,6 +525,7 @@ export const BoxSpacing: Story = {
     ]);
     return (
       <EditPanel
+        kind="Section"
         heading="Section"
         fields={fields}
         onChange={(name, value) =>
@@ -546,6 +549,7 @@ export const RepeatingList: Story = {
     ]);
     return (
       <EditPanel
+        kind="Testimonials"
         heading="Testimonials"
         fields={[
           {
