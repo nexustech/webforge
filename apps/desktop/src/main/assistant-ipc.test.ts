@@ -6,7 +6,7 @@ import {
   type DraftRequest,
   MONTHLY_LIMIT_DEFAULT_USD,
 } from "../shared/ipc/assistant.js";
-import { type AssistantService, registerAssistantHandlers } from "./assistant-ipc.js";
+import { type AssistantService, assistantCallsFeature } from "./assistant-ipc.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { IPC_FAILED } from "./ipc.js";
 
@@ -60,7 +60,7 @@ const REPLY = "0b0c8f4e-2a6d-4c1e-9e10-3f6b1b2c4d5e";
  */
 function handlers(service: AssistantService) {
   const fake = fakeIpc();
-  registerAssistantHandlers(fake.ipc, trustedSender, service);
+  assistantCallsFeature({ service: service }).register?.(fake.ipc, trustedSender);
   return fake;
 }
 

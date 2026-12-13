@@ -6,14 +6,14 @@ import {
   type AiBridge,
   type AiSite,
   type AiWindow,
+  aiFeature,
   exposeForE2eTests,
-  registerAiHandlers,
 } from "./ai-ipc.js";
 import type { AppFeature } from "./app-feature.js";
 import { createClaudeExtensions } from "./claude-extension.js";
 import { createJsonStore } from "./json-store.js";
 import { logFailure } from "./log.js";
-import { registerMcpHandlers } from "./mcp-ipc.js";
+import { mcpFeature } from "./mcp-ipc.js";
 import type { McpServerInfo } from "./mcp-server.js";
 import { createMcpService, type McpService } from "./mcp-service.js";
 import { createSiteBriefs, type SiteBriefsOptions } from "./site-brief.js";
@@ -60,7 +60,8 @@ export function aiAppsFeature(deps: AiAppsFeatureDeps): AiAppsFeature {
   let mcp: McpService | undefined;
   return {
     register(ipc, isTrustedSender) {
-      const ai = registerAiHandlers(ipc, isTrustedSender, deps.window, deps.site);
+      const ai = aiFeature({ window: deps.window, site: deps.site });
+      ai.register(ipc, isTrustedSender);
       bridge = ai;
       exposeForE2eTests(ai, deps.packaged);
       const briefs = createSiteBriefs({ window: deps.window, templates: deps.templates });
@@ -114,12 +115,13 @@ export function aiAppsFeature(deps: AiAppsFeatureDeps): AiAppsFeature {
           ),
         );
       // Each kind's install (#980). Looked up as it's called: the E2E tests replace `openExternal`.
-      registerMcpHandlers(
-        ipc,
-        isTrustedSender,
-        service,
-        clientInstalls({ extensions, openExternal: (url) => deps.shell().openExternal(url) }),
-      );
+      mcpFeature({
+        service: service,
+        installs: clientInstalls({
+          extensions,
+          openExternal: (url) => deps.shell().openExternal(url),
+        }),
+      }).register(ipc, isTrustedSender);
     },
     async connectAssistant(beforeCommand, stage) {
       if (mcp === undefined) throw new Error("The MCP service isn't there");

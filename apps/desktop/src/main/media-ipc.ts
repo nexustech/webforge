@@ -1,7 +1,7 @@
 import { basename, isAbsolute } from "node:path";
-import type { IpcMain } from "electron";
 import { MAX_MEDIA_FILES, mediaChannels, mediaInternalChannels } from "../shared/ipc/media.js";
 import type { MediaImportResult } from "../shared/ipc-contract.js";
+import type { CallsFeature } from "./app-feature.js";
 import { registerDomain } from "./ipc.js";
 import { importMediaFiles } from "./media-import.js";
 import type { ProjectSession, SessionSite } from "./project-session.js";
@@ -30,61 +30,67 @@ export type MediaDialogs = {
   chooseMediaFiles(): Promise<readonly string[] | undefined>;
 };
 
+/** What Media's calls work with (#2003). */
+export type MediaCallsDeps = {
+  readonly session: Pick<ProjectSession, "staleReason" | "forSession">;
+  readonly dialogs: MediaDialogs;
+};
+
 /**
  * Registers the Media IPC calls (1.16). Dropped files arrive by the paths the preload found for
  * them, or as bytes when they have none; chosen files are read from the paths the native dialog
  * returned. The renderer itself never names a file.
  */
-export function registerMediaHandlers(
-  ipc: Pick<IpcMain, "handle">,
-  isTrustedSender: (senderUrl: string) => boolean,
-  session: Pick<ProjectSession, "staleReason" | "forSession">,
-  dialogs: MediaDialogs,
-): void {
-  // `media` is registered in two pieces: these calls here, and `prepareThumbnails` with the media
-  // feature (media-feature.ts), which keeps the thumbnails' work.
-  // Into the site the renderer was loaded for only (R6), checked again as each file is stored.
-  registerDomain(
-    ipc,
-    isTrustedSender,
-    { import: mediaChannels.import, choose: mediaChannels.choose },
-    {
-      import: withSite(
-        session,
-        (sessionId, files) => counted(importMediaFiles(session.forSession(sessionId), files)),
-        (reason) => counted(staleFailure(reason)),
-      ),
-      // No dialog without the site to import into.
-      choose: withSite(
-        session,
-        async (sessionId) => {
-          const paths = await dialogs.chooseMediaFiles();
-          if (paths === undefined || paths.length === 0) {
-            return { status: "canceled" };
-          }
-          // The dialog may have stayed open while a hand-off opened another site: stored only if
-          // not (R6), as each file is stored.
-          return counted(importFilesAt(session.forSession(sessionId), paths));
+export function mediaCallsFeature(deps: MediaCallsDeps): CallsFeature {
+  return {
+    register(ipc, isTrustedSender) {
+      const { session, dialogs } = deps;
+      // `media` is registered in two pieces: these calls here, and `prepareThumbnails` with the media
+      // feature (media-feature.ts), which keeps the thumbnails' work.
+      // Into the site the renderer was loaded for only (R6), checked again as each file is stored.
+      registerDomain(
+        ipc,
+        isTrustedSender,
+        { import: mediaChannels.import, choose: mediaChannels.choose },
+        {
+          import: withSite(
+            session,
+            (sessionId, files) => counted(importMediaFiles(session.forSession(sessionId), files)),
+            (reason) => counted(staleFailure(reason)),
+          ),
+          // No dialog without the site to import into.
+          choose: withSite(
+            session,
+            async (sessionId) => {
+              const paths = await dialogs.chooseMediaFiles();
+              if (paths === undefined || paths.length === 0) {
+                return { status: "canceled" };
+              }
+              // The dialog may have stayed open while a hand-off opened another site: stored only if
+              // not (R6), as each file is stored.
+              return counted(importFilesAt(session.forSession(sessionId), paths));
+            },
+            staleFailure,
+          ),
         },
-        staleFailure,
-      ),
-    },
-  );
-  // Dropped files by the paths the preload found for them (R13b): read in the storage writer,
-  // their bytes never cross IPC. Only absolute paths, as the operating system gives them.
-  registerDomain(ipc, isTrustedSender, mediaInternalChannels, {
-    importPaths: (sessionId, paths) => {
-      if (!paths.every((path) => isAbsolute(path))) {
-        throw new Error("A dropped file's path must be absolute");
-      }
-      const reason = session.staleReason(sessionId);
-      return counted(
-        reason === undefined
-          ? importFilesAt(session.forSession(sessionId), paths)
-          : { status: "failed", reason },
       );
+      // Dropped files by the paths the preload found for them (R13b): read in the storage writer,
+      // their bytes never cross IPC. Only absolute paths, as the operating system gives them.
+      registerDomain(ipc, isTrustedSender, mediaInternalChannels, {
+        importPaths: (sessionId, paths) => {
+          if (!paths.every((path) => isAbsolute(path))) {
+            throw new Error("A dropped file's path must be absolute");
+          }
+          const reason = session.staleReason(sessionId);
+          return counted(
+            reason === undefined
+              ? importFilesAt(session.forSession(sessionId), paths)
+              : { status: "failed", reason },
+          );
+        },
+      });
     },
-  });
+  };
 }
 
 /**

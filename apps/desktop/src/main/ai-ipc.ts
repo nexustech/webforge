@@ -1,5 +1,4 @@
 import { t } from "@webforge/i18n/main";
-import type { IpcMain } from "electron";
 import { z } from "zod";
 import { changeStatusSchema, windowTool } from "../shared/ai-tools.js";
 import {
@@ -10,6 +9,7 @@ import {
   aiInternalChannels,
   aiRequestSchema,
 } from "../shared/ipc/ai.js";
+import type { CallsFeature } from "./app-feature.js";
 import { e2eSwitch } from "./e2e-hooks.js";
 import { registerDomain } from "./ipc.js";
 import { sendEvent } from "./send-event.js";
@@ -144,18 +144,25 @@ export function exposeForE2eTests(
   if (e2eSwitch("ai", packaged, env)) Object.assign(globalThis, { webforgeAi: ai });
 }
 
-export function registerAiHandlers(
-  ipc: Pick<IpcMain, "handle">,
-  isTrustedSender: (senderUrl: string) => boolean,
-  window: () => AiWindow | undefined,
-  site: AiSite,
-  timeouts: {
+/** What AI apps' requests to the window work with (#2003). */
+export type AiDeps = {
+  readonly window: () => AiWindow | undefined;
+  readonly site: AiSite;
+  /** How long a request may wait: the app's own unless a test sets them. */
+  readonly timeouts?: {
     readonly queryMs?: number;
     readonly commandMs?: number;
     readonly answerWithinMs?: number;
     readonly keepMs?: number;
-  } = {},
-): AiBridge {
+  };
+};
+
+/**
+ * AI apps' requests to the window as a feature (4.8, #2003): `ask`, `cancel` and `changeStatus` for
+ * the MCP server, and the window's answers, registered once Electron is ready.
+ */
+export function aiFeature(deps: AiDeps): CallsFeature & AiBridge {
+  const { window, site, timeouts = {} } = deps;
   const answerWithinMs = timeouts.answerWithinMs ?? ANSWER_WITHIN_MS;
   const keepMs = timeouts.keepMs ?? KEEP_MS;
   /** Each request waiting on the window: how to settle it, and who asked (a command's app). */
@@ -222,35 +229,36 @@ export function registerAiHandlers(
     target.webContents.on("render-process-gone", gone);
   };
 
-  registerDomain(
-    ipc,
-    isTrustedSender,
-    {
-      answer: aiInternalChannels.answer,
-      asking: aiInternalChannels.asking,
-      listening: aiInternalChannels.listening,
-    },
-    {
-      answer: (id, response) => {
-        waiting.get(id)?.settle(response);
-      },
-      asking: (id) => {
-        waiting.get(id)?.asking();
-      },
-      listening: (sessionId, on) => {
-        if (on) {
-          listening = sessionId;
-          watch(window());
-        } else if (listening === sessionId) {
-          listening = undefined;
-          // Its site closed: a question still waiting ends, as no decline (5.34).
-          settleAll(siteClosed);
-        }
-      },
-    },
-  );
-
   return {
+    register(ipc, isTrustedSender) {
+      registerDomain(
+        ipc,
+        isTrustedSender,
+        {
+          answer: aiInternalChannels.answer,
+          asking: aiInternalChannels.asking,
+          listening: aiInternalChannels.listening,
+        },
+        {
+          answer: (id, response) => {
+            waiting.get(id)?.settle(response);
+          },
+          asking: (id) => {
+            waiting.get(id)?.asking();
+          },
+          listening: (sessionId, on) => {
+            if (on) {
+              listening = sessionId;
+              watch(window());
+            } else if (listening === sessionId) {
+              listening = undefined;
+              // Its site closed: a question still waiting ends, as no decline (5.34).
+              settleAll(siteClosed);
+            }
+          },
+        },
+      );
+    },
     ask(asked, appId, late) {
       const parsed = aiRequestSchema.safeParse(asked);
       if (!parsed.success) {

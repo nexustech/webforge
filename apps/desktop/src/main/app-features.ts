@@ -168,7 +168,7 @@ export function appFeatures(featureParts: AppFeatureParts): readonly NamedFeatur
     // Rolling backups of the open site: as it opens, then every 30 minutes it was edited.
     backups: { site: backupSchedule },
     recentSites: recentSitesFeature(recentSites, projectSession),
-    myThemes: myThemesFeature(myThemes),
+    myThemes: myThemesFeature({ themes: myThemes }),
     fonts: fonts,
     templates: templates,
     export: output.export,

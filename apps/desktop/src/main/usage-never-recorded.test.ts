@@ -12,7 +12,7 @@ import type { ExportRequest } from "../shared/ipc/site.js";
 import { siteChannels } from "../shared/ipc/site.js";
 import { exportFeature } from "./export-ipc.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
-import { registerMediaHandlers } from "./media-ipc.js";
+import { mediaCallsFeature } from "./media-ipc.js";
 import { projectFeature } from "./project-ipc.js";
 import type { ProjectSession } from "./project-session.js";
 import { projectDepsForTest } from "./project-session.test-helper.js";
@@ -196,17 +196,15 @@ describe("the usage summary holds nothing of a site (BD-1)", () => {
     );
 
     // Files: one the site couldn't take, named with the marker.
-    registerMediaHandlers(
-      ipc,
-      trustedSender,
-      {
+    mediaCallsFeature({
+      session: {
         staleReason: () => undefined,
         forSession: () => ({
           importFile: async () => ({ status: "rejected", reason: "unsupported" }),
         }),
       } as never,
-      { chooseMediaFiles: async () => undefined },
-    );
+      dialogs: { chooseMediaFiles: async () => undefined },
+    }).register?.(ipc, trustedSender);
     await invoke(mediaChannels.import, SESSION, [
       { fileName: `${MARKER}.png`, data: new Uint8Array([1, 2, 3, 4]) },
     ]);
