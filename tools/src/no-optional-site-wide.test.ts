@@ -75,6 +75,39 @@ const PROBES: GritProbes = [
   [["if (ready) return;"], false],
   [["const go = !siteWide && ready;"], true],
   [["const asked = !siteWide ? 1 : 2;"], true],
+  [
+    [
+      "type Deps = {",
+      "  readonly siteWide:",
+      "    | undefined",
+      '    | Pick<SiteWide, "confirmSiteWide">;',
+      "};",
+    ],
+    true,
+  ],
+  [["type Deps = { readonly siteWide: SiteWide | undefined | null };"], true],
+  [["type Deps = { readonly siteWide: { confirm: () => void } | undefined };"], true],
+  [["type Deps = { readonly siteWide: Promise<() => void> | undefined };"], true],
+  [["type Deps = { readonly siteWide: (() => SiteWide) | undefined };"], true],
+  [["const run = (siteWide: Promise<() => void> | undefined) => siteWide;"], true],
+  [["type Deps = { siteWide?(question: object): Promise<boolean> };"], true],
+  [["class Panel { #siteWide?: SiteWide; }"], true],
+  [["abstract class Panel { abstract siteWide?: SiteWide; }"], true],
+  [
+    ["const run = ({ siteWide: confirm = fallback }: Partial<{ siteWide: SiteWide }>) => confirm;"],
+    true,
+  ],
+  [["asks.siteWide ??= fallback;"], true],
+  [["if (useDeps().siteWide) return;"], true],
+  [["await useDeps().siteWide?.confirmSiteWide(question);"], true],
+  [["if (deps[0].siteWide) return;"], true],
+  [["const made = [createSiteWideConfirm];"], true],
+  [["const run = (siteWide: <T = unknown>(question: T) => Promise<boolean>) => siteWide;"], false],
+  [["type Deps = { readonly siteWide: () => SiteWide | undefined };"], false],
+  [["type Deps = { readonly siteWide: Map<string, SiteWide | undefined> };"], false],
+  [["if (f(siteWide)) return;"], false],
+  [["const run = ({ siteWide: confirm }: { siteWide: SiteWide }) => confirm;"], false],
+  [["asks.siteWide = fallback;"], false],
 ];
 
 /** What the probes use, declared. */
@@ -82,6 +115,9 @@ const DECLARATIONS = [
   "type SiteWide = { confirmSiteWide(question: object): Promise<boolean> };",
   "declare const siteWide: SiteWide, asks: { siteWide: SiteWide }, question: object, fallback: SiteWide, ready: boolean;",
   "declare function createSiteWideConfirm(): SiteWide;",
+  "declare function useDeps(): { siteWide: SiteWide };",
+  "declare const deps: { siteWide: SiteWide }[];",
+  "declare function f(value: unknown): boolean;",
   "export {};",
 ];
 
