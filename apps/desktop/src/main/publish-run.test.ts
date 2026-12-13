@@ -9,7 +9,7 @@ import type { ExportRunner } from "./export-worker-client.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { type ClosableWindow, createFlushOnClose } from "./flush-on-close.js";
 import { UNWATCHED_CLOSE_STEPS } from "./flush-on-close.test-helper.js";
-import { type PublishRunDeps, registerPublishRun } from "./publish-run.js";
+import { type PublishRunDeps, publishRunFeature } from "./publish-run.js";
 import { LIVE, publishableSite } from "./publish-run.test-helper.js";
 import type { SiteStore } from "./site-store.js";
 import { saveVersion } from "./site-versions.js";
@@ -132,7 +132,7 @@ function handlers({
     ...(netlifyApi === undefined ? {} : { netlifyApi }),
   };
   const fake = fakeIpc();
-  registerPublishRun(fake.ipc, trustedSender, deps);
+  publishRunFeature(deps).register?.(fake.ipc, trustedSender);
   const publish = (replaceOtherSite = false) =>
     fake.invoke(publishChannels.publish, SESSION, to.id, OPERATION, { replaceOtherSite });
   const republish = (id = versionId) =>
