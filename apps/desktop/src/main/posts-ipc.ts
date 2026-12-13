@@ -6,7 +6,7 @@ import {
   POST_FILES_MAX,
   postsChannels,
 } from "../shared/ipc/posts.js";
-import type { AppFeature } from "./app-feature.js";
+import type { CallsFeature } from "./app-feature.js";
 import { registerDomain } from "./ipc.js";
 
 /** What reading posts to import needs: the system's dialog, and the files it gives. */
@@ -45,7 +45,7 @@ export async function chooseAndReadPostFiles(parts: PostsParts): Promise<ChosenP
 }
 
 /** The `posts` calls as a feature (#2003): *Import Posts…*'s files, read in main (6.10b). */
-export function postsFeature(parts: PostsParts): AppFeature {
+export function postsFeature(parts: PostsParts): CallsFeature {
   return {
     register(ipc, isTrustedSender) {
       registerDomain(ipc, isTrustedSender, postsChannels, {

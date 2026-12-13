@@ -1,6 +1,6 @@
 import type { BundleResult } from "../shared/ipc/site.js";
 import { siteChannels } from "../shared/ipc/site.js";
-import type { AppFeature } from "./app-feature.js";
+import type { CallsFeature } from "./app-feature.js";
 import { type BundleNetwork, downloadForBundle } from "./bundle-download.js";
 import { registerDomain } from "./ipc.js";
 import { log } from "./log.js";
@@ -29,7 +29,7 @@ export type BundleDeps = {
  * undo step; until then, and after an Undo, garbage collection removes their bytes when the site
  * closes. The log names a failed download's host and reason, never its address.
  */
-export function bundleFeature(deps: BundleDeps): AppFeature {
+export function bundleFeature(deps: BundleDeps): CallsFeature {
   return {
     register(ipc, isTrustedSender) {
       const { session, network } = deps;

@@ -36,3 +36,10 @@ export type NamedFeature<Feature = AppFeature> = {
   readonly name: string;
   readonly feature: Feature;
 };
+
+/**
+ * A feature with calls only (#2003): what a group of features, such as the site's calls, builds its
+ * parts as. The group registers each, and nothing else: a part given a `site`, `closing` or `quit`
+ * fails to compile here until it's listed in the app's features itself.
+ */
+export type CallsFeature = Pick<AppFeature, "register">;
