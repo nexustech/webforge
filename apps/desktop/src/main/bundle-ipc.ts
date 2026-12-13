@@ -23,7 +23,7 @@ export type BundleDeps = {
 };
 
 /**
- * Registers Download and bundle (C8, 3.9): on the person's click in Site Check, the file at an
+ * Download and bundle as a feature (C8, 3.9, #2003): on the person's click in Site Check, the file at an
  * address the site's code names is downloaded ({@link downloadForBundle}) and stored in the site
  * the renderer was loaded for (R6). The renderer keeps the files in the site's code as one undo
  * step; until then, and after an Undo, garbage collection removes their bytes when the site

@@ -44,7 +44,7 @@ export async function chooseAndReadPostFiles(parts: PostsParts): Promise<ChosenP
   return { status: "chosen", files };
 }
 
-/** Registers the `posts` IPC calls: *Import Posts…*'s files, read in main (6.10b). */
+/** The `posts` calls as a feature (#2003): *Import Posts…*'s files, read in main (6.10b). */
 export function postsFeature(parts: PostsParts): AppFeature {
   return {
     register(ipc, isTrustedSender) {
