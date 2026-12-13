@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFileSync, statSync, writeFileSync } from "node:fs";
+import { statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setFlagsFromString } from "node:v8";
 import { Worker } from "node:worker_threads";
@@ -397,12 +397,13 @@ describe("the storage writer thread (R13b)", () => {
 
   it(
     "imports a 50 MB image by sending the writer its path, never its bytes, nor hashing it here",
-    async () => {
+    async ({ annotate }) => {
       const dir = tempDir();
       const sitePath = join(dir, "Large.wforge");
       ProjectStore.create(sitePath, { name: "Large" }).close();
       const photo = join(dir, "poster.png");
-      writeFileSync(photo, bigPng());
+      const png = bigPng();
+      writeFileSync(photo, png);
       const posted: unknown[] = [];
       const session = new ProjectSession(
         {},
@@ -411,7 +412,10 @@ describe("the storage writer thread (R13b)", () => {
       // Opening the site starts the writer thread, before the import.
       await session.open(sitePath);
       try {
-        await expectQuickImport(session, photo, posted);
+        const { hashing, busy } = await expectQuickImport(session, photo, png, posted);
+        await annotate(
+          `The import took ${busy} ms of this thread; hashing the image ${hashing} ms.`,
+        );
       } finally {
         await session.close();
       }
@@ -499,7 +503,8 @@ describe("the storage writer thread (R13b)", () => {
    * The most CPU time this thread may spend on a close (#664, #1052). Windows counts a thread's CPU
    * time in ticks of 15.6 ms, so a quiet run reads 0, 16, 31 or 47 ms, and a busy one a tick more:
    * 50 ms failed under load. A VACUUM of the file here instead takes seconds. An import's check
-   * is of its messages, and of its time against hashing the image here (#2458).
+   * is of its messages, and of its time against hashing the image here, with this as its floor
+   * (#2458).
    */
   const MAIN_THREAD_BUDGET_MS = 100;
 
@@ -519,21 +524,31 @@ describe("the storage writer thread (R13b)", () => {
   };
 
   /**
-   * Imports `photo`, checking the main thread sends the writer thread its path and never its
-   * bytes, and spends less than half the CPU time that hashing them takes. `posted` is what
-   * the main thread has sent the writer thread so far.
+   * Imports `photo`, whose bytes are `png`, checking the main thread sends the writer thread its
+   * path and never its bytes, and spends less of its own CPU time than hashing them takes, where
+   * that's slow. `posted` is what the main thread has sent the writer thread so far. Gives the
+   * import's CPU time and the hash's, in ms.
    */
-  async function expectQuickImport(session: ProjectSession, photo: string, posted: unknown[]) {
+  async function expectQuickImport(
+    session: ProjectSession,
+    photo: string,
+    png: Uint8Array,
+    posted: unknown[],
+  ): Promise<{ readonly hashing: number; readonly busy: number }> {
     // The writer thread reads, checks and hashes the file (#2458). Two checks hold what this thread
     // doesn't do. No message to the writer carries the bytes, so this thread never sends them. And
-    // the import costs this thread less than half of what hashing the image does, timed just
-    // before it, so this thread doesn't hash them for its own use, as a lookup of a file already
-    // stored might. (Reading them costs far less than hashing, so a bare read isn't caught.) CPU
-    // time rather than wall or event-loop time, and against the hash rather than a fixed budget:
-    // load stretches both alike. An import read 0–47 ms here, and 109 ms once in a full local
-    // run; the hash 219–407 ms, the more under load.
-    const bytes = readFileSync(photo);
-    const hashing = await timed(() => createHash("sha256").update(bytes).digest());
+    // the import costs this thread less than three quarters of what hashing the image does, timed
+    // just before it on the bytes already in memory, so no garbage of its own is collected during
+    // the import. Load stretches the hash and the import alike, so that's no fixed bound to flake
+    // on. On a CPU without SHA extensions the hash takes 204–407 ms, the more under load, and
+    // this catches a thread that hashes the image for its own use, as a lookup of a file already
+    // stored might. With SHA extensions, as CI's runners have, the hash takes about 30 ms, and
+    // the bound is the close's {@link MAIN_THREAD_BUDGET_MS} instead, unscaled: a hash here is
+    // caught only where hashing costs more than about 133 ms. A bare read costs far less than a
+    // hash, so it isn't caught. CPU time rather than wall or event-loop time: an import read
+    // 0–47 ms on Windows, whose CPU time counts in ticks of 15.6 ms, and 109 ms once in a full
+    // local run.
+    const hashing = await timed(() => createHash("sha256").update(png).digest());
     const sentBefore = posted.length;
     const { value: result, ms: busy } = await timed(() =>
       scoped(session).importFile("poster", "poster.png", { path: photo }),
@@ -549,8 +564,10 @@ describe("the storage writer thread (R13b)", () => {
       expect.objectContaining({ type: "prepare", source: { path: photo } }),
     );
     expect(sent.filter(holdsBytes)).toEqual([]);
-    expect(busy).toBeLessThan(hashing.ms / 2);
+    expect(busy).toBeLessThan(Math.max(hashing.ms * 0.75, MAIN_THREAD_BUDGET_MS));
     const blob = await scoped(session).readMedia(result.status === "stored" ? result.hash : "");
-    expect(blob?.data.byteLength).toBe(MAX_MEDIA_BYTES);
+    // `png` stays referenced until here, so its 50 MB isn't collected during the import.
+    expect(blob?.data.byteLength).toBe(png.byteLength);
+    return { hashing: hashing.ms, busy };
   }
 });
