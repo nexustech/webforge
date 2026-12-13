@@ -69,7 +69,10 @@ function isSaveShortcut(input: KeyInput): boolean {
  * held back, so the save just starts. Nothing can be saved on `session-end` itself: the process
  * ends as it returns, and a save cut off there leaves the file as its last completed save. If the
  * person cancels the shutdown meanwhile, Webforge has still saved and closed: Electron says nothing
- * of a cancelled end, and the window has to go for Windows to carry on.
+ * of a cancelled end, and the window has to go for Windows to carry on. Once the window has gone,
+ * the quit's own last work (the features' closing hooks and `quit` writes, the site's close, an
+ * update's installer) may be cut off when Windows stops waiting; the site's save is committed by
+ * then.
  */
 export function createFlushOnClose(options: {
   readonly timeoutMs?: number;
@@ -155,13 +158,15 @@ export function createFlushOnClose(options: {
         if (!event.reasons.includes("critical")) event.preventDefault();
         if (flushed || ending !== undefined) return;
         // No Recent picture (`beforeClose`): Windows is waiting.
-        ending = requestFlush(window).then(() => {
-          flushed = true;
-          if (!window.isDestroyed()) {
-            window.close();
-          }
-          options.onClosed();
-        });
+        ending = requestFlush(window)
+          .catch(() => undefined)
+          .then(() => {
+            flushed = true;
+            if (!window.isDestroyed()) {
+              window.close();
+            }
+            options.onClosed();
+          });
       });
     },
   };

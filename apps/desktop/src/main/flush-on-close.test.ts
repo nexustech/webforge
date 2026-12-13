@@ -239,6 +239,20 @@ describe("createFlushOnClose when Windows ends the session (#2432)", () => {
     expect(window.close).toHaveBeenCalledTimes(1);
   });
 
+  it("closes the window, and lets a later close through, when asking the renderer fails", async () => {
+    const { window, sessionEnds, userCloses } = setUp();
+    // Sending to a renderer that has gone throws, and the save is then rejected.
+    window.webContents.send = () => {
+      throw new Error("Render frame was disposed");
+    };
+
+    sessionEnds();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(window.close).toHaveBeenCalledTimes(1);
+    expect(userCloses().preventDefault).not.toHaveBeenCalled();
+  });
+
   it("doesn't save again for an end that comes after the window's close has saved", async () => {
     const { sent, sessionEnds, userCloses, answer } = setUp();
 

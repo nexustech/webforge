@@ -73,44 +73,42 @@ async function killApp(app: WebforgeApp): Promise<void> {
   await closed;
 }
 
-/** Whether `closed` settles within `ms`. */
-async function closesWithin(closed: Promise<unknown>, ms: number): Promise<boolean> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<false>((resolve) => {
-    timer = setTimeout(() => resolve(false), ms);
-  });
-  try {
-    return await Promise.race([closed.then(() => true as const), late]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 /**
  * Windows' end-of-session messages for `app`'s own window, as a shutdown, restart or sign-out
  * sends them to every window (#2432): `WM_QUERYENDSESSION`, and with `end`, `WM_ENDSESSION`
- * straight after, as "Shut down anyway" does. Only the test app's window gets them, through
- * `user32`'s `SendMessage` to its handle, and nothing is shut down. PowerShell starts, and compiles
- * the call, before this returns, so `send` reaches the window at once, well inside autosave's
- * 2 s; it resolves with the query's answer, 0 when the app holds the end back.
+ * straight after, as "Shut down anyway" does. Nothing is shut down, and only the test app's window
+ * gets them, through `user32`'s `SendMessage` to its handle:
+ * - PowerShell sends only on `send`'s own line, never on its input closing (a worker that ends
+ *   early), and `dispose` ends it if `send` never came;
+ * - before each message it checks the handle is still a window of the app's main process, so a
+ *   handle Windows has given to another program's window since gets nothing.
+ * PowerShell starts, and compiles the calls, before this returns, so `send` reaches the window at
+ * once, well inside autosave's 2 s. It resolves with the query's answer, 0 when the app holds the
+ * end back.
  */
 async function sessionEnder(
   app: WebforgeApp,
   { end = false } = {},
-): Promise<{ send(): Promise<number> }> {
-  const handle = await app.evaluate(({ BrowserWindow }) => {
+): Promise<{ send(): Promise<number>; dispose(): void }> {
+  // The main process owns the window: its id, not the launcher's.
+  const target = await app.evaluate(({ BrowserWindow }) => {
     const main = BrowserWindow.getAllWindows()[0];
-    return main === undefined ? undefined : String(main.getNativeWindowHandle().readBigUInt64LE(0));
+    return main === undefined
+      ? undefined
+      : { handle: String(main.getNativeWindowHandle().readBigUInt64LE(0)), owner: process.pid };
   });
-  if (handle === undefined) throw new Error("The app has no window to send to");
+  if (target === undefined) throw new Error("The app has no window to send to");
+  const ours = `$owner = [uint32]0; [void][Webforge.User32]::GetWindowThreadProcessId($window, [ref]$owner); if ($owner -ne ${target.owner}) { [Console]::Out.WriteLine('not the app''s window'); exit 3 }`;
   const script = [
-    "Add-Type -Name User32 -Namespace Webforge -MemberDefinition '[DllImport(\"user32.dll\")] public static extern System.IntPtr SendMessage(System.IntPtr window, uint message, System.IntPtr w, System.IntPtr l);'",
-    `$window = [System.IntPtr]::new([long]${handle})`,
+    'Add-Type -Name User32 -Namespace Webforge -MemberDefinition \'[DllImport("user32.dll")] public static extern System.IntPtr SendMessage(System.IntPtr window, uint message, System.IntPtr w, System.IntPtr l); [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(System.IntPtr window, out uint process);\'',
+    `$window = [System.IntPtr]::new([long]${target.handle})`,
     "[Console]::Out.WriteLine('ready'); [Console]::Out.Flush()",
-    "[void][Console]::In.ReadLine()",
+    "if ([Console]::In.ReadLine() -ne 'send') { exit 2 }",
+    ours,
     "$answer = [Webforge.User32]::SendMessage($window, 0x11, [System.IntPtr]::Zero, [System.IntPtr]::Zero)",
     ...(end
       ? [
+          ours,
           "[void][Webforge.User32]::SendMessage($window, 0x16, [System.IntPtr]::new(1), [System.IntPtr]::Zero)",
         ]
       : []),
@@ -125,16 +123,67 @@ async function sessionEnder(
     output += chunk;
   });
   const exited = once(shell, "exit");
-  await expect
-    .poll(() => output.includes("ready"), { message: "PowerShell, ready to send", timeout: 30_000 })
-    .toBe(true);
+  const ended = () => shell.exitCode !== null || shell.signalCode !== null;
+  try {
+    await expect
+      .poll(() => output.includes("ready"), {
+        message: "PowerShell, ready to send",
+        timeout: 30_000,
+      })
+      .toBe(true);
+  } catch (error) {
+    shell.kill();
+    throw error;
+  }
   return {
     async send() {
-      shell.stdin.end("\n");
+      shell.stdin.end("send\n");
       await exited;
-      return Number(output.trim().split(/\r?\n/).at(-1));
+      const said =
+        output
+          .trim()
+          .split(/\r\n|\n/)
+          .at(-1) ?? "";
+      if (!/^-?\d+$/.test(said)) throw new Error(`PowerShell didn't send: ${said}`);
+      return Number(said);
+    },
+    dispose() {
+      if (!ended()) shell.kill();
     },
   };
+}
+
+/**
+ * Undefined once Webforge has said it has closed (`saidClosed`), or else why not: it hadn't when
+ * the fixture's close gave up and ended it (30 s), and what `lookAt` last saw of its window, read
+ * every half second until then (anti-pattern 20).
+ */
+async function closedByItself(
+  app: WebforgeApp,
+  lookAt: () => Promise<string>,
+): Promise<string | undefined> {
+  let seen = "nothing yet";
+  const looking = setInterval(() => {
+    void lookAt().then(
+      (what) => {
+        seen = `its window still open, ${what}`;
+      },
+      () => {
+        seen = "its window gone";
+      },
+    );
+  }, 500);
+  try {
+    const how = await Promise.race([
+      app.saidClosed.then(() => "said" as const),
+      app.untilClosed().then(() => "ended" as const),
+    ]);
+    return how === "said"
+      ? undefined
+      : `it didn't say it had closed before the fixture ended it; last seen, ${seen}`;
+  } finally {
+    clearInterval(looking);
+  }
 }
 
 /** Closes the window as the user does (the title bar's close button), then waits for the app. */
@@ -347,12 +396,12 @@ test.describe("autosave", () => {
     });
     const closed = app.untilClosed();
     await page.keyboard.type(" Open daily.", { delay: 0 });
-    // A close that never comes names what the editor last showed (anti-pattern 20), within 20 s:
-    // under the fixture's 30 s close, which would end the app first.
-    if (!(await closesWithin(app.saidClosed, 20_000))) {
-      const shown = await richText.textContent().catch(() => "(the editor had gone)");
-      throw new Error(`the window didn't close; the editor showed "${shown}"`);
-    }
+    // A close that never comes names what the editor last showed (anti-pattern 20).
+    const notClosed = await closedByItself(
+      app,
+      async () => `the editor showing "${await richText.textContent({ timeout: 400 })}"`,
+    );
+    if (notClosed !== undefined) throw new Error(`the window didn't close: ${notClosed}`);
     await closed;
 
     const saved = ProjectStore.open(sitePath, { readOnly: true });
@@ -374,14 +423,22 @@ test.describe("autosave", () => {
     }) => {
       await expect(saveStatus(page)).toHaveText("Saved", UNTIL_SAVED);
       const ender = await sessionEnder(app);
-      await typeIntoHeading(page, " today");
-      // Not saved yet: autosave waits 2 s after the last key, and the query comes now.
-      await expect(saveStatus(page)).toHaveAttribute("data-status", "unsaved");
+      try {
+        await typeIntoHeading(page, " today");
+        // Not saved yet: autosave waits 2 s after the last key, and the query comes now.
+        await expect(saveStatus(page)).toHaveAttribute("data-status", "unsaved");
 
-      expect(await ender.send(), "the query's answer: 0, the end held back").toBe(0);
-      // Webforge's own word that it has closed, which a kill never gives, within 20 s: under the
-      // fixture's 30 s close, which ends an app that hasn't.
-      expect(await closesWithin(app.saidClosed, 20_000), "Webforge quit once saved").toBe(true);
+        expect(await ender.send(), "the query's answer: 0, the end held back").toBe(0);
+      } finally {
+        ender.dispose();
+      }
+      // Webforge's own word that it has closed, which a kill never gives.
+      const notClosed = await closedByItself(
+        app,
+        async () =>
+          `its save status "${await saveStatus(page).getAttribute("data-status", { timeout: 400 })}"`,
+      );
+      expect(notClosed, "Webforge quit once saved").toBeUndefined();
 
       const saved = ProjectStore.open(sitePath, { readOnly: true });
       try {
@@ -397,11 +454,14 @@ test.describe("autosave", () => {
     }) => {
       await expect(saveStatus(page)).toHaveText("Saved", UNTIL_SAVED);
       const ender = await sessionEnder(app, { end: true });
-      await typeIntoHeading(page, " today");
-
-      // "Shut down anyway": Electron ends the process as the end comes, around the save's start.
       const closed = app.untilClosed();
-      await ender.send();
+      try {
+        await typeIntoHeading(page, " today");
+        // "Shut down anyway": Electron ends the process as the end comes, around the save's start.
+        await ender.send();
+      } finally {
+        ender.dispose();
+      }
       await closed;
 
       // The last completed save, the edit's or the one before, never a half-written file. Opened

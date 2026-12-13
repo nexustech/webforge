@@ -15,7 +15,7 @@ Each site is one file, ending `.wforge`, wherever you chose to save it. Its page
 
 ## Saving
 
-{appName} saves as you work, so there's no Save button. It saves a moment after you stop typing, and when you switch page, switch to another program or close the window. If Windows shuts down or restarts, or you sign out, {appName} saves your changes first. Press Ctrl+S (Cmd+S on a Mac) to save at once.
+{appName} saves as you work, so there's no Save button. It saves a moment after you stop typing, and when you switch page, switch to another program or close the window. If Windows shuts down or restarts, or you sign out, {appName} saves your changes and closes first. Press Ctrl+S (Cmd+S on a Mac) to save at once.
 
 The title bar shows **Saved**, **Saving…**, or **Not saved. {appName} will try again.**
 
