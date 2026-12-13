@@ -37,7 +37,7 @@ import { writerOutcome } from "../shared/storage-writer-protocol.js";
 import { createWriterJobs } from "../worker/writer-jobs.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import type { NewSiteTarget } from "./new-site.js";
-import { registerProjectHandlers } from "./project-ipc.js";
+import { projectFeature } from "./project-ipc.js";
 import { CLEAN_UP_WAIT_MS, type ProjectSession, type SiteStoreAccess } from "./project-session.js";
 import { projectDepsForTest, scoped, sessionForTest } from "./project-session.test-helper.js";
 import { findProjectArgument, withProjectExtension } from "./site-paths.js";
@@ -519,19 +519,18 @@ describe("ProjectSession sessions (R6, #239)", () => {
 
   it("refuses a late save from a renderer loaded for the site a hand-off replaced", async () => {
     const fake = fakeIpc();
-    registerProjectHandlers(
-      fake.ipc,
-      trustedSender,
-      session,
-      {
-        chooseNewProjectPath: async () => undefined,
-        chooseProjectToOpen: async () => undefined,
-        chooseSiteZipToSave: async () => undefined,
-        chooseKeptCopyToSave: async () => undefined,
-        chooseSiteZipToOpen: async () => undefined,
-      },
-      projectDepsForTest(),
-    );
+    projectFeature(
+      projectDepsForTest({
+        session: session,
+        dialogs: {
+          chooseNewProjectPath: async () => undefined,
+          chooseProjectToOpen: async () => undefined,
+          chooseSiteZipToSave: async () => undefined,
+          chooseKeptCopyToSave: async () => undefined,
+          chooseSiteZipToOpen: async () => undefined,
+        },
+      }),
+    ).register?.(fake.ipc, trustedSender);
     const commit = (sessionId: string, changes: SiteDocumentChange[]) =>
       fake.invoke(projectChannels.commit, sessionId, changes);
     const a = join(dir, "a.wforge");

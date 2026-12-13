@@ -431,7 +431,7 @@ describe("scaffold", () => {
     );
     // Main's handler test calls through fakeIpc(), never a fake ipcMain of its own (#1981).
     const handlerTest = read(root, "apps/desktop/src/main/calendar-ipc.test.ts");
-    expect(handlerTest).toContain("registerCalendarHandlers(fake.ipc, trustedSender);");
+    expect(handlerTest).toContain("calendarFeature().register?.(fake.ipc, trustedSender);");
     expect(handlerTest).toContain("invoke(calendarChannels.status)");
     expect(handlerTest).not.toContain("ipcContract");
     // Its contract test, so the guard of every record's checks covers it (anti-pattern 32).
@@ -454,13 +454,13 @@ describe("scaffold", () => {
     expect(contract).toContain("request: z.tuple([sessionIdSchema]),");
     expect(contract).toContain("export type CalendarApi = ApiOf<typeof calendarChannels>;");
     expect(read(root, "apps/desktop/src/main/calendar-ipc.ts")).toContain(
-      "if (!isOpen(session)) throw",
+      "if (!deps.isOpen(session)) throw",
     );
     expect(read(root, "apps/desktop/src/main/calendar-ipc.test.ts")).toContain(
       "refuses a site a hand-off has replaced",
     );
     expect(read(root, "apps/desktop/src/main/app-features.ts")).toContain(
-      "    calendar: calendarFeature((session) => projectSession.staleReason(session) === undefined),\n  };",
+      "    calendar: calendarFeature({ isOpen: (session) => projectSession.staleReason(session) === undefined }),\n  };",
     );
     expect(read(root, "apps/desktop/src/shared/ipc-sessions.test.ts")).toContain(
       '  "calendar:status",\n] as const;',

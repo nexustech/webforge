@@ -1,12 +1,12 @@
 import { readFile, stat } from "node:fs/promises";
 import { basename } from "node:path";
-import type { IpcMain } from "electron";
 import {
   type ChosenPostFiles,
   POST_FILE_BYTES_MAX,
   POST_FILES_MAX,
   postsChannels,
 } from "../shared/ipc/posts.js";
+import type { AppFeature } from "./app-feature.js";
 import { registerDomain } from "./ipc.js";
 
 /** What reading posts to import needs: the system's dialog, and the files it gives. */
@@ -45,12 +45,12 @@ export async function chooseAndReadPostFiles(parts: PostsParts): Promise<ChosenP
 }
 
 /** Registers the `posts` IPC calls: *Import Posts…*'s files, read in main (6.10b). */
-export function registerPostsHandlers(
-  ipc: Pick<IpcMain, "handle">,
-  isTrustedSender: (senderUrl: string) => boolean,
-  parts: PostsParts,
-): void {
-  registerDomain(ipc, isTrustedSender, postsChannels, {
-    chooseFiles: () => chooseAndReadPostFiles(parts),
-  });
+export function postsFeature(parts: PostsParts): AppFeature {
+  return {
+    register(ipc, isTrustedSender) {
+      registerDomain(ipc, isTrustedSender, postsChannels, {
+        chooseFiles: () => chooseAndReadPostFiles(parts),
+      });
+    },
+  };
 }

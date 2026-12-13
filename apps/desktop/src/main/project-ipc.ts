@@ -11,10 +11,10 @@ import {
   type SiteZip,
   SiteZipError,
 } from "@webforge/storage";
-import type { IpcMain } from "electron";
 import type { NewSiteRequest, ProjectResult } from "../shared/ipc/project.js";
 import { projectChannels } from "../shared/ipc/project.js";
 import type { ProjectFailureReason } from "../shared/ipc-contract.js";
+import type { AppFeature } from "./app-feature.js";
 import type { Backups } from "./backups.js";
 import { releasesThatOpen } from "./format-releases.js";
 import { registerDomain } from "./ipc.js";
@@ -108,6 +108,10 @@ function siteStarted(request: NewSiteRequest): UsageEvent {
  * test takes {@link projectDepsForTest}'s stand-ins for what it doesn't check.
  */
 export type ProjectDeps = {
+  /** The open site, and the sites opened and made here. */
+  readonly session: ProjectSession;
+  /** The native dialogs the person chooses a site's file in: never a path the renderer sends. */
+  readonly dialogs: ProjectDialogs;
   /** Offers a damaged site's backups when it opens as `corrupt` (1.7). */
   readonly recovery: {
     readonly backups: Pick<Backups, "list" | "restore">;
@@ -151,248 +155,259 @@ export type ProjectDeps = {
 };
 
 /**
- * Registers the site IPC calls. The renderer never sends a file path: the main process asks the
- * user with a native dialog, so a compromised renderer cannot open or overwrite arbitrary files.
+ * The site's calls as a feature (#2003). The renderer never sends a file path: the main process
+ * asks the person with a native dialog, so a compromised renderer cannot open or overwrite
+ * arbitrary files.
  */
-export function registerProjectHandlers(
-  ipc: Pick<IpcMain, "handle">,
-  isTrustedSender: (senderUrl: string) => boolean,
-  session: ProjectSession,
-  dialogs: ProjectDialogs,
-  options: ProjectDeps,
-): void {
-  const { recovery, recent, beforeSwitch, queue, flush, keptCopies, template } = options;
-  // The quick start's *Tell us about your business* (QS-7, #873), for the site it made: in memory
-  // only, until that opening's editor takes it or another site opens here; only that opening can
-  // take it. Never written or logged.
-  let about: { readonly sessionId: string; readonly text: string } | undefined;
-  /** A switch's result when a later one took its place while it waited (#1778). */
-  const superseded = (): ProjectResult => ({ status: "canceled" });
-  /** A question main asks during an open, with the window's notice hidden while it's up (#1788). */
-  const asked =
-    <A extends unknown[], R>(question: (...args: A) => Promise<R>) =>
-    async (...args: A): Promise<R> => {
-      options.asking();
-      try {
-        return await question(...args);
-      } finally {
-        options.chosen();
-      }
-    };
-  const recoveryAsked = {
-    backups: recovery.backups,
-    dialogs: {
-      ask: asked((backups: Parameters<RecoveryDialogs["ask"]>[0]) => recovery.dialogs.ask(backups)),
-      chooseBackup: asked((folder: string) => recovery.dialogs.chooseBackup(folder)),
-    },
-  };
-  const open = (path: string) =>
-    queue.run(async () => {
-      about = undefined;
-      await beforeSwitch();
-      const began = performance.now();
-      const result = await openOrRecover(
+export function projectFeature(deps: ProjectDeps): AppFeature {
+  return {
+    register(ipc, isTrustedSender) {
+      const {
         session,
-        path,
-        recoveryAsked.backups,
-        recoveryAsked.dialogs,
-      );
-      if (result.status === "opened") {
-        recordUsage({ kind: "siteOpened", ms: performance.now() - began });
-      }
-      return result;
-    }, superseded);
-  /** The open site's copy from before an update, for the opening `sessionId`, if it has one. */
-  const keptCopyOf = (sessionId: string) => {
-    const projectId = session.projectId();
-    const sitePath = session.currentPath();
-    if (session.staleReason(sessionId) !== undefined) return undefined;
-    if (projectId === undefined || sitePath === undefined) return undefined;
-    return keptCopies.backups.keptBeforeUpdate(projectId, sitePath);
-  };
-  registerDomain(ipc, isTrustedSender, projectChannels, {
-    create: async (request) => {
-      const path = await dialogs.chooseNewProjectPath(request.name);
-      if (path === undefined) {
-        return { status: "canceled" };
-      }
-      options.chosen();
-      return queue.run(async () => {
-        await beforeSwitch();
-        about = undefined;
-        const result = await session.create(path, {
-          name: request.name,
-          fill: (target) => fillNewSite(target, request, template),
-        });
-        if (result.status === "opened" && request.about !== undefined) {
-          about = { sessionId: result.project.sessionId, text: request.about };
-        }
-        if (result.status === "opened") recordUsage(siteStarted(request));
-        return result;
-      }, superseded);
-    },
-    // Once, and only to the editor of the opening it was given for.
-    takeBusinessAbout: (sessionId) => {
-      const held = about;
-      if (held === undefined || held.sessionId !== sessionId) return null;
-      about = undefined;
-      return session.staleReason(sessionId) === undefined ? held.text : null;
-    },
-    open: async () => {
-      const path = await dialogs.chooseProjectToOpen();
-      if (path === undefined) return { status: "canceled" };
-      options.chosen();
-      return open(path);
-    },
-    // Save a Copy as ZIP… (4.7): the site with its last changes, where the person chooses. A copy
-    // of the site the renderer was loaded for: never of one a hand-off opened meanwhile (#663).
-    saveZip: withSite(
-      session,
-      async (sessionId) => {
-        const current = session.current();
-        if (current === null) return { status: "failed", reason: "no-site" };
-        const path = await dialogs.chooseSiteZipToSave(current.name);
-        if (path === undefined) return { status: "canceled" };
-        await flush();
-        // Asked again after the dialog and the flush, which a hand-off can come during (R6).
-        return session.forSession(sessionId).saveSiteZip(path);
-      },
-      staleCanceled,
-    ),
-    // The copy from before an update (#1525): whether the open site has one.
-    keptCopy: async (sessionId) => {
-      const kept = keptCopyOf(sessionId);
-      if (kept === undefined) return { status: "none" };
-      const releases = releasesThatOpen(kept, keptCopies.version);
-      return {
-        status: "kept",
-        first: releases?.first ?? null,
-        last: releases?.last ?? null,
-        keptAt: kept.keptAt.toISOString(),
-        size: kept.size,
-      };
-    },
-    // Save the Copy from Before the Update… (#1525): the kept file, byte for byte, where the
-    // person chooses; never opened or migrated, so the older Webforge opens it.
-    saveKeptCopy: withSite(
-      session,
-      async (sessionId) => {
-        const current = session.current();
-        if (current === null) return { status: "failed", reason: "no-site" };
-        const kept = keptCopyOf(sessionId);
-        if (kept === undefined) {
-          return { status: "failed", reason: "no-copy" };
-        }
-        const releases = releasesThatOpen(kept, keptCopies.version);
-        const name = safeFileName(current.name, t("site.untitledName"));
-        const path = await dialogs.chooseKeptCopyToSave(
-          releases === undefined
-            ? t("site.keptCopy.fileNameUndated", { name })
-            : t("site.keptCopy.fileName", {
-                name,
-                versions:
-                  releases.first === releases.last
-                    ? releases.first
-                    : t("site.keptCopy.versions", releases),
-              }),
-        );
-        if (path === undefined) return { status: "canceled" };
-        // Never over the open site's own file, which the store has open and would go on writing.
-        const open = session.currentPath();
-        if (open !== undefined && samePath(open, path))
-          return { status: "failed", reason: "open-site" };
-        try {
-          copyFileSync(kept.path, path);
-          return { status: "saved", fileName: basename(path) };
-        } catch (error) {
-          logFailure("Webforge could not save the copy from before the update", error);
-          return { status: "failed", reason: "unknown" };
-        }
-      },
-      staleCanceled,
-    ),
-    // Open Site from ZIP… (4.7): the ZIP checked before anything else is asked, then saved as a
-    // new site where the person chooses, named as it was.
-    openZip: async () => {
-      const zipPath = await dialogs.chooseSiteZipToOpen();
-      if (zipPath === undefined) return { status: "canceled" };
-      // The ZIP chosen: the window says the site is opening while a large one is read (#1788).
-      options.chosen();
-      const site = await readSiteZipFile(zipPath);
-      if ("reason" in site) return { status: "failed", reason: site.reason };
-      // Where to save it is the person's to choose: nothing shows under that dialog.
-      options.asking();
-      const path = await dialogs.chooseNewProjectPath(site.name);
-      if (path === undefined) return { status: "canceled" };
-      options.chosen();
-      return queue.run(async () => {
-        await beforeSwitch();
-        about = undefined;
-        return session.create(path, {
-          name: site.name,
-          fill: async ({ store }) => fillFromSiteZip(store, site),
-        });
-      }, superseded);
-    },
-    listRecent: () => recent.list(session.currentPath()),
-    openRecent: async (id) => {
-      const path = await recent.pathOf(id);
-      if (path === undefined) {
-        return { status: "failed", reason: "not-found" };
-      }
-      const result = await open(path);
-      if (result.status === "failed" && result.reason === "not-found") {
-        await recent.remove(id);
-      }
-      return result;
-    },
-    pinRecent: async (id, pinned) => {
-      await recent.setPinned(id, pinned);
-    },
-    removeRecent: async (id) => {
-      await recent.remove(id);
-    },
-    clearRecent: async () => {
-      await recent.clearUnpinned();
-    },
-    // File › Close Site (#1016): saved and its canvas kept for Recent, as before a switch, then
-    // closed. Only by the editor loaded for the site open now: one a hand-off replaced closes
-    // nothing.
-    close: (sessionId) =>
-      queue.run(
-        async () => {
-          // Asked again once its turn comes, not before (R6): a site handed over meanwhile is never
-          // closed by it.
-          if (session.staleReason(sessionId) !== undefined) return null;
-          await beforeSwitch();
-          about = undefined;
-          await session.close();
-          return null;
+        dialogs,
+        recovery,
+        recent,
+        beforeSwitch,
+        queue,
+        flush,
+        keptCopies,
+        template,
+      } = deps;
+      // The quick start's *Tell us about your business* (QS-7, #873), for the site it made: in memory
+      // only, until that opening's editor takes it or another site opens here; only that opening can
+      // take it. Never written or logged.
+      let about: { readonly sessionId: string; readonly text: string } | undefined;
+      /** A switch's result when a later one took its place while it waited (#1778). */
+      const superseded = (): ProjectResult => ({ status: "canceled" });
+      /** A question main asks during an open, with the window's notice hidden while it's up (#1788). */
+      const asked =
+        <A extends unknown[], R>(question: (...args: A) => Promise<R>) =>
+        async (...args: A): Promise<R> => {
+          deps.asking();
+          try {
+            return await question(...args);
+          } finally {
+            deps.chosen();
+          }
+        };
+      const recoveryAsked = {
+        backups: recovery.backups,
+        dialogs: {
+          ask: asked((backups: Parameters<RecoveryDialogs["ask"]>[0]) =>
+            recovery.dialogs.ask(backups),
+          ),
+          chooseBackup: asked((folder: string) => recovery.dialogs.chooseBackup(folder)),
         },
-        () => null,
-      ),
-    getCurrent: () => session.current(),
-    readSite: () => session.readSite(),
-    // Only from a renderer loaded for the site open now (R6): a save on its way while another
-    // site replaced it is refused, now and again once the store gate lets it in (R13b).
-    commit: async (sessionId, changes) => {
-      const reason = session.staleReason(sessionId);
-      const result =
-        reason === undefined
-          ? await session.commit(changes, sessionId)
-          : ({ status: "failed", reason } as const);
-      // Why a save failed, by its reason, in the usage summary (5.40). Another site opening
-      // meanwhile isn't a failure of saving.
-      if (result.status === "failed" && result.reason !== "stale-session") {
-        recordUsage({ kind: "saveFailed", reason: result.reason });
-      }
-      return result;
+      };
+      const open = (path: string) =>
+        queue.run(async () => {
+          about = undefined;
+          await beforeSwitch();
+          const began = performance.now();
+          const result = await openOrRecover(
+            session,
+            path,
+            recoveryAsked.backups,
+            recoveryAsked.dialogs,
+          );
+          if (result.status === "opened") {
+            recordUsage({ kind: "siteOpened", ms: performance.now() - began });
+          }
+          return result;
+        }, superseded);
+      /** The open site's copy from before an update, for the opening `sessionId`, if it has one. */
+      const keptCopyOf = (sessionId: string) => {
+        const projectId = session.projectId();
+        const sitePath = session.currentPath();
+        if (session.staleReason(sessionId) !== undefined) return undefined;
+        if (projectId === undefined || sitePath === undefined) return undefined;
+        return keptCopies.backups.keptBeforeUpdate(projectId, sitePath);
+      };
+      registerDomain(ipc, isTrustedSender, projectChannels, {
+        create: async (request) => {
+          const path = await dialogs.chooseNewProjectPath(request.name);
+          if (path === undefined) {
+            return { status: "canceled" };
+          }
+          deps.chosen();
+          return queue.run(async () => {
+            await beforeSwitch();
+            about = undefined;
+            const result = await session.create(path, {
+              name: request.name,
+              fill: (target) => fillNewSite(target, request, template),
+            });
+            if (result.status === "opened" && request.about !== undefined) {
+              about = { sessionId: result.project.sessionId, text: request.about };
+            }
+            if (result.status === "opened") recordUsage(siteStarted(request));
+            return result;
+          }, superseded);
+        },
+        // Once, and only to the editor of the opening it was given for.
+        takeBusinessAbout: (sessionId) => {
+          const held = about;
+          if (held === undefined || held.sessionId !== sessionId) return null;
+          about = undefined;
+          return session.staleReason(sessionId) === undefined ? held.text : null;
+        },
+        open: async () => {
+          const path = await dialogs.chooseProjectToOpen();
+          if (path === undefined) return { status: "canceled" };
+          deps.chosen();
+          return open(path);
+        },
+        // Save a Copy as ZIP… (4.7): the site with its last changes, where the person chooses. A copy
+        // of the site the renderer was loaded for: never of one a hand-off opened meanwhile (#663).
+        saveZip: withSite(
+          session,
+          async (sessionId) => {
+            const current = session.current();
+            if (current === null) return { status: "failed", reason: "no-site" };
+            const path = await dialogs.chooseSiteZipToSave(current.name);
+            if (path === undefined) return { status: "canceled" };
+            await flush();
+            // Asked again after the dialog and the flush, which a hand-off can come during (R6).
+            return session.forSession(sessionId).saveSiteZip(path);
+          },
+          staleCanceled,
+        ),
+        // The copy from before an update (#1525): whether the open site has one.
+        keptCopy: async (sessionId) => {
+          const kept = keptCopyOf(sessionId);
+          if (kept === undefined) return { status: "none" };
+          const releases = releasesThatOpen(kept, keptCopies.version);
+          return {
+            status: "kept",
+            first: releases?.first ?? null,
+            last: releases?.last ?? null,
+            keptAt: kept.keptAt.toISOString(),
+            size: kept.size,
+          };
+        },
+        // Save the Copy from Before the Update… (#1525): the kept file, byte for byte, where the
+        // person chooses; never opened or migrated, so the older Webforge opens it.
+        saveKeptCopy: withSite(
+          session,
+          async (sessionId) => {
+            const current = session.current();
+            if (current === null) return { status: "failed", reason: "no-site" };
+            const kept = keptCopyOf(sessionId);
+            if (kept === undefined) {
+              return { status: "failed", reason: "no-copy" };
+            }
+            const releases = releasesThatOpen(kept, keptCopies.version);
+            const name = safeFileName(current.name, t("site.untitledName"));
+            const path = await dialogs.chooseKeptCopyToSave(
+              releases === undefined
+                ? t("site.keptCopy.fileNameUndated", { name })
+                : t("site.keptCopy.fileName", {
+                    name,
+                    versions:
+                      releases.first === releases.last
+                        ? releases.first
+                        : t("site.keptCopy.versions", releases),
+                  }),
+            );
+            if (path === undefined) return { status: "canceled" };
+            // Never over the open site's own file, which the store has open and would go on writing.
+            const open = session.currentPath();
+            if (open !== undefined && samePath(open, path))
+              return { status: "failed", reason: "open-site" };
+            try {
+              copyFileSync(kept.path, path);
+              return { status: "saved", fileName: basename(path) };
+            } catch (error) {
+              logFailure("Webforge could not save the copy from before the update", error);
+              return { status: "failed", reason: "unknown" };
+            }
+          },
+          staleCanceled,
+        ),
+        // Open Site from ZIP… (4.7): the ZIP checked before anything else is asked, then saved as a
+        // new site where the person chooses, named as it was.
+        openZip: async () => {
+          const zipPath = await dialogs.chooseSiteZipToOpen();
+          if (zipPath === undefined) return { status: "canceled" };
+          // The ZIP chosen: the window says the site is opening while a large one is read (#1788).
+          deps.chosen();
+          const site = await readSiteZipFile(zipPath);
+          if ("reason" in site) return { status: "failed", reason: site.reason };
+          // Where to save it is the person's to choose: nothing shows under that dialog.
+          deps.asking();
+          const path = await dialogs.chooseNewProjectPath(site.name);
+          if (path === undefined) return { status: "canceled" };
+          deps.chosen();
+          return queue.run(async () => {
+            await beforeSwitch();
+            about = undefined;
+            return session.create(path, {
+              name: site.name,
+              fill: async ({ store }) => fillFromSiteZip(store, site),
+            });
+          }, superseded);
+        },
+        listRecent: () => recent.list(session.currentPath()),
+        openRecent: async (id) => {
+          const path = await recent.pathOf(id);
+          if (path === undefined) {
+            return { status: "failed", reason: "not-found" };
+          }
+          const result = await open(path);
+          if (result.status === "failed" && result.reason === "not-found") {
+            await recent.remove(id);
+          }
+          return result;
+        },
+        pinRecent: async (id, pinned) => {
+          await recent.setPinned(id, pinned);
+        },
+        removeRecent: async (id) => {
+          await recent.remove(id);
+        },
+        clearRecent: async () => {
+          await recent.clearUnpinned();
+        },
+        // File › Close Site (#1016): saved and its canvas kept for Recent, as before a switch, then
+        // closed. Only by the editor loaded for the site open now: one a hand-off replaced closes
+        // nothing.
+        close: (sessionId) =>
+          queue.run(
+            async () => {
+              // Asked again once its turn comes, not before (R6): a site handed over meanwhile is never
+              // closed by it.
+              if (session.staleReason(sessionId) !== undefined) return null;
+              await beforeSwitch();
+              about = undefined;
+              await session.close();
+              return null;
+            },
+            () => null,
+          ),
+        getCurrent: () => session.current(),
+        readSite: () => session.readSite(),
+        // Only from a renderer loaded for the site open now (R6): a save on its way while another
+        // site replaced it is refused, now and again once the store gate lets it in (R13b).
+        commit: async (sessionId, changes) => {
+          const reason = session.staleReason(sessionId);
+          const result =
+            reason === undefined
+              ? await session.commit(changes, sessionId)
+              : ({ status: "failed", reason } as const);
+          // Why a save failed, by its reason, in the usage summary (5.40). Another site opening
+          // meanwhile isn't a failure of saving.
+          if (result.status === "failed" && result.reason !== "stale-session") {
+            recordUsage({ kind: "saveFailed", reason: result.reason });
+          }
+          return result;
+        },
+        getUiState: () => session.uiState(),
+        setUiState: withSite(
+          session,
+          (sessionId, state) => session.setUiState(state, sessionId),
+          staleFailure,
+        ),
+      });
     },
-    getUiState: () => session.uiState(),
-    setUiState: withSite(
-      session,
-      (sessionId, state) => session.setUiState(state, sessionId),
-      staleFailure,
-    ),
-  });
+  };
 }

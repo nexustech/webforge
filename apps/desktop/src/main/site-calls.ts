@@ -1,12 +1,12 @@
 import type { Net } from "electron";
 import type { AppFeature } from "./app-feature.js";
 import { bundleNetworkFor, resolveHost } from "./bundle-download.js";
-import { registerBundleHandlers } from "./bundle-ipc.js";
+import { bundleFeature } from "./bundle-ipc.js";
 import { electronBundleFetch } from "./bundle-net.js";
 import type { ElementClipboard } from "./clipboard.js";
-import { registerClipboardHandlers } from "./clipboard-ipc.js";
-import { filePostsParts, registerPostsHandlers } from "./posts-ipc.js";
-import { type ProjectDeps, type ProjectDialogs, registerProjectHandlers } from "./project-ipc.js";
+import { clipboardFeature } from "./clipboard-ipc.js";
+import { filePostsParts, postsFeature } from "./posts-ipc.js";
+import { type ProjectDeps, type ProjectDialogs, projectFeature } from "./project-ipc.js";
 import type { ProjectSession } from "./project-session.js";
 
 /** What the open site's own calls work with (#985). */
@@ -14,7 +14,7 @@ export type SiteCallsDeps = {
   readonly session: ProjectSession;
   readonly dialogs: ProjectDialogs;
   /** Damaged sites' recovery, the Recent list, and what runs before another site replaces one. */
-  readonly options: ProjectDeps;
+  readonly options: Omit<ProjectDeps, "session" | "dialogs">;
   /** Download and bundle (3.9): the only download besides fonts, on the person's click. */
   readonly net: Pick<Net, "request">;
   readonly packaged: boolean;
@@ -34,25 +34,24 @@ export type SiteCallsDeps = {
 export function siteCallsFeature(deps: SiteCallsDeps): AppFeature {
   return {
     register(ipc, isTrustedSender) {
-      registerProjectHandlers(ipc, isTrustedSender, deps.session, deps.dialogs, deps.options);
-      registerBundleHandlers(
-        ipc,
-        isTrustedSender,
-        deps.session,
-        bundleNetworkFor(
-          { fetch: electronBundleFetch(deps.net), resolve: resolveHost },
-          deps.packaged,
-        ),
-      );
-      registerClipboardHandlers(
-        ipc,
-        isTrustedSender,
-        deps.clipboard,
-        deps.session,
-        deps.writeText,
-        deps.copySecret,
-      );
-      registerPostsHandlers(ipc, isTrustedSender, filePostsParts(deps.choosePostFiles));
+      const parts = [
+        projectFeature({ session: deps.session, dialogs: deps.dialogs, ...deps.options }),
+        bundleFeature({
+          session: deps.session,
+          network: bundleNetworkFor(
+            { fetch: electronBundleFetch(deps.net), resolve: resolveHost },
+            deps.packaged,
+          ),
+        }),
+        clipboardFeature({
+          clipboard: deps.clipboard,
+          session: deps.session,
+          writeText: deps.writeText,
+          copySecret: deps.copySecret,
+        }),
+        postsFeature(filePostsParts(deps.choosePostFiles)),
+      ];
+      for (const part of parts) part.register?.(ipc, isTrustedSender);
     },
   };
 }

@@ -11,7 +11,7 @@ import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { createHandOff } from "./hand-off.js";
 import { IPC_FAILED } from "./ipc.js";
 import { createOpenQueue } from "./open-queue.js";
-import { type ProjectDeps, type ProjectDialogs, registerProjectHandlers } from "./project-ipc.js";
+import { type ProjectDeps, type ProjectDialogs, projectFeature } from "./project-ipc.js";
 import type { ProjectSession } from "./project-session.js";
 import { projectDepsForTest } from "./project-session.test-helper.js";
 import { setUsageSink, type UsageEvent } from "./usage.js";
@@ -55,21 +55,21 @@ function setUp(dialogs: Partial<ProjectDialogs> = {}, options: Partial<ProjectDe
       saveSiteZip: (path: string) => session.saveSiteZip(path),
     }),
   };
-  registerProjectHandlers(
-    fake.ipc,
-    trustedSender,
-    session as unknown as ProjectSession,
-    {
-      chooseNewProjectPath: async () => "/sites/Bakery.wforge",
-      chooseProjectToOpen: async () => "/sites/Bakery.wforge",
-      chooseSiteZipToSave: async () => "/backups/Bakery.zip",
-      chooseSiteZipToOpen: async () => "/backups/Bakery.zip",
-      chooseKeptCopyToSave: async () => undefined,
-      ...dialogs,
-    },
-    // A queue of its own unless the test shares one (#1778, #1788).
-    projectDepsForTest(options),
-  );
+  // A queue of its own unless the test shares one (#1778, #1788).
+  projectFeature(
+    projectDepsForTest({
+      session: session as unknown as ProjectSession,
+      dialogs: {
+        chooseNewProjectPath: async () => "/sites/Bakery.wforge",
+        chooseProjectToOpen: async () => "/sites/Bakery.wforge",
+        chooseSiteZipToSave: async () => "/backups/Bakery.zip",
+        chooseSiteZipToOpen: async () => "/backups/Bakery.zip",
+        chooseKeptCopyToSave: async () => undefined,
+        ...dialogs,
+      },
+      ...options,
+    }),
+  ).register?.(fake.ipc, trustedSender);
   // Typed from the app's page; invokeRaw for requests the contract refuses, invokeFrom for another
   // frame's (#1981).
   const { invoke, invokeRaw, invokeFrom } = fake;

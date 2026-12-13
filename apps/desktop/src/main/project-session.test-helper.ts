@@ -28,8 +28,9 @@ export function scoped(session: ProjectSession): SessionSite {
 }
 
 /**
- * What the site's calls work with, for a test (#2003): each part a stand-in that does nothing a
- * test would notice, and a queue of its own, unless `overrides` gives one.
+ * What the site's calls work with, for a test (#2003): the session and dialogs it gives, and for
+ * the rest stand-ins that do nothing a test would notice, and a queue of its own, unless
+ * `overrides` gives one.
  *
  * - **recovery:** offers no backups, so a damaged site fails as it is, and its dialogs throw if
  *   they're asked.
@@ -38,7 +39,9 @@ export function scoped(session: ProjectSession): SessionSite {
  * - **template:** throws for every template, as no test's site is made from one unless given.
  * - **keptCopies:** no site has a copy from before an update.
  */
-export function projectDepsForTest(overrides: Partial<ProjectDeps> = {}): ProjectDeps {
+export function projectDepsForTest(
+  overrides: Pick<ProjectDeps, "session" | "dialogs"> & Partial<ProjectDeps>,
+): ProjectDeps {
   const unasked = (): never => {
     throw new Error("The backups' dialogs aren't asked in this test");
   };
