@@ -1,11 +1,10 @@
 import { t } from "@webforge/i18n";
 import { describe, expect, it } from "vitest";
-import { createOwnThemes } from "../editor/own-themes.js";
 import { OwnThemes, SiteWide } from "../editor/window-services.js";
 import { editorContextForTest } from "../testing/editor-context.js";
 import { registriesForTest, siteWideForTest } from "../testing/fixtures.js";
-import { fakePreloadApi } from "../testing/preload.js";
 import { servicesForTest } from "../testing/services.js";
+import { ownThemesForTest } from "../testing/theme-fixtures.js";
 import { editPanelArea } from "./area.js";
 
 describe("editPanelArea (#668)", () => {
@@ -13,10 +12,7 @@ describe("editPanelArea (#668)", () => {
     const registries = registriesForTest();
     const ctx = editorContextForTest({
       ...registries,
-      ...servicesForTest(
-        [SiteWide, siteWideForTest()],
-        [OwnThemes, createOwnThemes(() => fakePreloadApi().themes)],
-      ),
+      ...servicesForTest([SiteWide, siteWideForTest()], [OwnThemes, ownThemesForTest()]),
     });
 
     const remove = editPanelArea.register(ctx);

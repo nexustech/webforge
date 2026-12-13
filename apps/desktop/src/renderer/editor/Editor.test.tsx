@@ -17,7 +17,7 @@ import { ContextualToolbarsProvider } from "../shell/contextual-toolbar-context.
 import { createContextualToolbars } from "../shell/contextual-toolbars.js";
 import { PanelRegistryProvider, usePanels } from "../shell/panel-context.js";
 import { createPanelRegistry, type PanelRegistry } from "../shell/panels.js";
-import { createPreferencesStore } from "../shell/preferences-store.js";
+import { createPreferencesStore, type PreferencesStore } from "../shell/preferences-store.js";
 import { sessionWith } from "../testing/fixtures.js";
 import { fakePreloadApi } from "../testing/preload.js";
 import { windowServicesForTest } from "../testing/window-services.js";
@@ -53,6 +53,8 @@ describe("Editor", () => {
   /** The main process as the editor reaches it: the canvas's CSS compiled by the test's stand-in. */
   let api: WebforgeApi;
   let createEngine: () => FakeEngine;
+  /** The person's preferences, one store for every render: a new one mounts the engine again. */
+  let preferences: PreferencesStore;
 
   beforeEach(async () => {
     container = document.createElement("div");
@@ -64,6 +66,7 @@ describe("Editor", () => {
     registry = createCommandRegistry();
     panels = createPanelRegistry();
     api = fakePreloadApi({ canvas: { compileCss } });
+    preferences = createPreferencesStore();
     services = windowServicesForTest({
       api,
       session,
@@ -81,7 +84,7 @@ describe("Editor", () => {
                 areas={EDITOR_AREAS}
                 api={api}
                 createEngine={createEngine}
-                preferences={createPreferencesStore()}
+                preferences={preferences}
               />
               <PanelHost id="undoHistory" />
               <PanelHost id="add" />
@@ -189,7 +192,7 @@ describe("Editor", () => {
                 services={services}
                 api={api}
                 createEngine={createEngine}
-                preferences={createPreferencesStore()}
+                preferences={preferences}
               />
             </ContextualToolbarsProvider>
           </PanelRegistryProvider>
@@ -252,6 +255,7 @@ describe("Editor", () => {
   });
 
   it("turns the shared-section commands off in Content mode (M3)", async () => {
+    act(() => preferences.changeMode("content"));
     await act(async () =>
       root.render(
         <CommandRegistryProvider registry={registry}>
@@ -263,7 +267,7 @@ describe("Editor", () => {
                 services={services}
                 api={api}
                 createEngine={createEngine}
-                preferences={createPreferencesStore({ mode: "content" })}
+                preferences={preferences}
               />
             </ContextualToolbarsProvider>
           </PanelRegistryProvider>
@@ -437,7 +441,7 @@ describe("Editor", () => {
                 areas={EDITOR_AREAS}
                 api={api}
                 createEngine={createEngine}
-                preferences={createPreferencesStore()}
+                preferences={preferences}
               />
             </ContextualToolbarsProvider>
           </PanelRegistryProvider>
@@ -489,6 +493,7 @@ describe("Editor", () => {
   it("hides the Add panel in Content mode", async () => {
     expect(panels.list().map((panel) => panel.id)).toContain("add");
 
+    act(() => preferences.changeMode("content"));
     await act(async () =>
       root.render(
         <CommandRegistryProvider registry={registry}>
@@ -500,7 +505,7 @@ describe("Editor", () => {
                 services={services}
                 api={api}
                 createEngine={createEngine}
-                preferences={createPreferencesStore({ mode: "content" })}
+                preferences={preferences}
               />
             </ContextualToolbarsProvider>
           </PanelRegistryProvider>
@@ -564,7 +569,6 @@ describe("Editor", () => {
   });
 
   it("passes Design or Content mode to the engine, without remounting it", async () => {
-    const preferences = createPreferencesStore();
     await act(async () =>
       root.render(
         <CommandRegistryProvider registry={registry}>
@@ -593,7 +597,6 @@ describe("Editor", () => {
   });
 
   it("passes the View menu's options to the engine, without remounting it (F-ED-25)", async () => {
-    const preferences = createPreferencesStore();
     await act(async () =>
       root.render(
         <CommandRegistryProvider registry={registry}>
@@ -638,7 +641,6 @@ describe("Editor", () => {
 
   it("tells the engine the editor's level, so the grips name px in Advanced mode (C4a)", async () => {
     // One API and one preferences store across renders: a new one mounts the engine again.
-    const preferences = createPreferencesStore();
     const editor = (level: "simple" | "advanced") => (
       <EditorLevelProvider level={level}>
         <CommandRegistryProvider registry={registry}>
@@ -684,7 +686,7 @@ describe("Editor", () => {
                 areas={EDITOR_AREAS}
                 api={api}
                 createEngine={createEngine}
-                preferences={createPreferencesStore()}
+                preferences={preferences}
               />
             </ContextualToolbarsProvider>
           </PanelRegistryProvider>
@@ -785,7 +787,7 @@ describe("Editor", () => {
                 services={services}
                 api={api}
                 createEngine={createEngine}
-                preferences={createPreferencesStore()}
+                preferences={preferences}
               />
             </ContextualToolbarsProvider>
           </PanelRegistryProvider>
@@ -845,6 +847,7 @@ describe("Editor", () => {
   });
 
   it("redraws only the Edit panel when the editor level changes, keeping the other tabs in place", async () => {
+    act(() => preferences.change({ editorLevel: "advanced" }));
     await act(async () =>
       root.render(
         <CommandRegistryProvider registry={registry}>
@@ -856,9 +859,7 @@ describe("Editor", () => {
                 services={services}
                 api={api}
                 createEngine={createEngine}
-                preferences={createPreferencesStore({
-                  preferences: { ...DEFAULT_PREFERENCES, editorLevel: "advanced" },
-                })}
+                preferences={preferences}
               />
             </ContextualToolbarsProvider>
           </PanelRegistryProvider>

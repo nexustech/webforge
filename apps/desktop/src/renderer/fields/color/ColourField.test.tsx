@@ -11,7 +11,7 @@ import { contrastNeeded, contrastRatio, hexToOklch, type Surface } from "@webfor
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 import { starterSite } from "../../../shared/starter-site.js";
-import { sessionWith } from "../../testing/fixtures.js";
+import { sessionWith, siteWideForTest } from "../../testing/fixtures.js";
 import {
   AddToColours,
   ColourField,
@@ -231,6 +231,7 @@ describe("ColourField (1.37, UX-25, ADR 0009)", () => {
       uses: () => 2,
       add: vi.fn(async () => true),
       declined: createStore<readonly string[]>(() => []),
+      saving: siteWideForTest(),
     };
     // A one-off hard to read: on, it offers a shade, its opacity and Add to Your Colours.
     setUp("[#f5d0c5]", { disabled: true, toOwn });
@@ -460,6 +461,7 @@ describe("ColourField: a one-off made one of your colours (TC-3, #1221)", () => 
       uses: () => uses,
       add,
       declined: createStore<readonly string[]>(() => []),
+      saving: siteWideForTest(),
     };
     return { toOwn, add };
   };

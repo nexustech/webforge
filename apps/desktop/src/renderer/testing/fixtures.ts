@@ -100,13 +100,15 @@ export function registriesForTest({
 export type SiteWideForTest = SiteWideConfirm & {
   /** Each question asked, in order. */
   readonly asked: readonly SiteWideAction[];
+  /** The answer to the next question: a test sets it to answer no, then yes. */
+  agree: boolean;
 };
 
 /**
- * The window's site-wide confirmations (D7) for a test or a story, answering each question at once:
- * yes, or no with `agree: false`. The real ones otherwise, so Version History's hook still runs.
- * Every part of the editor that changes more than the page shown is given one (#2011): none has a
- * path that changes the site without asking.
+ * The window's site-wide confirmations (D7) for a test or a story, answering each question at once
+ * with `agree`: yes unless it's given or set to no. The real ones otherwise, so Version History's
+ * hook still runs. Every part of the editor that changes more than the page shown is given one
+ * (#2011): none has a path that changes the site without asking.
  */
 export function siteWideForTest({
   agree = true,
@@ -115,16 +117,18 @@ export function siteWideForTest({
 } = {}): SiteWideForTest {
   const confirm = createSiteWideConfirm();
   const asked: SiteWideAction[] = [];
-  return {
+  const fixture: SiteWideForTest = {
     ...confirm,
     asked,
+    agree,
     confirmSiteWide(action) {
       asked.push(action);
       const answered = confirm.confirmSiteWide(action);
-      confirm.answer(agree);
+      confirm.answer(fixture.agree);
       return answered;
     },
   };
+  return fixture;
 }
 
 /** A {@link canvasPointerForTest}: a canvas pointer, with what it was told to show. */

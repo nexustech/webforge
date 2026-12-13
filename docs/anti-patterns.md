@@ -115,9 +115,15 @@ The examples are the ones the reviews gave; most have been fixed since, and they
 
 ### 34. A dependency made optional so tests can leave it out
 
-- **Looks like:** `siteWide?` on the Pages panel's actions, the shared-section commands, Apply Look and the style dialog, each with a branch for its absence: delete the page at once, skip the question, or do nothing. The app always passed it; only tests and stories left it out. The same went for the Add, Layers and Editor's `preferences?`, Layers' `canvas?`, Cut's `confirmSharedCut?` and the start screen's `preferences?` (#2011). In main, every option of `registerProjectHandlers` was optional for tests, so its body had 14 `?.` on things the app always gives (MN10, #2003), and the storage writer had two test-only writers in production files (MN9, #1989).
-- **Why it hurts:** the code has a path production never takes, and the tests run that path rather than the real one. A branch that skips a confirmation is anti-pattern 1 waiting for a caller: the next one to leave the dependency out changes every page without asking, and no test fails. Optional parameters also pile up into long positional lists (`registerThemePanel` took 7, 5 of them optional).
-- **Instead:** make the dependency required, and give tests and stories a fixture: `siteWideForTest()` (agrees at once, or refuses with `agree: false`), `canvasPointerForTest()` and `createPreferencesStore()` in the renderer's `testing/`; a test that checks a refusal takes the refusing one. A fixture that stories import too stays free of Vitest. A `register…` with more than three parameters takes one deps object.
+- **Looks like:** `siteWide?` on the Pages panel's actions, the shared-section commands, Apply Look, the style dialog and the theme's edits, each with a branch for its absence: delete the page at once, skip the question, or do nothing. The app always passed it; only tests and stories left it out. The same went for the Add, Layers and Editor's `preferences?`, Layers' `canvas?`, Cut's `confirmSharedCut?` and the start screen's `preferences?` (#2011). In main, every option of `registerProjectHandlers` was optional for tests, so its body had 14 `?.` on things the app always gives (MN10, #2003), and the storage writer had two test-only writers in production files (MN9, #1989).
+- **Why it hurts:** the code has a path production never takes, and the tests run that path rather than the real one. A branch that skips a confirmation is anti-pattern 1 waiting for a caller: the next one to leave the dependency out changes every page without asking, and no test fails. Optional parameters also pile up into long positional lists: `registerThemePanel` took 7, 5 of them optional, until it took one deps object.
+- **Instead:** make the dependency required, and give tests and stories a fixture from the renderer's `testing/fixtures.ts`, or the theme's from `testing/theme-fixtures.ts`:
+  - `siteWideForTest()` agrees at once. `agree: false` refuses, and setting its `agree` answers no, then yes.
+  - `themeAsksForTest()` gives what a theme change and _Style this ‹kind›…_ ask with; `ownThemesForTest(listed)` gives My themes; `themePanelDepsForTest()` gives what the Theme tab is registered with.
+  - `canvasPointerForTest()` records what it's told to show.
+  - For preferences, use the real `createPreferencesStore()` from `shell/preferences-store.ts`.
+
+  A fixture that stories import too stays free of Vitest. A `register…` with more than three parameters takes one deps object.
 - **Found by:** the [code structure review](reviews/2026-12-05-code-structure-review.md) RN10, MN9 and MN10; #2011, #2003 and #1989.
 
 ## Truth

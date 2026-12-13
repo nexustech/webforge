@@ -64,32 +64,32 @@ type ThemeSession = Pick<EditorSession, "edit"> & {
  * What a theme change asks of the window's site-wide confirmations, and whether one waits for a
  * version to be saved first, which its control says (#1949).
  */
-export type ThemeSiteWide = Pick<SiteWideConfirm, "confirmSiteWide"> &
-  Partial<Pick<SiteWideConfirm, "beforeUnaskedChange" | "savingFirst" | "subscribe">>;
+export type ThemeSiteWide = Pick<
+  SiteWideConfirm,
+  "confirmSiteWide" | "beforeUnaskedChange" | "savingFirst" | "subscribe"
+>;
 
 /**
- * What a theme change asks first, if given: before choosing another theme or restyling a kind of
- * element on every page (D7). A colour or font change asks nothing: it applies at once, with an Undo
- * toast that says how far it reached (LF-15). With `names`, the first change to a built-in theme,
- * which is read-only (2.23, PH2-17), saves the person's own version too, without asking, under
- * {@link ownCopyName}. Without them, changes happen at once.
+ * What a theme change asks first: before choosing another theme or restyling a kind of element on
+ * every page (D7). A colour or font change asks nothing: it applies at once, with an Undo toast that
+ * says how far it reached (LF-15). The first change to a built-in theme, which is read-only (2.23,
+ * PH2-17), saves the person's own version too, without asking, under {@link ownCopyName}, which
+ * `names` keeps clear of theirs.
  */
-export type ThemeAsks =
-  | {
-      /**
-       * Asks before a change to every page (D7); a change that asks nothing runs its
-       * `beforeUnaskedChange` first, where Version History saves a version (4.6).
-       */
-      readonly siteWide?: ThemeSiteWide | undefined;
-      /** The person's own themes' names (My themes): see {@link ThemeNames}. */
-      readonly names?: ThemeNames | undefined;
-      /**
-       * Says that a change was cancelled at one of its questions ("Not changed", #614): an Escape
-       * meant for the dialog behind can answer one, and the control goes back as it was.
-       */
-      readonly notify?: ((message: string) => void) | undefined;
-    }
-  | undefined;
+export type ThemeAsks = {
+  /**
+   * Asks before a change to every page (D7); a change that asks nothing runs its
+   * `beforeUnaskedChange` first, where Version History saves a version (4.6).
+   */
+  readonly siteWide: ThemeSiteWide;
+  /** The person's own themes' names (My themes): see {@link ThemeNames}. */
+  readonly names: ThemeNames;
+  /**
+   * Says that a change was cancelled at one of its questions ("Not changed", #614): an Escape
+   * meant for the dialog behind can answer one, and the control goes back as it was.
+   */
+  readonly notify?: ((message: string) => void) | undefined;
+};
 
 /** What a theme saved unasked needs of My themes (LF-15). */
 type ThemeNames = {
@@ -214,13 +214,12 @@ const pageCount = (session: ThemeSession) =>
 
 const theme = (session: ThemeSession) => session.history.document.getState().theme;
 
-/** Asks `asks.siteWide`, if there is one, before `action` changes every page. */
+/** Asks `asks.siteWide` before `action` changes every page. */
 async function confirmed(
   session: ThemeSession,
   asks: ThemeAsks,
   action: SiteWideQuestion,
 ): Promise<boolean> {
-  if (asks?.siteWide === undefined) return true;
   const ok = await asks.siteWide.confirmSiteWide({
     ...action,
     destructive: false,
@@ -232,7 +231,7 @@ async function confirmed(
 
 /** Says that a change was cancelled at a question, so nothing changed (#614). */
 function sayNotChanged(asks: ThemeAsks): void {
-  asks?.notify?.(t("theme.notChanged"));
+  asks.notify?.(t("theme.notChanged"));
 }
 
 /** The person's own versions saved unasked in each opening of a site, by its history: see below. */
@@ -264,9 +263,9 @@ function unaskedCopy(
  * Changes the theme by `recipe`: one step, `label`. A change to every page asks `reach.question`
  * first (D7), and cancelling it changes nothing, and says so (#614); a colour or font change applies
  * at once, saying `reach.toast` with Undo (LF-15). A built-in theme is read-only (2.23, PH2-17):
- * with `asks.names`, the first change to one makes it the person's own in the same step, under
- * {@link ownCopyName}, without asking, and the same one again after an undo ({@link unaskedCopy}).
- * False if nothing changed.
+ * the first change to one makes it the person's own in the same step, under {@link ownCopyName},
+ * without asking, and the same one again after an undo ({@link unaskedCopy}), unless it keeps it
+ * built in. False if nothing changed.
  */
 async function changeTheme(
   session: ThemeSession,
@@ -274,15 +273,22 @@ async function changeTheme(
   label: string,
   reach: Reach,
   recipe: (tokens: ThemeTokens) => void,
-  /** What else the step changes in the site, beside its theme: a deleted colour's uses (#1218). */
-  site?: (draft: SiteDoc) => void,
+  {
+    site,
+    keepBuiltIn = false,
+  }: {
+    /** What else the step changes in the site, beside its theme: a deleted colour's uses (#1218). */
+    readonly site?: (draft: SiteDoc) => void;
+    /** Leaves a built-in theme built in: the change is the site's own choice, not the theme's. */
+    readonly keepBuiltIn?: boolean;
+  } = {},
 ): Promise<boolean> {
   if (reach?.question !== undefined && !(await confirmed(session, asks, reach.question))) {
     return false;
   }
   const pages = pageCount(session);
   if (reach?.question === undefined) {
-    await asks?.siteWide?.beforeUnaskedChange?.({
+    await asks.siteWide.beforeUnaskedChange({
       action: label,
       confirm: label,
       destructive: false,
@@ -292,7 +298,7 @@ async function changeTheme(
   // Read after any wait: the theme as it is when the change is made.
   const now = theme(session);
   const own =
-    asks?.names !== undefined && now.own === undefined
+    !keepBuiltIn && now.own === undefined
       ? unaskedCopy(session, now.preset, asks.names)
       : undefined;
   session.edit(
@@ -330,14 +336,15 @@ export function setToken(
   const change = t(`theme.history.${control.group}` as ComponentMessageKey);
   return changeTheme(
     session,
-    // The site's own choice (Animations) leaves a built-in theme built in: no copy of it is saved.
-    isSiteWide(control) && asks !== undefined ? { ...asks, names: undefined } : asks,
+    asks,
     change,
     {
       toast: (pages) => plural("theme.changed.style", pages, { change }),
       toastId: `theme-token:${control.group}`,
     },
     (tokens) => setTokenValue(tokens, control, value),
+    // The site's own choice (Animations) leaves a built-in theme built in: no copy of it is saved.
+    { keepBuiltIn: isSiteWide(control) },
   );
 }
 
@@ -935,8 +942,10 @@ export function deleteOwnColor(
     (tokens) => {
       tokens.ownColors = (tokens.ownColors ?? []).filter((each) => each.id !== id);
     },
-    (draft) => {
-      rewriteOwnColorUses(draft, id, isColorField, rewrite);
+    {
+      site: (draft) => {
+        rewriteOwnColorUses(draft, id, isColorField, rewrite);
+      },
     },
   );
 }
@@ -966,8 +975,10 @@ export async function addOneOffToOwnColors(
     (tokens) => {
       tokens.ownColors = [...(tokens.ownColors ?? []), { id, name: named, color: hexToOklch(hex) }];
     },
-    (draft) => {
-      rewriteOneOffUses(draft, hex, isColorField, toOwnColor(id));
+    {
+      site: (draft) => {
+        rewriteOneOffUses(draft, hex, isColorField, toOwnColor(id));
+      },
     },
   );
   return added ? id : undefined;
@@ -993,7 +1004,7 @@ export async function applyNearestOwnColor(
   const site = session.history.document.getState();
   const uses = oneOffUsesIn(site, isColorField).find((each) => each.hex === hex.toLowerCase());
   const pages = pagesShowing(site, uses?.uses ?? []);
-  await asks?.siteWide?.beforeUnaskedChange?.({
+  await asks.siteWide.beforeUnaskedChange({
     action: label,
     confirm: label,
     destructive: false,
