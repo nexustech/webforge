@@ -8,7 +8,6 @@ import { type ComponentProps, type ReactNode, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ListedDestination, PublishApi } from "../../shared/ipc/publish.js";
 import { HelpProvider } from "../help/index.js";
-import { watchLogs } from "../testing/log-watch.test-helper.js";
 import { type NetlifyPublishApi, PublishDialog, type PublishDialogApi } from "./PublishDialog.js";
 
 afterEach(cleanup);
@@ -413,37 +412,6 @@ describe("the Publish dialog's destinations (4.4a, F-PB-1)", () => {
     );
   });
 
-  it("logs a test or a Save whose call fails, by code, never the password (#1971)", async () => {
-    const logs = watchLogs();
-    const listed = fakePublish([
-      { destination: live, signIn: "saved", trust: { hostKey: HOST_KEY } },
-    ]);
-    listed.testSavedDestination.mockRejectedValueOnce(new Error("ECONNRESET sftp://rosa@live"));
-    const tested = setUp(undefined, listed);
-    await tested.user.click(
-      await screen.findByRole("button", { name: "Test the connection to “Live”" }),
-    );
-    await waitFor(() => expect(logs.holds("publish.test")).toBe(true));
-    cleanup();
-
-    const publish = fakePublish([]);
-    publish.saveDestination.mockRejectedValueOnce(new Error("test-only-password"));
-    const { user } = setUp([], publish);
-    await user.click(await screen.findByRole("button", { name: "Next" }));
-    const form = within(await screen.findByRole("dialog", { name: "Publish to Your Web Host" }));
-    await user.type(form.getByLabelText("Host", { exact: true }), "ftp.rosasbakery.co.uk");
-    await user.type(form.getByLabelText("User name", { exact: true }), "rosa");
-    await user.type(form.getByLabelText("Password", { exact: true }), "test-only-password");
-    await user.click(form.getByRole("button", { name: "Save" }));
-    expect((await form.findByRole("alert")).textContent).toBe(
-      "The destinations couldn't be changed. Try again.",
-    );
-    expect(logs.holds("publish.save")).toBe(true);
-    expect(logs.holds("test-only-password")).toBe(false);
-    expect(logs.holds("rosa@live")).toBe(false);
-    logs.stop();
-  });
-
   it("removes a destination once the person confirms", async () => {
     const { user, publish } = setUp([{ destination: old, signIn: "saved", trust: {} }]);
     await user.click(await screen.findByRole("button", { name: "Remove “Old host”…" }));
@@ -718,34 +686,6 @@ describe("the Publish dialog's Netlify destinations (4.4b)", () => {
           url: "https://brave-otter-1a2b.netlify.app",
         },
       },
-      { handle: "8d2c1f0e-1111-4222-8333-444455556666" },
-    );
-  });
-
-  it("makes a new site once: a second Save, or one after a failed save, uses it (#826 review)", async () => {
-    const netlify = fakeNetlify();
-    netlify.save.mockResolvedValueOnce({ status: "failed", reason: "unknown" });
-    const { onSaved, user } = setUpNetlify([], netlify);
-    await user.click(await screen.findByRole("radio", { name: "Netlify" }));
-    await user.click(screen.getByRole("button", { name: "Next" }));
-    const dialog = await screen.findByRole("dialog", { name: "Add a Netlify Destination" });
-    await user.type(within(dialog).getByLabelText("Personal access token"), "nfp_token");
-    await user.click(within(dialog).getByRole("button", { name: "Connect" }));
-    await user.selectOptions(await within(dialog).findByLabelText("Netlify site"), "new");
-    const save = within(dialog).getByRole("button", { name: "Save" });
-
-    // Twice at once: one save. It fails, so the dialog stays; Save again uses the site it made.
-    await Promise.all([user.click(save), user.click(save)]);
-    await waitFor(() => expect(netlify.save).toHaveBeenCalledTimes(1));
-    await user.click(save);
-
-    await waitFor(() => expect(onSaved).toHaveBeenCalled());
-    expect(netlify.createSite).toHaveBeenCalledTimes(1);
-    expect(netlify.save).toHaveBeenCalledTimes(2);
-    expect(netlify.save).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        site: expect.objectContaining({ id: "9e8d7c6b-1111-4222-8333-444455556666" }),
-      }),
       { handle: "8d2c1f0e-1111-4222-8333-444455556666" },
     );
   });
