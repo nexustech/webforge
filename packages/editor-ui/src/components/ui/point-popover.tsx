@@ -1,5 +1,5 @@
 import { Popover as PopoverPrimitive } from "radix-ui";
-import type { ComponentProps, ReactNode, RefObject } from "react";
+import { type ComponentProps, type ReactNode, type RefObject, useRef } from "react";
 import { cn } from "../../lib/cn.js";
 import { useMenuCollision } from "./menu-clearance.js";
 import type { MenuPoint } from "./row-actions.js";
@@ -25,7 +25,8 @@ export const POPOVER_EDGE_ROOM = 8;
  *
  * Or it opens from an `anchor`, a control of the caller's that acts as its trigger (#2447): it
  * follows the control as the window lays out again, a click on the control isn't a click outside
- * (so the control's own click can close it), and closing gives the control the focus back.
+ * (so the control's own click can close it), and closing gives the control the focus back, unless
+ * the person took it elsewhere: a click or a Tab outside leaves it where they put it.
  */
 export function PointPopover({
   at,
@@ -65,14 +66,18 @@ export function PointPopover({
   readonly children: ReactNode;
 }) {
   const collision = useMenuCollision(POPOVER_EDGE_ROOM);
-  // The anchor's focus back when it closes, unless the caller says where it goes.
+  // Whether it closed as the person went elsewhere, a click or the focus outside the anchor.
+  const elsewhere = useRef(false);
+  // The anchor's focus back when it closes, unless the caller says where it goes, or the person
+  // took it elsewhere (as Radix's own non-modal popover does with its trigger).
   const closeAutoFocus =
     onCloseAutoFocus ??
     (anchor === undefined
       ? undefined
       : (event: Event) => {
           event.preventDefault();
-          anchor.current?.focus();
+          if (!elsewhere.current) anchor.current?.focus();
+          elsewhere.current = false;
         });
   return (
     <PopoverPrimitive.Root open={open} onOpenChange={onOpenChange}>
@@ -98,7 +103,11 @@ export function PointPopover({
           onInteractOutside={(event) => {
             // The anchor is its trigger: its own click opens and closes it.
             const target = event.target;
-            if (target instanceof Node && anchor?.current?.contains(target)) event.preventDefault();
+            if (target instanceof Node && anchor?.current?.contains(target)) {
+              event.preventDefault();
+            } else {
+              elsewhere.current = true;
+            }
           }}
           {...(onOpenAutoFocus === undefined ? {} : { onOpenAutoFocus })}
           {...(closeAutoFocus === undefined ? {} : { onCloseAutoFocus: closeAutoFocus })}

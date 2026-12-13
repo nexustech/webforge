@@ -6,8 +6,11 @@ import { PointPopover } from "./point-popover.js";
 
 afterEach(cleanup);
 
-/** A button that opens a popover from itself, holding a field that takes the focus. */
-function FromAnchor() {
+/**
+ * A button that opens a popover from itself, holding a field that takes the focus unless
+ * `keepFocus`, and a field outside it.
+ */
+function FromAnchor({ keepFocus = false }: { readonly keepFocus?: boolean }) {
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLButtonElement>(null);
   return (
@@ -15,12 +18,22 @@ function FromAnchor() {
       <button ref={anchor} type="button" onClick={() => setOpen(!open)}>
         Size
       </button>
-      <PointPopover anchor={anchor} open={open} onOpenChange={setOpen} label="Size">
+      <input aria-label="Elsewhere" />
+      <PointPopover
+        anchor={anchor}
+        open={open}
+        onOpenChange={setOpen}
+        label="Size"
+        {...(keepFocus ? { onOpenAutoFocus: (event: Event) => event.preventDefault() } : {})}
+      >
         <input aria-label="Pixels" />
       </PointPopover>
     </>
   );
 }
+
+/** Radix hands the focus on the tick after the popover goes. */
+const focusHandedOn = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 
 const pressEscape = () =>
   act(() => {
@@ -41,9 +54,35 @@ describe("PointPopover", () => {
 
     pressEscape();
     expect(screen.queryByRole("dialog")).toBeNull();
-    // Radix hands the focus on the tick after the popover goes.
-    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    await focusHandedOn();
     expect(document.activeElement).toBe(anchor);
+  });
+
+  it("leaves the focus where the person put it outside, never pulled back (#2447)", async () => {
+    render(<FromAnchor />);
+    act(() => screen.getByRole("button", { name: "Size" }).click());
+    await screen.findByRole("dialog", { name: "Size" });
+
+    const elsewhere = screen.getByRole("textbox", { name: "Elsewhere" });
+    act(() => elsewhere.focus());
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await focusHandedOn();
+    expect(document.activeElement).toBe(elsewhere);
+  });
+
+  it("lets a Tab from the anchor move on while it's open, the focus kept on the anchor (#2447)", async () => {
+    render(<FromAnchor keepFocus />);
+    const anchor = screen.getByRole("button", { name: "Size" });
+    act(() => anchor.focus());
+    act(() => anchor.click());
+    await screen.findByRole("dialog", { name: "Size" });
+    expect(document.activeElement).toBe(anchor);
+
+    // Where a Tab from the anchor goes.
+    const next = screen.getByRole("textbox", { name: "Elsewhere" });
+    act(() => next.focus());
+    await focusHandedOn();
+    expect(document.activeElement).toBe(next);
   });
 
   it("opens at a point, from a box of the size given", async () => {

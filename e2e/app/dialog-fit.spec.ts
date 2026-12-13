@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { timeForRun } from "./budget.js";
-import { CASES, type Context, connectAiApp, sideTab } from "./dialog-fit/cases.js";
+import { CASES, type Context, connectAiApp, failSaves, sideTab } from "./dialog-fit/cases.js";
 import { ROUNDS } from "./dialog-fit/rounds.js";
 import {
   checkCase,
@@ -14,6 +14,7 @@ import { closeAll, removeFolders } from "./dialog-fit/state.js";
 import { type FitFault, sizeWindow, titleBarFaults, titleBarLayout } from "./fits.js";
 import { HAS_KEYCHAIN } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
+import { saveStatus } from "./save-status.js";
 import { settled } from "./settled.js";
 import { test as fixture } from "./test.js";
 
@@ -80,8 +81,8 @@ for (const round of ROUNDS) {
       const ready = context;
 
       // The title bar with its optional controls showing: the phone preview's cue (left on by its
-      // case), the Advanced mark (#1749), Site Check's longest count, Undo with steps, and the
-      // connected AI apps' status. That
+      // case), the Advanced mark (#1749), Site Check's longest count, Undo with steps, a failed
+      // save's "Not saved" (#2447), and the connected AI apps' status. That
       // needs an app's key in the system's keychain, which Linux's runners haven't got, so Linux
       // checks the title bar without it; Windows and macOS with it.
       if (ready !== undefined && failed < GIVE_UP_AFTER) {
@@ -101,14 +102,19 @@ for (const round of ROUNDS) {
               ).toBeVisible({ timeout: 15_000 });
               await dialog.getByRole("button", { name: "Close", exact: true }).first().click();
             }
-            // A step to undo: a section added.
-            const add = await sideTab(page, "Left", "Add");
-            await add.getByRole("button", { name: "Hero", exact: true }).click();
-            await expect(
-              page.getByRole("banner").getByRole("button", { name: "Undo", exact: true }),
-            ).toBeEnabled();
-            const connected = HAS_KEYCHAIN ? await connectAiApp(ready) : undefined;
+            // A step to undo: a section added, whose save main refuses, so "Not saved" shows.
+            const saves = await failSaves(app);
+            let connected: { remove(): Promise<void> } | undefined;
             try {
+              const add = await sideTab(page, "Left", "Add");
+              await add.getByRole("button", { name: "Hero", exact: true }).click();
+              await expect(
+                page.getByRole("banner").getByRole("button", { name: "Undo", exact: true }),
+              ).toBeEnabled();
+              await expect(saveStatus(page)).toHaveAttribute("data-status", "error", {
+                timeout: 15_000,
+              });
+              connected = HAS_KEYCHAIN ? await connectAiApp(ready) : undefined;
               // In each mode, as New and Open and Undo's steps fold at other widths in Advanced
               // (#1749): Simple first, then Advanced mode's mark, at every width (UR-9). The px
               // popover's case, last, leaves Advanced on; a round that skips it doesn't.
@@ -134,6 +140,7 @@ for (const round of ROUNDS) {
               }
             } finally {
               await connected?.remove();
+              await saves();
             }
           })
           .catch((error: unknown) => {

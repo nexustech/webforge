@@ -236,6 +236,21 @@ describe("createAutosave", () => {
     expect(commit).not.toHaveBeenCalled();
   });
 
+  it("sends nothing from a flush that waited on a save when it was disposed (#2447)", async () => {
+    let release: (result: CommitResult) => void = () => undefined;
+    commit.mockImplementationOnce(() => new Promise((resolve) => (release = resolve)));
+    start();
+    edit("One");
+    const saving = autosave.flush();
+    edit("Two");
+    const waiting = autosave.flush();
+    autosave.dispose();
+    release({ status: "saved" });
+    await Promise.all([saving, waiting]);
+
+    expect(commit).toHaveBeenCalledOnce();
+  });
+
   it("ignores the result of a save that finishes after dispose", async () => {
     let release: (result: CommitResult) => void = () => undefined;
     commit.mockImplementationOnce(() => new Promise((resolve) => (release = resolve)));

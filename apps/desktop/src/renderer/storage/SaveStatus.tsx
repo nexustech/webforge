@@ -1,6 +1,6 @@
 import { Button, PointPopover, useMenuClearance, WithTooltip } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
-import { CheckIcon, InfoIcon } from "lucide-react";
+import { CheckIcon, CircleAlertIcon } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
@@ -100,7 +100,7 @@ function SaveFailed({ message }: { readonly message: string }) {
         >
           {/* The mark carries the colour, as the title bar's other icons do (UI1): the error red
               is under 4.5:1 as text on the title bar, and 3:1 as a mark (contrast.test.ts). */}
-          <InfoIcon aria-hidden className="size-3.5 text-destructive-text" />
+          <CircleAlertIcon aria-hidden className="size-3.5 text-destructive-text" />
           {t("storage.notSaved")}
         </Button>
       </WithTooltip>
