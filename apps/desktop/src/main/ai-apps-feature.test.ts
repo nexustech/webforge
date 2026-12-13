@@ -85,7 +85,7 @@ describe("aiAppsFeature (4.9, #985)", () => {
       "The MCP service isn't there",
     );
     feature.cancel("assistant");
-    await feature.close();
+    await feature.closing();
     expect(mcp.close).not.toHaveBeenCalled();
   });
 
@@ -128,7 +128,7 @@ describe("aiAppsFeature (4.9, #985)", () => {
     const beforeCommand = async () => undefined;
 
     await feature.connectAssistant(beforeCommand, "draft");
-    await feature.close();
+    await feature.closing();
 
     expect(mcp.connectAssistant).toHaveBeenCalledWith(beforeCommand, "draft");
     expect(mcp.close).toHaveBeenCalledOnce();

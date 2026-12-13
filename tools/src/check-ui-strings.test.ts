@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { english } from "@webforge/i18n/components";
+import { scaledTestTimeout } from "@webforge/test-utils/vitest";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   addJsonReads,
@@ -13,8 +14,10 @@ import {
   checkCatalogueWords,
   checkEmptyStateFolders,
   checkFolders,
+  checkLetThrough,
   checkTitleFolders,
   checkUnusedKeys,
+  EMPTY_STATES_LET_THROUGH,
   failsNames,
   failsWords,
   findAppNames,
@@ -31,6 +34,7 @@ import {
   formatAvoidedWords,
   formatClassRuleViolations,
   formatEmptyStateViolations,
+  formatLetThrough,
   formatNameQuoters,
   formatQuotedNameViolations,
   formatTitleViolations,
@@ -38,6 +42,7 @@ import {
   formatUnquotedNames,
   formatUnusedKeys,
   hasUnquotedName,
+  isCatalogueFile,
   isCheckedFile,
   isClassCheckedFile,
   isNameQuotingChecked,
@@ -799,6 +804,19 @@ describe("empty states written by hand (#1741)", () => {
     const HAND_WRITTEN =
       'export const A = () => <p className="text-muted-foreground">{t("pages.none")}</p>;';
 
+    /** What `pnpm ui-strings` prints, run from the root with `args`. It must fail. */
+    const uiStringsFailure = (args: readonly string[]) => {
+      try {
+        execFileSync(process.execPath, ["tools/src/check-ui-strings.ts", ...args], {
+          cwd: join(import.meta.dirname, "../.."),
+          stdio: "pipe",
+        });
+      } catch (error) {
+        return String(error);
+      }
+      throw new Error(`pnpm ui-strings passed, given ${args.join(" ")}`);
+    };
+
     it("reads every component source under a folder, its tests and stories left out", () => {
       const folder = folderOf({
         "site/A.tsx": HAND_WRITTEN,
@@ -810,24 +828,103 @@ describe("empty states written by hand (#1741)", () => {
       ]);
     });
 
-    it("names a folder with no component source left in it, as when the editor's moved", () => {
-      const moved = folderOf({ "a.ts": "export const a = 1;", "A.test.tsx": HAND_WRITTEN });
-      const kept = folderOf({ "site/A.tsx": "export const A = () => null;" });
-      expect(foldersWithNothingToCheck([moved, kept])).toEqual([moved]);
+    it("names a folder with no file its option's pass reads, by each option's own files", () => {
+      const options = (folder: string) => [
+        { option: "--catalogue", folders: [folder], keep: isCatalogueFile },
+        { option: "--no-title", folders: [folder], keep: isTitleCheckedFile },
+        { option: "--class-rules", folders: [folder], keep: isClassCheckedFile },
+        { option: "--empty-states", folders: [folder], keep: isCheckedFile },
+      ];
+      const declarations = folderOf({ "a.d.ts": "export declare const a: number;" });
+      expect(foldersWithNothingToCheck(options(declarations))).toEqual([
+        `--no-title ${declarations}`,
+        `--class-rules ${declarations}`,
+        `--empty-states ${declarations}`,
+      ]);
+      const components = folderOf({ "site/A.tsx": "export const A = () => null;" });
+      expect(foldersWithNothingToCheck(options(components))).toEqual([`--catalogue ${components}`]);
+      const testsOnly = folderOf({ "a.test.ts": "", "A.test.tsx": HAND_WRITTEN });
+      expect(foldersWithNothingToCheck(options(testsOnly))).toHaveLength(4);
     });
 
-    // The whole repository is checked by `pnpm ui-strings` (its `--empty-states` folders), once a
-    // run and with no worker's timeout; here, that the check refuses a folder it would find nothing
-    // in rather than pass (#2423).
-    it("fails pnpm ui-strings for a folder with nothing to check", () => {
-      const moved = folderOf({ "a.ts": "export const a = 1;" });
-      const run = () =>
-        execFileSync(
-          process.execPath,
-          ["tools/src/check-ui-strings.ts", "--empty-states", moved, moved],
-          { cwd: join(import.meta.dirname, "../.."), stdio: "pipe" },
-        );
-      expect(run).toThrow(/No \.tsx source to check for empty states in .*point --empty-states/s);
+    // The whole repository is checked by `pnpm ui-strings`, once a run and with no worker's
+    // timeout; here, that it refuses a folder it would find nothing in for every option, before any
+    // pass runs (#2423, #2427). One run, so the test stays quick under load.
+    it(
+      "fails pnpm ui-strings for a folder with nothing to check, naming each option given it",
+      () => {
+        const bare = folderOf({ "a.test.ts": "" });
+        const options = ["--catalogue", "--no-title", "--no-title-property", "--class-rules"];
+        const message = uiStringsFailure([
+          ...options.flatMap((option) => [option, bare]),
+          "--empty-states",
+          bare,
+          bare,
+        ]);
+        expect(message).toContain("Nothing to check in 6 folder(s) given to pnpm ui-strings");
+        for (const option of [...options, "--empty-states", "(folder)"]) {
+          expect(message).toContain(`  ${option} ${bare}`);
+        }
+      },
+      scaledTestTimeout(30_000),
+    );
+
+    it(
+      "fails pnpm ui-strings for one let through that the list doesn't pin",
+      () => {
+        const folder = folderOf({
+          "site/A.tsx": [
+            "export const A = () => (",
+            "  // empty state: a hint, not a panel",
+            '  <p className="text-muted-foreground">{t("pages.none")}</p>',
+            ");",
+          ].join("\n"),
+        });
+        const message = uiStringsFailure(["--empty-states", folder, folder]);
+        expect(message).toContain("The empty states let through have changed (#2427)");
+        expect(message).toMatch(/added: .*site\/A\.tsx:3 {2}pages\.none: a hint, not a panel/);
+      },
+      scaledTestTimeout(30_000),
+    );
+  });
+
+  describe("the ones let through, pinned (#2427)", () => {
+    const pinned = [
+      { file: "a/A.tsx", key: "pages.none" },
+      { file: "a/C.tsx", key: "blog.noPosts" },
+      { file: "b/D.tsx", key: "aiApps.none" },
+    ];
+    const found = [
+      { file: "a/A.tsx", line: 3, key: "pages.none", escaped: "a row, not a panel" },
+      { file: "a/B.tsx", line: 7, key: "media.none", escaped: "a hint" },
+      { file: "a/E.tsx", line: 2, key: "pages.empty" },
+    ];
+
+    it("names a new one let through and a pinned one gone, in the folders checked only", () => {
+      expect(checkLetThrough(found, ["a"], pinned)).toEqual({
+        added: [found[1]],
+        gone: [{ file: "a/C.tsx", key: "blog.noPosts" }],
+      });
+      expect(checkLetThrough(found.slice(0, 1), ["a/"], pinned.slice(0, 1))).toEqual({
+        added: [],
+        gone: [],
+      });
+    });
+
+    it("pins the seven the editor lets through, in the folders pnpm ui-strings checks", () => {
+      expect(EMPTY_STATES_LET_THROUGH).toHaveLength(7);
+      for (const { file } of EMPTY_STATES_LET_THROUGH) {
+        expect(file).toMatch(/^(apps\/desktop\/src\/renderer|packages\/editor-ui\/src)\//);
+      }
+    });
+
+    it("says what changed, and to update the list in the same PR with a reason", () => {
+      const message = formatLetThrough(checkLetThrough(found, ["a"], pinned));
+      expect(message).toContain(
+        "Update EMPTY_STATES_LET_THROUGH in tools/src/check-ui-strings.ts in the same PR, and say why in its description",
+      );
+      expect(message).toContain("  added: a/B.tsx:7  media.none: a hint");
+      expect(message).toContain("  gone: a/C.tsx  blog.noPosts");
     });
   });
 

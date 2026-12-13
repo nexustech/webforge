@@ -204,7 +204,7 @@ export type ProjectSessionEvents = {
 };
 
 /** How long closing the site waits for work on it before closing anyway (R13b). */
-const CLOSE_WAIT_MS = 5_000;
+export const CLOSE_WAIT_MS = 5_000;
 
 /**
  * How long the storage writer may clean a closing site's file up before it is stopped, so a writer

@@ -22,7 +22,7 @@ import { createHandOff, handOffWindow } from "./hand-off.js";
 import { logFailure } from "./log.js";
 import { createMainWindows } from "./main-window.js";
 import { createMyThemes } from "./my-themes.js";
-import { openPreferencesStore, registerPreferencesHandlers } from "./preferences.js";
+import { openPreferencesStore } from "./preferences.js";
 import { ProjectSession } from "./project-session.js";
 import { createRecentSites } from "./recent-sites.js";
 import { openOrRecover } from "./recovery.js";
@@ -112,16 +112,26 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     },
   );
 
+  // Pictures of the open site for the Recent list (#1175).
+  const sitePicture = createSitePicture();
+  // Saves the renderer's last changes before its window closes (P2).
+  const flushOnClose = createFlushOnClose({
+    // The flush has just run; take the site's picture for the Recent list before the window goes.
+    beforeClose: () => siteSwitch.leaveSite(),
+    onClosed: () => {
+      if (lifecycle.quitting) app.quit();
+    },
+  });
   // Before another site replaces the open one: save it, and take its picture for Recent.
   /** The renderer saves its last changes (`app:flush`). */
   const requestFlush = async () => {
     const window = lifecycle.mainWindow();
-    if (window !== undefined) await lifecycle.flushOnClose?.requestFlush(window);
+    if (window !== undefined) await flushOnClose.requestFlush(window);
   };
   const siteSwitch = createSiteSwitch({
     currentPath: () => projectSession.currentPath(),
     requestFlush,
-    capture: async () => lifecycle.sitePicture?.capture(lifecycle.mainWindow()),
+    capture: async () => sitePicture.capture(lifecycle.mainWindow()),
     recent: recentSites,
     tellWindow: (event) => sendEvent(lifecycle.mainWindow(), event),
   });
@@ -158,7 +168,7 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     preload: preloadScript,
     appUrl,
     helpWindows,
-    installFlush: (window) => lifecycle.flushOnClose?.install(window),
+    installFlush: (window) => flushOnClose.install(window),
     // Something copied in another app replaces the copied elements: their images go (R13d).
     onFocus: () => void elementClipboard.forgetIfReplaced(),
     // The computer's light or dark setting, for a person who follows it (#1169).
@@ -235,6 +245,10 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     parts,
     devServerUrl,
     lifecycle,
+    primaryInstance,
+    mainWindows,
+    sitePicture,
+    flushOnClose,
     projectSession,
     backups,
     backupSchedule,
@@ -257,7 +271,7 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     forkWorker,
     requestFlush,
   });
-  for (const feature of features) {
+  for (const { feature } of features) {
     if (feature.site !== undefined) projectSession.listen(feature.site);
   }
 
@@ -272,25 +286,12 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
       rendererDir,
       fonts,
     });
+    // Read before any feature is registered: the preferences' own feature registers from them.
     const preferences = await openPreferencesStore(
       join(app.getPath("userData"), "preferences.json"),
     );
     lifecycle.preferences = preferences;
-    const followWindows = mainWindows.follow(preferences.get());
-    registerPreferencesHandlers(ipcMain, isTrustedSender, preferences, (next) => {
-      // The person chose an update channel in Settings (5.2).
-      updates.service()?.setChannel(updateChannelFor(next.updateChannel, app.getVersion()));
-      followWindows(next);
-    });
-    lifecycle.sitePicture = createSitePicture(ipcMain, isTrustedSender);
-    lifecycle.flushOnClose = createFlushOnClose(ipcMain, isTrustedSender, {
-      // The flush has just run; take the site's picture for the Recent list before the window goes.
-      beforeClose: () => siteSwitch.leaveSite(),
-      onClosed: () => {
-        if (lifecycle.quitting) app.quit();
-      },
-    });
-    for (const feature of features) feature.register?.(ipcMain, isTrustedSender);
+    for (const { feature } of features) feature.register?.(ipcMain, isTrustedSender);
     markStartup("ipc-registered");
     // A site double-clicked in Explorer arrives as a command-line argument (P1).
     const projectToOpen = lifecycle.projectFromFinder ?? findProjectArgument(process.argv);
@@ -301,7 +302,7 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     // The start-up's stages, in a perf build (#891).
     logStartupTimes(import.meta.env.MODE);
     // What waited for the window: the canvas's styles with a site open, a check for an update.
-    for (const feature of features) feature.started?.();
+    for (const { feature } of features) feature.started?.();
 
     // macOS: a click on the Dock icon while no window is open. Webforge quits when its window
     // closes (spec/02 §1), so that is only between the last window closing and the app quitting.
@@ -336,14 +337,12 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     );
   });
 
-  // Quitting: the site closed, each feature's last work, then a downloaded update's installer.
+  // Quitting: each feature's work before the site closes, the site closed, each feature's last
+  // work, then a downloaded update's installer.
   handleQuitting({
     app,
     lifecycle,
     primaryInstance,
-    elementClipboard,
-    secretClipboard,
-    aiApps: ai.aiApps,
     session: projectSession,
     features,
     install: () => updates.service()?.installOnQuit(),

@@ -209,6 +209,15 @@ describe("createPuckEngine", () => {
     expect(headings()).toEqual(["First", "Second"]);
   });
 
+  it("runs an action waiting for held rich text at once when no editor holds any (#2430)", () => {
+    const action = vi.fn();
+
+    engine.whenTextSent(action);
+
+    // Not up to RICH_TEXT_FLUSH_TIMEOUT_MS later: a save waits on this.
+    expect(action).toHaveBeenCalledTimes(1);
+  });
+
   it("refuses to mount twice", () => {
     expect(() =>
       engine.mount(element, { library, theme: { ...DEFAULT_THEME, preset: "test" } }),
@@ -1568,6 +1577,16 @@ describe("createPuckEngine before mount", () => {
       expect(engine.perform("delete")).toBe(false);
       engine.destroy();
     }).not.toThrow();
+  });
+
+  it("runs an action waiting for held rich text at once, with no editor yet (#2430)", () => {
+    const engine = createPuckEngine();
+    const action = vi.fn();
+
+    engine.whenTextSent(action);
+
+    expect(action).toHaveBeenCalledTimes(1);
+    engine.destroy();
   });
 });
 

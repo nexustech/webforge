@@ -6,8 +6,17 @@ import { APP_FEATURE_ORDER } from "./app-features.js";
  * The features' order as it was when the list left `app.ts` (#2365). Each site event goes to the
  * features in this order, synchronously: the backups first, as a site opens, then the rest. A
  * change to it changes when each feature acts, so it's made here on purpose, never by a move.
+ *
+ * The first five came in with #2003, told of no site: the preferences and the window's two calls
+ * are registered first, as they were in `startApp`, and the two clipboards' work before the site
+ * closes runs before AI apps' server stops (`closing`), as it did in `handleQuitting`.
  */
 const PINNED = [
+  "preferences",
+  "sitePicture",
+  "flushOnClose",
+  "elementClipboard",
+  "secretClipboard",
   "backups",
   "recentSites",
   "myThemes",
