@@ -114,11 +114,16 @@ export function fontFetchFor(
     ((globalThis as { webforgeFontFetch?: FontFetch }).webforgeFontFetch ?? network)(url, init);
 }
 
+/** What the app's site fonts are made from (#2003). */
+export type SiteFontsOfDeps = {
+  readonly app: Pick<App, "isPackaged" | "getAppPath" | "getPath">;
+  /** Electron's network, for downloads. */
+  readonly net: Pick<Net, "request">;
+};
+
 /** {@link createSiteFonts} from the app's folders, and Electron's `net` for downloads. */
-export function siteFontsOf(
-  app: Pick<App, "isPackaged" | "getAppPath" | "getPath">,
-  net: Pick<Net, "request">,
-) {
+export function siteFontsOf(deps: SiteFontsOfDeps) {
+  const { app, net } = deps;
   return createSiteFonts({
     // In the packaged app's resources, or where the build copied them while developing.
     bundled: createFontReader(

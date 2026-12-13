@@ -132,7 +132,7 @@ export type PublishRunDeps = {
    * Netlify's API, when not Netlify's own: the E2E tests' mock, which only an unpackaged app
    * reaches (`netlifyApiFor`, #70).
    */
-  readonly netlifyApi?: string | undefined;
+  readonly netlifyApi: string | undefined;
 };
 
 /** What a publish reads of the site, in one turn of the event loop (ADR 0018 §3). */

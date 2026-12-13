@@ -2,7 +2,7 @@ import { type MessageKey, t } from "@webforge/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type AiRequest, ANSWER_WITHIN_MS, aiInternalChannels } from "../shared/ipc/ai.js";
 import { PREVIEW_OPEN_WAIT_MS } from "../shared/ipc/preview.js";
-import { type AiWindow, exposeForE2eTests, registerAiHandlers } from "./ai-ipc.js";
+import { type AiWindow, aiFeature, exposeForE2eTests } from "./ai-ipc.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { IPC_FAILED } from "./ipc.js";
 
@@ -30,11 +30,9 @@ function bridge(options: { window?: AiWindow | undefined } = {}) {
   };
   // The opening of the site that is open now.
   const open = { sessionId: SESSION as string | undefined };
-  const ai = registerAiHandlers(
-    fake.ipc,
-    trustedSender,
-    () => ("window" in options ? options.window : window),
-    {
+  const ai = aiFeature({
+    window: () => ("window" in options ? options.window : window),
+    site: {
       staleReason: (sessionId) =>
         open.sessionId === undefined
           ? "no-site"
@@ -42,8 +40,14 @@ function bridge(options: { window?: AiWindow | undefined } = {}) {
             ? undefined
             : "stale-session",
     },
-    { queryMs: 1_000, commandMs: 2_000, answerWithinMs: ANSWER_WITHIN_MS, keepMs: 30 * 60_000 },
-  );
+    timeouts: {
+      queryMs: 1_000,
+      commandMs: 2_000,
+      answerWithinMs: ANSWER_WITHIN_MS,
+      keepMs: 30 * 60_000,
+    },
+  });
+  ai.register(fake.ipc, trustedSender);
   /** The window starts loading a page: a reload, or only a part of the same one. */
   const load = (isSameDocument = false) => {
     for (const listener of loads) listener({ isMainFrame: true, isSameDocument });
@@ -88,7 +92,7 @@ function said(status: string, key: MessageKey) {
   return { status, message };
 }
 
-describe("registerAiHandlers", () => {
+describe("aiFeature", () => {
   it("forwards a request to the window and resolves with its answer", async () => {
     const { ai, sent, invoke } = bridge();
     await invoke(aiInternalChannels.listening, SESSION, true);

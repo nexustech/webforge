@@ -11,7 +11,7 @@ import { createUpdates, updatesFeature } from "./updates-ipc.js";
  */
 function featureWith(service: UpdateService | undefined, supported = true) {
   const fake = fakeIpc();
-  const feature = updatesFeature(() => service, supported);
+  const feature = updatesFeature({ service: () => service, supported });
   feature.register?.(fake.ipc, trustedSender);
   return {
     feature,
