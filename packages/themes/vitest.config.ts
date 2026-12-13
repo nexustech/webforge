@@ -7,9 +7,9 @@ export default defineProject({
     // test out (#1505): the timeouts every project has, scaled to the run's workers (ADR 0014).
     ...SCALED_TIMEOUTS,
     // The contrast fixes' any-order property: 300 whole-palette changes on every curated theme,
-    // which took 1.9–5.2 s on Windows runners (#2464). Its package can't take
-    // `@webforge/test-utils` for `scaledTestTimeout`: test-utils builds on the engine, which builds
-    // on the site components, which build on the themes, a cycle turbo refuses.
+    // which took 1.9–5.2 s on Windows runners (#2464). This package can't take
+    // `@webforge/test-utils` for `scaledTestTimeout`: turbo refuses the loop it would make, themes
+    // (dev) → test-utils → engine → site-components → (dev) themes.
     testTimeout: scaledTimeout(20_000),
   },
 });
