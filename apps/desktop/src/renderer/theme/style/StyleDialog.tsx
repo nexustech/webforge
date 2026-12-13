@@ -31,7 +31,6 @@ import {
 } from "./style-apply.js";
 import type { StyleDialogState } from "./style-state.js";
 
-/** Props of {@link StyleDialog}. */
 /** The item drawn on a device, in the site's theme, by the canvas's CSS compiler. */
 export type StylePreviews = (
   node: NodeDoc,
@@ -39,6 +38,7 @@ export type StylePreviews = (
   note: boolean,
 ) => ReactNode;
 
+/** Props of {@link StyleDialog}. */
 export type StyleDialogProps = {
   readonly session: EditorSession;
   readonly state: StoreApi<StyleDialogState>;

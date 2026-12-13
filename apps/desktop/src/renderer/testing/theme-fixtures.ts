@@ -79,9 +79,10 @@ export function themePanelPropsForTest(): Omit<ThemePanelProps, "session"> {
 
 /**
  * The *CSS* tab's worker and clipboard (3.14) for a test or a story: the item as one button, and
- * an empty rule for each of its classes. The clipboard takes the text and does nothing with it.
+ * an empty rule for each of its classes. The clipboard takes the text and does nothing with it,
+ * and *Open Stylesheet*, which the app always has, opens nothing.
  */
-export function itemCssForTest(): Omit<ItemCssServices, "onOpenStylesheet"> {
+export function itemCssForTest(): ItemCssServices {
   return {
     api: {
       itemHtml: async () => ({ status: "html", html: '<a class="btn">Book</a>' }),
@@ -91,5 +92,6 @@ export function itemCssForTest(): Omit<ItemCssServices, "onOpenStylesheet"> {
       }),
     },
     copyText: async () => null,
+    onOpenStylesheet: () => undefined,
   };
 }

@@ -1,11 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { LOADING_DELAY_MS } from "@webforge/editor-ui";
 import { DEFAULT_THEME, themeIdSchema } from "@webforge/model";
 import { themePreset } from "@webforge/themes";
+import { userEvent, within } from "storybook/test";
 import type { OwnTheme } from "../../../shared/ipc/themes.js";
 import { starterSite } from "../../../shared/starter-site.js";
 import { siteWideForTest } from "../../testing/fixtures.js";
 import { itemPreviewsForTest } from "../../testing/item-previews.js";
-import { dialogStory } from "../../testing/stories.js";
+import { dialogStory, scrollToTop } from "../../testing/stories.js";
 import { ownThemesForTest } from "../../testing/theme-fixtures.js";
 import { createStudio, type StudioSection } from "./studio-state.js";
 import { ThemeStudio } from "./ThemeStudio.js";
@@ -43,6 +45,53 @@ export const Colours: Story = openOn("colors");
 
 /** Colours at 1920 × 1080 px: the dialog fills the window (CT-11). */
 export const ColoursWide: Story = { ...openOn("colors"), tags: ["wide-window"] };
+
+/** A new site with a Heading on its home page in a colour outside its theme. */
+function withOneOff() {
+  const site = starterSite();
+  site.pages[site.homePageId]?.doc.content.push({
+    type: "Heading",
+    props: { id: "blue-heading", text: "Blue", color: "[#1f6feb]" },
+  });
+  return site;
+}
+
+/**
+ * Colours outside your theme, Add to Your Colours pressed while a version of the site is saved
+ * first (#1949, #2011): Add and Not Now off, saying why, and Studio's bar saying *Saving a version
+ * first…* once a second has passed. The form doesn't say it again.
+ */
+export const ColoursAddingWhileSavingFirst: Story = {
+  ...dialogStory(
+    (session) => {
+      const studio = createStudio();
+      studio.setState({ open: true, section: "colors" });
+      return (
+        <ThemeStudio
+          session={session}
+          studio={studio}
+          // A version being saved first, which never finishes: the add waits.
+          siteWide={{
+            ...siteWideForTest(),
+            savingFirst: () => true,
+            beforeUnaskedChange: () => new Promise<void>(() => undefined),
+          }}
+          ownThemes={ownThemesForTest()}
+          itemPreviews={itemPreviewsForTest}
+        />
+      );
+    },
+    { site: withOneOff() },
+  ),
+  play: async () => {
+    const page = within(document.body);
+    const offer = await page.findByRole("button", { name: "Add to Your Colours…" });
+    await scrollToTop(offer.closest("li") ?? offer);
+    await userEvent.click(offer);
+    await userEvent.click(await page.findByRole("button", { name: "Add to Your Colours" }));
+    await new Promise((resolve) => setTimeout(resolve, LOADING_DELAY_MS + 200));
+  },
+};
 
 /** The text styles, each shown in itself, and the links' underline. */
 export const Text: Story = openOn("text");

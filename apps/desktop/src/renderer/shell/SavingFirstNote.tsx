@@ -7,6 +7,19 @@ import type { SiteWideConfirm } from "./confirm-site-wide.js";
 export type SavingFirst = Pick<SiteWideConfirm, "savingFirst" | "subscribe">;
 
 const never = () => () => undefined;
+const notSaving = () => false;
+
+/**
+ * Whether a change waits while Version History saves a version first (4.6, #1949): the first
+ * change of an opening that asks nothing, or one confirmed at a site-wide question. False when
+ * given none: a colour field that isn't adding a colour.
+ */
+export function useSavingFirst(siteWide: SavingFirst | undefined): boolean {
+  return useSyncExternalStore(
+    siteWide?.subscribe ?? never,
+    siteWide === undefined ? notSaving : () => siteWide.savingFirst(),
+  );
+}
 
 /** The saving a place's bar already shows the note for: see {@link SavingFirstShownAbove}. */
 const ShownAbove = createContext<SavingFirst | undefined>(undefined);
@@ -24,19 +37,6 @@ export function SavingFirstShownAbove({
   readonly children: ReactNode;
 }) {
   return <ShownAbove.Provider value={siteWide}>{children}</ShownAbove.Provider>;
-}
-const notSaving = () => false;
-
-/**
- * Whether a change waits while Version History saves a version first (4.6, #1949): the first
- * change of an opening that asks nothing, or one confirmed at a site-wide question. False when
- * given none: a colour field that isn't adding a colour.
- */
-export function useSavingFirst(siteWide: SavingFirst | undefined): boolean {
-  return useSyncExternalStore(
-    siteWide?.subscribe ?? never,
-    siteWide === undefined ? notSaving : () => siteWide.savingFirst(),
-  );
 }
 
 /**
