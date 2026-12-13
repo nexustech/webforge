@@ -1,7 +1,8 @@
 import { type ElectronApplication, expect, type Locator, type Page } from "@playwright/test";
 import { clickOnCanvas, selectSection } from "./canvas-click.js";
 import { boxOf } from "./drag.js";
-import { CANVAS_FRAME, LEFT_PANELS, RIGHT_PANELS, UNDO_STEP } from "./selectors.js";
+import { CANVAS_FRAME, UNDO_STEP } from "./selectors.js";
+import { sidePanels } from "./side-panels.js";
 
 // The editor's parts, as a spec finds them (#1978), from the selectors written once in
 // `selectors.ts`. A spec takes them with `editor(page)`.
@@ -9,19 +10,13 @@ import { CANVAS_FRAME, LEFT_PANELS, RIGHT_PANELS, UNDO_STEP } from "./selectors.
 /** The editor in `page`: its regions, and what a spec does with them. */
 export function editor(page: Page) {
   const canvas = page.frameLocator(CANVAS_FRAME);
-  const left = page.getByRole("region", { name: LEFT_PANELS });
-  const right = page.getByRole("region", { name: RIGHT_PANELS });
+  const panels = sidePanels(page);
+  const { left, right } = panels;
   return {
     /** The page being edited, inside the canvas's frame. */
     canvas,
-    /** The left panels: Add, Pages, Layers, Media… */
-    left,
-    /** The right panels: Edit, Site, Theme… */
-    right,
-    /** The left panels folded to a strip of their tabs' icons (#1166). */
-    leftStrip: page.getByRole("navigation", { name: `${LEFT_PANELS}, collapsed` }),
-    /** The right panels folded to a strip of their tabs' icons. */
-    rightStrip: page.getByRole("navigation", { name: `${RIGHT_PANELS}, collapsed` }),
+    /** The side panels, open and folded (`side-panels.ts`). */
+    ...panels,
     /** The bottom panel: the Stylesheet, the AI chat… */
     drawer: page.getByRole("region", { name: "Bottom panel" }),
     /** The canvas's toolbar: zoom, device view, page shown. */

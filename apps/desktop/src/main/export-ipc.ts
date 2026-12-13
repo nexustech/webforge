@@ -1,10 +1,10 @@
 import { basename } from "node:path";
 import type { SiteSnapshot } from "@webforge/model";
-import type { IpcMain } from "electron";
 import type { ExportJob, ExportOutcome } from "../shared/export-worker-protocol.js";
 import type { ExportProgress, SiteContent } from "../shared/ipc/site.js";
 import { siteChannels } from "../shared/ipc/site.js";
 import type { ExportResult } from "../shared/ipc-contract.js";
+import type { CallsFeature } from "./app-feature.js";
 import { registerDomain } from "./ipc.js";
 import { log, logFailure } from "./log.js";
 import { createOperations, readMediaOrAbort } from "./operations.js";
@@ -123,130 +123,136 @@ export function snapshotOf(request: SiteContent): SiteSnapshot {
 }
 
 /**
- * Registers the export IPC calls. The renderer sends the site snapshot and the person's choices but
- * never a path: the main process asks for the folder or ZIP file, so a compromised renderer cannot
- * write anywhere it likes, and opens only what it exported itself. Image bytes come from the open
- * site's file, as the export worker asks for them, never from the renderer. Its progress goes to
- * `sendProgress`, and the renderer can cancel it (3.1).
+ * The export's calls as a feature (3.1, #2003). The renderer sends the site snapshot and the
+ * person's choices but never a path: the main process asks for the folder or ZIP file, so a
+ * compromised renderer cannot write anywhere it likes, and opens only what it exported itself.
+ * Image bytes come from the open site's file, as the export worker asks for them, never from the
+ * renderer. Its progress goes to `sendProgress`, and the renderer can cancel it (3.1).
  *
  * Each call names the opening of the site it is for (R6, #663). An export takes that site once, as
  * it starts: one whose site was replaced by a hand-off while the dialog was open, or while it ran,
  * is cancelled and writes nothing, and never keeps its choices with the next site, nor builds with
  * its Media.
  */
-export function registerExportHandlers(
-  ipc: Pick<IpcMain, "handle">,
-  isTrustedSender: (senderUrl: string) => boolean,
-  deps: ExportDeps,
-): void {
-  // The exports under way (or waiting for the one before), by operation: a cancel stops its own.
-  const operations = createOperations();
-  // The last export written, and the opening of the site it was of, for Preview from disk.
-  let last: { readonly target: ExportTarget; readonly sessionId: string } | undefined;
-  registerDomain(
-    ipc,
-    isTrustedSender,
-    {
-      export: siteChannels.export,
-      exportChoices: siteChannels.exportChoices,
-      setExportChoices: siteChannels.setExportChoices,
-    },
-    {
-      export: async (sessionId, request, operationId) => {
-        // The site the export is of, taken once: it reads that site's Media only (#663). Its deps
-        // hold the site, not the session, so it asks the site, here and again after the dialog.
-        const site = deps.site(sessionId);
-        if (site.staleReason() !== undefined) return { status: "canceled" };
-        // Under way from the start, the id with it: a Cancel while the dialog is open, or while
-        // the choices wait at the store gate, stops it before anything is written. One name, one
-        // export.
-        const canceled: ExportResult = { status: "canceled" };
-        return operations.run(
-          operationId,
-          () => canceled,
-          async (signal, abort): Promise<ExportResult> => {
-            const { choices } = request;
-            const destination =
-              choices.format === "zip"
-                ? await deps.dialogs.chooseExportZip(request.snapshot.name)
-                : await deps.dialogs.chooseExportFolder();
-            // Cancelled, or a hand-off replaced the site while the dialog was open: nothing is
-            // written, and its choices aren't kept with the next site. Asked after the wait, so not
-            // a check withSite can make before it (R6).
-            if (destination === undefined || signal.aborted || site.staleReason() !== undefined) {
-              return canceled;
-            }
-            // Remembered once the person has gone ahead; a site that can't save them still exports,
-            // and the failure is logged by its code (#990).
-            await site
-              .setExportChoices(choices)
-              .catch((error: unknown) =>
-                logFailure("Webforge could not keep the site's export choices", error),
-              );
-            if (signal.aborted) return canceled;
-            const target: ExportTarget = {
-              destination,
-              format: choices.format,
-              output: request.output,
-            };
-            const began = performance.now();
-            const outcome = await deps.runExport(snapshotOf(request), target, {
-              // A site replaced while the export runs cancels it, as Cancel would: nothing changes
-              // on disk, rather than a site written without its images.
-              readMedia: readMediaOrAbort(site, abort),
-              signal,
-              onProgress: (progress) => deps.sendProgress(operationId, progress),
-            });
-            if (outcome.type === "exported") last = { target, sessionId };
-            const result = toExportResult(outcome, target);
-            if (result.status === "exported") {
-              recordUsage({
-                kind: "exported",
-                ms: performance.now() - began,
-                pages: request.snapshot.pages.length,
-                // The images only: documents are `documents`.
-                pictures: request.media.length,
-              });
-            } else if (result.status === "failed") {
-              recordUsage({ kind: "exportFailed", reason: result.reason });
-            }
-            return result;
+export function exportFeature(deps: ExportDeps): CallsFeature {
+  return {
+    register(ipc, isTrustedSender) {
+      // The exports under way (or waiting for the one before), by operation: a cancel stops its
+      // own.
+      const operations = createOperations();
+      // The last export written, and the opening of the site it was of, for Preview from disk.
+      let last: { readonly target: ExportTarget; readonly sessionId: string } | undefined;
+      registerDomain(
+        ipc,
+        isTrustedSender,
+        {
+          export: siteChannels.export,
+          exportChoices: siteChannels.exportChoices,
+          setExportChoices: siteChannels.setExportChoices,
+        },
+        {
+          export: async (sessionId, request, operationId) => {
+            // The site the export is of, taken once: it reads that site's Media only (#663). Its
+            // deps hold the site, not the session, so it asks the site, here and again after the
+            // dialog.
+            const site = deps.site(sessionId);
+            if (site.staleReason() !== undefined) return { status: "canceled" };
+            // Under way from the start, the id with it: a Cancel while the dialog is open, or while
+            // the choices wait at the store gate, stops it before anything is written. One name,
+            // one export.
+            const canceled: ExportResult = { status: "canceled" };
+            return operations.run(
+              operationId,
+              () => canceled,
+              async (signal, abort): Promise<ExportResult> => {
+                const { choices } = request;
+                const destination =
+                  choices.format === "zip"
+                    ? await deps.dialogs.chooseExportZip(request.snapshot.name)
+                    : await deps.dialogs.chooseExportFolder();
+                // Cancelled, or a hand-off replaced the site while the dialog was open: nothing is
+                // written, and its choices aren't kept with the next site. Asked after the wait, so
+                // not a check withSite can make before it (R6).
+                if (
+                  destination === undefined ||
+                  signal.aborted ||
+                  site.staleReason() !== undefined
+                ) {
+                  return canceled;
+                }
+                // Remembered once the person has gone ahead; a site that can't save them still
+                // exports, and the failure is logged by its code (#990).
+                await site
+                  .setExportChoices(choices)
+                  .catch((error: unknown) =>
+                    logFailure("Webforge could not keep the site's export choices", error),
+                  );
+                if (signal.aborted) return canceled;
+                const target: ExportTarget = {
+                  destination,
+                  format: choices.format,
+                  output: request.output,
+                };
+                const began = performance.now();
+                const outcome = await deps.runExport(snapshotOf(request), target, {
+                  // A site replaced while the export runs cancels it, as Cancel would: nothing
+                  // changes on disk, rather than a site written without its images.
+                  readMedia: readMediaOrAbort(site, abort),
+                  signal,
+                  onProgress: (progress) => deps.sendProgress(operationId, progress),
+                });
+                if (outcome.type === "exported") last = { target, sessionId };
+                const result = toExportResult(outcome, target);
+                if (result.status === "exported") {
+                  recordUsage({
+                    kind: "exported",
+                    ms: performance.now() - began,
+                    pages: request.snapshot.pages.length,
+                    // The images only: documents are `documents`.
+                    pictures: request.media.length,
+                  });
+                } else if (result.status === "failed") {
+                  recordUsage({ kind: "exportFailed", reason: result.reason });
+                }
+                return result;
+              },
+            );
           },
-        );
-      },
-      exportChoices: (sessionId) => deps.site(sessionId).exportChoices(),
-      setExportChoices: async (sessionId, choices) => {
-        await deps.site(sessionId).setExportChoices(choices);
-      },
+          exportChoices: (sessionId) => deps.site(sessionId).exportChoices(),
+          setExportChoices: async (sessionId, choices) => {
+            await deps.site(sessionId).setExportChoices(choices);
+          },
+        },
+      );
+      // Only this opening's export: after File → Open of another site, it has none yet.
+      const lastOf = (sessionId: string) =>
+        last === undefined ||
+        last.sessionId !== sessionId ||
+        deps.site(sessionId).staleReason() !== undefined
+          ? undefined
+          : last.target;
+      registerDomain(
+        ipc,
+        isTrustedSender,
+        {
+          openExport: siteChannels.openExport,
+          showExport: siteChannels.showExport,
+          cancelExport: siteChannels.cancelExport,
+        },
+        {
+          openExport: async (sessionId) => {
+            const target = lastOf(sessionId);
+            return target === undefined ? "none" : deps.open(target);
+          },
+          showExport: async (sessionId) => {
+            const target = lastOf(sessionId);
+            return target === undefined ? "none" : deps.show(target);
+          },
+          cancelExport: (operationId) => {
+            operations.cancel(operationId);
+          },
+        },
+      );
     },
-  );
-  // Only this opening's export: after File → Open of another site, it has none yet.
-  const lastOf = (sessionId: string) =>
-    last === undefined ||
-    last.sessionId !== sessionId ||
-    deps.site(sessionId).staleReason() !== undefined
-      ? undefined
-      : last.target;
-  registerDomain(
-    ipc,
-    isTrustedSender,
-    {
-      openExport: siteChannels.openExport,
-      showExport: siteChannels.showExport,
-      cancelExport: siteChannels.cancelExport,
-    },
-    {
-      openExport: async (sessionId) => {
-        const target = lastOf(sessionId);
-        return target === undefined ? "none" : deps.open(target);
-      },
-      showExport: async (sessionId) => {
-        const target = lastOf(sessionId);
-        return target === undefined ? "none" : deps.show(target);
-      },
-      cancelExport: (operationId) => {
-        operations.cancel(operationId);
-      },
-    },
-  );
+  };
 }

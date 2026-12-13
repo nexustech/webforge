@@ -8,7 +8,8 @@ import {
   DROP_ZONE_ATTRIBUTE,
   ENABLED_DROP_ZONE,
 } from "@webforge/engine/puck-dom";
-import { CANVAS_FRAME, LEFT_PANELS } from "./selectors.js";
+import { CANVAS_FRAME } from "./selectors.js";
+import { sidePanels } from "./side-panels.js";
 
 export type Box = { x: number; y: number; width: number; height: number };
 
@@ -124,7 +125,7 @@ export async function drag(
         break;
       }
       // Let go outside the canvas, over the left panels: not the title bar, which moves the window.
-      const away = await boxOf(page.getByRole("region", { name: LEFT_PANELS }), LEFT_PANELS);
+      const away = await boxOf(sidePanels(page).left, "the left panels");
       await page.mouse.move(away.x + away.width / 2, away.y + away.height - 8, { steps: 5 });
       await page.mouse.up();
       if (press === PRESSES) throw error;

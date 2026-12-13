@@ -1,7 +1,6 @@
 import { writeFile } from "node:fs/promises";
 import { basename } from "node:path";
 import type { SiteSnapshot } from "@webforge/model";
-import type { IpcMain } from "electron";
 import type { PreviewJob, PreviewOutcome } from "../shared/export-worker-protocol.js";
 import {
   type PhoneAddress,
@@ -49,7 +48,9 @@ export type PreviewDeps = {
   readonly openInBrowser: (url: string) => Promise<boolean>;
   /** This computer's address on its local network, for a phone; none when it isn't on one. */
   readonly networkAddress: () => string | undefined;
-  /** Whether `address` is still one of this computer's: the phone's listener stops once it isn't. */
+  /**
+   * Whether `address` is still one of this computer's: the phone's listener stops once it isn't.
+   */
   readonly hasAddress: (address: string) => boolean;
   /** Tells the window the phone's listener stopped by itself: unused, or its network gone (S9). */
   readonly phoneStopped: () => void;
@@ -498,48 +499,45 @@ export async function savePage(
 /** Writes a saved page's file. */
 export const writePageFile = (path: string, data: Uint8Array) => writeFile(path, data);
 
-/** Registers the `preview` IPC calls (3.2) on the open site's preview. */
-export function registerPreviewHandlers(
-  ipc: Pick<IpcMain, "handle">,
-  isTrustedSender: (senderUrl: string) => boolean,
-  preview: Preview,
-  saves: PageSaves,
-): void {
-  registerDomain(ipc, isTrustedSender, previewChannels, {
-    open: (sessionId, site, page) =>
-      timedPreview("computer", site, () => preview.open(sessionId, site, page)),
-    nextOpened: (sessionId) => preview.nextOpened(sessionId),
-    cancelNext: (sessionId) => {
-      preview.cancelNext(sessionId);
-    },
-    openVersion: (sessionId, site, page) => preview.openVersion(sessionId, site, page),
-    update: async (sessionId, site) => {
-      await preview.update(sessionId, site);
-    },
-    show: (page) => {
-      preview.show(page);
-    },
-    phone: (sessionId, site, page) =>
-      timedPreview("phone", site, () => preview.phone(sessionId, site, page)),
-    stopPhone: async () => {
-      await preview.stopPhone();
-    },
-    savePage: (sessionId, site, page) => savePage(preview, saves, sessionId, site, page),
-  });
-}
+/** What the preview's feature works with (#2003). */
+export type PreviewFeatureDeps = {
+  readonly preview: Preview;
+  readonly saves: PageSaves;
+};
 
 /**
- * The preview as a feature (A12): its IPC calls, and its server and worker stopped when the site
- * closes, replaced by a hand-off or as Webforge quits.
+ * The preview as a feature (3.2, A12, #2003): its calls on the open site's preview, and its server
+ * and worker stopped when the site closes, replaced by a hand-off or as Webforge quits.
  */
-export function previewFeature(preview: Preview, saves: PageSaves): AppFeature {
+export function previewFeature(deps: PreviewFeatureDeps): AppFeature {
   return {
-    register: (ipc, isTrustedSender) => {
-      registerPreviewHandlers(ipc, isTrustedSender, preview, saves);
+    register(ipc, isTrustedSender) {
+      const { preview, saves } = deps;
+      registerDomain(ipc, isTrustedSender, previewChannels, {
+        open: (sessionId, site, page) =>
+          timedPreview("computer", site, () => preview.open(sessionId, site, page)),
+        nextOpened: (sessionId) => preview.nextOpened(sessionId),
+        cancelNext: (sessionId) => {
+          preview.cancelNext(sessionId);
+        },
+        openVersion: (sessionId, site, page) => preview.openVersion(sessionId, site, page),
+        update: async (sessionId, site) => {
+          await preview.update(sessionId, site);
+        },
+        show: (page) => {
+          preview.show(page);
+        },
+        phone: (sessionId, site, page) =>
+          timedPreview("phone", site, () => preview.phone(sessionId, site, page)),
+        stopPhone: async () => {
+          await preview.stopPhone();
+        },
+        savePage: (sessionId, site, page) => savePage(preview, saves, sessionId, site, page),
+      });
     },
     site: {
       closed: () => {
-        void preview.close();
+        void deps.preview.close();
       },
     },
   };

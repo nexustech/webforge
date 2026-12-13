@@ -11,7 +11,7 @@ import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { IPC_FAILED } from "./ipc.js";
 import { netlifyApiFor, OTHER, ROSAS } from "./netlify.test-helper.js";
 import { createNetlifySignIns } from "./netlify-auth.js";
-import { registerNetlifyHandlers } from "./netlify-ipc.js";
+import { netlifyFeature } from "./netlify-ipc.js";
 import { createPublishSecrets } from "./publish-secrets.js";
 import type { SiteStore } from "./site-store.js";
 
@@ -53,7 +53,7 @@ function handlers({
   });
   const site: Pick<SiteStore, "withStore"> = { withStore: async (_kind, work) => work(store) };
   const fake = fakeIpc();
-  registerNetlifyHandlers(fake.ipc, trustedSender, {
+  netlifyFeature({
     signIns,
     site: () => site,
     secrets,
@@ -66,7 +66,7 @@ function handlers({
           },
         }),
     accessTimeoutMs: 50,
-  });
+  }).register?.(fake.ipc, trustedSender);
   // Calls typed by the contract; invokeRaw sends the requests it refuses, as they are (#1981).
   const { invoke, invokeRaw } = fake;
   return { store, credentials, secrets, invoke, invokeRaw, opened, asked };
@@ -84,7 +84,7 @@ function handleOf(
 
 const rosas = { id: ROSAS, name: "rosas-bakery", url: "https://rosas-bakery.netlify.app" };
 
-describe("registerNetlifyHandlers (4.2, ADR 0006 decision 4)", () => {
+describe("netlifyFeature (4.2, ADR 0006 decision 4)", () => {
   it("signs in in the browser, lists the sites, and saves the destination for its site (S32)", async () => {
     const { invoke, opened, store, secrets, credentials } = handlers();
 
