@@ -129,7 +129,7 @@ function handlers({
     holdManifest,
     openExternal,
     now: () => new Date("2026-11-01T14:02:00Z"),
-    ...(netlifyApi === undefined ? {} : { netlifyApi }),
+    netlifyApi,
   };
   const fake = fakeIpc();
   publishRunFeature(deps).register?.(fake.ipc, trustedSender);

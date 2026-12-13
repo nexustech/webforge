@@ -177,6 +177,7 @@ describe("the usage summary holds nothing of a site (BD-1)", () => {
 
     // Published: a failure whose error carries the marker.
     publishRunFeature({
+      netlifyApi: undefined,
       site: () => ({
         withStore: async () => {
           throw new Error(`could not read ${MARKER}`);

@@ -25,7 +25,7 @@ function setUp(
   keys: KeyFiles = createKeyFiles(),
 ) {
   const fake = fakeIpc();
-  publishCallsFeature({ parts: { chooseKeyFile, timeoutMs: 2_000 }, keys: keys }).register?.(
+  publishCallsFeature({ parts: { chooseKeyFile, timeoutMs: 2_000 }, keys }).register?.(
     fake.ipc,
     trustedSender,
   );
