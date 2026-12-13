@@ -76,7 +76,13 @@ function useLookCommands(session: EditorSession) {
   useEffect(() => {
     session.select("styled");
     const style = registerStyleCommands(registry, session, () => undefined);
-    const look = registerLookCommands(registry, session, () => undefined, confirm);
+    const look = registerLookCommands(
+      registry,
+      session,
+      () => undefined,
+      confirm,
+      () => undefined,
+    );
     return () => {
       look.remove();
       style.remove();

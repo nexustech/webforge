@@ -1,6 +1,4 @@
 import { t } from "@webforge/i18n";
-import type { NodeDoc } from "@webforge/model";
-import type { ReactNode } from "react";
 import type { StoreApi } from "zustand/vanilla";
 import { ownLookRefusal } from "../../clipboard/index.js";
 import { disposers } from "../../editor/disposers.js";
@@ -11,18 +9,22 @@ import { availability, type CommandRegistry, untilFirstUpdate } from "../../shel
 import { followLayoutLock, type PreferencesStore } from "../../shell/preferences-store.js";
 import type { WindowDialogRegistry } from "../../shell/window-dialogs.js";
 import type { ThemeAsks } from "../theme-edits.js";
-import { StyleDialog } from "./StyleDialog.js";
+import { StyleDialog, type StylePreviews } from "./StyleDialog.js";
 import { openStyle, styledItem } from "./style-apply.js";
 import type { StyleDialogState } from "./style-state.js";
 
-/** What the dialog asks with and draws, where the window has them. */
-type StyleDialogOptions = {
+/** What registering *Style this ‹kind›…* takes besides the window's dialogs and the session. */
+type StyleDialogDeps = {
+  /** The command palette and menus, where its command goes. */
+  readonly commands: CommandRegistry;
+  /** The editor level, Content mode's lock and the person's choices. */
+  readonly preferences: PreferencesStore;
+  /** Whether it's open, and what it's choosing. */
+  readonly state: StoreApi<StyleDialogState>;
   readonly asks: ThemeAsks;
-  readonly itemPreviews?:
-    | ((node: NodeDoc, device: "desktop" | "mobile", note: boolean) => ReactNode)
-    | undefined;
-  /** The worker and clipboard for the *CSS* tab in Advanced mode (3.14); no tab without them. */
-  readonly itemCss?: Omit<ItemCssServices, "onOpenStylesheet"> | undefined;
+  readonly itemPreviews: StylePreviews;
+  /** The worker and clipboard for the *CSS* tab in Advanced mode (3.14). */
+  readonly itemCss: Omit<ItemCssServices, "onOpenStylesheet">;
 };
 
 /**
@@ -34,17 +36,14 @@ type StyleDialogOptions = {
  */
 export function registerStyleDialog(
   dialogs: WindowDialogRegistry,
-  registry: CommandRegistry,
   session: EditorSession,
-  preferences: PreferencesStore,
-  state: StoreApi<StyleDialogState>,
-  { asks, itemPreviews, itemCss }: StyleDialogOptions,
+  { commands, preferences, state, asks, itemPreviews, itemCss }: StyleDialogDeps,
 ): () => void {
   // The CSS tab points at the Stylesheet panel (3.14, 6.8), through its command.
-  const css: ItemCssServices | undefined =
-    itemCss === undefined
-      ? undefined
-      : { ...itemCss, onOpenStylesheet: () => void registry.run(COMMAND_IDS.stylesheet) };
+  const css: ItemCssServices = {
+    ...itemCss,
+    onOpenStylesheet: () => void commands.run(COMMAND_IDS.stylesheet),
+  };
   function Style() {
     return (
       <StyleDialog
@@ -76,7 +75,7 @@ export function registerStyleDialog(
     );
     if (`${label}:${off}` === last) return;
     last = `${label}:${off}`;
-    registry.update(COMMAND_IDS.styleThis, { ...availability(off), label });
+    commands.update(COMMAND_IDS.styleThis, { ...availability(off), label });
   };
   // While it's open, nothing but the person changes the site (AI apps wait, F-AI-1): every step
   // since it opened is its own, to merge or take back.
@@ -96,7 +95,7 @@ export function registerStyleDialog(
       component: Style,
       close: () => state.setState({ open: false }),
     }),
-    registry.register({
+    commands.register({
       id: COMMAND_IDS.styleThis,
       label: t("style.command.any"),
       menu: "edit",

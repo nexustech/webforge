@@ -27,27 +27,27 @@ export type VersionsOptions = {
     page: PreviewPage,
   ) => Promise<Uint8Array | undefined>;
   /** Tells the window version `id` of opening `sessionId` is saved, which then asks for its picture. */
-  readonly saved?: (sessionId: string, id: string) => void;
+  readonly saved: (sessionId: string, id: string) => void;
   /** How many of Webforge's own versions the person keeps (P3). */
   readonly versionsKept: () => Promise<number>;
   /** Runs before another site replaces the open one, as for Open Site (the Recent list's picture). */
-  readonly beforeSwitch?: () => Promise<void>;
+  readonly beforeSwitch: () => Promise<void>;
   /** Main's one switch of site at a time (#1778), which Open as New Site takes its turn in. */
   readonly queue: OpenQueue;
   /**
    * Tells the window the person has chosen where Open as New Site saves the new site, so it says
    * the site is opening only from then (#1745, #1788).
    */
-  readonly chosen?: () => void;
+  readonly chosen: () => void;
   /** Asks the renderer to save its last changes, before a version is saved. */
-  readonly flush?: () => Promise<void>;
+  readonly flush: () => Promise<void>;
   /** The time, in milliseconds: `Date.now` unless a test sets it. */
   readonly now?: () => number;
   /**
    * How long each save waits before it starts, in milliseconds: none but in E2E tests, which slow
    * it to see what the person sees meanwhile (#1949, {@link e2eSlowSaveMs}).
    */
-  readonly slowSaveMs?: number;
+  readonly slowSaveMs: number;
 };
 
 /**
@@ -90,7 +90,7 @@ export function registerVersionsHandlers(
   const { session, dialogs, pictureOf, versionsKept, beforeSwitch, flush } = options;
   const { queue } = options;
   const now = options.now ?? Date.now;
-  const slowSaveMs = options.slowSaveMs ?? 0;
+  const { slowSaveMs } = options;
   /** When each opening's last version before a change to every page was saved. */
   const lastBeforeSiteWide = new Map<string, number>();
   /**
@@ -114,11 +114,11 @@ export function registerVersionsHandlers(
       }
       if (slowSaveMs > 0) await new Promise((resolve) => setTimeout(resolve, slowSaveMs));
       // The site as the person sees it: autosave's last changes saved first (ADR 0018 §3).
-      await flush?.();
+      await flush();
       const saved = await session
         .forSession(sessionId)
         .saveVersion({ name, reason, kept: await versionsKept() });
-      if (saved.status === "saved") options.saved?.(sessionId, saved.version.id);
+      if (saved.status === "saved") options.saved(sessionId, saved.version.id);
       // One that wasn't saved doesn't count: the next change tries again.
       if (throttled && saved.status !== "saved") lastBeforeSiteWide.delete(sessionId);
       return saved;
@@ -135,7 +135,7 @@ export function registerVersionsHandlers(
     cleanUp: withSite(
       session,
       async (sessionId) => {
-        await flush?.();
+        await flush();
         return session.cleanUp(sessionId);
       },
       staleFailure,
@@ -165,10 +165,10 @@ export function registerVersionsHandlers(
       }
       const path = await dialogs.chooseNewProjectPath(name);
       if (path === undefined) return { status: "canceled" };
-      options.chosen?.();
+      options.chosen();
       return queue.run(
         async () => {
-          await beforeSwitch?.();
+          await beforeSwitch();
           return session.create(path, {
             name,
             fill: async ({ store }) => fillFromSitePackage(store, read.pack),

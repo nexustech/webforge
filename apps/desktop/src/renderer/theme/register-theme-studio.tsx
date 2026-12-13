@@ -7,12 +7,14 @@ import type { StudioState } from "./studio/studio-state.js";
 import { ThemeStudio } from "./studio/ThemeStudio.js";
 import type { ThemeSiteWide } from "./theme-edits.js";
 
-/** What Theme Studio asks with, keeps and draws. */
-type ThemeStudioOptions = {
+/** What Theme Studio asks with, keeps and draws, and whether it's open. */
+type ThemeStudioDeps = {
+  /** Theme Studio's state (2.3b): open, and on which section. */
+  readonly studio: StoreApi<StudioState>;
   readonly siteWide: ThemeSiteWide;
   readonly ownThemes: OwnThemes;
   /** Its preview strip's drawings, on Desktop and Mobile, before and after a draft look (CT-11). */
-  readonly itemPreviews?: ItemPreviews | undefined;
+  readonly itemPreviews: ItemPreviews;
 };
 
 /**
@@ -23,8 +25,7 @@ type ThemeStudioOptions = {
 export function registerThemeStudio(
   dialogs: WindowDialogRegistry,
   session: EditorSession,
-  studio: StoreApi<StudioState>,
-  { siteWide, ownThemes, itemPreviews }: ThemeStudioOptions,
+  { studio, siteWide, ownThemes, itemPreviews }: ThemeStudioDeps,
 ): () => void {
   function Studio() {
     return (

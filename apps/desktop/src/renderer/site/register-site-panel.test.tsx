@@ -1,10 +1,12 @@
 // @vitest-environment happy-dom
+
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 import { createPanelRegistry } from "../shell/panels.js";
 import { sessionWith, siteWideForTest } from "../testing/fixtures.js";
+import { pagesPanelDepsForTest, sitePanelDepsForTest } from "../testing/site-fixtures.js";
 import { pagesPanelActions, registerSitePanel } from "./register-site-panel.js";
 
 afterEach(cleanup);
@@ -13,7 +15,7 @@ describe("Site panel", () => {
   it("shows the session's pages in the right column's bottom and follows its changes", async () => {
     const session = sessionWith();
     const panels = createPanelRegistry();
-    const remove = registerSitePanel(panels, session, siteWideForTest());
+    const remove = registerSitePanel(panels, session, sitePanelDepsForTest());
     const panel = panels.list()[0];
     expect(panel).toMatchObject({ id: "site", slot: "right.bottom", title: "Site" });
     if (panel === undefined) throw new Error("not registered");
@@ -49,7 +51,7 @@ describe("Site panel", () => {
   it("offers the cookie policy as soon as Google Analytics is turned on (#866)", async () => {
     const session = sessionWith();
     const panels = createPanelRegistry();
-    registerSitePanel(panels, session, siteWideForTest());
+    registerSitePanel(panels, session, sitePanelDepsForTest());
     const SitePanel = panels.list()[0]?.component;
     if (SitePanel === undefined) throw new Error("not registered");
     render(<SitePanel />);
@@ -69,14 +71,16 @@ describe("Site panel", () => {
     const publishedYear = createStore<number | undefined>(() => undefined);
     const panels = createPanelRegistry();
     const siteWide = siteWideForTest();
-    registerSitePanel(panels, session, siteWide, publishedYear);
+    registerSitePanel(panels, session, sitePanelDepsForTest({ siteWide, publishedYear }));
     const SitePanel = panels.list()[0]?.component;
     if (SitePanel === undefined) throw new Error("not registered");
     render(<SitePanel />);
     const actions = pagesPanelActions(
       session,
-      siteWide,
-      () => publishedYear.getState() !== undefined,
+      pagesPanelDepsForTest({
+        siteWide,
+        published: () => publishedYear.getState() !== undefined,
+      }),
     );
     act(() => actions.add("About"));
     const about = session.ui.getState().pageId;
@@ -104,7 +108,7 @@ describe("Site panel", () => {
   it("asks before deleting a page, saying how many pages it changes (D7)", async () => {
     const session = sessionWith();
     const siteWide = siteWideForTest({ agree: false });
-    const actions = pagesPanelActions(session, siteWide);
+    const actions = pagesPanelActions(session, pagesPanelDepsForTest({ siteWide }));
     actions.add("About");
     const about = session.ui.getState().pageId;
     const pages = () => Object.keys(session.history.document.getState().pages);
@@ -129,7 +133,7 @@ describe("Site panel", () => {
 
   it("binds every action to the session as one undo step", async () => {
     const session = sessionWith();
-    const actions = pagesPanelActions(session, siteWideForTest());
+    const actions = pagesPanelActions(session, pagesPanelDepsForTest());
     const site = () => session.history.document.getState();
     const home = site().homePageId;
 

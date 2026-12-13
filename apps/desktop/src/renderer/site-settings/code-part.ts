@@ -204,6 +204,14 @@ const hasOwnCode = ({ code, settings }: SiteDoc) =>
   [code.css, code.js, code.head, code.bodyEnd].some((part) => part.trim() !== "") ||
   settings.allowedExternalUrls.length > 0;
 
+/** What registering Custom Code takes besides Settings and the session. */
+type SiteCodeDeps = {
+  /** The editor level: Advanced mode shows Custom Code (T2). */
+  readonly preferences: Pick<PreferencesStore, "getState" | "subscribe">;
+  /** The command palette and menus. */
+  readonly commands: Pick<CommandRegistry, "register" | "update">;
+};
+
 /**
  * The open site's Custom Code in Settings, after Site Settings: shown in Advanced mode (T2), as
  * technical words are, and in Simple mode too once the site has code of its own, so a Site Check
@@ -212,8 +220,7 @@ const hasOwnCode = ({ code, settings }: SiteDoc) =>
 export function registerSiteCode(
   registry: SettingsRegistry,
   session: EditorSession,
-  preferences: Pick<PreferencesStore, "getState" | "subscribe">,
-  commands: Pick<CommandRegistry, "register" | "update">,
+  { preferences, commands }: SiteCodeDeps,
 ): () => void {
   /** Whether Settings shows Custom Code: in Advanced mode, or once the site has code of its own. */
   const shown = () =>

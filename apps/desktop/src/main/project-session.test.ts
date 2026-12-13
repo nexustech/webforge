@@ -37,10 +37,9 @@ import { writerOutcome } from "../shared/storage-writer-protocol.js";
 import { createWriterJobs } from "../worker/writer-jobs.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import type { NewSiteTarget } from "./new-site.js";
-import { createOpenQueue } from "./open-queue.js";
 import { registerProjectHandlers } from "./project-ipc.js";
 import { CLEAN_UP_WAIT_MS, type ProjectSession, type SiteStoreAccess } from "./project-session.js";
-import { scoped, sessionForTest } from "./project-session.test-helper.js";
+import { projectDepsForTest, scoped, sessionForTest } from "./project-session.test-helper.js";
 import { findProjectArgument, withProjectExtension } from "./site-paths.js";
 import { createStorageWriter, type StorageWriter } from "./storage-writer.js";
 import { inlineStorageWriter } from "./storage-writer.test-helper.js";
@@ -531,7 +530,7 @@ describe("ProjectSession sessions (R6, #239)", () => {
         chooseKeptCopyToSave: async () => undefined,
         chooseSiteZipToOpen: async () => undefined,
       },
-      { queue: createOpenQueue() },
+      projectDepsForTest(),
     );
     const commit = (sessionId: string, changes: SiteDocumentChange[]) =>
       fake.invoke(projectChannels.commit, sessionId, changes);

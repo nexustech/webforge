@@ -8,6 +8,20 @@ import { COMMAND_IDS } from "../shell/command-ids.js";
 import { availability, type CommandRegistry } from "../shell/commands.js";
 import { type ClipboardSession, copySelected, pasteElements } from "./element-clipboard.js";
 
+/** What registering the clipboard's commands takes besides the registry and the session. */
+export type ClipboardCommandsDeps = {
+  /** The system clipboard, through main. */
+  readonly clipboard: Pick<ClipboardApi, "write" | "read">;
+  /** Records the canvas's pending edits first. */
+  readonly beforeAction: () => void;
+  /** Says what a command did, or why it did nothing. */
+  readonly notify: (message: string) => void;
+  /** Asks before Cut removes an element from the shared Header or Footer (D7). */
+  readonly confirmSharedCut: (item: string, place: SharedPlace) => Promise<boolean>;
+  /** Simple or Advanced mode (F-ED-11): a paste in Simple mode leaves out Custom Code (#649). */
+  readonly level: () => EditorLevel;
+};
+
 /**
  * Registers Cut, Copy, Paste and Paste as Linked Copy (F-ED-23) for sections and elements (1.25)
  * in the Edit menu and the command box, with their usual shortcuts. In a text field or editable text, or with text selected, the
@@ -18,13 +32,7 @@ import { type ClipboardSession, copySelected, pasteElements } from "./element-cl
 export function registerClipboardCommands(
   registry: CommandRegistry,
   session: ClipboardSession,
-  clipboard: Pick<ClipboardApi, "write" | "read">,
-  beforeAction: () => void,
-  notify: (message: string) => void,
-  /** Asks before Cut removes an element from the shared Header or Footer (D7). */
-  confirmSharedCut: (item: string, place: SharedPlace) => Promise<boolean>,
-  /** Simple or Advanced mode (F-ED-11): a paste in Simple mode leaves out Custom Code (#649). */
-  level: () => EditorLevel = () => "simple",
+  { clipboard, beforeAction, notify, confirmSharedCut, level }: ClipboardCommandsDeps,
 ): {
   readonly remove: () => void;
   /** How many elements are selected: Cut and Copy act on one (1.31), and say why not (#2187). */
