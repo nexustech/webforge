@@ -381,6 +381,52 @@ test("folds the left column as a window with both open is made small, and opens 
     .toBe(Math.round(width));
 });
 
+// A test's window renders while it isn't on screen (launch.ts' `rendersOffScreen`, #2421): the
+// fold above waits on the resize a rendered frame fires, and with Electron's default a window
+// that's hidden, or covered on Windows by another session's on a shared machine, renders none.
+test("folds the left column as the window is made small while it isn't on screen (#2421)", async ({
+  app,
+}) => {
+  // Every window renders while it isn't on screen: the setting itself, as a hidden window doesn't
+  // always stop rendering, so the fold below alone could pass without it.
+  expect(
+    await app.evaluate(({ webContents }) =>
+      webContents.getAllWebContents().map((contents) => contents.getBackgroundThrottling()),
+    ),
+    "each web contents' background throttling",
+  ).not.toContain(true);
+  await openBothWide(app);
+
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.hide());
+  try {
+    // Until the renderer has heard: a frame not coming within 500 ms means it has stopped
+    // rendering, as Electron's default leaves a hidden window; one that renders on, as launch.ts
+    // has it, goes on after 2 s. Made small at once, it could still render a last frame at the
+    // new size.
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          const until = performance.now() + 2_000;
+          const next = () => {
+            const stopped = setTimeout(resolve, 500);
+            requestAnimationFrame(() => {
+              clearTimeout(stopped);
+              if (performance.now() > until) resolve();
+              else next();
+            });
+          };
+          next();
+        }),
+    );
+    await app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()[0]?.setContentSize(960, 600),
+    );
+    await expect(leftStrip(), "the left column, folded while the window is hidden").toBeVisible();
+  } finally {
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.show());
+  }
+});
+
 // The right column the left's opening folds is folded for the window, not by the person: it opens
 // again once the window is wide, and the layout saved keeps it open, as the person left it.
 for (const [way, openLeft] of [
