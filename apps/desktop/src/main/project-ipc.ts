@@ -173,13 +173,15 @@ export function projectFeature(deps: ProjectDeps): AppFeature {
         keptCopies,
         template,
       } = deps;
-      // The quick start's *Tell us about your business* (QS-7, #873), for the site it made: in memory
-      // only, until that opening's editor takes it or another site opens here; only that opening can
-      // take it. Never written or logged.
+      // The quick start's *Tell us about your business* (QS-7, #873), for the site it made: in
+      // memory only, until that opening's editor takes it or another site opens here; only that
+      // opening can take it. Never written or logged.
       let about: { readonly sessionId: string; readonly text: string } | undefined;
       /** A switch's result when a later one took its place while it waited (#1778). */
       const superseded = (): ProjectResult => ({ status: "canceled" });
-      /** A question main asks during an open, with the window's notice hidden while it's up (#1788). */
+      /**
+       * A question main asks during an open, with the window's notice hidden while it's up (#1788).
+       */
       const asked =
         <A extends unknown[], R>(question: (...args: A) => Promise<R>) =>
         async (...args: A): Promise<R> => {
@@ -257,8 +259,9 @@ export function projectFeature(deps: ProjectDeps): AppFeature {
           deps.chosen();
           return open(path);
         },
-        // Save a Copy as ZIP… (4.7): the site with its last changes, where the person chooses. A copy
-        // of the site the renderer was loaded for: never of one a hand-off opened meanwhile (#663).
+        // Save a Copy as ZIP… (4.7): the site with its last changes, where the person chooses. A
+        // copy of the site the renderer was loaded for: never of one a hand-off opened meanwhile
+        // (#663).
         saveZip: withSite(
           session,
           async (sessionId) => {
@@ -310,7 +313,8 @@ export function projectFeature(deps: ProjectDeps): AppFeature {
                   }),
             );
             if (path === undefined) return { status: "canceled" };
-            // Never over the open site's own file, which the store has open and would go on writing.
+            // Never over the open site's own file, which the store has open and would go on
+            // writing.
             const open = session.currentPath();
             if (open !== undefined && samePath(open, path))
               return { status: "failed", reason: "open-site" };
@@ -374,8 +378,8 @@ export function projectFeature(deps: ProjectDeps): AppFeature {
         close: (sessionId) =>
           queue.run(
             async () => {
-              // Asked again once its turn comes, not before (R6): a site handed over meanwhile is never
-              // closed by it.
+              // Asked again once its turn comes, not before (R6): a site handed over meanwhile is
+              // never closed by it.
               if (session.staleReason(sessionId) !== undefined) return null;
               await beforeSwitch();
               about = undefined;
