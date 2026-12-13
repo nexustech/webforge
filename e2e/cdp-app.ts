@@ -1,4 +1,4 @@
-import { type ChildProcess, spawn } from "node:child_process";
+import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { type Browser, chromium, expect, type Page } from "@playwright/test";
 
 // A built Webforge started for a test and driven over DevTools (#1977): the packaged app's specs
@@ -52,4 +52,29 @@ export async function appWindow(browser: Browser): Promise<Page> {
   if (page === undefined) throw new Error("Webforge has no window");
   await page.waitForFunction(() => "webforge" in window);
   return page;
+}
+
+/**
+ * Closes the app `child` as a person does, so main's last save runs first (#2433), never with
+ * `window.close()` from the page, which destroys the window without its `close` event.
+ * - Windows: its window's close, as the title bar's button sends it (`WM_CLOSE`), through .NET's
+ *   `Process.CloseMainWindow()` for `child`'s own process id. No other process is touched.
+ * - macOS and Linux: `SIGTERM`, which Electron turns into `app.quit()` (its `Browser::Quit`): the
+ *   path Cmd+Q and a log-out take, asking each window to close through its `close` event.
+ * It returns once the close is asked for; the caller waits for the app's exit.
+ */
+export function closeAsAPerson(child: ChildProcess): void {
+  const pid = child.pid;
+  if (pid === undefined) throw new Error("The app has no process to close");
+  if (process.platform !== "win32") {
+    child.kill("SIGTERM");
+    return;
+  }
+  const script = [
+    `$app = Get-Process -Id ${pid} -ErrorAction Stop`,
+    "if (-not $app.CloseMainWindow()) { throw 'The app has no window to close' }",
+  ].join("; ");
+  execFileSync("powershell", ["-NoProfile", "-NonInteractive", "-Command", script], {
+    stdio: ["ignore", "ignore", "pipe"],
+  });
 }

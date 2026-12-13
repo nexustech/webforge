@@ -266,9 +266,9 @@ test.describe("autosave", () => {
     // closes it, as the title bar's button, Alt+F4 and quitting do (flush-on-close.ts), told by
     // the page's console: `window.close()` from the page would skip main's save altogether.
     await app.evaluate(({ BrowserWindow }) => {
-      const window = BrowserWindow.getAllWindows()[0];
-      window?.webContents.on("console-message", (event) => {
-        if (event.message === "webforge-e2e: typed") window.close();
+      const main = BrowserWindow.getAllWindows()[0];
+      main?.webContents.on("console-message", (event) => {
+        if (event.message === "webforge-e2e: typed") main.close();
       });
     });
     await richText.evaluate((field) => {

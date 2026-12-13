@@ -1,0 +1,32 @@
+// #2433: nothing in the page closes its window. `window.close()` from a page makes Electron destroy
+// the window at once, with no `close` event, so main's last save (`flush-on-close.ts`) never runs
+// (#2430's probes). No person can do it: the window controls are the system's, and Quit is the
+// menu's. A test closes the app as a person does: `closeAsAPerson` (`e2e/cdp-app.ts`), or main's
+// `BrowserWindow.close()`. A main-process window in a test is never named `window`, so the rule
+// can tell the two apart.
+language js
+
+or {
+  `$target.close()`,
+  `$target?.close()`
+} where {
+  $target <: or {
+    `window`,
+    `self`,
+    `top`,
+    `parent`,
+    `globalThis`,
+    `window.top`,
+    `window.parent`,
+    `window.self`,
+    `($inner)`
+  },
+  $target <: not `($inner)` where {
+    $inner <: not contains or {
+      `window`,
+      `top`,
+      `self`
+    }
+  },
+  register_diagnostic(span=$target, message="Don't close the window from the page: Electron destroys it without its close event, so main's last save never runs (#2433). Close the app as a person does: closeAsAPerson (e2e/cdp-app.ts), or BrowserWindow.close() in main.")
+}

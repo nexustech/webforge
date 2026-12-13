@@ -19,8 +19,10 @@ import { FORMAT_VERSION, ProjectStore } from "@webforge/storage";
 import { BLANK_TEMPLATE_ID, TEMPLATE_IDS } from "@webforge/templates";
 import { startSftpServer } from "@webforge/test-utils/sftp";
 import { FONT_BUDGET_BYTES, FONT_CATALOGUE } from "@webforge/themes";
+import { placeCaret } from "../app/caret.js";
 import { desktopVersion } from "../app/launch.js";
-import { appWindow, startOverCdp } from "../cdp-app.js";
+import { CANVAS_FRAME } from "../app/selectors.js";
+import { appWindow, closeAsAPerson, startOverCdp } from "../cdp-app.js";
 
 // Checks the packaged app (`pnpm e2e:packaged`): electron-builder output with asar, Fuses and the
 // unpacked better-sqlite3 binary. Fuses switch off --inspect, so Playwright's Electron launcher
@@ -436,13 +438,29 @@ test("leaves no copied images in the user's data once it has quit (R13d)", async
   mkdirSync(kept, { recursive: true });
   writeFileSync(join(kept, "a".repeat(64)), "bytes");
 
-  // Closed as the person closes it, so Webforge quits through will-quit, not a kill.
+  // An edit not yet saved: typed, then closed straight away, well inside autosave's 2 s pause.
+  const heading = page
+    .frameLocator(CANVAS_FRAME)
+    .locator(".site-heading [contenteditable]")
+    .first();
+  await heading.hover();
+  await heading.click();
+  await placeCaret(heading, "end");
+  await page.keyboard.type(" today");
+  await expect(heading).toHaveText(/ today$/);
+
+  // Closed as the person closes it, so Webforge saves the edit (#2433) and quits through
+  // will-quit, not a kill.
   const exited = once(running, "exit");
-  await page.evaluate(() => {
-    setTimeout(() => window.close(), 0);
-  });
+  closeAsAPerson(running);
   const [code] = (await exited) as [number | null];
 
   expect(code).toBe(0);
+  const site = ProjectStore.open(join(siteDir, "From the dialog.wforge"), { readOnly: true });
+  try {
+    expect(JSON.stringify(site.readSite()), "the site, as its close saved it").toContain(" today");
+  } finally {
+    site.close();
+  }
   expect(existsSync(kept)).toBe(false);
 });
