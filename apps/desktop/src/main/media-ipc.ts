@@ -45,8 +45,8 @@ export function mediaCallsFeature(deps: MediaCallsDeps): CallsFeature {
   return {
     register(ipc, isTrustedSender) {
       const { session, dialogs } = deps;
-      // `media` is registered in two pieces: these calls here, and `prepareThumbnails` with the media
-      // feature (media-feature.ts), which keeps the thumbnails' work.
+      // `media` is registered in two pieces: these calls here, and `prepareThumbnails` with the
+      // media feature (media-feature.ts), which keeps the thumbnails' work.
       // Into the site the renderer was loaded for only (R6), checked again as each file is stored.
       registerDomain(
         ipc,
@@ -66,8 +66,8 @@ export function mediaCallsFeature(deps: MediaCallsDeps): CallsFeature {
               if (paths === undefined || paths.length === 0) {
                 return { status: "canceled" };
               }
-              // The dialog may have stayed open while a hand-off opened another site: stored only if
-              // not (R6), as each file is stored.
+              // The dialog may have stayed open while a hand-off opened another site: stored only
+              // if not (R6), as each file is stored.
               return counted(importFilesAt(session.forSession(sessionId), paths));
             },
             staleFailure,

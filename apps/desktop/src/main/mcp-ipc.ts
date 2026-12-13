@@ -93,7 +93,8 @@ export function mcpFeature(deps: McpDeps): CallsFeature {
           // Not listed: removed, or its key waited too long and it went.
           const app = (await service.list()).find((each) => each.id === id);
           const proof = app === undefined ? null : await service.proofOf(id);
-          // A kind main doesn't install, such as an app set up by hand, is none it knows to install.
+          // A kind main doesn't install, such as an app set up by hand, is none it knows to
+          // install.
           const install = app === undefined ? undefined : installs[clientOf(app.kind).id];
           if (app === undefined || proof === null || install === undefined)
             return { status: "unknown" };
@@ -113,8 +114,8 @@ export function mcpFeature(deps: McpDeps): CallsFeature {
         },
         remove: async (id) => {
           await service.remove(id);
-          // What its install left goes too, such as an extension with its proof: whichever kind it was,
-          // as an app paired before kinds were kept has none (#794).
+          // What its install left goes too, such as an extension with its proof: whichever kind it
+          // was, as an app paired before kinds were kept has none (#794).
           for (const install of Object.values(installs)) {
             await install
               .remove?.(id)
