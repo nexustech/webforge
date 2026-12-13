@@ -129,7 +129,7 @@ describe("registerSiteCode", () => {
   it("shows the section in Advanced mode (T2)", () => {
     const settings = createSettingsRegistry();
     const preferences = createPreferencesStore();
-    registerSiteCode(settings, sessionWith(), preferences, createCommandRegistry());
+    registerSiteCode(settings, sessionWith(), { preferences, commands: createCommandRegistry() });
     const entry = settings.list().find((item) => item.id === "code");
 
     expect(entry?.heading).toBe("site");
@@ -141,7 +141,10 @@ describe("registerSiteCode", () => {
   it("shows it in Simple mode too once the site has code of its own, for Site Check to show (3.9)", () => {
     const settings = createSettingsRegistry();
     const session = sessionWith();
-    registerSiteCode(settings, session, createPreferencesStore(), createCommandRegistry());
+    registerSiteCode(settings, session, {
+      preferences: createPreferencesStore(),
+      commands: createCommandRegistry(),
+    });
     const entry = settings.list().find((item) => item.id === "code");
 
     expect(entry?.open()).toBeUndefined();
@@ -158,7 +161,7 @@ describe("registerSiteCode", () => {
     const commands = createCommandRegistry();
     const preferences = createPreferencesStore();
     preferences.change({ editorLevel: "advanced" });
-    const remove = registerSiteCode(settings, sessionWith(), preferences, commands);
+    const remove = registerSiteCode(settings, sessionWith(), { preferences, commands });
 
     expect(commands.run("site.customCode")).toBe(true);
     expect(show).toHaveBeenCalledWith("code", "code");
@@ -171,7 +174,7 @@ describe("registerSiteCode", () => {
     const commands = createCommandRegistry();
     const preferences = createPreferencesStore();
     const session = sessionWith();
-    registerSiteCode(createSettingsRegistry(), session, preferences, commands);
+    registerSiteCode(createSettingsRegistry(), session, { preferences, commands });
     const enabled = () =>
       commands.list().find((command) => command.id === "site.customCode")?.enabled !== false;
 

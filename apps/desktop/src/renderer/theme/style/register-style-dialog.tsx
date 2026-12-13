@@ -13,8 +13,14 @@ import { StyleDialog, type StylePreviews } from "./StyleDialog.js";
 import { openStyle, styledItem } from "./style-apply.js";
 import type { StyleDialogState } from "./style-state.js";
 
-/** What the dialog asks with and draws. */
-type StyleDialogOptions = {
+/** What registering *Style this ‹kind›…* takes besides the window's dialogs and the session. */
+type StyleDialogDeps = {
+  /** The command palette and menus, where its command goes. */
+  readonly commands: CommandRegistry;
+  /** The editor level, Content mode's lock and the person's choices. */
+  readonly preferences: PreferencesStore;
+  /** Whether it's open, and what it's choosing. */
+  readonly state: StoreApi<StyleDialogState>;
   readonly asks: ThemeAsks;
   readonly itemPreviews: StylePreviews;
   /** The worker and clipboard for the *CSS* tab in Advanced mode (3.14). */
@@ -30,16 +36,13 @@ type StyleDialogOptions = {
  */
 export function registerStyleDialog(
   dialogs: WindowDialogRegistry,
-  registry: CommandRegistry,
   session: EditorSession,
-  preferences: PreferencesStore,
-  state: StoreApi<StyleDialogState>,
-  { asks, itemPreviews, itemCss }: StyleDialogOptions,
+  { commands, preferences, state, asks, itemPreviews, itemCss }: StyleDialogDeps,
 ): () => void {
   // The CSS tab points at the Stylesheet panel (3.14, 6.8), through its command.
   const css: ItemCssServices = {
     ...itemCss,
-    onOpenStylesheet: () => void registry.run(COMMAND_IDS.stylesheet),
+    onOpenStylesheet: () => void commands.run(COMMAND_IDS.stylesheet),
   };
   function Style() {
     return (
@@ -72,7 +75,7 @@ export function registerStyleDialog(
     );
     if (`${label}:${off}` === last) return;
     last = `${label}:${off}`;
-    registry.update(COMMAND_IDS.styleThis, { ...availability(off), label });
+    commands.update(COMMAND_IDS.styleThis, { ...availability(off), label });
   };
   // While it's open, nothing but the person changes the site (AI apps wait, F-AI-1): every step
   // since it opened is its own, to merge or take back.
@@ -92,7 +95,7 @@ export function registerStyleDialog(
       component: Style,
       close: () => state.setState({ open: false }),
     }),
-    registry.register({
+    commands.register({
       id: COMMAND_IDS.styleThis,
       label: t("style.command.any"),
       menu: "edit",

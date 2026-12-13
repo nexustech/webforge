@@ -333,10 +333,9 @@ describe("the Version History panel (4.6)", () => {
   it("is added beside Undo History, and lists the versions as it's shown", async () => {
     const { panels } = registriesForTest();
     const list = vi.fn(async () => ({ status: "ok" as const, versions: [mine], bytes: 100 }));
-    const remove = registerVersionHistoryPanel(
-      panels,
-      createVersionList(list),
-      {
+    const remove = registerVersionHistoryPanel(panels, {
+      list: createVersionList(list),
+      actions: {
         preview: vi.fn(),
         restore: vi.fn(),
         republish: vi.fn(),
@@ -346,8 +345,8 @@ describe("the Version History panel (4.6)", () => {
         openAsNewSite: vi.fn(),
         cleanUp: vi.fn(),
       },
-      vi.fn(),
-    );
+      onSave: vi.fn(),
+    });
 
     const [panel] = panels.list();
     expect(panel).toMatchObject({

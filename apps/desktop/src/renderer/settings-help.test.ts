@@ -23,7 +23,7 @@ describe("Settings' ? links (5.4b)", () => {
     registerAppSettings(settings, preferences, () => undefined, "1.0.0");
     registerVersionSettings(settings, preferences);
     registerSiteSettings(settings, session);
-    registerSiteCode(settings, session, preferences, createCommandRegistry());
+    registerSiteCode(settings, session, { preferences, commands: createCommandRegistry() });
     const parts = settings.list().flatMap((entry) => entry.open() ?? []);
     const groups = (combineForms(parts.map((part) => part.form)).spec.groups ?? []).map(
       (group) => group.id,

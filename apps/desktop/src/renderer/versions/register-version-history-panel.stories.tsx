@@ -25,12 +25,11 @@ const actions = {
 const storyOf = (listed: ListVersionsResult, fixture: PanelStoryFixture = {}) =>
   panelStory(
     (panels) =>
-      registerVersionHistoryPanel(
-        panels,
-        createVersionList(async () => listed),
+      registerVersionHistoryPanel(panels, {
+        list: createVersionList(async () => listed),
         actions,
-        () => undefined,
-      ),
+        onSave: () => undefined,
+      }),
     fixture,
   );
 

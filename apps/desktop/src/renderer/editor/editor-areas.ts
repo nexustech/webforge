@@ -83,15 +83,13 @@ export const elementCommandsArea: Area<EditorContext> = {
   uses: [LayerRenaming],
   register: ({ engine, session, commands, preferences, dialogs, use }) =>
     engine.whileMounted(({ engine: canvas, connection }) => {
-      const elementCommands = registerElementCommands(
-        commands,
-        session,
-        canvas,
-        connection.flush,
-        dialogs.pickImage,
-        (layer) => use(LayerRenaming).open(layer),
-        (message) => toast(message),
-      );
+      const elementCommands = registerElementCommands(commands, session, {
+        engine: canvas,
+        beforeAction: connection.flush,
+        pickImage: dialogs.pickImage,
+        rename: (layer) => use(LayerRenaming).open(layer),
+        notify: (message) => toast(message),
+      });
       const stopLock = followLayoutLock(preferences, elementCommands.setLayoutLocked);
       return () => {
         stopLock();
