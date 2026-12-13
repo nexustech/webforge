@@ -228,7 +228,7 @@ export function appFeatures(featureParts: AppFeatureParts): readonly NamedFeatur
     }),
     publishCalls: output.publishCalls,
     netlify: output.netlify,
-    usage: usageFeatureFor(electron, crashReports, dialogs, lifecycle),
+    usage: usageFeatureFor({ electron, crashReports, dialogs, lifecycle }),
   };
   return APP_FEATURE_ORDER.map((name) => ({ name, feature: byName[name] }));
 }

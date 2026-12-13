@@ -61,10 +61,18 @@ describe("the usage summary holds nothing of a site (BD-1)", () => {
     });
     // Main's own registration and sender check, called from the app's page (#1981).
     const { ipc, invoke } = fakeIpc();
-    const feature = usageFeature(
-      async () => summary,
-      () => 1500,
-    );
+    const feature = usageFeature({
+      make: async () => summary,
+      startupMs: () => 1500,
+      // Diagnostics, which nothing here opens.
+      diagnostics: {
+        crashReports: () => [],
+        folder: dir,
+        openPath: async () => "",
+        chooseFile: async () => undefined,
+        writeFile: async () => undefined,
+      },
+    });
     feature.register?.(ipc, trustedSender);
     feature.started?.();
 

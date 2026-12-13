@@ -323,3 +323,34 @@ describe("canvasStylesFeature", () => {
     expect(compile).toHaveBeenCalledOnce();
   });
 });
+
+describe("canvasStylesFeature's started (#894, #2003)", () => {
+  /** Styles whose worker start is counted, and nothing else used. */
+  const counted = () => {
+    const start = vi.fn();
+    const styles = {
+      start,
+      compileCss: vi.fn(),
+      classCatalogue: vi.fn(),
+      classCss: vi.fn(),
+      itemHtml: vi.fn(),
+    } as Parameters<typeof canvasStylesFeature>[0]["styles"];
+    return { start, styles };
+  };
+
+  it("starts the canvas's worker as the window opens with a site", () => {
+    const { start, styles } = counted();
+
+    canvasStylesFeature({ styles, hasSite: () => true }).started?.();
+
+    expect(start).toHaveBeenCalledOnce();
+  });
+
+  it("starts none for the start screen, which may never open a site", () => {
+    const { start, styles } = counted();
+
+    canvasStylesFeature({ styles, hasSite: () => false }).started?.();
+
+    expect(start).not.toHaveBeenCalled();
+  });
+});
