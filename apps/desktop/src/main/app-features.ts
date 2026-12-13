@@ -1,7 +1,7 @@
 import { updateChannelFor } from "../shared/update-channel.js";
 import type { aiFeatures } from "./ai-features.js";
 import { appCallsFeature } from "./app-calls.js";
-import type { AppFeature } from "./app-feature.js";
+import type { AppFeature, NamedFeature } from "./app-feature.js";
 import type { AppLifecycle } from "./app-lifecycle.js";
 import type { AppElectron, AppParts } from "./app-parts.js";
 import type { helpWindowsFor } from "./app-setup.js";
@@ -71,10 +71,12 @@ export type AppFeatureParts = {
 
 /**
  * The order the features are registered, told as sites open, are saved and close, and started in
- * (A12). Each site event goes to them in this order, synchronously; a feature added goes last. As
- * Webforge quits, their work before the site closes (`closing`) runs in this order too (#2003): the
- * clipboards are cleared, then AI apps' server stops, then the site closes. The first five are told
- * of no site: the preferences and the window's two calls are registered first, as Webforge starts.
+ * (A12). Each site event goes to them in this order, synchronously. As Webforge quits, their work
+ * before the site closes (`closing`) runs in this order too (#2003): the clipboards are cleared,
+ * then AI apps' server stops taking requests, then the site closes. A feature added goes last,
+ * unless its `closing` must run before another's, as the clipboards' does, or it must be
+ * registered first, as the preferences and the window's two calls are, as Webforge starts. The
+ * first five are told of no site, so going first moves no site event.
  */
 export const APP_FEATURE_ORDER = [
   "preferences",
@@ -109,11 +111,11 @@ export const APP_FEATURE_ORDER = [
 type AppFeatureName = (typeof APP_FEATURE_ORDER)[number];
 
 /**
- * The app's features (A12), in {@link APP_FEATURE_ORDER}: each is told as sites open, are saved and
- * close (a hand-off's included), registered once Electron is ready, and given its last work before
- * Webforge exits.
+ * The app's features (A12), in {@link APP_FEATURE_ORDER}, each with its name there: each is told
+ * as sites open, are saved and close (a hand-off's included), registered once Electron is ready,
+ * given its work before the site closes as Webforge quits, and its last work before it exits.
  */
-export function appFeatures(featureParts: AppFeatureParts): readonly AppFeature[] {
+export function appFeatures(featureParts: AppFeatureParts): readonly NamedFeature[] {
   const {
     electron,
     parts,
@@ -224,5 +226,5 @@ export function appFeatures(featureParts: AppFeatureParts): readonly AppFeature[
     netlify: output.netlify,
     usage: usageFeatureFor(electron, crashReports, dialogs, lifecycle),
   };
-  return APP_FEATURE_ORDER.map((name) => byName[name]);
+  return APP_FEATURE_ORDER.map((name) => ({ name, feature: byName[name] }));
 }

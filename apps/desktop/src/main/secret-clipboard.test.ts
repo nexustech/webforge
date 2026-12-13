@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   createSecretClipboard,
   electronSecretClipboard,
@@ -140,6 +140,10 @@ describe("Electron's clipboard for secrets", () => {
 });
 
 describe("secretClipboardFeature (#2003)", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it("clears a key it copied before the site closes", async () => {
     const clearIfHeld = vi.fn(async () => undefined);
 
@@ -158,6 +162,5 @@ describe("secretClipboardFeature (#2003)", () => {
     expect(error.mock.calls.flat().join(" ")).toContain(
       "Webforge could not clear a secret it put on the clipboard",
     );
-    error.mockRestore();
   });
 });

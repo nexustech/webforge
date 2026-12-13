@@ -271,7 +271,7 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     forkWorker,
     requestFlush,
   });
-  for (const feature of features) {
+  for (const { feature } of features) {
     if (feature.site !== undefined) projectSession.listen(feature.site);
   }
 
@@ -291,7 +291,7 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
       join(app.getPath("userData"), "preferences.json"),
     );
     lifecycle.preferences = preferences;
-    for (const feature of features) feature.register?.(ipcMain, isTrustedSender);
+    for (const { feature } of features) feature.register?.(ipcMain, isTrustedSender);
     markStartup("ipc-registered");
     // A site double-clicked in Explorer arrives as a command-line argument (P1).
     const projectToOpen = lifecycle.projectFromFinder ?? findProjectArgument(process.argv);
@@ -302,7 +302,7 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     // The start-up's stages, in a perf build (#891).
     logStartupTimes(import.meta.env.MODE);
     // What waited for the window: the canvas's styles with a site open, a check for an update.
-    for (const feature of features) feature.started?.();
+    for (const { feature } of features) feature.started?.();
 
     // macOS: a click on the Dock icon while no window is open. Webforge quits when its window
     // closes (spec/02 §1), so that is only between the last window closing and the app quitting.
