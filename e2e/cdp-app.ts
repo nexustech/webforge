@@ -1,6 +1,6 @@
 import { type ChildProcess, spawn } from "node:child_process";
-import { once } from "node:events";
 import { type Browser, chromium, expect, type Page } from "@playwright/test";
+import { preparedPowerShell } from "./windows-shell.js";
 
 // A built Webforge started for a test and driven over DevTools (#1977): the packaged app's specs
 // start the release or the installed app this way, where Playwright's Electron launcher can't
@@ -56,19 +56,24 @@ export async function appWindow(browser: Browser): Promise<Page> {
 }
 
 /**
- * What {@link prepareCloseAsAPerson} runs in PowerShell on Windows. First, before it says `ready`:
+ * What {@link prepareCloseAsAPerson} runs in PowerShell on Windows ({@link preparedPowerShell}).
+ * First, before it says `ready`:
+ * - it reads the app's process, before anything slow, so the process it goes by is the app's;
  * - it compiles the window calls;
- * - it finds the app's processes: the one started, Electron's main process, which owns the window,
- *   and each process under it that started after its parent from the same executable. A process
- *   whose parent id was reused by another program, or one the app opened (a browser), is never
- *   among them.
- * Then, on a `close` line only, never its input closing:
- * - each of those processes still the one found (the same start time) has every visible, unowned
- *   top-level window (as the taskbar shows them) sent `WM_CLOSE`, as its title bar's close button
- *   sends it;
- * - the count posted is printed.
+ * - it finds the app's processes: that one, Electron's main process, which owns the window, and
+ *   each process under it that started after its parent from the same executable. A process whose
+ *   parent id was reused by another program, or one the app opened (a browser), is never among
+ *   them.
+ * Then, on a `close` line only:
+ * - past the deadline the line may give (ms since 1970), it says `late` and posts nothing;
+ * - each of those processes still the one found (its start time to 10 ms) has every visible,
+ *   unowned top-level window (as the taskbar shows them) sent `WM_CLOSE`, as its title bar's close
+ *   button sends it;
+ * - the count posted is printed, and none exits 3.
  */
 const CLOSE_WINDOWS = String.raw`
+$root = Get-CimInstance Win32_Process -Filter "ProcessId=__PID__"
+if ($null -eq $root) { [Console]::Out.WriteLine('gone'); exit 4 }
 Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
@@ -94,8 +99,6 @@ public static class WebforgeClose {
   }
 }
 '@
-$root = Get-CimInstance Win32_Process -Filter "ProcessId=__PID__"
-if ($null -eq $root) { [Console]::Out.WriteLine('gone'); exit 4 }
 $all = @(Get-CimInstance Win32_Process)
 $app = New-Object System.Collections.Generic.List[object]
 $app.Add($root)
@@ -111,21 +114,32 @@ do {
   }
 } while ($added)
 [Console]::Out.WriteLine('ready'); [Console]::Out.Flush()
-if ([Console]::In.ReadLine() -ne 'close') { exit 2 }
+$line = [Console]::In.ReadLine()
+if ($null -eq $line) { exit 2 }
+$parts = $line.Split(' ')
+if ($parts[0] -ne 'close') { exit 2 }
+if ($parts.Length -gt 1 -and [DateTimeOffset]::Now.ToUnixTimeMilliseconds() -gt [long]$parts[1]) {
+  [Console]::Out.WriteLine('late'); exit 5
+}
 $ids = @($app | Where-Object {
   $now = Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue
-  $null -ne $now -and [Math]::Abs(($now.StartTime - $_.CreationDate).TotalSeconds) -lt 1
+  $null -ne $now -and [Math]::Abs(($now.StartTime - $_.CreationDate).TotalMilliseconds) -lt 10
 } | ForEach-Object { [uint32]$_.ProcessId })
-[Console]::Out.WriteLine([WebforgeClose]::Close([uint32[]]$ids))
+$posted = [WebforgeClose]::Close([uint32[]]$ids)
+[Console]::Out.WriteLine($posted)
+if ($posted -lt 1) { exit 3 }
 `;
 
-/** Whether `child` is still running. */
+/** Whether `child` is still running: while Node holds it, its process id isn't reused. */
 const running = (child: ChildProcess) => child.exitCode === null && child.signalCode === null;
 
 /** A close made ready, as {@link prepareCloseAsAPerson} gives it. */
 export type CloseAsAPerson = {
-  /** Closes the app as a person does, at once; resolves once the close is asked for. */
-  close(): Promise<void>;
+  /**
+   * Closes the app as a person does, at once: "posted". Given `by` (ms since 1970), it closes only
+   * before then, and otherwise leaves the app open: "late".
+   */
+  close(by?: number): Promise<"posted" | "late">;
   /** Ends what was made ready if `close` never came: in a `finally`. */
   dispose(): void;
 };
@@ -133,64 +147,57 @@ export type CloseAsAPerson = {
 /**
  * Makes ready to close the app `child` as a person does, so main's last save runs first (#2433),
  * never with `window.close()` from the page, which destroys the window without its `close` event.
- * The slow part runs here, so `close` acts at once, well inside autosave's 2 s after an edit. For
- * an app started directly, over DevTools ({@link startOverCdp}, `cold-start.perf.ts`), whose
- * process is Electron's main: one on the fixture closes through `BrowserWindow.close()` in main.
+ * The slow part runs here, so `close` acts at once, inside autosave's 2 s after an edit. For an
+ * app started directly, over DevTools ({@link startOverCdp}, `cold-start.perf.ts`), whose process
+ * is Electron's main: one on the fixture closes through `BrowserWindow.close()` in main.
  * - Windows: each window of the app's processes gets the close its title bar's button sends
  *   (`WM_CLOSE`, {@link CLOSE_WINDOWS}). No other program's window is touched. .NET's
  *   `Process.CloseMainWindow()` finds no main window for Electron's.
- * - macOS and Linux: `SIGTERM`, which Electron turns into `app.quit()` (its `Browser::Quit`): the
- *   path Cmd+Q and a log-out take, asking each window to close through its `close` event.
+ * - macOS and Linux: `SIGTERM`, which Electron turns into `app.quit()` (`Browser::Quit`, bound in
+ *   `shell/browser/electron_browser_main_parts.cc`): the path Cmd+Q and a log-out take, asking
+ *   each window to close through its `close` event.
  */
 export async function prepareCloseAsAPerson(child: ChildProcess): Promise<CloseAsAPerson> {
   const pid = child.pid;
   if (pid === undefined || !running(child)) throw new Error("The app has no process to close");
   if (process.platform !== "win32") {
     return {
-      close: async () => {
-        if (running(child)) child.kill("SIGTERM");
+      close: async (by) => {
+        if (by !== undefined && Date.now() > by) return "late";
+        if (!running(child)) throw new Error(`The app (process ${pid}) has exited`);
+        child.kill("SIGTERM");
+        return "posted";
       },
       dispose: () => undefined,
     };
   }
-  const shell = spawn(
-    "powershell",
-    [
-      "-NoProfile",
-      "-NonInteractive",
-      "-EncodedCommand",
-      Buffer.from(CLOSE_WINDOWS.replace("__PID__", String(pid)), "utf16le").toString("base64"),
-    ],
-    { stdio: ["pipe", "pipe", "inherit"] },
-  );
-  let output = "";
-  shell.stdout.setEncoding("utf8");
-  shell.stdout.on("data", (chunk: string) => {
-    output += chunk;
+  // Ready well within closingWithin's 30 s, so an abandoned close never outlives the app's own.
+  const shell = await preparedPowerShell(CLOSE_WINDOWS.replace("__PID__", String(pid)), {
+    word: "close",
+    readyWithinMs: 20_000,
   });
-  const exited = once(shell, "exit");
-  try {
-    await expect
-      .poll(() => /^(ready|gone)$/m.exec(output)?.[1], {
-        message: "PowerShell, ready to close the app",
-        timeout: 30_000,
-      })
-      .toBeDefined();
-  } catch (error) {
-    shell.kill();
-    throw error;
+  if (!running(child)) {
+    shell.dispose();
+    throw new Error(`The app (process ${pid}) exited while its close was made ready`);
   }
-  if (/^gone$/m.test(output)) throw new Error(`The app (process ${pid}) has gone`);
   return {
-    async close() {
-      shell.stdin.end("close\n");
-      await exited;
-      const posted = Number(output.trim().split(/\r?\n/).at(-1));
-      if (!(posted >= 1)) throw new Error(`The app (process ${pid}) has no window to close`);
+    async close(by) {
+      if (!running(child)) {
+        shell.dispose();
+        throw new Error(`The app (process ${pid}) has exited`);
+      }
+      const result = await shell.act(by === undefined ? undefined : String(by));
+      if (result.code === 5) return "late";
+      if (result.code === 0 && /^\d+$/.test(result.last) && Number(result.last) >= 1)
+        return "posted";
+      if (result.code === 3 && /^\d+$/.test(result.last)) {
+        throw new Error(`The app (process ${pid}) has no window to close`);
+      }
+      throw new Error(
+        `The app (process ${pid}) wasn't closed: PowerShell exited ${String(result.code)}, printing ${result.output || "nothing"}`,
+      );
     },
-    dispose() {
-      if (running(shell)) shell.kill();
-    },
+    dispose: () => shell.dispose(),
   };
 }
 

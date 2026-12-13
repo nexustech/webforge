@@ -3,35 +3,47 @@
 // (#2430's probes). No person can do it: the window controls are the system's, and Quit is the
 // menu's. A test closes the app as a person does: `closeAsAPerson` (`e2e/cdp-app.ts`), or main's
 // `BrowserWindow.close()`. A main-process window in a test is never named `window`, so the rule
-// can tell the two apart.
+// can tell the two apart. It can't see types: a local of its own named `top`, `parent` or `self`
+// whose `close()` is called is refused too (rename it), and an alias (`const w = window`),
+// `window["close"]()` or a bare `close()` get past it.
 language js
 
-or {
-  `$target.close()`,
-  `$target?.close()`
-} where {
-  $target <: or {
+pattern page_window() {
+  or {
     `window`,
     `self`,
     `top`,
     `parent`,
     `globalThis`,
     `window.top`,
+    `window?.top`,
     `window.parent`,
+    `window?.parent`,
     `window.self`,
+    `window.window`,
     `window.opener`,
+    `window?.opener`,
     `globalThis.window`,
-    `window!`,
-    `($inner)`
-  },
-  $target <: not `($inner)` where {
-    $inner <: not contains or {
-      `window`,
-      `top`,
-      `self`,
-      `parent`,
-      `globalThis`
-    }
-  },
+    `globalThis.self`,
+    `document.defaultView`,
+    `document?.defaultView`
+  }
+}
+
+pattern page_window_target() {
+  or {
+    page_window(),
+    `$inner!` where { $inner <: page_window() },
+    `($inner)` where { $inner <: contains page_window() }
+  }
+}
+
+or {
+  `$target.close()`,
+  `$target?.close()`,
+  `$target.close?.()`,
+  `$target?.close?.()`
+} where {
+  $target <: page_window_target(),
   register_diagnostic(span=$target, message="Don't close the window from the page: Electron destroys it without its close event, so main's last save never runs (#2433). Close the app as a person does: closeAsAPerson (e2e/cdp-app.ts), or BrowserWindow.close() in main.")
 }

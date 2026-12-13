@@ -21,7 +21,7 @@ import { startSftpServer } from "@webforge/test-utils/sftp";
 import { FONT_BUDGET_BYTES, FONT_CATALOGUE } from "@webforge/themes";
 import { placeCaret } from "../app/caret.js";
 import { desktopVersion } from "../app/launch.js";
-import { saveStatus } from "../app/save-status.js";
+import { IDLE_MS, saveStatus } from "../app/save-status.js";
 import { CANVAS_FRAME } from "../app/selectors.js";
 import { appWindow, prepareCloseAsAPerson, startOverCdp } from "../cdp-app.js";
 
@@ -444,36 +444,53 @@ test("leaves no copied images in the user's data once it has quit (R13d)", async
 
   // The site the edit goes in: the one the dialog test made, and the window started over with.
   expect(await currentProject(page)).toEqual(summary("From the dialog"));
-  await expect(saveStatus(page)).toHaveText("Saved", { timeout: 30_000 });
-  // The close made ready first, so it comes the moment the edit is in, well inside autosave's 2 s:
-  // the edit is in the file only if the close's own save wrote it.
-  const closing = await prepareCloseAsAPerson(running);
+  const heading = page
+    .frameLocator(CANVAS_FRAME)
+    .locator(".site-heading [contenteditable]")
+    .first();
   const exited = once(running, "exit");
-  try {
-    const heading = page
-      .frameLocator(CANVAS_FRAME)
-      .locator(".site-heading [contenteditable]")
-      .first();
-    await heading.hover();
-    await heading.click();
-    await placeCaret(heading, "end");
-    await page.keyboard.type(" today");
-    await expect(heading).toHaveText(/ today$/);
-    // The edit has reached the site, and isn't saved yet.
-    await expect(saveStatus(page)).toHaveAttribute("data-status", "unsaved");
+  // The edit is in the file only if the close's own save wrote it, never autosave's, 2 s after
+  // the last key (IDLE_MS): the close is made ready first, and asked for by IDLE_MS - 500 ms after
+  // the last key. A runner too slow for that spoils a try, which leaves the app open, and up to
+  // three are made (anti-pattern 19: no bound on the test's pass).
+  const tries: string[] = [];
+  let typed: string | undefined;
+  for (let attempt = 1; attempt <= 3 && typed === undefined; attempt++) {
+    await expect(saveStatus(page)).toHaveText("Saved", { timeout: 30_000 });
+    const closing = await prepareCloseAsAPerson(running);
+    try {
+      const text = ` today ${attempt}`;
+      await heading.hover();
+      await heading.click();
+      await placeCaret(heading, "end");
+      await page.keyboard.type(text);
+      const typedAt = Date.now();
+      await expect(heading).toHaveText(new RegExp(`${text}$`));
+      // The edit has reached the site, and isn't saved yet.
+      await expect(saveStatus(page)).toHaveAttribute("data-status", "unsaved");
 
-    // Closed as the person closes it, so Webforge saves the edit (#2433) and quits through
-    // will-quit, not a kill.
-    await closing.close();
-  } finally {
-    closing.dispose();
+      // Closed as the person closes it, so Webforge saves the edit (#2433) and quits through
+      // will-quit, not a kill.
+      const askedAt = Date.now();
+      const how = await closing.close(typedAt + IDLE_MS - 500);
+      tries.push(`try ${attempt}: asked ${askedAt - typedAt} ms after the last key, ${how}`);
+      if (how === "posted") typed = text;
+    } finally {
+      closing.dispose();
+    }
+  }
+  if (typed === undefined) {
+    throw new Error(`no try closed before autosave's own save: ${tries.join("; ")}`);
   }
   const [code] = (await exited) as [number | null];
 
   expect(code).toBe(0);
   const site = ProjectStore.open(join(siteDir, "From the dialog.wforge"), { readOnly: true });
   try {
-    expect(JSON.stringify(site.readSite()), "the site, as its close saved it").toContain(" today");
+    expect(
+      JSON.stringify(site.readSite()),
+      `the site, as its close saved it (${tries.join("; ")})`,
+    ).toContain(typed);
   } finally {
     site.close();
   }
