@@ -383,7 +383,7 @@ test("folds the left column as a window with both open is made small, and opens 
 
 // A test's window renders while it isn't on screen (launch.ts' `rendersOffScreen`, #2421): the
 // fold above waits on the resize a rendered frame fires, and with Electron's default a window
-// that's hidden, or covered on Windows by another session's on a shared machine, renders none.
+// that's hidden or minimised renders none.
 test("folds the left column as the window is made small while it isn't on screen (#2421)", async ({
   app,
 }) => {
