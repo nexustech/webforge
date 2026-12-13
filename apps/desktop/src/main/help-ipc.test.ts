@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { helpChannels, helpWindowChannels } from "../shared/ipc/help.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
-import { registerHelpHandlers } from "./help-ipc.js";
+import { helpFeature } from "./help-ipc.js";
 import { IPC_FAILED } from "./ipc.js";
 
 const HELP = "file:///app/renderer/help.html";
@@ -12,11 +12,11 @@ function handlers(openExternal = vi.fn(async (_url: string) => undefined)) {
   const help = { open: vi.fn(), isHelpPage: (url: string) => url === HELP };
   // The editor's page only, as startApp's check is: the app's page, and not the Help window's.
   const isEditor = (url: string) => trustedSender(url) && !help.isHelpPage(url);
-  registerHelpHandlers(fake.ipc, isEditor, help, openExternal);
+  helpFeature({ help, openExternal }).register?.(fake.ipc, isEditor);
   return { fake, help, openExternal };
 }
 
-describe("registerHelpHandlers (5.4b)", () => {
+describe("helpFeature (5.4b)", () => {
   it("opens Help at a page and heading for the editor's window only", async () => {
     const { fake, help } = handlers();
     // From the editor's page, the app's own.

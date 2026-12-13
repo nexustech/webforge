@@ -1,17 +1,17 @@
 import { describe, expect, it, vi } from "vitest";
 import { appChannels } from "../shared/ipc/app.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
-import { GUIDE_ADDRESSES, registerGuideHandlers } from "./guides.js";
+import { GUIDE_ADDRESSES, guidesFeature } from "./guides.js";
 import { IPC_FAILED } from "./ipc.js";
 
 /** The guides' call, registered as the app registers it (#1981). */
 function setUp(openExternal: (url: string) => Promise<void>) {
   const fake = fakeIpc();
-  registerGuideHandlers(fake.ipc, trustedSender, openExternal);
+  guidesFeature({ openExternal }).register?.(fake.ipc, trustedSender);
   return fake;
 }
 
-describe("registerGuideHandlers (3.17)", () => {
+describe("guidesFeature (3.17)", () => {
   it("opens each guide's own page, on Google's https site", async () => {
     const openExternal = vi.fn(async () => undefined);
     const { invoke } = setUp(openExternal);

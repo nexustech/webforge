@@ -1,5 +1,5 @@
 import { clipboardChannels } from "../shared/ipc/clipboard.js";
-import type { AppFeature } from "./app-feature.js";
+import type { CallsFeature } from "./app-feature.js";
 import type { ElementClipboard } from "./clipboard.js";
 import { registerDomain } from "./ipc.js";
 import { importMediaFiles } from "./media-import.js";
@@ -21,7 +21,7 @@ export type ClipboardDeps = {
  * The clipboard's calls as a feature (1.25, #2003): copying and pasting elements, only from a
  * renderer loaded for the site open now (R6), as pasting can store images in it.
  */
-export function clipboardFeature(deps: ClipboardDeps): AppFeature {
+export function clipboardFeature(deps: ClipboardDeps): CallsFeature {
   return {
     register(ipc, isTrustedSender) {
       const { clipboard, session, writeText, copySecret } = deps;

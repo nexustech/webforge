@@ -3,7 +3,7 @@ import type { NativeImage } from "electron";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { appChannels } from "../shared/ipc/app.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
-import { registerReportHandlers } from "./report-ipc.js";
+import { reportFeature } from "./report-ipc.js";
 import {
   createReportCalls,
   ISSUE_FORM,
@@ -41,7 +41,7 @@ function setUp(changes: Partial<ReportParts> = {}) {
   };
   // As main registers them: the calls created when first used (#892).
   const calls = createReportCalls(parts);
-  registerReportHandlers(fake.ipc, trustedSender, async () => calls);
+  reportFeature({ calls: async () => calls }).register?.(fake.ipc, trustedSender);
   return { parts, invoke: fake.invoke };
 }
 
