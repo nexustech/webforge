@@ -7,6 +7,12 @@ import {
   registerClipboardCommands,
 } from "./register-clipboard-commands.js";
 
+/** A clipboard that copies and has nothing to paste. */
+const fakeClipboard = () => ({
+  write: vi.fn(async () => ({ status: "copied" }) as const),
+  read: vi.fn(async () => ({ status: "empty" }) as const),
+});
+
 /** What the commands are registered with, as the window gives it, around `clipboard`. */
 const depsWith = (clipboard: ClipboardCommandsDeps["clipboard"]): ClipboardCommandsDeps => ({
   clipboard,
@@ -20,10 +26,7 @@ describe("registerClipboardCommands", () => {
   const setup = () => {
     const registry = createCommandRegistry();
     const session = sessionWith();
-    const clipboard = {
-      write: vi.fn(async () => ({ status: "copied" }) as const),
-      read: vi.fn(async () => ({ status: "empty" }) as const),
-    };
+    const clipboard = fakeClipboard();
     const commands = registerClipboardCommands(registry, session, depsWith(clipboard));
     const enabled = () =>
       [COMMAND_IDS.cut, COMMAND_IDS.copy, COMMAND_IDS.paste, COMMAND_IDS.pasteLinked].map(
@@ -56,11 +59,7 @@ describe("registerClipboardCommands", () => {
     const registry = createCommandRegistry();
     const session = sessionWith();
     session.selectElements(["a", "b"]);
-    const clipboard = {
-      write: vi.fn(async () => ({ status: "copied" }) as const),
-      read: vi.fn(async () => ({ status: "empty" }) as const),
-    };
-    registerClipboardCommands(registry, session, depsWith(clipboard));
+    registerClipboardCommands(registry, session, depsWith(fakeClipboard()));
 
     expect(registry.get("edit.copy")).toMatchObject({
       enabled: false,

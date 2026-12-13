@@ -6,11 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 import { createPanelRegistry } from "../shell/panels.js";
 import { sessionWith, siteWideForTest } from "../testing/fixtures.js";
-import {
-  pagesPanelDepsForTest,
-  postImportsForTest,
-  sitePanelDepsForTest,
-} from "../testing/site-fixtures.js";
+import { pagesPanelDepsForTest, sitePanelDepsForTest } from "../testing/site-fixtures.js";
 import { pagesPanelActions, registerSitePanel } from "./register-site-panel.js";
 
 afterEach(cleanup);
@@ -79,11 +75,13 @@ describe("Site panel", () => {
     const SitePanel = panels.list()[0]?.component;
     if (SitePanel === undefined) throw new Error("not registered");
     render(<SitePanel />);
-    const actions = pagesPanelActions(session, {
-      siteWide,
-      published: () => publishedYear.getState() !== undefined,
-      imports: postImportsForTest(),
-    });
+    const actions = pagesPanelActions(
+      session,
+      pagesPanelDepsForTest({
+        siteWide,
+        published: () => publishedYear.getState() !== undefined,
+      }),
+    );
     act(() => actions.add("About"));
     const about = session.ui.getState().pageId;
     const kept = () => session.history.document.getState().settings.search.keptAddresses;
@@ -110,7 +108,7 @@ describe("Site panel", () => {
   it("asks before deleting a page, saying how many pages it changes (D7)", async () => {
     const session = sessionWith();
     const siteWide = siteWideForTest({ agree: false });
-    const actions = pagesPanelActions(session, pagesPanelDepsForTest(siteWide));
+    const actions = pagesPanelActions(session, pagesPanelDepsForTest({ siteWide }));
     actions.add("About");
     const about = session.ui.getState().pageId;
     const pages = () => Object.keys(session.history.document.getState().pages);

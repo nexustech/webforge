@@ -40,6 +40,16 @@ import {
   setHomePage,
 } from "./page-actions.js";
 
+/** What the Pages panel's actions take besides the session. */
+export type PagesPanelDeps = {
+  /** Asks before a change to every page (D7). */
+  readonly siteWide: Pick<SiteWideConfirm, "confirmSiteWide">;
+  /** Whether the site has been published, so a page's old address is kept (#862). */
+  readonly published: () => boolean;
+  /** *Import Posts…*'s files and messages (6.10b). */
+  readonly imports: PostImports;
+};
+
 /**
  * The Pages panel's actions on `session`: each change is one undo step (F-ED-13). Deleting a page
  * asks first through `siteWide`, saying how many pages it changes (D7). Once the site has been
@@ -48,17 +58,7 @@ import {
  */
 export function pagesPanelActions(
   session: EditorSession,
-  {
-    siteWide,
-    published,
-    imports,
-  }: {
-    readonly siteWide: Pick<SiteWideConfirm, "confirmSiteWide">;
-    /** Whether the site has been published, so a page's old address is kept (#862). */
-    readonly published: () => boolean;
-    /** *Import Posts…*'s files and messages (6.10b). */
-    readonly imports: PostImports;
-  },
+  { siteWide, published, imports }: PagesPanelDeps,
 ): PagesPanelActions {
   return {
     importPosts: (collectionId) => {

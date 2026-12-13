@@ -4,6 +4,13 @@ import { useDocument } from "../editor/use-document.js";
 import type { WindowDialogRegistry } from "../shell/window-dialogs.js";
 import { OwnThemeDialogs } from "./OwnThemeDialogs.js";
 
+/** What My themes' registration takes besides the window's dialogs and the session. */
+type OwnThemesDeps = {
+  readonly ownThemes: OwnThemes;
+  /** The window's own events, where it closes. */
+  readonly unload: Pick<EventTarget, "addEventListener" | "removeEventListener">;
+};
+
 /**
  * My themes for the window (2.23, PH2-17): its dialogs, drawn once whatever the panels show, and
  * the site's theme kept in My themes whenever it changes while it's the person's own, an undo or
@@ -15,14 +22,7 @@ import { OwnThemeDialogs } from "./OwnThemeDialogs.js";
 export function registerOwnThemes(
   dialogs: WindowDialogRegistry,
   session: EditorSession,
-  {
-    ownThemes,
-    unload = window,
-  }: {
-    readonly ownThemes: OwnThemes;
-    /** The window's own events, where it closes: the app's window, another in a test. */
-    readonly unload?: Pick<EventTarget, "addEventListener" | "removeEventListener">;
-  },
+  { ownThemes, unload }: OwnThemesDeps,
 ): () => void {
   function Dialogs() {
     const site = useDocument(session, (doc) => doc.theme);

@@ -9,34 +9,26 @@ import { VersionHistoryPanel } from "./VersionHistoryPanel.js";
 /** Version History's panel id: Site › Version History shows it (#1165). */
 export const VERSION_HISTORY_PANEL_ID = "versionHistory";
 
+/** What Version History's panel takes besides the panels. */
+type VersionHistoryPanelDeps = {
+  /** The site's versions, listed again each time the panel is shown. */
+  readonly list: VersionList;
+  /** What each version's menu does. */
+  readonly actions: Pick<
+    VersionActions,
+    "preview" | "restore" | "republish" | "rename" | "keep" | "remove" | "openAsNewSite" | "cleanUp"
+  >;
+  /** *Save a Version…*: asks for its name. */
+  readonly onSave: () => void;
+};
+
 /**
  * Adds Version History beside Undo History in the left column's bottom (A21), listing the site's
  * versions each time it's shown. Returns a function that removes it.
  */
 export function registerVersionHistoryPanel(
   panels: PanelRegistry,
-  {
-    list,
-    actions,
-    onSave,
-  }: {
-    /** The site's versions, listed again each time the panel is shown. */
-    readonly list: VersionList;
-    /** What each version's menu does. */
-    readonly actions: Pick<
-      VersionActions,
-      | "preview"
-      | "restore"
-      | "republish"
-      | "rename"
-      | "keep"
-      | "remove"
-      | "openAsNewSite"
-      | "cleanUp"
-    >;
-    /** *Save a Version…*: asks for its name. */
-    readonly onSave: () => void;
-  },
+  { list, actions, onSave }: VersionHistoryPanelDeps,
 ): () => void {
   function VersionHistory() {
     const state = useStore(list.state);

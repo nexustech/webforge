@@ -76,9 +76,9 @@ export const themePanelArea: Area<WindowContext> = {
       ownThemes,
       itemPreviews: studioPreviews,
     });
-    const removeOwn = registerOwnThemes(windowDialogs, session, { ownThemes });
+    const removeOwn = registerOwnThemes(windowDialogs, session, { ownThemes, unload: window });
     const removeStyle = registerStyleDialog(windowDialogs, session, {
-      registry: commands,
+      commands,
       preferences,
       state: createStyleDialog(),
       asks: { siteWide, names: ownThemes, notify: (message) => toast(message) },

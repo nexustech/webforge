@@ -188,7 +188,7 @@ describe("registerStyleDialog (3.13a)", () => {
     const { commands, preferences } = registriesForTest();
     const state = createStyleDialog();
     const remove = registerStyleDialog(createWindowDialogs(), session, {
-      registry: commands,
+      commands,
       preferences,
       state,
       asks: themeAsksForTest(),

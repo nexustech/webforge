@@ -16,8 +16,8 @@ import {
 import { splitText } from "./split-text.js";
 
 /** What registering the element commands takes besides the registry and the session. */
-export type ElementCommandsDeps = {
-  /** The canvas engine, whose selection's chip the commands follow. */
+type ElementCommandsDeps = {
+  /** The canvas engine: the chip's Edit, Style and Hide, Alt + Enter's splits, and editing text. */
   readonly engine: CanvasEngine;
   /** Records the canvas's pending edits first. */
   readonly beforeAction: () => void;
@@ -25,7 +25,7 @@ export type ElementCommandsDeps = {
   readonly pickImage: (nodeId: string) => void;
   /** Asks for a layer's name (*Rename…*, F2). */
   readonly rename: (layer: Layer) => void;
-  /** Says why Mod + / can't hide or show the elements selected (1.31). */
+  /** Says why Mod + / can't hide or show the elements selected (1.31), or a split didn't happen. */
   readonly notify: (message: string) => void;
 };
 
