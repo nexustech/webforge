@@ -240,7 +240,6 @@
         "!**/*.test-helper.tsx",
         "!**/*.stories.tsx",
         "!apps/desktop/src/renderer/testing/**",
-        "!apps/desktop/src/renderer/shell/area.ts",
         "!apps/desktop/src/renderer/shell/SavingFirstNote.tsx"
       ],
       "plugins": ["./tools/biome/no-optional-site-wide.grit"]

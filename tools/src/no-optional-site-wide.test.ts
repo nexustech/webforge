@@ -101,13 +101,19 @@ const PROBES: GritProbes = [
   [["if (useDeps().siteWide) return;"], true],
   [["await useDeps().siteWide?.confirmSiteWide(question);"], true],
   [["if (deps[0].siteWide) return;"], true],
-  [["const made = [createSiteWideConfirm];"], true],
   [["const run = (siteWide: <T = unknown>(question: T) => Promise<boolean>) => siteWide;"], false],
   [["type Deps = { readonly siteWide: () => SiteWide | undefined };"], false],
   [["type Deps = { readonly siteWide: Map<string, SiteWide | undefined> };"], false],
   [["if (f(siteWide)) return;"], false],
   [["const run = ({ siteWide: confirm }: { siteWide: SiteWide }) => confirm;"], false],
   [["asks.siteWide = fallback;"], false],
+  [["type Deps = { readonly siteWide: SiteWide | null };"], true],
+  [["const run = (siteWide: SiteWide | void) => siteWide;"], true],
+  [["if (Boolean(siteWide)) return;"], true],
+  [["const go = Boolean(asks.siteWide);"], true],
+  [["const made = useState(createSiteWideConfirm);"], true],
+  [["type Made = ReturnType<typeof createSiteWideConfirm>;"], false],
+  [["const asked = Boolean(await siteWide.confirmSiteWide(question));"], false],
 ];
 
 /** What the probes use, declared. */
@@ -118,6 +124,7 @@ const DECLARATIONS = [
   "declare function useDeps(): { siteWide: SiteWide };",
   "declare const deps: { siteWide: SiteWide }[];",
   "declare function f(value: unknown): boolean;",
+  "declare function useState<T>(make: () => T): T;",
   "export {};",
 ];
 
