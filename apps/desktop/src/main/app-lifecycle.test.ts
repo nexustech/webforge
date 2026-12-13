@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AppFeature } from "./app-feature.js";
 import { AppLifecycle, closeThenExit, handleQuitting, type QuittingDeps } from "./app-lifecycle.js";
+import { CLOSE_WAIT_MS } from "./project-session.js";
 
 /** A window that records how it was brought forward. */
 function fakeWindow(minimized = false) {
@@ -17,6 +18,12 @@ function fakeWindow(minimized = false) {
 /** Features as quitting is given them, named by their place: "feature 1", "feature 2"… */
 const named = (...features: Pick<AppFeature, "closing" | "quit">[]) =>
   features.map((feature, index) => ({ name: `feature ${index + 1}`, feature }));
+
+/** A feature's work before the site closes that never ends, its start written in `order`. */
+const hangs = (order: string[], name: string) => () => {
+  order.push(name);
+  return new Promise<void>(() => undefined);
+};
 
 afterEach(() => {
   vi.useRealTimers();
@@ -294,35 +301,79 @@ describe("closeThenExit", () => {
     );
   });
 
-  it("closes the site 5 s into the features' work, starting no more, so it has its own 5 s (#2003)", async () => {
+  it("gives the features' work before the site closes at most 3 s, starting no more (#2003)", async () => {
     vi.useFakeTimers();
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const order: string[] = [];
-    const hangs = (name: string) => () => {
-      order.push(name);
-      return new Promise<void>(() => undefined);
-    };
 
     const exiting = closeThenExit({
       features: named(
-        { closing: hangs("first") },
-        { closing: hangs("second") },
-        { closing: hangs("third") },
-        { closing: hangs("fourth") },
+        { closing: hangs(order, "first") },
+        { closing: hangs(order, "second") },
+        { closing: hangs(order, "third") },
+        { closing: hangs(order, "fourth") },
       ),
       close: async () => void order.push("close site"),
       releaseLock: () => undefined,
       exit: () => order.push("exit"),
     });
-    await vi.advanceTimersByTimeAsync(4_999);
-    expect(order).toEqual(["first", "second", "third"]);
+    await vi.advanceTimersByTimeAsync(2_999);
+    expect(order).toEqual(["first", "second"]);
     await vi.advanceTimersByTimeAsync(1);
     await exiting;
 
-    expect(order).toEqual(["first", "second", "third", "close site", "exit"]);
+    expect(order).toEqual(["first", "second", "close site", "exit"]);
     expect(error.mock.calls.flat().join(" ")).toMatch(
-      /Webforge closed the site before the features had finished their work \(feature=\W?feature 3\W?\)/,
+      /Webforge closed the site before the features had finished their work \(feature=\W?feature 2\W?\)/,
     );
+  });
+
+  it("leaves the site all of its own time to close after the features' 3 s, and installs then (#2003)", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const order: string[] = [];
+
+    const exiting = closeThenExit({
+      features: named(
+        { closing: hangs(order, "first") },
+        { closing: hangs(order, "second") },
+        { closing: hangs(order, "third") },
+      ),
+      // A close that waits as long as closing the site may for work on it (R13b).
+      close: () =>
+        new Promise<void>((resolve) => {
+          setTimeout(() => {
+            order.push("site closed");
+            resolve();
+          }, CLOSE_WAIT_MS);
+        }),
+      install: () => order.push("install"),
+      releaseLock: () => undefined,
+      exit: () => order.push("exit"),
+    });
+    await vi.advanceTimersByTimeAsync(3_000 + CLOSE_WAIT_MS);
+    await exiting;
+
+    expect(order).toEqual(["first", "second", "site closed", "install", "exit"]);
+  });
+
+  it("exits 13 s after quitting at most: 3 s for the features' work, then 10 s for the site (#2003)", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const exit = vi.fn();
+
+    const exiting = closeThenExit({
+      features: named({ closing: hangs([], "first") }, { closing: hangs([], "second") }),
+      close: () => new Promise(() => undefined),
+      releaseLock: () => undefined,
+      exit,
+    });
+    await vi.advanceTimersByTimeAsync(12_999);
+    expect(exit).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    await exiting;
+
+    expect(exit).toHaveBeenCalledWith(0);
   });
 
   it("closes the site after a feature's work before it fails, logging it (#2003)", async () => {

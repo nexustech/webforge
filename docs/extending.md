@@ -316,7 +316,7 @@ Every domain's calls are registered as a feature. One with work that must stop w
 `closing` is a feature's work as Webforge quits, before the site closes (#2003), such as stopping a server that could still reach the site, or clearing what it put on the clipboard:
 
 - quitting awaits each feature's `closing` one after another, in `APP_FEATURE_ORDER`, so its place in the list sets when it runs;
-- each gets at most 2 s, and all of them at most 5 s, so the site always has its own time to close;
+- each gets at most 2 s, and all of them at most 3 s, however many there are: work before the site closes gets at most 3 s, and doesn't come out of the site's own time to close;
 - one that fails or runs out of time is logged by its name in the list, and the next still runs.
 
 An operation on the open site's file is a function of its own module, written on `projectSession.site(sessionId)` (a `SiteStore`, A13), as `site-media.ts`, `export-choices.ts`, `editor-state.ts` and `site-zip.ts` are: `withStore(kind, work, none)` runs it through the store gate, and gives `none` once that opening has gone; only `writerTurn` stores an import. `ProjectSession` itself keeps to opening and closing sites, the gate, the opening's id, and reading and saving the site's documents (`readSite`, `commit`), because every save is checked against the site as last read or saved, which it holds. `forSession` lists the operations a call may use, and `uiState` and `setUiState` hand on to `editor-state.ts`. A write that throws becomes what the renderer is told through `storeFailure`, which logs it by its code only.

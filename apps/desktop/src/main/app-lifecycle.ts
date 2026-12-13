@@ -4,7 +4,6 @@ import { announceClosedForE2eTests } from "./e2e-closed.js";
 import type { createFlushOnClose } from "./flush-on-close.js";
 import { log, logFailure } from "./log.js";
 import type { PreferencesStore } from "./preferences.js";
-import { CLOSE_WAIT_MS } from "./project-session.js";
 import type { createSitePicture } from "./site-picture.js";
 import { defaultTimers, type Timers } from "./timers.js";
 
@@ -57,7 +56,10 @@ export class AppLifecycle<W extends MainWindow = BrowserWindow> {
   }
 }
 
-/** How long quitting waits for the site to close before it exits anyway. */
+/**
+ * How long quitting waits for the site to close, and the features' last work, before it exits
+ * anyway: counted once the features' work before the site closes is done (#2003).
+ */
 const QUIT_CLOSE_WAIT_MS = 10_000;
 
 /**
@@ -67,24 +69,24 @@ const QUIT_CLOSE_WAIT_MS = 10_000;
 const FEATURE_CLOSING_WAIT_MS = 2_000;
 
 /**
- * How long quitting waits for all the features' work before the site closes (#2003): what's left
- * of {@link QUIT_CLOSE_WAIT_MS} once closing the site has its own wait ({@link CLOSE_WAIT_MS}), so
- * several slow features still leave the site time to close.
+ * How long quitting waits for all the features' work before the site closes (#2003), however many
+ * there are. It comes before {@link QUIT_CLOSE_WAIT_MS}, never out of it: a hung feature costs
+ * quitting time, never the site's own time to close. Today's features finish in milliseconds.
  */
-const CLOSING_WAIT_MS = QUIT_CLOSE_WAIT_MS - CLOSE_WAIT_MS;
+const CLOSING_WAIT_MS = 3_000;
 
 /** The features as quitting is given them: each with its name, which a failure is logged by. */
 type QuittingFeatures = readonly NamedFeature<Pick<AppFeature, "closing" | "quit">>[];
 
 /**
- * Closes the site, then lets each feature finish its last work (`quit`, A12), then exits,
- * whatever closing does: at most {@link QUIT_CLOSE_WAIT_MS} in all, and a failure is logged, so
- * Webforge never lingers without a window.
+ * Closes the site, then lets each feature finish its last work (`quit`, A12), then exits, whatever
+ * closing does: so Webforge never lingers without a window, and a failure is logged.
  *
- * Before the site closes, each feature's `closing` runs, one after another in their order: each
- * for at most {@link FEATURE_CLOSING_WAIT_MS}, and all of them for at most {@link CLOSING_WAIT_MS}.
- * One that fails or runs out of time is logged by its name, and the next still runs; once the
- * time for all of them is up, the site closes and no other starts.
+ * First each feature's `closing` runs, one after another in their order: each for at most
+ * {@link FEATURE_CLOSING_WAIT_MS}, and all of them for at most {@link CLOSING_WAIT_MS}. One that
+ * fails or runs out of time is logged by its name, and the next still runs; once the time for all
+ * of them is up, no other starts. Then the site closes and the features finish, for at most
+ * {@link QUIT_CLOSE_WAIT_MS}: at most {@link CLOSING_WAIT_MS} plus that in all.
  *
  * A site that fails to close still has the features finish, and a feature that fails stops none
  * of the others. `install` comes next, once every feature has finished and only if the site
@@ -163,7 +165,6 @@ export async function closeThenExit(
   };
   /** Whether the site closed: false if closing it failed. */
   const closing = async (): Promise<boolean> => {
-    await beforeCloseAll();
     let closed = true;
     try {
       await steps.close();
@@ -176,6 +177,8 @@ export async function closeThenExit(
   };
   let timer: unknown;
   try {
+    // Never throws, and is over within its own time: the site's comes after it.
+    await beforeCloseAll();
     const timedOut = new Promise<"timed-out">((resolve) => {
       timer = timers.setTimeout(() => resolve("timed-out"), QUIT_CLOSE_WAIT_MS);
     });
