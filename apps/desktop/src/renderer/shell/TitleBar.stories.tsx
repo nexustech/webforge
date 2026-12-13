@@ -554,13 +554,28 @@ function savedAs(state: AutosaveState): ReactNode {
   );
 }
 
-/** A failed save, at 960 px: "Not saved" in the error colour, clear of the controls (#2447). */
+/** A failed save, at 960 px: its mark alone, in the error colour, named "Not saved" (#2447). */
 export const SaveFailedAt960: Story = {
   tags: ["wide-window"],
   render: () => (
     <WithCommands
       commands={COMMANDS}
       width={960}
+      saveStatus={savedAs({ status: "error", failure: "unknown" })}
+    />
+  ),
+};
+
+/**
+ * A failed save, at 1440 px: "Not saved" in words beside its mark, as the title bar is 1280 px and
+ * wider (#2447). Narrower, the mark alone.
+ */
+export const SaveFailedAt1440: Story = {
+  tags: ["wide-window"],
+  render: () => (
+    <WithCommands
+      commands={COMMANDS}
+      width={1440}
       saveStatus={savedAs({ status: "error", failure: "unknown" })}
     />
   ),
