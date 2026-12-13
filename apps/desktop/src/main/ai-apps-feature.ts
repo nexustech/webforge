@@ -47,7 +47,7 @@ export type AiAppsFeature = AppFeature & {
   /** Gives up on the requests of the app with id `appId` waiting for the window. */
   cancel(appId: string): void;
   /** Stops the MCP server, before the site closes: no AI app's request reaches a closing site. */
-  close(): Promise<void>;
+  closing(): Promise<void>;
 };
 
 /**
@@ -128,7 +128,7 @@ export function aiAppsFeature(deps: AiAppsFeatureDeps): AiAppsFeature {
     cancel(appId) {
       bridge?.cancel(appId);
     },
-    async close() {
+    async closing() {
       await mcp
         ?.close()
         .catch((error: unknown) =>

@@ -227,6 +227,94 @@ describe("closeThenExit", () => {
     expect(install).not.toHaveBeenCalled();
   });
 
+  it("runs each feature's work before the site closes, one after another in their order (#2003)", async () => {
+    const order: string[] = [];
+    let finishFirst: () => void = () => undefined;
+    const first = new Promise<void>((resolve) => {
+      finishFirst = resolve;
+    });
+
+    const exiting = closeThenExit({
+      features: [
+        {
+          closing: async () => {
+            order.push("first begins");
+            await first;
+            order.push("first ends");
+          },
+        },
+        { quit: async () => void order.push("last work") },
+        { closing: async () => void order.push("second") },
+      ],
+      close: async () => void order.push("close site"),
+      releaseLock: () => undefined,
+      exit: () => order.push("exit"),
+    });
+    await Promise.resolve();
+    expect(order).toEqual(["first begins"]);
+    finishFirst();
+    await exiting;
+
+    expect(order).toEqual([
+      "first begins",
+      "first ends",
+      "second",
+      "close site",
+      "last work",
+      "exit",
+    ]);
+  });
+
+  it("closes the site 2 s into a feature's work that never ends, logging it (#2003)", async () => {
+    vi.useFakeTimers();
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const order: string[] = [];
+
+    const exiting = closeThenExit({
+      features: [
+        { closing: () => new Promise(() => undefined) },
+        { closing: async () => void order.push("next feature") },
+      ],
+      close: async () => void order.push("close site"),
+      install: () => order.push("install"),
+      releaseLock: () => undefined,
+      exit: () => order.push("exit"),
+    });
+    await vi.advanceTimersByTimeAsync(1_999);
+    expect(order).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+    await exiting;
+
+    expect(order).toEqual(["next feature", "close site", "install", "exit"]);
+    expect(error.mock.calls.flat().join(" ")).toContain(
+      "Webforge closed the site before a feature had finished its work",
+    );
+  });
+
+  it("closes the site after a feature's work before it fails, logging it (#2003)", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const order: string[] = [];
+
+    await closeThenExit({
+      features: [
+        {
+          closing: async () => {
+            throw new Error("the server wouldn't stop");
+          },
+        },
+        { closing: async () => void order.push("next feature") },
+      ],
+      close: async () => void order.push("close site"),
+      releaseLock: () => undefined,
+      exit: () => order.push("exit"),
+    });
+
+    expect(order).toEqual(["next feature", "close site", "exit"]);
+    expect(error.mock.calls.flat().join(" ")).toContain(
+      "Webforge could not finish a feature's work before closing the site",
+    );
+  });
+
   it("exits after 10 s when closing never finishes", async () => {
     vi.useFakeTimers();
     vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -273,11 +361,13 @@ describe("handleQuitting (#2003)", () => {
       } as unknown as QuittingDeps["app"],
       lifecycle: new AppLifecycle(() => []),
       primaryInstance,
-      elementClipboard: { forgetKept: () => order.push("forget copied images") },
-      secretClipboard: { clearIfHeld: step("clear secret") },
-      aiApps: { close: step("close AI apps' server") },
       session: { close: step("close site") },
-      features: [{ quit: step("feature's last work") }],
+      // As the app lists them: the clipboards, then AI apps' server (#2003).
+      features: [
+        { closing: step("forget copied images") },
+        { closing: step("clear secret"), quit: step("feature's last work") },
+        { closing: step("close AI apps' server") },
+      ],
       install: () => order.push("install update"),
     });
     const fire = (event: string) =>
@@ -304,13 +394,12 @@ describe("handleQuitting (#2003)", () => {
     ]);
   });
 
-  it("forgets no copied images on a second launch's quit, nor releases a lock it hasn't", async () => {
+  it("releases no lock on a second launch's quit, which it hasn't", async () => {
     const { order, fire, exit } = quitting(false);
 
     fire("will-quit");
     await exit;
 
-    expect(order).not.toContain("forget copied images");
     expect(order).not.toContain("release");
     expect(order.at(-1)).toBe("exit 0");
   });

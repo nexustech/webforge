@@ -4,6 +4,7 @@ import {
   electronSecretClipboard,
   SECRET_CLEARED_AFTER_MS,
   type SecretClipboardSystem,
+  secretClipboardFeature,
 } from "./secret-clipboard.js";
 
 const KEY = "k".repeat(43);
@@ -135,5 +136,28 @@ describe("Electron's clipboard for secrets", () => {
 
     const [[items]] = write.mock.calls as unknown as [[FakeItem[]]];
     expect(Object.keys(items[0]?.items ?? {})).toEqual(["text/plain"]);
+  });
+});
+
+describe("secretClipboardFeature (#2003)", () => {
+  it("clears a key it copied before the site closes", async () => {
+    const clearIfHeld = vi.fn(async () => undefined);
+
+    await secretClipboardFeature({ clearIfHeld }).closing?.();
+
+    expect(clearIfHeld).toHaveBeenCalledOnce();
+  });
+
+  it("logs a clipboard that can't be cleared, and lets quitting go on", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const clearIfHeld = vi.fn(async () => {
+      throw new Error("the clipboard is busy");
+    });
+
+    await expect(secretClipboardFeature({ clearIfHeld }).closing?.()).resolves.toBeUndefined();
+    expect(error.mock.calls.flat().join(" ")).toContain(
+      "Webforge could not clear a secret it put on the clipboard",
+    );
+    error.mockRestore();
   });
 });

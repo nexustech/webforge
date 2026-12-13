@@ -235,6 +235,7 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     parts,
     devServerUrl,
     lifecycle,
+    primaryInstance,
     projectSession,
     backups,
     backupSchedule,
@@ -336,14 +337,12 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     );
   });
 
-  // Quitting: the site closed, each feature's last work, then a downloaded update's installer.
+  // Quitting: each feature's work before the site closes, the site closed, each feature's last
+  // work, then a downloaded update's installer.
   handleQuitting({
     app,
     lifecycle,
     primaryInstance,
-    elementClipboard,
-    secretClipboard,
-    aiApps: ai.aiApps,
     session: projectSession,
     features,
     install: () => updates.service()?.installOnQuit(),

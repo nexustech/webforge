@@ -7,14 +7,14 @@ import type { helpWindowsFor } from "./app-setup.js";
 import type { createBackupSchedule } from "./backup-schedule.js";
 import type { createBackups, createKeptCopies } from "./backups.js";
 import { canvasStylesFeature, type createCanvasStyles } from "./canvas-css.js";
-import type { createElementClipboard } from "./clipboard.js";
+import { type createElementClipboard, elementClipboardFeature } from "./clipboard.js";
 import type { createCodeTrust } from "./code-trust.js";
 import type { createNativeDialogs } from "./dialogs.js";
 import { mediaFeature } from "./media-feature.js";
 import type { createMyThemes } from "./my-themes.js";
 import type { ProjectSession } from "./project-session.js";
 import { type createRecentSites, recentSitesFeature } from "./recent-sites.js";
-import type { createSecretClipboard } from "./secret-clipboard.js";
+import { type createSecretClipboard, secretClipboardFeature } from "./secret-clipboard.js";
 import { siteCallsFeature } from "./site-calls.js";
 import type { siteFontsOf } from "./site-fonts.js";
 import type { siteOutput } from "./site-output.js";
@@ -34,6 +34,8 @@ export type AppFeatureParts = {
   readonly parts: Pick<AppParts, "recoveryDialogs">;
   readonly devServerUrl: string | undefined;
   readonly lifecycle: AppLifecycle;
+  /** Whether this launch holds the single-instance lock: a second launch only quits. */
+  readonly primaryInstance: boolean;
   readonly projectSession: ProjectSession;
   readonly backups: ReturnType<typeof createBackups>;
   readonly backupSchedule: ReturnType<typeof createBackupSchedule>;
@@ -61,9 +63,14 @@ export type AppFeatureParts = {
 
 /**
  * The order the features are registered, told as sites open, are saved and close, and started in
- * (A12). Each site event goes to them in this order, synchronously; a feature added goes last.
+ * (A12). Each site event goes to them in this order, synchronously; a feature added goes last. As
+ * Webforge quits, their work before the site closes (`closing`) runs in this order too (#2003): the
+ * clipboards are cleared, then AI apps' server stops, then the site closes. The two clipboards are
+ * told of no site.
  */
 export const APP_FEATURE_ORDER = [
+  "elementClipboard",
+  "secretClipboard",
   "backups",
   "recentSites",
   "myThemes",
@@ -101,6 +108,7 @@ export function appFeatures(featureParts: AppFeatureParts): readonly AppFeature[
     parts,
     devServerUrl,
     lifecycle,
+    primaryInstance,
     projectSession,
     backups,
     backupSchedule,
@@ -125,6 +133,10 @@ export function appFeatures(featureParts: AppFeatureParts): readonly AppFeature[
   } = featureParts;
   const { app, BrowserWindow, Menu, session } = electron;
   const byName: { readonly [Name in AppFeatureName]: AppFeature } = {
+    // As Webforge quits, before the site closes: copied elements' images go (R13d), and an AI
+    // app's key copied is cleared (4.9).
+    elementClipboard: elementClipboardFeature(elementClipboard, primaryInstance),
+    secretClipboard: secretClipboardFeature(secretClipboard),
     // Rolling backups of the open site: as it opens, then every 30 minutes it was edited.
     backups: { site: backupSchedule },
     recentSites: recentSitesFeature(recentSites, projectSession),
