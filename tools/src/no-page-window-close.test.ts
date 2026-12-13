@@ -18,12 +18,22 @@ const PROBES: GritProbes = [
   [["globalThis.close();"], true],
   [["window.top?.close();"], true],
   [["(window.top ?? window).close();"], true],
+  [["parent.close();"], true],
+  [["window.parent.close();"], true],
+  [["window.self.close();"], true],
+  [["(parent).close();"], true],
+  [["(globalThis).close();"], true],
+  [["globalThis.window.close();"], true],
+  [["window!.close();"], true],
+  [["window.opener?.close();"], true],
   // Main's window, a store, an app or a dialog closing is not the page closing its window.
   [["main.close();"], false],
   [["BrowserWindow.getAllWindows()[0]?.close();"], false],
   [["store.close();"], false],
   [["await app.close();"], false],
   [["dialog.close();"], false],
+  [["(store).close();"], false],
+  [["(main).close();"], false],
   // One that must stay, saying why on the line before.
   [
     ["// biome-ignore lint/plugin/no-page-window-close: the probe's reason", "window.close();"],

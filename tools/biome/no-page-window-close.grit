@@ -19,13 +19,18 @@ or {
     `window.top`,
     `window.parent`,
     `window.self`,
+    `window.opener`,
+    `globalThis.window`,
+    `window!`,
     `($inner)`
   },
   $target <: not `($inner)` where {
     $inner <: not contains or {
       `window`,
       `top`,
-      `self`
+      `self`,
+      `parent`,
+      `globalThis`
     }
   },
   register_diagnostic(span=$target, message="Don't close the window from the page: Electron destroys it without its close event, so main's last save never runs (#2433). Close the app as a person does: closeAsAPerson (e2e/cdp-app.ts), or BrowserWindow.close() in main.")

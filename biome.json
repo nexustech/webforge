@@ -155,7 +155,9 @@
         "apps/desktop/src/renderer/**/*.tsx",
         "apps/desktop/src/preload/**/*.ts",
         "packages/editor-ui/src/**/*.ts",
-        "packages/editor-ui/src/**/*.tsx"
+        "packages/editor-ui/src/**/*.tsx",
+        "packages/engine/src/**/*.ts",
+        "packages/engine/src/**/*.tsx"
       ],
       "plugins": ["./tools/biome/no-page-window-close.grit"]
     },

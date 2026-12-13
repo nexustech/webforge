@@ -260,7 +260,7 @@ test("an installed 0.0.1 downloads 0.0.2 from its feed, says so, and installs it
   // Closed as the person closes it: the installer starts once Webforge has closed its site.
   const running = child as ChildProcess;
   const exited = once(running, "exit");
-  closeAsAPerson(running);
+  await closeAsAPerson(running);
   await exited;
   await endWebforge();
   await expect.poll(installState, { timeout: 2 * 60_000, intervals: [2_000] }).toBe("0.0.2 idle");

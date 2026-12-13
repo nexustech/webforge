@@ -23,7 +23,7 @@ import { placeCaret } from "../app/caret.js";
 import { desktopVersion } from "../app/launch.js";
 import { saveStatus } from "../app/save-status.js";
 import { CANVAS_FRAME } from "../app/selectors.js";
-import { appWindow, closeAsAPerson, startOverCdp } from "../cdp-app.js";
+import { appWindow, prepareCloseAsAPerson, startOverCdp } from "../cdp-app.js";
 
 // Checks the packaged app (`pnpm e2e:packaged`): electron-builder output with asar, Fuses and the
 // unpacked better-sqlite3 binary. Fuses switch off --inspect, so Playwright's Electron launcher
@@ -442,42 +442,36 @@ test("leaves no copied images in the user's data once it has quit (R13d)", async
   mkdirSync(kept, { recursive: true });
   writeFileSync(join(kept, "a".repeat(64)), "bytes");
 
-  // An edit not yet saved: typed once the editor has saved the site as it opened, then closed
-  // straight away, well inside autosave's 2 s pause.
+  // The site the edit goes in: the one the dialog test made, and the window started over with.
+  expect(await currentProject(page)).toEqual(summary("From the dialog"));
   await expect(saveStatus(page)).toHaveText("Saved", { timeout: 30_000 });
-  const heading = page
-    .frameLocator(CANVAS_FRAME)
-    .locator(".site-heading [contenteditable]")
-    .first();
-  await heading.hover();
-  await heading.click();
-  await placeCaret(heading, "end");
-  await page.keyboard.type(" today");
-  await expect(heading).toHaveText(/ today$/);
-  // The edit has reached the site: waiting for its save.
-  await expect(saveStatus(page)).toHaveAttribute("data-status", "unsaved");
-
-  // The site the edit is in: the last opened, in the tests' folder.
-  const fileName = await page.evaluate(
-    async () =>
-      (
-        await (
-          window as unknown as {
-            webforge: { project: { getCurrent(): Promise<{ fileName: string } | null> } };
-          }
-        ).webforge.project.getCurrent()
-      )?.fileName,
-  );
-  if (fileName === undefined) throw new Error("No site is open to save");
-
-  // Closed as the person closes it, so Webforge saves the edit (#2433) and quits through
-  // will-quit, not a kill.
+  // The close made ready first, so it comes the moment the edit is in, well inside autosave's 2 s:
+  // the edit is in the file only if the close's own save wrote it.
+  const closing = await prepareCloseAsAPerson(running);
   const exited = once(running, "exit");
-  closeAsAPerson(running);
+  try {
+    const heading = page
+      .frameLocator(CANVAS_FRAME)
+      .locator(".site-heading [contenteditable]")
+      .first();
+    await heading.hover();
+    await heading.click();
+    await placeCaret(heading, "end");
+    await page.keyboard.type(" today");
+    await expect(heading).toHaveText(/ today$/);
+    // The edit has reached the site, and isn't saved yet.
+    await expect(saveStatus(page)).toHaveAttribute("data-status", "unsaved");
+
+    // Closed as the person closes it, so Webforge saves the edit (#2433) and quits through
+    // will-quit, not a kill.
+    await closing.close();
+  } finally {
+    closing.dispose();
+  }
   const [code] = (await exited) as [number | null];
 
   expect(code).toBe(0);
-  const site = ProjectStore.open(join(siteDir, fileName), { readOnly: true });
+  const site = ProjectStore.open(join(siteDir, "From the dialog.wforge"), { readOnly: true });
   try {
     expect(JSON.stringify(site.readSite()), "the site, as its close saved it").toContain(" today");
   } finally {

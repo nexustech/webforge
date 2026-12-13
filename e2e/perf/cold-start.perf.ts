@@ -214,12 +214,18 @@ async function timeLaunch(userData: string, { site = true } = {}): Promise<Stage
   let browser: Browser | undefined;
   let page: Page | undefined;
   // Closed as the person closes it, so the profile keeps what Chromium writes on the way out. The
-  // times are taken before this, so how it closes doesn't change them.
+  // times are taken before this, so how it closes doesn't change them. A launch that never showed
+  // its window, or has exited, isn't closed so: its own error stands, and closingWithin's time
+  // limit ends it.
   const app = closingWithin({
     process: () => child,
     close: async () => {
       const exited = once(child, "exit");
-      closeAsAPerson(child);
+      if (page !== undefined && child.exitCode === null && child.signalCode === null) {
+        await closeAsAPerson(child).catch((error: unknown) => {
+          console.log(`[cold start] not closed as a person: ${String(error)}`);
+        });
+      }
       await exited;
     },
   });

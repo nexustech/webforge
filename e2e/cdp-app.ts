@@ -1,4 +1,5 @@
-import { type ChildProcess, execFileSync, spawn } from "node:child_process";
+import { type ChildProcess, spawn } from "node:child_process";
+import { once } from "node:events";
 import { type Browser, chromium, expect, type Page } from "@playwright/test";
 
 // A built Webforge started for a test and driven over DevTools (#1977): the packaged app's specs
@@ -55,11 +56,17 @@ export async function appWindow(browser: Browser): Promise<Page> {
 }
 
 /**
- * What {@link closeAsAPerson} runs in PowerShell on Windows: each visible, unowned top-level window
- * (as the taskbar shows them) of the app's process or a process under it gets `WM_CLOSE`, as its
- * title bar's close button sends it; the count closed is printed. The window belongs to Electron's
- * main process, which can be a child of the one started (Playwright's launch). No other process's
- * windows are touched.
+ * What {@link prepareCloseAsAPerson} runs in PowerShell on Windows. First, before it says `ready`:
+ * - it compiles the window calls;
+ * - it finds the app's processes: the one started, Electron's main process, which owns the window,
+ *   and each process under it that started after its parent from the same executable. A process
+ *   whose parent id was reused by another program, or one the app opened (a browser), is never
+ *   among them.
+ * Then, on a `close` line only, never its input closing:
+ * - each of those processes still the one found (the same start time) has every visible, unowned
+ *   top-level window (as the taskbar shows them) sent `WM_CLOSE`, as its title bar's close button
+ *   sends it;
+ * - the count posted is printed.
  */
 const CLOSE_WINDOWS = String.raw`
 Add-Type -TypeDefinition @'
@@ -73,63 +80,126 @@ public static class WebforgeClose {
   [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr window, uint relation);
   [DllImport("user32.dll")] static extern bool PostMessage(IntPtr window, uint message, IntPtr w, IntPtr l);
   public static int Close(uint[] processes) {
-    int closed = 0;
+    int posted = 0;
     EnumWindows((window, data) => {
       uint id;
       GetWindowThreadProcessId(window, out id);
       // GW_OWNER (4): a window with no owner is one the taskbar shows. WM_CLOSE is 0x10.
       if (Array.IndexOf(processes, id) >= 0 && IsWindowVisible(window) && GetWindow(window, 4) == IntPtr.Zero) {
-        PostMessage(window, 0x10, IntPtr.Zero, IntPtr.Zero);
-        closed++;
+        if (PostMessage(window, 0x10, IntPtr.Zero, IntPtr.Zero)) posted++;
       }
       return true;
     }, IntPtr.Zero);
-    return closed;
+    return posted;
   }
 }
 '@
-$ids = New-Object System.Collections.Generic.List[uint32]
-$ids.Add([uint32]__PID__)
-$all = @(Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId)
+$root = Get-CimInstance Win32_Process -Filter "ProcessId=__PID__"
+if ($null -eq $root) { [Console]::Out.WriteLine('gone'); exit 4 }
+$all = @(Get-CimInstance Win32_Process)
+$app = New-Object System.Collections.Generic.List[object]
+$app.Add($root)
 do {
   $added = $false
   foreach ($each in $all) {
-    if ($ids.Contains([uint32]$each.ParentProcessId) -and -not $ids.Contains([uint32]$each.ProcessId)) {
-      $ids.Add([uint32]$each.ProcessId)
+    if ($app.ProcessId -contains $each.ProcessId) { continue }
+    $parent = $app | Where-Object { $_.ProcessId -eq $each.ParentProcessId } | Select-Object -First 1
+    if ($null -ne $parent -and $each.CreationDate -ge $parent.CreationDate -and $each.ExecutablePath -eq $root.ExecutablePath) {
+      $app.Add($each)
       $added = $true
     }
   }
 } while ($added)
-[WebforgeClose]::Close($ids.ToArray())
+[Console]::Out.WriteLine('ready'); [Console]::Out.Flush()
+if ([Console]::In.ReadLine() -ne 'close') { exit 2 }
+$ids = @($app | Where-Object {
+  $now = Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue
+  $null -ne $now -and [Math]::Abs(($now.StartTime - $_.CreationDate).TotalSeconds) -lt 1
+} | ForEach-Object { [uint32]$_.ProcessId })
+[Console]::Out.WriteLine([WebforgeClose]::Close([uint32[]]$ids))
 `;
 
+/** Whether `child` is still running. */
+const running = (child: ChildProcess) => child.exitCode === null && child.signalCode === null;
+
+/** A close made ready, as {@link prepareCloseAsAPerson} gives it. */
+export type CloseAsAPerson = {
+  /** Closes the app as a person does, at once; resolves once the close is asked for. */
+  close(): Promise<void>;
+  /** Ends what was made ready if `close` never came: in a `finally`. */
+  dispose(): void;
+};
+
 /**
- * Closes the app `child` as a person does, so main's last save runs first (#2433), never with
- * `window.close()` from the page, which destroys the window without its `close` event.
- * - Windows: each window of `child`, or of a process under it, gets the close its title bar's
- *   button sends (`WM_CLOSE`, {@link CLOSE_WINDOWS}). .NET's `Process.CloseMainWindow()` looks at
- *   the one process only, which isn't always the one that owns the window.
+ * Makes ready to close the app `child` as a person does, so main's last save runs first (#2433),
+ * never with `window.close()` from the page, which destroys the window without its `close` event.
+ * The slow part runs here, so `close` acts at once, well inside autosave's 2 s after an edit. For
+ * an app started directly, over DevTools ({@link startOverCdp}, `cold-start.perf.ts`), whose
+ * process is Electron's main: one on the fixture closes through `BrowserWindow.close()` in main.
+ * - Windows: each window of the app's processes gets the close its title bar's button sends
+ *   (`WM_CLOSE`, {@link CLOSE_WINDOWS}). No other program's window is touched. .NET's
+ *   `Process.CloseMainWindow()` finds no main window for Electron's.
  * - macOS and Linux: `SIGTERM`, which Electron turns into `app.quit()` (its `Browser::Quit`): the
  *   path Cmd+Q and a log-out take, asking each window to close through its `close` event.
- * It returns once the close is asked for; the caller waits for the app's exit.
  */
-export function closeAsAPerson(child: ChildProcess): void {
+export async function prepareCloseAsAPerson(child: ChildProcess): Promise<CloseAsAPerson> {
   const pid = child.pid;
-  if (pid === undefined) throw new Error("The app has no process to close");
+  if (pid === undefined || !running(child)) throw new Error("The app has no process to close");
   if (process.platform !== "win32") {
-    child.kill("SIGTERM");
-    return;
+    return {
+      close: async () => {
+        if (running(child)) child.kill("SIGTERM");
+      },
+      dispose: () => undefined,
+    };
   }
-  const script = CLOSE_WINDOWS.replace("__PID__", String(pid));
-  const closed = execFileSync(
+  const shell = spawn(
     "powershell",
     [
       "-NoProfile",
       "-NonInteractive",
       "-EncodedCommand",
-      Buffer.from(script, "utf16le").toString("base64"),
+      Buffer.from(CLOSE_WINDOWS.replace("__PID__", String(pid)), "utf16le").toString("base64"),
     ],
-    { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+    { stdio: ["pipe", "pipe", "inherit"] },
   );
-  if (Number(closed.trim()) < 1) throw new Error(`The app (process ${pid}) has no window to close`);
+  let output = "";
+  shell.stdout.setEncoding("utf8");
+  shell.stdout.on("data", (chunk: string) => {
+    output += chunk;
+  });
+  const exited = once(shell, "exit");
+  try {
+    await expect
+      .poll(() => /^(ready|gone)$/m.exec(output)?.[1], {
+        message: "PowerShell, ready to close the app",
+        timeout: 30_000,
+      })
+      .toBeDefined();
+  } catch (error) {
+    shell.kill();
+    throw error;
+  }
+  if (/^gone$/m.test(output)) throw new Error(`The app (process ${pid}) has gone`);
+  return {
+    async close() {
+      shell.stdin.end("close\n");
+      await exited;
+      const posted = Number(output.trim().split(/\r?\n/).at(-1));
+      if (!(posted >= 1)) throw new Error(`The app (process ${pid}) has no window to close`);
+    },
+    dispose() {
+      if (running(shell)) shell.kill();
+    },
+  };
+}
+
+/** Closes the app `child` as a person does, at once ({@link prepareCloseAsAPerson}). */
+export async function closeAsAPerson(child: ChildProcess): Promise<void> {
+  const closing = await prepareCloseAsAPerson(child);
+  try {
+    await closing.close();
+  } finally {
+    closing.dispose();
+  }
 }
