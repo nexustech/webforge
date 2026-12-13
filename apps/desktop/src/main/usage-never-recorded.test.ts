@@ -10,13 +10,13 @@ import { projectChannels } from "../shared/ipc/project.js";
 import { publishChannels } from "../shared/ipc/publish.js";
 import type { ExportRequest } from "../shared/ipc/site.js";
 import { siteChannels } from "../shared/ipc/site.js";
-import { registerExportHandlers } from "./export-ipc.js";
+import { exportFeature } from "./export-ipc.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { registerMediaHandlers } from "./media-ipc.js";
 import { projectFeature } from "./project-ipc.js";
 import type { ProjectSession } from "./project-session.js";
 import { projectDepsForTest } from "./project-session.test-helper.js";
-import { registerPublishRun } from "./publish-run.js";
+import { publishRunFeature } from "./publish-run.js";
 import { setUsageSink } from "./usage.js";
 import { usageFeature } from "./usage-feature.js";
 import { createUsageSummary, USAGE_FILE } from "./usage-summary.js";
@@ -119,7 +119,7 @@ describe("the usage summary holds nothing of a site (BD-1)", () => {
         durationMs: 80,
       },
     ];
-    registerExportHandlers(ipc, trustedSender, {
+    exportFeature({
       dialogs: {
         chooseExportFolder: async () => `/exports/${MARKER}`,
         chooseExportZip: async () => undefined,
@@ -139,7 +139,7 @@ describe("the usage summary holds nothing of a site (BD-1)", () => {
       }),
       open: async () => "opened",
       show: async () => "opened",
-    });
+    }).register?.(ipc, trustedSender);
     const exportRequest: ExportRequest = {
       snapshot,
       media: [
@@ -168,7 +168,7 @@ describe("the usage summary holds nothing of a site (BD-1)", () => {
     );
 
     // Published: a failure whose error carries the marker.
-    registerPublishRun(ipc, trustedSender, {
+    publishRunFeature({
       site: () => ({
         withStore: async () => {
           throw new Error(`could not read ${MARKER}`);
@@ -186,7 +186,7 @@ describe("the usage summary holds nothing of a site (BD-1)", () => {
       flush: async () => undefined,
       openExternal: async () => undefined,
       holdManifest: () => () => undefined,
-    } as never);
+    } as never).register?.(ipc, trustedSender);
     await invoke(
       publishChannels.publish,
       SESSION,

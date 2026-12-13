@@ -10,7 +10,7 @@ import type { ResponseOf } from "../shared/ipc-api.js";
 import { createCredentialStore } from "./credential-store.js";
 import { reversingCipher } from "./credential-store.test-helper.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
-import { type DestinationsDeps, registerDestinationHandlers } from "./publish-destinations-ipc.js";
+import { type DestinationsDeps, publishDestinationsFeature } from "./publish-destinations-ipc.js";
 import { createPublishSecrets } from "./publish-secrets.js";
 import type { SiteStore } from "./site-store.js";
 
@@ -49,12 +49,12 @@ function handlers({ keychain = true, readOnly = false, siteOpen = true } = {}) {
   const keys = new Map([["5d6e7f80-1a2b-4c3d-8e4f-5a6b7c8d9e0f", "PRIVATE KEY TEXT"]]);
   const test = vi.fn<DestinationsDeps["test"]>(async () => ({ ok: true }));
   const fake = fakeIpc();
-  registerDestinationHandlers(fake.ipc, trustedSender, {
+  publishDestinationsFeature({
     site: () => site,
     secrets,
     keys: { get: (handle) => keys.get(handle) },
     test,
-  });
+  }).register?.(fake.ipc, trustedSender);
   type Save = Parameters<PublishApi["saveDestination"]>;
   const save = (draft: Save[1], signIn: Save[2], trust: Save[3] = { hostKey: HOST_KEY }) =>
     fake.invoke(publishChannels.saveDestination, SESSION, draft, signIn, trust);

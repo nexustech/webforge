@@ -13,10 +13,10 @@ import { fakeIpc } from "./fake-ipc.test-helper.js";
 import { loggedLines, MARKER } from "./log-capture.test-helper.js";
 import { netlifyApiFor, ROSAS } from "./netlify.test-helper.js";
 import { createNetlifySignIns } from "./netlify-auth.js";
-import { registerNetlifyHandlers } from "./netlify-ipc.js";
-import { registerDestinationHandlers } from "./publish-destinations-ipc.js";
-import { createKeyFiles, registerPublishHandlers } from "./publish-ipc.js";
-import { registerPublishRun } from "./publish-run.js";
+import { netlifyFeature } from "./netlify-ipc.js";
+import { publishDestinationsFeature } from "./publish-destinations-ipc.js";
+import { createKeyFiles, publishCallsFeature } from "./publish-ipc.js";
+import { publishRunFeature } from "./publish-run.js";
 import { LIVE, publishableSite } from "./publish-run.test-helper.js";
 import { createPublishSecrets } from "./publish-secrets.js";
 import type { SiteStore } from "./site-store.js";
@@ -169,22 +169,17 @@ async function everyCall() {
   const fake = fakeIpc();
   // Each takes its dependencies as stand-ins; a number or a callback the test needs is its own.
   // The casts are the stand-ins'.
-  registerPublishHandlers(
-    fake.ipc,
-    fake.trustedSender,
-    dependencies(throwing, { timeoutMs: 200 }) as never,
-    throwing() as never,
-  );
-  registerDestinationHandlers(fake.ipc, fake.trustedSender, throwing() as never);
-  registerPublishRun(
-    fake.ipc,
-    fake.trustedSender,
+  publishCallsFeature({
+    parts: dependencies(throwing, { timeoutMs: 200 }) as never,
+    keys: throwing() as never,
+  }).register?.(fake.ipc, fake.trustedSender);
+  publishDestinationsFeature(throwing() as never).register?.(fake.ipc, fake.trustedSender);
+  publishRunFeature(
     dependencies(throwing, { sendProgress: (...sent: unknown[]) => events.push(sent) }) as never,
-  );
-  registerNetlifyHandlers(
+  ).register?.(fake.ipc, fake.trustedSender);
+  netlifyFeature(dependencies(throwing, { accessTimeoutMs: 200 }) as never).register?.(
     fake.ipc,
     fake.trustedSender,
-    dependencies(throwing, { accessTimeoutMs: 200 }) as never,
   );
 
   const entries: readonly IpcEntry[] = [
@@ -301,14 +296,14 @@ async function everyFlow(faults: ReadonlySet<string> = new Set()) {
   const live = { openExternal: async (_url: string) => undefined };
 
   const fake = fakeIpc();
-  registerNetlifyHandlers(fake.ipc, fake.trustedSender, {
+  netlifyFeature({
     signIns,
     site: () => site,
     secrets,
     fetchSite: netlify,
     accessTimeoutMs: 200,
-  });
-  registerDestinationHandlers(fake.ipc, fake.trustedSender, {
+  }).register?.(fake.ipc, fake.trustedSender);
+  publishDestinationsFeature({
     site: () => site,
     secrets,
     keys,
@@ -316,14 +311,12 @@ async function everyFlow(faults: ReadonlySet<string> = new Set()) {
       tested.push(given);
       return { ok: false, code: "network" };
     },
-  });
-  registerPublishHandlers(
-    fake.ipc,
-    fake.trustedSender,
-    { chooseKeyFile: async () => undefined, timeoutMs: 200 },
-    keys,
-  );
-  registerPublishRun(fake.ipc, fake.trustedSender, {
+  }).register?.(fake.ipc, fake.trustedSender);
+  publishCallsFeature({
+    parts: { chooseKeyFile: async () => undefined, timeoutMs: 200 },
+    keys: keys,
+  }).register?.(fake.ipc, fake.trustedSender);
+  publishRunFeature({
     site: () => ({
       ...site,
       staleReason: () => undefined,
@@ -339,7 +332,7 @@ async function everyFlow(faults: ReadonlySet<string> = new Set()) {
     flush: async () => undefined,
     holdManifest: () => () => undefined,
     openExternal: faulted(live, "live", fault, hit).openExternal,
-  });
+  }).register?.(fake.ipc, fake.trustedSender);
 
   const answers: unknown[] = [];
   /** A call's answer, kept to check; one that fails is kept as what it failed with. */

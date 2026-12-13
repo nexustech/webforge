@@ -111,10 +111,13 @@ export function siteOutput(deps: SiteOutputDeps) {
   return {
     export: exportFeature,
     // A page saved as a picture or a PDF (5.22), drawn from a build of its own.
-    preview: previewFeature(preview, {
-      chooseFile: deps.dialogs.preview.choosePageFileToSave,
-      capture: drawPage,
-      write: writePageFile,
+    preview: previewFeature({
+      preview: preview,
+      saves: {
+        chooseFile: deps.dialogs.preview.choosePageFileToSave,
+        capture: drawPage,
+        write: writePageFile,
+      },
     }),
     /**
      * A version's picture (#1561): the page drawn from a build of its own, off screen, as a page
@@ -154,7 +157,7 @@ export function siteOutput(deps: SiteOutputDeps) {
       netlifyApi: netlifyApiFor(deps.packaged),
     }),
     // File-transfer destinations' tests and key files (4.3).
-    publishCalls: publishCallsFeature(deps.dialogs.publish, keys),
+    publishCalls: publishCallsFeature({ parts: deps.dialogs.publish, keys }),
     // Netlify sign-in for publish destinations (4.2): the OAuth client ID is a build setting,
     // empty until Webforge's Netlify app is registered, when only a pasted token works.
     netlify: netlifyFeature({

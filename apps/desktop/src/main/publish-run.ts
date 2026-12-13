@@ -9,7 +9,6 @@ import {
 } from "@webforge/model";
 import { codeHash } from "@webforge/pipeline/light";
 import type { ProjectStore, VersionManifest } from "@webforge/storage";
-import type { IpcMain } from "electron";
 import type { PublishOutcome } from "../shared/export-worker-protocol.js";
 import type { StaleReason } from "../shared/ipc/project.js";
 import type { PublishProgress, PublishResult } from "../shared/ipc/publish.js";
@@ -160,10 +159,11 @@ function failedResult(outcome: Extract<PublishOutcome, { type: "failed" }>): Pub
 }
 
 /**
- * Registers Publish's calls (4.5, ADR 0018): `publish:publish` and its cancel, each publish by the
- * renderer's operation id (#665), its progress sent as it goes. A republish (4.6b) is the same
- * flow with a saved version's id: it reads that version rather than the working copy (so nothing
- * needs saving first), and records where it went on it rather than saving another. A publish:
+ * Publish as a feature (4.5, A12, #2003, ADR 0018), its calls: `publish:publish` and its cancel,
+ * each publish by the renderer's operation id (#665), its progress sent as it goes. A republish
+ * (4.6b) is the same flow with a saved version's id: it reads that version rather than the working
+ * copy (so nothing needs saving first), and records where it went on it rather than saving another.
+ * A publish:
  * 1. asks the window to flush autosave (the window ended its text session before calling), then
  *    reads the site, the manifest of its documents and the destination in one turn of main's
  *    event loop, so no autosave commit lands between them (§3), from the opening the call names
@@ -176,210 +176,212 @@ function failedResult(outcome: Extract<PublishOutcome, { type: "failed" }>): Pub
  *    the manifest it read, recording where it went (or records it on the version republished); a
  *    publish that fails or is cancelled saves and records nothing.
  */
-export function registerPublishRun(
-  ipc: Pick<IpcMain, "handle">,
-  isTrustedSender: (senderUrl: string) => boolean,
-  deps: PublishRunDeps,
-): void {
-  // The publishes under way, by operation: a cancel stops its own.
-  const operations = createOperations();
-  // Where each recent publish went live, by its operation id: the only addresses Open opens.
-  const live = new Map<string, string>();
-  const now = deps.now ?? (() => new Date());
-
-  /** One publish, as the `publish` call asks it; `noteHost` hears where it goes, once known. */
-  const publishOnce = async (
-    sessionId: string,
-    destinationId: string,
-    operationId: string,
-    {
-      replaceOtherSite,
-      versionId,
-    }: { readonly replaceOtherSite: boolean; readonly versionId?: string | undefined },
-    noteHost: (host: (typeof HOST_KINDS)[number]) => void,
-  ): Promise<PublishResult> => {
-    const site = deps.site(sessionId);
-    const cancelled: PublishResult = { status: "cancelled" };
-    return operations.run(
-      operationId,
-      () => cancelled,
-      async (signal, abort): Promise<PublishResult> => {
-        let release: (() => void) | undefined;
-        try {
-          // 1. What the person sees, saved (a saved version needs nothing saved); then all at once:
-          // `work` is synchronous, so nothing commits in between.
-          if (versionId === undefined) await deps.flush();
-          const read = await site.withStore<Read | Unread>(
-            "shared",
-            (store) => {
-              const built = readToPublish(store, versionId, (manifest) => {
-                release = deps.holdManifest(manifest);
-              });
-              if ("reason" in built) return built;
-              return {
-                ...built,
-                // Where the version republished last went live, if it did (4.6b).
-                publishedTo:
-                  versionId === undefined
-                    ? undefined
-                    : store.listVersions().find(({ id }) => id === versionId)?.publishedTo,
-                destination: store
-                  .readMeta("publishDestinations")
-                  .find(({ id }) => id === destinationId),
-                projectId: store.info.projectId,
-              };
-            },
-            (reason) => ({ reason }),
-          );
-          if ("reason" in read) return { status: "failed", reason: read.reason };
-          const { destination, projectId, manifest } = read;
-          if (destination === undefined) return { status: "failed", reason: "no-destination" };
-          noteHost(destination.kind === "netlify" ? "netlify" : destination.settings.protocol);
-          // A version that went live on this Netlify destination: its deploy, if Netlify still has
-          // it, goes live again as it was rather than being built and sent (#70).
-          const restore =
-            destination.kind === "netlify" &&
-            read.publishedTo?.destinationId === destinationId &&
-            read.publishedTo.deploy !== undefined
-              ? read.publishedTo.deploy
-              : undefined;
-
-          // 2. Only the code its owner trusts goes in, and the gate checks what is left.
-          const trusted = await deps.trusted(projectId);
-          const kept = withKeptCode(read.site, trusted);
-          const allowed = kept.settings.allowedExternalUrls;
-          const allowListConfirmed = allowed.length === 0 || trusted(allowListText(allowed));
-          // Site Check's rules (and the site components they read) load with the first publish, not
-          // with main at start-up (#892).
-          const { publishGate } = await import("@webforge/site-check");
-          const mustFix = publishGate(kept, {
-            allowListConfirmed,
-            host: destination.kind === "netlify" ? "netlify" : undefined,
-          });
-          if (mustFix > 0) return { status: "must-fix", count: mustFix };
-
-          // 3. The sign-in, for this destination as the file names it now (S2).
-          const saved = await deps.secrets.signInFor(projectId, destination);
-          if (saved === undefined) return { status: "sign-in-needed" };
-          if (signal.aborted) return cancelled;
-          const outcome = await deps.runner.publish(
-            {
-              type: "publish",
-              site: kept,
-              destination,
-              signIn: saved.signIn,
-              trust: saved.trust,
-              target: {
-                site: { projectId, destinationId },
-                ...(replaceOtherSite ? { replaceOtherSite: true } : {}),
-              },
-              trustedCode: siteCodePieces(kept).map((piece) => codeHash(piece.text)),
-              ...(await deps.fontsOf(kept.theme)),
-              ...(destination.kind === "netlify" && deps.netlifyApi !== undefined
-                ? { netlifyApi: deps.netlifyApi }
-                : {}),
-              ...(restore === undefined ? {} : { restore }),
-            },
-            {
-              // A site replaced while it publishes cancels it, as Cancel would (#663).
-              readMedia: readMediaOrAbort(site, abort),
-              signal,
-              onProgress: (progress) => deps.sendProgress(operationId, progress),
-            },
-          );
-          if (outcome.type === "cancelled") return { status: "cancelled" };
-          if (outcome.type === "failed") return failedResult(outcome);
-
-          // 4. Live: when, kept apart from the versions, so the year Site Check says the site shows
-          // (F-CM-8) survives deleting one. Then the version it built, from the manifest read with
-          // it. Like every automatic version it has no name of its own: the list names it by its
-          // reason and time. A republished version is already saved: it records where it went.
-          const at = now();
-          await recordLive(site, at);
-          const publishedTo: VersionPublish = {
-            destinationId,
-            publishedAt: at.toISOString(),
-            check: outcome.check,
-            ...(outcome.version === undefined ? {} : { deploy: outcome.version }),
-          };
-          const versionSaved =
-            versionId === undefined
-              ? (
-                  await site.saveVersion({
-                    name: "",
-                    reason: "on-publish",
-                    kept: deps.versionsKept(),
-                    documents: manifest,
-                    publishedTo,
-                  })
-                ).status === "saved"
-              : await recordRepublish(site, versionId, publishedTo);
-          if (/^https?:\/\//.test(outcome.url)) {
-            live.set(operationId, outcome.url);
-            // The newest few only: an older publish's success screen has long closed.
-            for (const old of live.keys()) if (live.size > LIVE_KEPT) live.delete(old);
-          }
-          return {
-            status: "published",
-            url: outcome.url,
-            check: outcome.check,
-            uploaded: outcome.uploaded,
-            unchanged: outcome.unchanged,
-            removed: outcome.removed,
-            ...(outcome.restored === true ? { restored: true } : {}),
-            versionSaved,
-          };
-        } catch (error) {
-          logFailure("Webforge could not publish the site", error);
-          return { status: "failed", reason: "unknown" };
-        } finally {
-          release?.();
-        }
-      },
-    );
-  };
-
-  registerDomain(
-    ipc,
-    isTrustedSender,
-    {
-      publish: publishChannels.publish,
-      cancel: publishChannels.cancel,
-      openLive: publishChannels.openLive,
-    },
-    {
-      publish: async (sessionId, destinationId, operationId, choices) => {
-        let host: (typeof HOST_KINDS)[number] | undefined;
-        const result = await publishOnce(sessionId, destinationId, operationId, choices, (kind) => {
-          host = kind;
-        });
-        // Counted in the usage summary (5.40): where it went, or why it failed, by code only.
-        if (result.status === "published" && host !== undefined) {
-          recordUsage({ kind: "published", host });
-        } else if (result.status === "failed") {
-          recordUsage({ kind: "publishFailed", reason: result.reason });
-        }
-        return result;
-      },
-      cancel: (operationId) => {
-        operations.cancel(operationId);
-      },
-      openLive: async (operationId) => {
-        const url = live.get(operationId);
-        if (url === undefined) return false;
-        try {
-          await deps.openExternal(url);
-          return true;
-        } catch (error) {
-          logFailure("Webforge could not open the published site", error);
-          return false;
-        }
-      },
-    },
-  );
-}
-
-/** Publish as a feature of the app (4.5, A12). */
 export function publishRunFeature(deps: PublishRunDeps): AppFeature {
-  return { register: (ipc, isTrustedSender) => registerPublishRun(ipc, isTrustedSender, deps) };
+  return {
+    register(ipc, isTrustedSender) {
+      // The publishes under way, by operation: a cancel stops its own.
+      const operations = createOperations();
+      // Where each recent publish went live, by its operation id: the only addresses Open opens.
+      const live = new Map<string, string>();
+      const now = deps.now ?? (() => new Date());
+
+      /** One publish, as the `publish` call asks it; `noteHost` hears where it goes, once known. */
+      const publishOnce = async (
+        sessionId: string,
+        destinationId: string,
+        operationId: string,
+        {
+          replaceOtherSite,
+          versionId,
+        }: { readonly replaceOtherSite: boolean; readonly versionId?: string | undefined },
+        noteHost: (host: (typeof HOST_KINDS)[number]) => void,
+      ): Promise<PublishResult> => {
+        const site = deps.site(sessionId);
+        const cancelled: PublishResult = { status: "cancelled" };
+        return operations.run(
+          operationId,
+          () => cancelled,
+          async (signal, abort): Promise<PublishResult> => {
+            let release: (() => void) | undefined;
+            try {
+              // 1. What the person sees, saved (a saved version needs nothing saved); then all at
+              // once: `work` is synchronous, so nothing commits in between.
+              if (versionId === undefined) await deps.flush();
+              const read = await site.withStore<Read | Unread>(
+                "shared",
+                (store) => {
+                  const built = readToPublish(store, versionId, (manifest) => {
+                    release = deps.holdManifest(manifest);
+                  });
+                  if ("reason" in built) return built;
+                  return {
+                    ...built,
+                    // Where the version republished last went live, if it did (4.6b).
+                    publishedTo:
+                      versionId === undefined
+                        ? undefined
+                        : store.listVersions().find(({ id }) => id === versionId)?.publishedTo,
+                    destination: store
+                      .readMeta("publishDestinations")
+                      .find(({ id }) => id === destinationId),
+                    projectId: store.info.projectId,
+                  };
+                },
+                (reason) => ({ reason }),
+              );
+              if ("reason" in read) return { status: "failed", reason: read.reason };
+              const { destination, projectId, manifest } = read;
+              if (destination === undefined) return { status: "failed", reason: "no-destination" };
+              noteHost(destination.kind === "netlify" ? "netlify" : destination.settings.protocol);
+              // A version that went live on this Netlify destination: its deploy, if Netlify still
+              // has it, goes live again as it was rather than being built and sent (#70).
+              const restore =
+                destination.kind === "netlify" &&
+                read.publishedTo?.destinationId === destinationId &&
+                read.publishedTo.deploy !== undefined
+                  ? read.publishedTo.deploy
+                  : undefined;
+
+              // 2. Only the code its owner trusts goes in, and the gate checks what is left.
+              const trusted = await deps.trusted(projectId);
+              const kept = withKeptCode(read.site, trusted);
+              const allowed = kept.settings.allowedExternalUrls;
+              const allowListConfirmed = allowed.length === 0 || trusted(allowListText(allowed));
+              // Site Check's rules (and the site components they read) load with the first publish,
+              // not with main at start-up (#892).
+              const { publishGate } = await import("@webforge/site-check");
+              const mustFix = publishGate(kept, {
+                allowListConfirmed,
+                host: destination.kind === "netlify" ? "netlify" : undefined,
+              });
+              if (mustFix > 0) return { status: "must-fix", count: mustFix };
+
+              // 3. The sign-in, for this destination as the file names it now (S2).
+              const saved = await deps.secrets.signInFor(projectId, destination);
+              if (saved === undefined) return { status: "sign-in-needed" };
+              if (signal.aborted) return cancelled;
+              const outcome = await deps.runner.publish(
+                {
+                  type: "publish",
+                  site: kept,
+                  destination,
+                  signIn: saved.signIn,
+                  trust: saved.trust,
+                  target: {
+                    site: { projectId, destinationId },
+                    ...(replaceOtherSite ? { replaceOtherSite: true } : {}),
+                  },
+                  trustedCode: siteCodePieces(kept).map((piece) => codeHash(piece.text)),
+                  ...(await deps.fontsOf(kept.theme)),
+                  ...(destination.kind === "netlify" && deps.netlifyApi !== undefined
+                    ? { netlifyApi: deps.netlifyApi }
+                    : {}),
+                  ...(restore === undefined ? {} : { restore }),
+                },
+                {
+                  // A site replaced while it publishes cancels it, as Cancel would (#663).
+                  readMedia: readMediaOrAbort(site, abort),
+                  signal,
+                  onProgress: (progress) => deps.sendProgress(operationId, progress),
+                },
+              );
+              if (outcome.type === "cancelled") return { status: "cancelled" };
+              if (outcome.type === "failed") return failedResult(outcome);
+
+              // 4. Live: when, kept apart from the versions, so the year Site Check says the site
+              // shows (F-CM-8) survives deleting one. Then the version it built, from the manifest
+              // read with it. Like every automatic version it has no name of its own: the list
+              // names it by its reason and time. A republished version is already saved: it records
+              // where it went.
+              const at = now();
+              await recordLive(site, at);
+              const publishedTo: VersionPublish = {
+                destinationId,
+                publishedAt: at.toISOString(),
+                check: outcome.check,
+                ...(outcome.version === undefined ? {} : { deploy: outcome.version }),
+              };
+              const versionSaved =
+                versionId === undefined
+                  ? (
+                      await site.saveVersion({
+                        name: "",
+                        reason: "on-publish",
+                        kept: deps.versionsKept(),
+                        documents: manifest,
+                        publishedTo,
+                      })
+                    ).status === "saved"
+                  : await recordRepublish(site, versionId, publishedTo);
+              if (/^https?:\/\//.test(outcome.url)) {
+                live.set(operationId, outcome.url);
+                // The newest few only: an older publish's success screen has long closed.
+                for (const old of live.keys()) if (live.size > LIVE_KEPT) live.delete(old);
+              }
+              return {
+                status: "published",
+                url: outcome.url,
+                check: outcome.check,
+                uploaded: outcome.uploaded,
+                unchanged: outcome.unchanged,
+                removed: outcome.removed,
+                ...(outcome.restored === true ? { restored: true } : {}),
+                versionSaved,
+              };
+            } catch (error) {
+              logFailure("Webforge could not publish the site", error);
+              return { status: "failed", reason: "unknown" };
+            } finally {
+              release?.();
+            }
+          },
+        );
+      };
+
+      registerDomain(
+        ipc,
+        isTrustedSender,
+        {
+          publish: publishChannels.publish,
+          cancel: publishChannels.cancel,
+          openLive: publishChannels.openLive,
+        },
+        {
+          publish: async (sessionId, destinationId, operationId, choices) => {
+            let host: (typeof HOST_KINDS)[number] | undefined;
+            const result = await publishOnce(
+              sessionId,
+              destinationId,
+              operationId,
+              choices,
+              (kind) => {
+                host = kind;
+              },
+            );
+            // Counted in the usage summary (5.40): where it went, or why it failed, by code only.
+            if (result.status === "published" && host !== undefined) {
+              recordUsage({ kind: "published", host });
+            } else if (result.status === "failed") {
+              recordUsage({ kind: "publishFailed", reason: result.reason });
+            }
+            return result;
+          },
+          cancel: (operationId) => {
+            operations.cancel(operationId);
+          },
+          openLive: async (operationId) => {
+            const url = live.get(operationId);
+            if (url === undefined) return false;
+            try {
+              await deps.openExternal(url);
+              return true;
+            } catch (error) {
+              logFailure("Webforge could not open the published site", error);
+              return false;
+            }
+          },
+        },
+      );
+    },
+  };
 }
