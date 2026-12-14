@@ -259,23 +259,6 @@ describe("deferredCommands when a held action throws (#2437)", () => {
     expect(ran).toEqual(["first", "sent"]);
   });
 
-  it("holds an action back while the held ones run, until its own text is sent", () => {
-    const commands = setup();
-    pending = true;
-    commands.whenSent(() => {
-      ran.push("outer");
-      // More keystrokes are on their way: this waits for them, not for the batch now running.
-      pending = true;
-      commands.whenSent(action("inner"));
-    });
-
-    vi.advanceTimersByTime(500);
-    expect(ran).toEqual(["outer"]);
-    vi.advanceTimersByTime(500);
-
-    expect(ran).toEqual(["outer", "inner"]);
-  });
-
   /**
    * Holds an action that, as it runs, holds a second back with keystrokes on their way (#2460):
    * "first", then "second" once its own text is sent.
@@ -288,6 +271,18 @@ describe("deferredCommands when a held action throws (#2437)", () => {
       commands.whenSent(action("second"));
     });
   };
+
+  it("holds an action back while the held ones run, until its own text is sent", () => {
+    const commands = setup();
+    // The second waits for its own keystrokes, not for the batch now running.
+    holdOneWithinAnother(commands);
+
+    vi.advanceTimersByTime(500);
+    expect(ran).toEqual(["first"]);
+    vi.advanceTimersByTime(500);
+
+    expect(ran).toEqual(["first", "second"]);
+  });
 
   it("leaves an action held back while a batch runs to its own send, though edited() came twice in the tick (#2460)", async () => {
     const commands = setup();

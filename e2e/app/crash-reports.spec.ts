@@ -96,6 +96,30 @@ test("an unhandled error in the main process leaves a report without its message
   });
 });
 
+test("an error a timer throws in the window leaves a report without its message (#2461)", async ({
+  app,
+}) => {
+  await editorShown(app);
+
+  // As the canvas's history handlers report a handler's error, on a tick of its own once all have
+  // run (reportLater, packages/engine/src/run-each.ts): the window's error reporting must catch it.
+  // Its message quotes the site, as a bug handling its content could.
+  const window = await app.firstWindow();
+  await window.evaluate((text) => {
+    setTimeout(() => {
+      throw new Error(`Could not undo "${text}"`);
+    }, 0);
+  }, SECRET);
+
+  const { name, report } = await onlyReport();
+  expect(name).toMatch(/^crash-\d{8}-\d{6}-renderer\.json$/);
+  expect(report).toMatchObject({
+    process: "renderer",
+    kind: "uncaught-error",
+    error: { name: "Error" },
+  });
+});
+
 test.describe(() => {
   // Skipped before the fixture launches the app.
   test.skip(
