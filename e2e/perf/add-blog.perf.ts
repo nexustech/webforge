@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
 import { editor } from "../app/editor.js";
@@ -19,6 +19,8 @@ let app: ElectronApplication;
 let page: Page;
 
 test.beforeAll(async () => {
+  // A failed run leaves no figures behind to be read as this one's.
+  rmSync(RESULTS, { force: true });
   app = await launchDesktopApp({ motion: true });
   page = await app.firstWindow();
   await waitForCanvas(page);
@@ -50,6 +52,9 @@ async function addBlog(): Promise<{ readonly clickMs: number; readonly longestMs
   await right.getByRole("button", { name: "Add Page" }).click();
   const blog = page.getByRole("menuitem", { name: "Blog", exact: true });
   await expect(blog).toBeVisible();
+  // Playwright's own waits for the item, outside the clock: the menu's opening animation, until
+  // the item stands still and takes the pointer. Only the click is timed.
+  await blog.click({ trial: true, timeout: 60_000 });
   await page.evaluate(() => {
     (window as unknown as { __blogLongTasks: number[] }).__blogLongTasks.length = 0;
   });
