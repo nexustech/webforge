@@ -22,6 +22,13 @@ const PROBES: GritProbes = [
   [["const names = [LEFT_PANELS];"], true],
   [['const left = page.getByRole("region", { name: /^Left panels$/ });'], true],
   [['import { RIGHT_PANELS as R } from "./selectors.js";', "void R;"], true],
+  // A regex whatever its case (#2456): its flags sit in its source.
+  [['const right = page.getByRole("region", { name: /right panels/i });'], true],
+  // Re-exported, aliased or not (#2456).
+  [['export { LEFT_PANELS as L } from "./selectors.js";'], true],
+  [['export { RIGHT_PANELS } from "./selectors.js";'], true],
+  // A test's title or step naming them is refused too (#2456): reworded, or kept with its reason.
+  [['test("folds the Left panels", () => undefined);'], true],
   // editor(page)'s locators, other regions, and words that only look alike.
   [["const left = editor(page).left;"], false],
   [["const strip = editor(page).leftStrip;"], false],
@@ -29,6 +36,8 @@ const PROBES: GritProbes = [
   [['const hint = "Show the left panels";'], false],
   [['const text = "Left panelsBox";'], false],
   [["const LEFT_PANELS_SHOWN = true;"], false],
+  [["const rx = /left panelsBox/i;"], false],
+  [['export { LEFT_PANELS_SHOWN } from "./other.js";'], false],
   // One that must stay, saying why on the line before.
   [
     [
@@ -44,6 +53,7 @@ const DECLARATIONS = [
   "type Found = { left: unknown; leftStrip: unknown };",
   "declare const page: { getByRole(role: string, o: object): unknown; locator(s: string): unknown };",
   "declare function editor(page: unknown): Found;",
+  "declare function test(title: string, body: () => void): void;",
 ];
 
 const folder = tempDirForFile("inline-side-panels-");
