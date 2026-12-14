@@ -437,7 +437,8 @@ export default {
         "@webforge/site-check/testing (#2324) builds the site its rules' read-count test and " +
         "benchmarks share: those may take it, and nothing the app ships.",
       from: {
-        pathNot: ["\\.test\\.tsx?$", "^bench/", "^packages/site-check/src/testing\\.ts$"],
+        // `bench/` takes it too, but `pnpm deps` doesn't scan `bench/`, so it needs no exception.
+        pathNot: ["\\.test\\.tsx?$", "^packages/site-check/src/testing\\.ts$"],
       },
       to: { path: "^packages/site-check/src/testing\\.ts$" },
     },

@@ -2,7 +2,7 @@ import { publishedSite } from "@webforge/model";
 import { checkSite, runRule, SITE_CHECK_RULES } from "@webforge/site-check";
 import { everyRuleInput, withEveryRulesParts } from "@webforge/site-check/testing";
 import { CATALOGUE } from "@webforge/site-components/catalogue-data";
-import { describe, test } from "vitest";
+import { beforeAll, describe, test } from "vitest";
 import { measure } from "./measure.js";
 import { largeSite, PAGES } from "./sites.js";
 
@@ -30,7 +30,11 @@ const RULE_RUNS = { iterations: 30, time: 0, warmupIterations: 3 };
 // The site has a post and a rule of custom CSS for each page, and the inputs that let every rule
 // run (`@webforge/site-check/testing`), as the read-count test's does.
 describe(`Site Check's rules, each on a site of ${PAGES} large pages`, () => {
-  const input = everyRuleInput(withEveryRulesParts(largeSite()), CATALOGUE);
+  let input: ReturnType<typeof everyRuleInput>;
+  // Built once the suite runs, not as it's collected.
+  beforeAll(() => {
+    input = everyRuleInput(withEveryRulesParts(largeSite()), CATALOGUE);
+  });
 
   test("the published copy the rules share, made once a check", async ({ bench }) => {
     await measure(

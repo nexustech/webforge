@@ -24,12 +24,13 @@ import type { CheckRule } from "./types.js";
 
 /**
  * The most reads a rule may make of each node of the site (its objects and values). The most today
- * is *Underlined text*'s 4.60, then *Broken links*' and *Draft links*' 3.39, *Sample details*' 3.22
- * and *Placeholder text*'s 3.05 (#2324). The counts don't vary, so this is room for an honest
- * change, not for noise. The costliest walking the site twice reads 9.2, and fails; a rule under 4
- * walking twice doesn't, and only its benchmark sees it.
+ * is *Underlined text*'s 4.74, then *Broken links*' and *Draft links*' 3.39, *Sample details*' 3.35
+ * and *Placeholder text*'s 3.19 (#2324): a quarter over the most. The counts don't vary, so this is
+ * room for an honest change, not for noise. Any of those five walking the site twice reads 6.4 or
+ * more, and fails; a rule under 3 walking twice doesn't (*Contrast*, 2.81, reads 5.6), and only its
+ * benchmark sees it.
  */
-const READS_PER_NODE = 8;
+const READS_PER_NODE = 6;
 
 /**
  * How much more a rule may read of a site twice the size: a rule that walks the site once reads
@@ -40,8 +41,8 @@ const GROWTH = 2.1;
 
 /**
  * The rules that read the site's settings, not its pages or posts: the same few reads whatever its
- * size, at least one. Every other rule reads at least once for each published page and post, so a
- * rule whose part the fixture lacks can't pass untested.
+ * size, at least one. Every other rule reads at least as many times as the site has published pages
+ * and posts, so a rule whose part the fixture lacks can't pass untested.
  */
 const SITE_WIDE = new Set([
   "homePage",
@@ -86,25 +87,31 @@ function counted<T>(value: T, count: { reads: number }, seen = new WeakMap<objec
 }
 
 /**
- * What Site Check reads of a site of `pages` pages, each rule run by `runRule` as a check runs it:
- * the published copy it makes once for all the rules, counted on its own, then each rule, on that
- * copy or, for a rule of drafts, on the site.
+ * What Site Check reads of a site of `pages` pages, as `runRule` gives it to each rule: the
+ * published copy it makes once for all the rules, counted on its own, then each rule on that copy
+ * or, for a rule of drafts, on the site. The copy itself is counted for each rule, its own pages
+ * map and page order too, which a count through `runRule` would miss, as the copy is a plain
+ * object made from the site (`publishedSite`). The test of *Draft links* below holds that
+ * `runRule` gives the rules of drafts the site.
  */
 function readsOf(pages: number) {
   const site = largeSite(pages);
-  // One counter, reset for each rule: `runRule` keeps the published copy by the site it was given.
-  const count = { reads: 0 };
-  const input = everyRuleInput(counted(site, count), CATALOGUE);
-  runRule({ id: "preparing", level: "tip", check: () => [] }, input);
-  const preparing = count.reads;
+  const preparing = { reads: 0 };
+  publishedSite(counted(site, preparing));
+  const published = publishedSite(site);
   const rules = new Map<string, number>();
   for (const rule of SITE_CHECK_RULES) {
-    count.reads = 0;
-    runRule(rule, input);
+    const count = { reads: 0 };
+    rule.check(everyRuleInput(counted(rule.drafts === true ? site : published, count), CATALOGUE));
     rules.set(rule.id, count.reads);
   }
   // A page a rule reads at least once is a published one: the copy leaves the drafts out.
-  return { nodes: nodes(site), pages: publishedSite(site).pageOrder.length, preparing, rules };
+  return {
+    nodes: nodes(site),
+    pages: published.pageOrder.length,
+    preparing: preparing.reads,
+    rules,
+  };
 }
 
 describe("what Site Check reads of a site (ADR 0016, #2324)", () => {
