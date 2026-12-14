@@ -179,6 +179,23 @@ describe("Markdown that never closes (#974)", () => {
     expect(inlineMarkdown("*__a__*")).toBe("<em><strong>a</strong></em>");
     expect(inlineMarkdown("_**a**_")).toBe("<em><strong>a</strong></em>");
     expect(inlineMarkdown("***a***")).toBe("<strong><em>a</em></strong>");
+    // A form line: several blanks, and real emphasis beside them, which stays (PR 2489's review).
+    for (const text of [
+      "Sign: ____ date: ____",
+      "Name: ______ Phone: ______",
+      "Password: ****** PIN: ****",
+      "Q1: ______. Q2: ______.",
+    ]) {
+      expect(markdownToRichText(text), text).toBe(`<p>${text}</p>`);
+      expect(inlineMarkdown(text), text).toBe(text);
+    }
+    expect(inlineMarkdown("Password: ****** **required**")).toBe(
+      "Password: ****** <strong>required</strong>",
+    );
+    expect(inlineMarkdown("Name: ______ __Required__")).toBe(
+      "Name: ______ <strong>Required</strong>",
+    );
+    expect(inlineMarkdown("A ****** B **c**")).toBe("A ****** B <strong>c</strong>");
     // A heading with no text is no bold paragraph around nothing; it still ends the one before.
     expect(markdownToRichText("# ")).toBe("");
     expect(markdownToRichText("Text\n## \nMore")).toBe("<p>Text</p><p>More</p>");

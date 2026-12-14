@@ -167,9 +167,12 @@ function elementsOf(text: string): Elements {
  * element instead, and one right after its closing tag may close in it, so `***a***`, whose `**`
  * pass left `<strong>*a</strong>*`, is `<strong><em>a</em></strong>`.
  *
- * And it wraps something other than its own mark: a run of the mark with nothing between, as a
- * fill-in blank's `______` or `******`, stays text, as in CommonMark (#2416). The other mark, and an
- * element an earlier pass made, are something; spaces aren't.
+ * A run of the mark is one delimiter run, as in CommonMark (#2416): one followed by a space can't
+ * open, and one right after a space can't close, so a form's `Sign: ____ date: ____` stays as
+ * written. And it wraps something other than its own mark: a run with nothing between, as a fill-in
+ * blank's `______` or `******`, stays text. The other mark is something, and so is an earlier
+ * element's text, but for this pass's mark: spaces aren't. So `_**_**_`, which CommonMark makes
+ * `<em><strong>_</strong></em>`, stays `_<strong>_</strong>_` (#2492).
  */
 function emphasis(text: string, mark: string, tag: "strong" | "em", flanked: boolean): string {
   if (!text.includes(mark)) return text;
@@ -196,6 +199,23 @@ function emphasis(text: string, mark: string, tag: "strong" | "em", flanked: boo
     const counts = at >= tagEnds && code !== markCode && !isSpace(code);
     something[at + 1] = (something[at] ?? 0) + (counts ? 1 : 0);
   }
+  // Where each run of the mark's character ends, and where it starts: a run is one delimiter run,
+  // so one followed by a space can't open and one right after a space can't close. Each found once.
+  const runEnd = new Int32Array(length + 1).fill(length);
+  for (let at = length - 1; at >= 0; at--) {
+    runEnd[at] = text.charCodeAt(at) === markCode ? (runEnd[at + 1] ?? length) : at;
+  }
+  const runStart = new Int32Array(length);
+  for (let at = 0; at < length; at++) {
+    const inRun =
+      at > 0 && text.charCodeAt(at) === markCode && text.charCodeAt(at - 1) === markCode;
+    runStart[at] = inRun ? (runStart[at - 1] ?? at) : at;
+  }
+  /** Whether the run of marks at `at` is followed by something that isn't a space. */
+  const runOpens = (at: number) => {
+    const after = runEnd[at] ?? length;
+    return after < length && !isSpace(text.charCodeAt(after));
+  };
   /** Whether `text` from `from` to `to` holds something to wrap. */
   const holdsSomething = (from: number, to: number) =>
     (something[to] ?? 0) > (something[from] ?? 0);
@@ -211,6 +231,7 @@ function emphasis(text: string, mark: string, tag: "strong" | "em", flanked: boo
       close < end &&
       (elements.owner(close) !== owner ||
         isSpace(text.charCodeAt(close - 1)) ||
+        isSpace(text.charCodeAt((runStart[close] ?? close) - 1)) ||
         !apart(close + size))
     ) {
       close = text.indexOf(mark, close + 1);
@@ -245,7 +266,7 @@ function emphasis(text: string, mark: string, tag: "strong" | "em", flanked: boo
   for (let at = text.indexOf(mark); at !== -1; ) {
     const first = at + size;
     // Its text is a character at least, ends before the line does, and is in one element.
-    if (first < length && !isSpace(text.charCodeAt(first))) {
+    if (first < length && !isSpace(text.charCodeAt(first)) && runOpens(at)) {
       let owner = elements.owner(at);
       let close = apart(at - 1) ? nearestClose(owner, first + 1) : length;
       // Where the element it makes opens: at the mark, or before the element the mark starts, if
@@ -272,7 +293,8 @@ function emphasis(text: string, mark: string, tag: "strong" | "em", flanked: boo
       if (
         close < length &&
         lineBreak >= close &&
-        (holdsSomething(opens, at) || holdsSomething(first, closing))
+        // What it wraps after the mark: before it there's at most the element's opening tag.
+        holdsSomething(first, closing)
       ) {
         out +=
           `${text.slice(from, opens)}<${tag}>${text.slice(opens, at)}` +
