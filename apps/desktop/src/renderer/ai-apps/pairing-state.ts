@@ -2,6 +2,7 @@ import { t } from "@webforge/i18n";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { AI_CLIENTS, type AiClientId, clientOf } from "../../shared/ai-clients/index.js";
 import type { McpApi, McpInstallResult, McpStatus } from "../../shared/ipc/mcp.js";
+import { createGenerations, type StoreChange } from "../editor/generations.js";
 import type { Loaded } from "../editor/loaded.js";
 import { reportFailure } from "../log.js";
 
@@ -137,7 +138,7 @@ type PairingStateApi = {
   dispose(): void;
 };
 
-type Change = Partial<PairingState> | ((state: PairingState) => Partial<PairingState>);
+type Change = StoreChange<PairingState>;
 
 /** The shown pairing's app as `status` lists it now: none once its key ran out unused, or it was removed. */
 export const shownAppIn = (
@@ -183,16 +184,10 @@ export function createPairingState(deps: PairingStateDeps): PairingStateApi {
     withoutAddress: 0,
   }));
 
-  // Raised by `dispose`: what was started before it sets nothing after. Not an end, as React's
-  // Strict Mode draws the dialog again after letting it go.
-  let generation = 0;
+  // Ended by `dispose`: what was started before it sets nothing after.
+  const lifetime = createGenerations(state);
   /** Sets state for what starts now, until `dispose`. */
-  const setter = () => {
-    const started = generation;
-    return (change: Change) => {
-      if (started === generation) state.setState(change);
-    };
-  };
+  const setter = lifetime.setter;
   const failed = () => notify(t("aiApps.failed"));
   /** Takes the status a change answers with, or says it failed. */
   const act = (set: (change: Change) => void, work: Promise<McpStatus>) =>
@@ -310,7 +305,6 @@ export function createPairingState(deps: PairingStateDeps): PairingStateApi {
       const { adding } = state.getState();
       if (adding === null || addInFlight) return;
       addInFlight = true;
-      const started = generation;
       const set = setter();
       const run = async () => {
         const result = await mcp
@@ -324,7 +318,7 @@ export function createPairingState(deps: PairingStateDeps): PairingStateApi {
           return set({ addError: t(`aiApps.add.failed.${result.status}`) });
         }
         // Gone meanwhile: nothing to show it in, nor to read the status for.
-        if (started !== generation) return;
+        if (!set.live()) return;
         const pairedAt = clock();
         set({
           adding: null,
@@ -375,7 +369,7 @@ export function createPairingState(deps: PairingStateDeps): PairingStateApi {
     },
     dispose() {
       api.close();
-      generation += 1;
+      lifetime.end();
       stopTick();
     },
   };
