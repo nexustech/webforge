@@ -48,15 +48,45 @@ describe("the quarantines in a test file (#2473)", () => {
     ]);
   });
 
+  it("takes a fixme's issue from its “Quarantined” comment before its title or body", () => {
+    const text = lines(
+      "// Quarantined on Windows (#2603): its PDF runs out of time there.",
+      'test.fixme("saves the page (#1508)", async () => {',
+      "  // Two saves (#1600).",
+      "});",
+    );
+
+    expect(found("e2e/app/save-page.spec.ts", text)).toEqual([
+      { file: "e2e/app/save-page.spec.ts", line: 2, kind: "playwright", issue: 2603 },
+    ]);
+  });
+
+  it("reads a call to its closing bracket, not one inside a string", () => {
+    const text = lines(
+      "test.fixme(",
+      '  "the menu :) reopens too slowly",',
+      '  "#2421: on macOS",',
+      ");",
+    );
+
+    expect(found("e2e/app/menu.spec.ts", text)).toEqual([
+      { file: "e2e/app/menu.spec.ts", line: 1, kind: "playwright", issue: 2421 },
+    ]);
+  });
+
   it("finds test.describe.fixme and setup.fixme", () => {
     const text = lines(
       'test.describe.fixme("the export dialog (#2500)", () => {});',
       'setup.fixme(true, "#2501: the sign-in hangs");',
+      // A skip in an E2E file is Playwright's, not Vitest's.
+      "// Quarantined on macOS (#2502): the sign-in's window opens behind.",
+      'test.skip(process.platform === "darwin", "signs in");',
     );
 
     expect(found("e2e/app/auth.setup.ts", text)).toEqual([
       { file: "e2e/app/auth.setup.ts", line: 1, kind: "playwright", issue: 2500 },
       { file: "e2e/app/auth.setup.ts", line: 2, kind: "playwright", issue: 2501 },
+      { file: "e2e/app/auth.setup.ts", line: 4, kind: "playwright", issue: 2502 },
     ]);
   });
 

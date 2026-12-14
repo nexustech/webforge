@@ -6,7 +6,8 @@
 // - **Playwright:** `test.fixme(`, `test.describe.fixme(` or `setup.fixme(`, its issue in its
 //   arguments (to the call's closing bracket, however it's wrapped), or else in the comment above;
 // - **Vitest:** `it.skip(`, `test.skip(`, `describe.skip(`, `test.describe.skip(` or their
-//   `skipIf(`, under a comment that starts "Quarantined" and names its issue, as
+//   `skipIf(`, under a comment that starts "Quarantined" and names its issue (a skip of
+//   Playwright's in an E2E file the same, labelled Playwright), as
 //   `// Quarantined on Windows (#2324): …`. A skip without one is a platform's or a test's own, not
 //   a quarantine;
 // - **A dialog-fit case left out on a system:** its `when:` (or `when(`) in
@@ -72,18 +73,26 @@ function firstIssue(texts: readonly string[]): number | undefined {
   return undefined;
 }
 
-/** The text of the call that opens on line `index`, to its matching closing bracket. */
+/**
+ * The text of the call that opens on line `index`, to its matching closing bracket: brackets inside
+ * a string don't count.
+ */
 function callAt(lines: readonly string[], index: number): string {
   const opening = (lines[index] ?? "").slice((lines[index] ?? "").indexOf("("));
   const parts: string[] = [];
   let depth = 0;
+  let quote: string | undefined;
   for (let at = index; at < lines.length; at++) {
     const part = at === index ? opening : (lines[at] ?? "");
     parts.push(part);
-    for (const char of part) {
-      if (char === "(") depth++;
-      if (char === ")") depth--;
-      if (depth === 0) return parts.join("\n");
+    for (let char = 0; char < part.length; char++) {
+      const each = part[char];
+      if (quote !== undefined) {
+        if (each === "\\") char++;
+        else if (each === quote) quote = undefined;
+      } else if (each === '"' || each === "'" || each === "`") quote = each;
+      else if (each === "(") depth++;
+      else if (each === ")" && --depth === 0) return parts.join("\n");
     }
   }
   return parts.join("\n");
@@ -115,15 +124,20 @@ export function quarantinesIn(
     const at = { file, line: index + 1 };
     const since = quarantined === undefined ? [at.line] : [at.line, quarantined.line];
     if (FIXME.test(line)) {
-      const above = quarantined?.text ?? [...comment].reverse();
-      quarantines.push({
-        ...at,
-        kind: "playwright",
-        issue: firstIssue([callAt(lines, index), ...above]),
-        since,
-      });
+      // The "Quarantined" comment's issue first: a title or a body may name another, closed one.
+      const issue = firstIssue([
+        ...(quarantined?.text ?? []),
+        callAt(lines, index),
+        ...[...comment].reverse(),
+      ]);
+      quarantines.push({ ...at, kind: "playwright", issue, since });
     } else if (quarantined !== undefined && (SKIP.test(line) || WHEN.test(line))) {
-      const kind = SKIP.test(line) ? "vitest" : "dialog-fit";
+      // A skip in an E2E file is Playwright's `test.skip`, not Vitest's.
+      const kind = WHEN.test(line)
+        ? "dialog-fit"
+        : file.startsWith("e2e/")
+          ? "playwright"
+          : "vitest";
       quarantines.push({ ...at, kind, issue: firstIssue(quarantined.text), since });
     } else if (QUARANTINED.test(line) && !QUARANTINED.test(lines[index - 1] ?? "")) {
       // The comment's first line: the code after the comment must skip something.
