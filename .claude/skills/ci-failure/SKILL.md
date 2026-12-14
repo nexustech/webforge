@@ -49,7 +49,12 @@ gh run view <run> --json headSha,conclusion,jobs
    - Search the open `found-by/ci` issues first, and say on the PR that you're filing: one timeout was filed twice, seconds apart (#2224 and #2225). The nightly report comments on an open issue rather than opening another.
 2. **If the PR has auto-merge on**, file the issue first, or ask the coordinating session to turn auto-merge off, before the re-run starts. Don't turn it off yourself: nothing would tell the coordinating session to turn it back on. A passing re-run merges at once (PR 2152).
 3. **Re-run**, then put the result on the issue.
-4. **Quarantine within 24 hours**: `test.fixme` with the issue's number; a story screenshot goes in `QUARANTINED_SCREENSHOTS` in `e2e/visual/stories.spec.ts`.
+4. **Quarantine within 24 hours**, in a form `pnpm quarantines` counts:
+   - a Playwright test: `test.fixme` with the issue's number;
+   - a Vitest test: `it.skip(` or `it.skipIf(…)(` under a comment that starts "Quarantined" and names the issue, as `// Quarantined on Windows (#2324): …` (Vitest has no `fixme`);
+   - a story's screenshot: its entry in `QUARANTINED_SCREENSHOTS` in `e2e/visual/stories.spec.ts`.
+
+   When the fix removes the skip, remove its comment too.
 5. **Fixed or deleted within a week.**
 
 ## 6. Push the fix
