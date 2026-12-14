@@ -200,8 +200,8 @@ const NO_SELECTION: SelectionAdapter<null> = { get: () => null, restore: () => u
  *
  * It tells the listeners as they are while it goes, as zustand's own loop did, not a copy taken
  * first: React unsubscribes a component that a listener's synchronous render unmounts, and a copy
- * would still tell it. Deliberately unlike the engine's `runHistoryHandlers`, which runs a copy, so that a
- * handler subscribing again isn't run again in the same round (#2461).
+ * would still tell it. Deliberately unlike the engine's `runHistoryHandlers`, which runs a copy,
+ * so that a handler subscribing again isn't run again in the same round (#2461).
  */
 function createTellingStore<T>(initial: T) {
   const inner = createStore<T>()(() => initial);
