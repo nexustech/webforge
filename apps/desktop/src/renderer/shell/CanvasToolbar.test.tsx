@@ -16,6 +16,7 @@ import { headerToolbar } from "../editor/HeaderToolbar.js";
 import { HEADING_LEVELS, headingToolbar } from "../editor/HeadingToolbar.js";
 import { CanvasTop } from "../testing/canvas-top.test-helper.js";
 import { preferencesForTest, sessionWith } from "../testing/fixtures.js";
+import { fakeResizeObservers } from "../testing/resize-observers.test-helper.js";
 import { CanvasToolbar } from "./CanvasToolbar.js";
 import { viewportFor, widthOf } from "./canvas-size.js";
 import { type CanvasZoom, connectCanvasView, createCanvasView } from "./canvas-view.js";
@@ -500,42 +501,12 @@ describe("a narrow toolbar (#1008)", () => {
         Reflect.deleteProperty(HTMLElement.prototype, key);
       });
     }
-    // The toolbar's resizes, as the window's would reach it: through its ResizeObserver, which
-    // happy-dom never calls. A render alone measures it only when its content changed (#2488).
-    const observers: { readonly callback: ResizeObserverCallback; readonly targets: Element[] }[] =
-      [];
-    vi.stubGlobal(
-      "ResizeObserver",
-      class {
-        readonly observed: { callback: ResizeObserverCallback; targets: Element[] };
-        constructor(callback: ResizeObserverCallback) {
-          this.observed = { callback, targets: [] };
-          observers.push(this.observed);
-        }
-        observe(target: Element) {
-          this.observed.targets.push(target);
-        }
-        unobserve() {}
-        disconnect() {
-          this.observed.targets = [];
-        }
-      },
-    );
-    onTestFinished(() => {
-      vi.unstubAllGlobals();
-    });
+    // The toolbar's resizes, as the window's would reach it: through its ResizeObserver.
+    const observers = fakeResizeObservers();
     return (next: number) => {
       measures.clientWidth = next;
       measures.scrollWidth = Math.max(next, content);
-      // Only the observers of the toolbar, which is what resized, each told of its own entry.
-      act(() => {
-        for (const { callback, targets } of observers) {
-          const toolbars = targets.filter((target) => target.getAttribute("role") === "toolbar");
-          if (toolbars.length === 0) continue;
-          const entries = toolbars.map((target) => ({ target }) as ResizeObserverEntry);
-          callback(entries, {} as ResizeObserver);
-        }
-      });
+      observers.resize(screen.getByRole("toolbar", { name: "Canvas", hidden: true }));
     };
   }
 

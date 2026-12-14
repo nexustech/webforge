@@ -28,30 +28,54 @@ export function nextFitLevel(
   return below !== undefined && width >= below + margin ? level - 1 : level;
 }
 
+/** What a toolbar's fit is told of its content, besides what it measures. */
+export type FitKeys = {
+  /**
+   * Another trail of crumbs, say: a new key starts afresh from level 0. What the last content
+   * needed says nothing of the next, and the toolbar stays mounted, keeping the focus in it (#1458).
+   */
+  readonly content?: string | undefined;
+  /**
+   * What a render may grow a control with (the page picker's title, the size read-out): a new key
+   * measures in that render, before paint, at the level drawn. Without one, a control grown in a
+   * render is fitted as it's resized, a frame later.
+   */
+  readonly shown?: string | undefined;
+  /** As {@link nextFitLevel}'s. */
+  readonly margin?: number | undefined;
+};
+
 /**
- * The level {@link nextFitLevel} gives the toolbar `ref` points at, measured as the toolbar or any
- * of its controls is resized, and after a render that draws another level. The toolbar hides its
- * overflow, so its scroll width is what its content takes. A new `content` key (another trail of
- * crumbs) starts afresh from level 0: what the last content needed says nothing of the next, and
- * the toolbar stays mounted, keeping the focus in it (#1458). A loaded font measures again too: it
- * changes the content's width, not the toolbar's. `margin` as {@link nextFitLevel}'s.
+ * The level {@link nextFitLevel} gives the toolbar `ref` points at. The toolbar hides its overflow,
+ * so its scroll width is what its content takes. It's measured:
+ * - after a render that draws another level, or a new `content` or `shown` key ({@link FitKeys}),
+ *   before paint;
+ * - as the toolbar or any element directly in it is resized, and as one is added;
+ * - as a font loads: it changes the content's width, not the toolbar's.
+ *
+ * Not after every render (#2488): a measure in a render forces a layout, and a page switch
+ * re-renders every toolbar several times over.
+ *
+ * What its callers draw for that to hold: each element directly in the toolbar is as wide as its
+ * content (a button, a group, a trigger), so a control that grows resizes it. No bare text and no
+ * `display: contents` element directly in the toolbar: neither can be watched for a resize. A
+ * fixed-width or `min-w-0` element only at the last level, where nothing more can fold.
  */
 export function useFitLevel(
   ref: RefObject<HTMLElement | null>,
   most: number,
-  content?: string,
-  margin = 0,
+  { content, shown, margin = 0 }: FitKeys = {},
 ): number {
   const [level, setLevel] = useState(0);
   const state = useRef({ level: 0, needed: [] as number[], content });
   const fit = useRef<() => void>(() => undefined);
   const watched = useRef<{ readonly element: HTMLElement; readonly stop: () => void } | null>(null);
-  /** The level drawn when it was last measured after a render. */
-  const measured = useRef<number | null>(null);
-  // After a render that draws another level or content, before paint: a level that doesn't fit is
-  // never seen. Not after every render (#2488): a measure here forces a layout, and a page switch
-  // re-renders every toolbar several times over. A control that grows or shrinks (a read-out grown
-  // longer, the page picker fitting a longer title) is measured as it's resized, below.
+  /** The level drawn, and the `shown` key, when it was last measured after a render. */
+  const measured = useRef<{ readonly level: number; readonly shown: string | undefined } | null>(
+    null,
+  );
+  // After a render that draws another level, content or shown key, before paint: a level that
+  // doesn't fit is never seen.
   useLayoutEffect(() => {
     const reset = state.current.content !== content;
     if (reset) {
@@ -73,13 +97,18 @@ export function useFitLevel(
         setLevel(next);
       }
     };
-    if (!reset && measured.current === level && watched.current?.element === ref.current) return;
-    measured.current = level;
+    const same =
+      measured.current?.level === level &&
+      measured.current.shown === shown &&
+      watched.current?.element === ref.current;
+    if (!reset && same) return;
+    measured.current = { level, shown };
     fit.current();
   });
   // And whenever the toolbar or one of its controls is resized (a window or a side column resized,
   // a control's text or width changed), or a font loads: watched from when it's drawn, which may
-  // be after the first render (a column's tab strip, drawn once the column has a panel).
+  // be after the first render (a column's tab strip, drawn once the column has a panel). Fitted a
+  // frame later, as the resize is told of after paint.
   useLayoutEffect(() => {
     const element = ref.current;
     if (watched.current?.element === element) return;
@@ -101,7 +130,7 @@ export function useFitLevel(
  * the returned stop. Its content is as wide as its controls: one grown wider (a longer read-out,
  * the page picker fitting a longer title, a wider icon) is resized, and the toolbar isn't. Reads
  * in a resize's callback force no layout, as it comes after one. An element added to it is watched
- * from then on, and told of at once.
+ * from then on, and a ResizeObserver tells of it once it starts watching it.
  */
 function watch(element: HTMLElement, fit: RefObject<() => void>): () => void {
   const changed = () => fit.current();
@@ -119,8 +148,6 @@ function watch(element: HTMLElement, fit: RefObject<() => void>): () => void {
         if (node instanceof Element) resized.unobserve(node);
       }
     }
-    // A control gone leaves room that no resize tells of: the level below may fit again.
-    if (records.some((record) => record.removedNodes.length > 0)) changed();
   });
   added.observe(element, { childList: true });
   const fonts: FontFaceSet | undefined = element.ownerDocument.fonts;

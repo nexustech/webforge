@@ -6,7 +6,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { expect, type Locator, type Page } from "@playwright/test";
 import { componentSelector } from "@webforge/engine/puck-dom";
 import { overlapping, selectSection, sideBandOnPage } from "../canvas-click.js";
-import { editor } from "../editor.js";
+import { editor, sideTab } from "../editor.js";
 import { type FitFault, type FitRule, fitFaults, fitOf, movedFaults } from "../fits.js";
 import type { WebforgeApp } from "../launch.js";
 import { LONG_PAGE } from "../long-names.js";
@@ -74,24 +74,6 @@ const pageSettingsTabs: readonly Change[] = ["Search engines", "Social & sharing
 );
 
 const canvas = (page: Page) => editor(page).canvas;
-
-/**
- * Opens the side column's tab `tab`: from the column's tabs, or, where the window is too narrow to
- * show the column, from the strip it folds into (#1166).
- */
-export async function sideTab(page: Page, side: "Left" | "Right", tab: string): Promise<Locator> {
-  const { left, right, leftStrip, rightStrip } = editor(page);
-  const region = side === "Left" ? left : right;
-  if (await region.isVisible()) {
-    await region.getByRole("tab", { name: tab, exact: true }).click();
-  } else {
-    await (side === "Left" ? leftStrip : rightStrip)
-      .getByRole("button", { name: tab, exact: true })
-      .click();
-  }
-  await expect(region).toBeVisible();
-  return region;
-}
 
 /** Selects the home page's Hero, from the canvas, and shows its Edit panel. */
 async function selectHero(page: Page): Promise<Locator> {

@@ -73,3 +73,21 @@ export async function showUndoHistoryAtStart(
     .left.getByRole("tab", { name: "Undo History" })
     .click();
 }
+
+/**
+ * Opens the side column's tab `tab`: from the column's tabs, or, where the window is too narrow to
+ * show the column, from the strip it folds into (#1166).
+ */
+export async function sideTab(page: Page, side: "Left" | "Right", tab: string): Promise<Locator> {
+  const { left, right, leftStrip, rightStrip } = editor(page);
+  const region = side === "Left" ? left : right;
+  if (await region.isVisible()) {
+    await region.getByRole("tab", { name: tab, exact: true }).click();
+  } else {
+    await (side === "Left" ? leftStrip : rightStrip)
+      .getByRole("button", { name: tab, exact: true })
+      .click();
+  }
+  await expect(region).toBeVisible();
+  return region;
+}
