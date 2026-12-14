@@ -274,30 +274,72 @@ type LaunchOptions = {
   readonly afterStart?: (app: ElectronApplication) => Promise<void>;
 };
 
-/** When the last app this worker launched ended, in ms since the epoch: none yet if `undefined`. */
-let lastAppEnded: number | undefined;
-/** How many apps this worker launched are still running. */
-let running = 0;
+/** A launched app's process, as far as counting it goes. */
+type AppProcess = Pick<ChildProcess, "exitCode" | "signalCode"> & {
+  once(event: "exit", listener: () => void): unknown;
+};
+
+/** How things stood as a launch began (#2204), for {@link launchTiming}. */
+type LaunchStart = {
+  /** When it began, in ms since the epoch. */
+  readonly started: number;
+  /** How long after the previous app ended, in ms: `undefined` if none has ended yet. */
+  readonly sincePrevious: number | undefined;
+  /** How many apps were still running. */
+  readonly stillRunning: number;
+};
 
 /**
- * How a launch went before its window was waited for (#2204): how long after the worker's previous
- * app ended it began (`sincePrevious`, `undefined` for the worker's first), how many of the
- * worker's apps were still running then (`stillRunning`), and how long Playwright took to connect
- * to it (`connectedAfter`).
+ * The apps one test worker's process launches (#2204): when the last one ended, and how many still
+ * run, as {@link launchTiming} says them. A worker that restarts after a failed test starts again
+ * with none.
+ */
+export function createAppTracker(now: () => number) {
+  let lastEnded: number | undefined;
+  let running = 0;
+  return {
+    /** How things stand as a launch begins. */
+    starting(): LaunchStart {
+      const started = now();
+      return {
+        started,
+        sincePrevious: lastEnded === undefined ? undefined : started - lastEnded,
+        stillRunning: running,
+      };
+    },
+    /** Counts `child` as running until it exits; one that already has counts as just ended. */
+    track(child: AppProcess): void {
+      if (child.exitCode !== null || child.signalCode !== null) {
+        lastEnded = now();
+        return;
+      }
+      running += 1;
+      child.once("exit", () => {
+        running -= 1;
+        lastEnded = now();
+      });
+    },
+  };
+}
+
+/** This worker process's apps. */
+const workerApps = createAppTracker(Date.now);
+
+/**
+ * How a launch went before its window was waited for (#2204), as {@link createAppTracker} found
+ * things when it began: how long after the worker process's previous app ended (`sincePrevious`),
+ * how many of its apps still ran (`stillRunning`), and how long Playwright took to connect
+ * (`connectedAfter`).
  */
 export function launchTiming({
   sincePrevious,
   stillRunning,
   connectedAfter,
-}: {
-  readonly sincePrevious: number | undefined;
-  readonly stillRunning: number;
-  readonly connectedAfter: number;
-}): string {
+}: Omit<LaunchStart, "started"> & { readonly connectedAfter: number }): string {
   const after =
     sincePrevious === undefined
-      ? "as the first of this worker's apps to start"
-      : `${sincePrevious} ms after this worker's previous app ended`;
+      ? "with no app of this worker process's ended before it"
+      : `${sincePrevious} ms after this worker process's previous app ended`;
   const others = stillRunning === 0 ? "" : `, with ${stillRunning} of its apps still running`;
   return `launched ${after}${others}; Playwright connected ${connectedAfter} ms after the launch began`;
 }
@@ -308,10 +350,8 @@ async function launch(options: LaunchOptions): Promise<WebforgeApp> {
   // The folders made for this launch, each added as it's made, so one that throws before Electron
   // has started removes those made before it (#2292).
   const temporary: string[] = [];
-  // When this launch began, and when the worker's app before it ended (#2204).
-  let launchStarted = Date.now();
-  const previousEnded = lastAppEnded;
-  const stillRunning = running;
+  // How things stood as this launch began (#2204).
+  const start = workerApps.starting();
   const app = await removedIfItThrows(temporary, () => {
     const userData = options.userDataDir ?? newUserDataDir();
     if (options.userDataDir === undefined) temporary.push(userData);
@@ -325,7 +365,6 @@ async function launch(options: LaunchOptions): Promise<WebforgeApp> {
       args.push(sitePath);
     }
     options.beforeStart?.(temporary);
-    launchStarted = Date.now();
     return electron.launch({
       executablePath,
       args: [desktopDir, `--user-data-dir=${userData}`, ...args],
@@ -347,17 +386,10 @@ async function launch(options: LaunchOptions): Promise<WebforgeApp> {
     } catch {
       // Playwright's app has no process once it has closed by itself, as in closingWithin.
     }
-    if (child !== undefined && child.exitCode === null) {
-      running += 1;
-      child.once("exit", () => {
-        running -= 1;
-        lastAppEnded = Date.now();
-      });
-    }
-    const connectedAfter = Date.now() - launchStarted;
-    const sincePrevious = previousEnded === undefined ? undefined : launchStarted - previousEnded;
+    if (child !== undefined) workerApps.track(child);
+    const connectedAfter = Date.now() - start.started;
     sayingHowFarItGot(app, child === undefined ? () => "" : outputTail(child), () =>
-      launchTiming({ sincePrevious, stillRunning, connectedAfter }),
+      launchTiming({ ...start, connectedAfter }),
     );
     if (!(options.motion ?? taggedForMotion())) await stillWindows(app);
     await options.afterStart?.(app);
@@ -430,8 +462,8 @@ function outputTail(child: ChildProcess): () => string {
 }
 
 /**
- * The start-up stages main has reached (`markStartup`: main-entry, ready, ipc-registered,
- * site-opened, window-created), each with its time since the process started, in order. If main
+ * The start-up stages main has reached (`markStartup`: main-entry, will-finish-launching, ready,
+ * ipc-registered, site-opened, window-created), each with its time since the process started, in order. If main
  * doesn't answer within {@link STAGES_TIMEOUT_MS}, that's said instead (#2204): its event loop may
  * be blocked, or a loaded runner only slow to answer.
  */

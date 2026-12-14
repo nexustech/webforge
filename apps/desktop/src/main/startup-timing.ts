@@ -10,9 +10,9 @@ type StartupStage =
   /** The entry module's first line: its whole import graph has loaded. */
   | "main-entry"
   /**
-   * Electron's `will-finish-launching`: on macOS, the operating system has begun launching the app
-   * (`applicationWillFinishLaunching`), and `ready` follows once it has finished. Elsewhere it comes
-   * just before `ready`. It tells a launch macOS never finished from one stuck later (#2204).
+   * Electron's `will-finish-launching`: on macOS, AppKit has begun finishing the app's launch
+   * (`applicationWillFinishLaunching`, as `[NSApp run]` starts), and `ready` comes once it has
+   * finished (`applicationDidFinishLaunching`). Elsewhere it comes just before `ready` (#2204).
    */
   | "will-finish-launching"
   /** Electron's `ready`. */

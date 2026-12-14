@@ -1,5 +1,12 @@
+import { EventEmitter } from "node:events";
 import { type ElectronApplication, errors, expect, type Page, test } from "@playwright/test";
-import { launchDesktopApp, launchTiming, sayingHowFarItGot, startupStages } from "./launch.js";
+import {
+  createAppTracker,
+  launchDesktopApp,
+  launchTiming,
+  sayingHowFarItGot,
+  startupStages,
+} from "./launch.js";
 
 // A launch whose window never comes says how far the app's start-up got (#2204): on macOS CI a
 // relaunch once sat 30 s without a window, alive, with nothing to say where it stopped.
@@ -35,7 +42,7 @@ test("says the stages main reached, and the last of its output, when no window c
     stuck(["main-entry at 40 ms", "ready at 812 ms"]),
     // With what a replacement pattern would read as one (`$&`), to be kept as written.
     () => "a line costing $& more\n",
-    () => "launched 412 ms after this worker's previous app ended",
+    () => "launched 412 ms after this worker process's previous app ended",
   );
 
   const error = await failure(app);
@@ -46,7 +53,7 @@ test("says the stages main reached, and the last of its output, when no window c
   expect(error.message).toContain("Start-up stages reached: main-entry at 40 ms, ready at 812 ms");
   expect(error.message).toContain("main's output, its last part: \na line costing $& more");
   expect(error.message).toContain(
-    "This launch: launched 412 ms after this worker's previous app ended",
+    "This launch: launched 412 ms after this worker process's previous app ended",
   );
   // In the stack too, which is what the reporter prints, above the stack's lines.
   const stack = error.stack ?? "";
@@ -72,11 +79,49 @@ test("says main didn't answer, maybe blocked, when it doesn't for its stages", a
 
 test("says how long after the worker's last app a launch began, and what still ran", () => {
   expect(launchTiming({ sincePrevious: undefined, stillRunning: 0, connectedAfter: 1300 })).toBe(
-    "launched as the first of this worker's apps to start; Playwright connected 1300 ms after the launch began",
+    "launched with no app of this worker process's ended before it; Playwright connected 1300 ms after the launch began",
   );
   expect(launchTiming({ sincePrevious: 250, stillRunning: 1, connectedAfter: 900 })).toBe(
-    "launched 250 ms after this worker's previous app ended, with 1 of its apps still running; Playwright connected 900 ms after the launch began",
+    "launched 250 ms after this worker process's previous app ended, with 1 of its apps still running; Playwright connected 900 ms after the launch began",
   );
+});
+
+/** A launched app's process that has `exitCode` and `signalCode`, which `end()` exits. */
+function fakeChild(exitCode: number | null = null, signalCode: NodeJS.Signals | null = null) {
+  const child = Object.assign(new EventEmitter(), { exitCode, signalCode });
+  const end = () => child.emit("exit", 0, null);
+  return { child, end };
+}
+
+test("counts a worker's apps from launch to exit, and when the last one ended", () => {
+  let clock = 1_000;
+  const apps = createAppTracker(() => clock);
+  expect(apps.starting()).toEqual({ started: 1_000, sincePrevious: undefined, stillRunning: 0 });
+
+  const first = fakeChild();
+  apps.track(first.child);
+  clock = 1_500;
+  // One launched while the first still runs.
+  expect(apps.starting()).toMatchObject({ sincePrevious: undefined, stillRunning: 1 });
+  const second = fakeChild();
+  apps.track(second.child);
+
+  clock = 2_000;
+  first.end();
+  clock = 2_100;
+  second.end();
+  clock = 2_400;
+  expect(apps.starting()).toEqual({ started: 2_400, sincePrevious: 300, stillRunning: 0 });
+});
+
+test("counts an app that had already ended, by its code or a signal, as just ended", () => {
+  let clock = 1_000;
+  const apps = createAppTracker(() => clock);
+  apps.track(fakeChild(null, "SIGABRT").child);
+  clock = 1_200;
+  expect(apps.starting()).toMatchObject({ sincePrevious: 200, stillRunning: 0 });
+  apps.track(fakeChild(1).child);
+  expect(apps.starting()).toMatchObject({ sincePrevious: 0, stillRunning: 0 });
 });
 
 test("leaves a window that comes, and any other failure, as they were", async () => {
@@ -111,7 +156,7 @@ test("reads a real app's stages, in order, its window's last", async () => {
     const stages = await startupStages(app);
     const names = stages.split(", ").map((stage) => stage.split(" at ")[0]);
     expect(names[0]).toBe("main-entry");
-    // The operating system's launch begun before Electron's `ready` (#2204).
+    // AppKit's finishing of the launch begun, on macOS, before Electron's `ready` (#2204).
     expect(names.indexOf("will-finish-launching")).toBeGreaterThan(0);
     expect(names.indexOf("will-finish-launching")).toBeLessThan(names.indexOf("ready"));
     expect(names).toContain("site-opened");
