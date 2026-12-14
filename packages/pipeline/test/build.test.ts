@@ -1411,8 +1411,10 @@ describe("buildSite: cancelled, followed, and reading bytes when needed (R15)", 
       };
       const events: BuildEvent[] = [];
       // The order the build writes its files in: `BuiltSite.files` comes sorted, so a stage that
-      // tells no event or warning (the documents, the extras) would move unseen without it. Each
-      // file's first write, its content hash taken out, so a change to a stylesheet doesn't count.
+      // tells no event or warning (the documents, the extras) would move unseen without it. The spy
+      // sees every Map's keys in the build, so only paths that end up in `BuiltSite.files` are
+      // kept: each one's first write, its content hash taken out, so a change to a stylesheet
+      // doesn't count. It's restored in `finally`, even if the build throws.
       const writes = new Set<string>();
       const setOf = Map.prototype.set;
       const set = vi.spyOn(Map.prototype, "set").mockImplementation(function (
