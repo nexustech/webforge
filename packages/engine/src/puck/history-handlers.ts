@@ -1,5 +1,5 @@
+import { reportLater, runEach } from "@webforge/errors";
 import type { HistoryCommand, HistoryCommandHandler } from "../canvas-engine.js";
-import { reportLater, runEach } from "../run-each.js";
 
 /**
  * Gives `command` (Undo, Redo or Esc's cancel) to every handler a canvas registered, each even when
@@ -14,7 +14,9 @@ export function runHistoryHandlers(
   let handled = false;
   reportLater(
     // A copy: a Set visits what's added to it during the walk, so a handler that subscribes again
-    // while it runs would get the same command twice.
+    // while it runs would get the same command twice. Deliberately unlike the history's stores
+    // (`createTellingStore`), which tell their listeners as they are while they go: React
+    // unsubscribes a component as it unmounts, and a copy would still tell it (#2491).
     runEach([...handlers], (handler) => {
       if (handler(command) === true) handled = true;
     }),

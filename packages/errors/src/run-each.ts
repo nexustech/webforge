@@ -1,3 +1,8 @@
+// The renderer's and Node's timer, which this package's types (neither DOM's nor Node's, being
+// for both) don't include. Declared for this module only, as `commands`' web-globals.ts declares
+// its own for the whole package: the runtime's global is what's called.
+declare function setTimeout(callback: () => void, ms: number): unknown;
+
 /**
  * Calls `run` with every item in turn, each even when one before it throws, and returns what they
  * threw, in order (#2437, #2461). Nothing is swallowed: the caller reports the errors, with
@@ -16,14 +21,22 @@ export function runEach<T>(items: Iterable<T>, run: (item: T) => void): unknown[
 }
 
 /**
- * Throws the first of `errors` now, and each further one on a tick of its own; nothing when there
- * are none. `deferredCommands`' held actions use it (#2437): they run from a timer or a microtask,
- * where a throw reaches the window's error reporting as {@link reportLater}'s would, so it keeps
- * #2437's behaviour and its tests as they were, not a caller that needs the throw at once.
+ * Throws the first of `errors` now, and hands each further one to `reportRest`; nothing when there
+ * are none. By default the rest go to {@link reportLater}, each on a tick of its own, for renderer
+ * code, where a throw from a timer reaches the window's error reporting:
+ * - `deferredCommands`' held actions (#2437), which run from a timer or a microtask;
+ * - the history's stores (#2491), whose caller gets the first.
+ *
+ * A caller with a log of its own passes how to report there: the renderer's disposers log the
+ * rest with `reportFailure` (#2491). Never the default in main's process, where a throw from a
+ * timer is an uncaught exception, not a report.
  */
-export function throwAfter(errors: readonly unknown[]): void {
+export function throwAfter(
+  errors: readonly unknown[],
+  reportRest: (rest: readonly unknown[]) => void = reportLater,
+): void {
   const [first, ...more] = errors;
-  reportLater(more);
+  if (more.length > 0) reportRest(more);
   if (errors.length > 0) throw first;
 }
 

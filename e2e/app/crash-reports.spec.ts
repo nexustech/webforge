@@ -102,7 +102,7 @@ test("an error a timer throws in the window leaves a report without its message"
   await editorShown(app);
 
   // As the canvas's history handlers report a handler's error, on a tick of its own once all have
-  // run (reportLater, packages/engine/src/run-each.ts): the window's error reporting must catch it.
+  // run (reportLater, packages/errors/src/run-each.ts): the window's error reporting must catch it.
   // This shows where such an error lands, not reportLater itself, which run-each.test.ts tests: the
   // engine runs in the editor window, so its setTimeout is this one. Its message quotes the site,
   // as a bug handling its content could.

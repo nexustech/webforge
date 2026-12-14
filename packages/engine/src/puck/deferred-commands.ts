@@ -1,5 +1,5 @@
+import { runEach, throwAfter } from "@webforge/errors";
 import type { HistoryCommandHandler } from "../canvas-engine.js";
-import { runEach, throwAfter } from "../run-each.js";
 
 /** What {@link deferredCommands} returns to the engine. */
 export type DeferredCommands = {
