@@ -29,6 +29,8 @@ const PROBES: GritProbes = [
   [['const left = page.getByRole("region", { name: "left panels" });'], true],
   [["const left = page.getByRole('region', { name: 'Left Panels' });"], true],
   [['const strip = page.getByRole("navigation", { name: "right panels, collapsed" });'], true],
+  [['const strip = page.getByRole("navigation", { name: "Right Panels, Collapsed" });'], true],
+  [['const strip = page.getByRole("navigation", { name: "LEFT PANELS, COLLAPSED" });'], true],
   // Re-exported, aliased or not (#2456).
   [['export { LEFT_PANELS as L } from "./selectors.js";'], true],
   [['export { RIGHT_PANELS } from "./selectors.js";'], true],
@@ -47,6 +49,8 @@ const PROBES: GritProbes = [
   [['const resize = page.getByRole("separator", { name: /Resize the left panels/ });'], false],
   [["const rx = /right panels/g;"], false],
   [['const hide = page.getByRole("button", { name: "Hide Right Panels" });'], false],
+  // The Panels menu's own item, by a case-sensitive regex: its exact name is refused (#2456).
+  [['const item = page.getByRole("menuitemcheckbox", { name: /^Left Panels$/ });'], false],
   [['export { LEFT_PANELS_SHOWN } from "./other.js";'], false],
   // One that must stay, saying why on the line before.
   [
