@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { ageInDays, type Dated, quarantinesIn, report } from "./quarantines.js";
 
@@ -67,6 +68,15 @@ describe("the quarantines in a test file (#2473)", () => {
     );
 
     expect(quarantinesIn("a.test.ts", text)).toEqual({ quarantines: [], faults: [] });
+  });
+
+  it("counts none that a string quotes, as this file's own fixtures do", () => {
+    const text = readFileSync(new URL(import.meta.url), "utf8");
+
+    expect(quarantinesIn("tools/src/quarantines.test.ts", text)).toEqual({
+      quarantines: [],
+      faults: [],
+    });
   });
 
   it("names a “Quarantined” comment with no skip after it, and a quarantine with no issue", () => {

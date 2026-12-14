@@ -44,8 +44,9 @@ export type QuarantineFault = {
 /** How many days after which a quarantine is overdue: fixed or deleted within a week. */
 export const OVERDUE_DAYS = 7;
 
-const FIXME = /\btest\.fixme\(/;
-const SKIP = /\b(?:it|test|describe)\.(?:skip\(|skipIf\(.*\)\()/;
+// Each at the start of a line of code, so a string or a comment that quotes one isn't one.
+const FIXME = /^\s*(?:await\s+)?test\.fixme\(/;
+const SKIP = /^\s*(?:it|test|describe)\.(?:skip\(|skipIf\(.*\)\()/;
 const QUARANTINED = /^\s*\/\/\s*Quarantined\b/;
 const ISSUE = /#(\d+)/;
 
@@ -93,7 +94,7 @@ export function quarantinesIn(
       }
     }
   });
-  const declared = text.indexOf("QUARANTINED_SCREENSHOTS");
+  const declared = /^const QUARANTINED_SCREENSHOTS\b/m.exec(text)?.index ?? -1;
   if (declared !== -1) {
     const start = text.indexOf("new Map(", declared);
     const end = start === -1 ? -1 : text.indexOf(");", start);
