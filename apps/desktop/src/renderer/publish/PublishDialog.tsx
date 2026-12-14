@@ -23,7 +23,7 @@ import {
 import { type DisabledReasonText, plural, reason, t } from "@webforge/i18n";
 import { PUBLISH_DESTINATIONS_MAX, type PublishDestination } from "@webforge/model";
 import { ChevronDownIcon, EyeOffIcon } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useStore } from "zustand";
 import type { ConnectionResult, ListedDestination, PublishApi } from "../../shared/ipc/publish.js";
 import { loadedOr } from "../editor/loaded.js";
@@ -237,13 +237,6 @@ export function PublishDialog({
       notify,
       onListed: (each) => onListed?.(each),
       onSaved,
-      // Back to the list after a Save: the focus to its row, once the list is read again.
-      leftSaved: (saved, read) => {
-        returnTo.current = {
-          marks: [`[data-destination-edit="${saved.id}"]`, ADD_BUTTON],
-          after: read,
-        };
-      },
     }),
   );
   const listed = useStore(destinations.state, (state) => state.listed);
@@ -252,12 +245,23 @@ export function PublishDialog({
   const removing = useStore(destinations.state, (state) => state.removing);
   const tests = useStore(destinations.state, (state) => state.tests);
   const refused = useStore(destinations.state, (state) => state.refused);
+  const saved = useStore(destinations.state, (state) => state.saved);
 
   /** Draws `next`'s form in place of the list, the focus to come back to `from` after it. */
   const edit = (next: Editing, from: string) => {
     returnTo.current = { marks: [from, ADD_BUTTON], after: 0 };
     destinations.edit(next);
   };
+
+  // Back to the list after a Save: the focus to its row, once the list is read again. A layout
+  // effect, declared first, so the one below finds it in the same commit as the form going.
+  useLayoutEffect(() => {
+    if (saved === undefined) return;
+    returnTo.current = {
+      marks: [`[data-destination-edit="${saved.id}"]`, ADD_BUTTON],
+      after: saved.after,
+    };
+  }, [saved]);
 
   // Back on the list, the focus returns to what opened the form (the row's Edit, the card, or Add),
   // or after a Save to the saved row. After the commit, so the form's going, which drops the focus

@@ -89,6 +89,11 @@ type DestinationsState = {
   readonly tests: Tests;
   /** Why the destination being edited couldn't be saved (#1737): said in its form, by its buttons. */
   readonly refused: { readonly message: string } | undefined;
+  /**
+   * The destination last saved as its form went, and the read of the list that will hold it: the
+   * focus goes to its row then (#1456). A new one for each save.
+   */
+  readonly saved: { readonly id: string; readonly after: number } | undefined;
 };
 
 /** What the controller works with: main's calls, and what the dialog's owner hears. */
@@ -107,11 +112,6 @@ export type DestinationsControllerDeps = {
   readonly onListed: (destinations: readonly PublishDestination[]) => void;
   /** A destination was saved: Site Settings may take its web address. */
   readonly onSaved: (destination: PublishDestination) => void;
-  /**
-   * The form goes after `destination` was saved: the list's `read`th read will hold it, for the
-   * focus to go to its row then (#1456).
-   */
-  readonly leftSaved: (destination: PublishDestination, read: number) => void;
 };
 
 /** The destinations' controller (see {@link createDestinationsController}). */
@@ -177,6 +177,7 @@ export function createDestinationsController(
     removing: undefined,
     tests: {},
     refused: undefined,
+    saved: undefined,
   }));
 
   // Raised by `dispose`: what was started before it sets nothing after. Not an end, as React's
@@ -227,8 +228,7 @@ export function createDestinationsController(
   const refuse = (set: (change: Change) => void, message: string) => set({ refused: { message } });
   /** Back to the list after `saved` is saved, the list read again. */
   const leaveSaved = (set: (change: Change) => void, saved: PublishDestination) => {
-    deps.leftSaved(saved, state.getState().reads + 1);
-    set({ editing: undefined });
+    set({ editing: undefined, saved: { id: saved.id, after: state.getState().reads + 1 } });
     reload();
   };
   const refuseSave = (

@@ -132,7 +132,6 @@ async function setUp(
     notify: vi.fn<DestinationsControllerDeps["notify"]>(),
     onListed: vi.fn<DestinationsControllerDeps["onListed"]>(),
     onSaved: vi.fn<DestinationsControllerDeps["onSaved"]>(),
-    leftSaved: vi.fn<DestinationsControllerDeps["leftSaved"]>(),
   };
   const controller = createDestinationsController(deps);
   if (open) {
@@ -255,7 +254,7 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
 
   describe("save", () => {
     it("saves the destination being edited by its id, back to the list read again, and tells the window", async () => {
-      const { controller, publish, onSaved, leftSaved, state } = await setUp();
+      const { controller, publish, onSaved, state } = await setUp();
       controller.edit({ kind: "file-transfer", listed: LISTED });
       controller.save({
         name: "Live",
@@ -273,7 +272,7 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
       );
       const saved = { ...LIVE, name: "Live" };
       // The focus goes to its row once the read after this one has answered.
-      expect(leftSaved).toHaveBeenCalledWith(saved, 2);
+      expect(state().saved).toEqual({ id: saved.id, after: 2 });
       expect(onSaved).toHaveBeenCalledWith(saved);
       expect(state().editing).toBeUndefined();
       expect(publish.destinations).toHaveBeenCalledTimes(2);
@@ -388,7 +387,6 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
         notify: vi.fn(),
         onListed: vi.fn(),
         onSaved: vi.fn(),
-        leftSaved: vi.fn(),
       });
       without.test(LISTED_NETLIFY);
       await settle();
@@ -505,7 +503,7 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
     });
 
     it("saves an edited one with its saved sign-in, to a site of the account", async () => {
-      const { controller, netlify, leftSaved } = await setUp([LISTED_NETLIFY]);
+      const { controller, netlify, state } = await setUp([LISTED_NETLIFY]);
       controller.edit({ kind: "netlify", listed: LISTED_NETLIFY });
       const site = { id: "3d3f0a5e-1111-4222-8333-444455556666", name: "rosas-bakery" };
       controller.saveNetlify({ name: "On Netlify", site, signIn: { keep: true } });
@@ -515,7 +513,7 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
         { id: ON_NETLIFY.id, name: "On Netlify", site },
         { keep: true },
       );
-      expect(leftSaved).toHaveBeenCalledWith(expect.objectContaining({ id: ON_NETLIFY.id }), 2);
+      expect(state().saved).toEqual({ id: ON_NETLIFY.id, after: 2 });
     });
 
     it("logs a save whose call fails, and says the destinations couldn't be changed", async () => {
