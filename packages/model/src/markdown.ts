@@ -166,6 +166,10 @@ function elementsOf(text: string): Elements {
  * marks are in the same element. A mark right after an element's opening tag may open around the
  * element instead, and one right after its closing tag may close in it, so `***a***`, whose `**`
  * pass left `<strong>*a</strong>*`, is `<strong><em>a</em></strong>`.
+ *
+ * And it wraps something other than its own mark: a run of the mark with nothing between, as a
+ * fill-in blank's `______` or `******`, stays text, as in CommonMark (#2416). The other mark, and an
+ * element an earlier pass made, are something; spaces aren't.
  */
 function emphasis(text: string, mark: string, tag: "strong" | "em", flanked: boolean): string {
   if (!text.includes(mark)) return text;
@@ -179,6 +183,22 @@ function emphasis(text: string, mark: string, tag: "strong" | "em", flanked: boo
     return code !== markCode && !isWord(code);
   };
   const elements = elementsOf(text);
+  // How many characters before each position are something to wrap: not the mark, not a space and
+  // not a tag's own markup (an element's text is). Counted once, so a pair's check is a subtraction
+  // and the pass stays linear (#974).
+  const something = new Int32Array(length + 1);
+  for (let at = 0, tagEnds = 0; at < length; at++) {
+    if (at >= tagEnds && text.charAt(at) === "<") {
+      const tag = EMPHASIS_TAGS.find((t) => text.startsWith(t, at));
+      if (tag !== undefined) tagEnds = at + tag.length;
+    }
+    const code = text.charCodeAt(at);
+    const counts = at >= tagEnds && code !== markCode && !isSpace(code);
+    something[at + 1] = (something[at] ?? 0) + (counts ? 1 : 0);
+  }
+  /** Whether `text` from `from` to `to` holds something to wrap. */
+  const holdsSomething = (from: number, to: number) =>
+    (something[to] ?? 0) > (something[from] ?? 0);
   /**
    * The first mark from `from` on that closes one in element `owner`: in it, or right after its
    * closing tag; `length` if none does. The search stops where the element ends.
@@ -197,7 +217,9 @@ function emphasis(text: string, mark: string, tag: "strong" | "em", flanked: boo
     }
     if (close !== -1 && close < end) return close;
     const after = elements.after(owner);
+    // Something between the mark and the element's end, as opening around an element asks too.
     return after >= from &&
+      end >= from &&
       text.startsWith(mark, after) &&
       !isSpace(text.charCodeAt(end - 1)) &&
       apart(after + size)
@@ -244,10 +266,14 @@ function emphasis(text: string, mark: string, tag: "strong" | "em", flanked: boo
         const found = lineBreakFrom(text, first);
         lineBreak = found === -1 ? length : found;
       }
-      if (close < length && lineBreak >= close) {
-        // Where it closes: at the mark, or, for a mark right after an element, before that one's
-        // closing tag.
-        const closing = elements.owner(close) === owner ? close : elements.end(owner);
+      // Where it closes: at the mark, or, for a mark right after an element, before that one's
+      // closing tag.
+      const closing = elements.owner(close) === owner ? close : elements.end(owner);
+      if (
+        close < length &&
+        lineBreak >= close &&
+        (holdsSomething(opens, at) || holdsSomething(first, closing))
+      ) {
         out +=
           `${text.slice(from, opens)}<${tag}>${text.slice(opens, at)}` +
           `${text.slice(first, closing)}</${tag}>${text.slice(closing, close)}`;
@@ -447,7 +473,9 @@ function blocksOf(markdown: string, depth: number): string {
     const heading = markdownHeading(line);
     if (heading !== undefined) {
       closeAll();
-      blocks.push(`<p><strong>${inlineCapped(heading.text)}</strong></p>`);
+      // A heading with no text is none: no bold paragraph around nothing (#2416).
+      const text = inlineCapped(heading.text);
+      if (text !== "") blocks.push(`<p><strong>${text}</strong></p>`);
       continue;
     }
     const bullet = BULLET.exec(line);
