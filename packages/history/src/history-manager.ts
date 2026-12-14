@@ -1,4 +1,4 @@
-import { WebforgeError } from "@webforge/errors";
+import { runEach, throwAfter, WebforgeError } from "@webforge/errors";
 import {
   applyPatches,
   type Draft,
@@ -194,32 +194,41 @@ const NO_SELECTION: SelectionAdapter<null> = { get: () => null, restore: () => u
 /**
  * A store that tells every listener about each change, even when one throws. Zustand's `setState`
  * stops at the first listener that throws, so the ones after it (autosave, the canvas) would miss
- * a change that did happen; `set` rethrows the first error once all have been told.
+ * a change that did happen. So it tells them itself, with {@link runEach}: `set` throws the first
+ * error once all have been told, and each further one reaches the window's error reporting on a
+ * tick of its own ({@link throwAfter}), where zustand's loop dropped them (#2491).
+ *
+ * It tells the listeners as they are while it goes, not a copy taken first, as zustand did: React
+ * unsubscribes a component that a listener's synchronous render unmounts, and a copy would still
+ * tell it. Deliberately unlike the engine's `runHistoryHandlers`, which runs a copy, so that a
+ * handler subscribing again isn't run again in the same round (#2461).
  */
 function createTellingStore<T>(initial: T) {
   const inner = createStore<T>()(() => initial);
-  /** What the listeners threw while being told about the change being set. */
-  const errors: unknown[] = [];
+  /** Who's told of each change, in the order they subscribed. */
+  const listeners = new Set<(state: T, previous: T) => void>();
   const store: ReadonlyStore<T> = {
     getState: inner.getState,
     getInitialState: inner.getInitialState,
-    subscribe: (listener) =>
-      inner.subscribe((state, previous) => {
-        try {
-          listener(state, previous);
-        } catch (error) {
-          errors.push(error);
-        }
-      }),
+    subscribe: (listener) => {
+      // A function of each subscription's own, so the same listener subscribed twice is told
+      // twice, and each stop takes away its own.
+      const told = (state: T, previous: T) => listener(state, previous);
+      listeners.add(told);
+      return () => {
+        listeners.delete(told);
+      };
+    },
   };
   return {
     store,
     getState: inner.getState,
     set(next: T): void {
-      errors.length = 0;
+      const previous = inner.getState();
+      // As zustand's: the same state tells no one.
+      if (Object.is(next, previous)) return;
       inner.setState(next, true);
-      const thrown = errors.splice(0);
-      if (thrown.length > 0) throw thrown[0];
+      throwAfter(runEach(listeners, (listener) => listener(next, previous)));
     },
   };
 }

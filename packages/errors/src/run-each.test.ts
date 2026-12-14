@@ -38,6 +38,24 @@ describe("throwAfter", () => {
     expect(() => throwAfter([])).not.toThrow();
     expect(vi.getTimerCount()).toBe(0);
   });
+
+  it("hands the rest, and only the rest, to the caller's report (#2491)", () => {
+    const [first, second, third] = [new Error("first"), new Error("second"), new Error("third")];
+    const reportRest = vi.fn();
+
+    expect(() => throwAfter([first, second, third], reportRest)).toThrow(first);
+
+    expect(reportRest).toHaveBeenCalledExactlyOnceWith([second, third]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("reports nothing to the caller when only one threw", () => {
+    const reportRest = vi.fn();
+
+    expect(() => throwAfter([new Error("only")], reportRest)).toThrow("only");
+
+    expect(reportRest).not.toHaveBeenCalled();
+  });
 });
 
 describe("reportLater", () => {

@@ -1,3 +1,4 @@
+import { runEach, throwAfter } from "@webforge/errors";
 import { reportFailure } from "../log.js";
 
 /** What a `register` collects as it goes, to undo it all at the end (#1973). */
@@ -25,16 +26,11 @@ export function disposers(...first: readonly (() => void)[]): Disposers {
       return stop;
     },
     dispose() {
-      const errors: unknown[] = [];
-      for (const stop of stops.splice(0).toReversed()) {
-        try {
-          stop();
-        } catch (error) {
-          errors.push(error);
-        }
-      }
-      for (const error of errors.slice(1)) reportFailure("dispose", error);
-      if (errors.length > 0) throw errors[0];
+      const errors = runEach(stops.splice(0).toReversed(), (stop) => stop());
+      // The rest to the log, not to the window's error reporting: a clean-up that fails is logged.
+      throwAfter(errors, (rest) => {
+        for (const error of rest) reportFailure("dispose", error);
+      });
     },
   };
 }
