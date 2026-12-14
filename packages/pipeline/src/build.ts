@@ -34,7 +34,12 @@ import { fontFacesFor, themeShape, usesAccentFont } from "@webforge/themes";
 import { feedFiles, feedLinks, withBlogPages } from "./blog-pages.js";
 import { buildSiteCss, classCandidates, type SiteCssOptions, type StyleCompiler } from "./css.js";
 import { developerFiles } from "./developer-files.js";
-import { type BuildWarning, pagePrefix, pageRender } from "./export-context.js";
+import {
+  type BuildWarning,
+  type PageRenderFiles,
+  pagePrefix,
+  pageRender,
+} from "./export-context.js";
 import { BODY_CLASS, iconLinks, pageDocument, type SiteIcon } from "./html.js";
 import { processImage, UndecodableImageError } from "./images.js";
 import { htmlToMarkdown } from "./markdown.js";
@@ -294,6 +299,645 @@ function allNodes(site: SiteSnapshot): NodeDoc[] {
   ];
 }
 
+/** Encodes the text files a build writes. */
+const text = new TextEncoder();
+
+/** What each stage of a build writes to, and its cancelling (#1996). */
+type BuildState = {
+  /** The site's files, by path. */
+  readonly files: Map<string, Uint8Array>;
+  readonly warnings: BuildWarning[];
+  readonly signal: AbortSignal | undefined;
+};
+
+/** What a site uses: its behaviours, and the Media and documents it shows or links to. */
+function collectUsed(
+  site: SiteSnapshot,
+  library: ComponentLibrary,
+  analytics: SiteSnapshot["analytics"],
+) {
+  let behaviours: ReturnType<typeof behavioursUsedBy>;
+  let mediaIds: Set<string>;
+  let documentIds: Set<string>;
+  try {
+    behaviours = behavioursUsedBy(allNodes(site), library);
+    if (site.pages.some((page) => showsBackToTop(site, page))) {
+      behaviours = [...behaviours, "back-to-top" as const].sort();
+    }
+    // The theme's Animations (5.44, MO-1): its sections move in, whether or not one sets its own.
+    if (themeMoves(site.theme.animations) && !behaviours.includes("animate")) {
+      behaviours = [...behaviours, "animate" as const].sort();
+    }
+    if (analytics !== undefined) {
+      behaviours = [...behaviours, "consent" as const].sort();
+    }
+    // The section in view, on a page the menu links into, unless the Header turns it off (5.10b).
+    if (highlightsSectionInView(site.menu, site.layout.header)) {
+      behaviours = [...behaviours, "section-spy" as const].sort();
+    }
+    mediaIds = mediaUsedBy(allNodes(site), library);
+    // The Header's logo from Site Settings (HF-1), as any picture a page shows: WebP and a fallback.
+    if (site.logo !== undefined) mediaIds.add(site.logo);
+    // And its logo for dark backgrounds (HH-2), which it shows on a dark colour.
+    if (site.logoOnDark !== undefined) mediaIds.add(site.logoOnDark);
+    // The pictures of posts their Blog's design shows (6.10a).
+    for (const id of site.pages.flatMap(itemPicturesShown)) mediaIds.add(id);
+    // And every published post's picture, which Latest posts' cards and the Blog's own pages
+    // show whether or not its design does (6.10b).
+    for (const id of collectionPictures(site.collections)) mediaIds.add(id);
+    documentIds = documentsLinkedBy(allNodes(site), library);
+    // Documents the navigation menu links to are exported too.
+    for (const item of site.menu?.items.flatMap((entry) =>
+      entry.kind === "group" ? entry.children : [entry],
+    ) ?? []) {
+      if ((item.kind === "link" || item.kind === "button") && item.link.kind === "file") {
+        documentIds.add(item.link.mediaId);
+      }
+    }
+  } catch (error) {
+    if (error instanceof UnknownComponentError) {
+      throw new BuildError("unknown-component", error.message);
+    }
+    throw error;
+  }
+  return { behaviours, mediaIds, documentIds };
+}
+
+/** The images a site's pages show, as the image stage made them. */
+type ImagesMade = {
+  readonly images: Map<string, ResolvedImage>;
+  /** The images gone from Media that a page still shows. */
+  readonly missing: Set<string>;
+  readonly icons: readonly SiteIcon[];
+  /** Each page's share picture's path, by the page's path. */
+  readonly shareImages: Map<string, string>;
+};
+
+/**
+ * The images stage (1.16, 3.4): each image a page shows, then the favicon set from Site Settings'
+ * icon and each page's share picture, a progress event before each. Images first, as pages need
+ * their sizes and file names. An image deleted from Media while a page still places it is left out
+ * there, with a warning, rather than failing the export.
+ */
+async function* imageStage(
+  state: BuildState,
+  site: SiteSnapshot,
+  mediaIds: ReadonlySet<string>,
+  resources: PipelineResources,
+): AsyncGenerator<BuildEvent, ImagesMade> {
+  const { files, warnings, signal } = state;
+  const images = new Map<string, ResolvedImage>();
+  const missing = new Set<string>();
+  const imageIds = [...mediaIds].sort();
+  // The hash keys the cache, so an image found there is never read.
+  const originalOf = (item: MediaItem) => ({
+    hash: item.hash ?? sha256(item.data ?? new Uint8Array()),
+    read: () => bytesOf(item, resources),
+  });
+  // The stage counts the favicon set and each share picture too (3.4), made after the images.
+  const shareIds = [
+    ...new Set(
+      site.pages.flatMap((page) => (page.shareImage === undefined ? [] : [page.shareImage])),
+    ),
+  ];
+  const imagesTotal = imageIds.length + (site.icon === undefined ? 0 : 1) + shareIds.length;
+  let imagesDone = 0;
+  /**
+   * One step of the stage: stops if cancelled, tells its progress, then makes `item`'s files with
+   * `make` as it decodes; nothing for an item gone from Media.
+   */
+  async function* step<T>(
+    item: MediaItem | undefined,
+    make: (item: MediaItem) => Promise<T>,
+  ): AsyncGenerator<BuildEvent, T | undefined> {
+    stopIfCancelled(signal);
+    yield { stage: "images", done: imagesDone++, total: imagesTotal };
+    return item === undefined ? undefined : await decodingOf(item, () => make(item));
+  }
+  const mediaById = new Map(site.media.map((item) => [item.id, item]));
+  for (const id of imageIds) {
+    const processed = yield* step(
+      site.media.find((media) => media.id === id),
+      (item) =>
+        processImage(item, originalOf(item), resources.codecs, { cache: resources.imageCache }),
+    );
+    if (processed === undefined) {
+      missing.add(id);
+      continue;
+    }
+    for (const file of processed.files) {
+      files.set(`assets/img/${file.path}`, file.data);
+    }
+    images.set(id, processed.image);
+  }
+  // A logo gone from Media: one warning for the site, as the icon's, not one for every page's Header
+  // (`pageRender` leaves it out of each page's).
+  if (site.logo !== undefined && missing.has(site.logo)) {
+    warnings.push({ code: "missing-logo", page: "", detail: site.logo });
+  }
+  // The logo for dark backgrounds gone (HH-2): one for the site too, the Header showing the logo.
+  if (site.logoOnDark !== undefined && missing.has(site.logoOnDark)) {
+    warnings.push({ code: "missing-logo-on-dark", page: "", detail: site.logoOnDark });
+  }
+
+  // The favicon set from Site Settings' icon, and each page's share picture (3.4).
+  let icons: readonly SiteIcon[] = [];
+  if (site.icon !== undefined) {
+    const made = yield* step(mediaById.get(site.icon), (icon) =>
+      iconFiles(icon, originalOf(icon), resources.codecs, resources.imageCache),
+    );
+    for (const file of made?.files ?? []) files.set(file.path, file.data);
+    icons = made?.icons ?? [];
+    // Deleted from Media since, or too small for the smallest icon: the site has no favicon.
+    if (made === undefined) {
+      warnings.push({ code: "missing-icon", page: "", detail: site.icon });
+    } else if (made.files.length === 0) {
+      warnings.push({ code: "small-icon", page: "", detail: site.icon });
+    }
+  }
+  const shareFiles = new Map<string, string | undefined>();
+  for (const id of shareIds) {
+    const made = yield* step(mediaById.get(id), (item) =>
+      shareImageFile(item, originalOf(item), resources.codecs, resources.imageCache),
+    );
+    if (made !== undefined) files.set(made.path, made.data);
+    shareFiles.set(id, made?.path);
+  }
+  const shareImages = new Map<string, string>();
+  for (const page of site.pages) {
+    if (page.shareImage === undefined) continue;
+    const path = shareFiles.get(page.shareImage);
+    if (path === undefined) {
+      // Deleted from Media since: the page is shared without a picture.
+      warnings.push({ code: "missing-image", page: page.path, detail: page.shareImage });
+    } else {
+      shareImages.set(page.path, path);
+    }
+  }
+  return { images, missing, icons, shareImages };
+}
+
+/**
+ * The documents pages link to, copied unchanged under their Media name (1.28), with their paths by
+ * id. Documents nothing links to aren't exported; a link to one deleted from Media goes nowhere.
+ */
+async function documentStage(
+  state: BuildState,
+  site: SiteSnapshot,
+  documentIds: ReadonlySet<string>,
+  resources: PipelineResources,
+): Promise<Map<string, string>> {
+  const { files, signal } = state;
+  const documentPaths = new Map<string, string>();
+  for (const id of [...documentIds].sort()) {
+    stopIfCancelled(signal);
+    const item = site.documents?.find((document) => document.id === id);
+    if (item === undefined) continue;
+    const data = await bytesOf(item, resources, item.mimeType);
+    if (data === undefined) continue;
+    const path = `files/${item.name}.${DOCUMENT_EXTENSIONS[item.mimeType]}`;
+    files.set(path, data);
+    documentPaths.set(id, path);
+  }
+  return documentPaths;
+}
+
+/**
+ * The site's scripts and its own code: webforge.js from the behaviours it uses, the files kept
+ * with it, and its custom.css and custom.js. Nothing is written yet, as the pages name them.
+ */
+async function codeStage(
+  state: BuildState,
+  site: SiteSnapshot,
+  behaviours: readonly (keyof typeof BEHAVIOUR_SCRIPTS)[],
+  minify: boolean,
+  resources: PipelineResources,
+) {
+  const { warnings, signal } = state;
+  const readableScript =
+    behaviours.length === 0
+      ? undefined
+      : [
+          "/* webforge.js: behaviours for this site's components. Classic script, no modules. */",
+          // defineComponent checks every behaviour a component names is in behaviours/.
+          ...behaviours.flatMap((name) => BEHAVIOUR_SCRIPTS[name]?.trim() ?? []),
+          "",
+        ].join("\n\n");
+  // Minified before it's named, so its name still changes only when it does.
+  const script =
+    readableScript !== undefined && minify ? await minifiedJs(readableScript) : readableScript;
+  const scriptPath =
+    script === undefined ? undefined : `assets/js/webforge.${contentHash(script)}.js`;
+
+  // The site's own code (F-ED-15, 3.9): custom.css after the site's stylesheet and custom.js after
+  // webforge.js, each a file of its own and as the person wrote it, *Minify output* or not, as
+  // Custom Code's scripts and styles are.
+  // The files kept with the site (Download and bundle, 3.9), which its code names by address. One
+  // whose bytes the site file doesn't have keeps its address, and the report says so.
+  const vendorFiles = new Map<string, Uint8Array>();
+  const bundled: BundledFile[] = [];
+  for (const file of site.code?.bundled ?? []) {
+    stopIfCancelled(signal);
+    const data = await bytesOf({ hash: file.hash }, resources, file.mime);
+    if (data === undefined) {
+      warnings.push({ code: "missing-kept-file", page: "", detail: file.file });
+      continue;
+    }
+    bundled.push(file);
+    vendorFiles.set(`assets/vendor/${file.file}`, data);
+  }
+  // custom.css is in assets/css/, two folders from the site's root.
+  const customCssText = ownCode(site.code?.css);
+  const customCss =
+    customCssText === undefined ? undefined : toBundled(bundled, "../../")(customCssText);
+  const customCssPath =
+    customCss === undefined ? undefined : `assets/css/custom.${contentHash(customCss)}.css`;
+  const customJs = ownCode(site.code?.js);
+  const customJsPath =
+    customJs === undefined ? undefined : `assets/js/custom.${contentHash(customJs)}.js`;
+  if (customJs !== undefined) {
+    const line = await scriptMistake(customJs);
+    if (line !== undefined) warnings.push({ code: "custom-script", page: "", detail: `${line}` });
+  }
+  return {
+    script,
+    scriptPath,
+    vendorFiles,
+    bundled,
+    customCss,
+    customCssPath,
+    customJs,
+    customJsPath,
+  };
+}
+
+/** One page as the render stage drew it, with its path's prefix to the site's root. */
+type DrawnPage = RenderedRegions & { readonly page: SitePage; readonly prefix: string };
+
+/** What the render stage draws pages with, beyond the site and its components. */
+type RenderInputs = {
+  readonly files: PageRenderFiles;
+  readonly analytics: SiteSnapshot["analytics"];
+  readonly caches: BuildRun["caches"];
+  /** The page cache of this kind of build, if it keeps one. */
+  readonly pageCache: Map<string, RenderedRegions> | undefined;
+  readonly preview: boolean;
+};
+
+/**
+ * The pages stage: each page's Header, content and Footer, drawn by the one static renderer, or
+ * taken from the page cache when nothing it reads has changed; with the regions to keep.
+ */
+async function* renderStage(
+  state: BuildState,
+  site: SiteSnapshot,
+  library: ComponentLibrary,
+  inputs: RenderInputs,
+): AsyncGenerator<
+  BuildEvent,
+  { readonly rendered: DrawnPage[]; readonly keptPages: Map<string, RenderedRegions> }
+> {
+  const { warnings, signal } = state;
+  const { analytics, caches, pageCache, preview } = inputs;
+  const { images, missing, documentPaths, bundled, netlifyForms } = inputs.files;
+  const renderFiles = inputs.files;
+  /** Renders `page`'s regions: its Header, content and Footer, as `pageRender` sets them up. */
+  const render = (page: SitePage, prefix: string): RenderedRegions => {
+    const { context, regions, warnings: found } = pageRender(site, page, prefix, renderFiles);
+    // The one static renderer (ADR 0005), whose render functions the canvas draws with too.
+    return { ...renderPage(regions, library, context), warnings: found };
+  };
+  // Everything a page's render reads besides the page itself, hashed once for the page cache: the
+  // site without its pages' content and without Media, whose images and documents a page reaches
+  // only as they were resolved above, and of the theme only its shape: a render reads none of its
+  // colours or sizes, which the stylesheet sets (3.2). Not the site's own code either, which goes
+  // into each page's document after it is rendered (3.9). A new input of rendering must be added
+  // here.
+  const sharedKey =
+    caches === undefined
+      ? ""
+      : sha256(
+          JSON.stringify({
+            site: {
+              ...site,
+              // As this build has it: none in a preview, whose pages have no Cookie settings.
+              analytics,
+              theme: themeShape(site.theme),
+              media: undefined,
+              documents: undefined,
+              // But the files kept with it, which Custom Code is drawn pointing at.
+              code: bundled,
+              pages: site.pages.map((page) => ({ ...page, doc: undefined })),
+            },
+            images: [...images],
+            missing: [...missing],
+            documents: [...documentPaths],
+            // Forms are drawn for Netlify only in a build for it, each named across the site (4.2).
+            netlifyForms: netlifyForms === undefined ? null : [...netlifyForms],
+          }),
+        );
+  // A page links to the others and its files `../` per folder up. The "Page not found" page is
+  // served at any missing address, folders deep too, so its links start at the site's root, `/`
+  // (F-ED-20): never the web address, so it works on whatever host serves it (a host's own
+  // address before the domain points there too). Not in a preview, which serves the site below a
+  // path of its own.
+  const rootPrefix = preview ? "" : "/";
+  const prefixOf = (page: SitePage) => pagePrefix(page, rootPrefix);
+  const keptPages = new Map<string, RenderedRegions>();
+  const rendered: DrawnPage[] = [];
+  for (const [done, page] of site.pages.entries()) {
+    stopIfCancelled(signal);
+    yield { stage: "pages", done, total: site.pages.length };
+    const prefix = prefixOf(page);
+    const key =
+      caches === undefined ? undefined : sha256(`${sharedKey}\n${prefix}\n${JSON.stringify(page)}`);
+    const regions = (key === undefined ? undefined : pageCache?.get(key)) ?? render(page, prefix);
+    if (key !== undefined) keptPages.set(key, regions);
+    warnings.push(...regions.warnings);
+    rendered.push({ ...regions, page, prefix });
+  }
+  return { rendered, keptPages };
+}
+
+/** What the page documents add to every page, or to some, beyond its regions. */
+type PageExtras = {
+  readonly backToTop: string;
+  readonly lightbox: string;
+  readonly consent: string | undefined;
+  /** Whether a page has an Image that opens larger, so it needs the lightbox. */
+  readonly enlarges: (entry: {
+    readonly header: string;
+    readonly main: string;
+    readonly footer: string;
+  }) => boolean;
+};
+
+/**
+ * The styles stage: one stylesheet compiled from the classes all the pages use, with the page
+ * extras' (back to top, lightbox, consent banner), written under its name.
+ */
+async function* styleStage(
+  state: BuildState,
+  site: SiteSnapshot,
+  rendered: readonly DrawnPage[],
+  options: {
+    readonly analytics: SiteSnapshot["analytics"];
+    readonly resources: PipelineResources;
+    readonly caches: BuildRun["caches"];
+    readonly preview: boolean;
+    readonly minify: boolean;
+  },
+): AsyncGenerator<
+  BuildEvent,
+  { readonly cssOptions: SiteCssOptions; readonly cssPath: string; readonly extras: PageExtras }
+> {
+  const { files, signal } = state;
+  const { analytics, resources, caches, preview, minify } = options;
+  // The back-to-top button (F-CM-9) on the pages that show it, its classes compiled with theirs.
+  const siteText = siteTextOf(site);
+  const backToTop = backToTopHtml(siteText);
+  // One single-picture lightbox on each page with an Image that opens larger, which they share
+  // (#646), its classes compiled too.
+  const lightbox = singleLightboxHtml(siteText);
+  const enlarges = (entry: {
+    readonly header: string;
+    readonly main: string;
+    readonly footer: string;
+  }) =>
+    [entry.header, entry.main, entry.footer].some((html) => html.includes(`${ENLARGE_ATTRIBUTE}=`));
+  // The consent banner on every page, its classes compiled too (3.8).
+  const consent = analytics === undefined ? undefined : consentBannerHtml(analytics, siteText);
+  const markup = rendered.flatMap((entry) => [
+    entry.header,
+    entry.main,
+    entry.footer,
+    enlarges(entry) ? lightbox : "",
+    showsBackToTop(site, entry.page) ? backToTop : "",
+    consent ?? "",
+  ]);
+  stopIfCancelled(signal);
+  yield { stage: "styles" };
+  const cssOptions: SiteCssOptions = {
+    theme: site.theme,
+    // The classes in the pages' markup, and the words of the code the person wrote that can be
+    // classes: in Custom Code, the page snippets and custom.js (3.9).
+    candidates: [
+      ...new Set([
+        ...classCandidates([`<body class="${BODY_CLASS}">`, ...markup].join("\n")),
+        ...siteCodeCandidates(site),
+      ]),
+    ].sort(),
+    fontsUrl: "../fonts/",
+    ...(resources.fonts === undefined ? {} : { fonts: resources.fonts }),
+    // What the site's own custom.css reads of the theme (6.8): a look moved to CSS needs it.
+    keptVariables: cssVariablesUsed(site.code?.css ?? ""),
+  };
+  const readableCss =
+    caches === undefined
+      ? await buildSiteCss(resources, cssOptions)
+      : await caches.styles.css(cssOptions, preview);
+  const css = minify ? minifiedCss(readableCss) : readableCss;
+  // A preview's stylesheet keeps one name (3.2), so a change to the styles alone leaves every page
+  // as it was and the browser swaps the stylesheet in place; an export's is named by its content.
+  const cssPath = preview ? PREVIEW_STYLESHEET : `assets/css/site.${contentHash(css)}.css`;
+  files.set(cssPath, text.encode(css));
+  return { cssOptions, cssPath, extras: { backToTop, lightbox, consent, enlarges } };
+}
+
+/** Each page's document: its regions in the page, with its head, scripts and stylesheets. */
+async function pageFiles(
+  state: BuildState,
+  site: SiteSnapshot,
+  library: ComponentLibrary,
+  rendered: readonly DrawnPage[],
+  made: {
+    readonly cssPath: string;
+    readonly customCssPath: string | undefined;
+    readonly scriptPath: string | undefined;
+    readonly customJsPath: string | undefined;
+    readonly bundled: readonly BundledFile[];
+    readonly icons: readonly SiteIcon[];
+    readonly shareImages: ReadonlyMap<string, string>;
+    readonly images: ReadonlyMap<string, ResolvedImage>;
+    readonly extras: PageExtras;
+    readonly minify: boolean;
+    readonly year: number;
+  },
+): Promise<void> {
+  const { files, warnings } = state;
+  const { cssPath, customCssPath, scriptPath, customJsPath, bundled, icons, shareImages, images } =
+    made;
+  const { backToTop, lightbox, consent, enlarges } = made.extras;
+  const { minify, year } = made;
+  for (const entry of rendered) {
+    const page = {
+      language: site.language,
+      theme: site.theme.preset,
+      title: pageTitle(site, entry.page),
+      description: entry.page.description,
+      stylesheet: `${entry.prefix}${cssPath}`,
+      ...(customCssPath === undefined
+        ? {}
+        : { customStylesheet: `${entry.prefix}${customCssPath}` }),
+      script: scriptPath === undefined ? undefined : `${entry.prefix}${scriptPath}`,
+      ...(customJsPath === undefined ? {} : { customScript: `${entry.prefix}${customJsPath}` }),
+      ...(site.code === undefined
+        ? {}
+        : {
+            customHead: toBundled(bundled, entry.prefix)(site.code.head),
+            customBodyEnd: toBundled(bundled, entry.prefix)(site.code.bodyEnd),
+          }),
+      header: entry.header,
+      main: entry.main,
+      footer: entry.footer,
+      ...(enlarges(entry) ? { lightbox } : {}),
+      ...(showsBackToTop(site, entry.page) ? { backToTop } : {}),
+      ...(consent === undefined ? {} : { consent }),
+      // The favicon set's links first (3.4); 3.5's share and search tags follow them.
+      head: [
+        ...iconLinks(icons, entry.prefix),
+        // Each Blog's feed, for browsers and feed readers to find from any page (6.10b).
+        ...feedLinks(site, entry.prefix),
+        ...shareTags({
+          site,
+          page: entry.page,
+          prefix: entry.prefix,
+          shareImage: shareImages.get(entry.page.path),
+          manifest: icons.length > 0,
+        }),
+        // The business as structured data, from what the page shows (3.15, SEO-1).
+        ...structuredData({
+          site,
+          page: entry.page,
+          nodes: [
+            ...(entry.page.hideHeader === true ? [] : site.layout.header),
+            ...entry.page.doc.content,
+            ...(entry.page.hideFooter === true ? [] : site.layout.footer),
+          ],
+          library,
+          shareImage: shareImages.get(entry.page.path),
+          // The logo's JPEG or PNG, which every reader of structured data takes (HF-1).
+          logo: site.logo === undefined ? undefined : images.get(site.logo)?.src,
+        }),
+      ],
+    };
+    let html = pageDocument(page);
+    if (minify) {
+      try {
+        html = await minifiedHtml(pageDocument(page, false));
+      } catch {
+        // HTML the minifier can't read (a broken tag in Custom Code): the page stays readable.
+        warnings.push({ code: "not-minified", page: entry.page.path, detail: "" });
+      }
+    }
+    files.set(`${entry.page.path}.html`, text.encode(withYear(html, year)));
+  }
+}
+
+/**
+ * The site's other files: robots.txt, the manifest and the sitemap, the redirects from old
+ * addresses, AI tools' copies, developer files, and the scripts and kept files. Gives the
+ * `.htaccess` rules for the redirects, if any.
+ */
+function extrasStage(
+  state: BuildState,
+  site: SiteSnapshot,
+  rendered: readonly DrawnPage[],
+  made: {
+    readonly icons: readonly SiteIcon[];
+    readonly cssOptions: SiteCssOptions;
+    readonly cssPath: string;
+    readonly script: string | undefined;
+    readonly scriptPath: string | undefined;
+    readonly vendorFiles: ReadonlyMap<string, Uint8Array>;
+    readonly customCss: string | undefined;
+    readonly customCssPath: string | undefined;
+    readonly customJs: string | undefined;
+    readonly customJsPath: string | undefined;
+    readonly preview: boolean;
+    readonly withDeveloperFiles: boolean;
+    readonly year: number;
+  },
+): string | undefined {
+  const { files } = state;
+  const { icons, cssOptions, cssPath, script, scriptPath, vendorFiles } = made;
+  const { customCss, customCssPath, customJs, customJsPath, preview, withDeveloperFiles, year } =
+    made;
+  for (const [path, content] of siteFiles(site, icons)) files.set(path, text.encode(content));
+  // Old addresses kept working (#862), never in a preview, which no one else reads. A file the
+  // export made already (the thank-you page it adds, 3.7) keeps its place, in any case.
+  let htaccess: string | undefined;
+  if (!preview) {
+    const written = writtenRedirects(site, files.keys());
+    if (written.length > 0) htaccess = htaccessRules(written);
+    for (const [path, content] of redirectFiles(site, files.keys())) {
+      files.set(path, text.encode(content));
+    }
+  }
+  // AI tools' copies (F-EX-5), when Site Settings ask for them and don't ask AI companies not to
+  // train on the site (6.15); never in a preview, which no one else reads.
+  if (readableByAi(site) && !preview) {
+    files.set("llms.txt", text.encode(withYear(llmsTxt(site), year)));
+    const readable = new Set(readablePages(site));
+    for (const entry of rendered) {
+      if (!readable.has(entry.page)) continue;
+      const content = htmlToMarkdown(entry.main, {
+        url: (href) => markdownUrl(site, entry.page.path, href),
+      });
+      const markdown = withYear(markdownPage(entry.page, content), year);
+      files.set(`${entry.page.path}.md`, text.encode(markdown));
+    }
+  }
+  if (withDeveloperFiles) {
+    for (const [path, content] of developerFiles(site, cssOptions, cssPath)) {
+      files.set(path, text.encode(content));
+    }
+  }
+  if (script !== undefined && scriptPath !== undefined) {
+    files.set(scriptPath, text.encode(script));
+  }
+  // Each file kept with the site, as it was downloaded (3.9).
+  for (const [path, data] of vendorFiles) files.set(path, data);
+  if (customCss !== undefined && customCssPath !== undefined) {
+    files.set(customCssPath, text.encode(customCss));
+  }
+  if (customJs !== undefined && customJsPath !== undefined) {
+    files.set(customJsPath, text.encode(customJs));
+  }
+  return htaccess;
+}
+
+/** The fonts stage: only the fonts the theme uses, each checked against the catalogue. */
+async function* fontStage(
+  state: BuildState,
+  site: SiteSnapshot,
+  resources: PipelineResources,
+  caches: BuildRun["caches"],
+  candidates: readonly string[],
+): AsyncGenerator<BuildEvent, void> {
+  const { files, signal } = state;
+  // Only the fonts the theme uses (2.2), each exactly the file the catalogue (or the download) lists.
+  stopIfCancelled(signal);
+  yield { stage: "fonts" };
+  const accent = usesAccentFont(candidates);
+  for (const face of fontFacesFor(site.theme, resources.fonts, { accent })) {
+    const data = await resources.readFont(face);
+    const checked = caches?.fonts.get(face.file);
+    const known =
+      checked !== undefined &&
+      data !== undefined &&
+      Buffer.from(checked.buffer, checked.byteOffset, checked.byteLength).equals(data);
+    if (
+      !known &&
+      (data === undefined || data.byteLength !== face.bytes || sha256(data) !== face.sha256)
+    ) {
+      throw new BuildError("missing-font", `The font file ${face.file} is missing or damaged`);
+    }
+    if (data !== undefined) caches?.fonts.set(face.file, data);
+    files.set(`assets/fonts/${face.file}`, data);
+  }
+}
+
 /**
  * Builds a self-contained static site from a snapshot (export pipeline stages 2–9): flat
  * `page.html` files with relative links (X1), readable CSS compiled from the classes used,
@@ -362,455 +1006,91 @@ export async function* buildEvents(
       page: unwritable.title,
     });
   }
-  const text = new TextEncoder();
-  const files = new Map<string, Uint8Array>();
-  const warnings: BuildWarning[] = [];
+  const state: BuildState = {
+    files: new Map<string, Uint8Array>(),
+    warnings: [],
+    signal,
+  };
+  const { files, warnings } = state;
 
   // Google Analytics and its consent banner (3.8, B4), never in a preview: it would count the
   // person's own visits.
   const analytics = run.mode === "preview" ? undefined : site.analytics;
-  let behaviours: ReturnType<typeof behavioursUsedBy>;
-  let mediaIds: Set<string>;
-  let documentIds: Set<string>;
-  try {
-    behaviours = behavioursUsedBy(allNodes(site), library);
-    if (site.pages.some((page) => showsBackToTop(site, page))) {
-      behaviours = [...behaviours, "back-to-top" as const].sort();
-    }
-    // The theme's Animations (5.44, MO-1): its sections move in, whether or not one sets its own.
-    if (themeMoves(site.theme.animations) && !behaviours.includes("animate")) {
-      behaviours = [...behaviours, "animate" as const].sort();
-    }
-    if (analytics !== undefined) {
-      behaviours = [...behaviours, "consent" as const].sort();
-    }
-    // The section in view, on a page the menu links into, unless the Header turns it off (5.10b).
-    if (highlightsSectionInView(site.menu, site.layout.header)) {
-      behaviours = [...behaviours, "section-spy" as const].sort();
-    }
-    mediaIds = mediaUsedBy(allNodes(site), library);
-    // The Header's logo from Site Settings (HF-1), as any picture a page shows: WebP and a fallback.
-    if (site.logo !== undefined) mediaIds.add(site.logo);
-    // And its logo for dark backgrounds (HH-2), which it shows on a dark colour.
-    if (site.logoOnDark !== undefined) mediaIds.add(site.logoOnDark);
-    // The pictures of posts their Blog's design shows (6.10a).
-    for (const id of site.pages.flatMap(itemPicturesShown)) mediaIds.add(id);
-    // And every published post's picture, which Latest posts' cards and the Blog's own pages
-    // show whether or not its design does (6.10b).
-    for (const id of collectionPictures(site.collections)) mediaIds.add(id);
-    documentIds = documentsLinkedBy(allNodes(site), library);
-    // Documents the navigation menu links to are exported too.
-    for (const item of site.menu?.items.flatMap((entry) =>
-      entry.kind === "group" ? entry.children : [entry],
-    ) ?? []) {
-      if ((item.kind === "link" || item.kind === "button") && item.link.kind === "file") {
-        documentIds.add(item.link.mediaId);
-      }
-    }
-  } catch (error) {
-    if (error instanceof UnknownComponentError) {
-      throw new BuildError("unknown-component", error.message);
-    }
-    throw error;
-  }
-
-  // Images first: pages need their sizes and file names. An image deleted from Media while a page
-  // still places it is left out there, with a warning, rather than failing the export (1.16).
-  const images = new Map<string, ResolvedImage>();
-  const missing = new Set<string>();
-  const imageIds = [...mediaIds].sort();
-  // The hash keys the cache, so an image found there is never read.
-  const originalOf = (item: MediaItem) => ({
-    hash: item.hash ?? sha256(item.data ?? new Uint8Array()),
-    read: () => bytesOf(item, resources),
-  });
-  // The stage counts the favicon set and each share picture too (3.4), made after the images.
-  const shareIds = [
-    ...new Set(
-      site.pages.flatMap((page) => (page.shareImage === undefined ? [] : [page.shareImage])),
-    ),
-  ];
-  const imagesTotal = imageIds.length + (site.icon === undefined ? 0 : 1) + shareIds.length;
-  let imagesDone = 0;
-  for (const id of imageIds) {
-    stopIfCancelled(signal);
-    yield { stage: "images", done: imagesDone++, total: imagesTotal };
-    const item = site.media.find((media) => media.id === id);
-    if (item === undefined) {
-      missing.add(id);
-      continue;
-    }
-    const processed = await decodingOf(item, () =>
-      processImage(item, originalOf(item), resources.codecs, { cache: resources.imageCache }),
-    );
-    if (processed === undefined) {
-      missing.add(id);
-      continue;
-    }
-    for (const file of processed.files) {
-      files.set(`assets/img/${file.path}`, file.data);
-    }
-    images.set(id, processed.image);
-  }
-  // A logo gone from Media: one warning for the site, as the icon's, not one for every page's Header
-  // (`pageRender` leaves it out of each page's).
-  if (site.logo !== undefined && missing.has(site.logo)) {
-    warnings.push({ code: "missing-logo", page: "", detail: site.logo });
-  }
-  // The logo for dark backgrounds gone (HH-2): one for the site too, the Header showing the logo.
-  if (site.logoOnDark !== undefined && missing.has(site.logoOnDark)) {
-    warnings.push({ code: "missing-logo-on-dark", page: "", detail: site.logoOnDark });
-  }
-
-  // The favicon set from Site Settings' icon, and each page's share picture (3.4).
-  const mediaById = new Map(site.media.map((item) => [item.id, item]));
-  let icons: readonly SiteIcon[] = [];
-  if (site.icon !== undefined) {
-    stopIfCancelled(signal);
-    yield { stage: "images", done: imagesDone++, total: imagesTotal };
-    const icon = mediaById.get(site.icon);
-    const made =
-      icon === undefined
-        ? undefined
-        : await decodingOf(icon, () =>
-            iconFiles(icon, originalOf(icon), resources.codecs, resources.imageCache),
-          );
-    for (const file of made?.files ?? []) files.set(file.path, file.data);
-    icons = made?.icons ?? [];
-    // Deleted from Media since, or too small for the smallest icon: the site has no favicon.
-    if (made === undefined) {
-      warnings.push({ code: "missing-icon", page: "", detail: site.icon });
-    } else if (made.files.length === 0) {
-      warnings.push({ code: "small-icon", page: "", detail: site.icon });
-    }
-  }
-  const shareFiles = new Map<string, string | undefined>();
-  for (const id of shareIds) {
-    stopIfCancelled(signal);
-    yield { stage: "images", done: imagesDone++, total: imagesTotal };
-    const item = mediaById.get(id);
-    const made =
-      item === undefined
-        ? undefined
-        : await decodingOf(item, () =>
-            shareImageFile(item, originalOf(item), resources.codecs, resources.imageCache),
-          );
-    if (made !== undefined) files.set(made.path, made.data);
-    shareFiles.set(id, made?.path);
-  }
-  const shareImages = new Map<string, string>();
-  for (const page of site.pages) {
-    if (page.shareImage === undefined) continue;
-    const path = shareFiles.get(page.shareImage);
-    if (path === undefined) {
-      // Deleted from Media since: the page is shared without a picture.
-      warnings.push({ code: "missing-image", page: page.path, detail: page.shareImage });
-    } else {
-      shareImages.set(page.path, path);
-    }
-  }
-
-  // Documents pages link to, copied unchanged under their Media name (1.28). Documents nothing
-  // links to aren't exported; a link to one deleted from Media goes nowhere, with a warning.
-  const documentPaths = new Map<string, string>();
-  for (const id of [...documentIds].sort()) {
-    stopIfCancelled(signal);
-    const item = site.documents?.find((document) => document.id === id);
-    if (item === undefined) continue;
-    const data = await bytesOf(item, resources, item.mimeType);
-    if (data === undefined) continue;
-    const path = `files/${item.name}.${DOCUMENT_EXTENSIONS[item.mimeType]}`;
-    files.set(path, data);
-    documentPaths.set(id, path);
-  }
-
-  const readableScript =
-    behaviours.length === 0
-      ? undefined
-      : [
-          "/* webforge.js: behaviours for this site's components. Classic script, no modules. */",
-          // defineComponent checks every behaviour a component names is in behaviours/.
-          ...behaviours.flatMap((name) => BEHAVIOUR_SCRIPTS[name]?.trim() ?? []),
-          "",
-        ].join("\n\n");
-  // Minified before it's named, so its name still changes only when it does.
-  const script =
-    readableScript !== undefined && minify ? await minifiedJs(readableScript) : readableScript;
-  const scriptPath =
-    script === undefined ? undefined : `assets/js/webforge.${contentHash(script)}.js`;
-
-  // The site's own code (F-ED-15, 3.9): custom.css after the site's stylesheet and custom.js after
-  // webforge.js, each a file of its own and as the person wrote it, *Minify output* or not, as
-  // Custom Code's scripts and styles are.
-  // The files kept with the site (Download and bundle, 3.9), which its code names by address. One
-  // whose bytes the site file doesn't have keeps its address, and the report says so.
-  const vendorFiles = new Map<string, Uint8Array>();
-  const bundled: BundledFile[] = [];
-  for (const file of site.code?.bundled ?? []) {
-    stopIfCancelled(signal);
-    const data = await bytesOf({ hash: file.hash }, resources, file.mime);
-    if (data === undefined) {
-      warnings.push({ code: "missing-kept-file", page: "", detail: file.file });
-      continue;
-    }
-    bundled.push(file);
-    vendorFiles.set(`assets/vendor/${file.file}`, data);
-  }
-  // custom.css is in assets/css/, two folders from the site's root.
-  const customCssText = ownCode(site.code?.css);
-  const customCss =
-    customCssText === undefined ? undefined : toBundled(bundled, "../../")(customCssText);
-  const customCssPath =
-    customCss === undefined ? undefined : `assets/css/custom.${contentHash(customCss)}.css`;
-  const customJs = ownCode(site.code?.js);
-  const customJsPath =
-    customJs === undefined ? undefined : `assets/js/custom.${contentHash(customJs)}.js`;
-  if (customJs !== undefined) {
-    const line = await scriptMistake(customJs);
-    if (line !== undefined) warnings.push({ code: "custom-script", page: "", detail: `${line}` });
-  }
-
-  // Render every page, then compile one stylesheet from all the classes they use.
-  /** Renders `page`'s regions: its Header, content and Footer, as `pageRender` sets them up. */
-  const renderFiles = {
-    images,
-    missing,
-    documentPaths,
+  const { behaviours, mediaIds, documentIds } = collectUsed(site, library, analytics);
+  const { images, missing, icons, shareImages } = yield* imageStage(
+    state,
+    site,
+    mediaIds,
+    resources,
+  );
+  const documentPaths = await documentStage(state, site, documentIds, resources);
+  const {
+    script,
+    scriptPath,
+    vendorFiles,
     bundled,
-    thanksPage,
-    cookieSettings: analytics?.consentBanner === true,
-    netlifyForms,
-  };
-  const render = (page: SitePage, prefix: string): RenderedRegions => {
-    const { context, regions, warnings: found } = pageRender(site, page, prefix, renderFiles);
-    // The one static renderer (ADR 0005), whose render functions the canvas draws with too.
-    return { ...renderPage(regions, library, context), warnings: found };
-  };
-  // Everything a page's render reads besides the page itself, hashed once for the page cache: the
-  // site without its pages' content and without Media, whose images and documents a page reaches
-  // only as they were resolved above, and of the theme only its shape: a render reads none of its
-  // colours or sizes, which the stylesheet sets (3.2). Not the site's own code either, which goes
-  // into each page's document after it is rendered (3.9). A new input of rendering must be added
-  // here.
-  const sharedKey =
-    caches === undefined
-      ? ""
-      : sha256(
-          JSON.stringify({
-            site: {
-              ...site,
-              // As this build has it: none in a preview, whose pages have no Cookie settings.
-              analytics,
-              theme: themeShape(site.theme),
-              media: undefined,
-              documents: undefined,
-              // But the files kept with it, which Custom Code is drawn pointing at.
-              code: bundled,
-              pages: site.pages.map((page) => ({ ...page, doc: undefined })),
-            },
-            images: [...images],
-            missing: [...missing],
-            documents: [...documentPaths],
-            // Forms are drawn for Netlify only in a build for it, each named across the site (4.2).
-            netlifyForms: netlifyForms === undefined ? null : [...netlifyForms],
-          }),
-        );
-  // A page links to the others and its files `../` per folder up. The "Page not found" page is
-  // served at any missing address, folders deep too, so its links start at the site's root, `/`
-  // (F-ED-20): never the web address, so it works on whatever host serves it (a host's own
-  // address before the domain points there too). Not in a preview, which serves the site below a
-  // path of its own.
-  const rootPrefix = run.mode === "preview" ? "" : "/";
-  const prefixOf = (page: SitePage) => pagePrefix(page, rootPrefix);
-  const keptPages = new Map<string, RenderedRegions>();
-  const pageCache = caches?.pages[run.mode === "preview" ? "preview" : "export"];
-  const rendered: (RenderedRegions & { readonly page: SitePage; readonly prefix: string })[] = [];
-  for (const [done, page] of site.pages.entries()) {
-    stopIfCancelled(signal);
-    yield { stage: "pages", done, total: site.pages.length };
-    const prefix = prefixOf(page);
-    const key =
-      caches === undefined ? undefined : sha256(`${sharedKey}\n${prefix}\n${JSON.stringify(page)}`);
-    const regions = (key === undefined ? undefined : pageCache?.get(key)) ?? render(page, prefix);
-    if (key !== undefined) keptPages.set(key, regions);
-    warnings.push(...regions.warnings);
-    rendered.push({ ...regions, page, prefix });
-  }
+    customCss,
+    customCssPath,
+    customJs,
+    customJsPath,
+  } = await codeStage(state, site, behaviours, minify, resources);
 
-  // The back-to-top button (F-CM-9) on the pages that show it, its classes compiled with theirs.
-  const siteText = siteTextOf(site);
-  const backToTop = backToTopHtml(siteText);
-  // One single-picture lightbox on each page with an Image that opens larger, which they share
-  // (#646), its classes compiled too.
-  const lightbox = singleLightboxHtml(siteText);
-  const enlarges = (entry: {
-    readonly header: string;
-    readonly main: string;
-    readonly footer: string;
-  }) =>
-    [entry.header, entry.main, entry.footer].some((html) => html.includes(`${ENLARGE_ATTRIBUTE}=`));
-  // The consent banner on every page, its classes compiled too (3.8).
-  const consent = analytics === undefined ? undefined : consentBannerHtml(analytics, siteText);
-  const markup = rendered.flatMap((entry) => [
-    entry.header,
-    entry.main,
-    entry.footer,
-    enlarges(entry) ? lightbox : "",
-    showsBackToTop(site, entry.page) ? backToTop : "",
-    consent ?? "",
-  ]);
-  stopIfCancelled(signal);
-  yield { stage: "styles" };
-  const cssOptions: SiteCssOptions = {
-    theme: site.theme,
-    // The classes in the pages' markup, and the words of the code the person wrote that can be
-    // classes: in Custom Code, the page snippets and custom.js (3.9).
-    candidates: [
-      ...new Set([
-        ...classCandidates([`<body class="${BODY_CLASS}">`, ...markup].join("\n")),
-        ...siteCodeCandidates(site),
-      ]),
-    ].sort(),
-    fontsUrl: "../fonts/",
-    ...(resources.fonts === undefined ? {} : { fonts: resources.fonts }),
-    // What the site's own custom.css reads of the theme (6.8): a look moved to CSS needs it.
-    keptVariables: cssVariablesUsed(site.code?.css ?? ""),
-  };
-  const readableCss =
-    caches === undefined
-      ? await buildSiteCss(resources, cssOptions)
-      : await caches.styles.css(cssOptions, run.mode === "preview");
-  const css = minify ? minifiedCss(readableCss) : readableCss;
-  // A preview's stylesheet keeps one name (3.2), so a change to the styles alone leaves every page
-  // as it was and the browser swaps the stylesheet in place; an export's is named by its content.
-  const cssPath =
-    run.mode === "preview" ? PREVIEW_STYLESHEET : `assets/css/site.${contentHash(css)}.css`;
-  files.set(cssPath, text.encode(css));
+  const preview = run.mode === "preview";
+  // The page cache of this kind of build, which this build's pages replace once it's done.
+  const pageCache = caches?.pages[preview ? "preview" : "export"];
+  // Render every page, then compile one stylesheet from all the classes they use.
+  const { rendered, keptPages } = yield* renderStage(state, site, library, {
+    files: {
+      images,
+      missing,
+      documentPaths,
+      bundled,
+      thanksPage,
+      cookieSettings: analytics?.consentBanner === true,
+      netlifyForms,
+    },
+    analytics,
+    caches,
+    pageCache,
+    preview,
+  });
+  const { cssOptions, cssPath, extras } = yield* styleStage(state, site, rendered, {
+    analytics,
+    resources,
+    caches,
+    preview,
+    minify,
+  });
   const year = run.year ?? new Date().getFullYear();
-  for (const entry of rendered) {
-    const page = {
-      language: site.language,
-      theme: site.theme.preset,
-      title: pageTitle(site, entry.page),
-      description: entry.page.description,
-      stylesheet: `${entry.prefix}${cssPath}`,
-      ...(customCssPath === undefined
-        ? {}
-        : { customStylesheet: `${entry.prefix}${customCssPath}` }),
-      script: scriptPath === undefined ? undefined : `${entry.prefix}${scriptPath}`,
-      ...(customJsPath === undefined ? {} : { customScript: `${entry.prefix}${customJsPath}` }),
-      ...(site.code === undefined
-        ? {}
-        : {
-            customHead: toBundled(bundled, entry.prefix)(site.code.head),
-            customBodyEnd: toBundled(bundled, entry.prefix)(site.code.bodyEnd),
-          }),
-      header: entry.header,
-      main: entry.main,
-      footer: entry.footer,
-      ...(enlarges(entry) ? { lightbox } : {}),
-      ...(showsBackToTop(site, entry.page) ? { backToTop } : {}),
-      ...(consent === undefined ? {} : { consent }),
-      // The favicon set's links first (3.4); 3.5's share and search tags follow them.
-      head: [
-        ...iconLinks(icons, entry.prefix),
-        // Each Blog's feed, for browsers and feed readers to find from any page (6.10b).
-        ...feedLinks(site, entry.prefix),
-        ...shareTags({
-          site,
-          page: entry.page,
-          prefix: entry.prefix,
-          shareImage: shareImages.get(entry.page.path),
-          manifest: icons.length > 0,
-        }),
-        // The business as structured data, from what the page shows (3.15, SEO-1).
-        ...structuredData({
-          site,
-          page: entry.page,
-          nodes: [
-            ...(entry.page.hideHeader === true ? [] : site.layout.header),
-            ...entry.page.doc.content,
-            ...(entry.page.hideFooter === true ? [] : site.layout.footer),
-          ],
-          library,
-          shareImage: shareImages.get(entry.page.path),
-          // The logo's JPEG or PNG, which every reader of structured data takes (HF-1).
-          logo: site.logo === undefined ? undefined : images.get(site.logo)?.src,
-        }),
-      ],
-    };
-    let html = pageDocument(page);
-    if (minify) {
-      try {
-        html = await minifiedHtml(pageDocument(page, false));
-      } catch {
-        // HTML the minifier can't read (a broken tag in Custom Code): the page stays readable.
-        warnings.push({ code: "not-minified", page: entry.page.path, detail: "" });
-      }
-    }
-    files.set(`${entry.page.path}.html`, text.encode(withYear(html, year)));
-  }
-  for (const [path, content] of siteFiles(site, icons)) files.set(path, text.encode(content));
-  // Old addresses kept working (#862), never in a preview, which no one else reads. A file the
-  // export made already (the thank-you page it adds, 3.7) keeps its place, in any case.
-  let htaccess: string | undefined;
-  if (run.mode !== "preview") {
-    const written = writtenRedirects(site, files.keys());
-    if (written.length > 0) htaccess = htaccessRules(written);
-    for (const [path, content] of redirectFiles(site, files.keys())) {
-      files.set(path, text.encode(content));
-    }
-  }
-  // AI tools' copies (F-EX-5), when Site Settings ask for them and don't ask AI companies not to
-  // train on the site (6.15); never in a preview, which no one else reads.
-  if (readableByAi(site) && run.mode !== "preview") {
-    files.set("llms.txt", text.encode(withYear(llmsTxt(site), year)));
-    const readable = new Set(readablePages(site));
-    for (const entry of rendered) {
-      if (!readable.has(entry.page)) continue;
-      const content = htmlToMarkdown(entry.main, {
-        url: (href) => markdownUrl(site, entry.page.path, href),
-      });
-      const markdown = withYear(markdownPage(entry.page, content), year);
-      files.set(`${entry.page.path}.md`, text.encode(markdown));
-    }
-  }
-  if (run.output?.developerFiles === true) {
-    for (const [path, content] of developerFiles(site, cssOptions, cssPath)) {
-      files.set(path, text.encode(content));
-    }
-  }
-  if (script !== undefined && scriptPath !== undefined) {
-    files.set(scriptPath, text.encode(script));
-  }
-  // Each file kept with the site, as it was downloaded (3.9).
-  for (const [path, data] of vendorFiles) files.set(path, data);
-  if (customCss !== undefined && customCssPath !== undefined) {
-    files.set(customCssPath, text.encode(customCss));
-  }
-  if (customJs !== undefined && customJsPath !== undefined) {
-    files.set(customJsPath, text.encode(customJs));
-  }
-  // Only the fonts the theme uses (2.2), each exactly the file the catalogue (or the download) lists.
-  stopIfCancelled(signal);
-  yield { stage: "fonts" };
-  const accent = usesAccentFont(cssOptions.candidates);
-  for (const face of fontFacesFor(site.theme, resources.fonts, { accent })) {
-    const data = await resources.readFont(face);
-    const checked = caches?.fonts.get(face.file);
-    const known =
-      checked !== undefined &&
-      data !== undefined &&
-      Buffer.from(checked.buffer, checked.byteOffset, checked.byteLength).equals(data);
-    if (
-      !known &&
-      (data === undefined || data.byteLength !== face.bytes || sha256(data) !== face.sha256)
-    ) {
-      throw new BuildError("missing-font", `The font file ${face.file} is missing or damaged`);
-    }
-    if (data !== undefined) caches?.fonts.set(face.file, data);
-    files.set(`assets/fonts/${face.file}`, data);
-  }
+  await pageFiles(state, site, library, rendered, {
+    cssPath,
+    customCssPath,
+    scriptPath,
+    customJsPath,
+    bundled,
+    icons,
+    shareImages,
+    images,
+    extras,
+    minify,
+    year,
+  });
+  const htaccess = extrasStage(state, site, rendered, {
+    icons,
+    cssOptions,
+    cssPath,
+    script,
+    scriptPath,
+    vendorFiles,
+    customCss,
+    customCssPath,
+    customJs,
+    customJsPath,
+    preview,
+    withDeveloperFiles: run.output?.developerFiles === true,
+    year,
+  });
+  yield* fontStage(state, site, resources, caches, cssOptions.candidates);
 
   // This build's pages replace the last one's, so the cache holds no page that's gone.
   if (pageCache !== undefined) {

@@ -16,7 +16,7 @@ import { imagesWithoutSrc, sampleSite, withEntrancesOnly } from "@webforge/test-
 import { scaledTestTimeout } from "@webforge/test-utils/vitest";
 import { transform } from "lightningcss";
 import { compile } from "tailwindcss";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { type BuildEvent, type BuiltSite, buildEvents, buildSite } from "../src/build.js";
 import { tailwindLoaders } from "../src/css.js";
 import { loadNodeResources } from "../src/node-resources.js";
@@ -1377,6 +1377,67 @@ describe("buildSite: cancelled, followed, and reading bytes when needed (R15)", 
       expect(events.filter((event) => event.stage === "pages")).toEqual(
         sampleSite().pages.map((_page, done) => ({ stage: "pages", done, total: 3 })),
       );
+    },
+    scaledTestTimeout(60_000),
+  );
+
+  it(
+    "writes its files, and tells its events and warnings, in its stages' order (#1996)",
+    async () => {
+      // A site through every stage: an icon, a logo gone from Media, a share picture and one gone,
+      // the site's own CSS and a script with a mistake, and a kept file whose bytes are missing.
+      const base = sampleSite();
+      const site: SiteSnapshot = {
+        ...base,
+        icon: "hero-photo",
+        logo: "gone-logo",
+        pages: base.pages.map((page, index) =>
+          index === 0 ? { ...page, shareImage: "hero-photo" } : { ...page, shareImage: "gone" },
+        ),
+        code: {
+          css: ".promo { color: red; }",
+          js: "let x = ;",
+          head: "",
+          bodyEnd: "",
+          bundled: [
+            {
+              url: "https://cdn.example.com/w.js",
+              file: "w-11111111.js",
+              hash: "e".repeat(64),
+              mime: "text/javascript",
+            },
+          ],
+        },
+      };
+      const events: BuildEvent[] = [];
+      // The order the build writes its files in: `BuiltSite.files` comes sorted, so a stage that
+      // tells no event or warning (the documents, the extras) would move unseen without it. The spy
+      // sees every Map's keys in the build, so only paths that end up in `BuiltSite.files` are
+      // kept: each one's first write, its content hash taken out, so a change to a stylesheet
+      // doesn't count. It's restored in `finally`, even if the build throws.
+      const writes = new Set<string>();
+      const setOf = Map.prototype.set;
+      const set = vi.spyOn(Map.prototype, "set").mockImplementation(function (
+        this: Map<unknown, unknown>,
+        key: unknown,
+        value: unknown,
+      ) {
+        if (typeof key === "string") writes.add(key);
+        return setOf.call(this, key, value);
+      });
+
+      const built = await buildSite(site, siteLibrary, resources, {
+        onProgress: (event) => events.push(event),
+      }).finally(() => set.mockRestore());
+
+      // Pinned before the build's stages were split out (#1996): a stage moved out of order fails.
+      expect({
+        events,
+        writes: [...writes]
+          .filter((path) => built.files.has(path))
+          .map((path) => path.replace(/\.[0-9a-f]{10}\./, ".#.")),
+        warnings: built.report.warnings,
+      }).toMatchSnapshot();
     },
     scaledTestTimeout(60_000),
   );

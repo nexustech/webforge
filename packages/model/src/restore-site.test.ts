@@ -1,3 +1,4 @@
+import { scaledTestTimeout } from "@webforge/test-run";
 import fc from "fast-check";
 import { applyPatches, enablePatches, produceWithPatches } from "immer";
 import { describe, expect, it } from "vitest";
@@ -25,11 +26,11 @@ function restored(site: SiteDoc, target: SiteDoc) {
 
 /**
  * Whole sites are slow to make: fewer runs than fast-check's 100, and a timeout a loaded
- * `pnpm check` can't reach, as `site-documents.test.ts` has (#728). The model can't use
- * `scaledTestTimeout`: `@webforge/test-utils` depends on it.
+ * `pnpm check` can't reach, as `site-documents.test.ts` has (#728), scaled to the run's workers
+ * (ADR 0014, #2467).
  */
 const RUNS = { numRuns: 50 };
-const TIMEOUT_MS = 30_000;
+const TIMEOUT_MS = scaledTestTimeout(30_000);
 
 describe("restoreSite (#664)", () => {
   it(

@@ -113,6 +113,7 @@ wforge/
 │   ├── editor-ui/               shadcn/ui-based editor components, panels, dialogs
 │   ├── help/                    The help pages in docs/help: read, checked (pnpm help-check) and searched for the Help window
 │   ├── i18n/                    UI strings (English for MVP), glossary terms
+│   ├── test-run/                What a Vitest run gives its tests (scaled timeouts), below every package (#2467)
 │   └── test-utils/              Fixtures (sample sites, .wforge files per format version), helpers
 ├── e2e/                         Playwright Electron tests
 ├── spec/  research/             Documentation

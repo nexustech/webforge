@@ -152,4 +152,4 @@ export function createFakeEngine(options: { readonly unstyled?: boolean } = {}):
   };
 }
 
-export { scaledTestTimeout } from "./timeouts.js";
+export { scaledTestTimeout } from "@webforge/test-run";
