@@ -3,9 +3,9 @@ import { act, cleanup, render } from "@testing-library/react";
 import type { SharedSectionId } from "@webforge/model";
 import { siteLibrary } from "@webforge/site-components";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { HOURS, setUp, theme } from "../testing/section-preview.test-helper.js";
 import { sampleNode } from "./preview-samples.js";
 import { createSectionPreviews, itemFit, textOf } from "./section-preview.js";
+import { HOURS, setUp, theme } from "./section-preview.test-helper.js";
 
 afterEach(() => {
   cleanup();
@@ -164,7 +164,7 @@ describe("the Add panel's previews as the section looks once filled in (#1175)",
   });
 });
 
-describe("createItemPreviews (3.13a)", () => {
+describe("itemFit (#1712)", () => {
   it("fits elements at their own size and the rest as a page (#1712)", () => {
     expect(itemFit(siteLibrary, "Button")).toBe("own");
     expect(itemFit(siteLibrary, "Divider")).toBe("own");
