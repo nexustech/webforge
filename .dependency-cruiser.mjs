@@ -354,7 +354,7 @@ export default {
         reachable: true,
         path: [
           "^apps/desktop/src/renderer/editor/",
-          "^apps/desktop/src/renderer/shell/(panels|ShellLayout|panel-context)\\.tsx?$",
+          "^apps/desktop/src/renderer/shell/(panels|ShellLayout|panel-tabs|panel-context)\\.tsx?$",
           "^packages/engine/",
           "(^|/)node_modules/@puckeditor/",
         ],
@@ -374,7 +374,7 @@ export default {
       to: {
         path: [
           "^apps/desktop/src/renderer/editor/",
-          "^apps/desktop/src/renderer/shell/(panels|ShellLayout|panel-context)\\.tsx?$",
+          "^apps/desktop/src/renderer/shell/(panels|ShellLayout|panel-tabs|panel-context)\\.tsx?$",
           "^packages/engine/",
           "(^|/)node_modules/@puckeditor/",
         ],

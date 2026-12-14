@@ -10,8 +10,9 @@ import { COMMAND_IDS } from "./command-ids.js";
 import { type CommandRegistry, createCommandRegistry } from "./commands.js";
 import { createPanelControls, registerPanelCommands } from "./panel-commands.js";
 import { PanelRegistryProvider } from "./panel-context.js";
+import { panelTab } from "./panel-tabs.js";
 import { createPanelRegistry, type PanelRegistry } from "./panels.js";
-import { PANEL_GROUPS, panelTab, ShellLayout } from "./ShellLayout.js";
+import { PANEL_GROUPS, ShellLayout } from "./ShellLayout.js";
 
 /** The window's width, as the layout reads it (`window.innerWidth`). */
 function windowWidth(width: number): void {

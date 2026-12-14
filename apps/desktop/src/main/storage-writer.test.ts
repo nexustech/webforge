@@ -542,9 +542,9 @@ describe("the storage writer thread (R13b)", () => {
     // the import. Load stretches the hash and the import alike, so that's no fixed bound to flake
     // on. On a CPU without SHA extensions the hash takes 204–407 ms, the more under load, and
     // this catches a thread that hashes the image for its own use, as a lookup of a file already
-    // stored might. With SHA extensions, as CI's runners have, the hash takes about 30 ms, and
-    // the bound is the close's {@link MAIN_THREAD_BUDGET_MS} instead, unscaled: a hash here is
-    // caught only where hashing costs more than about 133 ms. A bare read costs far less than a
+    // stored might. With SHA extensions, as CI's runners have, the hash takes a few tens of ms,
+    // and the bound is the close's {@link MAIN_THREAD_BUDGET_MS} instead, unscaled: a hash here
+    // is caught wherever hashing costs more than about 100 ms. A bare read costs far less than a
     // hash, so it isn't caught. CPU time rather than wall or event-loop time: an import read
     // 0–47 ms on Windows, whose CPU time counts in ticks of 15.6 ms, and 109 ms once in a full
     // local run.
