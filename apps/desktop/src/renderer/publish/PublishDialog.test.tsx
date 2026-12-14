@@ -585,6 +585,26 @@ describe("a destination's form as a step of Publish (#1456)", () => {
     expect(await screen.findByRole("dialog", { name: "Publish" })).toBeTruthy();
     expect(screen.queryByLabelText("Host", { exact: true })).toBeNull();
   });
+
+  it("reads its destinations once as it opens, not again when drawn with new calls (#2010)", async () => {
+    const publish = fakePublish([{ destination: old, signIn: "saved", trust: {} }]);
+    const props = { publish, sessionId: () => SESSION, onPublish: vi.fn(), onClose: vi.fn() };
+    const { rerender } = render(
+      <PublishDialog open {...props} notify={vi.fn()} onSaved={vi.fn()} onListed={vi.fn()} />,
+    );
+    await screen.findByRole("button", { name: "Edit “Old host”…" });
+    expect(publish.destinations).toHaveBeenCalledOnce();
+
+    // The window draws it again with new functions each time: the list isn't read again.
+    rerender(
+      <PublishDialog open {...props} notify={vi.fn()} onSaved={vi.fn()} onListed={vi.fn()} />,
+    );
+    rerender(
+      <PublishDialog open {...props} notify={vi.fn()} onSaved={vi.fn()} onListed={vi.fn()} />,
+    );
+    await screen.findByRole("button", { name: "Edit “Old host”…" });
+    expect(publish.destinations).toHaveBeenCalledOnce();
+  });
 });
 
 describe("the Publish dialog's Netlify destinations (4.4b)", () => {

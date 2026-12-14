@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import type { Announcement } from "../editor/editor-session.js";
 import { siteWideForTest } from "../testing/fixtures.js";
-import { answering, BRAND, setUp, toastsOf } from "../testing/theme-edits.test-helper.js";
+import { answering, BRAND, RED, setUp, toastsOf } from "../testing/theme-edits.test-helper.js";
 import { themeAsksForTest } from "../testing/theme-fixtures.js";
 import { TOKEN_CONTROLS, tokenKey } from "./theme-controls.js";
 import {
@@ -692,8 +692,6 @@ describe("the theme's looks (3.12, CT-1)", () => {
 });
 
 describe("a colour being chosen, as its change would make the theme (5.30)", () => {
-  const RED = { l: 0.6, c: 0.2, h: 30 };
-
   it("sets the page's colour as the change does, a brand colour's reversed one following, without touching the theme", () => {
     const theme = structuredClone(DEFAULT_THEME);
     theme.inverse = structuredClone(theme.colors);

@@ -67,7 +67,7 @@ export type Editing = {
 type Tests = Readonly<Record<string, ConnectionResult | "testing">>;
 
 /** What the Publish dialog's destinations show (see {@link createDestinationsController}). */
-export type DestinationsState = {
+type DestinationsState = {
   /**
    * The site's destinations: loading while they're first read, and failed when they couldn't be,
    * which shows neither the first-run cards nor Add, so a site's destinations aren't added again

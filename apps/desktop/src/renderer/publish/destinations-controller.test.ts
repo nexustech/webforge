@@ -44,6 +44,9 @@ const LISTED: ListedDestination = {
 };
 const LISTED_NETLIFY: ListedDestination = { destination: ON_NETLIFY, signIn: "saved", trust: {} };
 const HANDLE = "8d2c1f0e-1111-4222-8333-444455556666";
+
+/** A new Netlify destination, saved to a new site of the account signed in with `HANDLE`. */
+const NEW_SITE = { name: "Shop", site: { create: undefined }, signIn: { handle: HANDLE } };
 const MADE = {
   id: "9e8d7c6b-1111-4222-8333-444455556666",
   name: "brave-otter-1a2b",
@@ -231,11 +234,22 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
       expect(state().refused).toBeUndefined();
     });
 
-    it("drops the form as the dialog finishes closing", async () => {
-      const { controller, state } = await setUp();
+    it("drops the form, and a site made for it, as the dialog finishes closing", async () => {
+      const netlify = fakeNetlify();
+      netlify.save.mockResolvedValue({ status: "failed", reason: "unknown" });
+      const { controller, state } = await setUp([], { netlify });
       controller.edit({ kind: "netlify", listed: undefined });
+      controller.saveNetlify(NEW_SITE);
+      await settle();
+      expect(netlify.createSite).toHaveBeenCalledTimes(1);
+
       controller.reset();
       expect(state().editing).toBeUndefined();
+      // Opened again, the same Save makes a site of its own: the one made before isn't kept.
+      controller.edit({ kind: "netlify", listed: undefined });
+      controller.saveNetlify(NEW_SITE);
+      await settle();
+      expect(netlify.createSite).toHaveBeenCalledTimes(2);
     });
   });
 
@@ -414,8 +428,6 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
   });
 
   describe("a Netlify save (4.4b)", () => {
-    const NEW_SITE = { name: "Shop", site: { create: undefined }, signIn: { handle: HANDLE } };
-
     it("makes a new site Netlify names, then saves it by that name", async () => {
       const { controller, netlify, onSaved } = await setUp([]);
       controller.edit({ kind: "netlify", listed: undefined });

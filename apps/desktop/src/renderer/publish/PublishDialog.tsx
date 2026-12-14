@@ -72,6 +72,11 @@ export type PublishDialogProps = {
    * one's Publish becoming Republish; the open site is published when left out.
    */
   readonly republishing?: string;
+  /**
+   * The calls below up to `onListed` are taken once, by the destinations controller made as the
+   * dialog is first drawn (#2010): a different one given later isn't used. The window gives the
+   * same ones each time (`publish/area.ts`).
+   */
   readonly publish: PublishDialogApi;
   /** Netlify destinations (4.4b): offered in Add Destination when given. */
   readonly netlify?: NetlifyPublishApi;
