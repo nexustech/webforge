@@ -10,7 +10,7 @@ language js
 
 or {
   `$value as $type` where {
-    $type <: r"(?s).*\b(?:PageId|MediaId|MenuItemId|SharedSectionId|CollectionId|ThemeId)\b.*|^keyof\s+SiteDoc\b.*",
+    $type <: r"(?s)(?:.*\b(?:PageId|MediaId|MenuItemId|SharedSectionId|CollectionId|ThemeId)\b.*|keyof\s+SiteDoc\b.*)",
     register_diagnostic(span=$value, message="Don't cast to a branded id: parse it with its schema or pageId, or look it up with the model's helpers (isPageIn, pageEntryOf, pageIdsOf, isSharedSectionIn, sharedSectionOf, isCollectionIn, mediaItem, keysOf, entriesOf, isKeyOf).")
   },
   `$record[$key]` where {

@@ -63,8 +63,7 @@ export const publishArea: Area<WindowContext> = {
       sessionId: siteSession,
     });
     const { outcomes } = publish;
-    // Made once: the dialog reads its destinations again when these change, so new ones each time
-    // it's drawn would read them again at each redraw.
+    // Made once, as the dialog's destinations controller keeps the first it's given (#2010).
     const notify = (message: string) => toast.error(message);
     // Site Settings offers Netlify Forms once the site has a Netlify destination (4.2).
     const onListed = (destinations: readonly { readonly kind: string }[]) => {
