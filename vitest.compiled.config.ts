@@ -18,9 +18,6 @@ const compiled = () =>
  * they catch what only it changes, such as a component that relied on its parent drawing it again
  * (ADR 0010). Without coverage: the compiler's memo checks would count as branches of our code.
  * `pnpm test` measures coverage on the source.
- *
- * And Site Check's cost test, which `pnpm test` leaves out: coverage slows the rules it times but
- * not the native JSON copy it times them against (#698, ADR 0016).
  */
 export default defineConfig({
   test: {

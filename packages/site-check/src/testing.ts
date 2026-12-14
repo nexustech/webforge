@@ -8,10 +8,31 @@ const BLOG = collectionIdSchema.parse("blog");
 
 /**
  * Adds to `site`, for each page it has, a Blog post and a rule of custom CSS, so the rules of posts
- * and of the site's own CSS read more as the site grows, as the pages' rules do.
+ * and of the site's own CSS read more as the site grows, as the pages' rules do. And it makes every
+ * fifth page a draft, never the home page, with a button on the page before it linking to it: so
+ * the published copy the rules share is a copy (`publishedSite` gives a site without drafts back
+ * as it is), and *Draft links* walks the site (#2324).
  */
 export function withEveryRulesParts(site: SiteDoc): SiteDoc {
   const pages = site.pageOrder.length;
+  site.pageOrder.forEach((id, position) => {
+    const page = site.pages[id];
+    const previous = site.pageOrder[position - 1];
+    const before = previous === undefined ? undefined : site.pages[previous];
+    if (
+      position % 5 !== 4 ||
+      id === site.homePageId ||
+      page === undefined ||
+      before === undefined
+    ) {
+      return;
+    }
+    site.pages[id] = { ...page, settings: { ...page.settings, draft: true } };
+    before.doc.content.push({
+      type: "Button",
+      props: { id: `to-draft-${position}`, label: "Soon", link: { kind: "page", pageId: id } },
+    });
+  });
   site.collections[BLOG] = {
     id: BLOG,
     preset: "blog",

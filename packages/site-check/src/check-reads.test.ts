@@ -3,21 +3,31 @@ import { testSite } from "@webforge/model/testing";
 import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { largePage } from "@webforge/test-utils";
 import { beforeAll, describe, expect, it } from "vitest";
-import { SITE_CHECK_RULES } from "./check.js";
+import { runRule, SITE_CHECK_RULES } from "./check.js";
+import { draftLinksRule } from "./rules/content.js";
 import { everyRuleInput, withEveryRulesParts } from "./testing.js";
 import type { CheckRule } from "./types.js";
 
-// How Site Check's rules walk a site (ADR 0016, #2324): counted, not timed. Each rule runs on a site
-// whose every object counts the properties read from it, so the counts are the same on every
+// How Site Check's rules walk a site (ADR 0016, #2324): counted, not timed. Each rule runs on a
+// site whose every object counts the properties read from it, so the counts are the same on every
 // machine. A rule's time is held by its benchmark against the base instead
-// (`bench/src/site-check.bench.ts`), which catches what counting can't: a rule that gets slower
-// per read, as *Placeholder text* would by matching more text.
+// (`bench/src/site-check.bench.ts`). The count can't see:
+// - a look at the site that isn't a `get`: `in`, `Object.keys`, `for…in`, `ownKeys` (only `get` is
+//   trapped);
+// - work over a string's characters, as *Placeholder text*'s matching is;
+// - work over what a rule builds from the site, a Map, a Set or an array: a `.includes` over a list
+//   of every title, for each page, reads twice as much of a site twice the size but works four
+//   times as hard;
+// - the inputs that aren't the site (the catalogue, the selectors, the templates' pictures).
+// Only the benchmark catches those, and only once a rule costs 0.1 ms more than its base (CI's
+// floor): under that, nothing does.
 
 /**
  * The most reads a rule may make of each node of the site (its objects and values). The most today
- * is *Underlined text*'s 5.99, then *Sample details*' 4.24 and *Placeholder text*'s 4.03 (#2324).
- * The counts don't vary, so this is room for an honest change, not for noise: a third more for the
- * costliest. The costliest walking the site twice reads about 12, and fails.
+ * is *Underlined text*'s 4.60, then *Broken links*' and *Draft links*' 3.39, *Sample details*' 3.22
+ * and *Placeholder text*'s 3.05 (#2324). The counts don't vary, so this is room for an honest
+ * change, not for noise. The costliest walking the site twice reads 9.2, and fails; a rule under 4
+ * walking twice doesn't, and only its benchmark sees it.
  */
 const READS_PER_NODE = 8;
 
@@ -30,8 +40,8 @@ const GROWTH = 2.1;
 
 /**
  * The rules that read the site's settings, not its pages or posts: the same few reads whatever its
- * size. Every other rule reads at least once for each page, so a rule whose part the fixture lacks
- * can't pass untested.
+ * size, at least one. Every other rule reads at least once for each published page and post, so a
+ * rule whose part the fixture lacks can't pass untested.
  */
 const SITE_WIDE = new Set([
   "homePage",
@@ -76,23 +86,25 @@ function counted<T>(value: T, count: { reads: number }, seen = new WeakMap<objec
 }
 
 /**
- * What Site Check reads of a site of `pages` pages: preparing its published copy once for all the
- * rules (`runRule`'s), then each rule on that copy, or on the site for a rule of drafts, as
- * `runRule` gives them.
+ * What Site Check reads of a site of `pages` pages, each rule run by `runRule` as a check runs it:
+ * the published copy it makes once for all the rules, counted on its own, then each rule, on that
+ * copy or, for a rule of drafts, on the site.
  */
 function readsOf(pages: number) {
   const site = largeSite(pages);
-  const preparing = { reads: 0 };
-  publishedSite(counted(site, preparing));
-  const published = publishedSite(site);
+  // One counter, reset for each rule: `runRule` keeps the published copy by the site it was given.
+  const count = { reads: 0 };
+  const input = everyRuleInput(counted(site, count), CATALOGUE);
+  runRule({ id: "preparing", level: "tip", check: () => [] }, input);
+  const preparing = count.reads;
   const rules = new Map<string, number>();
   for (const rule of SITE_CHECK_RULES) {
-    const count = { reads: 0 };
-    const read = rule.drafts === true ? site : published;
-    rule.check(everyRuleInput(counted(read, count), CATALOGUE));
+    count.reads = 0;
+    runRule(rule, input);
     rules.set(rule.id, count.reads);
   }
-  return { nodes: nodes(site), preparing: preparing.reads, rules };
+  // A page a rule reads at least once is a published one: the copy leaves the drafts out.
+  return { nodes: nodes(site), pages: publishedSite(site).pageOrder.length, preparing, rules };
 }
 
 describe("what Site Check reads of a site (ADR 0016, #2324)", () => {
@@ -122,9 +134,17 @@ describe("what Site Check reads of a site (ADR 0016, #2324)", () => {
       const of = (reads: ReturnType<typeof readsOf>) => reads.rules.get(id) ?? 0;
       expectOneWalk(id, of);
       // Something to read: a rule whose part the fixture lacks would pass untested.
-      expect(of(small), `${id} reads`).toBeGreaterThanOrEqual(SITE_WIDE.has(id) ? 1 : 5);
+      expect(of(small), `${id} reads`).toBeGreaterThanOrEqual(SITE_WIDE.has(id) ? 1 : small.pages);
     },
   );
+
+  it("gives a rule of drafts the site, not the copy, so it finds the link to a draft", () => {
+    // The fixture's 5 pages have one draft, and a link to it: one count can't tell this apart, as
+    // the rule reads the site's settings either way, but only the site has the draft to find.
+    const found = runRule(draftLinksRule, everyRuleInput(largeSite(5), CATALOGUE));
+
+    expect(found.map(({ values }) => values?.pageId)).toEqual(["page-5"]);
+  });
 
   it("names as site-wide only the rules that read the same however large the site", () => {
     const same = SITE_CHECK_RULES.filter(

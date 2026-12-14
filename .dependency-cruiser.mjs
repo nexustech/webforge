@@ -431,6 +431,17 @@ export default {
       to: { path: "^packages/model/src/testing\\.ts$" },
     },
     {
+      name: "site-check-testing-only-in-tests",
+      severity: "error",
+      comment:
+        "@webforge/site-check/testing (#2324) builds the site its rules' read-count test and " +
+        "benchmarks share: those may take it, and nothing the app ships.",
+      from: {
+        pathNot: ["\\.test\\.tsx?$", "^bench/", "^packages/site-check/src/testing\\.ts$"],
+      },
+      to: { path: "^packages/site-check/src/testing\\.ts$" },
+    },
+    {
       name: "test-helpers-only-in-tests",
       severity: "error",
       comment:
