@@ -68,17 +68,6 @@ export function PointPopover({
   const collision = useMenuCollision(POPOVER_EDGE_ROOM);
   // Whether it closed as the person went elsewhere, a click or the focus outside the anchor.
   const elsewhere = useRef(false);
-  // The anchor's focus back when it closes, unless the caller says where it goes, or the person
-  // took it elsewhere (as Radix's own non-modal popover does with its trigger).
-  const closeAutoFocus =
-    onCloseAutoFocus ??
-    (anchor === undefined
-      ? undefined
-      : (event: Event) => {
-          event.preventDefault();
-          if (!elsewhere.current) anchor.current?.focus();
-          elsewhere.current = false;
-        });
   return (
     <PopoverPrimitive.Root open={open} onOpenChange={onOpenChange}>
       {anchor === undefined ? (
@@ -110,7 +99,20 @@ export function PointPopover({
             }
           }}
           {...(onOpenAutoFocus === undefined ? {} : { onOpenAutoFocus })}
-          {...(closeAutoFocus === undefined ? {} : { onCloseAutoFocus: closeAutoFocus })}
+          // Where the caller says the focus goes; else, from an anchor, back to it, unless the
+          // person took it elsewhere (as Radix's own non-modal popover does with its trigger).
+          // Inline, as an event handler: the React Compiler can't tell one in a spread from a read
+          // of the refs during render.
+          onCloseAutoFocus={(event) => {
+            if (onCloseAutoFocus !== undefined) {
+              onCloseAutoFocus(event);
+              return;
+            }
+            if (anchor === undefined) return;
+            event.preventDefault();
+            if (!elsewhere.current) anchor.current?.focus();
+            elsewhere.current = false;
+          }}
         >
           {children}
         </PopoverPrimitive.Content>
