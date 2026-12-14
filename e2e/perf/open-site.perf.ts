@@ -81,8 +81,23 @@ async function openOnce(
   return { ms, steps };
 }
 
+/**
+ * The templates whose opening passed only on a retry on macOS (#2386): Café / Restaurant on 2 and
+ * 13 Dec, Trades on 2 Dec, Salon / Beauty on 4 Dec. Quarantined there: its runner's slow nights take
+ * the 3 s budget, which has no margin there. Windows still runs them.
+ */
+const QUARANTINED_ON_MACOS: ReadonlySet<string> = new Set([
+  "Café / Restaurant",
+  "Trades",
+  "Salon / Beauty",
+]);
+
 for (const template of TEMPLATES) {
   test(`opens a ${template.title} site in under 3 s (F-SITE-1)`, async () => {
+    test.fixme(
+      process.platform === "darwin" && QUARANTINED_ON_MACOS.has(template.title),
+      "#2386: the macOS runner's speed varies past its budget",
+    );
     // Three launches and closes, each up to its opening's wait and a slow runner's start.
     test.setTimeout(OPENINGS * 90_000);
     const openings: { readonly ms: number; readonly steps: string }[] = [];
