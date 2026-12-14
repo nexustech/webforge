@@ -25,29 +25,30 @@ import { endThemePreview, followThemeChange, previewTheme } from "../../editor/t
 import { useDocument } from "../../editor/use-document.js";
 import { addFontPreviews, ColourField, type ThemeColorPreview } from "../../fields/index.js";
 import { SavingFirstNote, SavingFirstShownAbove } from "../../shell/SavingFirstNote.js";
-import { useOwnThemeList } from "../own-themes-list.js";
-import { PreviewStrip, StylingFrame } from "../StylingFrame.js";
-import { TOKEN_CONTROLS, tokenKey } from "../theme-controls.js";
 import {
   addOneOffToOwnColors,
   addOwnColor,
   applyNearestOwnColor,
   colorFieldsOf,
-  createOwnTheme,
   deleteOwnColor,
   ownColorUseCount,
   renameOwnColor,
-  renameOwnTheme,
+  setOwnColor,
+  withOwnColor,
+} from "../own-colours.js";
+import { createOwnTheme, renameOwnTheme } from "../own-themes-edits.js";
+import { useOwnThemeList } from "../own-themes-list.js";
+import { PreviewStrip, StylingFrame } from "../StylingFrame.js";
+import { TOKEN_CONTROLS, tokenKey } from "../theme-controls.js";
+import {
   setBrandColours,
   setLook,
-  setOwnColor,
   setPaletteColor,
   setTextStep,
   setToken,
   switchPreset,
   type ThemeAsks,
   type ThemeSiteWide,
-  withOwnColor,
   withPaletteColor,
 } from "../theme-edits.js";
 import { changeDraft, draftChange, draftChanges, themeWithDraft } from "./look-draft.js";

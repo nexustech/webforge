@@ -1,26 +1,12 @@
-import { t } from "@webforge/i18n";
-import {
-  type BindableSetting,
-  exportedAddress,
-  type ItemValue,
-  type NodeDoc,
-  type SharedSectionId,
-  type SiteCollection,
-  type SocialProfile,
-  type Theme,
-  tagPath,
-} from "@webforge/model";
+import type { NodeDoc, SharedSectionId, Theme } from "@webforge/model";
 import {
   type ComponentLibrary,
   EDITOR_RENDER_CONTEXT,
   type RenderContext,
   renderNodesToHtml,
-  type SiteBindings,
 } from "@webforge/site-components";
-import { themeValuesCss } from "@webforge/themes";
 import {
   type ReactNode,
-  type RefObject,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -28,9 +14,16 @@ import {
   useSyncExternalStore,
 } from "react";
 import type { AddItem } from "../editor/add-item.js";
-import { type CompileCanvasCss, classesOfHtml, SITE_CSS_DEBOUNCE_MS } from "../editor/site-css.js";
-import type { ThemePreview, ThemePreviewStore } from "../editor/theme-preview.js";
+import { type CompileCanvasCss, classesOfHtml } from "../editor/site-css.js";
+import type { ThemePreviewStore } from "../editor/theme-preview.js";
 import { reportFailure } from "../log.js";
+import {
+  DEFAULT_ITEM_CONTEXT,
+  type OwnItemContext,
+  previewContext,
+  type SampleDetail,
+  sampleNode,
+} from "./preview-samples.js";
 
 /**
  * How wide a section is drawn for its preview, in CSS pixels, before it is scaled down: wide enough
@@ -49,7 +42,7 @@ const SCALE = PREVIEW.width / DRAWN_WIDTH;
  * A section drawn for its preview: its markup, the CSS its classes need (without its font faces),
  * the font faces, the page classes that set its colours and font, and the site's theme name.
  */
-type Drawn = {
+export type Drawn = {
   readonly html: string;
   readonly css: string;
   readonly fontFaces: readonly string[];
@@ -112,7 +105,7 @@ export type PreviewSource = {
 };
 
 /** A subscription that never calls: for a source without one. */
-const NO_CHANGES = () => () => undefined;
+export const NO_CHANGES = () => () => undefined;
 
 /**
  * Shows `drawn` scaled into the preview's size, in a shadow root: the site's CSS applies to the
@@ -160,214 +153,8 @@ function PreviewFrame({ drawn, fit }: { readonly drawn: Drawn; readonly fit: Ite
   );
 }
 
-/** Where the sample posts' pages are, in their Blog's folder. */
-const SAMPLE_FOLDER = "blog";
-
-/** A sample's address on the web: a reserved one, which goes nowhere (#1450). */
-const SAMPLE_ADDRESS = "https://example.com";
-
-/** A sample post of a Latest posts preview: its title, the 1st of `month` 2026 and a summary. */
-const samplePost = (title: string, month: number): SiteCollection["items"][number] => ({
-  pageId: `sample-post-${month}`,
-  path: `${SAMPLE_FOLDER}/sample-post-${month}`,
-  values: {
-    title: { kind: "text", text: title },
-    date: { kind: "date", date: `2026-${String(month).padStart(2, "0")}-01` },
-    summary: { kind: "text", text: t("add.sample.postSummary") },
-  },
-});
-
-/**
- * A button without its link yet greyed out, as the canvas draws it (#1256), without the hint's
- * words, which would be too small to read in a preview.
- */
-const UNLINKED_BUTTONS: Pick<RenderContext, "elementHint"> = {
-  elementHint: (missing) => (missing === "buttonLink" ? "" : undefined),
-};
-
-/** The editor's context, as a preview is drawn in without one of its own. */
-const DEFAULT_ITEM_CONTEXT: RenderContext = { ...EDITOR_RENDER_CONTEXT, ...UNLINKED_BUTTONS };
-
-/** Sample profiles for Social links (#1450): reserved addresses, which go nowhere. */
-const SAMPLE_PROFILES: readonly SocialProfile[] = (
-  ["facebook", "instagram", "linkedin"] as const
-).map((network) => ({ network, url: `${SAMPLE_ADDRESS}/${network}` }));
-
-/** The Site Settings values a preview shows where it needs some (#1450): the one set of samples. */
-function sampleSettings(): Partial<Record<BindableSetting, string>> {
-  return {
-    "general.name": t("add.sample.businessName"),
-    "contact.businessName": t("add.sample.businessName"),
-    "contact.phone": t("add.sample.phone"),
-    "contact.email": t("add.sample.email"),
-    "contact.address": t("add.sample.address"),
-  };
-}
-
-/** The contact details *Style this* fills in from the samples where the site has none (#1772). */
-const SAMPLE_CONTACT_DETAILS = [
-  "contact.businessName",
-  "contact.phone",
-  "contact.email",
-  "contact.address",
-] as const satisfies readonly BindableSetting[];
-
-/** A contact detail a preview can show a sample of. */
-type SampleDetail = (typeof SAMPLE_CONTACT_DETAILS)[number];
-
-/**
- * What an item preview is drawn with: its context and, for the person's own item, what tells
- * which samples it shows and why it shows nothing (#1772, #1785).
- */
-export type ItemContext = {
-  readonly context: RenderContext;
-  readonly own?: OwnItemContext | undefined;
-};
-
-/** What tells what the person's own item shows of the samples, or why it shows nothing. */
-type OwnItemContext = {
-  /** The item's context without any sample. */
-  readonly bare: RenderContext;
-  /** Each sample filled in, with the context it alone is filled into. */
-  readonly samples: readonly { readonly detail: SampleDetail; readonly context: RenderContext }[];
-  /** The canvas's context, its hints and all, without the samples: why it shows nothing. */
-  readonly hinted: RenderContext;
-};
-
-/**
- * What *Style this ‹kind›…* draws the person's own item with (#1772): the canvas's Site Settings
- * (`bindings`), so it shows the site's own contact details as the page does. A contact detail the
- * site hasn't set is {@link previewContext}'s sample, so Contact buttons without any still show
- * their look; the preview then says so. Without the logo, which a preview can't draw (no Media),
- * and without the canvas's hints, which are the editor's words, not the site (§8.2): a button
- * without its link is greyed out without them, as the Add panel's.
- */
-function ownItemContext(bindings: SiteBindings): ItemContext {
-  const { logo: _logo, logoOnDark: _logoOnDark, ...canvas } = bindings;
-  const {
-    emptySetting: _emptySetting,
-    socialHint: _socialHint,
-    formHint: _formHint,
-    elementHint: _elementHint,
-    ...shown
-  } = canvas;
-  const bare: RenderContext = { ...EDITOR_RENDER_CONTEXT, ...shown, ...UNLINKED_BUTTONS };
-  const samples = sampleSettings();
-  /** `bare` with the samples of `details` filled in. */
-  const filled = (details: readonly SampleDetail[]): RenderContext => {
-    const sampled = new Set<BindableSetting>(details);
-    return {
-      ...bare,
-      setting: (key) => bindings.setting(key) ?? (sampled.has(key) ? samples[key] : undefined),
-    };
-  };
-  const missing = SAMPLE_CONTACT_DETAILS.filter((key) => bindings.setting(key) === undefined);
-  return {
-    context: missing.length === 0 ? bare : filled(missing),
-    own: {
-      bare,
-      samples: missing.map((detail) => ({ detail, context: filled([detail]) })),
-      hinted: { ...EDITOR_RENDER_CONTEXT, ...canvas },
-    },
-  };
-}
-
-/**
- * {@link ownItemContext} for the site's settings now (#1772): the same object until they change,
- * as `settingsNow` gives the same until then, so a preview shown draws again only for a change.
- */
-export function ownItemContexts<Settings>(
-  settingsNow: () => Settings,
-  bindingsOf: (settings: Settings) => SiteBindings,
-): () => ItemContext {
-  let drawnFrom: { readonly settings: Settings; readonly context: ItemContext } | undefined;
-  return () => {
-    const settings = settingsNow();
-    if (drawnFrom === undefined || drawnFrom.settings !== settings) {
-      drawnFrom = { settings, context: ownItemContext(bindingsOf(settings)) };
-    }
-    return drawnFrom.context;
-  };
-}
-
-/**
- * What a preview is drawn with (#1175, #1450): the editor's context, with sample contact details,
- * opening hours, posts and social profiles where a section shows the site's, a sample post for a
- * Blog's design to show (its tags, its address to share), and the space a picture takes and an
- * embed's empty frame where there's none yet (never the video or map, which would load from the web). What it looks like once filled in, never the site's own details, and none
- * of the canvas's hints. Addresses are reserved ones (`example.com`), and nothing in it loads
- * anything.
- */
-export function previewContext(): RenderContext {
-  const settings = sampleSettings();
-  // The newest post, as its page would show it, with two tags.
-  const newest = samplePost(t("add.sample.post1"), 11);
-  const posts: SiteCollection = {
-    id: "sample-blog",
-    name: "",
-    folder: SAMPLE_FOLDER,
-    items: [newest, samplePost(t("add.sample.post2"), 10), samplePost(t("add.sample.post3"), 9)],
-  };
-  const tags = [t("add.sample.tag1"), t("add.sample.tag2")];
-  const item: Readonly<Record<string, ItemValue>> = {
-    ...newest.values,
-    tags: {
-      kind: "tags",
-      tags: tags.map((name) => ({ name, path: tagPath(SAMPLE_FOLDER, name) })),
-    },
-  };
-  return {
-    ...EDITOR_RENDER_CONTEXT,
-    setting: (key) => settings[key],
-    openingHours: [
-      { days: ["mon", "tue", "wed", "thu", "fri"], opens: "09:00", closes: "17:00" },
-      { days: ["sat"], opens: "10:00", closes: "14:00" },
-    ],
-    posts: () => posts,
-    socialProfiles: SAMPLE_PROFILES,
-    item: (field) => item[field],
-    pageAddress: exportedAddress(SAMPLE_ADDRESS, newest.path),
-    // Defined, so an image not chosen yet draws the space it takes, as on the canvas: a Gallery's,
-    // a logo's, a team member's photo.
-    emptyImage: () => null,
-    emptyEmbed: true,
-    ...UNLINKED_BUTTONS,
-  };
-}
-
-/** Each kind's {@link sampleNode}, by library: made once, so its drawing is kept. */
-const sampleNodes = new WeakMap<ComponentLibrary, Map<string, NodeDoc>>();
-
-/**
- * `type`'s node as a preview draws it (#1175, #1450): its defaults, with its definition's `sample`
- * over them, which shows what it holds once filled in and never goes on a page. The same object
- * each time, so its drawing is kept; none for a type `library` doesn't have.
- */
-export function sampleNode(library: ComponentLibrary, type: string): NodeDoc | undefined {
-  const definition = library.components[type];
-  if (definition === undefined) return undefined;
-  let nodes = sampleNodes.get(library);
-  if (nodes === undefined) {
-    nodes = new Map();
-    sampleNodes.set(library, nodes);
-  }
-  let node = nodes.get(type);
-  if (node === undefined) {
-    node = {
-      type,
-      props: {
-        ...structuredClone(definition.defaults),
-        ...structuredClone(definition.sample ?? {}),
-        id: "preview",
-      },
-    };
-    nodes.set(type, node);
-  }
-  return node;
-}
-
 /** `node` as the export writes it, in `theme` with its kind's look, with the CSS its classes need. */
-async function drawNode(
+export async function drawNode(
   source: Pick<PreviewSource, "library" | "compileCss">,
   node: NodeDoc,
   theme: Theme,
@@ -603,337 +390,12 @@ function createPreviews(
   };
 }
 
-/** The widths an item's preview draws it at, in CSS pixels: the canvas's Desktop and Mobile. */
-const ITEM_WIDTHS = { desktop: 1280, mobile: 375 } as const;
-
-/** A device an item's preview draws it for (3.13a). */
-type ItemDevice = keyof typeof ITEM_WIDTHS;
-
-/** How tall a preview is while it hasn't been drawn yet, in CSS pixels. */
-const ITEM_PLACEHOLDER_HEIGHT = 80;
-
 /**
  * How an item is fitted to its preview's place (#1712): a section (or a layout) as a page, drawn at
  * the device's width and scaled down to the place's; an element at its own size, as it would be in
  * a column as wide as the place, so a Button or a Divider isn't a strip too thin to see.
  */
 export type ItemFit = "page" | "own";
-
-/**
- * An element's box, in CSS pixels as drawn (#1712): at least this tall, its element in the middle
- * with room around it, so a rule or an icon doesn't touch its edges.
- */
-const OWN_BOX = { minHeight: 72, padding: 12 } as const;
-
-/**
- * At most how tall an element is drawn at its own size (#1712), about a section's preview: a taller
- * one (an Image, a Map) is scaled down to it, so it doesn't push the rest of a dialog down; but
- * never so far that its text is smaller than {@link OWN_LEAST_TEXT}, where what holds it scrolls.
- */
-const OWN_MAX_HEIGHT = 200;
-
-/** The smallest an element's text is drawn, in CSS pixels, when it's scaled down (#1712). */
-const OWN_LEAST_TEXT = 11;
-
-/** The size of the smallest text in `body`, in CSS pixels; none when it holds no words. */
-export function smallestText(body: HTMLElement): number | undefined {
-  const view = body.ownerDocument.defaultView;
-  if (view === null) return undefined;
-  let smallest: number | undefined;
-  for (const element of body.querySelectorAll("*")) {
-    const words = [...element.childNodes].some(
-      (node) => node.nodeType === node.TEXT_NODE && (node.textContent ?? "").trim() !== "",
-    );
-    // Not drawn (`display: none`, or in a closed `details`, which Chromium still gives a rect):
-    // its size mustn't keep the scale up.
-    if (!words || !element.checkVisibility()) continue;
-    const size = Number.parseFloat(view.getComputedStyle(element).fontSize);
-    if (size > 0 && (smallest === undefined || size < smallest)) smallest = size;
-  }
-  return smallest;
-}
-
-/** The custom property an element's box takes its width from, in its frame's document. */
-const BOX_WIDTH_PROPERTY = "--wf-box-width";
-
-/**
- * An element's frame's body as its box (#1712): as wide as the preview's place, centred in a least
- * height, a flex column (so a rule's margins stay in it), and the containing block of anything
- * fixed in it, so nothing lands outside what's shown.
- */
-const OWN_BOX_CSS = `body { width: var(${BOX_WIDTH_PROPERTY}); box-sizing: border-box; min-height: ${OWN_BOX.minHeight}px; padding: ${OWN_BOX.padding}px; display: flex; flex-direction: column; justify-content: center; contain: layout; }`;
-
-/**
- * How wide the preview's place is (CT-11): the preview fills it, never drawn larger than the
- * device's width. Followed as the dialog or the divider between its preview and controls moves.
- */
-function useWidth(element: RefObject<HTMLElement | null>, fallback: number): number {
-  const [width, setWidth] = useState(fallback);
-  useLayoutEffect(() => {
-    const place = element.current;
-    if (place === null) return;
-    const measure = () => {
-      if (place.clientWidth > 0) setWidth(place.clientWidth);
-    };
-    measure();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(place);
-    return () => observer.disconnect();
-  }, [element]);
-  return width;
-}
-
-/**
- * `drawn` in a frame of its own as wide as `device`: its media queries see the device's width, as
- * the canvas's do, so a value set for Mobile shows on Mobile. As `fit` says (#1712), the page is
- * scaled down to the width of its place (never up), or the element is drawn at its own size in a
- * box as wide as the place, scaled down only above {@link OWN_MAX_HEIGHT} (its text never below
- * {@link OWN_LEAST_TEXT}). Either is at least {@link OWN_BOX}'s height as drawn, in the middle of
- * it; what holds it scrolls (CT-11). The frame runs no scripts (an empty `sandbox` but for reading
- * its height); the markup is the site library's static HTML, as the export writes it.
- */
-function ItemFrame({
-  drawn,
-  device,
-  fit,
-  themePreview,
-}: {
-  readonly drawn: Drawn;
-  readonly device: ItemDevice;
-  readonly fit: ItemFit;
-  readonly themePreview?: ThemePreviewStore | undefined;
-}) {
-  const frame = useRef<HTMLIFrameElement>(null);
-  const preview = useSyncExternalStore(
-    themePreview?.subscribe ?? NO_CHANGES,
-    () => themePreview?.getState().preview,
-  );
-  // A colour being dragged, over the drawing's CSS; once chosen, kept until the item is drawn again
-  // with it (a new frame), so it never flicks back.
-  useEffect(() => {
-    const document = frame.current?.contentDocument;
-    if (document !== null && document !== undefined) showPreview(document, preview);
-  }, [preview]);
-  const place = useRef<HTMLDivElement>(null);
-  const [height, setHeight] = useState(0);
-  // An element's smallest text, which it's never scaled down below the least size of.
-  const [text, setText] = useState<number | undefined>(undefined);
-  const width = ITEM_WIDTHS[device];
-  const placeWidth = useWidth(place, width);
-  const own = fit === "own";
-  // An element's box: as wide as its place, never wider than the device.
-  const boxWidth = Math.min(placeWidth, width);
-  const scale = own
-    ? Math.min(
-        1,
-        Math.max(
-          OWN_MAX_HEIGHT / Math.max(height, 1),
-          text === undefined ? 0 : OWN_LEAST_TEXT / text,
-        ),
-      )
-    : Math.min(1, placeWidth / width);
-  const page = [
-    "<!doctype html>",
-    `<html data-theme="${drawn.theme}"><head><meta charset="utf-8"><style>`,
-    [...drawn.fontFaces, drawn.css, "body { margin: 0; }", ...(own ? [OWN_BOX_CSS] : [])].join(
-      "\n",
-    ),
-    `</style></head><body class="${drawn.pageClass}">${drawn.html}</body></html>`,
-  ].join("");
-  // Its height once drawn, again once its fonts have loaded, and as its box's width changes.
-  const measure = () => {
-    const document = frame.current?.contentDocument;
-    if (document === null || document === undefined) return;
-    if (preview?.chosen === false) showPreview(document, preview);
-    // The box's width is set here, not in the page, so a new width doesn't load the frame again.
-    if (own) document.documentElement.style.setProperty(BOX_WIDTH_PROPERTY, `${boxWidth}px`);
-    const body = document.body as HTMLElement | null;
-    if (body === null) return;
-    // A page as tall as all it holds; an element's box as tall as itself.
-    const heightOf = () => (own ? body.offsetHeight : body.scrollHeight);
-    const read = () => {
-      setHeight(heightOf());
-      if (own) setText(smallestText(body));
-    };
-    read();
-    void document.fonts?.ready.then(read);
-  };
-  // Measured again as an element's box widens or narrows: its height follows its width.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: measures again for a new box width only.
-  useLayoutEffect(measure, [boxWidth]);
-  // As drawn: the page or the box scaled, at least the least height, the drawing in its middle.
-  const drawnWidth = own ? boxWidth : width * scale;
-  const drawnHeight = height * scale;
-  const shownHeight = height === 0 ? undefined : Math.max(drawnHeight, OWN_BOX.minHeight);
-  const offset = {
-    x: own ? (boxWidth - boxWidth * scale) / 2 : 0,
-    y: shownHeight === undefined ? 0 : (shownHeight - drawnHeight) / 2,
-  };
-  return (
-    <div ref={place} aria-hidden className="pointer-events-none w-full">
-      <div
-        className="overflow-hidden rounded-sm border border-border"
-        style={{ width: drawnWidth, height: shownHeight }}
-      >
-        <iframe
-          ref={frame}
-          title={t(`device.${device}`)}
-          tabIndex={-1}
-          sandbox="allow-same-origin"
-          srcDoc={page}
-          onLoad={measure}
-          style={{
-            width,
-            height: height || ITEM_PLACEHOLDER_HEIGHT / scale,
-            border: 0,
-            transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})`,
-            transformOrigin: "top left",
-          }}
-        />
-      </div>
-    </div>
-  );
-}
-
-/** Marks the `<style>` element an item preview shows a theme being chosen in (5.30). */
-const PREVIEW_STYLE = "data-webforge-theme-preview";
-
-/**
- * Shows `preview` in an item preview's `document`: a colour being dragged, its theme's values after
- * the drawing's CSS; a chosen one is left as it is, until the item is drawn again with it; none
- * takes the values away. A frame still loading its drawing has no head yet (#1318): nothing to do,
- * as the frame shows the preview once it has loaded.
- */
-function showPreview(document: Document, preview: ThemePreview): void {
-  if (preview?.chosen === true) return;
-  const head = document.head;
-  // `head` is null in a document still loading, though the DOM's types say otherwise.
-  if ((head as HTMLHeadElement | null) === null) return;
-  let style = head.querySelector<HTMLStyleElement>(`style[${PREVIEW_STYLE}]`);
-  if (preview === undefined) {
-    style?.remove();
-    return;
-  }
-  if (style === null) {
-    style = document.createElement("style");
-    style.setAttribute(PREVIEW_STYLE, "");
-    head.append(style);
-  }
-  style.textContent = themeValuesCss(preview.theme);
-}
-
-/**
- * Draws an item, in `theme` when given (a draft look, 4.10), else the site's: the same drawing for
- * every device while the item and theme are the same.
- */
-type ItemDrawer = (
-  node: NodeDoc,
-  theme?: Theme,
-  context?: ItemContext,
-) => Promise<Drawn | undefined>;
-
-/**
- * A preview of `node`, drawn again once its changes have settled ({@link SITE_CSS_DEBOUNCE_MS}, as
- * the canvas's site CSS is), showing the last drawing meanwhile; the first drawing at once.
- */
-function ItemPreview({
-  draw,
-  node,
-  device,
-  fit,
-  theme,
-  themePreview,
-  context,
-  subscribe,
-  note,
-}: {
-  readonly draw: ItemDrawer;
-  readonly node: NodeDoc;
-  readonly device: ItemDevice;
-  readonly fit: ItemFit;
-  readonly theme?: Theme | undefined;
-  readonly themePreview?: ThemePreviewStore | undefined;
-  /** What it's drawn with now: the same object until Site Settings change (#1772). */
-  readonly context: () => ItemContext;
-  readonly subscribe?: ((listener: () => void) => () => void) | undefined;
-  /** Whether it says what the previews show, under it: the first of them shown does (#1785). */
-  readonly note: boolean;
-}) {
-  // Drawn again once what it's drawn with changes while it's shown: a contact detail typed in Site
-  // Settings with Style This… open (#1772).
-  const shownContext = useSyncExternalStore(subscribe ?? NO_CHANGES, context);
-  // The drawing shown, with the fit of the item it's of: the last one shows until the next is drawn,
-  // as it was fitted, even once another kind is chosen (#1712).
-  const [drawn, setDrawn] = useState<{ readonly drawn: Drawn; readonly fit: ItemFit } | undefined>(
-    undefined,
-  );
-  const drawnOnce = useRef(false);
-  useEffect(() => {
-    let current = true;
-    const timer = setTimeout(
-      () => {
-        void draw(node, theme, shownContext).then((result) => {
-          if (!current || result === undefined) return;
-          drawnOnce.current = true;
-          setDrawn({ drawn: result, fit });
-        });
-      },
-      drawnOnce.current ? SITE_CSS_DEBOUNCE_MS : 0,
-    );
-    return () => {
-      current = false;
-      clearTimeout(timer);
-    };
-  }, [draw, node, theme, fit, shownContext]);
-  // The space it takes until it's drawn, then hidden, not removed: a node removed from a dialog
-  // while a Tab moves the focus threw the focus back to the dialog (#1672). The focus trap's patch
-  // covers that too; this keeps it from resting on the patch alone.
-  return (
-    <>
-      <div
-        aria-hidden
-        hidden={drawn !== undefined}
-        className="w-full"
-        style={{ height: ITEM_PLACEHOLDER_HEIGHT }}
-      />
-      {drawn !== undefined &&
-        (drawn.drawn.nothing === undefined ? (
-          <ItemFrame
-            drawn={drawn.drawn}
-            device={device}
-            fit={drawn.fit}
-            themePreview={themePreview}
-          />
-        ) : (
-          // Nothing to draw: its place kept, so the previews don't jump (#1785), and on the first
-          // one shown why, in the canvas's words, which are the editor's, not a picture (§8.2).
-          <p
-            className="m-0 flex w-full items-center text-xs text-muted-foreground"
-            style={{ minHeight: ITEM_PLACEHOLDER_HEIGHT }}
-          >
-            {note ? (drawn.drawn.nothing.why ?? t("style.preview.nothing")) : null}
-          </p>
-        ))}
-      {/* Under the picture, not in it (§8.2): the details shown aren't the site's (#1772), named
-          (#1785), once for all the previews. */}
-      {note && drawn?.drawn.samples !== undefined && (
-        <p className="mt-1 text-xs text-muted-foreground">
-          {t("style.preview.sample", {
-            details: SAMPLE_LIST.format(
-              drawn.drawn.samples.map((detail) => t(`style.preview.sample.${detail}`)),
-            ),
-            section: t("site.settings.section.contact"),
-          })}
-        </p>
-      )}
-    </>
-  );
-}
-
-/** "phone number and email address": in English, as the editor is (#1785). */
-// British English, as the app's words are: no comma before "and" (#1736).
-export const SAMPLE_LIST = new Intl.ListFormat("en-GB", { type: "conjunction" });
 
 /**
  * How `type`'s preview fits it to its place (#1712): an element at its own size, and a section that
@@ -945,74 +407,4 @@ export function itemFit(library: ComponentLibrary, type: string): ItemFit {
   return (definition?.place ?? "element") === "element" || definition?.floats === true
     ? "own"
     : "page";
-}
-
-/**
- * *Style this ‹kind›…*'s previews (3.13a, CT-2): the item itself, as the person is styling it, on
- * Desktop or Mobile in the site's theme with its kind's look, or in `theme` when given (Theme
- * Studio's before and after, 4.10), drawn again as it changes. Both devices draw from one compile
- * of its CSS for each state of the item and theme (3.13a review); a before and after are kept
- * both, so switching between them draws nothing again.
- *
- * Drawn in `context`: Theme Studio's kinds and sample page with {@link previewContext}'s sample
- * details (#1450); the person's own item with what the canvas draws it with ({@link
- * ownItemContext}, #1772), a getter that gives a new context once Site Settings change, drawing the
- * preview shown again; or, without one, the editor's context. With `note` (unless false), a
- * preview says under it what the previews show of the samples, or why an item shows nothing
- * (#1785): the first device shown does, once for all.
- */
-export function createItemPreviews(
-  source: Omit<PreviewSource, "sharedSection">,
-  context?: RenderContext | (() => ItemContext),
-): (node: NodeDoc, device: ItemDevice, theme?: Theme, note?: boolean) => ReactNode {
-  const contextNow =
-    typeof context === "function" ? context : fixedContext(context ?? DEFAULT_ITEM_CONTEXT);
-  // Each drawing by the node, theme and context it's drawn from: one changed draws it again.
-  const drawings = new WeakMap<
-    NodeDoc,
-    WeakMap<Theme, WeakMap<ItemContext, Promise<Drawn | undefined>>>
-  >();
-  const draw: ItemDrawer = (node, given, shown) => {
-    const theme = given ?? source.theme();
-    const drawnWith = shown ?? contextNow();
-    let byTheme = drawings.get(node);
-    if (byTheme === undefined) {
-      byTheme = new WeakMap();
-      drawings.set(node, byTheme);
-    }
-    let byContext = byTheme.get(theme);
-    if (byContext === undefined) {
-      byContext = new WeakMap();
-      byTheme.set(theme, byContext);
-    }
-    const kept = byContext.get(drawnWith);
-    if (kept !== undefined) return kept;
-    const drawing = drawNode(source, node, theme, drawnWith.context, drawnWith.own).catch(
-      (error: unknown) => {
-        reportFailure("style.preview", error);
-        return undefined;
-      },
-    );
-    byContext.set(drawnWith, drawing);
-    return drawing;
-  };
-  return (node, device, theme, note = true) => (
-    <ItemPreview
-      note={note}
-      draw={draw}
-      node={node}
-      device={device}
-      fit={itemFit(source.library, node.type)}
-      theme={theme}
-      themePreview={source.themePreview}
-      context={contextNow}
-      subscribe={source.subscribe}
-    />
-  );
-}
-
-/** A context that never changes, as the same object each time. */
-function fixedContext(context: RenderContext): () => ItemContext {
-  const fixed = { context };
-  return () => fixed;
 }
