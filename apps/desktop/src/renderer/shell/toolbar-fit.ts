@@ -31,10 +31,10 @@ export function nextFitLevel(
 /**
  * The level {@link nextFitLevel} gives the toolbar `ref` points at, measured as the toolbar or any
  * of its controls is resized, and after a render that draws another level. The toolbar hides its
- * overflow, so its scroll width is what its content takes. A new `content` key (another trail of crumbs) starts afresh from
- * level 0: what the last content needed says nothing of the next, and the toolbar stays mounted,
- * keeping the focus in it (#1458). A loaded font measures again too: it changes the content's
- * width, not the toolbar's. `margin` as {@link nextFitLevel}'s.
+ * overflow, so its scroll width is what its content takes. A new `content` key (another trail of
+ * crumbs) starts afresh from level 0: what the last content needed says nothing of the next, and
+ * the toolbar stays mounted, keeping the focus in it (#1458). A loaded font measures again too: it
+ * changes the content's width, not the toolbar's. `margin` as {@link nextFitLevel}'s.
  */
 export function useFitLevel(
   ref: RefObject<HTMLElement | null>,
@@ -119,6 +119,8 @@ function watch(element: HTMLElement, fit: RefObject<() => void>): () => void {
         if (node instanceof Element) resized.unobserve(node);
       }
     }
+    // A control gone leaves room that no resize tells of: the level below may fit again.
+    if (records.some((record) => record.removedNodes.length > 0)) changed();
   });
   added.observe(element, { childList: true });
   const fonts: FontFaceSet | undefined = element.ownerDocument.fonts;

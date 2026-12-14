@@ -105,6 +105,18 @@ describe("useFitLevel (#2488)", () => {
     expect(reads).toBeGreaterThan(0);
   });
 
+  it("measures again when a control is taken away, as the room it leaves may fit the level below", async () => {
+    const { rerender } = render(<Toolbar texts={["Home", "Our first post"]} />);
+    reads = 0;
+
+    act(() => rerender(<Toolbar texts={["Home"]} />));
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(reads).toBeGreaterThan(0);
+  });
+
   it("measures again when the toolbar itself is resized", () => {
     const { getByRole } = render(<Toolbar texts={["Home"]} />);
     reads = 0;
