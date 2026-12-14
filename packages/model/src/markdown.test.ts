@@ -81,6 +81,17 @@ describe("Markdown that never closes (#974)", () => {
     expect(inlineMarkdown("**b** **c _d")).toBe("<strong>b</strong> **c _d");
   });
 
+  it("keeps 200 KB of marks as text in linear time, in one run or many (#2416)", () => {
+    for (const mark of ["*", "_"]) {
+      // 200 KB: a megabyte took up to 7.6 s here, too near CI's 5 s; quadratic, 200 KB wouldn't end.
+      const run = mark.repeat(KB_200);
+      expect(inlineMarkdown(run)).toBe(run);
+      // Runs split by letters: each pair's check is a subtraction, not a scan.
+      const runs = `${mark.repeat(6)}a`.repeat(KB_200 / 7);
+      expect(inlineMarkdown(runs)).not.toMatch(/<(strong|em)><\/\1>/);
+    }
+  });
+
   it("reads links left open, headings and italics in linear time", () => {
     for (const text of [
       "[".repeat(KB_200),
@@ -122,7 +133,8 @@ describe("Markdown that never closes (#974)", () => {
   it("nests each pass's emphasis in the elements the passes before made, never across one (#2407)", () => {
     // The property's counterexample, and others like it: `__` made a `<strong>`, and `_` or `*`
     // then paired a mark in it with one after it.
-    expect(markdownToRichText("_____*_")).toBe("<p><strong>_</strong>*_</p>");
+    // Its `__` around a lone `_` is a run of marks with nothing between them, so text (#2416).
+    expect(markdownToRichText("_____*_")).toBe("<p>_____*_</p>");
     for (const text of [
       "_____*_",
       "**__*_",
@@ -151,6 +163,62 @@ describe("Markdown that never closes (#974)", () => {
     expect(looksLikeMarkdown("<strong>**</strong>**")).toBe(true);
   });
 
+  it("keeps a run of marks with nothing between them as text, as CommonMark does (#2416)", () => {
+    // Fill-in blanks: a run of one mark is one delimiter run, not emphasis around nothing.
+    for (const text of ["Name: ______", "Password: ******", "A ****** B", "A ** ** B", "A _ _ B"]) {
+      expect(markdownToRichText(text), text).toBe(`<p>${text}</p>`);
+      expect(inlineMarkdown(text), text).toBe(text);
+    }
+    // Spaces are nothing to wrap either. (`** **` on a line of its own is a thematic break.)
+    expect(inlineMarkdown("** **")).toBe("** **");
+    expect(inlineMarkdown("_ _")).toBe("_ _");
+    // A close right after an element needs something between the mark and the element's end.
+    expect(markdownToRichText("__a.*__*")).toBe("<p><strong>a.*</strong>*</p>");
+    // The other mark is text in it, and an element an earlier pass made is something.
+    expect(inlineMarkdown("**_**")).toBe("<strong>_</strong>");
+    expect(inlineMarkdown("*__a__*")).toBe("<em><strong>a</strong></em>");
+    expect(inlineMarkdown("_**a**_")).toBe("<em><strong>a</strong></em>");
+    expect(inlineMarkdown("***a***")).toBe("<strong><em>a</em></strong>");
+    // A form line: several blanks, and real emphasis beside them, which stays (PR 2489's review).
+    for (const text of [
+      "Sign: ____ date: ____",
+      "Name: ______ Phone: ______",
+      "Password: ****** PIN: ****",
+      "Q1: ______. Q2: ______.",
+    ]) {
+      expect(markdownToRichText(text), text).toBe(`<p>${text}</p>`);
+      expect(inlineMarkdown(text), text).toBe(text);
+    }
+    expect(inlineMarkdown("Password: ****** **required**")).toBe(
+      "Password: ****** <strong>required</strong>",
+    );
+    expect(inlineMarkdown("Name: ______ __Required__")).toBe(
+      "Name: ______ <strong>Required</strong>",
+    );
+    expect(inlineMarkdown("A ****** B **c**")).toBe("A ****** B <strong>c</strong>");
+    // A heading with no text is no bold paragraph around nothing; it still ends the one before.
+    expect(markdownToRichText("# ")).toBe("");
+    expect(markdownToRichText("Text\n## \nMore")).toBe("<p>Text</p><p>More</p>");
+  });
+
+  it("never makes an element around nothing from short runs of marks (#2416)", () => {
+    // The text that finds one: runs of marks, a letter and a space, so runs with nothing between
+    // them, as `******`, come up all the time. The broad property above rarely makes one.
+    const marks = fc.string({
+      unit: fc.constantFrom("*", "**", "***", "_", "__", "___", "a", " "),
+      maxLength: 8,
+    });
+    fc.assert(
+      fc.property(marks, (text) => {
+        for (const html of [markdownToRichText(text), inlineMarkdown(text)]) {
+          expect(wellFormed(html)).toBe(true);
+          expect(html).not.toMatch(/<(strong|em)><\/\1>/);
+        }
+      }),
+      { numRuns: 2_000 },
+    );
+  });
+
   it("makes well-formed rich text of any text, within the test's timeout", () => {
     const markdown = fc.string({
       unit: fc.constantFrom(...'**__`[]()>#-+1. \n"<&ahttps:/'.split(""), "\u2028", "\t"),
@@ -158,7 +226,10 @@ describe("Markdown that never closes (#974)", () => {
     });
     fc.assert(
       fc.property(markdown, (text) => {
-        expect(wellFormed(markdownToRichText(text))).toBe(true);
+        const html = markdownToRichText(text);
+        expect(wellFormed(html)).toBe(true);
+        // Never an element around nothing (#2416).
+        expect(html).not.toMatch(/<(strong|em)><\/\1>/);
       }),
       { numRuns: 60 },
     );

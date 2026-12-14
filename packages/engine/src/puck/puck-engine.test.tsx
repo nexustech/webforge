@@ -591,6 +591,48 @@ describe("createPuckEngine", () => {
     host.remove();
   });
 
+  it("gives the canvas's Undo to every handler when one throws, its error reported after (#2461)", async () => {
+    const framed = createPuckEngine();
+    const host = document.createElement("div");
+    document.body.append(host);
+    await act(async () =>
+      framed.mount(host, { library, theme: { ...DEFAULT_THEME, preset: "test" } }),
+    );
+    await settle();
+    const failure = new Error("the first handler failed");
+    framed.onHistoryCommand(() => {
+      throw failure;
+    });
+    const second = vi.fn(() => true);
+    framed.onHistoryCommand(second);
+    // The canvas's own window, whose KeyboardEvent its listener takes.
+    const frame = host.querySelector("iframe")?.contentWindow as
+      | (Window & typeof globalThis)
+      | null
+      | undefined;
+    if (frame === null || frame === undefined) throw new Error("no canvas frame");
+    // The error's report, on a tick of its own: caught here, as the window's error reporting would.
+    const later: (() => void)[] = [];
+    const timers = vi.spyOn(globalThis, "setTimeout").mockImplementation(((run: () => void) => {
+      later.push(run);
+      return 0;
+    }) as typeof setTimeout);
+    const undo = new frame.KeyboardEvent("keydown", { key: "z", ctrlKey: true, cancelable: true });
+    try {
+      frame.dispatchEvent(undo);
+    } finally {
+      timers.mockRestore();
+    }
+
+    expect(second).toHaveBeenCalledWith("undo");
+    expect(undo.defaultPrevented).toBe(true);
+    expect(later).toHaveLength(1);
+    expect(() => later[0]?.()).toThrow(failure);
+    framed.destroy();
+    await settle();
+    host.remove();
+  });
+
   it("marks a hidden element for dimming, keeping it selectable (F-ED-12)", async () => {
     const [first, second] = page.content;
     if (first === undefined || second === undefined) throw new Error("unexpected page");
