@@ -12,6 +12,9 @@
     },
     {
       "path": "../model"
+    },
+    {
+      "path": "../test-run"
     }
   ]
 }
