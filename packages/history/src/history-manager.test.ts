@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { createHistoryManager, HistoryError, type SelectionAdapter } from "./history-manager.js";
 
 type Doc = { title: string; items: { id: string; text: string }[] };
@@ -903,7 +903,11 @@ describe("createHistoryManager", () => {
       expect(doc().title).toBe("Outer");
     });
 
-    it("tells every state subscriber, then rethrows the first one's error", () => {
+    it("tells every state subscriber, rethrows the first one's error and reports the rest", () => {
+      vi.useFakeTimers();
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
       const { history } = setup();
       const second = vi.fn();
       const stopFirst = history.state.subscribe(() => {
@@ -923,8 +927,61 @@ describe("createHistoryManager", () => {
       stopSecond();
 
       expect(second).toHaveBeenCalledOnce();
+      // The second error isn't dropped: it reaches the window's error reporting on a tick of its
+      // own (#2491).
+      expect(() => vi.advanceTimersToNextTimer()).toThrow("second");
       expect(history.entries().map((entry) => entry.label)).toEqual(["Edit"]);
       expect(history.isChanging()).toBe(false);
+    });
+
+    it("tells a listener subscribed twice twice, and each stop takes away only its own (#2491)", () => {
+      const { history } = setup();
+      const told = vi.fn();
+      const stopFirst = history.document.subscribe(told);
+      const stopSecond = history.document.subscribe(told);
+
+      history.run("Edit", (draft) => {
+        draft.title = "Once";
+      });
+      expect(told).toHaveBeenCalledTimes(2);
+
+      stopFirst();
+      history.run("Edit", (draft) => {
+        draft.title = "Twice";
+      });
+      stopSecond();
+
+      expect(told).toHaveBeenCalledTimes(3);
+    });
+
+    it("doesn't tell a subscriber taken away by one told before it, in the same change (#2491)", () => {
+      const { history } = setup();
+      const later = vi.fn();
+      let stopLater: () => void = () => undefined;
+      // As a React render that one listener runs unmounts the component behind a later one.
+      const stopFirst = history.document.subscribe(() => stopLater());
+      stopLater = history.document.subscribe(later);
+
+      history.run("Edit", (draft) => {
+        draft.title = "Edited";
+      });
+      stopFirst();
+
+      expect(later).not.toHaveBeenCalled();
+    });
+
+    it("tells no one when the document set is the same, as a drag that changes nothing (#2491)", () => {
+      const { history } = setup();
+      const told = vi.fn();
+      const stop = history.document.subscribe(told);
+
+      // Its update and its cancel each set the very same document again.
+      const drag = history.begin("Drag");
+      drag.update(() => undefined);
+      drag.cancel();
+      stop();
+
+      expect(told).not.toHaveBeenCalled();
     });
 
     it("refuses a gesture's update from inside a run, and a run from inside its update", () => {
