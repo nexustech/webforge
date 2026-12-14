@@ -205,8 +205,9 @@ async function openGripPicker(page: Page): Promise<Locator> {
 }
 
 /**
- * How long Add Page › Blog may take, its click and its first post shown (#2481): 30 s on CI, about
- * twice the 14.5 s a slow Windows runner once took, and more on a busy local machine.
+ * How long each of Add Page › Blog's click and its first post's showing may take (#2481), so up to a
+ * minute for the two: 30 s each on CI, about twice the 14.5 s a slow Windows runner once took, and
+ * more on a busy local machine.
  */
 const ADD_BLOG_MS = timeForRun(30_000);
 
@@ -869,8 +870,8 @@ export const CASES: readonly FitCase[] = [
       await panel.getByRole("button", { name: "Add Page" }).click();
       // Add Page › Blog does its work inside the click: the Blog, its first post and the switch to
       // it, which the click waits for. On a slow Windows runner that took over the click's usual
-      // 10 s once (#2481, 14 Dec 2026, run 49196985078): the case waits for it, here and for the
-      // post shown, and the click's own cost is #2488.
+      // 10 s on CI once (#2481, 14 Dec 2026, run 49196985078, attempt 1): the case waits for it,
+      // here and for the post shown, and the click's own cost is #2488.
       await page
         .getByRole("menuitem", { name: "Blog", exact: true })
         .click({ timeout: ADD_BLOG_MS });
@@ -896,8 +897,9 @@ export const CASES: readonly FitCase[] = [
     changes: pageSettingsTabs,
   },
   // The Columns toolbar, at the breadcrumb line's end (UI5b, #1458): one line, its words never
-  // wrapping up over the canvas toolbar (#1577). Last, as it adds to the Home page: a Section, as the
-  // seeded page has none an element can go in, then Columns in it. The Add panel back on Sections.
+  // wrapping up over the canvas toolbar (#1577). Near the end, as it adds to the Home page: a
+  // Section, as the seeded page has none an element can go in, then Columns in it. The Add panel
+  // back on Sections.
   {
     name: "the Columns toolbar",
     kind: "panel",
