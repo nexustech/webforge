@@ -110,7 +110,7 @@ const SITE_OPERATIONS = {
 export type BoundToSite<Operations> = {
   readonly [Name in keyof Operations]: Operations[Name] extends (
     site: SiteStore,
-    ...args: infer Args
+    ...args: infer Args extends readonly unknown[]
   ) => infer Answer
     ? (...args: Args) => Answer
     : never;
