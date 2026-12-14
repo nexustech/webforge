@@ -157,7 +157,7 @@ describe("deferredCommands when a held action throws (#2437)", () => {
   /** What ran, in order: the commands, then the names of the actions. */
   let ran: string[];
   let pending: boolean;
-  /** The commands whose run throws, as an Undo that fails would. */
+  /** The commands whose `runNow` throws: a held action that fails, as `deferredCommands` meets it. */
   let failing: Set<HistoryCommand>;
   const setup = () =>
     deferredCommands(
@@ -195,7 +195,7 @@ describe("deferredCommands when a held action throws (#2437)", () => {
     vi.restoreAllMocks();
   });
 
-  it("runs what waits behind a failed Undo, in order, then throws its error", () => {
+  it("runs what waits behind a held action that throws, in order, then throws its error", () => {
     const commands = setup();
     failing.add("undo");
     pending = true;
@@ -208,7 +208,7 @@ describe("deferredCommands when a held action throws (#2437)", () => {
     expect(ran).toEqual(["sent", "split"]);
   });
 
-  it("lets a save waiting for held text behind a failed Undo go ahead, and save", async () => {
+  it("lets a save waiting for held text behind a held action that throws go ahead, and save", async () => {
     const commands = setup();
     const save = vi.fn();
     failing.add("undo");
@@ -259,23 +259,6 @@ describe("deferredCommands when a held action throws (#2437)", () => {
     expect(ran).toEqual(["first", "sent"]);
   });
 
-  it("holds an action back while the held ones run, until its own text is sent", () => {
-    const commands = setup();
-    pending = true;
-    commands.whenSent(() => {
-      ran.push("outer");
-      // More keystrokes are on their way: this waits for them, not for the batch now running.
-      pending = true;
-      commands.whenSent(action("inner"));
-    });
-
-    vi.advanceTimersByTime(500);
-    expect(ran).toEqual(["outer"]);
-    vi.advanceTimersByTime(500);
-
-    expect(ran).toEqual(["outer", "inner"]);
-  });
-
   /**
    * Holds an action that, as it runs, holds a second back with keystrokes on their way (#2460):
    * "first", then "second" once its own text is sent.
@@ -288,6 +271,18 @@ describe("deferredCommands when a held action throws (#2437)", () => {
       commands.whenSent(action("second"));
     });
   };
+
+  it("holds an action back while the held ones run, until its own text is sent", () => {
+    const commands = setup();
+    // The second waits for its own keystrokes, not for the batch now running.
+    holdOneWithinAnother(commands);
+
+    vi.advanceTimersByTime(500);
+    expect(ran).toEqual(["first"]);
+    vi.advanceTimersByTime(500);
+
+    expect(ran).toEqual(["first", "second"]);
+  });
 
   it("leaves an action held back while a batch runs to its own send, though edited() came twice in the tick (#2460)", async () => {
     const commands = setup();
