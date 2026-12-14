@@ -79,10 +79,10 @@ test("says main didn't answer, maybe blocked, when it doesn't for its stages", a
 
 test("says how long after the worker's last app a launch began, and what still ran", () => {
   expect(launchTiming({ sincePrevious: undefined, stillRunning: 0, connectedAfter: 1300 })).toBe(
-    "launched with no app of this worker process's ended before it; Playwright connected 1300 ms after the launch began",
+    "launched with no app of this worker process's ended before it; Playwright connected 1300 ms after starting Electron",
   );
   expect(launchTiming({ sincePrevious: 250, stillRunning: 1, connectedAfter: 900 })).toBe(
-    "launched 250 ms after this worker process's previous app ended, with 1 of its apps still running; Playwright connected 900 ms after the launch began",
+    "launched 250 ms after this worker process's previous app ended, with 1 of its apps still running; Playwright connected 900 ms after starting Electron",
   );
 });
 

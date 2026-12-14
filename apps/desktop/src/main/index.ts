@@ -14,9 +14,6 @@ import { e2eUpdateFeed, electronUpdater } from "./updates.js";
 // The first line to run once main's whole import graph has loaded (#891): the time before it is
 // that graph's.
 markStartup("main-entry");
-// Before `ready` (#2204): on macOS, whether AppKit began finishing the app's launch, so a `ready`
-// that never comes can be told from one whose launch never got that far.
-electron.app.once("will-finish-launching", () => markStartup("will-finish-launching"));
 
 // From the first moment, logs go to the app's log file (standards §4): codes only, never content.
 setLogSink(fileLogSink(electron.app.isPackaged, electron.app.getPath("logs")));

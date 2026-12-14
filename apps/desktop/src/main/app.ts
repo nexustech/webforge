@@ -319,6 +319,10 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     app.exit(1);
   });
 
+  // Before "ready" (#2204): on macOS, AppKit has begun finishing the app's launch, so a "ready"
+  // that never comes can be told from a launch that never got that far. Electron emits it once.
+  app.on("will-finish-launching", () => markStartup("will-finish-launching"));
+
   // A site double-clicked in Finder (P1): an event, maybe before "ready"; later, a hand-off.
   app.on("open-file", (event, path) => {
     event.preventDefault();

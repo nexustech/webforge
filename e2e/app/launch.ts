@@ -125,6 +125,8 @@ export async function launchSecondInstance(options: {
     [desktopDir, `--user-data-dir=${options.userDataDir}`, ...options.args],
     { cwd: desktopDir, env, stdio: "ignore" },
   );
+  // Counted, so a launch just after a hand-over says so (#2204).
+  workerApps.track(child);
   return exitCodeWithin(child, HAND_OVER_TIMEOUT_MS);
 }
 
@@ -329,7 +331,7 @@ const workerApps = createAppTracker(Date.now);
  * How a launch went before its window was waited for (#2204), as {@link createAppTracker} found
  * things when it began: how long after the worker process's previous app ended (`sincePrevious`),
  * how many of its apps still ran (`stillRunning`), and how long Playwright took to connect
- * (`connectedAfter`).
+ * (`connectedAfter`, from starting Electron, not from the folders and site made before it).
  */
 export function launchTiming({
   sincePrevious,
@@ -341,7 +343,8 @@ export function launchTiming({
       ? "with no app of this worker process's ended before it"
       : `${sincePrevious} ms after this worker process's previous app ended`;
   const others = stillRunning === 0 ? "" : `, with ${stillRunning} of its apps still running`;
-  return `launched ${after}${others}; Playwright connected ${connectedAfter} ms after the launch began`;
+  const connected = `Playwright connected ${connectedAfter} ms after starting Electron`;
+  return `launched ${after}${others}; ${connected}`;
 }
 
 /** Launches the app, as {@link launchDesktopApp} says. */
@@ -352,7 +355,7 @@ async function launch(options: LaunchOptions): Promise<WebforgeApp> {
   const temporary: string[] = [];
   // How things stood as this launch began (#2204).
   const start = workerApps.starting();
-  const app = await removedIfItThrows(temporary, () => {
+  const { app, connectedAfter } = await removedIfItThrows(temporary, async () => {
     const userData = options.userDataDir ?? newUserDataDir();
     if (options.userDataDir === undefined) temporary.push(userData);
     writeTestPreferences(userData, options.tips === true, options.theme);
@@ -365,12 +368,15 @@ async function launch(options: LaunchOptions): Promise<WebforgeApp> {
       args.push(sitePath);
     }
     options.beforeStart?.(temporary);
-    return electron.launch({
+    // Timed from here, apart from the folders and the site made above (#2204).
+    const launching = Date.now();
+    const launched = await electron.launch({
       executablePath,
       args: [desktopDir, `--user-data-dir=${userData}`, ...args],
       cwd: desktopDir,
       env: { ...env, ...options.env },
     });
+    return { app: launched, connectedAfter: Date.now() - launching };
   });
   if (temporary.length > 0) {
     app.on("close", () => {
@@ -387,7 +393,6 @@ async function launch(options: LaunchOptions): Promise<WebforgeApp> {
       // Playwright's app has no process once it has closed by itself, as in closingWithin.
     }
     if (child !== undefined) workerApps.track(child);
-    const connectedAfter = Date.now() - start.started;
     sayingHowFarItGot(app, child === undefined ? () => "" : outputTail(child), () =>
       launchTiming({ ...start, connectedAfter }),
     );
@@ -463,9 +468,9 @@ function outputTail(child: ChildProcess): () => string {
 
 /**
  * The start-up stages main has reached (`markStartup`: main-entry, will-finish-launching, ready,
- * ipc-registered, site-opened, window-created), each with its time since the process started, in order. If main
- * doesn't answer within {@link STAGES_TIMEOUT_MS}, that's said instead (#2204): its event loop may
- * be blocked, or a loaded runner only slow to answer.
+ * ipc-registered, site-opened, window-created), each with its time since the process started, in
+ * order. If main doesn't answer within {@link STAGES_TIMEOUT_MS}, that's said instead (#2204): its
+ * event loop may be blocked, or a loaded runner only slow to answer.
  */
 export async function startupStages(app: Pick<ElectronApplication, "evaluate">): Promise<string> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -501,9 +506,9 @@ export async function startupStages(app: Pick<ElectronApplication, "evaluate">):
 /**
  * Makes `app`'s `firstWindow` say how far the app's start-up got when no window comes in time
  * (#2204): main's start-up stages ({@link startupStages}), how the launch went (`timing`, as
- * {@link launchTiming} says it) and the last of what main wrote (`output`), added to the error, so a
- * CI log shows them, and attached to the running test. A relaunch on macOS CI once sat 30 s without
- * a window, alive, with nothing to say where.
+ * {@link launchTiming} says it) and the last of what main wrote (`output`), added to the error,
+ * so a CI log shows them, and attached to the running test. A relaunch on macOS CI once sat 30 s
+ * without a window, alive, with nothing to say where.
  */
 export function sayingHowFarItGot<
   App extends Pick<ElectronApplication, "firstWindow" | "evaluate">,
