@@ -39,15 +39,6 @@ const ROSAS: PublishDestination = {
   },
 };
 
-/** A promise and what settles it, for a read that answers when the test says. */
-function deferred<T>() {
-  let resolve: (value: T) => void = () => undefined;
-  const promise = new Promise<T>((done) => {
-    resolve = done;
-  });
-  return { promise, resolve };
-}
-
 const VERSION = { id: "2a3b4c5d-6e7f-4a8b-9c0d-1e2f3a4b5c6d", name: "Before the menu" };
 
 /** A site Site Check lets publish, a heading on its home page left out (#1512) when `leftOut`. */
@@ -181,9 +172,9 @@ describe("Publish's controller (#2007)", () => {
   });
 
   it("changes nothing a read brings once disposed", async () => {
-    const signIn = deferred<boolean>();
+    const signIn = Promise.withResolvers<boolean>();
     const { api, requests, controller } = setUp({ canSignIn: signIn.promise });
-    const read = deferred<ReadVersionSiteResult>();
+    const read = Promise.withResolvers<ReadVersionSiteResult>();
     vi.mocked(api.versions.readSite).mockReturnValueOnce(read.promise);
     requests.republish(VERSION);
     const before = controller.state.getState();
@@ -201,8 +192,8 @@ describe("Publish's controller (#2007)", () => {
 
     it("keeps the latest read's answer when an older one answers after it", async () => {
       const { api, requests, controller } = setUp();
-      const first = deferred<ReadVersionSiteResult>();
-      const latest = deferred<ReadVersionSiteResult>();
+      const first = Promise.withResolvers<ReadVersionSiteResult>();
+      const latest = Promise.withResolvers<ReadVersionSiteResult>();
       vi.mocked(api.versions.readSite)
         .mockReturnValueOnce(first.promise)
         .mockResolvedValueOnce({ status: "ok", site: siteOf() })
@@ -228,8 +219,8 @@ describe("Publish's controller (#2007)", () => {
 
     it("drops the answer for a version asked for before another", async () => {
       const { api, requests, controller } = setUp();
-      const first = deferred<ReadVersionSiteResult>();
-      const second = deferred<ReadVersionSiteResult>();
+      const first = Promise.withResolvers<ReadVersionSiteResult>();
+      const second = Promise.withResolvers<ReadVersionSiteResult>();
       vi.mocked(api.versions.readSite)
         .mockReturnValueOnce(first.promise)
         .mockReturnValueOnce(second.promise);

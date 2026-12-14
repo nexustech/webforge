@@ -857,6 +857,10 @@ export const CASES: readonly FitCase[] = [
   {
     name: "Page Settings for a blog post",
     kind: "dialog",
+    // Quarantined on Windows (#2481): on a slow runner, Add Page › Blog's click went unanswered for
+    // over 10 s, and most likely the late Blog then took the Home page from the cases after it
+    // (the px popover's found no Hero). It passed on a re-run. Linux and macOS still check it.
+    when: () => process.platform !== "win32",
     open: async ({ page }) => {
       const panel = await sideTab(page, "Right", "Site");
       await panel.getByRole("button", { name: "Add Page" }).click();

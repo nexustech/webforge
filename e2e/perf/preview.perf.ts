@@ -32,6 +32,15 @@ let site: Page;
 
 test.describe.configure({ mode: "serial" });
 
+// Quarantined on macOS (#2386): both tests passed only on a retry there (the re-render on 10 Dec,
+// the theme colour on 13 Dec), as its runner's slow nights take budgets with no margin there. For
+// the whole file, so its hooks don't launch the app and the browser there either. Windows still
+// runs them.
+test.fixme(
+  process.platform === "darwin",
+  "#2386: the macOS runner's speed varies past its budgets",
+);
+
 test.beforeAll(async () => {
   rmSync(RESULTS, { force: true });
   app = await launchDesktopApp({ motion: true });
