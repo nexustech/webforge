@@ -29,9 +29,9 @@ export function nextFitLevel(
 }
 
 /**
- * The level {@link nextFitLevel} gives the toolbar `ref` points at, measured after every render
- * and whenever the toolbar is resized. The toolbar hides its overflow, so its scroll width is
- * what its content takes. A new `content` key (another trail of crumbs) starts afresh from
+ * The level {@link nextFitLevel} gives the toolbar `ref` points at, measured after a render that
+ * may have changed its content, and whenever the toolbar is resized. The toolbar hides its
+ * overflow, so its scroll width is what its content takes. A new `content` key (another trail of crumbs) starts afresh from
  * level 0: what the last content needed says nothing of the next, and the toolbar stays mounted,
  * keeping the focus in it (#1458). A loaded font measures again too: it changes the content's
  * width, not the toolbar's. `margin` as {@link nextFitLevel}'s.
@@ -45,8 +45,11 @@ export function useFitLevel(
   const [level, setLevel] = useState(0);
   const state = useRef({ level: 0, needed: [] as number[], content });
   const fit = useRef<() => void>(() => undefined);
-  // After every render, before paint: a level that doesn't fit is never seen, and a read-out
-  // grown longer is fitted as it changes.
+  /** What the last render's measurement was of: {@link contentShown}'s, at its level. */
+  const measured = useRef<string | null>(null);
+  // After a render, before paint: a level that doesn't fit is never seen, and a read-out grown
+  // longer is fitted as it changes. Only when the content may have changed (#2488): each measure
+  // forces a layout, and a page switch re-renders every toolbar several times over.
   useLayoutEffect(() => {
     if (state.current.content !== content) {
       state.current = { level: 0, needed: [], content };
@@ -67,7 +70,13 @@ export function useFitLevel(
         setLevel(next);
       }
     };
+    const element = ref.current;
+    const shown =
+      element === null ? null : `${state.current.level} ${contentShown(element, content)}`;
+    if (shown !== null && shown === measured.current) return;
     fit.current();
+    // What was on screen when it was measured: a new level is measured again once it's drawn.
+    measured.current = shown;
   });
   // And whenever the toolbar is resized (a window or a side column resized), or a font loads:
   // watched from when it's drawn, which may be after the first render (a column's tab strip,
@@ -87,6 +96,16 @@ export function useFitLevel(
     [],
   );
   return level;
+}
+
+/**
+ * What decides how wide `element`'s content is, read without a layout (`textContent`, not
+ * `innerText`): its content key, how many elements it holds, and its text. A change of these
+ * alone, at the same size, can change the width; a control that changes width with none of them
+ * (an icon swapped for a wider one) is fitted again at the next resize or render that does.
+ */
+function contentShown(element: HTMLElement, content: string | undefined): string {
+  return JSON.stringify([content ?? "", element.childElementCount, element.textContent ?? ""]);
 }
 
 /** Calls `fit` as `element` is resized and as a font loads, until the returned stop. */

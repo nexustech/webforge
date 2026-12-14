@@ -500,9 +500,42 @@ describe("a narrow toolbar (#1008)", () => {
         Reflect.deleteProperty(HTMLElement.prototype, key);
       });
     }
+    // The toolbar's resizes, as the window's would reach it: through its ResizeObserver, which
+    // happy-dom never calls. A render alone measures it only when its content changed (#2488).
+    const observers: { readonly callback: ResizeObserverCallback; readonly targets: Element[] }[] =
+      [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        readonly observed: { callback: ResizeObserverCallback; targets: Element[] };
+        constructor(callback: ResizeObserverCallback) {
+          this.observed = { callback, targets: [] };
+          observers.push(this.observed);
+        }
+        observe(target: Element) {
+          this.observed.targets.push(target);
+        }
+        unobserve() {}
+        disconnect() {
+          this.observed.targets = [];
+        }
+      },
+    );
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
     return (next: number) => {
       measures.clientWidth = next;
       measures.scrollWidth = Math.max(next, content);
+      // Only the observers of the toolbar, which is what resized, each told of its own entry.
+      act(() => {
+        for (const { callback, targets } of observers) {
+          const toolbars = targets.filter((target) => target.getAttribute("role") === "toolbar");
+          if (toolbars.length === 0) continue;
+          const entries = toolbars.map((target) => ({ target }) as ResizeObserverEntry);
+          callback(entries, {} as ResizeObserver);
+        }
+      });
     };
   }
 
