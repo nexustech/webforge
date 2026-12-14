@@ -195,7 +195,7 @@ describe("deferredCommands when a held action throws (#2437)", () => {
     vi.restoreAllMocks();
   });
 
-  it("runs what waits behind a failed Undo, in order, then throws its error", () => {
+  it("runs what waits behind a held action that throws, in order, then throws its error", () => {
     const commands = setup();
     failing.add("undo");
     pending = true;
@@ -208,7 +208,7 @@ describe("deferredCommands when a held action throws (#2437)", () => {
     expect(ran).toEqual(["sent", "split"]);
   });
 
-  it("lets a save waiting for held text behind a failed Undo go ahead, and save", async () => {
+  it("lets a save waiting for held text behind a held action that throws go ahead, and save", async () => {
     const commands = setup();
     const save = vi.fn();
     failing.add("undo");

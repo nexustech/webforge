@@ -13,7 +13,9 @@ export function runHistoryHandlers(
 ): boolean {
   let handled = false;
   reportLater(
-    runEach(handlers, (handler) => {
+    // A copy: a Set visits what's added to it during the walk, so a handler that subscribes again
+    // while it runs would get the same command twice.
+    runEach([...handlers], (handler) => {
       if (handler(command) === true) handled = true;
     }),
   );

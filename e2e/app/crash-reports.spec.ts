@@ -96,7 +96,7 @@ test("an unhandled error in the main process leaves a report without its message
   });
 });
 
-test("an error a timer throws in the window leaves a report without its message (#2461)", async ({
+test("an error a timer throws in the window leaves a report without its message", async ({
   app,
 }) => {
   await editorShown(app);

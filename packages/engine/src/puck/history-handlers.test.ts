@@ -36,6 +36,31 @@ describe("runHistoryHandlers (#2461)", () => {
     expect(() => vi.advanceTimersToNextTimer()).toThrow("the first handler failed");
   });
 
+  it("gives the command once to the handlers there when it came, not to one added meanwhile", () => {
+    const handlers = new Set<HistoryCommandHandler>();
+    const added = vi.fn<HistoryCommandHandler>(() => true);
+    const ran: string[] = [];
+    let resubscribed = false;
+    // A handler that subscribes again as it runs, once, as one torn down and set up mid-command
+    // would, and adds another.
+    const resubscribing: HistoryCommandHandler = (command) => {
+      ran.push(command);
+      if (!resubscribed) {
+        resubscribed = true;
+        handlers.delete(resubscribing);
+        handlers.add(resubscribing);
+        handlers.add(added);
+      }
+      return true;
+    };
+    handlers.add(resubscribing);
+
+    runHistoryHandlers(handlers, "undo");
+
+    expect(ran).toEqual(["undo"]);
+    expect(added).not.toHaveBeenCalled();
+  });
+
   it("is true when any handler handles it, false when none does", () => {
     expect(runHistoryHandlers([() => false, () => true, () => false], "undo")).toBe(true);
     expect(runHistoryHandlers([() => false], "undo")).toBe(false);
