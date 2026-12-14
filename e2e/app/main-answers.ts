@@ -4,7 +4,7 @@ import type { WebforgeApp } from "./launch.js";
  * How main answers a call in a test: with `answer` in place of its own, or with its own after
  * `holdMs`.
  */
-export type MainAnswer = { readonly answer: unknown } | { readonly holdMs: number };
+type MainAnswer = { readonly answer: unknown } | { readonly holdMs: number };
 
 /**
  * Changes how main answers the renderer's `channel` (an `ipcMain.handle` channel), as `how` says,
