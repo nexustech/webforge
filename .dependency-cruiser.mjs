@@ -307,6 +307,32 @@ export default {
       to: { path: "^packages/test-utils/" },
     },
     {
+      name: "test-run-only-in-tests",
+      severity: "error",
+      comment:
+        "@webforge/test-run (#2467) holds what a Vitest run provides its tests: tests, the " +
+        "packages' Vitest files and test-utils, which re-exports it, may take it, and nothing " +
+        "the app ships.",
+      from: {
+        pathNot: [
+          "\\.test\\.tsx?$",
+          "^packages/test-run/",
+          "^packages/test-utils/",
+          "^(apps|packages)/[^/]+/vitest\\.[a-z-]+\\.ts$",
+        ],
+      },
+      to: { path: "^packages/test-run/" },
+    },
+    {
+      name: "test-run-is-a-leaf",
+      severity: "error",
+      comment:
+        "@webforge/test-run sits below every package, so any package's tests may take it " +
+        "without a loop turbo refuses (PR 2465): it takes nothing of ours.",
+      from: { path: "^packages/test-run/" },
+      to: { path: "^(packages|apps)/", pathNot: "^packages/test-run/" },
+    },
+    {
       name: "renderer-areas-through-index",
       severity: "error",
       comment:

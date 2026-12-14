@@ -10,6 +10,7 @@
     { "path": "./packages/editor-ui" },
     { "path": "./packages/engine" },
     { "path": "./packages/errors" },
+    { "path": "./packages/test-run" },
     { "path": "./packages/help" },
     { "path": "./packages/history" },
     { "path": "./packages/i18n" },

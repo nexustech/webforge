@@ -21,7 +21,7 @@ Playwright's E2E imports this entry too, so it never loads Vitest (#539).
 - `tempDirFactory(prefix?)`: call it at the top of a file or `describe`. Each call of what it gives makes a fresh temporary folder, removed after its test. Make it before the file's own `afterEach` that closes what's in a folder: after-hooks run in reverse order (`sequence.hooks` is pinned to `stack`, #1977).
 - `tempDirForFile(prefix?)`: one folder for a whole file or `describe`, removed once its tests have run (#1977).
 - `TEST_DIR_REMOVAL`: the removal options both use, retried as Windows can refuse a moment (#1353).
-- `scaledTestTimeout(ms)`: a test's own timeout, set for CI's runners and scaled to the run's workers (ADR 0014).
+- `scaledTestTimeout(ms)`: a test's own timeout, set for CI's runners and scaled to the run's workers (ADR 0014). Re-exported from `@webforge/test-run`, which a package below the engine takes instead.
 - `reactCompiled()`: whether this run's code went through the React Compiler, as the app's does.
 
 ## `@webforge/test-utils/renderer`: the renderer's test kit

@@ -66,7 +66,7 @@ Re-running a failed job hides all three, and each makes the next failure harder 
    - They were set for CI's runners, where `pnpm test` runs 2 workers (4 vCPUs, `maxWorkers: "50%"`). A run with more workers gives each test as much more time: `workers / 2`, never less than 1. So CI's timeouts are as they were, and on a 12-thread machine (6 workers) they are three times as long.
    - **Where it applies:** every workspace, each in its own `vitest.config.ts`, which spreads `SCALED_TIMEOUTS` from `vitest.load.ts`: Vitest's defaults (5 s, hooks 10 s), scaled, and the scale for a test that sets its own. The renderer's and editor-ui's tests take 15 s, scaled, after it; storage's take 30 s.
    - **Everywhere since #1505 (6 Dec 2026):** until then a package without a config of its own kept Vitest's unscaled 5 s, and model's property test timed out in a loaded `pnpm check`. Vitest won't run an inline project beside directory projects with different `maxWorkers`, so the root config can't set them: each workspace's config does.
-   - **A test that sets a longer timeout** scales it with `scaledTestTimeout()` (`@webforge/test-utils/vitest`).
+   - **A test that sets a longer timeout** scales it with `scaledTestTimeout()`, from `@webforge/test-run`, which `@webforge/test-utils/vitest` re-exports (#2467). It's a package of its own that takes nothing of ours, so that a package below the engine can take it: `@webforge/test-utils` builds on the engine, and themes, model or engine taking it makes a loop turbo refuses (PR 2465). A dependency rule (`test-run-is-a-leaf`) keeps it that way.
 
 ## Consequences
 
