@@ -43,8 +43,9 @@ export type Copied = "key" | "address" | "command" | `step${number}`;
 type PairingState = {
   /**
    * AI apps as main last said they are: loading until the first answer, failed when that couldn't
-   * be had. A later read that fails keeps the last one, as the dialog went on drawing it. Kept
-   * while the dialog is closed, so it opens on what it last showed, and read again at once.
+   * be had. A later read that fails keeps the last one, as the dialog went on drawing it; one that
+   * answers nothing (only a test's or a story's main can) is failed, and the dialog draws nothing.
+   * Kept while the dialog is closed, so it opens on what it last showed, and read again at once.
    */
   readonly status: Loaded<McpStatus>;
   /** The address moved (S27): said for as long as the dialog stays open, though main forgets it. */
@@ -212,30 +213,29 @@ export function createPairingState(deps: PairingStateDeps): PairingStateApi {
   };
   state.subscribe(followTick);
 
-  // Whether the dialog is open, and which opening: a read answers only the opening it was made in.
+  // Whether the dialog is open, and its openings: a read sets state only in the opening it was made
+  // in, as opening and closing each end one.
   let isOpen = false;
-  let opening = 0;
+  const openings = createGenerations(state);
   let poll: ReturnType<typeof setInterval> | undefined;
   const refresh = () => {
-    const reading = opening;
-    // Closing moves `opening` on, so a read made before it changes nothing.
-    const current = () => reading === opening;
+    const set = openings.setter();
     mcp.status().then(
       // Typed as never missing, but a test's or a story's main may answer nothing.
       (next: McpStatus | undefined) => {
-        if (!current()) return;
-        state.setState(({ withoutAddress }) => ({
+        if (!set.live()) return;
+        set(({ withoutAddress }) => ({
           status: next === undefined ? { status: "failed" } : { status: "ready", value: next },
           withoutAddress: next?.enabled === true && next.address === null ? withoutAddress + 1 : 0,
         }));
         if (next?.moved === true) {
-          state.setState({ moved: true });
+          set({ moved: true });
           void mcp.seenMoved().catch((error: unknown) => reportFailure("aiApps.seenMoved", error));
         }
       },
       () => {
-        if (!current()) return;
-        state.setState(({ status }) => ({
+        if (!set.live()) return;
+        set(({ status }) => ({
           status: status.status === "ready" ? status : { status: "failed" },
         }));
         failed();
@@ -245,7 +245,7 @@ export function createPairingState(deps: PairingStateDeps): PairingStateApi {
   const stopPolling = () => {
     clearInterval(poll);
     poll = undefined;
-    opening += 1;
+    openings.end();
   };
 
   // An add under way, which another leaves be (#1744).
@@ -256,7 +256,7 @@ export function createPairingState(deps: PairingStateDeps): PairingStateApi {
     open() {
       if (isOpen) return;
       isOpen = true;
-      opening += 1;
+      openings.end();
       // Also starts the countdown's tick again, if a key still waits: `followTick` hears it.
       state.setState({ moved: false, copiedLine: null, withoutAddress: 0 });
       refresh();
@@ -370,6 +370,9 @@ export function createPairingState(deps: PairingStateDeps): PairingStateApi {
     dispose() {
       api.close();
       lifetime.end();
+      // A turning on or off still under way won't count itself answered now: none is waited for.
+      // Before the tick stops, as a change to the state starts it again while a key waits.
+      if (state.getState().switching !== 0) state.setState({ switching: 0 });
       stopTick();
     },
   };

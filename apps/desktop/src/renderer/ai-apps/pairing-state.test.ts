@@ -2,7 +2,7 @@ import { t } from "@webforge/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { McpInstallResult, McpStatus } from "../../shared/ipc/mcp.js";
 import { setFailureLog } from "../log.js";
-import { ADDED_ID, ADDRESS, CLAUDE, fakeMcp, KEY } from "./fake-mcp.test-helper.js";
+import { ADDED_ID, ADDRESS, CLAUDE, fakeMcp, KEY, statusOf } from "./fake-mcp.test-helper.js";
 import { cannotListen, createPairingState, STATUS_EVERY_MS } from "./pairing-state.js";
 
 afterEach(() => {
@@ -41,15 +41,6 @@ async function opened(start: Partial<McpStatus> = {}) {
   await settle();
   return set;
 }
-
-/** A status main may answer with. */
-const statusOf = (change: Partial<McpStatus> = {}): McpStatus => ({
-  enabled: true,
-  address: ADDRESS,
-  moved: false,
-  apps: [CLAUDE],
-  ...change,
-});
 
 describe("the pairing state's status (#2010)", () => {
   it("is loading until main answers, then holds what it said", async () => {
@@ -621,10 +612,12 @@ describe("disposing of the pairing state", () => {
     pairing.askRemove(CLAUDE);
     pairing.remove();
     pairing.setUnasked(CLAUDE.id, 60);
-    const before = now();
     const reads = mcp.status.mock.calls.length;
 
     pairing.dispose();
+    // Taken after: dispose itself counts the turning on under way as answered.
+    const before = now();
+    expect(before.switching).toBe(0);
     read.resolve(statusOf({ moved: true }));
     turning.resolve(statusOf({ address: null }));
     pairs.resolve({
@@ -654,6 +647,20 @@ describe("disposing of the pairing state", () => {
     // The dialog's own close, after: said once.
     pairing.close();
     expect(changed).toHaveBeenCalledOnce();
+  });
+
+  it("waits on no turning on or off from before it, once opened again (Fast Refresh)", async () => {
+    const { pairing, mcp, now } = await opened({ enabled: false, address: null });
+    const turning = Promise.withResolvers<McpStatus>();
+    mcp.setEnabled.mockReturnValueOnce(turning.promise);
+    pairing.setEnabled(true);
+    expect(now().switching).toBe(1);
+
+    pairing.dispose();
+    pairing.open();
+    turning.resolve(statusOf());
+    await settle();
+    expect(now().switching).toBe(0);
   });
 
   it("works again when opened after, as React's Strict Mode does", async () => {

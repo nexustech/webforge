@@ -17,15 +17,18 @@ export const ADDRESS = "http://127.0.0.1:51234/mcp";
 /** The id main gives the app it pairs. */
 export const ADDED_ID = "1c2d3e4f-5a6b-4c7d-8e9f-a0b1c2d3e4f5";
 
+/** A status main may answer with: on, listening at {@link ADDRESS}, with {@link CLAUDE}, but `change`. */
+export const statusOf = (change: Partial<McpStatus> = {}): McpStatus => ({
+  enabled: true,
+  address: ADDRESS,
+  moved: false,
+  apps: [CLAUDE],
+  ...change,
+});
+
 /** Main's side of AI apps, changing as asked; each call a spy, and `connect` connects an app. */
 export function fakeMcp(start: Partial<McpStatus> = {}) {
-  let status: McpStatus = {
-    enabled: true,
-    address: ADDRESS,
-    moved: false,
-    apps: [CLAUDE],
-    ...start,
-  };
+  let status = statusOf(start);
   const mcp = {
     status: vi.fn(async () => status),
     setEnabled: vi.fn(async (enabled: boolean) => {

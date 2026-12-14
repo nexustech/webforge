@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { McpStatus } from "../../shared/ipc/mcp.js";
 import type { ShellKind } from "../../shared/mcp-setup.js";
 import { AiAppsDialog } from "./AiAppsDialog.js";
-import { ADDED_ID, ADDRESS, CLAUDE, fakeMcp, KEY } from "./fake-mcp.test-helper.js";
+import { ADDED_ID, ADDRESS, CLAUDE, fakeMcp, KEY, statusOf } from "./fake-mcp.test-helper.js";
 import { STATUS_EVERY_MS } from "./pairing-state.js";
 
 afterEach(() => {
@@ -124,7 +124,7 @@ describe("AI apps (4.9)", () => {
     );
     const { rerender } = render(dialogWith(true));
     expect(await screen.findByText(/address for AI apps has changed/)).toBeTruthy();
-    fake.mcp.status.mockResolvedValue({ enabled: true, address: ADDRESS, moved: false, apps: [] });
+    fake.mcp.status.mockResolvedValue(statusOf({ apps: [] }));
 
     rerender(dialogWith(false));
     rerender(dialogWith(true));
@@ -333,7 +333,7 @@ describe("AI apps (4.9)", () => {
     await dialog().findByText(KEY);
 
     // Main revoked the unused key and removed the app.
-    mcp.status.mockResolvedValue({ enabled: true, address: ADDRESS, moved: false, apps: [] });
+    mcp.status.mockResolvedValue(statusOf({ apps: [] }));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(STATUS_EVERY_MS);
     });
@@ -471,14 +471,14 @@ describe("the address for AI apps, under Let AI apps connect (#1624)", () => {
         }),
     );
     // Polled while main opens its port: on, with no address yet.
-    mcp.status.mockResolvedValue({ enabled: true, address: null, moved: false, apps: [CLAUDE] });
+    mcp.status.mockResolvedValue(statusOf({ address: null }));
     await user.click(await dialog().findByRole("checkbox", { name: "Let AI apps connect" }));
     await waitFor(() => expect(dialog().getByRole("checkbox")).toHaveProperty("checked", true));
     expect(dialog().queryByRole("alert")).toBeNull();
 
     // No port could be had: main says it's on, with no address.
     await act(async () => {
-      answer({ enabled: true, address: null, moved: false, apps: [CLAUDE] });
+      answer(statusOf({ address: null }));
     });
     expect((await dialog().findByRole("alert")).textContent).toMatch(
       /couldn't start listening for AI apps, so nothing can connect/,
@@ -510,7 +510,7 @@ describe("the address for AI apps, under Let AI apps connect (#1624)", () => {
     expect(line(dialog).getByRole("button", { name: "Copied" })).toBeTruthy();
 
     const moved = "http://127.0.0.1:52345/mcp";
-    mcp.status.mockResolvedValue({ enabled: true, address: moved, moved: true, apps: [CLAUDE] });
+    mcp.status.mockResolvedValue(statusOf({ address: moved, moved: true }));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(STATUS_EVERY_MS);
     });
