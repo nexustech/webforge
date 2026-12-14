@@ -9,7 +9,10 @@ export type DeferredCommands = {
    * split, which must not leave the last keystrokes out of the step before it).
    */
   whenSent(action: () => void): void;
-  /** An edit was just recorded: commands held back run now, in order. */
+  /**
+   * An edit was just recorded: commands held back run now, in order. Those held when it was
+   * called: one held back as they run waits for its own edit (#2460).
+   */
   edited(): void;
   /** Drops commands still held back (the canvas goes away). */
   dispose(): void;
