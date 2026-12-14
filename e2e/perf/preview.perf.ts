@@ -92,6 +92,12 @@ async function brandColour(hex: string, starting: () => void = () => undefined) 
 }
 
 test("a colour of the theme reaches the browser in under 100 ms", async () => {
+  // Quarantined on macOS (#2386): it passed only on a retry there on 13 Dec, as its runner's slow
+  // nights take a budget with no margin there. Windows still runs it.
+  test.fixme(
+    process.platform === "darwin",
+    "#2386: the macOS runner's speed varies past its budget",
+  );
   // A colour's hex code, which Simple mode doesn't show (#1269): typed, the change is made on Enter
   // alone, so the time is the change's, not a picker's drag (#1337).
   await chooseFromMenu(app, page, "View", "Use Advanced Mode");
@@ -218,6 +224,12 @@ async function serverEvents(url: string, event: "reload" | "values"): Promise<Se
 const ADDED = " and fresh bread daily";
 
 test("a changed page is re-rendered and sent to the browser in under 200 ms", async () => {
+  // Quarantined on macOS (#2386): it passed only on a retry there on 10 Dec, as its runner's slow
+  // nights take a budget with no margin there. Windows still runs it.
+  test.fixme(
+    process.platform === "darwin",
+    "#2386: the macOS runner's speed varies past its budget",
+  );
   const canvas = page.frameLocator(".editor__canvas iframe");
   // Open before typing: each keystroke can rebuild the page, and on a slow machine the reload
   // for the typed text can come before the click that ends the edit (#76).
