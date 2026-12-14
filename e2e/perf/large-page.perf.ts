@@ -207,6 +207,14 @@ async function timeLookChanges(runs: number): Promise<number[]> {
   }, runs);
 }
 
+// Quarantined on macOS (#2386): its runner's slow nights take this file's budgets, which have no
+// margin there; its test passed only on a retry on 5 Dec, and failed on 2, 12 and 13 Dec. For the
+// whole file, so its hooks don't launch the app there either. Windows still runs it.
+test.fixme(
+  process.platform === "darwin",
+  "#2386: the macOS runner's speed varies past its budgets",
+);
+
 test.beforeAll(async () => {
   app = await launchDesktopApp({ motion: true });
   page = await app.firstWindow();

@@ -13,11 +13,21 @@ import { useFitLevel } from "./toolbar-fit.js";
  * 2026, amending UI5a's row of its own), which is always there, so selecting never moves the
  * canvas. After the crumbs in the Tab order.
  */
-export function ElementToolbarRow({ children }: { readonly children?: ReactNode }) {
+export function ElementToolbarRow({
+  shown,
+  children,
+}: {
+  /**
+   * Which toolbar it holds (the selected element's type and id): a new one is fitted in the render
+   * that draws it, before paint, not a frame later (#2488).
+   */
+  readonly shown?: string;
+  readonly children?: ReactNode;
+}) {
   const row = useRef<HTMLDivElement>(null);
   // Too wide for the line, its toolbar's group names go (`TOOLBAR_NAME_CLASS`); its words never
   // wrap up over the canvas toolbar (#1577). Clipped sideways only, so a focus ring shows whole.
-  const compact = useFitLevel(row, 1) === 1;
+  const compact = useFitLevel(row, 1, { shown }) === 1;
   return (
     <div
       ref={row}
@@ -52,7 +62,7 @@ export function SelectedElementToolbar({
   if (contentMode && toolbar.inContentMode !== true) return null;
   const Toolbar = toolbar.component;
   return (
-    <ElementToolbarRow>
+    <ElementToolbarRow shown={`${type}|${nodeId}`}>
       {/* Keyed by the element, so another element of the type starts afresh. */}
       <Toolbar key={nodeId} nodeId={nodeId} />
     </ElementToolbarRow>

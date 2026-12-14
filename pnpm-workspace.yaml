@@ -123,8 +123,8 @@ overrides:
   "tar@>=7.5.22 <8.0.0": 7.5.21
 
 # picomatch ≤4.0.7 has a high ReDoS advisory (GHSA-fc5q-39xc-vjpf) with no patched version, which
-# CI's dependency audit fails on. It is reached only through @webforge/test-utils > vitest > vite
-# (and vite's tinyglobby and fdir), which match the test files' globs: nothing the app or a site
+# CI's dependency audit fails on. It is reached only through test tooling (vitest > vite,
+# and vite's tinyglobby and fdir), which match the test files' globs: nothing the app or a site
 # ships loads it. Approved by the product owner (18 Nov). Remove this once picomatch is patched
 # (#1154).
 # Every entry here holds only while its package stays out of what the app ships: CI's Dependency

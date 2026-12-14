@@ -23,6 +23,7 @@
     { "path": "./packages/site-components/tsconfig.storybook.json" },
     { "path": "./packages/storage" },
     { "path": "./packages/templates" },
+    { "path": "./packages/test-run" },
     { "path": "./packages/test-utils" },
     { "path": "./packages/themes" }
   ]

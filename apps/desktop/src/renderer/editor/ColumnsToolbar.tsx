@@ -153,8 +153,9 @@ export function ColumnsTools({
   const columnsId = useId();
   const layoutId = useId();
   const toolbar = useRef<HTMLDivElement>(null);
-  // Clipped sideways, so what it needs is its scroll width; its words never wrap (#1577).
-  const fit = useFitLevel(toolbar, FIT.outlines);
+  // Clipped sideways, so what it needs is its scroll width; its words never wrap (#1577). A column
+  // added or taken away, or another device's layouts, is fitted in its render, before paint (#2488).
+  const fit = useFitLevel(toolbar, FIT.outlines, { shown: `${count}|${device}` });
   const layouts = columnLayoutsFor(count);
   // A layout that doesn't fit this many columns draws as equal widths.
   const shown = layouts.includes(layout) ? layout : "equal";

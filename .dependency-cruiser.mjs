@@ -171,6 +171,9 @@ export default {
           // Declared subpath export: @webforge/editor-ui/testing (settles Sonner's toasts after each
           // test, #1487), for tests only, so the app's bundle doesn't carry it.
           "^packages/editor-ui/src/testing\\.ts$",
+          // Declared subpath export: @webforge/site-check/testing (the fixture its read-count test and
+          // the Site Check benchmarks share, #2324).
+          "^packages/site-check/src/testing\\.ts$",
           // Declared subpath export: @webforge/editor-ui/simple-mode (what Simple mode never shows,
           // and a render or a story at either level, #1738), for tests and stories only.
           "^packages/editor-ui/src/simple-mode\\.ts$",
@@ -304,6 +307,32 @@ export default {
       to: { path: "^packages/test-utils/" },
     },
     {
+      name: "test-run-only-in-tests",
+      severity: "error",
+      comment:
+        "@webforge/test-run (#2467) holds what a Vitest run provides its tests: tests, the " +
+        "packages' Vitest files and test-utils, which re-exports it, may take it, and nothing " +
+        "the app ships.",
+      from: {
+        pathNot: [
+          "\\.test\\.tsx?$",
+          "^packages/test-run/",
+          "^packages/test-utils/",
+          "^(apps|packages)/[^/]+/vitest\\.[a-z-]+\\.ts$",
+        ],
+      },
+      to: { path: "^packages/test-run/" },
+    },
+    {
+      name: "test-run-is-a-leaf",
+      severity: "error",
+      comment:
+        "@webforge/test-run sits below every package, so any package's tests may take it " +
+        "without a loop turbo refuses (PR 2465): it takes nothing of ours.",
+      from: { path: "^packages/test-run/" },
+      to: { path: "^(packages|apps|tools|e2e|bench)/", pathNot: "^packages/test-run/" },
+    },
+    {
       name: "renderer-areas-through-index",
       severity: "error",
       comment:
@@ -354,11 +383,12 @@ export default {
         reachable: true,
         path: [
           "^apps/desktop/src/renderer/editor/",
-          "^apps/desktop/src/renderer/shell/(panels|ShellLayout|panel-context)\\.tsx?$",
+          "^apps/desktop/src/renderer/shell/(panels|ShellLayout|panel-tabs|panel-context)\\.tsx?$",
           "^packages/engine/",
           "(^|/)node_modules/@puckeditor/",
         ],
-        pathNot: "^apps/desktop/src/renderer/editor/(disposers|registry|settings-registry)\\.ts$",
+        pathNot:
+          "^apps/desktop/src/renderer/editor/(disposers|registry|settings-registry|loaded|generations)\\.ts$",
       },
     },
     {
@@ -366,15 +396,16 @@ export default {
       severity: "error",
       comment:
         "The editor's helpers the start screen's areas may use (renderer-shell-area-no-editor's " +
-        "exception: disposers, registry and settings-registry, #2008) stay leaves: they import " +
+        "exception: disposers, registry and settings-registry, #2008; loaded and generations, which " +
+        "AI apps' pairing state uses, #2010) stay leaves: they import " +
         "nothing of the editor, so the exception can't let it into the start bundle (#896).",
       from: {
-        path: "^apps/desktop/src/renderer/editor/(disposers|registry|settings-registry)\\.ts$",
+        path: "^apps/desktop/src/renderer/editor/(disposers|registry|settings-registry|loaded|generations)\\.ts$",
       },
       to: {
         path: [
           "^apps/desktop/src/renderer/editor/",
-          "^apps/desktop/src/renderer/shell/(panels|ShellLayout|panel-context)\\.tsx?$",
+          "^apps/desktop/src/renderer/shell/(panels|ShellLayout|panel-tabs|panel-context)\\.tsx?$",
           "^packages/engine/",
           "(^|/)node_modules/@puckeditor/",
         ],
@@ -426,6 +457,18 @@ export default {
         ],
       },
       to: { path: "^packages/model/src/testing\\.ts$" },
+    },
+    {
+      name: "site-check-testing-only-in-tests",
+      severity: "error",
+      comment:
+        "@webforge/site-check/testing (#2324) builds the site its rules' read-count test and " +
+        "benchmarks share: those may take it, and nothing the app ships.",
+      from: {
+        // `bench/` takes it too, but `pnpm deps` doesn't scan `bench/`, so it needs no exception.
+        pathNot: ["\\.test\\.tsx?$", "^packages/site-check/src/testing\\.ts$"],
+      },
+      to: { path: "^packages/site-check/src/testing\\.ts$" },
     },
     {
       name: "test-helpers-only-in-tests",

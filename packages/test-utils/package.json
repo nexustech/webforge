@@ -20,6 +20,7 @@
   "dependencies": {
     "@webforge/engine": "workspace:*",
     "@webforge/model": "workspace:*",
+    "@webforge/test-run": "workspace:*",
     "ssh2": "1.17.0",
     "vitest": "catalog:"
   }

@@ -2,8 +2,6 @@ import { randomUUID } from "node:crypto";
 import { basename, extname } from "node:path";
 import { t } from "@webforge/i18n/main";
 import {
-  type ExportChoices,
-  type MediaMeta,
   type SiteDoc,
   type SiteDocumentChange,
   SiteFormatError,
@@ -21,17 +19,12 @@ import {
   type StoredBlob,
   type StoredFormats,
   type VersionManifest,
-  type VersionUpdate,
 } from "@webforge/storage";
 import type { StaleReason } from "../shared/ipc/project.js";
 import type {
-  AddVersionPictureResult,
   CleanUpVersionsResult,
-  DeleteVersionResult,
   ListVersionsResult,
   ReadVersionSiteResult,
-  SaveVersionResult,
-  UpdateVersionResult,
 } from "../shared/ipc/versions.js";
 import type {
   CommitResult,
@@ -39,7 +32,6 @@ import type {
   ProjectResult,
   ProjectSummary,
   ReadSiteResult,
-  SaveSiteZipResult,
   SiteUiChange,
   SiteUiState,
   UiStateResult,
@@ -56,16 +48,7 @@ import { setUiState, uiState } from "./editor-state.js";
 import { exportChoices, setExportChoices } from "./export-choices.js";
 import { log, logFailure } from "./log.js";
 import { type NewSiteFill, newSiteImporter } from "./new-site.js";
-import {
-  type ImportFileResult,
-  type ImportSource,
-  importFile,
-  readMedia,
-  type StoreAssetResult,
-  type StoreBlobsResult,
-  storeBlobs,
-  storeCopiedMedia,
-} from "./site-media.js";
+import { importFile, readMedia, storeBlobs, storeCopiedMedia } from "./site-media.js";
 import { samePath, withProjectExtension } from "./site-paths.js";
 import { type SiteStore, storeFailure } from "./site-store.js";
 import {
@@ -75,8 +58,6 @@ import {
   readVersionSite,
   saveVersion,
   updateVersion,
-  type VersionPackageResult,
-  type VersionToSave,
   versionPackage,
 } from "./site-versions.js";
 import { saveSiteZip } from "./site-zip.js";
@@ -84,51 +65,91 @@ import { timeStep, timeStepLater, writeTimer } from "./step-timings.js";
 import type { StorageWriter } from "./storage-writer.js";
 import { createStoreGate, type GateKind, type StoreGate } from "./store-gate.js";
 
+/** Operations of a site: each its module's function of the site, then the call's own arguments. */
+export type SiteOperations = Readonly<
+  Record<string, (site: SiteStore, ...args: never[]) => unknown>
+>;
+
+/**
+ * The open site's operations that need nothing but the site (A13), each its own module's function
+ * of the site and the call's arguments. {@link SessionSite} has each without the site, and
+ * {@link ProjectSession.forSession} binds each to the site of an opening, so an operation is added
+ * here once (#2418). One that needs more of the session, or does more, is written out in both.
+ */
+const SITE_OPERATIONS = {
+  /** The bytes of a Media file in the site, by hash; never a site document. */
+  readMedia,
+  /** Imports a file as Media item `mediaId`'s asset (1.16, R13b). */
+  importFile,
+  /** Stores a pasted Media item's bytes, unless the site has them (1.25). */
+  storeCopiedMedia,
+  /** Stores files' bytes for the site's code, all or none (Download and bundle, 3.9). */
+  storeBlobs,
+  /** What the person chose for the site's last export (3.3); the defaults once it isn't open. */
+  exportChoices,
+  /** Remembers the person's export choices with the site; nothing once it isn't open. */
+  setExportChoices,
+  /** Saves a copy of the site as a ZIP at `path` (4.7); `canceled` once it isn't open. */
+  saveSiteZip,
+  /** Saves the site's file as it is as a version (4.6). */
+  saveVersion,
+  /** Renames a version or keeps it (#1484, #1494). */
+  updateVersion,
+  /** Gives a version its picture, drawn after it was saved (#1561). */
+  addVersionPicture,
+  /** Deletes a version (4.6). */
+  deleteVersion,
+  /** A version as a site of its own, to open as a new site (4.6, P5). */
+  versionPackage,
+} as const satisfies SiteOperations;
+
+/**
+ * `operations` as the calls of one site: each without its first argument, the site. One whose
+ * first argument isn't a site is `never`, though {@link SITE_OPERATIONS} refuses one first.
+ */
+export type BoundToSite<Operations> = {
+  readonly [Name in keyof Operations]: Operations[Name] extends (
+    site: SiteStore,
+    ...args: infer Args extends readonly unknown[]
+  ) => infer Answer
+    ? (...args: Args) => Answer
+    : never;
+};
+
+/** Each of `operations`, called with `site` before the call's own arguments. */
+export function bindToSite<Operations extends SiteOperations>(
+  operations: Operations,
+  site: SiteStore,
+): BoundToSite<Operations> {
+  const bound = Object.entries(operations).map(([name, operation]) => [
+    name,
+    (...args: never[]) => operation(site, ...args),
+  ]);
+  // `Object.fromEntries` can't give a mapped type its keys: each entry is the operation of its
+  // name, bound to the site, as `bindToSite`'s test holds.
+  return Object.fromEntries(bound) as BoundToSite<Operations>;
+}
+
 /**
  * The open site as one renderer's call may read or change it (R6, #663):
  * {@link ProjectSession.forSession}, the only way to its Media, its export choices and its copy as
  * a ZIP. Each method checks the session again, so a call that waited (for a dialog, the clipboard,
  * or an export) while a hand-off replaced the site reads and changes nothing in the new one. Each is
- * an operation of its own module on {@link ProjectSession.site} (A13).
+ * an operation of its own module on {@link ProjectSession.site} (A13): {@link SITE_OPERATIONS},
+ * and the four written out here.
  */
-export type SessionSite = {
+export type SessionSite = BoundToSite<typeof SITE_OPERATIONS> & {
   /** The open site, or `null`. */
   current(): ProjectSummary | null;
   /** Why the call can't use the open site now (see {@link ProjectSession.staleReason}). */
   staleReason(): StaleReason | undefined;
-  /** The bytes of a Media file in the site, by hash; never a site document. */
-  readMedia(hash: string): Promise<StoredBlob | undefined>;
-  /** Imports a file as Media item `mediaId`'s asset (1.16, R13b). */
-  importFile(mediaId: string, fileName: string, source: ImportSource): Promise<ImportFileResult>;
-  /** Stores a pasted Media item's bytes, unless the site has them (1.25). */
-  storeCopiedMedia(
-    item: MediaMeta,
-    read: () => Uint8Array | undefined,
-  ): Promise<StoreAssetResult | { readonly status: "missing" }>;
-  /** Stores files' bytes for the site's code, all or none (Download and bundle, 3.9). */
-  storeBlobs(
-    files: readonly { readonly data: Uint8Array; readonly mime: string }[],
-  ): Promise<StoreBlobsResult>;
-  /** What the person chose for the site's last export (3.3); the defaults once it isn't open. */
-  exportChoices(): Promise<ExportChoices>;
-  /** Remembers the person's export choices with the site; nothing once it isn't open. */
-  setExportChoices(choices: ExportChoices): Promise<void>;
-  /** Saves a copy of the site as a ZIP at `path` (4.7); `canceled` once it isn't open. */
-  saveSiteZip(path: string): Promise<SaveSiteZipResult>;
-  /** The site's versions and the space they take (4.6). */
+  /** The site's versions and the space they take (4.6); with the session's own clean-up. */
   listVersions(): Promise<ListVersionsResult>;
-  /** Saves the site's file as it is as a version (4.6). */
-  saveVersion(version: VersionToSave): Promise<SaveVersionResult>;
-  /** Renames a version or keeps it (#1484, #1494). */
-  updateVersion(id: string, update: VersionUpdate): Promise<UpdateVersionResult>;
-  /** Gives a version its picture, drawn after it was saved (#1561). */
-  addVersionPicture(id: string, picture: Uint8Array): Promise<AddVersionPictureResult>;
-  /** Deletes a version (4.6). */
-  deleteVersion(id: string): Promise<DeleteVersionResult>;
-  /** A version's site, to preview or restore it (4.6). */
+  /**
+   * A version's site, to preview or restore it (4.6); its Media is kept for Undo and Redo once
+   * read.
+   */
   readVersionSite(id: string): Promise<ReadVersionSiteResult>;
-  /** A version as a site of its own, to open as a new site (4.6, P5). */
-  versionPackage(id: string): Promise<VersionPackageResult>;
 };
 
 const FAILURE_REASONS = {
@@ -411,20 +432,10 @@ export class ProjectSession {
   forSession(sessionId: string): SessionSite {
     const site = this.site(sessionId);
     return {
+      ...bindToSite(SITE_OPERATIONS, site),
       current: () => this.current(),
       staleReason: () => site.staleReason(),
-      readMedia: (hash) => readMedia(site, hash),
-      importFile: (mediaId, fileName, source) => importFile(site, mediaId, fileName, source),
-      storeCopiedMedia: (item, read) => storeCopiedMedia(site, item, read),
-      storeBlobs: (files) => storeBlobs(site, files),
-      exportChoices: () => exportChoices(site),
-      setExportChoices: (choices) => setExportChoices(site, choices),
-      saveSiteZip: (path) => saveSiteZip(site, path),
       listVersions: () => listVersions(site, (store) => this.#cleanUpKeep(store)),
-      saveVersion: (version) => saveVersion(site, version),
-      updateVersion: (id, update) => updateVersion(site, id, update),
-      addVersionPicture: (id, picture) => addVersionPicture(site, id, picture),
-      deleteVersion: (id) => deleteVersion(site, id),
       readVersionSite: async (id) => {
         const read = await readVersionSite(site, id);
         // Restored, Undo and Redo can bring its pages back, with what they name.
@@ -433,7 +444,6 @@ export class ProjectSession {
         }
         return read;
       },
-      versionPackage: (id) => versionPackage(site, id),
     };
   }
 

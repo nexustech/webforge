@@ -174,7 +174,7 @@ describe("the Theme tab (2.3a)", () => {
       "base",
     ]);
     expect(labels(session)).toEqual(["Changed text size"]);
-    // The first change saves the person's own copy of the built-in theme, which draws the tab again.
+    // The first change saves the person's own copy of the built-in theme, renaming the tab's heading.
     expect((screen.getByRole("combobox", { name: "Text size" }) as HTMLSelectElement).value).toBe(
       "larger",
     );
@@ -269,6 +269,28 @@ describe("the Theme tab's own themes (2.23, PH2-17)", () => {
     expect(askName).not.toHaveBeenCalled();
     expect(session.history.document.getState().theme.own?.name).toBe("Light (yours)");
     expect(screen.getByRole("heading", { name: /Light \(yours\)/ })).toBeDefined();
+  });
+
+  it("keeps its fields, their scroll and the focus when the first change renames it (#2434)", async () => {
+    const session = sessionWith();
+    render(<ThemePanel {...themePanelPropsForTest()} session={session} />);
+    const card = screen.getByRole("combobox", { name: "Card style" });
+    const fields = card.closest<HTMLElement>("[role=tabpanel]");
+    if (fields === null) throw new Error("no fields");
+    fields.scrollTop = 300;
+    card.focus();
+
+    await userEvent.selectOptions(card, "raised");
+    await vi.waitFor(() =>
+      expect(session.history.document.getState().theme.own?.name).toBe("Light (yours)"),
+    );
+
+    // The same controls, not new ones: the heading changed, but the theme is still the theme.
+    expect(screen.getByRole("combobox", { name: "Card style" })).toBe(card);
+    expect(card.closest("[role=tabpanel]")).toBe(fields);
+    expect(fields.isConnected).toBe(true);
+    expect(fields.scrollTop).toBe(300);
+    expect(document.activeElement).toBe(card);
   });
 });
 

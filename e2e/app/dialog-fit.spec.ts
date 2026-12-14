@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { timeForRun } from "./budget.js";
-import { CASES, type Context, connectAiApp, failSaves, sideTab } from "./dialog-fit/cases.js";
+import { CASES, type Context, connectAiApp, failSaves } from "./dialog-fit/cases.js";
 import { ROUNDS } from "./dialog-fit/rounds.js";
 import {
   checkCase,
@@ -11,6 +11,7 @@ import {
   start,
 } from "./dialog-fit/run.js";
 import { closeAll, removeFolders } from "./dialog-fit/state.js";
+import { sideTab } from "./editor.js";
 import { type FitFault, sizeWindow, titleBarFaults, titleBarLayout } from "./fits.js";
 import { HAS_KEYCHAIN } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
@@ -44,7 +45,9 @@ for (const round of ROUNDS) {
   test(`every dialog and panel fits the window, ${round.name} (#1433)`, async () => {
     // About forty cases, each opened, measured and closed: under a minute and a half a round in CI,
     // the whole file 3 to 4 minutes in one shard. A round whose cases can't be checked stops after
-    // GIVE_UP_AFTER of them, each given up in 10 s, well within this. Locally, three times as long:
+    // GIVE_UP_AFTER of them, each given up in 10 s, well within this: Add Page › Blog's case
+    // gives its click, its post's check and the switch back to Home 30 s each on CI, beyond the
+    // 10 s every other step has (#2481). Locally, three times as long:
     // a machine busy with other worktrees' checks ran rounds 4–10 times slower than CI (#1690).
     test.setTimeout(timeForRun(4 * 60_000));
     let context: Context | undefined = await start(round);
