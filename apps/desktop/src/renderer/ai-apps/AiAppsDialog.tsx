@@ -36,15 +36,17 @@ import {
   AI_APP_NAME_MAX,
   type McpApi,
   type McpInstallResult,
+  type McpStatus,
   UNCLAIMED_KEY_MS,
 } from "../../shared/ipc/mcp.js";
 import { type ShellKind, shellOf } from "../../shared/mcp-setup.js";
+import { loadedOr } from "../editor/loaded.js";
 import { aiAppsChanged } from "./ai-apps-changed.js";
 import {
   type AppStatus,
   type Copied,
+  cannotListen,
   createPairingState,
-  NO_ADDRESS_POLLS,
   type Shown,
   shownAppIn,
 } from "./pairing-state.js";
@@ -380,8 +382,7 @@ export function AiAppsDialog({
   const removing = useStore(pairing.state, (state) => state.removing);
   const installed = useStore(pairing.state, (state) => state.installed);
   const copiedLine = useStore(pairing.state, (state) => state.copiedLine);
-  const switching = useStore(pairing.state, (state) => state.switching);
-  const withoutAddress = useStore(pairing.state, (state) => state.withoutAddress);
+  const notListening = useStore(pairing.state, cannotListen);
   const whichId = useId();
 
   // Opened: read and polled while open, with no *moved* note from last time from its first frame
@@ -394,7 +395,7 @@ export function AiAppsDialog({
   }, [open, pairing]);
   useEffect(() => pairing.dispose, [pairing]);
 
-  const status = loaded.status === "ready" ? loaded.value : null;
+  const status = loadedOr<McpStatus | null>(loaded, null);
   const shownApp = shownAppIn(loaded, shown);
   const enabled = status?.enabled ?? false;
   return (
@@ -430,7 +431,7 @@ export function AiAppsDialog({
                 copied={copiedLine === status.address}
                 onCopy={() => pairing.copyLine(status.address ?? "")}
               />
-            ) : switching > 0 || withoutAddress < NO_ADDRESS_POLLS ? null : (
+            ) : !notListening ? null : (
               <p role="alert" className="text-sm">
                 {t("aiApps.notListening")}
               </p>

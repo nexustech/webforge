@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { McpInstallResult, McpStatus } from "../../shared/ipc/mcp.js";
 import { setFailureLog } from "../log.js";
 import { ADDED_ID, ADDRESS, CLAUDE, fakeMcp, KEY } from "./fake-mcp.test-helper.js";
-import { createPairingState, NO_ADDRESS_POLLS, STATUS_EVERY_MS } from "./pairing-state.js";
+import { cannotListen, createPairingState, STATUS_EVERY_MS } from "./pairing-state.js";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -51,17 +51,6 @@ const statusOf = (change: Partial<McpStatus> = {}): McpStatus => ({
   ...change,
 });
 
-/** A promise and what answers it, for a call that answers when the test says. */
-function answerLater<T>() {
-  let answer: (value: T) => void = () => undefined;
-  let fail: (error: unknown) => void = () => undefined;
-  const promise = new Promise<T>((resolve, reject) => {
-    answer = resolve;
-    fail = reject;
-  });
-  return { promise, answer, fail };
-}
-
 describe("the pairing state's status (#2010)", () => {
   it("is loading until main answers, then holds what it said", async () => {
     const { pairing, now } = setUp();
@@ -90,11 +79,11 @@ describe("the pairing state's status (#2010)", () => {
 
   it("takes nothing from a read the dialog closed on, and keeps the last status for opening again", async () => {
     const { pairing, mcp, now } = await opened();
-    const late = answerLater<McpStatus>();
+    const late = Promise.withResolvers<McpStatus>();
     mcp.status.mockReturnValueOnce(late.promise);
     await vi.advanceTimersByTimeAsync(STATUS_EVERY_MS);
     pairing.close();
-    late.answer(statusOf({ apps: [] }));
+    late.resolve(statusOf({ apps: [] }));
     await settle();
     expect(now().status).toEqual({ status: "ready", value: statusOf() });
 
@@ -124,11 +113,11 @@ describe("the pairing state's status (#2010)", () => {
 
   it("says nothing of a failed read the dialog closed on", async () => {
     const { pairing, mcp, notify } = setUp();
-    const late = answerLater<McpStatus>();
+    const late = Promise.withResolvers<McpStatus>();
     mcp.status.mockReturnValueOnce(late.promise);
     pairing.open();
     pairing.close();
-    late.fail(new Error("main went away"));
+    late.reject(new Error("main went away"));
     await settle();
     expect(notify).not.toHaveBeenCalled();
   });
@@ -197,7 +186,39 @@ describe("whether AI apps can listen (#1624)", () => {
     await vi.advanceTimersByTimeAsync(STATUS_EVERY_MS);
     expect(now().withoutAddress).toBe(1);
     await vi.advanceTimersByTimeAsync(STATUS_EVERY_MS);
-    expect(now().withoutAddress).toBe(NO_ADDRESS_POLLS);
+    expect(now().withoutAddress).toBe(2);
+  });
+
+  it("says nothing can connect only after two statuses in a row with no address", async () => {
+    const starting = statusOf({ address: null });
+    const { now } = await opened(starting);
+    expect(cannotListen(now())).toBe(false);
+    await vi.advanceTimersByTimeAsync(STATUS_EVERY_MS);
+    expect(cannotListen(now())).toBe(true);
+  });
+
+  it("says nothing of it while any turning on or off is still being answered", async () => {
+    const { pairing, mcp, now } = await opened({ enabled: false, address: null });
+    const answers: ((status: McpStatus) => void)[] = [];
+    mcp.setEnabled.mockImplementation(
+      () =>
+        new Promise<McpStatus>((resolve) => {
+          answers.push(resolve);
+        }),
+    );
+    pairing.setEnabled(true);
+    pairing.setEnabled(false);
+    pairing.setEnabled(true);
+    // Two answered with no address: as many as it takes, but the third is still being answered.
+    answers[0]?.(statusOf({ address: null }));
+    answers[1]?.(statusOf({ address: null }));
+    await settle();
+    expect(now()).toMatchObject({ switching: 1, withoutAddress: 2 });
+    expect(cannotListen(now())).toBe(false);
+
+    answers[2]?.(statusOf({ address: null }));
+    await settle();
+    expect(cannotListen(now())).toBe(true);
   });
 
   it("counts no status that's off", async () => {
@@ -210,7 +231,7 @@ describe("whether AI apps can listen (#1624)", () => {
     mcp.setEnabled.mockResolvedValueOnce(statusOf({ address: null }));
     pairing.setEnabled(true);
     await settle();
-    expect(now().withoutAddress).toBe(NO_ADDRESS_POLLS);
+    expect(now().withoutAddress).toBe(2);
     expect(now().status).toEqual({ status: "ready", value: statusOf({ address: null }) });
 
     pairing.setEnabled(true);
@@ -573,14 +594,14 @@ describe("disposing of the pairing state", () => {
       enabled: false,
       address: null,
     });
-    const read = answerLater<McpStatus>();
-    const turning = answerLater<McpStatus>();
-    const pairs = answerLater<Awaited<ReturnType<typeof mcp.add>>>();
-    const copying = answerLater<unknown>();
-    const copyingLine = answerLater<unknown>();
-    const installing = answerLater<McpInstallResult>();
-    const removing = answerLater<McpStatus>();
-    const unasking = answerLater<McpStatus>();
+    const read = Promise.withResolvers<McpStatus>();
+    const turning = Promise.withResolvers<McpStatus>();
+    const pairs = Promise.withResolvers<Awaited<ReturnType<typeof mcp.add>>>();
+    const copying = Promise.withResolvers<unknown>();
+    const copyingLine = Promise.withResolvers<unknown>();
+    const installing = Promise.withResolvers<McpInstallResult>();
+    const removing = Promise.withResolvers<McpStatus>();
+    const unasking = Promise.withResolvers<McpStatus>();
     mcp.status.mockReturnValueOnce(read.promise);
     mcp.setEnabled.mockReturnValueOnce(turning.promise);
     mcp.add.mockReturnValueOnce(pairs.promise);
@@ -601,24 +622,27 @@ describe("disposing of the pairing state", () => {
     pairing.remove();
     pairing.setUnasked(CLAUDE.id, 60);
     const before = now();
+    const reads = mcp.status.mock.calls.length;
 
     pairing.dispose();
-    read.answer(statusOf({ moved: true }));
-    turning.answer(statusOf({ address: null }));
-    pairs.answer({
+    read.resolve(statusOf({ moved: true }));
+    turning.resolve(statusOf({ address: null }));
+    pairs.resolve({
       status: "paired",
       app: { ...CLAUDE, id: ADDED_ID },
       key: KEY,
       address: ADDRESS,
     });
-    copying.answer(null);
-    copyingLine.answer(null);
-    installing.answer({ status: "opened" });
-    removing.answer(statusOf({ apps: [] }));
-    unasking.answer(statusOf());
+    copying.resolve(null);
+    copyingLine.resolve(null);
+    installing.resolve({ status: "opened" });
+    removing.resolve(statusOf({ apps: [] }));
+    unasking.resolve(statusOf());
     await vi.advanceTimersByTimeAsync(60_000);
 
     expect(now()).toBe(before);
+    // Nor does the add that answered go on to read the status.
+    expect(mcp.status).toHaveBeenCalledTimes(reads);
     expect(mcp.seenMoved).not.toHaveBeenCalled();
     expect(vi.getTimerCount()).toBe(0);
   });

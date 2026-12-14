@@ -16,7 +16,7 @@ const TICK_EVERY_MS = 1_000;
  * launch {appName} turns AI apps on without waiting, so the first may come while it's still
  * opening its port. One that a turning on answers counts as all of them: it has finished trying.
  */
-export const NO_ADDRESS_POLLS = 2;
+const NO_ADDRESS_POLLS = 2;
 
 /** A paired app, as AI apps lists it. */
 export type AppStatus = McpStatus["apps"][number];
@@ -149,6 +149,17 @@ export const shownAppIn = (
     : status.value.apps.find((app) => app.id === shown.id);
 
 /**
+ * Whether to say nothing can connect (#1624): on with no address, every turning on or off answered,
+ * and {@link NO_ADDRESS_POLLS} statuses in a row without one, so not while it's still starting.
+ */
+export const cannotListen = ({ status, switching, withoutAddress }: PairingState): boolean =>
+  status.status === "ready" &&
+  status.value.enabled &&
+  status.value.address === null &&
+  switching === 0 &&
+  withoutAddress >= NO_ADDRESS_POLLS;
+
+/**
  * What the AI Apps dialog does, apart from what draws it (#2010): the status, read as it opens and
  * polled while it's open; an app's addition, one at a time, with why one wasn't added; the pairing
  * just made, its countdown ticking while its key waits; what was copied; installing; removing,
@@ -212,7 +223,8 @@ export function createPairingState(deps: PairingStateDeps): PairingStateApi {
   let poll: ReturnType<typeof setInterval> | undefined;
   const refresh = () => {
     const reading = opening;
-    const current = () => isOpen && reading === opening;
+    // Closing moves `opening` on, so a read made before it changes nothing.
+    const current = () => reading === opening;
     mcp.status().then(
       // Typed as never missing, but a test's or a story's main may answer nothing.
       (next: McpStatus | undefined) => {
@@ -250,8 +262,8 @@ export function createPairingState(deps: PairingStateDeps): PairingStateApi {
       if (isOpen) return;
       isOpen = true;
       opening += 1;
+      // Also starts the countdown's tick again, if a key still waits: `followTick` hears it.
       state.setState({ moved: false, copiedLine: null, withoutAddress: 0 });
-      followTick(state.getState());
       refresh();
       poll = setInterval(refresh, STATUS_EVERY_MS);
     },
