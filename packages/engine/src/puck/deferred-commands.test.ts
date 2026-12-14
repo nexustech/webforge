@@ -104,12 +104,14 @@ describe("deferredCommands (#146)", () => {
 
   it("leaves an action held back while a batch runs to its own send, though edited() came twice in the tick (#2460)", async () => {
     const commands = setup();
+    // What ran, by name: these hold back actions, not Undo or Redo.
+    const order: string[] = [];
     pending = true;
     commands.whenSent(() => {
-      ran.push("first");
+      order.push("first");
       // More keystrokes are on their way: this waits for their edit, not for the batch now running.
       pending = true;
-      commands.whenSent(() => ran.push("second"));
+      commands.whenSent(() => order.push("second"));
     });
 
     // Two edits recorded in one tick (a drop's copy and a recorded edit, say): two microtasks.
@@ -117,39 +119,41 @@ describe("deferredCommands (#146)", () => {
     commands.edited();
     await microtasks();
     await microtasks();
-    expect(ran).toEqual(["first"]);
+    expect(order).toEqual(["first"]);
 
     // Its own edit runs it.
     commands.edited();
     await microtasks();
-    expect(ran).toEqual(["first", "second"]);
+    expect(order).toEqual(["first", "second"]);
   });
 
   it("runs that held action once, after the first, at its timeout if its own edit never comes (#2460)", async () => {
     const commands = setup();
+    // What ran, by name: these hold back actions, not Undo or Redo.
+    const order: string[] = [];
     pending = true;
     commands.whenSent(() => {
-      ran.push("first");
+      order.push("first");
       pending = true;
-      commands.whenSent(() => ran.push("second"));
+      commands.whenSent(() => order.push("second"));
     });
     commands.edited();
     commands.edited();
     await microtasks();
     await microtasks();
-    expect(ran).toEqual(["first"]);
+    expect(order).toEqual(["first"]);
 
     // No edit of its own: it waits out its timeout, 500 ms here (RICH_TEXT_FLUSH_TIMEOUT_MS in
     // the engine), from when it was held.
     vi.advanceTimersByTime(499);
-    expect(ran).toEqual(["first"]);
+    expect(order).toEqual(["first"]);
     vi.advanceTimersByTime(1);
-    expect(ran).toEqual(["first", "second"]);
+    expect(order).toEqual(["first", "second"]);
     // And only then: nothing left to run it again.
     vi.advanceTimersByTime(1_000);
     commands.edited();
     await microtasks();
-    expect(ran).toEqual(["first", "second"]);
+    expect(order).toEqual(["first", "second"]);
   });
 
   it("never holds Esc back", () => {
