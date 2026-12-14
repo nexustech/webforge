@@ -3,11 +3,12 @@
 // (`isPageIn`, `pageEntryOf`, `pageIdsOf`, `isSharedSectionIn`, `sharedSectionOf`,
 // `isCollectionIn`, `mediaItem`; `keysOf`, `entriesOf` and `isKeyOf` for any record): never cast,
 // anywhere in the cast's type, not even in a union or a tuple (`as PageId | undefined`). Nor is a
-// cast to `keyof SiteDoc`, anywhere in the cast's type (`as Array<keyof SiteDoc>`, #2482), which
-// indexes the site's records past their keys' brands. Nor is a record indexed by a key cast
-// to `never` (`site.media[id as never]`, #1968): that gets past the type of its keys, and an id
-// such as `constructor` finds what every object has. biome.json leaves out `ids.ts`, which
-// defines the brands, and test code.
+// cast to `keyof SiteDoc` or `keyof SiteDoc[…]`, anywhere in the cast's type (`as Array<keyof
+// SiteDoc>`, #2482): the second indexes the site's records past their keys' brands, and the first
+// is refused with it (a `biome-ignore` with its reason, where a field's name is meant). Nor is a
+// record indexed by a key cast to `never` (`site.media[id as never]`, #1968): that gets past the
+// type of its keys, and an id such as `constructor` finds what every object has. biome.json leaves
+// out `ids.ts`, which defines the brands, and test code.
 language js
 
 or {

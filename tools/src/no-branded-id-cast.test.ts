@@ -20,7 +20,8 @@ const PROBES: readonly (readonly [string, boolean])[] = [
   // keyof SiteDoc anywhere in the cast's type (#2482), as the branded ids are.
   ["raw as Array<keyof SiteDoc>", true],
   ["raw as string | keyof SiteDoc", true],
-  ['raw as keyof SiteDoc["pages"] | undefined', true],
+  ['raw as undefined | keyof SiteDoc["pages"]', true],
+  ["raw as [string, keyof SiteDoc]", true],
   ["raw as keyof  SiteDoc", true],
   ["raw as keyofSiteDoc", false],
   ["raw as keyof SiteDocs", false],
