@@ -1385,7 +1385,8 @@ describe("buildSite: cancelled, followed, and reading bytes when needed (R15)", 
     "writes its files, and tells its events and warnings, in its stages' order (#1996)",
     async () => {
       // A site through every stage: an icon, a logo gone from Media, a share picture and one gone,
-      // the site's own CSS and a script with a mistake, and a kept file whose bytes are missing.
+      // the site's own CSS and a script with a mistake, a kept file whose bytes are missing and one
+      // whose bytes are there.
       const base = sampleSite();
       const site: SiteSnapshot = {
         ...base,
@@ -1406,36 +1407,58 @@ describe("buildSite: cancelled, followed, and reading bytes when needed (R15)", 
               hash: "e".repeat(64),
               mime: "text/javascript",
             },
+            {
+              url: "https://cdn.example.com/kept.js",
+              file: "kept-22222222.js",
+              hash: "f".repeat(64),
+              mime: "text/javascript",
+            },
           ],
         },
+      };
+      const keptBytes = {
+        data: new TextEncoder().encode("window.kept = 1;"),
+        mime: "text/javascript",
+      };
+      const withKept = {
+        ...resources,
+        readMedia: async (hash: string) => (hash === "f".repeat(64) ? keptBytes : undefined),
       };
       const events: BuildEvent[] = [];
       // The order the build writes its files in: `BuiltSite.files` comes sorted, so a stage that
       // tells no event or warning (the documents, the extras) would move unseen without it. The spy
-      // sees every Map's keys in the build, so only paths that end up in `BuiltSite.files` are
-      // kept: each one's first write, its content hash taken out, so a change to a stylesheet
-      // doesn't count. It's restored in `finally`, even if the build throws.
-      const writes = new Set<string>();
+      // sees every Map's writes in the build, each with its Map. Only the build's own files are
+      // kept, in the Map that got every path of `BuiltSite.files`: a kept file's bytes go into
+      // another Map at the code stage first (PR 2510's review). Each path's first write, its
+      // content hash taken out, so a change to a stylesheet doesn't count. It's restored in
+      // `finally`, even if the build throws.
+      const writes: { readonly map: Map<unknown, unknown>; readonly key: string }[] = [];
       const setOf = Map.prototype.set;
       const set = vi.spyOn(Map.prototype, "set").mockImplementation(function (
         this: Map<unknown, unknown>,
         key: unknown,
         value: unknown,
       ) {
-        if (typeof key === "string") writes.add(key);
+        if (typeof key === "string") writes.push({ map: this, key });
         return setOf.call(this, key, value);
       });
 
-      const built = await buildSite(site, siteLibrary, resources, {
+      const built = await buildSite(site, siteLibrary, withKept, {
         onProgress: (event) => events.push(event),
       }).finally(() => set.mockRestore());
+      const own = writes.find(({ map }) =>
+        [...built.files.keys()].every((path) =>
+          writes.some((each) => each.map === map && each.key === path),
+        ),
+      )?.map;
+      expect(own).toBeDefined();
 
       // Pinned before the build's stages were split out (#1996): a stage moved out of order fails.
       expect({
         events,
-        writes: [...writes]
-          .filter((path) => built.files.has(path))
-          .map((path) => path.replace(/\.[0-9a-f]{10}\./, ".#.")),
+        writes: [...new Set(writes.filter(({ map }) => map === own).map(({ key }) => key))].map(
+          (path) => path.replace(/\.[0-9a-f]{10}\./, ".#."),
+        ),
         warnings: built.report.warnings,
       }).toMatchSnapshot();
     },

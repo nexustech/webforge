@@ -1,5 +1,11 @@
 import type { SiteSnapshot } from "@webforge/model";
-import { createMemoryImageCache, createPipeline, type PipelineResources } from "@webforge/pipeline";
+import {
+  createMemoryImageCache,
+  createPipeline,
+  type PipelineResources,
+  renderKeyOf,
+  renderSiteOf,
+} from "@webforge/pipeline";
 import { loadNodeResources } from "@webforge/pipeline/node";
 import { siteLibrary } from "@webforge/site-components";
 import { beforeAll, describe, test } from "vitest";
@@ -87,5 +93,25 @@ describe(`preview, ${PAGES} pages (§10)`, () => {
       },
       { budgetMs: 100, iterations: 20, time: 0, warmupIterations: 2 },
     );
+  });
+});
+
+describe(`the page cache's key, ${PAGES} pages (#1996)`, () => {
+  // Every build that keeps pages hashes what their render reads, once a build, before each page's
+  // own part: the preview's on every change. Its own benchmark, so an input that makes it costly
+  // shows here before it shows in `preview-page`.
+  test("what every page's render reads, hashed once for a build", async ({ bench }) => {
+    const files = {
+      images: new Map(),
+      missing: new Set<string>(),
+      documentPaths: new Map<string, string>(),
+      bundled: [],
+      cookieSettings: false,
+    };
+    await measure(bench, "pipeline-preview-key", () => renderKeyOf(renderSiteOf(site), files), {
+      iterations: 200,
+      time: 0,
+      warmupIterations: 10,
+    });
   });
 });

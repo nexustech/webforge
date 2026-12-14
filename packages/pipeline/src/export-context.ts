@@ -105,6 +105,62 @@ export type PageRenderFiles = {
   readonly netlifyForms?: ReadonlyMap<string, string> | undefined;
 };
 
+/** A page as the others' renders read it: without its content, which only its own render reads. */
+export type RenderPage = Omit<SitePage, "doc">;
+
+/**
+ * What a page's render reads of its site, and nothing else (#1996): the page cache keys each page
+ * by a hash of this, the page and its {@link PageRenderFiles}, so an input of rendering is in the
+ * key by being here. Made by {@link renderSiteOf}, field by field: `pageRender` can't read what
+ * this leaves out, as it won't compile.
+ */
+export type RenderSite = {
+  readonly language: SiteSnapshot["language"];
+  readonly labels: SiteSnapshot["labels"];
+  readonly settings: SiteSnapshot["settings"];
+  readonly layout: SiteSnapshot["layout"];
+  readonly pages: readonly RenderPage[];
+  readonly menu: SiteSnapshot["menu"];
+  readonly collections: SiteSnapshot["collections"];
+  readonly logo: SiteSnapshot["logo"];
+  readonly logoOnDark: SiteSnapshot["logoOnDark"];
+  readonly openingHours: SiteSnapshot["openingHours"];
+  readonly socialProfiles: SiteSnapshot["socialProfiles"];
+  readonly formService: SiteSnapshot["formService"];
+  /**
+   * The theme's dark colours (HH-2), only where there's a logo for dark backgrounds to show on
+   * them, as nothing else reads them (#2513). So a colour turning dark renders the pages again on
+   * such a site, and none on any other.
+   */
+  readonly darkGrounds: DarkGrounds | undefined;
+  /** Of the theme, each kind's look (3.12) and its Animations (5.44): never its colours or sizes. */
+  readonly looks: Theme["looks"];
+  readonly animations: Theme["animations"];
+};
+
+/** What `pageRender` reads of `site` (#1996). */
+export function renderSiteOf(site: SiteSnapshot): RenderSite {
+  const { theme } = site;
+  return {
+    language: site.language,
+    labels: site.labels,
+    settings: site.settings,
+    layout: site.layout,
+    pages: site.pages.map(({ doc: _content, ...page }) => page),
+    menu: site.menu,
+    collections: site.collections,
+    logo: site.logo,
+    logoOnDark: site.logoOnDark,
+    openingHours: site.openingHours,
+    socialProfiles: site.socialProfiles,
+    formService: site.formService,
+    darkGrounds:
+      site.logo !== undefined && site.logoOnDark !== undefined ? darkGroundsFor(theme) : undefined,
+    looks: theme.looks,
+    animations: theme.animations,
+  };
+}
+
 /** A page ready to render: its context, its regions, and what it warns about as it renders. */
 export type PageRender = {
   readonly context: RenderContext;
@@ -125,7 +181,7 @@ export type PageRender = {
  * the two never differ.
  */
 export function pageRender(
-  site: SiteSnapshot,
+  site: RenderSite,
   page: SitePage,
   prefix: string,
   files: PageRenderFiles,
@@ -211,7 +267,7 @@ export function pageRender(
     logo: site.logo,
     // And its logo for dark backgrounds (HH-2), on the theme's dark colours.
     logoOnDark: site.logoOnDark,
-    darkGrounds: darkGroundsFor(site.theme),
+    ...(site.darkGrounds === undefined ? {} : { darkGrounds: site.darkGrounds }),
     // A post's fields, which its Blog's design shows (6.10a); an empty one shows nothing.
     ...(page.item === undefined ? {} : { item: itemOf(page.item) }),
     // The page's whole address, which Share buttons share (6.17b): none without a web address.
@@ -231,9 +287,9 @@ export function pageRender(
     // Custom Code as written (F-ED-15): the export is the one place it runs (3.9 checks it).
     rawCustomCode: true,
     // Each kind's look from the theme (3.12, CT-1), under what an element sets itself.
-    ...(site.theme.looks === undefined ? {} : { looks: site.theme.looks }),
+    ...(site.looks === undefined ? {} : { looks: site.looks }),
     // The theme's Animations (5.44, MO-1), which a section without an entrance of its own follows.
-    ...(site.theme.animations === undefined ? {} : { animations: site.theme.animations }),
+    ...(site.animations === undefined ? {} : { animations: site.animations }),
     // A form with nowhere to send draws without an action (2.8), and the report says so (3.7).
     formHint: (reason) => {
       warnings.push({ code: "form-unset", page: page.path, detail: reason });

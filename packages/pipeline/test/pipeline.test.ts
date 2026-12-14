@@ -260,6 +260,103 @@ describe("createPipeline (3.1)", () => {
   );
 
   it(
+    "keys a page by what its render reads, and by nothing else (#1996)",
+    async () => {
+      const pipeline = createPipeline(components.siteLibrary);
+      const sample = sampleSite();
+      const hero = sample.media[0];
+      if (hero === undefined) throw new Error("The sample site has a picture");
+      // A picture in Media that no page places.
+      const base = {
+        ...sample,
+        media: [...sample.media, { ...hero, id: "unplaced", name: "unplaced", alt: "One" }],
+      };
+      const rendersAfter = async (site: SiteSnapshot) => {
+        await build(pipeline, base, "preview");
+        renderPage.mockClear();
+        await build(pipeline, site, "preview");
+        return renderPage.mock.calls.length;
+      };
+
+      // What no page's render reads: none is rendered again.
+      expect(await rendersAfter({ ...base, name: "Another bakery" })).toBe(0);
+      expect(
+        await rendersAfter({
+          ...base,
+          media: base.media.map((item) =>
+            item.id === "unplaced" ? { ...item, alt: "Two" } : item,
+          ),
+        }),
+      ).toBe(0);
+      expect(
+        await rendersAfter({
+          ...base,
+          analytics: { measurementId: "G-ABC123DEF4", consentBanner: true },
+        }),
+      ).toBe(0);
+      // What every page's render reads: each is rendered again.
+      expect(
+        await rendersAfter({
+          ...base,
+          theme: { ...base.theme, looks: { Button: { lookCorners: "full" } } },
+        }),
+      ).toBe(base.pages.length);
+      expect(
+        await rendersAfter({
+          ...base,
+          // The Footer, on every page, without its menu of links.
+          layout: { ...base.layout, footer: [] },
+        }),
+      ).toBe(base.pages.length);
+      expect(
+        await rendersAfter({
+          ...base,
+          socialProfiles: [{ network: "instagram", url: "https://instagram.com/bakery" }],
+        }),
+      ).toBe(base.pages.length);
+    },
+    scaledTestTimeout(180_000),
+  );
+
+  it(
+    "renders the pages again when a colour turns dark under a logo for dark backgrounds (#2513)",
+    async () => {
+      const pipeline = createPipeline(components.siteLibrary);
+      // A logo and a logo for dark backgrounds (HH-2): the Header shows the second on a dark colour.
+      const sample = sampleSite();
+      const hero = sample.media[0];
+      if (hero === undefined) throw new Error("The sample site has a picture");
+      const base = {
+        ...sample,
+        media: [...sample.media, { ...hero, id: "logo-dark", name: "logo-dark" }],
+        logo: hero.id,
+        logoOnDark: "logo-dark",
+      };
+      const header = (site: BuiltSite) =>
+        /<header[\s\S]*?<\/header>/.exec(
+          new TextDecoder().decode(site.files.get("index.html")),
+        )?.[0];
+      const light = (await build(pipeline, base, "preview")).site;
+      expect(header(light)).not.toContain("logo-dark");
+
+      // Only a colour changes, not the theme's shape: the page's own colour, made dark.
+      renderPage.mockClear();
+      const dark = {
+        ...base,
+        theme: {
+          ...base.theme,
+          colors: { ...base.theme.colors, "base-100": { l: 0.2, c: 0.02, h: 260 } },
+        },
+      };
+      const { site } = await build(pipeline, dark, "preview");
+
+      expect(renderPage).toHaveBeenCalledTimes(base.pages.length);
+      expect(header(site)).toContain("logo-dark");
+    },
+    scaledTestTimeout(120_000),
+  );
+
+  it(
     "tells each stage as it starts, and gives the site last",
     async () => {
       const pipeline = createPipeline(components.siteLibrary);

@@ -7,10 +7,11 @@ export type {
   BuiltSite,
   OutputOptions,
 } from "./build.js";
-export { BuildError, buildSite } from "./build.js";
+export { BuildError, buildSite, renderKeyOf } from "./build.js";
 export { type ClassCatalogue, loadClassCatalogue } from "./class-catalogue.js";
 export type { SiteCssOptions, StyleCompiler, StyleResources } from "./css.js";
 export { buildSiteCss, classCandidates, createStyleCompiler } from "./css.js";
+export { type RenderSite, renderSiteOf } from "./export-context.js";
 export { BODY_CLASS, type SiteIcon } from "./html.js";
 export { makeThumbnail } from "./images.js";
 export { itemHtml } from "./item-html.js";
