@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { timeForRun } from "./budget.js";
-import { CASES, type Context, connectAiApp, sideTab } from "./dialog-fit/cases.js";
+import { CASES, type Context, connectAiApp } from "./dialog-fit/cases.js";
 import { ROUNDS } from "./dialog-fit/rounds.js";
 import {
   checkCase,
@@ -11,6 +11,7 @@ import {
   start,
 } from "./dialog-fit/run.js";
 import { closeAll, removeFolders } from "./dialog-fit/state.js";
+import { sideTab } from "./editor.js";
 import { type FitFault, sizeWindow, titleBarFaults, titleBarLayout } from "./fits.js";
 import { HAS_KEYCHAIN } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
