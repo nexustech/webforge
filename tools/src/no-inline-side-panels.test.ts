@@ -22,8 +22,13 @@ const PROBES: GritProbes = [
   [["const names = [LEFT_PANELS];"], true],
   [['const left = page.getByRole("region", { name: /^Left panels$/ });'], true],
   [['import { RIGHT_PANELS as R } from "./selectors.js";', "void R;"], true],
-  // A regex whatever its case (#2456): its flags sit in its source.
+  // A regex in any case with its i flag (#2456), as written without it.
   [['const right = page.getByRole("region", { name: /right panels/i });'], true],
+  [['const right = page.getByRole("region", { name: /RIGHT PANELS/gi });'], true],
+  // A string that is only a panel's name, in any case (#2456): Playwright ignores the case.
+  [['const left = page.getByRole("region", { name: "left panels" });'], true],
+  [["const left = page.getByRole('region', { name: 'Left Panels' });"], true],
+  [['const strip = page.getByRole("navigation", { name: "right panels, collapsed" });'], true],
   // Re-exported, aliased or not (#2456).
   [['export { LEFT_PANELS as L } from "./selectors.js";'], true],
   [['export { RIGHT_PANELS } from "./selectors.js";'], true],
@@ -37,6 +42,11 @@ const PROBES: GritProbes = [
   [['const text = "Left panelsBox";'], false],
   [["const LEFT_PANELS_SHOWN = true;"], false],
   [["const rx = /left panelsBox/i;"], false],
+  // Other controls' names, by a case-sensitive regex or a longer string (#2456).
+  [['const hide = page.getByRole("button", { name: /^Hide Right Panels$/ });'], false],
+  [['const resize = page.getByRole("separator", { name: /Resize the left panels/ });'], false],
+  [["const rx = /right panels/g;"], false],
+  [['const hide = page.getByRole("button", { name: "Hide Right Panels" });'], false],
   [['export { LEFT_PANELS_SHOWN } from "./other.js";'], false],
   // One that must stay, saying why on the line before.
   [
