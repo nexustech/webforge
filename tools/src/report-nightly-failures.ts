@@ -161,7 +161,7 @@ export function issueBody(job: string): string {
     "## To do",
     "",
     "1. Find the cause in the job's log and, for a test, its report or trace.",
-    "2. Fix it. A flaky test is quarantined within 24 hours, and fixed or deleted within a week: `test.fixme` with this issue's number for a Playwright test, or `it.skip`/`it.skipIf` under a `// Quarantined … (#N)` comment naming this issue for a Vitest one.",
+    "2. Fix it. A flaky test is quarantined within 24 hours, and fixed or deleted within a week: `test.fixme` with this issue's number for a Playwright test, `it.skip`/`it.skipIf` under a `// Quarantined … (#N)` comment naming this issue for a Vitest one, or its entry in `QUARANTINED_SCREENSHOTS` for a story's screenshot.",
     "",
     "## Acceptance criteria",
     "",

@@ -52,6 +52,7 @@ gh run view <run> --json headSha,conclusion,jobs
 4. **Quarantine within 24 hours**, in a form `pnpm quarantines` counts:
    - a Playwright test: `test.fixme` with the issue's number;
    - a Vitest test: `it.skip(` or `it.skipIf(…)(` under a comment that starts "Quarantined" and names the issue, as `// Quarantined on Windows (#2324): …` (Vitest has no `fixme`);
+   - a dialog-fit case left out on one system: `// Quarantined on <system> (#N): …` directly above its `when:` line in `e2e/app/dialog-fit/cases.ts` (a fault the spec expects goes in `KNOWN_FAULTS` instead, which isn't a quarantine);
    - a story's screenshot: its entry in `QUARANTINED_SCREENSHOTS` in `e2e/visual/stories.spec.ts`.
 
    When the fix removes the skip, remove its comment too.

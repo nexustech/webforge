@@ -136,6 +136,7 @@ describe("the issue", () => {
 
     expect(body).toContain("`test.fixme` with this issue's number for a Playwright test");
     expect(body).toContain("`it.skip`/`it.skipIf` under a `// Quarantined … (#N)` comment");
+    expect(body).toContain("its entry in `QUARANTINED_SCREENSHOTS` for a story's screenshot");
   });
 
   it("quotes the job's name in its marker, so one name can't match another's", () => {

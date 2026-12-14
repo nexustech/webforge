@@ -1,14 +1,17 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { ageInDays, type Dated, quarantinesIn, report } from "./quarantines.js";
+import { ageInDays, type Dated, quarantinesIn, report, stateFrom } from "./quarantines.js";
 
 // Fixture sources (#2473): the tree has no quarantine of either test kind to read once #2324's
 // fix has merged, so each kind, its lookalikes and the faults are written out here.
 
 const lines = (...each: string[]) => each.join("\n");
+/** What `quarantinesIn` finds in `text`, without the lines its age is read from. */
+const found = (file: string, text: string) =>
+  quarantinesIn(file, text).quarantines.map(({ since: _since, ...each }) => each);
 
 describe("the quarantines in a test file (#2473)", () => {
-  it("finds a Playwright test.fixme, with its issue in it or in the comment above", () => {
+  it("finds a Playwright test.fixme, with its issue in its arguments or the comment above", () => {
     const text = lines(
       'test("saves the page", async () => {',
       '  test.fixme(process.platform === "win32", "flaky on Windows CI: #1508");',
@@ -17,13 +20,47 @@ describe("the quarantines in a test file (#2473)", () => {
       'test.fixme("draws the page", async () => {});',
     );
 
-    expect(quarantinesIn("e2e/app/a.spec.ts", text).quarantines).toEqual([
+    expect(found("e2e/app/a.spec.ts", text)).toEqual([
       { file: "e2e/app/a.spec.ts", line: 2, kind: "playwright", issue: 1508 },
       { file: "e2e/app/a.spec.ts", line: 5, kind: "playwright", issue: 1600 },
     ]);
   });
 
-  it("finds a Vitest skip or skipIf under a “Quarantined” comment naming its issue", () => {
+  it("reads a wrapped test.fixme's issue in its arguments, below its line (PR 2483's form)", () => {
+    const text = lines(
+      "// Quarantined on macOS (#2386): its runner's slow nights take this file's budgets, which",
+      "// have no room for them.",
+      "test.fixme(",
+      '  process.platform === "darwin",',
+      '  "#2386: the macOS runner\'s speed varies past its budgets",',
+      ");",
+      "  // Two saves, each with one more go (#1508).",
+      "  test.fixme(",
+      '    process.platform === "darwin",',
+      '    "#2421: the menu reopens too slowly there",',
+      "  );",
+    );
+
+    expect(found("e2e/perf/open-site.perf.ts", text)).toEqual([
+      { file: "e2e/perf/open-site.perf.ts", line: 3, kind: "playwright", issue: 2386 },
+      // Its own arguments' issue, not the nearer comment's.
+      { file: "e2e/perf/open-site.perf.ts", line: 8, kind: "playwright", issue: 2421 },
+    ]);
+  });
+
+  it("finds test.describe.fixme and setup.fixme", () => {
+    const text = lines(
+      'test.describe.fixme("the export dialog (#2500)", () => {});',
+      'setup.fixme(true, "#2501: the sign-in hangs");',
+    );
+
+    expect(found("e2e/app/auth.setup.ts", text)).toEqual([
+      { file: "e2e/app/auth.setup.ts", line: 1, kind: "playwright", issue: 2500 },
+      { file: "e2e/app/auth.setup.ts", line: 2, kind: "playwright", issue: 2501 },
+    ]);
+  });
+
+  it("finds a Vitest skip or skipIf under a “Quarantined” comment, wrapped or not", () => {
     const text = lines(
       "  // Quarantined on Windows (#2324): the 3-copy bound has no margin on Windows runners, where",
       "  // *Placeholder text* read 3.03–3.05 copies.",
@@ -33,24 +70,65 @@ describe("the quarantines in a test file (#2473)", () => {
       '  it.skip("loads the panel", () => {});',
       "  // Quarantined while #2401 is found out.",
       '  describe.skip("the dialog", () => {});',
+      "  // Quarantined on Linux (#2402): Biome wraps a long condition.",
+      "  it.skipIf(",
+      '    process.platform === "linux" && process.env.CI !== undefined,',
+      '  )("draws the canvas", () => {});',
+      "  // Quarantined (#2403).",
+      '  test.describe.skip("the menu", () => {});',
     );
 
-    expect(quarantinesIn("packages/x/src/a.test.ts", text).quarantines).toEqual([
+    expect(found("packages/x/src/a.test.ts", text)).toEqual([
       { file: "packages/x/src/a.test.ts", line: 3, kind: "vitest", issue: 2324 },
       { file: "packages/x/src/a.test.ts", line: 6, kind: "vitest", issue: 2400 },
       { file: "packages/x/src/a.test.ts", line: 8, kind: "vitest", issue: 2401 },
+      { file: "packages/x/src/a.test.ts", line: 10, kind: "vitest", issue: 2402 },
+      { file: "packages/x/src/a.test.ts", line: 14, kind: "vitest", issue: 2403 },
     ]);
   });
 
-  it("finds each quarantined screenshot with its issue", () => {
+  it("takes the issue the “Quarantined” comment names, and dates it from that comment too", () => {
+    const text = lines(
+      "  // Quarantined on macOS (#2481): the dialog's top moves as its fonts load.",
+      "  // Its fixture is the export's (#1900).",
+      '  it.skip("fits the window", () => {});',
+    );
+
+    expect(quarantinesIn("a.test.ts", text).quarantines).toEqual([
+      { file: "a.test.ts", line: 3, kind: "vitest", issue: 2481, since: [3, 1] },
+    ]);
+  });
+
+  it("finds a dialog-fit case left out on a system: its `when` under a “Quarantined” comment", () => {
+    const text = lines(
+      "  {",
+      '    name: "Export",',
+      "    // Quarantined on macOS (#2481): its top moves as its fonts load.",
+      '    when: () => process.platform !== "darwin",',
+      "  },",
+      "  {",
+      '    name: "Menus",',
+      "    when: () => !nativeMenus,",
+      "  },",
+    );
+
+    expect(found("e2e/app/dialog-fit/cases.ts", text)).toEqual([
+      { file: "e2e/app/dialog-fit/cases.ts", line: 4, kind: "dialog-fit", issue: 2481 },
+    ]);
+  });
+
+  it("finds each quarantined screenshot with its issue, a wrapped entry's too", () => {
     const text = lines(
       "const QUARANTINED_SCREENSHOTS: ReadonlyMap<string, number> = new Map([",
       '  ["editor-panel--dark.png", 2175],',
-      '  ["site-check--light.png", 2180],',
+      "  [",
+      '    "site-check--light--a-long-story-name-that-biome-wraps.png",',
+      "    2180,",
+      "  ],",
       "]);",
     );
 
-    expect(quarantinesIn("e2e/visual/stories.spec.ts", text).quarantines).toEqual([
+    expect(found("e2e/visual/stories.spec.ts", text)).toEqual([
       { file: "e2e/visual/stories.spec.ts", line: 2, kind: "screenshot", issue: 2175 },
       { file: "e2e/visual/stories.spec.ts", line: 3, kind: "screenshot", issue: 2180 },
     ]);
@@ -97,11 +175,12 @@ describe("the quarantines in a test file (#2473)", () => {
 });
 
 describe("the look back's report of them (#2473)", () => {
-  const at = (line: number, added: string, state: Dated["state"]): Dated => ({
+  const at = (line: number, added: string, state: Dated["state"], issue = 2324): Dated => ({
     file: "a.test.ts",
     line,
     kind: "vitest",
-    issue: 2324,
+    issue,
+    since: [line],
     added,
     state,
   });
@@ -119,15 +198,24 @@ describe("the look back's report of them (#2473)", () => {
     expect(text).toContain("| `a.test.ts:9` | vitest | #2324 | 2026-12-01 | **13, overdue** |");
   });
 
-  it("lists a closed issue's quarantine and the faults to look at, and says when there's none", () => {
+  it("lists a closed issue's quarantine, an issue it couldn't read, and the faults to look at", () => {
     const text = report(
-      [at(3, "2026-12-13", "closed")],
+      [at(3, "2026-12-13", "closed"), at(7, "2026-12-13", "unknown", 2400)],
       [{ file: "b.spec.ts", line: 44, why: "a “Quarantined” comment with no skip after it" }],
       "2026-12-14",
     );
 
     expect(text).toContain("- `b.spec.ts:44`: a “Quarantined” comment with no skip after it.");
     expect(text).toContain("- `a.test.ts:3`: its issue, #2324, is closed.");
+    expect(text).toContain("- #2400: its state couldn't be read (`gh`), so it may be closed.");
     expect(report([], [], "2026-12-14")).toBe("## Still quarantined, 2026-12-14\n\nNone.");
+  });
+
+  it("reads an issue's state from gh's answer, and unknown when it failed or said something else", () => {
+    expect(stateFrom('{"state":"OPEN"}')).toBe("open");
+    expect(stateFrom('{"state":"CLOSED"}')).toBe("closed");
+    expect(stateFrom(undefined)).toBe("unknown");
+    expect(stateFrom("gh: Could not resolve to an issue")).toBe("unknown");
+    expect(stateFrom('{"state":"MERGED"}')).toBe("unknown");
   });
 });
