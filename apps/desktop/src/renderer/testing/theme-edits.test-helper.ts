@@ -18,6 +18,9 @@ export const answering = (agree: boolean) => themeAsksForTest({ agree });
 
 export const BRAND = { l: 0.5, c: 0.2, h: 30 };
 
+/** A red, for a colour being chosen (5.30). */
+export const RED = { l: 0.6, c: 0.2, h: 30 };
+
 /** The Undo toasts `session`'s steps ask for, in their own words (LF-15). */
 export function toastsOf(session: ReturnType<typeof setUp>["session"]): (string | boolean)[] {
   const said: (string | boolean)[] = [];

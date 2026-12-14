@@ -166,6 +166,13 @@ function elementsOf(text: string): Elements {
  * marks are in the same element. A mark right after an element's opening tag may open around the
  * element instead, and one right after its closing tag may close in it, so `***a***`, whose `**`
  * pass left `<strong>*a</strong>*`, is `<strong><em>a</em></strong>`.
+ *
+ * A run of the mark is one delimiter run, as in CommonMark (#2416): one followed by a space can't
+ * open, and one right after a space can't close, so a form's `Sign: ____ date: ____` stays as
+ * written. And it wraps something other than its own mark: a run with nothing between, as a fill-in
+ * blank's `______` or `******`, stays text. The other mark is something, and so is an earlier
+ * element's text, but for this pass's mark: spaces aren't. So `_**_**_`, which CommonMark makes
+ * `<em><strong>_</strong></em>`, stays `_<strong>_</strong>_` (#2492).
  */
 function emphasis(text: string, mark: string, tag: "strong" | "em", flanked: boolean): string {
   if (!text.includes(mark)) return text;
@@ -179,6 +186,39 @@ function emphasis(text: string, mark: string, tag: "strong" | "em", flanked: boo
     return code !== markCode && !isWord(code);
   };
   const elements = elementsOf(text);
+  // How many characters before each position are something to wrap: not the mark, not a space and
+  // not a tag's own markup (an element's text is). Counted once, so a pair's check is a subtraction
+  // and the pass stays linear (#974).
+  const something = new Int32Array(length + 1);
+  for (let at = 0, tagEnds = 0; at < length; at++) {
+    if (at >= tagEnds && text.charAt(at) === "<") {
+      const tag = EMPHASIS_TAGS.find((t) => text.startsWith(t, at));
+      if (tag !== undefined) tagEnds = at + tag.length;
+    }
+    const code = text.charCodeAt(at);
+    const counts = at >= tagEnds && code !== markCode && !isSpace(code);
+    something[at + 1] = (something[at] ?? 0) + (counts ? 1 : 0);
+  }
+  // Where each run of the mark's character ends, and where it starts: a run is one delimiter run,
+  // so one followed by a space can't open and one right after a space can't close. Each found once.
+  const runEnd = new Int32Array(length + 1).fill(length);
+  for (let at = length - 1; at >= 0; at--) {
+    runEnd[at] = text.charCodeAt(at) === markCode ? (runEnd[at + 1] ?? length) : at;
+  }
+  const runStart = new Int32Array(length);
+  for (let at = 0; at < length; at++) {
+    const inRun =
+      at > 0 && text.charCodeAt(at) === markCode && text.charCodeAt(at - 1) === markCode;
+    runStart[at] = inRun ? (runStart[at - 1] ?? at) : at;
+  }
+  /** Whether the run of marks at `at` is followed by something that isn't a space. */
+  const runOpens = (at: number) => {
+    const after = runEnd[at] ?? length;
+    return after < length && !isSpace(text.charCodeAt(after));
+  };
+  /** Whether `text` from `from` to `to` holds something to wrap. */
+  const holdsSomething = (from: number, to: number) =>
+    (something[to] ?? 0) > (something[from] ?? 0);
   /**
    * The first mark from `from` on that closes one in element `owner`: in it, or right after its
    * closing tag; `length` if none does. The search stops where the element ends.
@@ -191,13 +231,16 @@ function emphasis(text: string, mark: string, tag: "strong" | "em", flanked: boo
       close < end &&
       (elements.owner(close) !== owner ||
         isSpace(text.charCodeAt(close - 1)) ||
+        isSpace(text.charCodeAt((runStart[close] ?? close) - 1)) ||
         !apart(close + size))
     ) {
       close = text.indexOf(mark, close + 1);
     }
     if (close !== -1 && close < end) return close;
     const after = elements.after(owner);
+    // Something between the mark and the element's end, as opening around an element asks too.
     return after >= from &&
+      end >= from &&
       text.startsWith(mark, after) &&
       !isSpace(text.charCodeAt(end - 1)) &&
       apart(after + size)
@@ -223,7 +266,7 @@ function emphasis(text: string, mark: string, tag: "strong" | "em", flanked: boo
   for (let at = text.indexOf(mark); at !== -1; ) {
     const first = at + size;
     // Its text is a character at least, ends before the line does, and is in one element.
-    if (first < length && !isSpace(text.charCodeAt(first))) {
+    if (first < length && !isSpace(text.charCodeAt(first)) && runOpens(at)) {
       let owner = elements.owner(at);
       let close = apart(at - 1) ? nearestClose(owner, first + 1) : length;
       // Where the element it makes opens: at the mark, or before the element the mark starts, if
@@ -244,10 +287,15 @@ function emphasis(text: string, mark: string, tag: "strong" | "em", flanked: boo
         const found = lineBreakFrom(text, first);
         lineBreak = found === -1 ? length : found;
       }
-      if (close < length && lineBreak >= close) {
-        // Where it closes: at the mark, or, for a mark right after an element, before that one's
-        // closing tag.
-        const closing = elements.owner(close) === owner ? close : elements.end(owner);
+      // Where it closes: at the mark, or, for a mark right after an element, before that one's
+      // closing tag.
+      const closing = elements.owner(close) === owner ? close : elements.end(owner);
+      if (
+        close < length &&
+        lineBreak >= close &&
+        // What it wraps after the mark: before it there's at most the element's opening tag.
+        holdsSomething(first, closing)
+      ) {
         out +=
           `${text.slice(from, opens)}<${tag}>${text.slice(opens, at)}` +
           `${text.slice(first, closing)}</${tag}>${text.slice(closing, close)}`;
@@ -447,7 +495,9 @@ function blocksOf(markdown: string, depth: number): string {
     const heading = markdownHeading(line);
     if (heading !== undefined) {
       closeAll();
-      blocks.push(`<p><strong>${inlineCapped(heading.text)}</strong></p>`);
+      // A heading with no text is none: no bold paragraph around nothing (#2416).
+      const text = inlineCapped(heading.text);
+      if (text !== "") blocks.push(`<p><strong>${text}</strong></p>`);
       continue;
     }
     const bullet = BULLET.exec(line);

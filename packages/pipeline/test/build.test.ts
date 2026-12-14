@@ -1382,6 +1382,50 @@ describe("buildSite: cancelled, followed, and reading bytes when needed (R15)", 
   );
 
   it(
+    "keeps its events, files and warnings in the order they come (#1996)",
+    async () => {
+      // A site through every stage: an icon, a logo gone from Media, a share picture and one gone,
+      // the site's own CSS and a script with a mistake, and a kept file whose bytes are missing.
+      const base = sampleSite();
+      const site: SiteSnapshot = {
+        ...base,
+        icon: "hero-photo",
+        logo: "gone-logo",
+        pages: base.pages.map((page, index) =>
+          index === 0 ? { ...page, shareImage: "hero-photo" } : { ...page, shareImage: "gone" },
+        ),
+        code: {
+          css: ".promo { color: red; }",
+          js: "let x = ;",
+          head: "",
+          bodyEnd: "",
+          bundled: [
+            {
+              url: "https://cdn.example.com/w.js",
+              file: "w-11111111.js",
+              hash: "e".repeat(64),
+              mime: "text/javascript",
+            },
+          ],
+        },
+      };
+      const events: BuildEvent[] = [];
+
+      const built = await buildSite(site, siteLibrary, resources, {
+        onProgress: (event) => events.push(event),
+      });
+
+      // Pinned before the build's stages were split out (#1996): a stage moved out of order fails.
+      expect({
+        events,
+        files: [...built.files.keys()],
+        warnings: built.report.warnings,
+      }).toMatchSnapshot();
+    },
+    scaledTestTimeout(60_000),
+  );
+
+  it(
     "stops at the next image or page once cancelled",
     async () => {
       const controller = new AbortController();

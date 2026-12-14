@@ -60,6 +60,7 @@ import {
   RICH_TEXT_FLUSH_TIMEOUT_MS,
   toPuckData,
 } from "./engine-support.js";
+import { runHistoryHandlers } from "./history-handlers.js";
 import { hidePuckLayout } from "./layout-styles.js";
 import { showDropMark, showOutlineChip } from "./marks.js";
 import { oncePerTurn } from "./once-per-turn.js";
@@ -207,11 +208,8 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
 
   const commandHandlers = new Set<HistoryCommandHandler>();
   /** True if any handler did something with the command (see installHistoryKeys). */
-  const runHandlers: HistoryCommandHandler = (command) => {
-    let handled = false;
-    for (const handler of commandHandlers) handled = handler(command) === true || handled;
-    return handled;
-  };
+  const runHandlers: HistoryCommandHandler = (command) =>
+    runHistoryHandlers(commandHandlers, command);
   // Undo and Redo pressed while typing rich text wait for its last keystrokes (#146).
   const commands = deferredCommands(
     runHandlers,

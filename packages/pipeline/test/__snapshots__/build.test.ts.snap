@@ -1,5 +1,117 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
+exports[`buildSite: cancelled, followed, and reading bytes when needed (R15) > keeps its events, files and warnings in the order they come (#1996) 1`] = `
+{
+  "events": [
+    {
+      "done": 0,
+      "stage": "images",
+      "total": 5,
+    },
+    {
+      "done": 1,
+      "stage": "images",
+      "total": 5,
+    },
+    {
+      "done": 2,
+      "stage": "images",
+      "total": 5,
+    },
+    {
+      "done": 3,
+      "stage": "images",
+      "total": 5,
+    },
+    {
+      "done": 4,
+      "stage": "images",
+      "total": 5,
+    },
+    {
+      "done": 0,
+      "stage": "pages",
+      "total": 3,
+    },
+    {
+      "done": 1,
+      "stage": "pages",
+      "total": 3,
+    },
+    {
+      "done": 2,
+      "stage": "pages",
+      "total": 3,
+    },
+    {
+      "stage": "styles",
+    },
+    {
+      "stage": "fonts",
+    },
+  ],
+  "files": [
+    "about.html",
+    "apple-touch-icon.png",
+    "assets/css/custom.dfce09b7de.css",
+    "assets/css/site.371222a719.css",
+    "assets/fonts/inter-latin-ext-wght-italic.woff2",
+    "assets/fonts/inter-latin-ext-wght-normal.woff2",
+    "assets/fonts/inter-latin-wght-italic.woff2",
+    "assets/fonts/inter-latin-wght-normal.woff2",
+    "assets/icons/icon-192.png",
+    "assets/icons/icon-512.png",
+    "assets/img/hero-1280.jpg",
+    "assets/img/hero-1280.webp",
+    "assets/img/hero-1600.jpg",
+    "assets/img/hero-1600.webp",
+    "assets/img/hero-640.jpg",
+    "assets/img/hero-640.webp",
+    "assets/img/hero-share.jpg",
+    "assets/js/custom.a4dcf90fa3.js",
+    "assets/js/webforge.17ada0eb63.js",
+    "favicon.ico",
+    "files/price-list.pdf",
+    "index.html",
+    "robots.txt",
+    "site.webmanifest",
+    "thanks.html",
+  ],
+  "warnings": [
+    {
+      "code": "missing-logo",
+      "detail": "gone-logo",
+      "page": "",
+    },
+    {
+      "code": "missing-image",
+      "detail": "gone",
+      "page": "about",
+    },
+    {
+      "code": "missing-image",
+      "detail": "gone",
+      "page": "thanks",
+    },
+    {
+      "code": "missing-kept-file",
+      "detail": "w-11111111.js",
+      "page": "",
+    },
+    {
+      "code": "custom-script",
+      "detail": "1",
+      "page": "",
+    },
+    {
+      "code": "form-unset",
+      "detail": "noAddress",
+      "page": "about",
+    },
+  ],
+}
+`;
+
 exports[`buildSite: golden output (X4: byte-stable, readable) > writes the expected files 1`] = `
 [
   "about.html",

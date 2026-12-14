@@ -3,7 +3,7 @@ import { countOneOffUses, DEFAULT_THEME, type OneOffUse, OWN_COLORS_MAX } from "
 import { hexOf } from "@webforge/themes";
 import { describe, expect, it } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
-import { setUp, toastsOf } from "../testing/theme-edits.test-helper.js";
+import { RED, setUp, toastsOf } from "../testing/theme-edits.test-helper.js";
 import { themeAsksForTest } from "../testing/theme-fixtures.js";
 import {
   addOneOffToOwnColors,
@@ -289,8 +289,6 @@ describe("a one-off given the nearest of your colours (TC-4, #1222)", () => {
 });
 
 describe("a colour being chosen, as its change would make the theme (5.30)", () => {
-  const RED = { l: 0.6, c: 0.2, h: 30 };
-
   it("sets a reversed section's colour, and one of your colours", () => {
     expect(
       withPaletteColor(DEFAULT_THEME, "inverse", "base-100", RED).inverse?.["base-100"],

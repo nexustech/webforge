@@ -2,7 +2,7 @@ import type { NodeDoc, SharedSectionId } from "@webforge/model";
 import { siteLibrary } from "@webforge/site-components";
 import { vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
-import { createSectionPreviews } from "../add/section-preview.js";
+import { createSectionPreviews } from "./section-preview.js";
 
 export const HOURS = "shared-hours" as SharedSectionId;
 export const { theme } = starterSite();
