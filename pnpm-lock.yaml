@@ -759,6 +759,9 @@ importers:
       '@types/react-dom':
         specifier: 'catalog:'
         version: 19.3.0(@types/react@19.3.0)
+      '@webforge/test-run':
+        specifier: workspace:*
+        version: link:../test-run
       fast-check:
         specifier: 4.10.2
         version: 4.10.2
@@ -856,6 +859,9 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
+      '@webforge/test-run':
+        specifier: workspace:*
+        version: link:../test-run
       fast-check:
         specifier: 4.10.2
         version: 4.10.2
@@ -1289,6 +1295,12 @@ importers:
         specifier: 'catalog:'
         version: 5.1.0(@types/node@24.19.2)(@vitest/coverage-v8@5.1.0)(happy-dom@21.0.4)(vite@8.3.6(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
 
+  packages/test-run:
+    dependencies:
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.0(@types/node@24.19.2)(@vitest/coverage-v8@5.1.0)(happy-dom@21.0.4)(vite@8.3.6(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+
   packages/test-utils:
     dependencies:
       '@webforge/engine':
@@ -1297,6 +1309,9 @@ importers:
       '@webforge/model':
         specifier: workspace:*
         version: link:../model
+      '@webforge/test-run':
+        specifier: workspace:*
+        version: link:../test-run
       ssh2:
         specifier: 1.17.0
         version: 1.17.0
@@ -1326,6 +1341,9 @@ importers:
       '@webforge/i18n':
         specifier: workspace:*
         version: link:../i18n
+      '@webforge/test-run':
+        specifier: workspace:*
+        version: link:../test-run
       fast-check:
         specifier: 4.10.2
         version: 4.10.2

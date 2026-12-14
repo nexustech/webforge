@@ -2,76 +2,16 @@
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { McpApi, McpStatus } from "../../shared/ipc/mcp.js";
+import type { McpStatus } from "../../shared/ipc/mcp.js";
 import type { ShellKind } from "../../shared/mcp-setup.js";
-import { AiAppsDialog, STATUS_EVERY_MS } from "./AiAppsDialog.js";
+import { AiAppsDialog } from "./AiAppsDialog.js";
+import { ADDED_ID, ADDRESS, CLAUDE, fakeMcp, KEY, statusOf } from "./fake-mcp.test-helper.js";
+import { STATUS_EVERY_MS } from "./pairing-state.js";
 
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
 });
-
-const CLAUDE = {
-  id: "0b0c8f4e-2a6d-4c1e-9e10-3f6b1b2c4d5e",
-  name: "Claude",
-  claimed: true,
-  connected: false,
-  unaskedUntil: null,
-};
-const KEY = "k".repeat(43);
-const ADDRESS = "http://127.0.0.1:51234/mcp";
-
-/** Main's side of AI apps, changing as asked; each call a spy. */
-function fakeMcp(start: Partial<McpStatus> = {}) {
-  let status: McpStatus = {
-    enabled: true,
-    address: ADDRESS,
-    moved: false,
-    apps: [CLAUDE],
-    ...start,
-  };
-  const mcp = {
-    status: vi.fn(async () => status),
-    setEnabled: vi.fn(async (enabled: boolean) => {
-      status = { ...status, enabled, address: enabled ? ADDRESS : null };
-      return status;
-    }),
-    seenMoved: vi.fn<McpApi["seenMoved"]>(async () => null),
-    setUnasked: vi.fn(async (id: string, minutes: number | null) => {
-      const until = minutes === null ? null : 1_000_000 + minutes * 60_000;
-      status = {
-        ...status,
-        apps: status.apps.map((app) => (app.id === id ? { ...app, unaskedUntil: until } : app)),
-      };
-      return status;
-    }),
-    add: vi.fn<McpApi["add"]>(async (name) => {
-      const app = {
-        id: "1c2d3e4f-5a6b-4c7d-8e9f-a0b1c2d3e4f5",
-        name,
-        claimed: false,
-        connected: false,
-        unaskedUntil: null,
-      };
-      status = { ...status, apps: [...status.apps, app] };
-      return { status: "paired", app, key: KEY, address: ADDRESS };
-    }),
-    install: vi.fn<McpApi["install"]>(async () => ({ status: "opened" })),
-    remove: vi.fn(async (id: string) => {
-      status = { ...status, apps: status.apps.filter((app) => app.id !== id) };
-      return status;
-    }),
-  } satisfies McpApi;
-  return {
-    mcp,
-    connect: (id: string) => {
-      status = {
-        ...status,
-        apps: status.apps.map((app) => (app.id === id ? { ...app, connected: true } : app)),
-      };
-    },
-  };
-}
 
 function setUp(
   start: Partial<McpStatus> = {},
@@ -170,20 +110,6 @@ describe("AI apps (4.9)", () => {
     expect(dialog().getByText("Connected")).toBeTruthy();
   });
 
-  it("says the address changed while it's open, and tells main it was seen (S27, #794)", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    const { dialog, mcp } = setUp({ moved: true });
-    await waitFor(() => expect(dialog().getByText(/address for AI apps has changed/)).toBeTruthy());
-    expect(mcp.seenMoved).toHaveBeenCalled();
-
-    // Main has forgotten it; the dialog still says it until it closes.
-    mcp.status.mockResolvedValue({ enabled: true, address: ADDRESS, moved: false, apps: [CLAUDE] });
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(STATUS_EVERY_MS);
-    });
-    expect(dialog().getByText(/address for AI apps has changed/)).toBeTruthy();
-  });
-
   it("opens again without last time's moved note, once main has forgotten it (#990)", async () => {
     const fake = fakeMcp({ moved: true });
     const dialogWith = (open: boolean) => (
@@ -198,7 +124,7 @@ describe("AI apps (4.9)", () => {
     );
     const { rerender } = render(dialogWith(true));
     expect(await screen.findByText(/address for AI apps has changed/)).toBeTruthy();
-    fake.mcp.status.mockResolvedValue({ enabled: true, address: ADDRESS, moved: false, apps: [] });
+    fake.mcp.status.mockResolvedValue(statusOf({ apps: [] }));
 
     rerender(dialogWith(false));
     rerender(dialogWith(true));
@@ -215,27 +141,6 @@ describe("AI apps (4.9)", () => {
 
     expect(mcp.add).toHaveBeenCalledWith("My laptop", "claude");
     expect(await dialog().findByText(KEY)).toBeTruthy();
-  });
-
-  it("adds the app once while it's being added, Enter held down or Add pressed again (#1744)", async () => {
-    const { dialog, mcp, user } = setUp();
-    const added = mcp.add.getMockImplementation();
-    let pair: () => void = () => undefined;
-    mcp.add.mockImplementationOnce(
-      (name, kind) =>
-        new Promise((resolve) => {
-          pair = () => resolve(added?.(name, kind) ?? Promise.reject(new Error("no mock")));
-        }),
-    );
-    await user.click(await dialog().findByRole("button", { name: "Add AI App…" }));
-    const name = dialog().getByRole("textbox", { name: "Name" });
-    await user.clear(name);
-    await user.type(name, "My laptop{Enter}{Enter}");
-    await user.click(dialog().getByRole("button", { name: "Add" }));
-    pair();
-
-    expect(await dialog().findByText(KEY)).toBeTruthy();
-    expect(mcp.add).toHaveBeenCalledTimes(1);
   });
 
   it("adds Claude Desktop, with its key once to copy and its extension to install", async () => {
@@ -262,7 +167,7 @@ describe("AI apps (4.9)", () => {
     await user.click(dialog().getByRole("button", { name: "Copy the key" }));
     expect(copySecret).toHaveBeenCalledWith(KEY);
     await user.click(dialog().getByRole("button", { name: "Install in Claude Desktop" }));
-    expect(mcp.install).toHaveBeenCalledWith("1c2d3e4f-5a6b-4c7d-8e9f-a0b1c2d3e4f5");
+    expect(mcp.install).toHaveBeenCalledWith(ADDED_ID);
     await waitFor(() =>
       expect(
         dialog()
@@ -412,7 +317,7 @@ describe("AI apps (4.9)", () => {
     expect(dialog().getByText(/Waiting for Claude Code/).textContent).toContain("3:55");
 
     // Connected, without the dialog being closed: shown at its next look at the apps.
-    connect("1c2d3e4f-5a6b-4c7d-8e9f-a0b1c2d3e4f5");
+    connect(ADDED_ID);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(STATUS_EVERY_MS);
     });
@@ -428,7 +333,7 @@ describe("AI apps (4.9)", () => {
     await dialog().findByText(KEY);
 
     // Main revoked the unused key and removed the app.
-    mcp.status.mockResolvedValue({ enabled: true, address: ADDRESS, moved: false, apps: [] });
+    mcp.status.mockResolvedValue(statusOf({ apps: [] }));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(STATUS_EVERY_MS);
     });
@@ -455,7 +360,7 @@ describe("AI apps (4.9)", () => {
     ).toBeNull();
     expect(dialog().getByText(/another program on this computer could answer/)).toBeTruthy();
     await user.click(dialog().getByRole("button", { name: "Install in VS Code" }));
-    expect(mcp.install).toHaveBeenCalledWith("1c2d3e4f-5a6b-4c7d-8e9f-a0b1c2d3e4f5");
+    expect(mcp.install).toHaveBeenCalledWith(ADDED_ID);
     expect(await dialog().findByText(/VS Code is opening Webforge's server/)).toBeTruthy();
 
     mcp.install.mockResolvedValueOnce({ status: "failed" });
@@ -469,17 +374,6 @@ describe("AI apps (4.9)", () => {
         "Its key wasn't used within 5 minutes, so “VS Code” was removed. Add it again.",
       ),
     ).toBeTruthy();
-  });
-
-  it("keeps a name the person typed when they choose another app, and swaps an offered one", async () => {
-    const { dialog, user } = setUp();
-    await user.click(await dialog().findByRole("button", { name: "Add AI App…" }));
-    await user.click(dialog().getByRole("radio", { name: "VS Code (GitHub Copilot)" }));
-    await user.click(dialog().getByRole("radio", { name: "Another app" }));
-    expect(dialog().getByRole("textbox", { name: "Name" })).toHaveProperty("value", "");
-    await user.type(dialog().getByRole("textbox", { name: "Name" }), "My editor");
-    await user.click(dialog().getByRole("radio", { name: "Claude Code" }));
-    expect(dialog().getByRole("textbox", { name: "Name" })).toHaveProperty("value", "My editor");
   });
 
   it("says why an app wasn't added, and adds nothing while AI apps is off", async () => {
@@ -577,80 +471,19 @@ describe("the address for AI apps, under Let AI apps connect (#1624)", () => {
         }),
     );
     // Polled while main opens its port: on, with no address yet.
-    mcp.status.mockResolvedValue({ enabled: true, address: null, moved: false, apps: [CLAUDE] });
+    mcp.status.mockResolvedValue(statusOf({ address: null }));
     await user.click(await dialog().findByRole("checkbox", { name: "Let AI apps connect" }));
     await waitFor(() => expect(dialog().getByRole("checkbox")).toHaveProperty("checked", true));
     expect(dialog().queryByRole("alert")).toBeNull();
 
     // No port could be had: main says it's on, with no address.
     await act(async () => {
-      answer({ enabled: true, address: null, moved: false, apps: [CLAUDE] });
+      answer(statusOf({ address: null }));
     });
     expect((await dialog().findByRole("alert")).textContent).toMatch(
       /couldn't start listening for AI apps, so nothing can connect/,
     );
     expect(dialog().queryByRole("region", { name: "Address for AI apps" })).toBeNull();
-  });
-
-  it("says nothing of it while any turning on is still being answered", async () => {
-    const { dialog, mcp, user } = setUp({ enabled: false, address: null });
-    const answers: ((status: McpStatus) => void)[] = [];
-    mcp.setEnabled.mockImplementation(
-      () =>
-        new Promise<McpStatus>((resolve) => {
-          answers.push(resolve);
-        }),
-    );
-    const box = await dialog().findByRole("checkbox", { name: "Let AI apps connect" });
-    // Clicked three times before main answers (the box follows its answer, so each asks for on):
-    // polled meanwhile, on with no address yet.
-    await user.click(box);
-    await user.click(box);
-    await user.click(box);
-    expect(answers).toHaveLength(3);
-    const opening = { enabled: true, address: null, moved: false, apps: [CLAUDE] };
-    mcp.status.mockResolvedValue(opening);
-
-    // The first two answered: the last is still under way, so nothing is said yet.
-    await act(async () => {
-      answers[0]?.(opening);
-      answers[1]?.(opening);
-    });
-    expect(dialog().queryByRole("alert")).toBeNull();
-
-    await act(async () => {
-      answers[2]?.({ ...opening, address: ADDRESS });
-    });
-    expect(await waitFor(() => line(dialog).getByText(ADDRESS))).toBeTruthy();
-    expect(dialog().queryByRole("alert")).toBeNull();
-  });
-
-  it("says nothing of it while AI apps is still starting at launch, and says it if no address comes", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    // Opened while {appName} is still opening its port: on, with no address yet.
-    const starting = { enabled: true, address: null, moved: false, apps: [CLAUDE] };
-    const { dialog, mcp } = setUp(starting);
-    await dialog().findByRole("checkbox", { name: "Let AI apps connect" });
-    expect(dialog().queryByRole("alert")).toBeNull();
-
-    // Started: the address shows, and nothing was said.
-    mcp.status.mockResolvedValue({ ...starting, address: ADDRESS });
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(STATUS_EVERY_MS);
-    });
-    expect(line(dialog).getByText(ADDRESS)).toBeTruthy();
-    expect(dialog().queryByRole("alert")).toBeNull();
-
-    // No port could be had: two statuses in a row with no address, and it says so.
-    mcp.status.mockResolvedValue(starting);
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(STATUS_EVERY_MS);
-    });
-    expect(dialog().queryByRole("alert")).toBeNull();
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(STATUS_EVERY_MS);
-    });
-    expect((await dialog().findByRole("alert")).textContent).toMatch(/nothing can connect/);
   });
 
   it("says beside the new address that it has changed, and that apps need it", async () => {
@@ -677,7 +510,7 @@ describe("the address for AI apps, under Let AI apps connect (#1624)", () => {
     expect(line(dialog).getByRole("button", { name: "Copied" })).toBeTruthy();
 
     const moved = "http://127.0.0.1:52345/mcp";
-    mcp.status.mockResolvedValue({ enabled: true, address: moved, moved: true, apps: [CLAUDE] });
+    mcp.status.mockResolvedValue(statusOf({ address: moved, moved: true }));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(STATUS_EVERY_MS);
     });

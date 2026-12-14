@@ -18,6 +18,7 @@ import { FONT_SCHEME } from "./fonts.js";
 import { registerDomain } from "./ipc.js";
 import { ProjectSession } from "./project-session.js";
 import type { RecoveryDialogs } from "./recovery.js";
+import { startupTimes } from "./startup-timing.js";
 
 type Listener = (...args: unknown[]) => unknown;
 
@@ -252,6 +253,17 @@ describe("startApp", () => {
     await fake.start();
 
     expect(fake.channels()).toEqual(allChannels.map((entry) => entry.channel).sort());
+  });
+
+  it("marks will-finish-launching as Electron emits it, before ready (#2204)", () => {
+    const fake = fakeElectron();
+    void fake.start();
+    performance.clearMarks();
+
+    fake.appEvents.emit("will-finish-launching");
+
+    expect(Object.keys(startupTimes())).toContain("will-finish-launching");
+    performance.clearMarks();
   });
 
   it("sets Webforge up before Electron is ready: one instance, crash reports, sandbox", () => {
