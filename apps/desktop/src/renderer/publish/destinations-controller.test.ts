@@ -5,18 +5,21 @@ import type { ListedDestination, PublishApi } from "../../shared/ipc/publish.js"
 import { setFailureLog } from "../log.js";
 import { watchLogs } from "../testing/log-watch.test-helper.js";
 import {
+  fakeNetlifySaves,
+  fakePublish,
+  HOST_KEY,
+  MADE,
+  SESSION,
+} from "./destinations.test-helper.js";
+import {
   createDestinationsController,
   type DestinationsControllerDeps,
-  type NetlifySaveCalls,
 } from "./destinations-controller.js";
 import { USUAL_FIRST_ANSWER } from "./FirstDestination.js";
 
 afterEach(() => {
   setFailureLog(undefined);
 });
-
-const SESSION = "0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f";
-const HOST_KEY = "SHA256:nThbg6kXUpJWGl7E1IGOCspRomTxdCARLviKw6E5SY8";
 
 const LIVE_SETTINGS: FileTransferDestination = {
   protocol: "sftp",
@@ -47,82 +50,17 @@ const HANDLE = "8d2c1f0e-1111-4222-8333-444455556666";
 
 /** A new Netlify destination, saved to a new site of the account signed in with `HANDLE`. */
 const NEW_SITE = { name: "Shop", site: { create: undefined }, signIn: { handle: HANDLE } };
-const MADE = {
-  id: "9e8d7c6b-1111-4222-8333-444455556666",
-  name: "brave-otter-1a2b",
-  url: "https://brave-otter-1a2b.netlify.app",
-};
-
-/** A promise and what settles it, for a call that answers when the test says. */
-function deferred<T>() {
-  let resolve: (value: T) => void = () => undefined;
-  let reject: (error: unknown) => void = () => undefined;
-  const promise = new Promise<T>((done, fail) => {
-    resolve = done;
-    reject = fail;
-  });
-  return { promise, resolve, reject };
-}
 
 /** Lets every call that has answered be taken in. */
 const settle = () => new Promise((done) => setTimeout(done, 0));
-
-/** Main's side, listing `listed` and changing it as asked; each call a spy. */
-function fakePublish(listed: ListedDestination[]) {
-  let list = [...listed];
-  return {
-    destinations: vi.fn<PublishApi["destinations"]>(async () => ({
-      status: "listed",
-      destinations: list,
-    })),
-    saveDestination: vi.fn<PublishApi["saveDestination"]>(async (_session, draft) => {
-      const destination: PublishDestination = {
-        id: draft.id ?? "4f9a2c1e-7b3d-4a5e-9c8f-1d2e3f4a5b6c",
-        name: draft.name,
-        kind: "file-transfer",
-        settings: LIVE_SETTINGS,
-      };
-      list = [
-        ...list.filter((each) => each.destination.id !== destination.id),
-        { destination, signIn: "saved", trust: {} },
-      ];
-      return { status: "saved", destination };
-    }),
-    removeDestination: vi.fn<PublishApi["removeDestination"]>(async (_session, id) => {
-      list = list.filter((each) => each.destination.id !== id);
-      return { status: "removed" };
-    }),
-    testSavedDestination: vi.fn<PublishApi["testSavedDestination"]>(async () => ({ ok: true })),
-  };
-}
-
-/** Netlify's calls: a site made on request, and saving; each a spy. */
-function fakeNetlify() {
-  return {
-    createSite: vi.fn<NetlifySaveCalls["createSite"]>(async () => ({
-      status: "created",
-      site: MADE,
-    })),
-    testSaved: vi.fn<NetlifySaveCalls["testSaved"]>(async () => ({ ok: true })),
-    save: vi.fn<NetlifySaveCalls["save"]>(async (draft) => ({
-      status: "saved",
-      destination: {
-        id: draft.id ?? "4f9a2c1e-7b3d-4a5e-9c8f-1d2e3f4a5b6c",
-        name: draft.name,
-        kind: "netlify",
-        siteId: draft.site.id,
-      },
-    })),
-  };
-}
 
 /** The controller over `listed`, opened unless `open` is false, with every dep a spy. */
 async function setUp(
   listed: ListedDestination[] = [LISTED],
   {
     open = true,
-    netlify = fakeNetlify(),
-  }: { open?: boolean; netlify?: ReturnType<typeof fakeNetlify> } = {},
+    netlify = fakeNetlifySaves(),
+  }: { open?: boolean; netlify?: ReturnType<typeof fakeNetlifySaves> } = {},
 ) {
   const publish = fakePublish(listed);
   const deps = {
@@ -180,7 +118,7 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
     it("keeps the last list while it's read again as the dialog opens", async () => {
       const { controller, publish, state } = await setUp();
       controller.close();
-      const again = deferred<Awaited<ReturnType<PublishApi["destinations"]>>>();
+      const again = Promise.withResolvers<Awaited<ReturnType<PublishApi["destinations"]>>>();
       publish.destinations.mockReturnValueOnce(again.promise);
       controller.open();
       expect(state().listed).toEqual({ status: "ready", value: [LISTED] });
@@ -191,7 +129,7 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
 
     it("keeps only the latest read's answer: one the dialog closed on changes nothing", async () => {
       const { controller, publish, notify, onListed, state } = await setUp([], { open: false });
-      const first = deferred<Awaited<ReturnType<PublishApi["destinations"]>>>();
+      const first = Promise.withResolvers<Awaited<ReturnType<PublishApi["destinations"]>>>();
       publish.destinations.mockReturnValueOnce(first.promise);
       controller.open();
       controller.close();
@@ -234,7 +172,7 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
     });
 
     it("drops the form, and a site made for it, as the dialog finishes closing", async () => {
-      const netlify = fakeNetlify();
+      const netlify = fakeNetlifySaves();
       netlify.save.mockResolvedValue({ status: "failed", reason: "unknown" });
       const { controller, state } = await setUp([], { netlify });
       controller.edit({ kind: "netlify", listed: undefined });
@@ -347,7 +285,8 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
   describe("test", () => {
     it("is testing until main answers, then says what it found", async () => {
       const { controller, publish, state } = await setUp();
-      const answer = deferred<Awaited<ReturnType<PublishApi["testSavedDestination"]>>>();
+      const answer =
+        Promise.withResolvers<Awaited<ReturnType<PublishApi["testSavedDestination"]>>>();
       publish.testSavedDestination.mockReturnValueOnce(answer.promise);
       controller.test(LISTED);
       expect(state().tests[LIVE.id]).toBe("testing");
@@ -440,7 +379,7 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
     });
 
     it("makes a new site once: a second Save, or one after a failed save, uses it (#826 review)", async () => {
-      const netlify = fakeNetlify();
+      const netlify = fakeNetlifySaves();
       netlify.save.mockResolvedValueOnce({ status: "failed", reason: "unknown" });
       const { controller, onSaved, state } = await setUp([], { netlify });
       controller.edit({ kind: "netlify", listed: undefined });
@@ -473,7 +412,7 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
     });
 
     it("makes another site once the form is left, or the sign-in or name asked for changes", async () => {
-      const netlify = fakeNetlify();
+      const netlify = fakeNetlifySaves();
       netlify.save.mockResolvedValue({ status: "failed", reason: "unknown" });
       const { controller } = await setUp([], { netlify });
       controller.edit({ kind: "netlify", listed: undefined });
@@ -492,7 +431,7 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
     });
 
     it("says why a site couldn't be made, saving nothing", async () => {
-      const netlify = fakeNetlify();
+      const netlify = fakeNetlifySaves();
       netlify.createSite.mockResolvedValueOnce({ status: "failed", reason: "network" });
       const { controller, state } = await setUp([], { netlify });
       controller.edit({ kind: "netlify", listed: undefined });
@@ -521,7 +460,7 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
       setFailureLog(async (context) => {
         failures.push(context);
       });
-      const netlify = fakeNetlify();
+      const netlify = fakeNetlifySaves();
       netlify.save.mockRejectedValueOnce(new Error("offline"));
       const { controller, state } = await setUp([], { netlify });
       controller.edit({ kind: "netlify", listed: undefined });
@@ -539,13 +478,13 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
   describe("dispose", () => {
     it("lets nothing under way set state after the dialog has gone", async () => {
       const { controller, publish, notify, onListed, state } = await setUp([], { open: false });
-      const read = deferred<Awaited<ReturnType<PublishApi["destinations"]>>>();
+      const read = Promise.withResolvers<Awaited<ReturnType<PublishApi["destinations"]>>>();
       publish.destinations.mockReturnValueOnce(read.promise);
       controller.open();
-      const test = deferred<Awaited<ReturnType<PublishApi["testSavedDestination"]>>>();
+      const test = Promise.withResolvers<Awaited<ReturnType<PublishApi["testSavedDestination"]>>>();
       publish.testSavedDestination.mockReturnValueOnce(test.promise);
       controller.test(LISTED);
-      const save = deferred<Awaited<ReturnType<PublishApi["saveDestination"]>>>();
+      const save = Promise.withResolvers<Awaited<ReturnType<PublishApi["saveDestination"]>>>();
       publish.saveDestination.mockReturnValueOnce(save.promise);
       controller.edit({ kind: "file-transfer", listed: LISTED });
       controller.save({
