@@ -497,7 +497,11 @@ export function titleBarLayout(page: Page, count: string) {
       }
     });
     const publish = controls.find((each) => each.textContent === "Publish");
-    const searchBox = header.querySelector("button[aria-haspopup='dialog']");
+    // By its name: other title bar buttons open dialogs too, a failed save's "Not saved" before it
+    // (#2447).
+    const searchBox = [...header.querySelectorAll("button")].find((button) =>
+      (button.textContent ?? "").startsWith("Search commands"),
+    );
     // The control that reaches furthest right, against the window controls' area.
     const furthest = controls.reduce<HTMLElement | undefined>(
       (far, each) =>

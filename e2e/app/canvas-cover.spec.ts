@@ -1,11 +1,7 @@
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
-import {
-  APP_START_TIMEOUT_MS,
-  CANVAS_START_TIMEOUT_MS,
-  type WebforgeApp,
-  waitForCanvas,
-} from "./launch.js";
+import { APP_START_TIMEOUT_MS, CANVAS_START_TIMEOUT_MS, waitForCanvas } from "./launch.js";
+import { answerInMain } from "./main-answers.js";
 import { CANVAS_FRAME } from "./selectors.js";
 import { stubFileDialogs } from "./sites.js";
 import { stepsSince } from "./steps.js";
@@ -51,27 +47,6 @@ function watchCanvas(frameSelector: string) {
   requestAnimationFrame(sample);
 }
 
-/**
- * Holds main's answer to the canvas's CSS by `ms`, as a cold, busy machine's first compile is held
- * (#1013: 2 s and more), so the page's markup is drawn well before its styles come. Through
- * Electron's own table of `ipcMain.handle` handlers: nothing in the app is there for the test.
- */
-async function holdCanvasCss(app: WebforgeApp, ms: number): Promise<void> {
-  await app.evaluate(({ ipcMain }, hold) => {
-    type Handler = (...args: unknown[]) => unknown;
-    const handlers = (ipcMain as unknown as { _invokeHandlers?: Map<string, Handler> })
-      ._invokeHandlers;
-    const compile = handlers?.get("canvas:compile-css");
-    if (handlers === undefined || compile === undefined) {
-      throw new Error("Electron's table of handlers has changed: hold the CSS another way");
-    }
-    handlers.set("canvas:compile-css", async (...args: unknown[]) => {
-      await new Promise((resolve) => setTimeout(resolve, hold));
-      return compile(...args);
-    });
-  }, ms);
-}
-
 const watched = (page: Page) =>
   page.evaluate(() => (window as unknown as { canvasWatch: Watch }).canvasWatch);
 
@@ -87,7 +62,9 @@ test("never shows a site's page unstyled, as it's created or opened again", asyn
   await stubFileDialogs(app, join(dir, "Rosa's Bakery.wforge"));
   // For the window as it starts over with the new site, and each time it loads again.
   await app.context().addInitScript(watchCanvas, CANVAS_FRAME);
-  await holdCanvasCss(app, 2_000);
+  // As a cold, busy machine's first compile is held (#1013: 2 s and more), so the page's markup is
+  // drawn well before its styles come.
+  await answerInMain(app, "canvas:compile-css", { holdMs: 2_000 });
 
   // The Café template: a photo at full size, and a menu as a bulleted list, unstyled.
   await page.getByRole("button", { name: /^Start a Site…/ }).click();

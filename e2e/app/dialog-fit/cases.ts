@@ -11,7 +11,9 @@ import { editor, sideTab } from "../editor.js";
 import { type FitFault, type FitRule, fitFaults, fitOf, movedFaults } from "../fits.js";
 import type { WebforgeApp } from "../launch.js";
 import { LONG_PAGE } from "../long-names.js";
+import { answerInMain, mainAnswersAgain } from "../main-answers.js";
 import { chooseFromMenu, openTitleBarMenu } from "../menus.js";
+import { saveStatus } from "../save-status.js";
 import { settled } from "../settled.js";
 import { stubFileDialogs } from "../sites.js";
 import { ROUNDS, type Round } from "./rounds.js";
@@ -35,6 +37,8 @@ export type FitCase = {
   /** Opens it, and gives the element measured: the dialog, the menu or the panel's region. */
   open(context: Context): Promise<Locator>;
   readonly changes?: readonly Change[];
+  /** What it puts back once it's been checked, whether or not it passed. */
+  after?(context: Context): Promise<void>;
   /** Whether it's checked in `round` on this system; every round by default. */
   when?(round: Round): boolean;
 };
@@ -905,6 +909,27 @@ export const CASES: readonly FitCase[] = [
       }
     },
   },
+  // A failed save's "Not saved" and its message (#2447): main refuses the save with the failure whose
+  // message is longest, an older version's copy not kept (#1525). Its one change is an Undo of the
+  // Columns toolbar's Columns, which the cases after don't need. Measured as a menu is: nothing in
+  // it takes the focus or scrolls.
+  {
+    name: "a failed save's message (#2447)",
+    kind: "menu",
+    open: async ({ app, page }) => {
+      await failSaves(app);
+      await page.getByRole("banner").getByRole("button", { name: "Undo", exact: true }).click();
+      await expect(saveStatus(page)).toHaveAttribute("data-status", "error", { timeout: 15_000 });
+      await page
+        .getByRole("banner")
+        .getByRole("button", { name: "Not saved", exact: true })
+        .click();
+      return shown(page.getByRole("dialog", { name: "Not saved", exact: true }));
+    },
+    // Saves let through only once it's measured: a save before then (a blur's, say) would
+    // say "Saved" and take the popover with it.
+    after: ({ app }) => letSavesThrough(app),
+  },
   // Last of all, as it turns Advanced mode on, which no case before expects: the popover a grip's
   // picker gives way to for a size in px (C4a, #1830), and its field's message. Measured as a menu
   // is: one field, with no scroll area or round of Tab stops of its own.
@@ -932,6 +957,22 @@ export const CASES: readonly FitCase[] = [
     ],
   },
 ];
+
+/**
+ * Has main refuse every save, as a disk that can't keep an older version's copy does (#1525), until
+ * the function it returns lets saves through again: for a failed save's "Not saved" (#2447).
+ */
+export function failSaves(app: WebforgeApp): Promise<() => Promise<void>> {
+  return answerInMain(app, COMMIT, { answer: { status: "failed", reason: "no-copy" } });
+}
+
+/** Lets saves through again after {@link failSaves}. */
+function letSavesThrough(app: WebforgeApp): Promise<void> {
+  return mainAnswersAgain(app, COMMIT);
+}
+
+/** The channel a save goes through (`project.commit` in shared/ipc/project.ts). */
+const COMMIT = "project:commit";
 
 /**
  * Pairs an AI app in AI apps… and connects it, as ai-apps.spec.ts does, so the title bar shows
