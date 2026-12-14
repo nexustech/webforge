@@ -17,6 +17,11 @@ const PROBES: readonly (readonly [string, boolean])[] = [
   ["entries as [CollectionId, Page][]", true],
   ["record as Record<ThemeId, Page>", true],
   ["raw as keyof SiteDoc", true],
+  // keyof SiteDoc only at the start of the type (#2456, #2482): its alternative is anchored there.
+  ["raw as Array<keyof SiteDoc>", false],
+  ["raw as keyof  SiteDoc", true],
+  ["raw as keyofSiteDoc", false],
+  ["raw as keyof SiteDocs", false],
   ["raw as string", false],
   ["record as Record<string, Page>", false],
   ["raw as PageIdLike", false],
