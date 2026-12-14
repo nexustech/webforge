@@ -40,14 +40,18 @@ export async function answerInMain(
     },
     { channel, how },
   );
-  return () =>
-    app.evaluate(({ ipcMain }, channel) => {
-      type Handler = (...args: unknown[]) => unknown;
-      const handlers = (ipcMain as unknown as { _invokeHandlers?: Map<string, Handler> })
-        ._invokeHandlers;
-      const global = globalThis as { e2eOwnHandlers?: Map<string, Handler> };
-      const own = global.e2eOwnHandlers?.get(channel);
-      if (handlers !== undefined && own !== undefined) handlers.set(channel, own);
-      global.e2eOwnHandlers?.delete(channel);
-    }, channel);
+  return () => mainAnswersAgain(app, channel);
+}
+
+/** Puts main's own handler of `channel` back, after {@link answerInMain}; nothing if it's there. */
+export function mainAnswersAgain(app: WebforgeApp, channel: string): Promise<void> {
+  return app.evaluate(({ ipcMain }, channel) => {
+    type Handler = (...args: unknown[]) => unknown;
+    const handlers = (ipcMain as unknown as { _invokeHandlers?: Map<string, Handler> })
+      ._invokeHandlers;
+    const global = globalThis as { e2eOwnHandlers?: Map<string, Handler> };
+    const own = global.e2eOwnHandlers?.get(channel);
+    if (handlers !== undefined && own !== undefined) handlers.set(channel, own);
+    global.e2eOwnHandlers?.delete(channel);
+  }, channel);
 }

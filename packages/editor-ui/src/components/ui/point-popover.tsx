@@ -90,7 +90,9 @@ export function PointPopover({
           collisionPadding={collision}
           className={cn(POPOVER_SURFACE_CLASSES, "p-2", className)}
           onInteractOutside={(event) => {
-            // The anchor is its trigger: its own click opens and closes it.
+            // The anchor is its trigger: its own click opens and closes it. The focus moving onto
+            // it (Shift+Tab from inside) leaves it open too: a caller whose popover holds the focus
+            // closes it there itself, if it should.
             const target = event.target;
             if (target instanceof Node && anchor?.current?.contains(target)) {
               event.preventDefault();

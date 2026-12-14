@@ -64,6 +64,10 @@ for (const round of ROUNDS) {
           await test.step(each.name, () => checkCase(current, each));
         } catch (error) {
           unchecked.push(`${each.name}: ${firstLines(error)}`);
+        } finally {
+          await each.after?.(current).catch((error: unknown) => {
+            unchecked.push(`${each.name}, after it: ${firstLines(error)}`);
+          });
         }
         if (!(await closeAll(current.page).catch(() => false))) {
           unchecked.push(`${each.name}: left something open, so the app was started again`);
