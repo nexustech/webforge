@@ -3,10 +3,6 @@
  * here is the area's own.
  */
 export { type AddTarget, addTarget, footerTargetFor, insertAt } from "./add-items.js";
-export {
-  createItemPreviews,
-  ownItemContexts,
-  previewContext,
-  sampleNode,
-  showsAnything,
-} from "./section-preview.js";
+export { createItemPreviews } from "./item-preview.js";
+export { ownItemContexts, previewContext, sampleNode } from "./preview-samples.js";
+export { showsAnything } from "./section-preview.js";
