@@ -27,20 +27,30 @@ import {
   ReadOnlyProjectError,
   readSiteZip,
   SiteFileWriter,
+  type StoredBlob,
 } from "@webforge/storage";
 import { TEMPLATES_DIR } from "@webforge/templates/node";
 import { heroPhoto } from "@webforge/test-utils";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import { projectChannels } from "../shared/ipc/project.js";
 import { writerOutcome } from "../shared/storage-writer-protocol.js";
 import { createWriterJobs } from "../worker/writer-jobs.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import type { NewSiteTarget } from "./new-site.js";
 import { projectFeature } from "./project-ipc.js";
-import { CLEAN_UP_WAIT_MS, type ProjectSession, type SiteStoreAccess } from "./project-session.js";
+import {
+  type BoundToSite,
+  bindToSite,
+  CLEAN_UP_WAIT_MS,
+  type ProjectSession,
+  type SessionSite,
+  type SiteOperations,
+  type SiteStoreAccess,
+} from "./project-session.js";
 import { projectDepsForTest, scoped, sessionForTest } from "./project-session.test-helper.js";
 import { findProjectArgument, withProjectExtension } from "./site-paths.js";
+import type { SiteStore } from "./site-store.js";
 import { createStorageWriter, type StorageWriter } from "./storage-writer.js";
 import { inlineStorageWriter } from "./storage-writer.test-helper.js";
 import { createStoreGate } from "./store-gate.js";
@@ -1542,5 +1552,50 @@ describe("ProjectSession and the store gate (R13b)", () => {
       copy.close();
     }
     expect(readdirSync(dir).filter((name) => name.endsWith(".tmp"))).toEqual([]);
+  });
+});
+
+describe("the site's operations, written once (#2418)", () => {
+  it("are each the call's own arguments and answer, without the site", () => {
+    type Bound = BoundToSite<{
+      readonly op: (site: SiteStore, count: number, name: string) => Promise<boolean>;
+      readonly none: (site: SiteStore) => string;
+    }>;
+
+    expectTypeOf<Bound["op"]>().toEqualTypeOf<(count: number, name: string) => Promise<boolean>>();
+    expectTypeOf<Bound["none"]>().toEqualTypeOf<() => string>();
+    // An operation of something else than a site is no call of one.
+    expectTypeOf<
+      BoundToSite<{ readonly odd: (count: number) => string }>["odd"]
+    >().toEqualTypeOf<never>();
+    // As the session's are, from their own modules.
+    expectTypeOf<SessionSite["readMedia"]>().toEqualTypeOf<
+      (hash: string) => Promise<StoredBlob | undefined>
+    >();
+    expectTypeOf<SessionSite["saveSiteZip"]>().parameters.toEqualTypeOf<[path: string]>();
+  });
+
+  it("refuses an operation whose first argument isn't the site, where it's listed", () => {
+    const listed = {
+      readMedia: (site: SiteStore, hash: string) => `${String(site)}${hash}`,
+      // @ts-expect-error A number isn't a site: the table refuses it, rather than giving `never`.
+      wrong: (count: number) => count,
+    } as const satisfies SiteOperations;
+
+    expect(Object.keys(listed)).toEqual(["readMedia", "wrong"]);
+  });
+
+  it("are called with the site, then the call's own arguments", () => {
+    const site = { name: "site" } as unknown as SiteStore;
+    const operations = {
+      two: (on: SiteStore, first: number, second: string) => ({ on, first, second }),
+      none: (on: SiteStore) => on,
+    } as const satisfies SiteOperations;
+
+    const bound = bindToSite(operations, site);
+
+    expect(bound.two(1, "b")).toEqual({ on: site, first: 1, second: "b" });
+    expect(bound.none()).toBe(site);
+    expect(Object.keys(bound)).toEqual(["two", "none"]);
   });
 });
