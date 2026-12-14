@@ -207,6 +207,14 @@ async function timeLookChanges(runs: number): Promise<number[]> {
   }, runs);
 }
 
+// Quarantined on macOS (#2386): its runner's slow nights take this file's budgets, which have no
+// margin there; its test passed only on a retry on 5 Dec, and failed on 2, 12 and 13 Dec. For the
+// whole file, so its hooks don't launch the app there either. Windows still runs it.
+test.fixme(
+  process.platform === "darwin",
+  "#2386: the macOS runner's speed varies past its budgets",
+);
+
 test.beforeAll(async () => {
   app = await launchDesktopApp({ motion: true });
   page = await app.firstWindow();
@@ -259,12 +267,6 @@ async function typeInto(heading: Locator, text: string) {
 // One test with steps: every measurement runs and is recorded even when an earlier one misses its
 // budget (expect.soft), which a serial suite would skip.
 test("a page with 200+ elements against the editing budgets", async () => {
-  // Quarantined on macOS (#2386): its runner's slow nights take its budgets, which have no margin
-  // there; it passed only on a retry on 5 Dec, and failed on 2, 12 and 13 Dec. Windows still runs it.
-  test.fixme(
-    process.platform === "darwin",
-    "#2386: the macOS runner's speed varies past its budgets",
-  );
   const typed = " and some more words typed one by one";
 
   await test.step("baseline: typing on the small starter page", async () => {
