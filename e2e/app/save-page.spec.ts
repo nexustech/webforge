@@ -41,7 +41,6 @@ test("saves the page shown as one picture of all of it, at Mobile's width, and a
 }) => {
   // Two saves, each with its steps' time and one more go (#1508).
   test.slow();
-  // Quarantined on Windows: its PDF ran out of the test's time once there, and passed again (#1508).
   // Longer than any window: four Heroes after the starter page's own sections.
   const { left } = editor(page);
   await left.getByRole("tab", { name: "Add", exact: true }).click();
