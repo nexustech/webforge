@@ -87,9 +87,11 @@ function Trail({ crumbs, onSelect, onOutline }: TrailProps) {
   // Each level folds one more step, from the first after the page; the page and the selected
   // element always show. The level after the last fold squeezes the steps that are left.
   const most = Math.max(0, crumbs.length - 2);
-  // Fitted afresh for another trail, staying mounted so a focused step keeps the focus.
+  // Fitted afresh for another trail, staying mounted so a focused step keeps the focus; and in the
+  // render a step is renamed, before paint, as a longer name widens it (#2488).
   const level = useFitLevel(list, most + 1, {
     content: crumbs.map((crumb) => crumb.id ?? "page").join(" "),
+    shown: crumbs.map((crumb) => crumb.label).join("\n"),
   });
   const folded = Math.min(level, most);
   // Squeezed: the steps may cut off with an ellipsis, down to their least widths, with less padding
