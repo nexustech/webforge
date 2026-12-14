@@ -962,7 +962,7 @@ export function failSaves(app: WebforgeApp): Promise<() => Promise<void>> {
 }
 
 /** Lets saves through again after {@link failSaves}. */
-export function letSavesThrough(app: WebforgeApp): Promise<void> {
+function letSavesThrough(app: WebforgeApp): Promise<void> {
   return mainAnswersAgain(app, COMMIT);
 }
 
