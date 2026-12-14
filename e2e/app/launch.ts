@@ -274,12 +274,44 @@ type LaunchOptions = {
   readonly afterStart?: (app: ElectronApplication) => Promise<void>;
 };
 
+/** When the last app this worker launched ended, in ms since the epoch: none yet if `undefined`. */
+let lastAppEnded: number | undefined;
+/** How many apps this worker launched are still running. */
+let running = 0;
+
+/**
+ * How a launch went before its window was waited for (#2204): how long after the worker's previous
+ * app ended it began (`sincePrevious`, `undefined` for the worker's first), how many of the
+ * worker's apps were still running then (`stillRunning`), and how long Playwright took to connect
+ * to it (`connectedAfter`).
+ */
+export function launchTiming({
+  sincePrevious,
+  stillRunning,
+  connectedAfter,
+}: {
+  readonly sincePrevious: number | undefined;
+  readonly stillRunning: number;
+  readonly connectedAfter: number;
+}): string {
+  const after =
+    sincePrevious === undefined
+      ? "as the first of this worker's apps to start"
+      : `${sincePrevious} ms after this worker's previous app ended`;
+  const others = stillRunning === 0 ? "" : `, with ${stillRunning} of its apps still running`;
+  return `launched ${after}${others}; Playwright connected ${connectedAfter} ms after the launch began`;
+}
+
 /** Launches the app, as {@link launchDesktopApp} says. */
 async function launch(options: LaunchOptions): Promise<WebforgeApp> {
   const { executablePath, env } = electronCommand();
   // The folders made for this launch, each added as it's made, so one that throws before Electron
   // has started removes those made before it (#2292).
   const temporary: string[] = [];
+  // When this launch began, and when the worker's app before it ended (#2204).
+  let launchStarted = Date.now();
+  const previousEnded = lastAppEnded;
+  const stillRunning = running;
   const app = await removedIfItThrows(temporary, () => {
     const userData = options.userDataDir ?? newUserDataDir();
     if (options.userDataDir === undefined) temporary.push(userData);
@@ -293,6 +325,7 @@ async function launch(options: LaunchOptions): Promise<WebforgeApp> {
       args.push(sitePath);
     }
     options.beforeStart?.(temporary);
+    launchStarted = Date.now();
     return electron.launch({
       executablePath,
       args: [desktopDir, `--user-data-dir=${userData}`, ...args],
@@ -314,7 +347,18 @@ async function launch(options: LaunchOptions): Promise<WebforgeApp> {
     } catch {
       // Playwright's app has no process once it has closed by itself, as in closingWithin.
     }
-    sayingHowFarItGot(app, child === undefined ? () => "" : outputTail(child));
+    if (child !== undefined && child.exitCode === null) {
+      running += 1;
+      child.once("exit", () => {
+        running -= 1;
+        lastAppEnded = Date.now();
+      });
+    }
+    const connectedAfter = Date.now() - launchStarted;
+    const sincePrevious = previousEnded === undefined ? undefined : launchStarted - previousEnded;
+    sayingHowFarItGot(app, child === undefined ? () => "" : outputTail(child), () =>
+      launchTiming({ sincePrevious, stillRunning, connectedAfter }),
+    );
     if (!(options.motion ?? taggedForMotion())) await stillWindows(app);
     await options.afterStart?.(app);
   });
@@ -424,12 +468,14 @@ export async function startupStages(app: Pick<ElectronApplication, "evaluate">):
 
 /**
  * Makes `app`'s `firstWindow` say how far the app's start-up got when no window comes in time
- * (#2204): main's start-up stages ({@link startupStages}) and the last of what it wrote (`output`), added to the error, so a CI log shows them, and attached to the running test. A
- * relaunch on macOS CI once sat 30 s without a window, alive, with nothing to say where.
+ * (#2204): main's start-up stages ({@link startupStages}), how the launch went (`timing`, as
+ * {@link launchTiming} says it) and the last of what main wrote (`output`), added to the error, so a
+ * CI log shows them, and attached to the running test. A relaunch on macOS CI once sat 30 s without
+ * a window, alive, with nothing to say where.
  */
 export function sayingHowFarItGot<
   App extends Pick<ElectronApplication, "firstWindow" | "evaluate">,
->(app: App, output: () => string): App {
+>(app: App, output: () => string, timing: () => string): App {
   const firstWindow = app.firstWindow.bind(app);
   app.firstWindow = async (options) => {
     try {
@@ -440,6 +486,7 @@ export function sayingHowFarItGot<
       const written = output().trim();
       const said = [
         `Start-up stages reached: ${stages}`,
+        `This launch: ${timing()}`,
         `main's output, its last part: ${written === "" ? "(nothing)" : `\n${written}`}`,
       ].join("\n");
       // Never in the way of the timeout's error: an attach can fail once the test has timed out.

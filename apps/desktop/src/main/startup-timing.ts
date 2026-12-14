@@ -9,6 +9,12 @@ import { log } from "./log.js";
 type StartupStage =
   /** The entry module's first line: its whole import graph has loaded. */
   | "main-entry"
+  /**
+   * Electron's `will-finish-launching`: on macOS, the operating system has begun launching the app
+   * (`applicationWillFinishLaunching`), and `ready` follows once it has finished. Elsewhere it comes
+   * just before `ready`. It tells a launch macOS never finished from one stuck later (#2204).
+   */
+  | "will-finish-launching"
   /** Electron's `ready`. */
   | "ready"
   /** Every IPC handler registered, before the window can ask for anything. */

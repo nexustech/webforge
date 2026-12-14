@@ -1,5 +1,5 @@
 import { type ElectronApplication, errors, expect, type Page, test } from "@playwright/test";
-import { launchDesktopApp, sayingHowFarItGot, startupStages } from "./launch.js";
+import { launchDesktopApp, launchTiming, sayingHowFarItGot, startupStages } from "./launch.js";
 
 // A launch whose window never comes says how far the app's start-up got (#2204): on macOS CI a
 // relaunch once sat 30 s without a window, alive, with nothing to say where it stopped.
@@ -35,6 +35,7 @@ test("says the stages main reached, and the last of its output, when no window c
     stuck(["main-entry at 40 ms", "ready at 812 ms"]),
     // With what a replacement pattern would read as one (`$&`), to be kept as written.
     () => "a line costing $& more\n",
+    () => "launched 412 ms after this worker's previous app ended",
   );
 
   const error = await failure(app);
@@ -44,6 +45,9 @@ test("says the stages main reached, and the last of its output, when no window c
   expect(error.message).toContain('waiting for event "window"');
   expect(error.message).toContain("Start-up stages reached: main-entry at 40 ms, ready at 812 ms");
   expect(error.message).toContain("main's output, its last part: \na line costing $& more");
+  expect(error.message).toContain(
+    "This launch: launched 412 ms after this worker's previous app ended",
+  );
   // In the stack too, which is what the reporter prints, above the stack's lines.
   const stack = error.stack ?? "";
   expect(stack).toContain("Start-up stages reached: main-entry at 40 ms, ready at 812 ms");
@@ -52,7 +56,11 @@ test("says the stages main reached, and the last of its output, when no window c
 });
 
 test("says main didn't answer, maybe blocked, when it doesn't for its stages", async () => {
-  const app = sayingHowFarItGot(stuck(undefined), () => "");
+  const app = sayingHowFarItGot(
+    stuck(undefined),
+    () => "",
+    () => "",
+  );
 
   const start = Date.now();
   const error = await failure(app);
@@ -60,6 +68,15 @@ test("says main didn't answer, maybe blocked, when it doesn't for its stages", a
   expect(Date.now() - start).toBeLessThan(10_000);
   expect(error.message).toContain("its event loop may be blocked");
   expect(error.message).toContain("main's output, its last part: (nothing)");
+});
+
+test("says how long after the worker's last app a launch began, and what still ran", () => {
+  expect(launchTiming({ sincePrevious: undefined, stillRunning: 0, connectedAfter: 1300 })).toBe(
+    "launched as the first of this worker's apps to start; Playwright connected 1300 ms after the launch began",
+  );
+  expect(launchTiming({ sincePrevious: 250, stillRunning: 1, connectedAfter: 900 })).toBe(
+    "launched 250 ms after this worker's previous app ended, with 1 of its apps still running; Playwright connected 900 ms after the launch began",
+  );
 });
 
 test("leaves a window that comes, and any other failure, as they were", async () => {
@@ -70,6 +87,7 @@ test("leaves a window that comes, and any other failure, as they were", async ()
       evaluate: () => Promise.resolve([]),
     } as unknown as Launched,
     () => "",
+    () => "",
   );
   expect(await opened.firstWindow()).toBe(page);
 
@@ -79,6 +97,7 @@ test("leaves a window that comes, and any other failure, as they were", async ()
       firstWindow: () => Promise.reject(closed),
       evaluate: () => Promise.resolve([]),
     } as unknown as Launched,
+    () => "",
     () => "",
   );
   expect(await failure(ended)).toBe(closed);
@@ -92,7 +111,9 @@ test("reads a real app's stages, in order, its window's last", async () => {
     const stages = await startupStages(app);
     const names = stages.split(", ").map((stage) => stage.split(" at ")[0]);
     expect(names[0]).toBe("main-entry");
-    expect(names).toContain("ready");
+    // The operating system's launch begun before Electron's `ready` (#2204).
+    expect(names.indexOf("will-finish-launching")).toBeGreaterThan(0);
+    expect(names.indexOf("will-finish-launching")).toBeLessThan(names.indexOf("ready"));
     expect(names).toContain("site-opened");
     expect(names.at(-1)).toBe("window-created");
   } finally {
