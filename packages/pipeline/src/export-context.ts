@@ -106,7 +106,7 @@ export type PageRenderFiles = {
 };
 
 /** A page as the others' renders read it: without its content, which only its own render reads. */
-export type RenderPage = Omit<SitePage, "doc">;
+type RenderPage = Omit<SitePage, "doc">;
 
 /**
  * What a page's render reads of its site, and nothing else (#1996): the page cache keys each page
