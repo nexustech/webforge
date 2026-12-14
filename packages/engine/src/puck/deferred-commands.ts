@@ -9,7 +9,10 @@ export type DeferredCommands = {
    * split, which must not leave the last keystrokes out of the step before it).
    */
   whenSent(action: () => void): void;
-  /** An edit was just recorded: commands held back run now, in order. */
+  /**
+   * An edit was just recorded: commands held back run now, in order. Those held when it was
+   * called: one held back as they run waits for its own edit (#2460).
+   */
   edited(): void;
   /** Drops commands still held back (the canvas goes away). */
   dispose(): void;
@@ -87,9 +90,13 @@ export function deferredCommands(
       if (!holdBack(action)) action();
     },
     edited() {
-      if (waiting === null) return;
+      // The wait this edit is for. Two edits in one tick queue two microtasks: the first runs the
+      // wait, and an action in it may hold a new one back for its own send. The second is still
+      // for the wait that ran, so it leaves the new one to its own edit or its timeout (#2460).
+      const forWait = waiting;
+      if (forWait === null) return;
       queueMicrotask(() => {
-        if (settled()) runWaiting();
+        if (waiting === forWait && settled()) runWaiting();
       });
     },
     dispose() {
