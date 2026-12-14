@@ -1,7 +1,7 @@
 import babel from "@rolldown/plugin-babel";
 import { reactCompilerPreset } from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
-import { SITE_CHECK_COST_TEST, scaledTimeout, TIMEOUT_SCALE } from "./vitest.load.js";
+import { TIMEOUT_SCALE } from "./vitest.load.js";
 
 /**
  * The React Compiler as the app's build runs it (apps/desktop/electron.vite.config.ts): the editor's
@@ -47,15 +47,6 @@ export default defineConfig({
           provide: { timeoutScale: TIMEOUT_SCALE, reactCompiled: true },
           root: "./packages/editor-ui",
           include: ["src/**/*.test.{ts,tsx}"],
-        },
-      },
-      {
-        test: {
-          name: "site-check cost (without coverage)",
-          root: "./packages/site-check",
-          include: [SITE_CHECK_COST_TEST],
-          testTimeout: scaledTimeout(5_000),
-          provide: { timeoutScale: TIMEOUT_SCALE },
         },
       },
       {
