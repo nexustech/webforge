@@ -30,7 +30,7 @@ Things that gave wrong figures before:
 - **GraphQL's quota is shared by every session on the account.** A report that spent it stopped all arming for half an hour (7 Dec). Read GraphQL's own `{ rateLimit { remaining } }` before a large query (`gh api rate_limit` shows a different number), ask for few fields per PR, and go serially.
 - **The jobs API returns a run's latest attempt only.** To count tests that passed on a re-run, ask for each `attempt_number`.
 - **Windows job logs hold NUL bytes:** `grep -a`.
-- **"Still quarantined"** counts the entries of `QUARANTINED_SCREENSHOTS` in `e2e/visual/stories.spec.ts` as well as `test.fixme`.
+- **"Still quarantined"** is `pnpm quarantines` (#2473): Playwright's `test.fixme`, Vitest's `it.skip`/`it.skipIf` under a "Quarantined … (#N)" comment, and `QUARANTINED_SCREENSHOTS`' entries, each with its issue and age, over 7 days marked overdue, and what to look at (a stale "Quarantined" comment, a closed issue).
 - **A step that timed out before any test ran** is a runner fault. Count those apart from flaky tests.
 - **`Actual days` comments** are read in exactly that form; count issues without one as unknown and say how many.
 - These are heavy on the machine only where they build or test: gathering from GitHub isn't a heavy run, `pnpm code-health` takes about two minutes.
