@@ -1564,6 +1564,12 @@ describe("the site's operations, written once (#2418)", () => {
 
     expectTypeOf<Bound["op"]>().toEqualTypeOf<(count: number, name: string) => Promise<boolean>>();
     expectTypeOf<Bound["none"]>().toEqualTypeOf<() => string>();
+    // A readonly rest parameter, which the table's `satisfies` lets through, is bound too.
+    expectTypeOf<
+      BoundToSite<{
+        readonly rest: (site: SiteStore, ...names: readonly string[]) => number;
+      }>["rest"]
+    >().toEqualTypeOf<(...names: readonly string[]) => number>();
     // An operation of something else than a site is no call of one.
     expectTypeOf<
       BoundToSite<{ readonly odd: (count: number) => string }>["odd"]
