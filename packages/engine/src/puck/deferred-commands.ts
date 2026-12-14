@@ -87,9 +87,13 @@ export function deferredCommands(
       if (!holdBack(action)) action();
     },
     edited() {
-      if (waiting === null) return;
+      // The wait this edit is for. Two edits in one tick queue two microtasks: the first runs the
+      // wait, and an action in it may hold a new one back for its own send. The second is still
+      // for the wait that ran, so it leaves the new one to its own edit or its timeout (#2460).
+      const forWait = waiting;
+      if (forWait === null) return;
       queueMicrotask(() => {
-        if (settled()) runWaiting();
+        if (waiting === forWait && settled()) runWaiting();
       });
     },
     dispose() {

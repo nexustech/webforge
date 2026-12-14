@@ -102,6 +102,56 @@ describe("deferredCommands (#146)", () => {
     expect(split).toHaveBeenCalledTimes(2);
   });
 
+  it("leaves an action held back while a batch runs to its own send, though edited() came twice in the tick (#2460)", async () => {
+    const commands = setup();
+    pending = true;
+    commands.whenSent(() => {
+      ran.push("first");
+      // More keystrokes are on their way: this waits for their edit, not for the batch now running.
+      pending = true;
+      commands.whenSent(() => ran.push("second"));
+    });
+
+    // Two edits recorded in one tick (a drop's copy and a recorded edit, say): two microtasks.
+    commands.edited();
+    commands.edited();
+    await microtasks();
+    await microtasks();
+    expect(ran).toEqual(["first"]);
+
+    // Its own edit runs it.
+    commands.edited();
+    await microtasks();
+    expect(ran).toEqual(["first", "second"]);
+  });
+
+  it("runs that held action once, after the first, at its timeout if its own edit never comes (#2460)", async () => {
+    const commands = setup();
+    pending = true;
+    commands.whenSent(() => {
+      ran.push("first");
+      pending = true;
+      commands.whenSent(() => ran.push("second"));
+    });
+    commands.edited();
+    commands.edited();
+    await microtasks();
+    await microtasks();
+    expect(ran).toEqual(["first"]);
+
+    // No edit of its own: it waits out its timeout, 500 ms here (RICH_TEXT_FLUSH_TIMEOUT_MS in
+    // the engine), from when it was held.
+    vi.advanceTimersByTime(499);
+    expect(ran).toEqual(["first"]);
+    vi.advanceTimersByTime(1);
+    expect(ran).toEqual(["first", "second"]);
+    // And only then: nothing left to run it again.
+    vi.advanceTimersByTime(1_000);
+    commands.edited();
+    await microtasks();
+    expect(ran).toEqual(["first", "second"]);
+  });
+
   it("never holds Esc back", () => {
     const commands = setup();
     pending = true;
