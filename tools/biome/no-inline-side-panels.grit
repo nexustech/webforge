@@ -9,7 +9,7 @@
 // any case only with its `i` flag, so `/^Hide Right Panels$/`, another control's name, isn't, but
 // `/^Hide Right Panels$/i` is (#2456). So is the Panels menu's own item, named exactly "Left
 // Panels" or "Right Panels" (`PanelsMenu.tsx`): find it with a case-sensitive regex instead,
-// `getByRole("menuitemcheckbox", { name: /^Left Panels$/ })`. A test's title or step is refused
+// `getByRole("menuitemcheckbox", { name: /^Left Panels/ })`. A test's title or step is refused
 // only when it holds "Left panels" or "Right panels" as written, case and all ("hides the left
 // panels" isn't): reword it, or keep it with a `biome-ignore` that says why. Gets past it: a
 // concatenated string, a part of the name ("left panel"), a regex that spells the space or the
