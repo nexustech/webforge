@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`buildSite: cancelled, followed, and reading bytes when needed (R15) > keeps its events, files and warnings in the order they come (#1996) 1`] = `
+exports[`buildSite: cancelled, followed, and reading bytes when needed (R15) > writes its files, and tells its events and warnings, in its stages' order (#1996) 1`] = `
 {
   "events": [
     {
@@ -50,33 +50,6 @@ exports[`buildSite: cancelled, followed, and reading bytes when needed (R15) > k
       "stage": "fonts",
     },
   ],
-  "files": [
-    "about.html",
-    "apple-touch-icon.png",
-    "assets/css/custom.dfce09b7de.css",
-    "assets/css/site.371222a719.css",
-    "assets/fonts/inter-latin-ext-wght-italic.woff2",
-    "assets/fonts/inter-latin-ext-wght-normal.woff2",
-    "assets/fonts/inter-latin-wght-italic.woff2",
-    "assets/fonts/inter-latin-wght-normal.woff2",
-    "assets/icons/icon-192.png",
-    "assets/icons/icon-512.png",
-    "assets/img/hero-1280.jpg",
-    "assets/img/hero-1280.webp",
-    "assets/img/hero-1600.jpg",
-    "assets/img/hero-1600.webp",
-    "assets/img/hero-640.jpg",
-    "assets/img/hero-640.webp",
-    "assets/img/hero-share.jpg",
-    "assets/js/custom.a4dcf90fa3.js",
-    "assets/js/webforge.17ada0eb63.js",
-    "favicon.ico",
-    "files/price-list.pdf",
-    "index.html",
-    "robots.txt",
-    "site.webmanifest",
-    "thanks.html",
-  ],
   "warnings": [
     {
       "code": "missing-logo",
@@ -108,6 +81,33 @@ exports[`buildSite: cancelled, followed, and reading bytes when needed (R15) > k
       "detail": "noAddress",
       "page": "about",
     },
+  ],
+  "writes": [
+    "assets/img/hero-640.webp",
+    "assets/img/hero-640.jpg",
+    "assets/img/hero-1280.webp",
+    "assets/img/hero-1280.jpg",
+    "assets/img/hero-1600.webp",
+    "assets/img/hero-1600.jpg",
+    "favicon.ico",
+    "apple-touch-icon.png",
+    "assets/icons/icon-192.png",
+    "assets/icons/icon-512.png",
+    "assets/img/hero-share.jpg",
+    "files/price-list.pdf",
+    "assets/css/site.#.css",
+    "index.html",
+    "about.html",
+    "thanks.html",
+    "robots.txt",
+    "site.webmanifest",
+    "assets/js/webforge.#.js",
+    "assets/css/custom.#.css",
+    "assets/js/custom.#.js",
+    "assets/fonts/inter-latin-wght-normal.woff2",
+    "assets/fonts/inter-latin-ext-wght-normal.woff2",
+    "assets/fonts/inter-latin-wght-italic.woff2",
+    "assets/fonts/inter-latin-ext-wght-italic.woff2",
   ],
 }
 `;
