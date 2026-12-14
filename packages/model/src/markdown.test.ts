@@ -185,7 +185,7 @@ describe("Markdown that never closes (#974)", () => {
       ["_**_**_", "<em><strong>_</strong></em>"],
       ["*__*__*", "<em><strong>*</strong></em>"],
       ["**__**__", "<strong>__</strong>__"],
-    ]) {
+    ] as const) {
       expect(inlineMarkdown(text), text).toBe(html);
       expect(markdownToRichText(text), text).toBe(`<p>${html}</p>`);
     }
