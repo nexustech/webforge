@@ -179,6 +179,16 @@ describe("Markdown that never closes (#974)", () => {
     expect(inlineMarkdown("*__a__*")).toBe("<em><strong>a</strong></em>");
     expect(inlineMarkdown("_**a**_")).toBe("<em><strong>a</strong></em>");
     expect(inlineMarkdown("***a***")).toBe("<strong><em>a</em></strong>");
+    // A whole earlier element is something, even when its text is this pass's mark (#2492); an
+    // element the mark opens inside isn't, so `**__**__` gets no italics around a lone `_`.
+    for (const [text, html] of [
+      ["_**_**_", "<em><strong>_</strong></em>"],
+      ["*__*__*", "<em><strong>*</strong></em>"],
+      ["**__**__", "<strong>__</strong>__"],
+    ] as const) {
+      expect(inlineMarkdown(text), text).toBe(html);
+      expect(markdownToRichText(text), text).toBe(`<p>${html}</p>`);
+    }
     // A form line: several blanks, and real emphasis beside them, which stays (PR 2489's review).
     for (const text of [
       "Sign: ____ date: ____",
