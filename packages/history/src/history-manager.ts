@@ -196,11 +196,11 @@ const NO_SELECTION: SelectionAdapter<null> = { get: () => null, restore: () => u
  * stops at the first listener that throws, so the ones after it (autosave, the canvas) would miss
  * a change that did happen. So it tells them itself, with {@link runEach}: `set` throws the first
  * error once all have been told, and each further one reaches the window's error reporting on a
- * tick of its own ({@link throwAfter}), where zustand's loop dropped them (#2491).
+ * tick of its own ({@link throwAfter}), where they used to be dropped (#2491).
  *
- * It tells the listeners as they are while it goes, not a copy taken first, as zustand did: React
- * unsubscribes a component that a listener's synchronous render unmounts, and a copy would still
- * tell it. Deliberately unlike the engine's `runHistoryHandlers`, which runs a copy, so that a
+ * It tells the listeners as they are while it goes, as zustand's own loop did, not a copy taken
+ * first: React unsubscribes a component that a listener's synchronous render unmounts, and a copy
+ * would still tell it. Deliberately unlike the engine's `runHistoryHandlers`, which runs a copy, so that a
  * handler subscribing again isn't run again in the same round (#2461).
  */
 function createTellingStore<T>(initial: T) {

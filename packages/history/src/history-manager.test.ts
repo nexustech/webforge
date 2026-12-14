@@ -934,6 +934,26 @@ describe("createHistoryManager", () => {
       expect(history.isChanging()).toBe(false);
     });
 
+    it("tells a listener subscribed twice twice, and each stop takes away only its own (#2491)", () => {
+      const { history } = setup();
+      const told = vi.fn();
+      const stopFirst = history.document.subscribe(told);
+      const stopSecond = history.document.subscribe(told);
+
+      history.run("Edit", (draft) => {
+        draft.title = "Once";
+      });
+      expect(told).toHaveBeenCalledTimes(2);
+
+      stopFirst();
+      history.run("Edit", (draft) => {
+        draft.title = "Twice";
+      });
+      stopSecond();
+
+      expect(told).toHaveBeenCalledTimes(3);
+    });
+
     it("doesn't tell a subscriber taken away by one told before it, in the same change (#2491)", () => {
       const { history } = setup();
       const later = vi.fn();
