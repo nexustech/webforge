@@ -605,7 +605,11 @@ describe("createPuckEngine", () => {
     });
     const second = vi.fn(() => true);
     framed.onHistoryCommand(second);
-    const frame = host.querySelector("iframe")?.contentWindow;
+    // The canvas's own window, whose KeyboardEvent its listener takes.
+    const frame = host.querySelector("iframe")?.contentWindow as
+      | (Window & typeof globalThis)
+      | null
+      | undefined;
     if (frame === null || frame === undefined) throw new Error("no canvas frame");
     // The error's report, on a tick of its own: caught here, as the window's error reporting would.
     const later: (() => void)[] = [];
