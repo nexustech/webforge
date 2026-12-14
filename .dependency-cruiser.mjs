@@ -171,6 +171,9 @@ export default {
           // Declared subpath export: @webforge/editor-ui/testing (settles Sonner's toasts after each
           // test, #1487), for tests only, so the app's bundle doesn't carry it.
           "^packages/editor-ui/src/testing\\.ts$",
+          // Declared subpath export: @webforge/site-check/testing (the fixture its read-count test and
+          // the Site Check benchmarks share, #2324).
+          "^packages/site-check/src/testing\\.ts$",
           // Declared subpath export: @webforge/editor-ui/simple-mode (what Simple mode never shows,
           // and a render or a story at either level, #1738), for tests and stories only.
           "^packages/editor-ui/src/simple-mode\\.ts$",
