@@ -8,10 +8,10 @@
     "./puck-dom": "./src/puck/puck-dom.ts"
   },
   "devDependencies": {
-    "@webforge/test-run": "workspace:*",
     "@dnd-kit/react": "0.4.0",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
+    "@webforge/test-run": "workspace:*",
     "fast-check": "4.10.2",
     "happy-dom": "21.0.4",
     "vitest": "catalog:"

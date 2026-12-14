@@ -330,7 +330,7 @@ export default {
         "@webforge/test-run sits below every package, so any package's tests may take it " +
         "without a loop turbo refuses (PR 2465): it takes nothing of ours.",
       from: { path: "^packages/test-run/" },
-      to: { path: "^(packages|apps)/", pathNot: "^packages/test-run/" },
+      to: { path: "^(packages|apps|tools|e2e|bench)/", pathNot: "^packages/test-run/" },
     },
     {
       name: "renderer-areas-through-index",
