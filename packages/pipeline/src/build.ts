@@ -294,6 +294,275 @@ function allNodes(site: SiteSnapshot): NodeDoc[] {
   ];
 }
 
+/** What each stage of a build writes to, and its cancelling (#1996). */
+type BuildState = {
+  /** The site's files, by path. */
+  readonly files: Map<string, Uint8Array>;
+  readonly warnings: BuildWarning[];
+  readonly signal: AbortSignal | undefined;
+};
+
+/** What a site uses: its behaviours, and the Media and documents it shows or links to. */
+function collectUsed(
+  site: SiteSnapshot,
+  library: ComponentLibrary,
+  analytics: SiteSnapshot["analytics"],
+) {
+  let behaviours: ReturnType<typeof behavioursUsedBy>;
+  let mediaIds: Set<string>;
+  let documentIds: Set<string>;
+  try {
+    behaviours = behavioursUsedBy(allNodes(site), library);
+    if (site.pages.some((page) => showsBackToTop(site, page))) {
+      behaviours = [...behaviours, "back-to-top" as const].sort();
+    }
+    // The theme's Animations (5.44, MO-1): its sections move in, whether or not one sets its own.
+    if (themeMoves(site.theme.animations) && !behaviours.includes("animate")) {
+      behaviours = [...behaviours, "animate" as const].sort();
+    }
+    if (analytics !== undefined) {
+      behaviours = [...behaviours, "consent" as const].sort();
+    }
+    // The section in view, on a page the menu links into, unless the Header turns it off (5.10b).
+    if (highlightsSectionInView(site.menu, site.layout.header)) {
+      behaviours = [...behaviours, "section-spy" as const].sort();
+    }
+    mediaIds = mediaUsedBy(allNodes(site), library);
+    // The Header's logo from Site Settings (HF-1), as any picture a page shows: WebP and a fallback.
+    if (site.logo !== undefined) mediaIds.add(site.logo);
+    // And its logo for dark backgrounds (HH-2), which it shows on a dark colour.
+    if (site.logoOnDark !== undefined) mediaIds.add(site.logoOnDark);
+    // The pictures of posts their Blog's design shows (6.10a).
+    for (const id of site.pages.flatMap(itemPicturesShown)) mediaIds.add(id);
+    // And every published post's picture, which Latest posts' cards and the Blog's own pages
+    // show whether or not its design does (6.10b).
+    for (const id of collectionPictures(site.collections)) mediaIds.add(id);
+    documentIds = documentsLinkedBy(allNodes(site), library);
+    // Documents the navigation menu links to are exported too.
+    for (const item of site.menu?.items.flatMap((entry) =>
+      entry.kind === "group" ? entry.children : [entry],
+    ) ?? []) {
+      if ((item.kind === "link" || item.kind === "button") && item.link.kind === "file") {
+        documentIds.add(item.link.mediaId);
+      }
+    }
+  } catch (error) {
+    if (error instanceof UnknownComponentError) {
+      throw new BuildError("unknown-component", error.message);
+    }
+    throw error;
+  }
+  return { behaviours, mediaIds, documentIds };
+}
+
+/** The images a site's pages show, as the image stage made them. */
+type ImagesMade = {
+  readonly images: Map<string, ResolvedImage>;
+  /** The images gone from Media that a page still shows. */
+  readonly missing: Set<string>;
+  readonly icons: readonly SiteIcon[];
+  /** Each page's share picture's path, by the page's path. */
+  readonly shareImages: Map<string, string>;
+};
+
+/**
+ * The images stage (1.16, 3.4): each image a page shows, then the favicon set from Site Settings'
+ * icon and each page's share picture, a progress event before each. Images first, as pages need
+ * their sizes and file names. An image deleted from Media while a page still places it is left out
+ * there, with a warning, rather than failing the export.
+ */
+async function* imageStage(
+  state: BuildState,
+  site: SiteSnapshot,
+  mediaIds: ReadonlySet<string>,
+  resources: PipelineResources,
+): AsyncGenerator<BuildEvent, ImagesMade> {
+  const { files, warnings, signal } = state;
+  const images = new Map<string, ResolvedImage>();
+  const missing = new Set<string>();
+  const imageIds = [...mediaIds].sort();
+  // The hash keys the cache, so an image found there is never read.
+  const originalOf = (item: MediaItem) => ({
+    hash: item.hash ?? sha256(item.data ?? new Uint8Array()),
+    read: () => bytesOf(item, resources),
+  });
+  // The stage counts the favicon set and each share picture too (3.4), made after the images.
+  const shareIds = [
+    ...new Set(
+      site.pages.flatMap((page) => (page.shareImage === undefined ? [] : [page.shareImage])),
+    ),
+  ];
+  const imagesTotal = imageIds.length + (site.icon === undefined ? 0 : 1) + shareIds.length;
+  let imagesDone = 0;
+  /**
+   * One step of the stage: stops if cancelled, tells its progress, then makes `item`'s files with
+   * `make` as it decodes; nothing for an item gone from Media.
+   */
+  async function* step<T>(
+    item: MediaItem | undefined,
+    make: (item: MediaItem) => Promise<T>,
+  ): AsyncGenerator<BuildEvent, T | undefined> {
+    stopIfCancelled(signal);
+    yield { stage: "images", done: imagesDone++, total: imagesTotal };
+    return item === undefined ? undefined : await decodingOf(item, () => make(item));
+  }
+  const mediaById = new Map(site.media.map((item) => [item.id, item]));
+  for (const id of imageIds) {
+    const processed = yield* step(
+      site.media.find((media) => media.id === id),
+      (item) =>
+        processImage(item, originalOf(item), resources.codecs, { cache: resources.imageCache }),
+    );
+    if (processed === undefined) {
+      missing.add(id);
+      continue;
+    }
+    for (const file of processed.files) {
+      files.set(`assets/img/${file.path}`, file.data);
+    }
+    images.set(id, processed.image);
+  }
+  // A logo gone from Media: one warning for the site, as the icon's, not one for every page's Header
+  // (`pageRender` leaves it out of each page's).
+  if (site.logo !== undefined && missing.has(site.logo)) {
+    warnings.push({ code: "missing-logo", page: "", detail: site.logo });
+  }
+  // The logo for dark backgrounds gone (HH-2): one for the site too, the Header showing the logo.
+  if (site.logoOnDark !== undefined && missing.has(site.logoOnDark)) {
+    warnings.push({ code: "missing-logo-on-dark", page: "", detail: site.logoOnDark });
+  }
+
+  // The favicon set from Site Settings' icon, and each page's share picture (3.4).
+  let icons: readonly SiteIcon[] = [];
+  if (site.icon !== undefined) {
+    const made = yield* step(mediaById.get(site.icon), (icon) =>
+      iconFiles(icon, originalOf(icon), resources.codecs, resources.imageCache),
+    );
+    for (const file of made?.files ?? []) files.set(file.path, file.data);
+    icons = made?.icons ?? [];
+    // Deleted from Media since, or too small for the smallest icon: the site has no favicon.
+    if (made === undefined) {
+      warnings.push({ code: "missing-icon", page: "", detail: site.icon });
+    } else if (made.files.length === 0) {
+      warnings.push({ code: "small-icon", page: "", detail: site.icon });
+    }
+  }
+  const shareFiles = new Map<string, string | undefined>();
+  for (const id of shareIds) {
+    const made = yield* step(mediaById.get(id), (item) =>
+      shareImageFile(item, originalOf(item), resources.codecs, resources.imageCache),
+    );
+    if (made !== undefined) files.set(made.path, made.data);
+    shareFiles.set(id, made?.path);
+  }
+  const shareImages = new Map<string, string>();
+  for (const page of site.pages) {
+    if (page.shareImage === undefined) continue;
+    const path = shareFiles.get(page.shareImage);
+    if (path === undefined) {
+      // Deleted from Media since: the page is shared without a picture.
+      warnings.push({ code: "missing-image", page: page.path, detail: page.shareImage });
+    } else {
+      shareImages.set(page.path, path);
+    }
+  }
+  return { images, missing, icons, shareImages };
+}
+
+/**
+ * The documents pages link to, copied unchanged under their Media name (1.28), with their paths by
+ * id. Documents nothing links to aren't exported; a link to one deleted from Media goes nowhere.
+ */
+async function documentStage(
+  state: BuildState,
+  site: SiteSnapshot,
+  documentIds: ReadonlySet<string>,
+  resources: PipelineResources,
+): Promise<Map<string, string>> {
+  const { files, signal } = state;
+  const documentPaths = new Map<string, string>();
+  for (const id of [...documentIds].sort()) {
+    stopIfCancelled(signal);
+    const item = site.documents?.find((document) => document.id === id);
+    if (item === undefined) continue;
+    const data = await bytesOf(item, resources, item.mimeType);
+    if (data === undefined) continue;
+    const path = `files/${item.name}.${DOCUMENT_EXTENSIONS[item.mimeType]}`;
+    files.set(path, data);
+    documentPaths.set(id, path);
+  }
+  return documentPaths;
+}
+
+/**
+ * The site's scripts and its own code: webforge.js from the behaviours it uses, the files kept
+ * with it, and its custom.css and custom.js. Nothing is written yet, as the pages name them.
+ */
+async function codeStage(
+  state: BuildState,
+  site: SiteSnapshot,
+  behaviours: readonly (keyof typeof BEHAVIOUR_SCRIPTS)[],
+  minify: boolean,
+  resources: PipelineResources,
+) {
+  const { warnings, signal } = state;
+  const readableScript =
+    behaviours.length === 0
+      ? undefined
+      : [
+          "/* webforge.js: behaviours for this site's components. Classic script, no modules. */",
+          // defineComponent checks every behaviour a component names is in behaviours/.
+          ...behaviours.flatMap((name) => BEHAVIOUR_SCRIPTS[name]?.trim() ?? []),
+          "",
+        ].join("\n\n");
+  // Minified before it's named, so its name still changes only when it does.
+  const script =
+    readableScript !== undefined && minify ? await minifiedJs(readableScript) : readableScript;
+  const scriptPath =
+    script === undefined ? undefined : `assets/js/webforge.${contentHash(script)}.js`;
+
+  // The site's own code (F-ED-15, 3.9): custom.css after the site's stylesheet and custom.js after
+  // webforge.js, each a file of its own and as the person wrote it, *Minify output* or not, as
+  // Custom Code's scripts and styles are.
+  // The files kept with the site (Download and bundle, 3.9), which its code names by address. One
+  // whose bytes the site file doesn't have keeps its address, and the report says so.
+  const vendorFiles = new Map<string, Uint8Array>();
+  const bundled: BundledFile[] = [];
+  for (const file of site.code?.bundled ?? []) {
+    stopIfCancelled(signal);
+    const data = await bytesOf({ hash: file.hash }, resources, file.mime);
+    if (data === undefined) {
+      warnings.push({ code: "missing-kept-file", page: "", detail: file.file });
+      continue;
+    }
+    bundled.push(file);
+    vendorFiles.set(`assets/vendor/${file.file}`, data);
+  }
+  // custom.css is in assets/css/, two folders from the site's root.
+  const customCssText = ownCode(site.code?.css);
+  const customCss =
+    customCssText === undefined ? undefined : toBundled(bundled, "../../")(customCssText);
+  const customCssPath =
+    customCss === undefined ? undefined : `assets/css/custom.${contentHash(customCss)}.css`;
+  const customJs = ownCode(site.code?.js);
+  const customJsPath =
+    customJs === undefined ? undefined : `assets/js/custom.${contentHash(customJs)}.js`;
+  if (customJs !== undefined) {
+    const line = await scriptMistake(customJs);
+    if (line !== undefined) warnings.push({ code: "custom-script", page: "", detail: `${line}` });
+  }
+  return {
+    script,
+    scriptPath,
+    vendorFiles,
+    bundled,
+    customCss,
+    customCssPath,
+    customJs,
+    customJsPath,
+  };
+}
+
 /**
  * Builds a self-contained static site from a snapshot (export pipeline stages 2–9): flat
  * `page.html` files with relative links (X1), readable CSS compiled from the classes used,
@@ -362,213 +631,35 @@ export async function* buildEvents(
       page: unwritable.title,
     });
   }
+  const state: BuildState = {
+    files: new Map<string, Uint8Array>(),
+    warnings: [],
+    signal,
+  };
+  const { files, warnings } = state;
   const text = new TextEncoder();
-  const files = new Map<string, Uint8Array>();
-  const warnings: BuildWarning[] = [];
 
   // Google Analytics and its consent banner (3.8, B4), never in a preview: it would count the
   // person's own visits.
   const analytics = run.mode === "preview" ? undefined : site.analytics;
-  let behaviours: ReturnType<typeof behavioursUsedBy>;
-  let mediaIds: Set<string>;
-  let documentIds: Set<string>;
-  try {
-    behaviours = behavioursUsedBy(allNodes(site), library);
-    if (site.pages.some((page) => showsBackToTop(site, page))) {
-      behaviours = [...behaviours, "back-to-top" as const].sort();
-    }
-    // The theme's Animations (5.44, MO-1): its sections move in, whether or not one sets its own.
-    if (themeMoves(site.theme.animations) && !behaviours.includes("animate")) {
-      behaviours = [...behaviours, "animate" as const].sort();
-    }
-    if (analytics !== undefined) {
-      behaviours = [...behaviours, "consent" as const].sort();
-    }
-    // The section in view, on a page the menu links into, unless the Header turns it off (5.10b).
-    if (highlightsSectionInView(site.menu, site.layout.header)) {
-      behaviours = [...behaviours, "section-spy" as const].sort();
-    }
-    mediaIds = mediaUsedBy(allNodes(site), library);
-    // The Header's logo from Site Settings (HF-1), as any picture a page shows: WebP and a fallback.
-    if (site.logo !== undefined) mediaIds.add(site.logo);
-    // And its logo for dark backgrounds (HH-2), which it shows on a dark colour.
-    if (site.logoOnDark !== undefined) mediaIds.add(site.logoOnDark);
-    // The pictures of posts their Blog's design shows (6.10a).
-    for (const id of site.pages.flatMap(itemPicturesShown)) mediaIds.add(id);
-    // And every published post's picture, which Latest posts' cards and the Blog's own pages
-    // show whether or not its design does (6.10b).
-    for (const id of collectionPictures(site.collections)) mediaIds.add(id);
-    documentIds = documentsLinkedBy(allNodes(site), library);
-    // Documents the navigation menu links to are exported too.
-    for (const item of site.menu?.items.flatMap((entry) =>
-      entry.kind === "group" ? entry.children : [entry],
-    ) ?? []) {
-      if ((item.kind === "link" || item.kind === "button") && item.link.kind === "file") {
-        documentIds.add(item.link.mediaId);
-      }
-    }
-  } catch (error) {
-    if (error instanceof UnknownComponentError) {
-      throw new BuildError("unknown-component", error.message);
-    }
-    throw error;
-  }
-
-  // Images first: pages need their sizes and file names. An image deleted from Media while a page
-  // still places it is left out there, with a warning, rather than failing the export (1.16).
-  const images = new Map<string, ResolvedImage>();
-  const missing = new Set<string>();
-  const imageIds = [...mediaIds].sort();
-  // The hash keys the cache, so an image found there is never read.
-  const originalOf = (item: MediaItem) => ({
-    hash: item.hash ?? sha256(item.data ?? new Uint8Array()),
-    read: () => bytesOf(item, resources),
-  });
-  // The stage counts the favicon set and each share picture too (3.4), made after the images.
-  const shareIds = [
-    ...new Set(
-      site.pages.flatMap((page) => (page.shareImage === undefined ? [] : [page.shareImage])),
-    ),
-  ];
-  const imagesTotal = imageIds.length + (site.icon === undefined ? 0 : 1) + shareIds.length;
-  let imagesDone = 0;
-  for (const id of imageIds) {
-    stopIfCancelled(signal);
-    yield { stage: "images", done: imagesDone++, total: imagesTotal };
-    const item = site.media.find((media) => media.id === id);
-    if (item === undefined) {
-      missing.add(id);
-      continue;
-    }
-    const processed = await decodingOf(item, () =>
-      processImage(item, originalOf(item), resources.codecs, { cache: resources.imageCache }),
-    );
-    if (processed === undefined) {
-      missing.add(id);
-      continue;
-    }
-    for (const file of processed.files) {
-      files.set(`assets/img/${file.path}`, file.data);
-    }
-    images.set(id, processed.image);
-  }
-  // A logo gone from Media: one warning for the site, as the icon's, not one for every page's Header
-  // (`pageRender` leaves it out of each page's).
-  if (site.logo !== undefined && missing.has(site.logo)) {
-    warnings.push({ code: "missing-logo", page: "", detail: site.logo });
-  }
-  // The logo for dark backgrounds gone (HH-2): one for the site too, the Header showing the logo.
-  if (site.logoOnDark !== undefined && missing.has(site.logoOnDark)) {
-    warnings.push({ code: "missing-logo-on-dark", page: "", detail: site.logoOnDark });
-  }
-
-  // The favicon set from Site Settings' icon, and each page's share picture (3.4).
-  const mediaById = new Map(site.media.map((item) => [item.id, item]));
-  let icons: readonly SiteIcon[] = [];
-  if (site.icon !== undefined) {
-    stopIfCancelled(signal);
-    yield { stage: "images", done: imagesDone++, total: imagesTotal };
-    const icon = mediaById.get(site.icon);
-    const made =
-      icon === undefined
-        ? undefined
-        : await decodingOf(icon, () =>
-            iconFiles(icon, originalOf(icon), resources.codecs, resources.imageCache),
-          );
-    for (const file of made?.files ?? []) files.set(file.path, file.data);
-    icons = made?.icons ?? [];
-    // Deleted from Media since, or too small for the smallest icon: the site has no favicon.
-    if (made === undefined) {
-      warnings.push({ code: "missing-icon", page: "", detail: site.icon });
-    } else if (made.files.length === 0) {
-      warnings.push({ code: "small-icon", page: "", detail: site.icon });
-    }
-  }
-  const shareFiles = new Map<string, string | undefined>();
-  for (const id of shareIds) {
-    stopIfCancelled(signal);
-    yield { stage: "images", done: imagesDone++, total: imagesTotal };
-    const item = mediaById.get(id);
-    const made =
-      item === undefined
-        ? undefined
-        : await decodingOf(item, () =>
-            shareImageFile(item, originalOf(item), resources.codecs, resources.imageCache),
-          );
-    if (made !== undefined) files.set(made.path, made.data);
-    shareFiles.set(id, made?.path);
-  }
-  const shareImages = new Map<string, string>();
-  for (const page of site.pages) {
-    if (page.shareImage === undefined) continue;
-    const path = shareFiles.get(page.shareImage);
-    if (path === undefined) {
-      // Deleted from Media since: the page is shared without a picture.
-      warnings.push({ code: "missing-image", page: page.path, detail: page.shareImage });
-    } else {
-      shareImages.set(page.path, path);
-    }
-  }
-
-  // Documents pages link to, copied unchanged under their Media name (1.28). Documents nothing
-  // links to aren't exported; a link to one deleted from Media goes nowhere, with a warning.
-  const documentPaths = new Map<string, string>();
-  for (const id of [...documentIds].sort()) {
-    stopIfCancelled(signal);
-    const item = site.documents?.find((document) => document.id === id);
-    if (item === undefined) continue;
-    const data = await bytesOf(item, resources, item.mimeType);
-    if (data === undefined) continue;
-    const path = `files/${item.name}.${DOCUMENT_EXTENSIONS[item.mimeType]}`;
-    files.set(path, data);
-    documentPaths.set(id, path);
-  }
-
-  const readableScript =
-    behaviours.length === 0
-      ? undefined
-      : [
-          "/* webforge.js: behaviours for this site's components. Classic script, no modules. */",
-          // defineComponent checks every behaviour a component names is in behaviours/.
-          ...behaviours.flatMap((name) => BEHAVIOUR_SCRIPTS[name]?.trim() ?? []),
-          "",
-        ].join("\n\n");
-  // Minified before it's named, so its name still changes only when it does.
-  const script =
-    readableScript !== undefined && minify ? await minifiedJs(readableScript) : readableScript;
-  const scriptPath =
-    script === undefined ? undefined : `assets/js/webforge.${contentHash(script)}.js`;
-
-  // The site's own code (F-ED-15, 3.9): custom.css after the site's stylesheet and custom.js after
-  // webforge.js, each a file of its own and as the person wrote it, *Minify output* or not, as
-  // Custom Code's scripts and styles are.
-  // The files kept with the site (Download and bundle, 3.9), which its code names by address. One
-  // whose bytes the site file doesn't have keeps its address, and the report says so.
-  const vendorFiles = new Map<string, Uint8Array>();
-  const bundled: BundledFile[] = [];
-  for (const file of site.code?.bundled ?? []) {
-    stopIfCancelled(signal);
-    const data = await bytesOf({ hash: file.hash }, resources, file.mime);
-    if (data === undefined) {
-      warnings.push({ code: "missing-kept-file", page: "", detail: file.file });
-      continue;
-    }
-    bundled.push(file);
-    vendorFiles.set(`assets/vendor/${file.file}`, data);
-  }
-  // custom.css is in assets/css/, two folders from the site's root.
-  const customCssText = ownCode(site.code?.css);
-  const customCss =
-    customCssText === undefined ? undefined : toBundled(bundled, "../../")(customCssText);
-  const customCssPath =
-    customCss === undefined ? undefined : `assets/css/custom.${contentHash(customCss)}.css`;
-  const customJs = ownCode(site.code?.js);
-  const customJsPath =
-    customJs === undefined ? undefined : `assets/js/custom.${contentHash(customJs)}.js`;
-  if (customJs !== undefined) {
-    const line = await scriptMistake(customJs);
-    if (line !== undefined) warnings.push({ code: "custom-script", page: "", detail: `${line}` });
-  }
+  const { behaviours, mediaIds, documentIds } = collectUsed(site, library, analytics);
+  const { images, missing, icons, shareImages } = yield* imageStage(
+    state,
+    site,
+    mediaIds,
+    resources,
+  );
+  const documentPaths = await documentStage(state, site, documentIds, resources);
+  const {
+    script,
+    scriptPath,
+    vendorFiles,
+    bundled,
+    customCss,
+    customCssPath,
+    customJs,
+    customJsPath,
+  } = await codeStage(state, site, behaviours, minify, resources);
 
   // Render every page, then compile one stylesheet from all the classes they use.
   /** Renders `page`'s regions: its Header, content and Footer, as `pageRender` sets them up. */
