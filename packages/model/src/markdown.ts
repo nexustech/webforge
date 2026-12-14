@@ -170,9 +170,10 @@ function elementsOf(text: string): Elements {
  * A run of the mark is one delimiter run, as in CommonMark (#2416): one followed by a space can't
  * open, and one right after a space can't close, so a form's `Sign: ____ date: ____` stays as
  * written. And it wraps something other than its own mark: a run with nothing between, as a fill-in
- * blank's `______` or `******`, stays text. The other mark is something, and so is an earlier
- * element's text, but for this pass's mark: spaces aren't. So `_**_**_`, which CommonMark makes
- * `<em><strong>_</strong></em>`, stays `_<strong>_</strong>_` (#2492).
+ * blank's `______` or `******`, stays text. Something is any character except this pass's mark.
+ * Spaces aren't something. A whole earlier element is something, whatever its text, so `_**_**_`
+ * is `<em><strong>_</strong></em>`, as in CommonMark (#2492). An element the mark opens inside
+ * isn't, so `**__**__` stays `<strong>__</strong>__`.
  */
 function emphasis(text: string, mark: string, tag: "strong" | "em", flanked: boolean): string {
   if (!text.includes(mark)) return text;
@@ -187,16 +188,22 @@ function emphasis(text: string, mark: string, tag: "strong" | "em", flanked: boo
   };
   const elements = elementsOf(text);
   // How many characters before each position are something to wrap: not the mark, not a space and
-  // not a tag's own markup (an element's text is). Counted once, so a pair's check is a subtraction
-  // and the pass stays linear (#974).
+  // not a tag's own markup (an element's text is). An earlier element counts once more, at its
+  // opening tag, so a pair around it holds something whatever its text is (#2492); a mark inside
+  // the element starts after that tag. Counted once, so a pair's check is a subtraction and the
+  // pass stays linear (#974).
   const something = new Int32Array(length + 1);
   for (let at = 0, tagEnds = 0; at < length; at++) {
+    let opensElement = false;
     if (at >= tagEnds && text.charAt(at) === "<") {
       const tag = EMPHASIS_TAGS.find((t) => text.startsWith(t, at));
-      if (tag !== undefined) tagEnds = at + tag.length;
+      if (tag !== undefined) {
+        tagEnds = at + tag.length;
+        opensElement = !tag.startsWith("</");
+      }
     }
     const code = text.charCodeAt(at);
-    const counts = at >= tagEnds && code !== markCode && !isSpace(code);
+    const counts = opensElement || (at >= tagEnds && code !== markCode && !isSpace(code));
     something[at + 1] = (something[at] ?? 0) + (counts ? 1 : 0);
   }
   // Where each run of the mark's character ends, and where it starts: a run is one delimiter run,
