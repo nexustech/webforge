@@ -49,9 +49,10 @@ export function deferredCommands(
     // The actions held so far: one held back while these run waits for its own send.
     const { actions } = waiting;
     waiting = null;
-    // Each runs even if one before it throws, so a save waiting behind a failed Undo still goes
-    // ahead (#2437). Their errors are thrown once all have run, never swallowed: the first now,
-    // each further one on a tick of its own.
+    // Each runs even if one before it throws (a split, say, or a `runNow` that throws), so a save
+    // waiting behind it still goes ahead (#2437). The canvas's own `runNow` never throws: it reports
+    // its handlers' errors itself (#2461). Their errors are thrown once all have run, never
+    // swallowed: the first now, each further one on a tick of its own.
     throwAfter(runEach(actions, (action) => action()));
   };
   /** Holds `action` back if keystrokes are on their way; true if it did. */

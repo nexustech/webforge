@@ -17,9 +17,9 @@ export function runEach<T>(items: Iterable<T>, run: (item: T) => void): unknown[
 
 /**
  * Throws the first of `errors` now, and each further one on a tick of its own; nothing when there
- * are none. For a caller whose own caller should see the failure as it happens: `deferredCommands`'
- * held actions (#2437), which run from a timer or a microtask, where a throw reaches the window's
- * error reporting anyway.
+ * are none. `deferredCommands`' held actions use it (#2437): they run from a timer or a microtask,
+ * where a throw reaches the window's error reporting as {@link reportLater}'s would, so it keeps
+ * #2437's behaviour and its tests as they were, not a caller that needs the throw at once.
  */
 export function throwAfter(errors: readonly unknown[]): void {
   const [first, ...more] = errors;

@@ -157,7 +157,7 @@ describe("deferredCommands when a held action throws (#2437)", () => {
   /** What ran, in order: the commands, then the names of the actions. */
   let ran: string[];
   let pending: boolean;
-  /** The commands whose run throws, as an Undo that fails would. */
+  /** The commands whose `runNow` throws: a held action that fails, as `deferredCommands` meets it. */
   let failing: Set<HistoryCommand>;
   const setup = () =>
     deferredCommands(
