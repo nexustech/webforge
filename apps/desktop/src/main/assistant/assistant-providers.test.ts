@@ -98,6 +98,8 @@ describe("the assistant's providers, by kind (#2004, ADR 0026 §2)", () => {
 
   it("is the one module of the assistant that tells providers apart by kind", () => {
     // Elsewhere, `provider.kind` is a difference by kind that belongs in this module's entries.
+    // It finds the kind read as `provider.kind` (or `provider?.kind`), as all 21 reads were: a
+    // destructured `{ kind }` would pass it, so a review still looks for those.
     const folder = new URL("./", import.meta.url);
     const readers = readdirSync(folder)
       .filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts"))

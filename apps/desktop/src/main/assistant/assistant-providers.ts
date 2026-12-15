@@ -10,8 +10,9 @@ import { type ModelList, openRouterModels, serverModels } from "./models.js";
 /**
  * The assistant's providers (ADR 0026 §2), by kind: all the assistant does differently for
  * OpenRouter, a local server (Ollama, LM Studio) and another server (#2004). The rest of
- * `main/assistant` asks {@link providerOf} and never reads a provider's kind, so a new kind is
- * added here alone: {@link PROVIDERS} won't compile without its entry.
+ * `main/assistant` asks {@link providerOf} and never reads a provider's kind, so what a new kind
+ * does is added here: {@link PROVIDERS} won't compile without its entry, and its key goes in
+ * {@link PROVIDER_KEYS}. Its settings are also in the IPC's schemas and the assistant's file.
  */
 
 /** OpenRouter's API, up to `/api/v1`. */
@@ -20,6 +21,17 @@ export const OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1";
 /** Where each provider's key is kept: only ever in the credential store. */
 export const OPENROUTER_KEY = assistantCredentialKey("openrouter");
 export const SERVER_KEY = assistantCredentialKey("server");
+
+/** Each kind's key: none for a local server, which takes none. */
+const KEYS = {
+  openrouter: OPENROUTER_KEY,
+  ollama: null,
+  lmstudio: null,
+  server: SERVER_KEY,
+} as const satisfies { readonly [K in ProviderKind]: string | null };
+
+/** Every kind's key, which *Turn off* deletes from this computer. */
+export const PROVIDER_KEYS = Object.values(KEYS).filter((name) => name !== null);
 
 /** A local server's address when Settings gives none. */
 const LOCAL_DEFAULTS = {
@@ -45,10 +57,7 @@ export type ProviderSettings = SettingsOf[ProviderKind];
 type ProviderChoice = NonNullable<Parameters<AssistantApi["update"]>[0]["provider"]>;
 
 /** Where requests go (§4): this computer, OpenRouter, or a named server by its host. */
-type ConsentReach = {
-  readonly reach: "this-computer" | "openrouter" | "server";
-  readonly host?: string;
-};
+type ConsentReach = NonNullable<AssistantStatus["consentReach"]>;
 
 /** An endpoint ready for `streamChat`, and the model to ask; or why there's none. */
 export type EndpointResult =
@@ -116,14 +125,14 @@ function reachAt(baseUrl: string): ConsentReach {
  * `data_collection: "deny"` unless *Allow models that may keep requests* is on.
  */
 const openRouter: Provider = {
-  key: { name: OPENROUTER_KEY, checkUrl: `${OPENROUTER_BASE_URL}/key`, forAddress: false },
+  key: { name: KEYS.openrouter, checkUrl: `${OPENROUTER_BASE_URL}/key`, forAddress: false },
   keySafe: true,
   listsZdr: true,
   reach: { reach: "openrouter" },
   status: (hasKey) => ({ kind: "openrouter", signedIn: hasKey }),
   models: (fetchFn, allowRetaining) => openRouterModels(fetchFn, allowRetaining),
   endpoint: async (credentials, { model, allowRetaining, title }) => {
-    const key = await credentials.get(OPENROUTER_KEY);
+    const key = await credentials.get(KEYS.openrouter);
     if (key === null) return { status: "not-signed-in" };
     return {
       status: "ok",
@@ -148,21 +157,22 @@ function local({ kind, baseUrl }: SettingsOf["ollama" | "lmstudio"]): Provider {
 
 /** Another server, with its key if it has one, never over plain `http:` to another computer. */
 function server({ baseUrl }: SettingsOf["server"]): Provider {
+  const keySafe = keySafeAt(baseUrl);
   return {
-    key: { name: SERVER_KEY, checkUrl: `${baseUrl}/models`, forAddress: true },
-    keySafe: keySafeAt(baseUrl),
+    key: { name: KEYS.server, checkUrl: `${baseUrl}/models`, forAddress: true },
+    keySafe,
     listsZdr: false,
     reach: reachAt(baseUrl),
     status: (hasKey) => ({ kind: "server", baseUrl, hasKey }),
     models: async (fetchFn, _allowRetaining, credentials) => {
-      const key = (await credentials.get(SERVER_KEY)) ?? undefined;
-      if (key !== undefined && !keySafeAt(baseUrl)) return { status: "insecure-server" };
+      const key = (await credentials.get(KEYS.server)) ?? undefined;
+      if (key !== undefined && !keySafe) return { status: "insecure-server" };
       return serverModels(fetchFn, baseUrl, key);
     },
     endpoint: async (credentials, { model }) => {
-      const key = await credentials.get(SERVER_KEY);
+      const key = await credentials.get(KEYS.server);
       if (key === null) return { status: "ok", model, endpoint: { baseUrl } };
-      if (!keySafeAt(baseUrl)) return { status: "insecure-server" };
+      if (!keySafe) return { status: "insecure-server" };
       return { status: "ok", model, endpoint: { baseUrl, key } };
     },
   };

@@ -22,7 +22,7 @@ import { createJsonStore, type JsonStoreFiles } from "../json-store.js";
 import { logFailure } from "../log.js";
 import { recordUsage } from "../usage.js";
 import type { HeldCall, ReplyOutcome, Selection, ToolClient } from "./assistant-loop.js";
-import { OPENROUTER_KEY, providerOf, SERVER_KEY, settingsOf } from "./assistant-providers.js";
+import { OPENROUTER_KEY, PROVIDER_KEYS, providerOf, settingsOf } from "./assistant-providers.js";
 import { streamChat } from "./chat-client.js";
 import { type EndpointResult, endpointFor } from "./endpoint.js";
 import { preselected } from "./models.js";
@@ -306,13 +306,12 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
     const key = chosen.key === null ? null : await options.credentials.get(chosen.key.name);
     const provider = chosen.status(key !== null);
     const now = chosen.reach;
-    const reach = now.reach;
     return {
       enabled: file.consentVersion === ASSISTANT_CONSENT_VERSION && covers(file.consentReach, now),
       consentVersion: file.consentVersion,
       consentReach: file.consentReach,
       provider,
-      reach,
+      reach: now.reach,
       model: file.model,
       month: {
         spentUsd: file.month.spentUsd,
@@ -524,8 +523,7 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
       } else {
         // Turn off: the keys go from this computer; the sites' answers name no secret, and stay.
         options.signIn.cancel();
-        await options.credentials.delete(OPENROUTER_KEY);
-        await options.credentials.delete(SERVER_KEY);
+        for (const name of PROVIDER_KEYS) await options.credentials.delete(name);
         await write((file) => ({ ...file, consentVersion: null, consentReach: null }));
       }
       return changed();
