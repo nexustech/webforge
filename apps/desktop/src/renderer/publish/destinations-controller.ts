@@ -124,7 +124,10 @@ export type DestinationsController = {
   close(): void;
   /** Draws `next`'s form in place of the list. */
   edit(next: Editing): void;
-  /** Back to the list from a form, nothing of it kept: its refusal, or a site a save made. */
+  /**
+   * Back to the list from a form, nothing of it kept: its refusal, or what its save still under way
+   * would set. A site its save made is kept for a later form's same account and name.
+   */
   leave(): void;
   /** The dialog has finished closing: it opens on its list next time, nothing of the form kept. */
   reset(): void;
@@ -150,7 +153,7 @@ export type DestinationsController = {
   cancelRemove(): void;
   /** Removes `listed`, as the question was answered. */
   remove(listed: ListedDestination): void;
-  /** The dialog has gone: what's under way sets nothing more. */
+  /** The dialog has gone: what's under way sets nothing more, and no site made is kept. */
   dispose(): void;
 };
 
@@ -183,6 +186,9 @@ export function createDestinationsController(
   const lifetime = createGenerations(state);
   /** Sets state for what starts now, until `dispose`. */
   const setter = lifetime.setter;
+  // Each form's own (#2474): ended as it's left, as the dialog finishes closing, and by `dispose`,
+  // so a save's answer for a form that has gone sets nothing in the one shown now.
+  const forms = createGenerations(state);
 
   // Whether the dialog is open, and the latest read: only its answer is kept, so a read the dialog
   // closed on, or one a later read overtook, changes nothing.
@@ -208,7 +214,8 @@ export function createDestinationsController(
       },
       () => {
         if (reading !== latest) return;
-        state.setState({ listed: { status: "failed" } });
+        // Counted as an answer (#2474), so a focus waiting for this read doesn't wait on.
+        state.setState(({ reads }) => ({ reads: reads + 1, listed: { status: "failed" } }));
         notify(failureMessage("unknown"));
       },
     );
@@ -219,9 +226,16 @@ export function createDestinationsController(
   };
 
   const refuse = (set: (change: Change) => void, message: string) => set({ refused: { message } });
-  /** Back to the list after `saved` is saved, the list read again. */
+  /**
+   * Back to the list after `saved` is saved, the list read again: from its form, if that's still
+   * shown, though the list is read again either way, as the destination is there now (#2474).
+   */
   const leaveSaved = (set: (change: Change) => void, saved: PublishDestination) => {
-    set({ editing: undefined, saved: { id: saved.id, after: state.getState().reads + 1 } });
+    set({
+      editing: undefined,
+      refused: undefined,
+      saved: { id: saved.id, after: state.getState().reads + 1 },
+    });
     reload();
   };
   const refuseSave = (
@@ -264,9 +278,11 @@ export function createDestinationsController(
     refuseSave(set, result);
   };
 
-  // A Netlify save under way, which a second Save leaves be; and the site the last one made, which
-  // a retry with the same sign-in and name uses rather than making another on the account.
-  let netlifySaving = false;
+  // Whether the form a Netlify save is under way in is still shown: a second Save there leaves it
+  // be, and a form shown after it can save at once (#2474). And the site the last save made, which
+  // a later one with the same account and name uses rather than making another on the account,
+  // for as long as the dialog lasts: a site whose form is never tried again stays on the account.
+  let savingIn: (() => boolean) | undefined;
   let madeSite: { readonly key: string; readonly site: NetlifySite } | undefined;
 
   const saveNetlifyNow = async (
@@ -283,13 +299,15 @@ export function createDestinationsController(
       const key = JSON.stringify([account, saved.site.create ?? null]);
       let made = madeSite?.key === key ? madeSite.site : undefined;
       if (made === undefined) {
+        const alive = setter();
         const created = await calls.createSite(account, saved.site.create);
         if (created.status === "failed") {
           refuse(set, netlifyFailureMessage(created.reason));
           return;
         }
         made = created.site;
-        madeSite = { key, site: made };
+        // Kept though its form has gone, so trying again doesn't make another; not past `dispose`.
+        if (alive.live()) madeSite = { key, site: made };
       }
       site = made;
       // Left unnamed, as the new site was: listed by the name Netlify gave it.
@@ -324,15 +342,16 @@ export function createDestinationsController(
       latest += 1;
     },
     edit(next) {
+      forms.end();
       state.setState({ editing: next });
     },
     leave() {
-      madeSite = undefined;
+      forms.end();
       state.setState({ refused: undefined, editing: undefined });
     },
     reset() {
-      madeSite = undefined;
-      state.setState({ editing: undefined });
+      forms.end();
+      state.setState({ refused: undefined, editing: undefined });
     },
     chooseFirst(answer) {
       state.setState({ firstAnswer: answer });
@@ -357,23 +376,23 @@ export function createDestinationsController(
     },
     testSaved,
     save(saved) {
-      const set = setter();
+      const set = forms.setter();
       saveFileTransfer(set, saved).catch((error: unknown) => {
         reportFailure("publish.save", error);
         refuse(set, failureMessage("unknown"));
       });
     },
     saveNetlify(saved) {
-      if (netlify === undefined || netlifySaving) return;
-      netlifySaving = true;
-      const set = setter();
+      if (netlify === undefined || savingIn?.() === true) return;
+      const set = forms.setter();
+      savingIn = set.live;
       saveNetlifyNow(set, netlify, saved)
         .catch((error: unknown) => {
           reportFailure("publish.netlify.save", error);
           refuse(set, failureMessage("unknown"));
         })
         .finally(() => {
-          netlifySaving = false;
+          if (savingIn === set.live) savingIn = undefined;
         });
     },
     askRemove(listed) {
@@ -394,6 +413,8 @@ export function createDestinationsController(
     },
     dispose() {
       lifetime.end();
+      forms.end();
+      madeSite = undefined;
       isOpen = false;
       latest += 1;
     },
