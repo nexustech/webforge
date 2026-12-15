@@ -1,4 +1,4 @@
-import type { SitePage, SiteSnapshot } from "@webforge/model";
+import { DEFAULT_THEME, type SitePage, type SiteSnapshot } from "@webforge/model";
 import * as components from "@webforge/site-components";
 import { sampleSite } from "@webforge/test-utils";
 import { scaledTestTimeout } from "@webforge/test-utils/vitest";
@@ -10,6 +10,7 @@ import { loadNodeResources } from "../src/node-resources.js";
 import { createPipeline, type Pipeline, type PipelineEvent } from "../src/pipeline.js";
 import { PREVIEW_STYLESHEET } from "../src/preview-stylesheet.js";
 import type { PipelineResources } from "../src/resources.js";
+import { headerOf } from "./built-header.js";
 
 // Timeouts (#1052): these tests load the pipeline's Node resources (Tailwind, the image codecs, the
 // fonts) and build sites with them, which takes seconds alone and several times that on a busy
@@ -61,6 +62,22 @@ async function build(
   const last = events.at(-1);
   if (last?.stage !== "done") throw new Error("The build didn't finish");
   return { events, site: last.site };
+}
+
+/** How many pages a preview build of `to` renders after one of `from`, with `pipeline`'s caches. */
+async function rendersAfter(pipeline: Pipeline, from: SiteSnapshot, to: SiteSnapshot) {
+  await build(pipeline, from, "preview");
+  renderPage.mockClear();
+  await build(pipeline, to, "preview");
+  return renderPage.mock.calls.length;
+}
+
+/** The sample site with a copy of its photo in Media, as `id`, which no page places. */
+function withSparePicture(spare: { readonly id: string; readonly alt?: string }): SiteSnapshot {
+  const site = sampleSite();
+  const [photo] = site.media;
+  if (photo === undefined) throw new Error("The sample site has a photo");
+  return { ...site, media: [...site.media, { ...photo, ...spare, name: spare.id }] };
 }
 
 const sameFiles = (actual: BuiltSite, expected: BuiltSite, edit: string) => {
@@ -263,25 +280,14 @@ describe("createPipeline (3.1)", () => {
     "keys a page by what its render reads, and by nothing else (#1996)",
     async () => {
       const pipeline = createPipeline(components.siteLibrary);
-      const sample = sampleSite();
-      const hero = sample.media[0];
-      if (hero === undefined) throw new Error("The sample site has a picture");
       // A picture in Media that no page places.
-      const base = {
-        ...sample,
-        media: [...sample.media, { ...hero, id: "unplaced", name: "unplaced", alt: "One" }],
-      };
-      const rendersAfter = async (site: SiteSnapshot) => {
-        await build(pipeline, base, "preview");
-        renderPage.mockClear();
-        await build(pipeline, site, "preview");
-        return renderPage.mock.calls.length;
-      };
+      const base = withSparePicture({ id: "unplaced", alt: "One" });
+      const renders = (site: SiteSnapshot) => rendersAfter(pipeline, base, site);
 
       // What no page's render reads: none is rendered again.
-      expect(await rendersAfter({ ...base, name: "Another bakery" })).toBe(0);
+      expect(await renders({ ...base, name: "Another bakery" })).toBe(0);
       expect(
-        await rendersAfter({
+        await renders({
           ...base,
           media: base.media.map((item) =>
             item.id === "unplaced" ? { ...item, alt: "Two" } : item,
@@ -289,27 +295,27 @@ describe("createPipeline (3.1)", () => {
         }),
       ).toBe(0);
       expect(
-        await rendersAfter({
+        await renders({
           ...base,
           analytics: { measurementId: "G-ABC123DEF4", consentBanner: true },
         }),
       ).toBe(0);
       // What every page's render reads: each is rendered again.
       expect(
-        await rendersAfter({
+        await renders({
           ...base,
           theme: { ...base.theme, looks: { Button: { lookCorners: "full" } } },
         }),
       ).toBe(base.pages.length);
       expect(
-        await rendersAfter({
+        await renders({
           ...base,
           // The Footer, on every page, without its menu of links.
           layout: { ...base.layout, footer: [] },
         }),
       ).toBe(base.pages.length);
       expect(
-        await rendersAfter({
+        await renders({
           ...base,
           socialProfiles: [{ network: "instagram", url: "https://instagram.com/bakery" }],
         }),
@@ -323,35 +329,21 @@ describe("createPipeline (3.1)", () => {
     async () => {
       const pipeline = createPipeline(components.siteLibrary);
       // A logo and a logo for dark backgrounds (HH-2): the Header shows the second on a dark colour.
-      const sample = sampleSite();
-      const hero = sample.media[0];
-      if (hero === undefined) throw new Error("The sample site has a picture");
-      const base = {
-        ...sample,
-        media: [...sample.media, { ...hero, id: "logo-dark", name: "logo-dark" }],
-        logo: hero.id,
-        logoOnDark: "logo-dark",
-      };
-      const header = (site: BuiltSite) =>
-        /<header[\s\S]*?<\/header>/.exec(
-          new TextDecoder().decode(site.files.get("index.html")),
-        )?.[0];
-      const light = (await build(pipeline, base, "preview")).site;
-      expect(header(light)).not.toContain("logo-dark");
+      const spare = withSparePicture({ id: "logo-dark" });
+      const base = { ...spare, logo: "hero-photo", logoOnDark: "logo-dark" };
+      const headerIn = async (site: SiteSnapshot) =>
+        headerOf((await build(pipeline, site, "preview")).site, "index.html");
+      expect(await headerIn(base)).not.toContain("logo-dark");
 
-      // Only a colour changes, not the theme's shape: the page's own colour, made dark.
-      renderPage.mockClear();
-      const dark = {
-        ...base,
-        theme: {
-          ...base.theme,
-          colors: { ...base.theme.colors, "base-100": { l: 0.2, c: 0.02, h: 260 } },
-        },
-      };
-      const { site } = await build(pipeline, dark, "preview");
+      // Only the colours change, not the theme's shape: to the theme's dark ones.
+      const theme = { ...base.theme, colors: DEFAULT_THEME.inverse ?? base.theme.colors };
+      const dark = { ...base, theme };
+      expect(await rendersAfter(pipeline, base, dark)).toBe(base.pages.length);
+      expect(await headerIn(dark)).toContain("logo-dark");
 
-      expect(renderPage).toHaveBeenCalledTimes(base.pages.length);
-      expect(header(site)).toContain("logo-dark");
+      // With the logo alone, nothing reads the colours: the same change renders no page.
+      const logoOnly = { ...spare, logo: "hero-photo" };
+      expect(await rendersAfter(pipeline, logoOnly, { ...logoOnly, theme })).toBe(0);
     },
     scaledTestTimeout(120_000),
   );

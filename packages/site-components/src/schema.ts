@@ -552,6 +552,8 @@ export type RenderContext = SiteBindings & {
   /**
    * The theme's dark colours (HH-2), where the Header shows Site Settings' logo for dark
    * backgrounds. None left out: every colour counts as light, and the Header shows the logo.
+   * The export passes them only where both logos are set, as nothing else reads them (#2513): a
+   * component that starts to read them widens `renderSiteOf`'s condition in `@webforge/pipeline`.
    */
   readonly darkGrounds?: DarkGrounds;
   /**
