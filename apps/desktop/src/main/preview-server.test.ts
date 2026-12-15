@@ -92,13 +92,13 @@ async function closed(port: number): Promise<void> {
   }
 }
 
-/** The server's event stream, collecting each event as it comes. */
-function events(port: number, base: string) {
+/** The server's event stream, collecting each event as it comes; `query` is what a page sends. */
+function events(port: number, base: string, query = "") {
   const received: { event: string; data: unknown }[] = [];
   let buffer = "";
   const opened = new Promise<() => void>((resolve, reject) => {
     const sent = request(
-      { host: "127.0.0.1", port, path: `${base}__webforge/events` },
+      { host: "127.0.0.1", port, path: `${base}__webforge/events${query}` },
       (response) => {
         response.on("data", (chunk: Buffer) => {
           buffer += chunk.toString("utf8");
@@ -121,6 +121,41 @@ function events(port: number, base: string) {
     sent.end();
   });
   return { received, opened };
+}
+
+/** The version a served page's live reload script says it was served at (#2521). */
+function stampOf(html: string): number {
+  const stamp = /data-version="(\d+)"/.exec(html)?.[1];
+  if (stamp === undefined) throw new Error("The page has no live reload version");
+  return Number(stamp);
+}
+
+/** A build that changes `path` alone (`data`), or removes it (no `data`). */
+const changing = (path: string, data?: Uint8Array): PreviewBuild => ({
+  type: "previewed",
+  full: false,
+  changed: data === undefined ? [] : [{ path, data }],
+  removed: data === undefined ? [path] : [],
+});
+
+/**
+ * The events a stream opened with `query` is sent as it connects (#2521): what it gets before a
+ * `show` sent after it opened, which marks the end of them.
+ */
+async function onConnect(preview: PreviewServer, port: number, query: string) {
+  const stream = events(port, preview.base, query);
+  const stop = await stream.opened;
+  preview.show("marker.html");
+  await expect.poll(() => stream.received.some((event) => event.event === "show")).toBe(true);
+  stop();
+  return stream.received.filter((event) => event.event !== "show");
+}
+
+const RELOAD = { event: "reload", data: { pages: [], all: true } };
+
+/** What the home page's script sends as it connects, served now: up to date (#2521). */
+async function homeNow(preview: PreviewServer, port: number) {
+  return `?page=index.html&v=${stampOf((await get(port, preview.base)).body)}`;
 }
 
 describe("the preview server (3.2)", () => {
@@ -176,7 +211,7 @@ describe("the preview server (3.2)", () => {
     expect(home.cache).toBe("private, no-cache");
     expect(home.body).toContain("Home");
     expect(home.body).toContain(
-      `<script src="${preview.base}__webforge/live.js" data-base="${preview.base}" defer></script></body>`,
+      `<script src="${preview.base}__webforge/live.js" data-base="${preview.base}" data-version="${stampOf(home.body)}" defer></script></body>`,
     );
     const about = await get(port, `${preview.base}services/about.html`);
     expect(about.body).toContain("About");
@@ -284,7 +319,7 @@ describe("the preview server (3.2)", () => {
   it("tells the browsers what changed: the stylesheet alone, pages, anything else", async () => {
     const { server: preview, port } = await started();
     preview.update(FIRST);
-    const stream = events(port, preview.base);
+    const stream = events(port, preview.base, await homeNow(preview, port));
     const stop = await stream.opened;
     expect(preview.watching()).toBe(1);
     const next = (count: number) => expect.poll(() => stream.received.length).toBe(count);
@@ -349,7 +384,7 @@ ${THEME_VALUES_MARKER}
         { path: PREVIEW_STYLESHEET, data: sheet(".a{}", "--color-primary: red;") },
       ],
     });
-    const stream = events(port, preview.base);
+    const stream = events(port, preview.base, await homeNow(preview, port));
     const stop = await stream.opened;
 
     preview.update(stylesheetOf(sheet(".a{}", "--color-primary: blue;")));
@@ -383,6 +418,95 @@ ${THEME_VALUES_MARKER}
 
     expect((await get(port, preview.base)).body).toContain("Again");
     expect((await get(port, `${preview.base}services/about.html`)).status).toBe(404);
+  });
+
+  it("tells a page that connects behind what is built to reload, and one up to date nothing (#2521)", async () => {
+    const { server: preview, port } = await started();
+    preview.update(FIRST);
+    const before = stampOf((await get(port, preview.base)).body);
+    // The next build lands while the page reloads: nothing was listening for its reload.
+    preview.update(changing("index.html", page("Home, changed")));
+    const now = stampOf((await get(port, preview.base)).body);
+    expect(now).toBeGreaterThan(before);
+
+    expect(await onConnect(preview, port, `?page=index.html&v=${before}`)).toEqual([RELOAD]);
+    expect(await onConnect(preview, port, `?page=index.html&v=${now}`)).toEqual([]);
+  });
+
+  it("counts everything that reloads a page as making it behind, and nothing else (#2521)", async () => {
+    const { server: preview, port } = await started();
+    preview.update(FIRST);
+    const behindAfter = async (build: PreviewBuild, path = "index.html") => {
+      const url = path === "index.html" ? preview.base : `${preview.base}${path}`;
+      const stamp = stampOf((await get(port, url)).body);
+      preview.update(build);
+      return (await onConnect(preview, port, `?page=${path}&v=${stamp}`)).length > 0;
+    };
+
+    // Another page changing reloads only that page.
+    expect(await behindAfter(changing("services/about.html", page("About us")))).toBe(false);
+    // The stylesheet, an image, and a full build.
+    expect(await behindAfter(changing(PREVIEW_STYLESHEET, text.encode("body{color:blue}")))).toBe(
+      true,
+    );
+    expect(await behindAfter(changing("assets/img/cake-640.webp", new Uint8Array([9])))).toBe(true);
+    // A full build that changes neither the page nor the stylesheet still reloads every page.
+    const fullOfAbout = FIRST.changed.filter((file) => file.path === "services/about.html");
+    expect(await behindAfter({ ...FIRST, full: true, changed: fullOfAbout })).toBe(true);
+    // The page itself removed: it reloads, to the page saying it's gone.
+    expect(await behindAfter(changing("services/about.html"), "services/about.html")).toBe(true);
+  });
+
+  it("reads a page's version strictly: anything but a whole number reloads it once (#2521)", async () => {
+    const { server: preview, port } = await started();
+    preview.update(FIRST);
+    const now = stampOf((await get(port, preview.base)).body);
+
+    for (const v of ["", "abc", "-1", "1.5", "1e3", "9".repeat(16)]) {
+      expect(await onConnect(preview, port, `?page=index.html&v=${encodeURIComponent(v)}`)).toEqual(
+        [RELOAD],
+      );
+    }
+    expect(await onConnect(preview, port, "?page=index.html")).toEqual([RELOAD]);
+    // A whole number is read as it is.
+    expect(await onConnect(preview, port, `?page=index.html&v=${now}`)).toEqual([]);
+    expect(await onConnect(preview, port, "")).toEqual([RELOAD]);
+  });
+
+  it("checks a page it doesn't know against the stylesheet and every page's reloads alone (#2521)", async () => {
+    const { server: preview, port } = await started();
+    preview.update(FIRST);
+    const sheet = stampOf((await get(port, preview.base)).body);
+    // A page changing has no bearing on one the server doesn't know.
+    preview.update(changing("index.html", page("Home, changed")));
+    expect(await onConnect(preview, port, `?page=nowhere.html&v=${sheet}`)).toEqual([]);
+    preview.update(changing(PREVIEW_STYLESHEET, text.encode("body{color:blue}")));
+    expect(await onConnect(preview, port, `?page=nowhere.html&v=${sheet}`)).toEqual([RELOAD]);
+  });
+
+  it("serves a page behind the stylesheet afresh, so its reload after a swap is the last (#2521)", async () => {
+    const { server: preview, port } = await started();
+    preview.update(FIRST);
+    const first = await get(port, preview.base);
+    const before = stampOf(first.body);
+    expect(first.etag).toBe(`"${before}"`);
+    // Swapped in place: the page isn't reloaded, so its version is behind the stylesheet's.
+    preview.update(changing(PREVIEW_STYLESHEET, text.encode("body{color:blue}")));
+
+    // Its stream comes back by itself: reloaded once.
+    expect(await onConnect(preview, port, `?page=index.html&v=${before}`)).toEqual([RELOAD]);
+    // The reload checks its copy, and is served afresh at the latest, never the old version.
+    const reloaded = await get(port, preview.base, "GET", { "If-None-Match": first.etag });
+    expect(reloaded.status).toBe(200);
+    const after = stampOf(reloaded.body);
+    expect(after).toBeGreaterThan(before);
+    expect(reloaded.etag).toBe(`"${after}"`);
+    // So it connects up to date: told nothing, and kept from then on.
+    expect(await onConnect(preview, port, `?page=index.html&v=${after}`)).toEqual([]);
+    expect(await get(port, preview.base, "GET", { "If-None-Match": reloaded.etag })).toMatchObject({
+      status: 304,
+      body: "",
+    });
   });
 
   it("lets the browser keep a file until it changes: a reload fetches only what did", async () => {
