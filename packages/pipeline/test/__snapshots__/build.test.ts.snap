@@ -102,6 +102,7 @@ exports[`buildSite: cancelled, followed, and reading bytes when needed (R15) > w
     "robots.txt",
     "site.webmanifest",
     "assets/js/webforge.#.js",
+    "assets/vendor/kept-22222222.js",
     "assets/css/custom.#.css",
     "assets/js/custom.#.js",
     "assets/fonts/inter-latin-wght-normal.woff2",
