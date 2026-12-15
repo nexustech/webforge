@@ -546,6 +546,58 @@ describe("a destination's form as a step of Publish (#1456)", () => {
     expect(screen.queryByLabelText("Host", { exact: true })).toBeNull();
   });
 
+  it("gives up the focus's return when the list can't be read, a later read moving nothing (#2474)", async () => {
+    const publish = fakePublish([{ destination: old, signIn: "saved", trust: {} }]);
+    const late = Promise.withResolvers<Awaited<ReturnType<PublishDialogApi["saveDestination"]>>>();
+    publish.saveDestination.mockReturnValueOnce(late.promise);
+    const { user } = setUp([], publish);
+    // A Save left under way: Back, then a new destination saved, the read after it failing.
+    await user.click(await screen.findByRole("button", { name: "Edit “Old host”…" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(screen.getByRole("button", { name: "Back" }));
+    await user.click(await screen.findByRole("button", { name: "Add Destination…" }));
+    await user.type(screen.getByLabelText("Host", { exact: true }), "ftp.rosasbakery.co.uk");
+    await user.type(screen.getByLabelText("User name", { exact: true }), "rosa");
+    await user.type(screen.getByLabelText("Password", { exact: true }), "test-only-password");
+    publish.destinations.mockRejectedValueOnce(new Error("offline"));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(screen.queryByLabelText("Host", { exact: true })).toBeNull());
+
+    // The left Save answers: the list is read again, and shows the new row.
+    late.resolve({ status: "saved", destination: old });
+    const row = await screen.findByRole("button", { name: "Edit “ftp.rosasbakery.co.uk”…" });
+    await act(() => new Promise((done) => setTimeout(done, 10)));
+    expect(document.activeElement).not.toBe(row);
+  });
+
+  it("keeps no refusal from the last time it was open in a new form (#2474)", async () => {
+    const onClose = vi.fn();
+    const publish = fakePublish([{ destination: old, signIn: "saved", trust: {} }]);
+    publish.saveDestination.mockResolvedValueOnce({ status: "failed", reason: "no-keychain" });
+    const props = {
+      publish,
+      sessionId: () => SESSION,
+      notify: vi.fn(),
+      onSaved: vi.fn(),
+      onPublish: vi.fn(),
+      onClose,
+    };
+    const { rerender } = render(<PublishDialog open {...props} />);
+    const user = userEvent.setup({ delay: null });
+    await user.click(await screen.findByRole("button", { name: "Edit “Old host”…" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    await user.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalledOnce();
+    rerender(<PublishDialog open={false} {...props} />);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    rerender(<PublishDialog open {...props} />);
+    await user.click(await screen.findByRole("button", { name: "Add Destination…" }));
+    expect(await screen.findByLabelText("Host", { exact: true })).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("reads its destinations once as it opens, not again when drawn with new calls (#2010)", async () => {
     const publish = fakePublish([{ destination: old, signIn: "saved", trust: {} }]);
     const props = { publish, sessionId: () => SESSION, onPublish: vi.fn(), onClose: vi.fn() };
