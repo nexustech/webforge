@@ -1432,33 +1432,34 @@ describe("buildSite: cancelled, followed, and reading bytes when needed (R15)", 
       // another Map at the code stage first (PR 2510's review). Each path's first write, its
       // content hash taken out, so a change to a stylesheet doesn't count. It's restored in
       // `finally`, even if the build throws.
-      const writes: { readonly map: Map<unknown, unknown>; readonly key: string }[] = [];
+      const writes = new Map<Map<unknown, unknown>, Set<string>>();
       const setOf = Map.prototype.set;
       const set = vi.spyOn(Map.prototype, "set").mockImplementation(function (
         this: Map<unknown, unknown>,
         key: unknown,
         value: unknown,
       ) {
-        if (typeof key === "string") writes.push({ map: this, key });
+        if (typeof key === "string") {
+          const keys = writes.get(this) ?? new Set<string>();
+          keys.add(key);
+          // With the real `set`, so the record isn't itself recorded.
+          setOf.call(writes, this, keys);
+        }
         return setOf.call(this, key, value);
       });
 
       const built = await buildSite(site, siteLibrary, withKept, {
         onProgress: (event) => events.push(event),
       }).finally(() => set.mockRestore());
-      const own = writes.find(({ map }) =>
-        [...built.files.keys()].every((path) =>
-          writes.some((each) => each.map === map && each.key === path),
-        ),
-      )?.map;
-      expect(own).toBeDefined();
+      const own = [...writes.values()].find((keys) =>
+        [...built.files.keys()].every((path) => keys.has(path)),
+      );
+      if (own === undefined) throw new Error("No Map got every one of the build's files");
 
       // Pinned before the build's stages were split out (#1996): a stage moved out of order fails.
       expect({
         events,
-        writes: [...new Set(writes.filter(({ map }) => map === own).map(({ key }) => key))].map(
-          (path) => path.replace(/\.[0-9a-f]{10}\./, ".#."),
-        ),
+        writes: [...own].map((path) => path.replace(/\.[0-9a-f]{10}\./, ".#.")),
         warnings: built.report.warnings,
       }).toMatchSnapshot();
     },

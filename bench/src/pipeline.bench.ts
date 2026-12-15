@@ -2,6 +2,7 @@ import type { SiteSnapshot } from "@webforge/model";
 import {
   createMemoryImageCache,
   createPipeline,
+  type PageRenderFiles,
   type PipelineResources,
   renderKeyOf,
   renderSiteOf,
@@ -101,7 +102,7 @@ describe(`the page cache's key, ${PAGES} pages (#1996)`, () => {
   // own part: the preview's on every change. Its own benchmark, so an input that makes it costly
   // shows here before it shows in `preview-page`.
   test("what every page's render reads, hashed once for a build", async ({ bench }) => {
-    const files = {
+    const files: PageRenderFiles = {
       images: new Map(),
       missing: new Set<string>(),
       documentPaths: new Map<string, string>(),

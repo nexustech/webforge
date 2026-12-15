@@ -128,11 +128,10 @@ export type RenderSite = {
   readonly socialProfiles: SiteSnapshot["socialProfiles"];
   readonly formService: SiteSnapshot["formService"];
   /**
-   * The theme's dark colours (HH-2), only where there's a logo for dark backgrounds to show on
-   * them, as nothing else reads them (#2513). So a colour turning dark renders the pages again on
-   * such a site, and none on any other.
+   * Which of the theme's colours are dark (HH-2), not the colours themselves: a colour turning dark
+   * or light renders the pages again (#2513), and any other change of colour renders none.
    */
-  readonly darkGrounds: DarkGrounds | undefined;
+  readonly darkGrounds: DarkGrounds;
   /** Of the theme, each kind's look (3.12) and its Animations (5.44): never its colours or sizes. */
   readonly looks: Theme["looks"];
   readonly animations: Theme["animations"];
@@ -154,8 +153,7 @@ export function renderSiteOf(site: SiteSnapshot): RenderSite {
     openingHours: site.openingHours,
     socialProfiles: site.socialProfiles,
     formService: site.formService,
-    darkGrounds:
-      site.logo !== undefined && site.logoOnDark !== undefined ? darkGroundsFor(theme) : undefined,
+    darkGrounds: darkGroundsFor(theme),
     looks: theme.looks,
     animations: theme.animations,
   };
@@ -267,7 +265,7 @@ export function pageRender(
     logo: site.logo,
     // And its logo for dark backgrounds (HH-2), on the theme's dark colours.
     logoOnDark: site.logoOnDark,
-    ...(site.darkGrounds === undefined ? {} : { darkGrounds: site.darkGrounds }),
+    darkGrounds: site.darkGrounds,
     // A post's fields, which its Blog's design shows (6.10a); an empty one shows nothing.
     ...(page.item === undefined ? {} : { item: itemOf(page.item) }),
     // The page's whole address, which Share buttons share (6.17b): none without a web address.

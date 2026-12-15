@@ -64,11 +64,16 @@ async function build(
   return { events, site: last.site };
 }
 
-/** How many pages a preview build of `to` renders after one of `from`, with `pipeline`'s caches. */
-async function rendersAfter(pipeline: Pipeline, from: SiteSnapshot, to: SiteSnapshot) {
-  await build(pipeline, from, "preview");
+/** How many pages a build of `to` renders after one of `from`, with `pipeline`'s caches. */
+async function rendersAfter(
+  pipeline: Pipeline,
+  from: SiteSnapshot,
+  to: SiteSnapshot,
+  mode: "preview" | "export" = "preview",
+) {
+  await build(pipeline, from, mode);
   renderPage.mockClear();
-  await build(pipeline, to, "preview");
+  await build(pipeline, to, mode);
   return renderPage.mock.calls.length;
 }
 
@@ -294,12 +299,6 @@ describe("createPipeline (3.1)", () => {
           ),
         }),
       ).toBe(0);
-      expect(
-        await renders({
-          ...base,
-          analytics: { measurementId: "G-ABC123DEF4", consentBanner: true },
-        }),
-      ).toBe(0);
       // What every page's render reads: each is rendered again.
       expect(
         await renders({
@@ -320,6 +319,19 @@ describe("createPipeline (3.1)", () => {
           socialProfiles: [{ network: "instagram", url: "https://instagram.com/bakery" }],
         }),
       ).toBe(base.pages.length);
+
+      // Analytics, in an export (a preview has none): a page reads only whether there's a consent
+      // banner, for the Footer's Cookie settings link (#539).
+      const counted = {
+        ...base,
+        analytics: { measurementId: "G-ABC123DEF4", consentBanner: false },
+      };
+      const exported = (analytics: SiteSnapshot["analytics"]) =>
+        rendersAfter(pipeline, counted, { ...counted, analytics }, "export");
+      expect(await exported({ measurementId: "G-ZYX987WVU6", consentBanner: false })).toBe(0);
+      expect(await exported({ measurementId: "G-ABC123DEF4", consentBanner: true })).toBe(
+        base.pages.length,
+      );
     },
     scaledTestTimeout(180_000),
   );
@@ -329,8 +341,11 @@ describe("createPipeline (3.1)", () => {
     async () => {
       const pipeline = createPipeline(components.siteLibrary);
       // A logo and a logo for dark backgrounds (HH-2): the Header shows the second on a dark colour.
-      const spare = withSparePicture({ id: "logo-dark" });
-      const base = { ...spare, logo: "hero-photo", logoOnDark: "logo-dark" };
+      const base = {
+        ...withSparePicture({ id: "logo-dark" }),
+        logo: "hero-photo",
+        logoOnDark: "logo-dark",
+      };
       const headerIn = async (site: SiteSnapshot) =>
         headerOf((await build(pipeline, site, "preview")).site, "index.html");
       expect(await headerIn(base)).not.toContain("logo-dark");
@@ -340,10 +355,6 @@ describe("createPipeline (3.1)", () => {
       const dark = { ...base, theme };
       expect(await rendersAfter(pipeline, base, dark)).toBe(base.pages.length);
       expect(await headerIn(dark)).toContain("logo-dark");
-
-      // With the logo alone, nothing reads the colours: the same change renders no page.
-      const logoOnly = { ...spare, logo: "hero-photo" };
-      expect(await rendersAfter(pipeline, logoOnly, { ...logoOnly, theme })).toBe(0);
     },
     scaledTestTimeout(120_000),
   );
