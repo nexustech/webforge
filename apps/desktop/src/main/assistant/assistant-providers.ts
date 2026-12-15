@@ -45,7 +45,7 @@ export type ProviderSettings = SettingsOf[ProviderKind];
 type ProviderChoice = NonNullable<Parameters<AssistantApi["update"]>[0]["provider"]>;
 
 /** Where requests go (§4): this computer, OpenRouter, or a named server by its host. */
-export type ConsentReach = {
+type ConsentReach = {
   readonly reach: "this-computer" | "openrouter" | "server";
   readonly host?: string;
 };
