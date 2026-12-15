@@ -245,9 +245,9 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
       }
     });
 
-    it("says nothing of a refusal for a form that has gone, in the next form either (#2474)", async () => {
+    it("says a refusal for a form that has gone in a toast, not in the next form (#2474)", async () => {
       for (const leaving of ["leave", "reset"] as const) {
-        const { controller, publish, state } = await setUp();
+        const { controller, publish, notify, state } = await setUp();
         const saving = Promise.withResolvers<SaveDestinationResult>();
         publish.saveDestination.mockReturnValueOnce(saving.promise);
         controller.edit({ kind: "file-transfer", listed: LISTED });
@@ -256,10 +256,29 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
 
         saving.resolve({ status: "failed", reason: "no-keychain" });
         await settle();
+        // The person started that save: its failure is told, while Publish is open.
+        expect(notify).toHaveBeenCalledExactlyOnceWith(
+          t("publish.destinations.failed.no-keychain"),
+        );
         expect(state().refused).toBeUndefined();
         controller.edit({ kind: "file-transfer", listed: undefined });
         expect(state().refused).toBeUndefined();
       }
+    });
+
+    it("says nothing of a refusal for a form that has gone once Publish has closed (#2474)", async () => {
+      const { controller, publish, notify, state } = await setUp();
+      const saving = Promise.withResolvers<SaveDestinationResult>();
+      publish.saveDestination.mockReturnValueOnce(saving.promise);
+      controller.edit({ kind: "file-transfer", listed: LISTED });
+      controller.save(LIVE_SAVED);
+      controller.close();
+      controller.reset();
+
+      saving.resolve({ status: "failed", reason: "no-keychain" });
+      await settle();
+      expect(notify).not.toHaveBeenCalled();
+      expect(state().refused).toBeUndefined();
     });
 
     it("leaves a form shown after a save's form went as it is, when the save answers (#2474)", async () => {
@@ -552,11 +571,9 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
         controller[leaving]();
         creating.resolve({ status: "created", site: MADE });
         await settle();
-        // Its save went ahead for the form that had gone, and was refused: the site is on the
-        // account with no destination.
-        expect(netlify.save).toHaveBeenCalledOnce();
-
+        // Made, but nothing saved for a form the person left: the site waits for a retry.
         expect(netlify.createSite).toHaveBeenCalledWith(account, undefined);
+        expect(netlify.save).not.toHaveBeenCalled();
 
         // Tried again in a new form, after leaving another: the site made is used, not another.
         controller.edit({ kind: "netlify", listed: LISTED_NETLIFY });
@@ -565,11 +582,48 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
         controller.saveNetlify(TO_NEW_SITE);
         await settle();
         expect(netlify.createSite).toHaveBeenCalledOnce();
-        expect(netlify.save).toHaveBeenLastCalledWith(
+        expect(netlify.save).toHaveBeenCalledExactlyOnceWith(
           { id: ON_NETLIFY.id, name: "On Netlify", site: MADE },
           { keep: true },
         );
       }
+    });
+
+    it("makes one site for a form left while it was being made and the next form's Save (#2474)", async () => {
+      const netlify = fakeNetlifySaves();
+      const creating = Promise.withResolvers<NetlifyCreated>();
+      netlify.createSite.mockReturnValueOnce(creating.promise);
+      const { controller, state } = await setUp([LISTED_NETLIFY], { netlify });
+      controller.edit({ kind: "netlify", listed: LISTED_NETLIFY });
+      controller.saveNetlify(TO_NEW_SITE);
+      controller.leave();
+      controller.edit({ kind: "netlify", listed: LISTED_NETLIFY });
+      // Saved again while the site is still being made: it waits for that one.
+      controller.saveNetlify({ ...TO_NEW_SITE, name: "Shop" });
+      creating.resolve({ status: "created", site: MADE });
+      await settle();
+
+      expect(netlify.createSite).toHaveBeenCalledOnce();
+      // Only the form shown now saves: the left one's values don't overwrite it.
+      expect(netlify.save).toHaveBeenCalledExactlyOnceWith(
+        { id: ON_NETLIFY.id, name: "Shop", site: MADE },
+        { keep: true },
+      );
+      expect(state().saved).toEqual({ id: ON_NETLIFY.id, after: 2 });
+    });
+
+    it("says a site couldn't be made for a form that has gone in a toast (#2474)", async () => {
+      const netlify = fakeNetlifySaves();
+      const creating = Promise.withResolvers<NetlifyCreated>();
+      netlify.createSite.mockReturnValueOnce(creating.promise);
+      const { controller, notify, state } = await setUp([], { netlify });
+      controller.edit({ kind: "netlify", listed: undefined });
+      controller.saveNetlify(NEW_SITE);
+      controller.leave();
+      creating.resolve({ status: "failed", reason: "network" });
+      await settle();
+      expect(notify).toHaveBeenCalledExactlyOnceWith(t("publish.netlify.failed.network"));
+      expect(state().refused).toBeUndefined();
     });
 
     it("drops only the site a save used, keeping one made for another name (#2474)", async () => {

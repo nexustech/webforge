@@ -276,6 +276,12 @@ export function PublishDialog({
     ) {
       return undefined;
     }
+    // The list couldn't be read: neither the row nor Add is drawn, so it gives up, and a later read
+    // (a late save's, a removal's) doesn't move the focus the person has had since (#2474).
+    if (listed.status === "failed") {
+      returnTo.current = undefined;
+      return undefined;
+    }
     const later = setTimeout(() => {
       for (const mark of target.marks) {
         const found = content.current?.querySelector<HTMLElement>(mark);
