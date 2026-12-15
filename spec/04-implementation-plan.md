@@ -1914,7 +1914,7 @@ Fold spike learnings into architecture §6 (CanvasEngine, HistoryManager, Pipeli
 **5.1 Performance budgets and benchmarks**  
 vitest bench + Playwright traces for cold start, keystroke latency, undo/redo on a 20-section page (ADR 0004), preview hot-swap, autosave, export; CI fails on > 20% regression; fix hotspots.
 
-- [ ] All §10 budgets met on Windows and macOS reference machines
+- [ ] All §10 budgets met on Windows reference machines, and reported on macOS (#2386)
 
 **5.2 Production builds, signing and update channels**  
 Release workflow (release-please → tag → signed NSIS + notarised DMG/zip → update feed), Beta and Stable channels, staged rollout. **Cut on 5 Dec 2026 (product owner):** the workflow, the channels and the rollout merged (PRs 882, 884, 885); what's left is checking the channels and the staged rollout on signed builds once 0.5b signs them (0.5 days). (The version in About was already done, so it left this item on 9 Nov 2026.)

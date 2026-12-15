@@ -326,10 +326,10 @@ A jump to the start or end of Undo History sat close to U7's 100 ms, and some ni
 
 - Every gated figure goes through `holdToBudget` (`e2e/app/budget.ts`). It prints the figure, and notes a miss in the report, the log, and on GitHub as a warning and a line of the job's summary. Where the budget gates it fails softly, so the rest is still recorded.
 - On macOS it doesn't fail. A spec that errors (a page that doesn't load, an Undo that doesn't undo) still fails there, so the nightly issue comes only from an error.
-- Every wait in the suite is `OPEN_WAIT`, so a slow night fails on nothing else.
+- Every wait in the suite is `OPEN_WAIT` or longer (export's, add-blog's and cold-start's launch wait 60 s), so a slow night fails on nothing else.
 - PR 2483's macOS quarantines come out.
 
-**Shown on CI:** with large-page's 100 ms budget lowered to 1 ms (Run workflow 49646096932), Windows' job failed on the five figures held to it and recorded the rest. macOS' job passed, noting each miss, including two real ones that night: a 405 ms drag and two openings over 3 s.
+**Shown on CI:** with large-page's 100 ms budget lowered to 1 ms (Run workflow 49646096932), Windows' job failed on the five figures held to it and recorded the rest. macOS' job passed, noting each miss, including three real ones that night: a 405 ms drag and two openings over 3 s.
 
 **What it costs:** a slowdown that shows only on macOS isn't caught by the gate. Its figures stay in the log, the job's summary and `perf-results/`.
 

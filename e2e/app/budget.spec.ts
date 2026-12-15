@@ -155,7 +155,7 @@ test("counts a figure at its budget as over it, and one under as within", () => 
   expect(budgetVerdict(100, 100, "jump (ms)", { platform: "win32" }).over).toBeDefined();
   const within = budgetVerdict(99.96, 100, "jump (ms)", { platform: "win32" });
   expect(within.over).toBeUndefined();
-  expect(within.line).toBe("[budget] jump (ms): 100, under 100 wanted");
+  expect(within.line).toBe("[budget] jump (ms): 99.96, under 100 wanted");
 });
 
 test("prints a figure to a tenth, and gives a miss's detail in its note and its failure", () => {

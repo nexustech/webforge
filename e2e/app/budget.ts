@@ -434,8 +434,11 @@ export function expectMedianWithin(
   }
 }
 
-/** `ms` to a tenth: a time from `performance.now()` comes with a float's tail. */
-export const tenth = (ms: number): number => Math.round(ms * 10) / 10;
+/**
+ * `value` to a tenth: a time from `performance.now()` comes with a float's tail, and a box's length
+ * is compared and told to a tenth of a pixel (`settled.ts`).
+ */
+export const tenth = (value: number): number => Math.round(value * 10) / 10;
 
 /**
  * Whether a performance figure over its budget fails its test on `platform` (#2386): on Windows
@@ -475,7 +478,11 @@ export function budgetVerdict(
     throw new Error(`${what}: ${measured} isn't a measurement`);
   }
   const gates = budgetGates(platform);
-  const shown = tenth(measured);
+  // To a tenth, unless that rounds a figure within its budget up to it: then to a hundredth, down.
+  const shown =
+    measured < budget && tenth(measured) >= budget
+      ? Math.floor(measured * 100) / 100
+      : tenth(measured);
   const more = detail === undefined ? "" : `\n${detail}`;
   const line = `[budget] ${what}: ${shown}, under ${budget} wanted`;
   const message = `${what}${more}`;
@@ -512,11 +519,14 @@ export function reportOverBudget(description: string): void {
   test.info().annotations.push({ type: "over budget", description });
   console.log(`Over budget: ${description}`);
   if (process.env.GITHUB_ACTIONS !== "true") return;
-  console.log(overBudgetWarning(description));
+  // A retry's miss says so, so it can be told from the first try's.
+  const { retry } = test.info();
+  const tried = retry > 0 ? ` (retry ${retry})` : "";
+  console.log(overBudgetWarning(`${description}${tried}`));
   const summary = process.env.GITHUB_STEP_SUMMARY;
   const [first] = description.split("\n");
   if (summary !== undefined && summary !== "") {
-    appendFileSync(summary, `- Over budget (${process.platform}): ${first}\n`);
+    appendFileSync(summary, `- Over budget (${process.platform}${tried}): ${first}\n`);
   }
 }
 
