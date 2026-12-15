@@ -1,4 +1,4 @@
-import type { SitePage, SiteSnapshot } from "@webforge/model";
+import { DEFAULT_THEME, type SitePage, type SiteSnapshot } from "@webforge/model";
 import * as components from "@webforge/site-components";
 import { sampleSite } from "@webforge/test-utils";
 import { scaledTestTimeout } from "@webforge/test-utils/vitest";
@@ -10,6 +10,7 @@ import { loadNodeResources } from "../src/node-resources.js";
 import { createPipeline, type Pipeline, type PipelineEvent } from "../src/pipeline.js";
 import { PREVIEW_STYLESHEET } from "../src/preview-stylesheet.js";
 import type { PipelineResources } from "../src/resources.js";
+import { headerOf } from "./built-header.js";
 
 // Timeouts (#1052): these tests load the pipeline's Node resources (Tailwind, the image codecs, the
 // fonts) and build sites with them, which takes seconds alone and several times that on a busy
@@ -61,6 +62,27 @@ async function build(
   const last = events.at(-1);
   if (last?.stage !== "done") throw new Error("The build didn't finish");
   return { events, site: last.site };
+}
+
+/** How many pages a build of `to` renders after one of `from`, with `pipeline`'s caches. */
+async function rendersAfter(
+  pipeline: Pipeline,
+  from: SiteSnapshot,
+  to: SiteSnapshot,
+  mode: "preview" | "export" = "preview",
+) {
+  await build(pipeline, from, mode);
+  renderPage.mockClear();
+  await build(pipeline, to, mode);
+  return renderPage.mock.calls.length;
+}
+
+/** The sample site with a copy of its photo in Media, as `id`, which no page places. */
+function withSparePicture(spare: { readonly id: string; readonly alt?: string }): SiteSnapshot {
+  const site = sampleSite();
+  const [photo] = site.media;
+  if (photo === undefined) throw new Error("The sample site has a photo");
+  return { ...site, media: [...site.media, { ...photo, ...spare, name: spare.id }] };
 }
 
 const sameFiles = (actual: BuiltSite, expected: BuiltSite, edit: string) => {
@@ -255,6 +277,84 @@ describe("createPipeline (3.1)", () => {
           new TextDecoder().decode(data).includes("The theme's values"),
         ),
       ).toBe(false);
+    },
+    scaledTestTimeout(120_000),
+  );
+
+  it(
+    "keys a page by what its render reads, and by nothing else (#1996)",
+    async () => {
+      const pipeline = createPipeline(components.siteLibrary);
+      // A picture in Media that no page places.
+      const base = withSparePicture({ id: "unplaced", alt: "One" });
+      const renders = (site: SiteSnapshot) => rendersAfter(pipeline, base, site);
+
+      // What no page's render reads: none is rendered again.
+      expect(await renders({ ...base, name: "Another bakery" })).toBe(0);
+      expect(
+        await renders({
+          ...base,
+          media: base.media.map((item) =>
+            item.id === "unplaced" ? { ...item, alt: "Two" } : item,
+          ),
+        }),
+      ).toBe(0);
+      // What every page's render reads: each is rendered again.
+      expect(
+        await renders({
+          ...base,
+          theme: { ...base.theme, looks: { Button: { lookCorners: "full" } } },
+        }),
+      ).toBe(base.pages.length);
+      expect(
+        await renders({
+          ...base,
+          // The Footer, on every page, without its menu of links.
+          layout: { ...base.layout, footer: [] },
+        }),
+      ).toBe(base.pages.length);
+      expect(
+        await renders({
+          ...base,
+          socialProfiles: [{ network: "instagram", url: "https://instagram.com/bakery" }],
+        }),
+      ).toBe(base.pages.length);
+
+      // Analytics, in an export (a preview has none): a page reads only whether there's a consent
+      // banner, for the Footer's Cookie settings link (#539).
+      const counted = {
+        ...base,
+        analytics: { measurementId: "G-ABC123DEF4", consentBanner: false },
+      };
+      const exported = (analytics: SiteSnapshot["analytics"]) =>
+        rendersAfter(pipeline, counted, { ...counted, analytics }, "export");
+      expect(await exported({ measurementId: "G-ZYX987WVU6", consentBanner: false })).toBe(0);
+      expect(await exported({ measurementId: "G-ABC123DEF4", consentBanner: true })).toBe(
+        base.pages.length,
+      );
+    },
+    scaledTestTimeout(180_000),
+  );
+
+  it(
+    "renders the pages again when a colour turns dark under a logo for dark backgrounds (#2513)",
+    async () => {
+      const pipeline = createPipeline(components.siteLibrary);
+      // A logo and a logo for dark backgrounds (HH-2): the Header shows the second on a dark colour.
+      const base = {
+        ...withSparePicture({ id: "logo-dark" }),
+        logo: "hero-photo",
+        logoOnDark: "logo-dark",
+      };
+      const headerIn = async (site: SiteSnapshot) =>
+        headerOf((await build(pipeline, site, "preview")).site, "index.html");
+      expect(await headerIn(base)).not.toContain("logo-dark");
+
+      // Only the colours change, not the theme's shape: to the theme's dark ones.
+      const theme = { ...base.theme, colors: DEFAULT_THEME.inverse ?? base.theme.colors };
+      const dark = { ...base, theme };
+      expect(await rendersAfter(pipeline, base, dark)).toBe(base.pages.length);
+      expect(await headerIn(dark)).toContain("logo-dark");
     },
     scaledTestTimeout(120_000),
   );
