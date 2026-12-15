@@ -18,7 +18,7 @@ const listing = () =>
   vi.fn<typeof fetch>(async () => new Response(JSON.stringify({ data: [{ id: "a-model" }] })));
 
 describe("the assistant's providers, by kind (#2004, ADR 0026 §2)", () => {
-  it("gives each kind its key, its reach and its status", () => {
+  it("gives each kind its key, whether it needs one, its reach and its status", () => {
     const openRouter = providerOf({ kind: "openrouter" });
     expect(openRouter.key).toEqual({
       name: OPENROUTER_KEY,
@@ -28,6 +28,8 @@ describe("the assistant's providers, by kind (#2004, ADR 0026 §2)", () => {
     expect(openRouter.reach).toEqual({ reach: "openrouter" });
     expect(openRouter.status(true)).toEqual({ kind: "openrouter", signedIn: true });
     expect(openRouter.listsZdr).toBe(true);
+    // Nothing goes to OpenRouter before signing in: a server or a local one may take no key.
+    expect(openRouter.needsKey).toBe(true);
 
     for (const kind of ["ollama", "lmstudio"] as const) {
       const local = providerOf({ kind, baseUrl: "http://localhost:1234/v1" });
@@ -35,6 +37,7 @@ describe("the assistant's providers, by kind (#2004, ADR 0026 §2)", () => {
       expect(local.reach).toEqual({ reach: "this-computer" });
       expect(local.status(false)).toEqual({ kind, baseUrl: "http://localhost:1234/v1" });
       expect(local.listsZdr).toBe(false);
+      expect(local.needsKey).toBe(false);
     }
 
     const server = providerOf({ kind: "server", baseUrl: "https://ai.example.com/v1" });
@@ -51,6 +54,7 @@ describe("the assistant's providers, by kind (#2004, ADR 0026 §2)", () => {
       hasKey: true,
     });
     expect(server.listsZdr).toBe(false);
+    expect(server.needsKey).toBe(false);
     // Plain http to another computer: no key goes there (#976).
     expect(providerOf({ kind: "server", baseUrl: "http://10.0.0.5:8080/v1" }).keySafe).toBe(false);
   });

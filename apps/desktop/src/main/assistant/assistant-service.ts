@@ -17,10 +17,10 @@ import { logFailure } from "../log.js";
 import { recordUsage } from "../usage.js";
 import { createAssistantKeys } from "./assistant-keys.js";
 import type { HeldCall, ReplyOutcome, Selection, ToolClient } from "./assistant-loop.js";
-import { providerOf } from "./assistant-providers.js";
+import { type EndpointResult, providerOf } from "./assistant-providers.js";
 import { covers, createAssistantSettings, monthOf } from "./assistant-settings.js";
 import { streamChat } from "./chat-client.js";
-import { type EndpointResult, endpointFor } from "./endpoint.js";
+import { endpointFor } from "./endpoint.js";
 import type { OpenRouterSignIn } from "./openrouter-sign-in.js";
 
 /**
@@ -212,24 +212,26 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
    */
   const safety = new Map<string, Promise<SafetySave>>();
 
-  const status = async (): Promise<AssistantStatus> => {
+  /** The status, with the provider it's of and whether its key is kept. */
+  const look = async () => {
     const file = await read();
     const chosen = providerOf(file.provider);
-    const key = chosen.key === null ? null : await options.credentials.get(chosen.key.name);
-    const provider = chosen.status(key !== null);
+    const hasKey = chosen.key !== null && (await options.credentials.get(chosen.key.name)) !== null;
     const now = chosen.reach;
-    return {
+    const status: AssistantStatus = {
       enabled: file.consentVersion === ASSISTANT_CONSENT_VERSION && covers(file.consentReach, now),
       consentVersion: file.consentVersion,
       consentReach: file.consentReach,
-      provider,
+      provider: chosen.status(hasKey),
       reach: now.reach,
       model: file.model,
       month: monthOf(file),
       reviewBeforeApplying: file.reviewBeforeApplying,
       allowRetainingModels: file.allowRetainingModels,
     };
+    return { status, chosen, hasKey };
   };
+  const status = async (): Promise<AssistantStatus> => (await look()).status;
 
   /** The status, told to the window too: Settings and the panel follow it. */
   const changed = async () => {
@@ -410,7 +412,7 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
     siteConsent: settings.siteConsent,
     setSiteConsent: settings.setSiteConsent,
     preflight: async (session) => {
-      const current = await status();
+      const { status: current, chosen, hasKey } = await look();
       const project = options.projectOf(session);
       if (project === undefined) return { status: "no-site" };
       if (!current.enabled) return { status: "consent-needed" };
@@ -418,7 +420,7 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
         return { status: "consent-needed" };
       }
       // A provider one signs in to (OpenRouter), not signed in.
-      if ("signedIn" in current.provider && !current.provider.signedIn) {
+      if (chosen.needsKey && !hasKey) {
         return { status: "not-signed-in" };
       }
       if (current.model === null) return { status: "no-model" };

@@ -8,8 +8,6 @@ import { keySafeAt } from "./chat-client.js";
  * lists. Each with its rough cost per reply.
  */
 
-const OPENROUTER_API = "https://openrouter.ai/api/v1";
-
 /**
  * Models Webforge has tried with the assistant's tools, first in the list, the first preselected.
  * Empty until 6.9b's trials with the loop: until then nothing is marked tested or preselected.
@@ -102,16 +100,17 @@ const shortName = (name: string) =>
   name.includes(": ") ? name.slice(name.indexOf(": ") + 2) : name;
 
 /**
- * OpenRouter's models that can call tools; only those with a ZDR endpoint that can, unless
- * `allowRetaining`. Tested ones first, then cheapest first.
+ * OpenRouter's models that can call tools, from its API at `baseUrl`; only those with a ZDR
+ * endpoint that can, unless `allowRetaining`. Tested ones first, then cheapest first.
  */
 export async function openRouterModels(
   fetchFn: typeof fetch,
+  baseUrl: string,
   allowRetaining: boolean,
 ): Promise<ModelList> {
   const [listed, zdr] = await Promise.all([
-    getJson(fetchFn, `${OPENROUTER_API}/models?supported_parameters=tools`, modelsSchema),
-    getJson(fetchFn, `${OPENROUTER_API}/endpoints/zdr`, zdrSchema),
+    getJson(fetchFn, `${baseUrl}/models?supported_parameters=tools`, modelsSchema),
+    getJson(fetchFn, `${baseUrl}/endpoints/zdr`, zdrSchema),
   ]);
   if (!listed.ok) return { status: listed.error };
   if (!zdr.ok) return { status: zdr.error };

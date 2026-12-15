@@ -7,13 +7,6 @@ import { type EndpointResult, type ProviderSettings, providerOf } from "./assist
  * Each provider's part is its entry in `assistant-providers.ts` (#2004).
  */
 
-export {
-  type EndpointResult,
-  OPENROUTER_BASE_URL,
-  OPENROUTER_KEY,
-  SERVER_KEY,
-} from "./assistant-providers.js";
-
 /** What the endpoint depends on, from the assistant's settings: never a key. */
 export type EndpointSettings = {
   readonly provider: ProviderSettings;
