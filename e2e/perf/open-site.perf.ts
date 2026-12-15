@@ -95,6 +95,11 @@ for (const template of TEMPLATES) {
     );
     // A miss names each opening's steps, so a wait shows where it was (#1560, #1621).
     const steps = openings.map((each) => `${each.ms} ms: ${each.steps}`).join("\n");
-    holdToBudget(medianMs, OPEN_BUDGET_MS, `the median opening (ms); each one's steps:\n${steps}`);
+    holdToBudget(
+      medianMs,
+      OPEN_BUDGET_MS,
+      "the median opening (ms)",
+      `each one's steps:\n${steps}`,
+    );
   });
 }

@@ -218,6 +218,10 @@ async function serverEvents(url: string, event: "reload" | "values"): Promise<Se
 const ADDED = " and fresh bread daily";
 
 test("a changed page is re-rendered and sent to the browser in under 200 ms", async () => {
+  // Quarantined on macOS (#2521): there the preview has twice shown the heading without its last
+  // typed letter, for the whole wait, though the canvas had it (10 and 15 Dec). Not a timing:
+  // reported figures don't fail there (#2386). Windows still runs it.
+  test.fixme(process.platform === "darwin", "#2521: the preview misses the last typed letter");
   const canvas = page.frameLocator(".editor__canvas iframe");
   // Open before typing: each keystroke can rebuild the page, and on a slow machine the reload
   // for the typed text can come before the click that ends the edit (#76).

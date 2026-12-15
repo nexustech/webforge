@@ -439,7 +439,7 @@ export function expectMedianWithin(
  * varied twofold within half an hour (689, 469 and 357 ms for one click), so a fixed budget there
  * fails on the runner, not the app; Windows is where targets are set and checked.
  */
-export function budgetGates(platform: string = process.platform): boolean {
+function budgetGates(platform: string = process.platform): boolean {
   return platform !== "darwin";
 }
 
@@ -455,19 +455,27 @@ export function reportOverBudget(description: string): void {
 
 /**
  * Holds a performance figure to its budget: `measured` must be under `budget`. `what` names it,
- * with its unit ("undo p95 (ms)"). The figure is always printed, and one over its budget is
- * reported ({@link reportOverBudget}). Where the budget gates ({@link budgetGates}), it fails the
+ * with its unit ("undo p95 (ms)"), and `detail`, if given, says more about a miss (each opening's
+ * steps). The figure is always printed, on one line, and one over its budget is reported
+ * ({@link reportOverBudget}). Where the budget gates ({@link budgetGates}), it fails the
  * test softly too, at its end, so every figure after it is still measured and recorded; on macOS
  * it doesn't fail. A check of what the app did (a page loaded, an Undo undid) is a plain `expect`,
  * which fails everywhere.
  */
-export function holdToBudget(measured: number, budget: number, what: string): void {
-  console.log(`[budget] ${what}: ${measured}, under ${budget} wanted`);
+export function holdToBudget(
+  measured: number,
+  budget: number,
+  what: string,
+  detail?: string,
+): void {
+  // To a tenth: a time from `performance.now()` comes with a float's tail.
+  const shown = Math.round(measured * 10) / 10;
+  console.log(`[budget] ${what}: ${shown}, under ${budget} wanted`);
   const gates = budgetGates();
+  const more = detail === undefined ? "" : `\n${detail}`;
   if (measured >= budget) {
-    reportOverBudget(
-      `${what}: ${measured}, over its budget of under ${budget}${gates ? "" : "; reported only on macOS (#2386)"}`,
-    );
+    const where = gates ? "" : "; reported only on macOS (#2386)";
+    reportOverBudget(`${what}: ${shown}, over its budget of under ${budget}${where}${more}`);
   }
-  if (gates) expect.soft(measured, what).toBeLessThan(budget);
+  if (gates) expect.soft(measured, `${what}${more}`).toBeLessThan(budget);
 }
