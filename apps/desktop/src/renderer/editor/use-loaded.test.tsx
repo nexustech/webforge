@@ -95,6 +95,33 @@ describe("useLoaded (#2009)", () => {
     expect(result.current).toEqual({ status: "ready", value: "Second" });
   });
 
+  it("never draws the last opening's answer in the next, not for one render (#2009)", async () => {
+    const drawn: unknown[] = [];
+    const answers: PromiseWithResolvers<string>[] = [];
+    const load = () => {
+      const answer = Promise.withResolvers<string>();
+      answers.push(answer);
+      return answer.promise;
+    };
+    const { rerender } = renderHook(
+      ({ key }: { readonly key: LoadKey | undefined }) => {
+        const loaded = useLoaded(key, load, { context: "test.read" });
+        drawn.push(loaded);
+        return loaded;
+      },
+      { initialProps: { key: ["opening"] as LoadKey | undefined } },
+    );
+    await act(async () => answers[0]?.resolve("Last opening's"));
+    rerender({ key: undefined });
+
+    // Opened again, its read held.
+    const from = drawn.length;
+    rerender({ key: ["opening"] });
+    await act(async () => undefined);
+    expect(drawn.slice(from)).not.toContainEqual({ status: "ready", value: "Last opening's" });
+    expect(drawn.at(-1)).toEqual({ status: "loading" });
+  });
+
   it("sets nothing from an answer that comes once the key has gone", async () => {
     const { result, rerender, answer } = loading(["a"]);
     rerender({ key: undefined });

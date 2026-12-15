@@ -70,9 +70,9 @@ export function registerCommandDialog(
 }
 
 /**
- * What a dialog does each time it's opened (#2007), keyed on `opened` ({@link CommandDialogProps}):
- * `reset`, as it's drawn, so it shows nothing said in the opening before. What it reads as it
- * opens is `useLoaded`'s, keyed on `opened` too (#2009).
+ * Clears what a dialog said in the opening before (#2007): `reset`, called as a new opening is
+ * drawn, keyed on `opened` ({@link CommandDialogProps}). That is all it does: what the dialog
+ * reads as it opens is `useLoaded`'s, keyed on `[opened]` (#2009).
  */
 export function useEachOpen(opened: object | null, reset: () => void): void {
   const [seen, setSeen] = useState(opened);

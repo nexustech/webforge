@@ -388,7 +388,7 @@ export default {
           "(^|/)node_modules/@puckeditor/",
         ],
         pathNot:
-          "^apps/desktop/src/renderer/editor/(disposers|registry|settings-registry|loaded|generations)\\.ts$",
+          "^apps/desktop/src/renderer/editor/(disposers|registry|settings-registry|loaded|use-loaded|generations)\\.ts$",
       },
     },
     {
@@ -397,10 +397,11 @@ export default {
       comment:
         "The editor's helpers the start screen's areas may use (renderer-shell-area-no-editor's " +
         "exception: disposers, registry and settings-registry, #2008; loaded and generations, which " +
-        "AI apps' pairing state uses, #2010) stay leaves: they import " +
-        "nothing of the editor, so the exception can't let it into the start bundle (#896).",
+        "AI apps' pairing state uses, #2010; use-loaded, which Diagnostics and the other Help " +
+        "dialogs use, #2009) stay leaves: they import nothing of the editor but each other, so the " +
+        "exception can't let it into the start bundle (#896).",
       from: {
-        path: "^apps/desktop/src/renderer/editor/(disposers|registry|settings-registry|loaded|generations)\\.ts$",
+        path: "^apps/desktop/src/renderer/editor/(disposers|registry|settings-registry|loaded|use-loaded|generations)\\.ts$",
       },
       to: {
         path: [
@@ -409,6 +410,8 @@ export default {
           "^packages/engine/",
           "(^|/)node_modules/@puckeditor/",
         ],
+        pathNot:
+          "^apps/desktop/src/renderer/editor/(disposers|registry|settings-registry|loaded|use-loaded|generations)\\.ts$",
       },
     },
     {

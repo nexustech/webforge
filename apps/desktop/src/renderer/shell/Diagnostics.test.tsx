@@ -126,6 +126,30 @@ describe("Help › Diagnostics… (5.41, BD-2)", () => {
     await vi.waitFor(() => expect(api.getDiagnostics).toHaveBeenCalledTimes(2));
   });
 
+  it("never draws the last opening's summary when opened again, its read held (#2009)", async () => {
+    const { api, open, user } = setUp();
+    const first = await open();
+    await first.findByText(SHOWN.installId);
+    await user.keyboard("{Escape}");
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    vi.mocked(api.getDiagnostics).mockReturnValue(new Promise(() => undefined));
+    // Each change to the page as it opens again, the first drawing included.
+    let seen = false;
+    const watch = new MutationObserver(() => {
+      seen ||= document.body.textContent?.includes(SHOWN.installId) === true;
+    });
+    watch.observe(document.body, { childList: true, subtree: true, characterData: true });
+    const again = await open();
+    await act(async () => undefined);
+    watch.disconnect();
+    expect(seen).toBe(false);
+    expect(again.queryByText(SHOWN.installId)).toBeNull();
+    expect(again.getByRole("button", { name: "Clear…" }).getAttribute("aria-disabled")).toBe(
+      "true",
+    );
+  });
+
   it("is in the Help menu, and shows the summary in words, the install number and the computer", async () => {
     const { registry, open } = setUp();
     expect(registry.get(COMMAND_IDS.diagnostics)).toMatchObject({
