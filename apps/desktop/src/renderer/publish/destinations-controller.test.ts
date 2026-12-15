@@ -1,7 +1,11 @@
 import { t } from "@webforge/i18n";
 import type { FileTransferDestination, PublishDestination } from "@webforge/model";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ListedDestination, PublishApi } from "../../shared/ipc/publish.js";
+import type {
+  ListedDestination,
+  PublishApi,
+  SaveDestinationResult,
+} from "../../shared/ipc/publish.js";
 import { setFailureLog } from "../log.js";
 import { watchLogs } from "../testing/log-watch.test-helper.js";
 import {
@@ -50,6 +54,13 @@ const LISTED_NETLIFY: ListedDestination = { destination: ON_NETLIFY, signIn: "sa
 const HANDLE = "8d2c1f0e-1111-4222-8333-444455556666";
 const OTHER_HANDLE = "9e3d2a1f-1111-4222-8333-444455556666";
 
+/** `ON_NETLIFY` saved again with its saved sign-in, to a new site Netlify names. */
+const TO_NEW_SITE = {
+  name: "On Netlify",
+  site: { create: undefined },
+  signIn: { keep: true },
+} as const;
+
 /** The web host destination `LIVE`, as its form saves it. */
 const LIVE_SAVED = {
   name: "Live",
@@ -58,8 +69,6 @@ const LIVE_SAVED = {
   trust: {},
 } as const;
 
-/** What saving a destination answers. */
-type SaveResult = Awaited<ReturnType<PublishApi["saveDestination"]>>;
 /** What making a Netlify site answers. */
 type NetlifyCreated = Awaited<ReturnType<NetlifySaveCalls["createSite"]>>;
 
@@ -172,12 +181,7 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
       publish.saveDestination.mockResolvedValueOnce({ status: "failed", reason: "unknown" });
       controller.edit({ kind: "file-transfer", listed: LISTED });
       expect(state().editing).toEqual({ kind: "file-transfer", listed: LISTED });
-      controller.save({
-        name: "Live",
-        destination: LIVE_SETTINGS,
-        signIn: { keep: true },
-        trust: {},
-      });
+      controller.save(LIVE_SAVED);
       await settle();
       expect(state().refused).toEqual({ message: t("publish.destinations.failed.unknown") });
 
@@ -202,7 +206,7 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
     it("sets nothing from a save its form left under way (#2474)", async () => {
       for (const leaving of ["leave", "reset"] as const) {
         const { controller, publish, onSaved, state } = await setUp();
-        const saving = Promise.withResolvers<SaveResult>();
+        const saving = Promise.withResolvers<SaveDestinationResult>();
         publish.saveDestination.mockReturnValueOnce(saving.promise);
         controller.edit({ kind: "file-transfer", listed: LISTED });
         controller.save(LIVE_SAVED);
@@ -219,27 +223,32 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
     });
 
     it("says nothing in a new form of a second Save's refusal, the first having saved (#2474)", async () => {
-      const { controller, publish, state } = await setUp();
-      const second = Promise.withResolvers<SaveResult>();
-      publish.saveDestination
-        .mockResolvedValueOnce({ status: "saved", destination: LIVE })
-        .mockReturnValueOnce(second.promise);
-      controller.edit({ kind: "file-transfer", listed: LISTED });
-      controller.save(LIVE_SAVED);
-      controller.save(LIVE_SAVED);
-      await settle();
-      expect(state().editing).toBeUndefined();
+      // The second answers after the next form opens, or before it, while the list shows.
+      for (const answersFirst of [false, true]) {
+        const { controller, publish, state } = await setUp();
+        const second = Promise.withResolvers<SaveDestinationResult>();
+        publish.saveDestination
+          .mockResolvedValueOnce({ status: "saved", destination: LIVE })
+          .mockReturnValueOnce(second.promise);
+        controller.edit({ kind: "file-transfer", listed: LISTED });
+        controller.save(LIVE_SAVED);
+        controller.save(LIVE_SAVED);
+        await settle();
+        expect(state().editing).toBeUndefined();
 
-      controller.edit({ kind: "file-transfer", listed: undefined });
-      second.resolve({ status: "failed", reason: "unknown" });
-      await settle();
-      expect(state().refused).toBeUndefined();
+        if (answersFirst) second.resolve({ status: "failed", reason: "full" });
+        await settle();
+        controller.edit({ kind: "file-transfer", listed: undefined });
+        second.resolve({ status: "failed", reason: "full" });
+        await settle();
+        expect(state().refused).toBeUndefined();
+      }
     });
 
     it("says nothing of a refusal for a form that has gone, in the next form either (#2474)", async () => {
       for (const leaving of ["leave", "reset"] as const) {
         const { controller, publish, state } = await setUp();
-        const saving = Promise.withResolvers<SaveResult>();
+        const saving = Promise.withResolvers<SaveDestinationResult>();
         publish.saveDestination.mockReturnValueOnce(saving.promise);
         controller.edit({ kind: "file-transfer", listed: LISTED });
         controller.save(LIVE_SAVED);
@@ -255,7 +264,7 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
 
     it("leaves a form shown after a save's form went as it is, when the save answers (#2474)", async () => {
       const { controller, publish, state } = await setUp();
-      const saving = Promise.withResolvers<SaveResult>();
+      const saving = Promise.withResolvers<SaveDestinationResult>();
       publish.saveDestination.mockReturnValueOnce(saving.promise);
       controller.edit({ kind: "file-transfer", listed: LISTED });
       controller.save(LIVE_SAVED);
@@ -323,8 +332,6 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
       controller.save(LIVE_SAVED);
       await settle();
       expect(state().refused).toBeUndefined();
-      controller.edit({ kind: "file-transfer", listed: LISTED });
-      expect(state().refused).toBeUndefined();
     });
 
     it("counts a read that fails as answered, so the focus waiting for it doesn't wait on (#2474)", async () => {
@@ -342,12 +349,7 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
     it("says why a save was refused, keeping the form, and nothing elsewhere (#1737)", async () => {
       const { controller, publish, notify, onSaved, state } = await setUp();
       controller.edit({ kind: "file-transfer", listed: LISTED });
-      const saved = {
-        name: "Live",
-        destination: LIVE_SETTINGS,
-        signIn: { keep: true },
-        trust: {},
-      } as const;
+      const saved = LIVE_SAVED;
       publish.saveDestination.mockResolvedValueOnce({ status: "failed", reason: "no-keychain" });
       controller.save(saved);
       await settle();
@@ -535,15 +537,18 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
       expect(netlify.createSite).toHaveBeenLastCalledWith({ handle: OTHER_HANDLE }, undefined);
     });
 
-    it("keeps a site made, though its form has gone, for the same account and name (#2474)", async () => {
+    it("keeps a site made, though its form has gone, for the same saved sign-in and name (#2474)", async () => {
+      // An edited destination asking for a new site, with its saved sign-in: its account is asked
+      // for again in a later form, as a new destination's sign-in (made in its form) never is.
+      const account = { saved: ON_NETLIFY.id };
       for (const leaving of ["leave", "reset"] as const) {
         const netlify = fakeNetlifySaves();
         netlify.save.mockResolvedValue({ status: "failed", reason: "unknown" });
         const creating = Promise.withResolvers<NetlifyCreated>();
         netlify.createSite.mockReturnValueOnce(creating.promise);
-        const { controller } = await setUp([], { netlify });
-        controller.edit({ kind: "netlify", listed: undefined });
-        controller.saveNetlify(NEW_SITE);
+        const { controller } = await setUp([LISTED_NETLIFY], { netlify });
+        controller.edit({ kind: "netlify", listed: LISTED_NETLIFY });
+        controller.saveNetlify(TO_NEW_SITE);
         controller[leaving]();
         creating.resolve({ status: "created", site: MADE });
         await settle();
@@ -551,18 +556,38 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
         // account with no destination.
         expect(netlify.save).toHaveBeenCalledOnce();
 
+        expect(netlify.createSite).toHaveBeenCalledWith(account, undefined);
+
         // Tried again in a new form, after leaving another: the site made is used, not another.
-        controller.edit({ kind: "netlify", listed: undefined });
+        controller.edit({ kind: "netlify", listed: LISTED_NETLIFY });
         controller[leaving]();
-        controller.edit({ kind: "netlify", listed: undefined });
-        controller.saveNetlify(NEW_SITE);
+        controller.edit({ kind: "netlify", listed: LISTED_NETLIFY });
+        controller.saveNetlify(TO_NEW_SITE);
         await settle();
         expect(netlify.createSite).toHaveBeenCalledOnce();
         expect(netlify.save).toHaveBeenLastCalledWith(
-          { name: "Shop", site: MADE },
-          { handle: HANDLE },
+          { id: ON_NETLIFY.id, name: "On Netlify", site: MADE },
+          { keep: true },
         );
       }
+    });
+
+    it("drops only the site a save used, keeping one made for another name (#2474)", async () => {
+      const netlify = fakeNetlifySaves();
+      netlify.save.mockResolvedValueOnce({ status: "failed", reason: "unknown" });
+      const { controller } = await setUp([LISTED_NETLIFY], { netlify });
+      controller.edit({ kind: "netlify", listed: LISTED_NETLIFY });
+      controller.saveNetlify(TO_NEW_SITE);
+      await settle();
+      // Saved to a site asked for by name: the unnamed one made before is still kept.
+      controller.saveNetlify({ ...TO_NEW_SITE, site: { create: "rosas-bakery" } });
+      await settle();
+      expect(netlify.createSite).toHaveBeenCalledTimes(2);
+
+      controller.edit({ kind: "netlify", listed: LISTED_NETLIFY });
+      controller.saveNetlify(TO_NEW_SITE);
+      await settle();
+      expect(netlify.createSite).toHaveBeenCalledTimes(2);
     });
 
     it("keeps no site made once the dialog has gone, made before or after (#2474)", async () => {
@@ -593,7 +618,7 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
 
     it("lets a form shown after one left saving save at once (#2474)", async () => {
       const netlify = fakeNetlifySaves();
-      const saving = Promise.withResolvers<SaveResult>();
+      const saving = Promise.withResolvers<SaveDestinationResult>();
       netlify.save.mockReturnValueOnce(saving.promise);
       const { controller } = await setUp([], { netlify });
       controller.edit({ kind: "netlify", listed: undefined });
@@ -663,15 +688,10 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
       const test = Promise.withResolvers<Awaited<ReturnType<PublishApi["testSavedDestination"]>>>();
       publish.testSavedDestination.mockReturnValueOnce(test.promise);
       controller.test(LISTED);
-      const save = Promise.withResolvers<Awaited<ReturnType<PublishApi["saveDestination"]>>>();
+      const save = Promise.withResolvers<SaveDestinationResult>();
       publish.saveDestination.mockReturnValueOnce(save.promise);
       controller.edit({ kind: "file-transfer", listed: LISTED });
-      controller.save({
-        name: "Live",
-        destination: LIVE_SETTINGS,
-        signIn: { keep: true },
-        trust: {},
-      });
+      controller.save(LIVE_SAVED);
       const before = state();
 
       controller.dispose();
