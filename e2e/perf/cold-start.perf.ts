@@ -374,7 +374,7 @@ test(`a cold start reaches an editable canvas of a 5-page site (§10, ${BUDGET_M
   // Recorded, not failed yet: the review measured 5–8 s from launch to a styled canvas, so failing
   // here would turn the nightly job red until the start-up chores (#892–#896) land, and hide the
   // other budgets' misses meanwhile. Each of them is measured with this check; once they bring it
-  // under the budget, this becomes an `expect`.
+  // under the budget, this becomes a `holdToBudget` (`app/budget.ts`).
   const editable = later.median.canvasStyled ?? Number.POSITIVE_INFINITY;
   if (editable >= BUDGET_MS || (first.canvasStyled ?? Number.POSITIVE_INFINITY) >= BUDGET_MS) {
     reportOverBudget(

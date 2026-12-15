@@ -1,3 +1,4 @@
+import { appendFileSync } from "node:fs";
 import type { ElectronApplication } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 
@@ -433,34 +434,101 @@ export function expectMedianWithin(
   }
 }
 
+/** `ms` to a tenth: a time from `performance.now()` comes with a float's tail. */
+export const tenth = (ms: number): number => Math.round(ms * 10) / 10;
+
 /**
  * Whether a performance figure over its budget fails its test on `platform` (#2386): on Windows
  * and Linux it does, and on macOS it's reported only. The same commit's timings on macOS' runner
  * varied twofold within half an hour (689, 469 and 357 ms for one click), so a fixed budget there
  * fails on the runner, not the app; Windows is where targets are set and checked.
  */
-function budgetGates(platform: string = process.platform): boolean {
-  return platform !== "darwin";
+const budgetGates = (platform: string): boolean => platform !== "darwin";
+
+/** What {@link holdToBudget} makes of a figure. */
+export type BudgetVerdict = {
+  /** The line printed for every figure. */
+  readonly line: string;
+  /** For a figure over its budget: its note ({@link reportOverBudget}). */
+  readonly over?: string;
+  /** Whether a figure over its budget fails the test here. */
+  readonly gates: boolean;
+  /** What a failure says: the figure's name, and `detail` if given. */
+  readonly message: string;
+};
+
+/**
+ * Judges `measured` against `budget` on `platform` (by default this one's): over it when it's not
+ * under. A figure that isn't a finite number of 0 or more is a broken measurement, not a figure,
+ * and throws, so it fails on every system.
+ */
+export function budgetVerdict(
+  measured: number,
+  budget: number,
+  what: string,
+  {
+    platform = process.platform,
+    detail,
+  }: { readonly platform?: string; readonly detail?: string | undefined } = {},
+): BudgetVerdict {
+  if (!Number.isFinite(measured) || measured < 0) {
+    throw new Error(`${what}: ${measured} isn't a measurement`);
+  }
+  const gates = budgetGates(platform);
+  const shown = tenth(measured);
+  const more = detail === undefined ? "" : `\n${detail}`;
+  const line = `[budget] ${what}: ${shown}, under ${budget} wanted`;
+  const message = `${what}${more}`;
+  if (measured < budget) return { line, gates, message };
+  const where = gates ? "" : "; reported only on macOS (#2386)";
+  return {
+    line,
+    gates,
+    message,
+    over: `${what}: ${shown}, over its budget of under ${budget}${where}${more}`,
+  };
 }
 
 /**
- * Notes a figure over its budget, in the test's report (an `over budget` annotation) and in the
- * job's log, which the list reporter doesn't show annotations in: for a figure that is reported,
- * not failed.
+ * A note as a GitHub Actions warning, which the run's summary page shows: its `%`, carriage
+ * returns and line breaks escaped, as the workflow command needs.
+ */
+export function overBudgetWarning(description: string): string {
+  const escaped = description
+    .replaceAll("%", "%25")
+    .replaceAll("\r", "%0D")
+    .replaceAll("\n", "%0A");
+  return `::warning title=Over budget::${escaped}`;
+}
+
+/**
+ * Notes a figure over its budget, for a figure reported rather than failed, or before it fails:
+ * - in the test's report, as an `over budget` annotation;
+ * - in the job's log, as `Over budget: …`, since the list reporter doesn't show annotations;
+ * - on GitHub Actions, as a warning on the run's summary page, and as a line of the job's summary,
+ *   so a miss that fails nothing (on macOS, #2386) is seen without reading the log.
  */
 export function reportOverBudget(description: string): void {
   test.info().annotations.push({ type: "over budget", description });
   console.log(`Over budget: ${description}`);
+  if (process.env.GITHUB_ACTIONS !== "true") return;
+  console.log(overBudgetWarning(description));
+  const summary = process.env.GITHUB_STEP_SUMMARY;
+  const [first] = description.split("\n");
+  if (summary !== undefined && summary !== "") {
+    appendFileSync(summary, `- Over budget (${process.platform}): ${first}\n`);
+  }
 }
 
 /**
  * Holds a performance figure to its budget: `measured` must be under `budget`. `what` names it,
  * with its unit ("undo p95 (ms)"), and `detail`, if given, says more about a miss (each opening's
  * steps). The figure is always printed, on one line, and one over its budget is reported
- * ({@link reportOverBudget}). Where the budget gates ({@link budgetGates}), it fails the
+ * ({@link reportOverBudget}). Where the budget gates ({@link budgetVerdict}), it fails the
  * test softly too, at its end, so every figure after it is still measured and recorded; on macOS
  * it doesn't fail. A check of what the app did (a page loaded, an Undo undid) is a plain `expect`,
- * which fails everywhere.
+ * which fails everywhere. A figure reported only, on every system (cold-start's, the commit's end
+ * to end, the first unasked change's), goes to {@link reportOverBudget} instead.
  */
 export function holdToBudget(
   measured: number,
@@ -468,14 +536,8 @@ export function holdToBudget(
   what: string,
   detail?: string,
 ): void {
-  // To a tenth: a time from `performance.now()` comes with a float's tail.
-  const shown = Math.round(measured * 10) / 10;
-  console.log(`[budget] ${what}: ${shown}, under ${budget} wanted`);
-  const gates = budgetGates();
-  const more = detail === undefined ? "" : `\n${detail}`;
-  if (measured >= budget) {
-    const where = gates ? "" : "; reported only on macOS (#2386)";
-    reportOverBudget(`${what}: ${shown}, over its budget of under ${budget}${where}${more}`);
-  }
-  if (gates) expect.soft(measured, `${what}${more}`).toBeLessThan(budget);
+  const verdict = budgetVerdict(measured, budget, what, { detail });
+  console.log(verdict.line);
+  if (verdict.over !== undefined) reportOverBudget(verdict.over);
+  if (verdict.gates) expect.soft(measured, verdict.message).toBeLessThan(budget);
 }

@@ -98,7 +98,7 @@ for (const template of TEMPLATES) {
     holdToBudget(
       medianMs,
       OPEN_BUDGET_MS,
-      "the median opening (ms)",
+      `${template.title}: the median opening (ms)`,
       `each one's steps:\n${steps}`,
     );
   });

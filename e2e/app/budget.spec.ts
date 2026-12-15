@@ -1,5 +1,13 @@
 import { expect, test } from "@playwright/test";
-import { type Budget, checkWork, expectMedianWithin, timeForRun, type Work } from "./budget.js";
+import {
+  type Budget,
+  budgetVerdict,
+  checkWork,
+  expectMedianWithin,
+  overBudgetWarning,
+  timeForRun,
+  type Work,
+} from "./budget.js";
 
 // The openings' budgets, with made-up openings: no app is launched.
 // - The median of a spec's openings (#569): Windows' backstop catches a hang only (#561), so the
@@ -122,4 +130,58 @@ test("gives a time limit as it is on CI, and times the local factor off it (#169
   expect(timeWith("true", undefined, 240_000)).toBe(240_000);
   expect(timeWith(undefined, undefined, 240_000)).toBe(720_000);
   expect(timeWith(undefined, "2", 10_000)).toBe(20_000);
+});
+
+// The performance suite's figures (#2386): over budget, a figure fails its test on Windows and
+// Linux, and is reported only on macOS, whose runner's speed varies twofold.
+
+test("fails a figure over its budget on Windows and Linux, and says so", () => {
+  for (const platform of ["win32", "linux"]) {
+    const verdict = budgetVerdict(180, 100, "undo p95 (ms)", { platform });
+    expect(verdict.gates).toBe(true);
+    expect(verdict.over).toBe("undo p95 (ms): 180, over its budget of under 100");
+  }
+});
+
+test("reports a figure over its budget on macOS without failing it (#2386)", () => {
+  const verdict = budgetVerdict(180, 100, "undo p95 (ms)", { platform: "darwin" });
+  expect(verdict.gates).toBe(false);
+  expect(verdict.over).toBe(
+    "undo p95 (ms): 180, over its budget of under 100; reported only on macOS (#2386)",
+  );
+});
+
+test("counts a figure at its budget as over it, and one under as within", () => {
+  expect(budgetVerdict(100, 100, "jump (ms)", { platform: "win32" }).over).toBeDefined();
+  const within = budgetVerdict(99.96, 100, "jump (ms)", { platform: "win32" });
+  expect(within.over).toBeUndefined();
+  expect(within.line).toBe("[budget] jump (ms): 100, under 100 wanted");
+});
+
+test("prints a figure to a tenth, and gives a miss's detail in its note and its failure", () => {
+  const verdict = budgetVerdict(3103.4567, 3000, "Café: the median opening (ms)", {
+    platform: "win32",
+    detail: "each one's steps:\n3103 ms: make the file 17.2",
+  });
+  expect(verdict.line).toBe("[budget] Café: the median opening (ms): 3103.5, under 3000 wanted");
+  expect(verdict.over).toMatch(/under 3000\neach one's steps:\n3103 ms/);
+  expect(verdict.message).toBe(
+    "Café: the median opening (ms)\neach one's steps:\n3103 ms: make the file 17.2",
+  );
+});
+
+test("throws on a figure that isn't a measurement, on every system", () => {
+  for (const platform of ["win32", "darwin"]) {
+    for (const broken of [Number.NaN, Number.POSITIVE_INFINITY, -1]) {
+      expect(() => budgetVerdict(broken, 100, "undo p95 (ms)", { platform })).toThrow(
+        /isn't a measurement/,
+      );
+    }
+  }
+});
+
+test("escapes a note for GitHub's warning, so its lines and percents survive", () => {
+  expect(overBudgetWarning("redo: 100% over\nsteps\r")).toBe(
+    "::warning title=Over budget::redo: 100%25 over%0Asteps%0D",
+  );
 });

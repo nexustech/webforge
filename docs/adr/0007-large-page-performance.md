@@ -316,6 +316,23 @@ A jump to the start or end of Undo History sat close to U7's 100 ms, and some ni
 | React's work (`performWorkOnRoot`, profiled, two jumps) | 219–412 ms            | 172–208 ms            |
 | A jump (`large-page.perf.ts`, 24 runs each)             | 99–300 ms, median 138 | 65–216 ms, median 104 |
 
+## Addendum: macOS reports, Windows gates (#2386, 2026-12-15)
+
+**The owner's decision (14 Dec 2026):** on macOS the Performance job records and reports its figures but no longer fails on them. Windows stays the gate that targets are set and checked on. The other two options weren't taken: a measured allowance on macOS, and a larger, paid runner.
+
+**Why:** macOS' runner varies past any fixed budget. Its job failed on 2, 12 and 13 Dec and passed on the other 11 nights from 30 Nov, on the same image and with no change to the specs. Then the same commit gave 689, 469 and 357 ms for one click in three runs within half an hour (#2488's sampling). Windows' runs of that commit stayed within 618–774 ms.
+
+**How:**
+
+- Every gated figure goes through `holdToBudget` (`e2e/app/budget.ts`). It prints the figure, and notes a miss in the report, the log, and on GitHub as a warning and a line of the job's summary. Where the budget gates it fails softly, so the rest is still recorded.
+- On macOS it doesn't fail. A spec that errors (a page that doesn't load, an Undo that doesn't undo) still fails there, so the nightly issue comes only from an error.
+- Every wait in the suite is `OPEN_WAIT`, so a slow night fails on nothing else.
+- PR 2483's macOS quarantines come out.
+
+**Shown on CI:** with large-page's 100 ms budget lowered to 1 ms (Run workflow 49646096932), Windows' job failed on the five figures held to it and recorded the rest. macOS' job passed, noting each miss, including two real ones that night: a 405 ms drag and two openings over 3 s.
+
+**What it costs:** a slowdown that shows only on macOS isn't caught by the gate. Its figures stay in the log, the job's summary and `perf-results/`.
+
 ## Upstream reports (drafts)
 
 **1. `InlineTextField` moves the caret to the start when its value changes from outside**
