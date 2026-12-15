@@ -8,6 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
   Input,
+  Loading,
   UnsavedChanges,
 } from "@webforge/editor-ui";
 import { reason, t } from "@webforge/i18n";
@@ -17,6 +18,7 @@ import {
   type AssistantApi,
   type AssistantStatus,
 } from "../../shared/ipc/assistant.js";
+import { type Loaded, loadedOr } from "../editor/loaded.js";
 import { reportFailure } from "../log.js";
 import { AppConsentDialog, reachOf } from "./Consent.js";
 import { ModelSection } from "./ModelSection.js";
@@ -47,29 +49,35 @@ export type AssistantSettingsDialogProps = {
 /**
  * The app's assistant status, loaded as the dialog opens and kept by main's `status` events while
  * it's open. Forgotten as it closes: events go unheard meanwhile, so a later opening loads it anew
- * (#1005 review).
+ * (#1005 review). `failed` if it can't be read and no event has said it (#2009): not "Loading…"
+ * for good.
  */
 function useStatus(api: AssistantSettingsDialogProps["api"], open: boolean) {
-  const [status, setStatus] = useState<AssistantStatus | undefined>(undefined);
+  const [status, setStatus] = useState<Loaded<AssistantStatus>>({ status: "loading" });
+  const keep = (value: AssistantStatus) => setStatus({ status: "ready", value });
   useEffect(() => {
     if (!open) return;
     let current = true;
     const stop = api.onEvent((event) => {
-      if (event.type === "status" && current) setStatus(event.status);
+      if (event.type === "status" && current) setStatus({ status: "ready", value: event.status });
     });
     void api
       .status()
       .then((loaded) => {
-        if (current) setStatus((now) => now ?? loaded);
+        if (current)
+          setStatus((now) => (now.status === "ready" ? now : { status: "ready", value: loaded }));
       })
-      .catch((error: unknown) => reportFailure("assistant.settings", error));
+      .catch((error: unknown) => {
+        reportFailure("assistant.settings", error);
+        if (current) setStatus((now) => (now.status === "ready" ? now : { status: "failed" }));
+      });
     return () => {
       current = false;
       stop();
-      setStatus(undefined);
+      setStatus({ status: "loading" });
     };
   }, [api, open]);
-  return [status, setStatus] as const;
+  return [status, keep] as const;
 }
 
 /**
@@ -79,7 +87,8 @@ function useStatus(api: AssistantSettingsDialogProps["api"], open: boolean) {
  * Settings, which saves on Save. *Turn Off* deletes the key from this computer.
  */
 export function AssistantSettingsDialog({ open, onOpenChange, api }: AssistantSettingsDialogProps) {
-  const [status, setStatus] = useStatus(api, open);
+  const [loaded, setStatus] = useStatus(api, open);
+  const status = loadedOr<AssistantStatus | undefined>(loaded, undefined);
   const [asking, setAsking] = useState(false);
   const [limit, setLimit] = useState("");
   const id = useId();
@@ -98,8 +107,12 @@ export function AssistantSettingsDialog({ open, onOpenChange, api }: AssistantSe
           <DialogTitle>{t("assistant.settings.title")}</DialogTitle>
           <DialogDescription>{t("assistant.settings.description")}</DialogDescription>
         </DialogHeader>
-        {status === undefined ? (
-          <p className="m-0 text-sm text-muted-foreground">{t("assistant.loading")}</p>
+        {loaded.status === "loading" ? (
+          <Loading>{t("assistant.loading")}</Loading>
+        ) : status === undefined ? (
+          <p role="alert" className="m-0 text-sm text-destructive-text">
+            {t("assistant.error.failed")}
+          </p>
         ) : (
           <div className="flex flex-col gap-4 text-sm">
             <section aria-labelledby={`${id}-on`} className="flex flex-wrap items-center gap-2">

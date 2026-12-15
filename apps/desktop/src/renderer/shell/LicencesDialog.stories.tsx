@@ -1,4 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { LOADING_DELAY_MS } from "@webforge/editor-ui";
+import { t } from "@webforge/i18n";
+import { screen, waitFor } from "storybook/test";
 import type { LicencesResult, Notice } from "../../shared/ipc/app.js";
 import { type LicencesApi, LicencesDialog } from "./LicencesDialog.js";
 
@@ -56,4 +59,18 @@ export const Licences: Story = {};
 /** The build's list couldn't be read: Chromium's are still there. */
 export const CouldNotRead: Story = {
   args: { licences: licencesOf({ status: "failed" }) },
+};
+
+/** Still being read, past the one delay: the shared loading line (#2009). */
+export const Reading: Story = {
+  args: {
+    licences: {
+      listLicences: () => new Promise(() => undefined),
+      openChromiumLicences: async () => true,
+    },
+  },
+  play: async () => {
+    await new Promise((resolve) => setTimeout(resolve, LOADING_DELAY_MS));
+    await waitFor(() => screen.getByText(t("licences.loading")));
+  },
 };

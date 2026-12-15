@@ -4,16 +4,19 @@ import {
   describedBy,
   type FieldRenderer,
   type FieldRendererProps,
+  Loading,
   Picker,
   type PickerItem,
 } from "@webforge/editor-ui";
 import { reason, t } from "@webforge/i18n";
 import type { ThemeTokens } from "@webforge/model";
 import { TriangleAlertIcon } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import type { CanvasApi } from "../../../shared/ipc/canvas.js";
 import type { EditorSession } from "../../editor/editor-session.js";
+import { loadedOr } from "../../editor/loaded.js";
 import { useDocument } from "../../editor/use-document.js";
+import { useLoaded } from "../../editor/use-loaded.js";
 import { useClassCatalogue } from "./class-catalogue.js";
 import { CLASS_CATEGORIES, classCategory, usesThemeColour } from "./class-categories.js";
 import { type ClassCatalogue, closestClass, suggestClasses } from "./class-match.js";
@@ -31,18 +34,17 @@ const BROWSED = 200;
 /** The classes in a value, as typed. */
 const classesOf = (value: string) => value.split(/\s+/).filter(Boolean);
 
-/** The CSS each of `names` makes with `theme`, `null` for one that makes none; none if unknown. */
+/**
+ * The CSS each of `names` makes with `theme`, `null` for one that makes none; none if the worker
+ * can't say. A call that fails is logged by `useLoaded`, by its kind only: never the classes.
+ */
 async function cssOf(
   canvas: () => CanvasApi,
   theme: ThemeTokens,
   names: readonly string[],
 ): Promise<readonly (string | null)[] | undefined> {
-  try {
-    const result = await canvas().classCss(theme, names);
-    return result.status === "css" ? result.css : undefined;
-  } catch {
-    return undefined;
-  }
+  const result = await canvas().classCss(theme, names);
+  return result.status === "css" ? result.css : undefined;
 }
 
 /** A class's CSS, as the browser previews it, asked for when the person comes to it. */
@@ -55,25 +57,20 @@ function ClassPreview({
   readonly theme: ThemeTokens;
   readonly canvas: () => CanvasApi;
 }) {
-  const [css, setCss] = useState<{ readonly name: string; readonly css: string | null }>();
-  useEffect(() => {
-    let live = true;
-    void cssOf(canvas, theme, [name]).then((answer) => {
-      if (live) setCss({ name, css: answer?.[0] ?? null });
-    });
-    return () => {
-      live = false;
-    };
-  }, [canvas, theme, name]);
-  const shown = css?.name === name ? css : undefined;
+  const css = useLoaded([canvas, theme, name], () => cssOf(canvas, theme, [name]), {
+    context: "classes.preview",
+  });
   return (
     <>
       <p className="m-0 font-mono text-sm">{name}</p>
-      <pre className="m-0 max-h-64 w-full overflow-auto rounded-sm bg-input p-2 font-mono text-2xs whitespace-pre-wrap">
-        {shown === undefined
-          ? t("editPanel.classes.previewLoading")
-          : (shown.css ?? t("editPanel.classes.previewNone"))}
-      </pre>
+      {css.status === "loading" ? (
+        <Loading className="items-start text-2xs">{t("editPanel.classes.previewLoading")}</Loading>
+      ) : (
+        <pre className="m-0 max-h-64 w-full overflow-auto rounded-sm bg-input p-2 font-mono text-2xs whitespace-pre-wrap">
+          {/* None, too, when it can't be read. */}
+          {loadedOr(css, undefined)?.[0] ?? t("editPanel.classes.previewNone")}
+        </pre>
+      )}
     </>
   );
 }
@@ -115,25 +112,25 @@ export function ClassesField({
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [browsing, setBrowsing] = useState(false);
-  const [unknown, setUnknown] = useState<{ readonly value: string; readonly names: string[] }>();
   const checkId = useId();
   const warningsId = useId();
 
   // The classes kept that make no style, asked of the worker each time the value or theme changes.
-  useEffect(() => {
-    const names = classesOf(stored);
-    if (names.length === 0) return;
-    let live = true;
-    void cssOf(canvas, theme, names).then((css) => {
-      if (!live || css === undefined) return;
-      setUnknown({ value: stored, names: names.filter((_, index) => css[index] === null) });
-    });
-    return () => {
-      live = false;
-    };
-  }, [canvas, theme, stored]);
+  const names = classesOf(stored);
+  const checked = useLoaded(
+    names.length === 0 ? undefined : [canvas, theme, stored],
+    () => cssOf(canvas, theme, names),
+    { context: "classes.check" },
+  );
+  // Nothing said while it's checked, or if it can't be.
+  const css = names.length === 0 ? undefined : loadedOr(checked, undefined);
   const warnings =
-    unknown?.value === stored && stored !== "" ? warningsFor(unknown.names, catalogue) : [];
+    css === undefined
+      ? []
+      : warningsFor(
+          names.filter((_, index) => css[index] === null),
+          catalogue,
+        );
 
   /** Keeps `text` if it's acceptable, else says why and leaves it to fix: one change. */
   const keep = (text: string) => {

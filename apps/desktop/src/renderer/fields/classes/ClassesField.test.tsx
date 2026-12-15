@@ -2,12 +2,17 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { FieldRendererProps } from "@webforge/editor-ui";
+import { t } from "@webforge/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CanvasApi } from "../../../shared/ipc/canvas.js";
+import { setFailureLog } from "../../log.js";
 import { sessionWith } from "../../testing/fixtures.js";
 import { ClassesField } from "./ClassesField.js";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  setFailureLog(undefined);
+});
 
 /** What the canvas CSS worker knows: these classes make a style, nothing else does. */
 const KNOWN: Readonly<Record<string, string>> = {
@@ -113,5 +118,21 @@ describe("the CSS classes field (#276)", () => {
 
     expect(onChange).toHaveBeenCalledExactlyOnceWith("shadow-lg p-4");
     expect(onCommit).toHaveBeenCalledOnce();
+  });
+
+  it("shows no style when the worker can't be asked, logging its kind, never the class (#2009)", async () => {
+    const log = vi.fn(async () => null);
+    setFailureLog(log);
+    const { canvas, user } = setUp();
+    const browse = screen.getByRole("button", { name: "Browse Classes…" });
+    await vi.waitFor(() => expect(browse.getAttribute("aria-disabled")).toBe("false"));
+    vi.mocked(canvas.classCss).mockRejectedValue(new TypeError("p-4 is gone"));
+
+    await user.click(browse);
+    const picker = within(screen.getByRole("dialog", { name: "Browse Classes" }));
+    await user.type(picker.getByRole("searchbox"), "p-4");
+    // Worded as now (#2009 critique): no new words for a read that failed.
+    expect(await picker.findByText(t("editPanel.classes.previewNone"))).toBeTruthy();
+    expect(log).toHaveBeenCalledWith("classes.preview", "TypeError");
   });
 });

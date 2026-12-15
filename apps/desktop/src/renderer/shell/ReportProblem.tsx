@@ -12,6 +12,8 @@ import {
 import { reason, t } from "@webforge/i18n";
 import { createElement, useId, useRef, useState } from "react";
 import { type AppApi, REPORT_TEXT_MAX, type ReportInfo } from "../../shared/ipc/app.js";
+import { type Loaded, loadedOr } from "../editor/loaded.js";
+import { useLoaded } from "../editor/use-loaded.js";
 import { reportFailure } from "../log.js";
 import {
   type CommandDialogContext,
@@ -48,11 +50,8 @@ function reportText(text: string, info: ReportInfo): string {
 export type ReportProblemDialogProps = {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
-  /**
-   * The version and system sent with it, and where it can be sent: `null` while they're read,
-   * `"unreadable"` if they can't be.
-   */
-  readonly info: ReportInfo | "unreadable" | null;
+  /** The version and system sent with it, and where it can be sent, as they're read. */
+  readonly info: Loaded<ReportInfo>;
   readonly text: string;
   readonly onTextChange: (text: string) => void;
   /** The screenshot taken, as a small JPEG, or none. */
@@ -76,13 +75,13 @@ export function ReportProblemDialog(props: ReportProblemDialogProps) {
   const id = useId();
   const { info, text, screenshot, status } = props;
   // What's sent with the message, once read.
-  const details = info === null || info === "unreadable" ? undefined : info;
+  const details = loadedOr<ReportInfo | undefined>(info, undefined);
   const empty = text.trim() === "";
   // Why its buttons are off, said to the keyboard too (#1451).
   const why = empty && reason("help.report.writeFirst");
   // Copy is also off for the moment the version and system are read, which says so (#2023). If
   // they can't be read, it copies the message alone.
-  const copyWhy = why || (info === null && reason("help.report.copy.reading"));
+  const copyWhy = why || (info.status === "loading" && reason("help.report.copy.reading"));
   // Clear's own: "write first" would ask for what Clear removes (#1797).
   const clearWhy = empty && reason("help.report.clearNothing");
   return (
@@ -225,7 +224,6 @@ function ReportProblem({
   copyText,
   preferences,
 }: ReportProblemProps) {
-  const [info, setInfo] = useState<ReportInfo | "unreadable" | null>(null);
   const [text, setText] = useState(() => preferences.getState().preferences.reportDraft);
   const [screenshot, setScreenshot] = useState<string | null>(null);
   const [capturing, setCapturing] = useState(false);
@@ -246,21 +244,11 @@ function ReportProblem({
   };
 
   // Each time it opens, its command run again included: nothing said yet, and the app's version
-  // and system read again.
-  useEachOpen(opened, {
-    reset: () => setStatus(null),
-    read: (current) => {
-      api.getReportInfo().then(
-        (read) => {
-          if (current()) setInfo(read);
-        },
-        (error: unknown) => {
-          reportFailure("report.info", error);
-          // Not "still reading" for good: Copy then copies the message alone (#2023).
-          if (current()) setInfo("unreadable");
-        },
-      );
-    },
+  // and system read again. Not "still reading" for good if they can't be: Copy then copies the
+  // message alone (#2023).
+  useEachOpen(opened, () => setStatus(null));
+  const info = useLoaded(opened === null ? undefined : [opened], () => api.getReportInfo(), {
+    context: "report.info",
   });
 
   const discardCapture = () => {
@@ -291,9 +279,9 @@ function ReportProblem({
       screenshot={screenshot}
       status={status}
       onCopy={() => {
-        if (info === null) return;
-        void copyText(info === "unreadable" ? text.trim() : reportText(text, info)).then(
-          () => setStatus(info === "unreadable" ? "copied-alone" : "copied"),
+        if (info.status === "loading") return;
+        void copyText(info.status === "failed" ? text.trim() : reportText(text, info.value)).then(
+          () => setStatus(info.status === "failed" ? "copied-alone" : "copied"),
           (error: unknown) => reportFailure("report.copy", error),
         );
       }}

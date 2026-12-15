@@ -16,6 +16,7 @@ import {
   DialogHeader,
   DialogTitle,
   EmptyState,
+  Loading,
 } from "@webforge/editor-ui";
 import { languageName, reason, t } from "@webforge/i18n";
 import { useId, useState } from "react";
@@ -26,6 +27,8 @@ import {
 } from "../../shared/diagnostic-counts.js";
 import type { Diagnostics } from "../../shared/diagnostics.js";
 import type { AppApi } from "../../shared/ipc/app.js";
+import { type Loaded, loadedOr } from "../editor/loaded.js";
+import { useLoaded } from "../editor/use-loaded.js";
 import { reportFailure } from "../log.js";
 import { useCommandRegistry } from "./command-context.js";
 import { type CommandDialogProps, useEachOpen } from "./command-dialog.js";
@@ -91,8 +94,8 @@ function computerWords(computer: NonNullable<Diagnostics["computer"]>): string {
 export type DiagnosticsDialogProps = {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
-  /** What the summary holds; `null` while it can't be read, `undefined` while it loads. */
-  readonly diagnostics: Diagnostics | null | undefined;
+  /** What the summary holds, as it's read: `null` while it can't be. */
+  readonly diagnostics: Loaded<Diagnostics | null>;
   readonly status: DiagnosticsStatus | null;
   readonly onSave: () => void;
   readonly onOpenFolder: () => void;
@@ -110,11 +113,13 @@ export type DiagnosticsDialogProps = {
  */
 export function DiagnosticsDialog(props: DiagnosticsDialogProps) {
   const id = useId();
-  const { diagnostics, status } = props;
+  const { status } = props;
+  // Not read, as when it can't be: said so, with Clear… and Save Report… off.
+  const diagnostics = loadedOr(props.diagnostics, null);
   // Why Clear… and Save Report… are off: for the moment the counts are read (#2023), or while
   // nothing is counted (#1451).
   const whyOff = (nothing: "diagnostics.clear.nothing" | "diagnostics.save.nothing") =>
-    diagnostics === undefined
+    props.diagnostics.status === "loading"
       ? reason("diagnostics.reading")
       : diagnostics === null && reason(nothing);
   const [confirming, setConfirming] = useState(false);
@@ -134,8 +139,8 @@ export function DiagnosticsDialog(props: DiagnosticsDialogProps) {
             // Padded, so its text keeps clear of its edge and its focus outline (#1447).
             className="flex min-h-0 flex-col gap-3 overflow-y-auto rounded-sm p-3 text-sm focus-visible:focus-ring"
           >
-            {diagnostics === undefined ? (
-              <p className="m-0 text-muted-foreground">{t("diagnostics.loading")}</p>
+            {props.diagnostics.status === "loading" ? (
+              <Loading>{t("diagnostics.loading")}</Loading>
             ) : diagnostics === null ? (
               <p className="m-0">{t("diagnostics.unavailable")}</p>
             ) : (
@@ -260,26 +265,18 @@ export type DiagnosticsWindowProps = CommandDialogProps & {
 /** The summary, read again each time it opens. */
 export function DiagnosticsWindow({ open, onOpenChange, opened, api }: DiagnosticsWindowProps) {
   const registry = useCommandRegistry();
-  const [diagnostics, setDiagnostics] = useState<Diagnostics | null | undefined>(undefined);
   const [status, setStatus] = useState<DiagnosticsStatus | null>(null);
-  // Each time it opens, its command run again included: reading, with nothing said yet.
-  useEachOpen(opened, {
-    reset: () => {
-      setStatus(null);
-      setDiagnostics(undefined);
-    },
-    read: (current) => {
-      api.getDiagnostics().then(
-        (read) => {
-          if (current()) setDiagnostics(read);
-        },
-        (error: unknown) => {
-          reportFailure("diagnostics.read", error);
-          if (current()) setDiagnostics(null);
-        },
-      );
-    },
+  // What Clear… left, in this opening.
+  const [cleared, setCleared] = useState<Loaded<Diagnostics | null> | undefined>(undefined);
+  // Each time it opens, its command run again included: nothing said yet, and read again.
+  useEachOpen(opened, () => {
+    setStatus(null);
+    setCleared(undefined);
   });
+  const read = useLoaded(opened === null ? undefined : [opened], () => api.getDiagnostics(), {
+    context: "diagnostics.read",
+  });
+  const diagnostics = cleared ?? read;
 
   return (
     <DiagnosticsDialog
@@ -307,7 +304,7 @@ export function DiagnosticsWindow({ open, onOpenChange, opened, api }: Diagnosti
       onClear={() => {
         void api.clearDiagnostics().then(
           (cleared) => {
-            setDiagnostics(cleared);
+            setCleared({ status: "ready", value: cleared });
             setStatus("cleared");
           },
           (error: unknown) => reportFailure("diagnostics.clear", error),
