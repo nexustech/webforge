@@ -1,5 +1,5 @@
 import type { ElectronApplication } from "@playwright/test";
-import { test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
 // Time in tests (ADR 0014, #446, #489). Opening a site in under 3 s (spec/02, F-SITE-1) is the
 // product's target, checked by `pnpm e2e:perf` on a quiet machine. Every other run shares its
@@ -13,6 +13,10 @@ import { test } from "@playwright/test";
 // Nothing is retried. A runner slower than CI's usual ones gets a larger CPU budget, by as much as
 // it is slower at a fixed piece of work timed in the same run ({@link calibrate}, #677): one slow
 // runner failed every opening on it, though nothing had changed.
+//
+// The performance suite's figures (`pnpm e2e:perf`, `e2e/perf/`) are held to their budgets through
+// {@link holdToBudget}: they gate on Windows and Linux, and are reported only on macOS (#2386),
+// whose runner's speed varies twofold within half an hour.
 
 /** How long a test waits for what a timed operation shows: far past any budget it checks. */
 export const OPEN_WAIT = 30_000;
@@ -427,4 +431,43 @@ export function expectMedianWithin(
   if (median > budgetMs) {
     throw new Error(`${what}: the median took ${median} ms, over its ${budgetMs} ms`);
   }
+}
+
+/**
+ * Whether a performance figure over its budget fails its test on `platform` (#2386): on Windows
+ * and Linux it does, and on macOS it's reported only. The same commit's timings on macOS' runner
+ * varied twofold within half an hour (689, 469 and 357 ms for one click), so a fixed budget there
+ * fails on the runner, not the app; Windows is where targets are set and checked.
+ */
+export function budgetGates(platform: string = process.platform): boolean {
+  return platform !== "darwin";
+}
+
+/**
+ * Notes a figure over its budget, in the test's report (an `over budget` annotation) and in the
+ * job's log, which the list reporter doesn't show annotations in: for a figure that is reported,
+ * not failed.
+ */
+export function reportOverBudget(description: string): void {
+  test.info().annotations.push({ type: "over budget", description });
+  console.log(`Over budget: ${description}`);
+}
+
+/**
+ * Holds a performance figure to its budget: `measured` must be under `budget`. `what` names it,
+ * with its unit ("undo p95 (ms)"). The figure is always printed, and one over its budget is
+ * reported ({@link reportOverBudget}). Where the budget gates ({@link budgetGates}), it fails the
+ * test softly too, at its end, so every figure after it is still measured and recorded; on macOS
+ * it doesn't fail. A check of what the app did (a page loaded, an Undo undid) is a plain `expect`,
+ * which fails everywhere.
+ */
+export function holdToBudget(measured: number, budget: number, what: string): void {
+  console.log(`[budget] ${what}: ${measured}, under ${budget} wanted`);
+  const gates = budgetGates();
+  if (measured >= budget) {
+    reportOverBudget(
+      `${what}: ${measured}, over its budget of under ${budget}${gates ? "" : "; reported only on macOS (#2386)"}`,
+    );
+  }
+  if (gates) expect.soft(measured, what).toBeLessThan(budget);
 }

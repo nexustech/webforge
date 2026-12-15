@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type Browser, chromium, expect, type Page, test } from "@playwright/test";
+import { reportOverBudget } from "../app/budget.js";
 import {
   closingWithin,
   desktopDir,
@@ -376,9 +377,8 @@ test(`a cold start reaches an editable canvas of a 5-page site (§10, ${BUDGET_M
   // under the budget, this becomes an `expect`.
   const editable = later.median.canvasStyled ?? Number.POSITIVE_INFINITY;
   if (editable >= BUDGET_MS || (first.canvasStyled ?? Number.POSITIVE_INFINITY) >= BUDGET_MS) {
-    const description = `An editable canvas ${Math.round(first.canvasStyled ?? 0)} ms after the first launch, ${Math.round(editable)} ms (median) after later ones; §10's budget is ${BUDGET_MS} ms`;
-    // In the report, and in the job's log, which the list reporter doesn't show annotations in.
-    test.info().annotations.push({ type: "over budget", description });
-    console.log(`Over budget: ${description}`);
+    reportOverBudget(
+      `An editable canvas ${Math.round(first.canvasStyled ?? 0)} ms after the first launch, ${Math.round(editable)} ms (median) after later ones; §10's budget is ${BUDGET_MS} ms`,
+    );
   }
 });
