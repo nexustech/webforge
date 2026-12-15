@@ -30,7 +30,7 @@ import {
   themeMoves,
   UnknownComponentError,
 } from "@webforge/site-components";
-import { fontFacesFor, themeShape, usesAccentFont } from "@webforge/themes";
+import { fontFacesFor, usesAccentFont } from "@webforge/themes";
 import { feedFiles, feedLinks, withBlogPages } from "./blog-pages.js";
 import { buildSiteCss, classCandidates, type SiteCssOptions, type StyleCompiler } from "./css.js";
 import { developerFiles } from "./developer-files.js";
@@ -39,6 +39,8 @@ import {
   type PageRenderFiles,
   pagePrefix,
   pageRender,
+  type RenderSite,
+  renderSiteOf,
 } from "./export-context.js";
 import { BODY_CLASS, iconLinks, pageDocument, type SiteIcon } from "./html.js";
 import { processImage, UndecodableImageError } from "./images.js";
@@ -574,10 +576,29 @@ async function codeStage(
 /** One page as the render stage drew it, with its path's prefix to the site's root. */
 type DrawnPage = RenderedRegions & { readonly page: SitePage; readonly prefix: string };
 
+/**
+ * The page cache's key for every page of one build, before each page's own part (#1996): a hash of
+ * all a page's render reads but the page, the {@link RenderSite} and the files it's drawn with. A
+ * new field of either is in the key by being there; one of the files that isn't written into
+ * `keyed` won't compile.
+ */
+export function renderKeyOf(site: RenderSite, files: PageRenderFiles): string {
+  const keyed: Record<keyof PageRenderFiles, unknown> = {
+    images: [...files.images],
+    missing: [...files.missing],
+    documentPaths: [...files.documentPaths],
+    bundled: files.bundled,
+    thanksPage: files.thanksPage ?? null,
+    cookieSettings: files.cookieSettings,
+    // Forms are drawn for Netlify only in a build for it, each named across the site (4.2).
+    netlifyForms: files.netlifyForms === undefined ? null : [...files.netlifyForms],
+  };
+  return sha256(JSON.stringify({ site, files: keyed }));
+}
+
 /** What the render stage draws pages with, beyond the site and its components. */
 type RenderInputs = {
   readonly files: PageRenderFiles;
-  readonly analytics: SiteSnapshot["analytics"];
   readonly caches: BuildRun["caches"];
   /** The page cache of this kind of build, if it keeps one. */
   readonly pageCache: Map<string, RenderedRegions> | undefined;
@@ -598,44 +619,16 @@ async function* renderStage(
   { readonly rendered: DrawnPage[]; readonly keptPages: Map<string, RenderedRegions> }
 > {
   const { warnings, signal } = state;
-  const { analytics, caches, pageCache, preview } = inputs;
-  const { images, missing, documentPaths, bundled, netlifyForms } = inputs.files;
-  const renderFiles = inputs.files;
+  const { caches, pageCache, preview, files } = inputs;
+  // What every page's render reads besides the page itself, once for the build (#1996).
+  const renderSite = renderSiteOf(site);
   /** Renders `page`'s regions: its Header, content and Footer, as `pageRender` sets them up. */
   const render = (page: SitePage, prefix: string): RenderedRegions => {
-    const { context, regions, warnings: found } = pageRender(site, page, prefix, renderFiles);
+    const { context, regions, warnings: found } = pageRender(renderSite, page, prefix, files);
     // The one static renderer (ADR 0005), whose render functions the canvas draws with too.
     return { ...renderPage(regions, library, context), warnings: found };
   };
-  // Everything a page's render reads besides the page itself, hashed once for the page cache: the
-  // site without its pages' content and without Media, whose images and documents a page reaches
-  // only as they were resolved above, and of the theme only its shape: a render reads none of its
-  // colours or sizes, which the stylesheet sets (3.2). Not the site's own code either, which goes
-  // into each page's document after it is rendered (3.9). A new input of rendering must be added
-  // here.
-  const sharedKey =
-    caches === undefined
-      ? ""
-      : sha256(
-          JSON.stringify({
-            site: {
-              ...site,
-              // As this build has it: none in a preview, whose pages have no Cookie settings.
-              analytics,
-              theme: themeShape(site.theme),
-              media: undefined,
-              documents: undefined,
-              // But the files kept with it, which Custom Code is drawn pointing at.
-              code: bundled,
-              pages: site.pages.map((page) => ({ ...page, doc: undefined })),
-            },
-            images: [...images],
-            missing: [...missing],
-            documents: [...documentPaths],
-            // Forms are drawn for Netlify only in a build for it, each named across the site (4.2).
-            netlifyForms: netlifyForms === undefined ? null : [...netlifyForms],
-          }),
-        );
+  const sharedKey = caches === undefined ? "" : renderKeyOf(renderSite, files);
   // A page links to the others and its files `../` per folder up. The "Page not found" page is
   // served at any missing address, folders deep too, so its links start at the site's root, `/`
   // (F-ED-20): never the web address, so it works on whatever host serves it (a host's own
@@ -665,12 +658,11 @@ type PageExtras = {
   readonly lightbox: string;
   readonly consent: string | undefined;
   /** Whether a page has an Image that opens larger, so it needs the lightbox. */
-  readonly enlarges: (entry: {
-    readonly header: string;
-    readonly main: string;
-    readonly footer: string;
-  }) => boolean;
+  readonly enlarges: (entry: DrawnRegions) => boolean;
 };
+
+/** A page's drawn regions, which {@link PageExtras.enlarges} looks through. */
+type DrawnRegions = Pick<RenderedRegions, "header" | "main" | "footer">;
 
 /**
  * The styles stage: one stylesheet compiled from the classes all the pages use, with the page
@@ -699,11 +691,7 @@ async function* styleStage(
   // One single-picture lightbox on each page with an Image that opens larger, which they share
   // (#646), its classes compiled too.
   const lightbox = singleLightboxHtml(siteText);
-  const enlarges = (entry: {
-    readonly header: string;
-    readonly main: string;
-    readonly footer: string;
-  }) =>
+  const enlarges = (entry: DrawnRegions) =>
     [entry.header, entry.main, entry.footer].some((html) => html.includes(`${ENLARGE_ATTRIBUTE}=`));
   // The consent banner on every page, its classes compiled too (3.8).
   const consent = analytics === undefined ? undefined : consentBannerHtml(analytics, siteText);
@@ -985,9 +973,10 @@ export async function* buildEvents(
   if (!parsed.success) {
     throw new BuildError("invalid-site", parsed.error.message);
   }
+  const preview = run.mode === "preview";
   // The site's own code that may run (#649, S1 and S6): a preview runs none of it unless its caller
   // says, as the editor doesn't, so a site file can't run a script in the person's browser unasked.
-  const runsCode = run.runsCode ?? (run.mode === "preview" ? RUNS_NO_CODE : RUNS_ALL_CODE);
+  const runsCode = run.runsCode ?? (preview ? RUNS_NO_CODE : RUNS_ALL_CODE);
   // The thank-you page a form service sends visitors to (3.7), made if the site has none.
   const onNetlify = run.host === "netlify";
   // And the Blog's own pages, its list and each tag's (6.10b), written from its published posts.
@@ -1015,7 +1004,7 @@ export async function* buildEvents(
 
   // Google Analytics and its consent banner (3.8, B4), never in a preview: it would count the
   // person's own visits.
-  const analytics = run.mode === "preview" ? undefined : site.analytics;
+  const analytics = preview ? undefined : site.analytics;
   const { behaviours, mediaIds, documentIds } = collectUsed(site, library, analytics);
   const { images, missing, icons, shareImages } = yield* imageStage(
     state,
@@ -1035,7 +1024,6 @@ export async function* buildEvents(
     customJsPath,
   } = await codeStage(state, site, behaviours, minify, resources);
 
-  const preview = run.mode === "preview";
   // The page cache of this kind of build, which this build's pages replace once it's done.
   const pageCache = caches?.pages[preview ? "preview" : "export"];
   // Render every page, then compile one stylesheet from all the classes they use.
@@ -1049,7 +1037,6 @@ export async function* buildEvents(
       cookieSettings: analytics?.consentBanner === true,
       netlifyForms,
     },
-    analytics,
     caches,
     pageCache,
     preview,

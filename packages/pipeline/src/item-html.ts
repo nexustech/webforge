@@ -8,7 +8,7 @@ import {
   withoutAnimations,
   withPageHeading,
 } from "@webforge/site-components";
-import { pagePrefix, pageRender } from "./export-context.js";
+import { pagePrefix, pageRender, renderSiteOf } from "./export-context.js";
 import { formatHtml } from "./html.js";
 import { plannedImage } from "./images.js";
 import { withThanksPage } from "./thanks-page.js";
@@ -81,7 +81,7 @@ export function itemHtml(
       `files/${item.name}.${DOCUMENT_EXTENSIONS[item.mimeType]}`,
     ]),
   );
-  const { context, regions } = pageRender(site, page, pagePrefix(page, "/"), {
+  const { context, regions } = pageRender(renderSiteOf(site), page, pagePrefix(page, "/"), {
     images,
     missing: new Set(),
     documentPaths,
