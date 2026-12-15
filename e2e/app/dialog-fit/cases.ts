@@ -5,12 +5,15 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { expect, type Locator, type Page } from "@playwright/test";
 import { componentSelector } from "@webforge/engine/puck-dom";
+import { timeForRun } from "../budget.js";
 import { overlapping, selectSection, sideBandOnPage } from "../canvas-click.js";
-import { editor } from "../editor.js";
+import { editor, sideTab } from "../editor.js";
 import { type FitFault, type FitRule, fitFaults, fitOf, movedFaults } from "../fits.js";
 import type { WebforgeApp } from "../launch.js";
 import { LONG_PAGE } from "../long-names.js";
+import { answerInMain, mainAnswersAgain } from "../main-answers.js";
 import { chooseFromMenu, openTitleBarMenu } from "../menus.js";
+import { saveStatus } from "../save-status.js";
 import { settled } from "../settled.js";
 import { stubFileDialogs } from "../sites.js";
 import { ROUNDS, type Round } from "./rounds.js";
@@ -34,6 +37,8 @@ export type FitCase = {
   /** Opens it, and gives the element measured: the dialog, the menu or the panel's region. */
   open(context: Context): Promise<Locator>;
   readonly changes?: readonly Change[];
+  /** What it puts back once it's been checked, whether or not it passed. */
+  after?(context: Context): Promise<void>;
   /** Whether it's checked in `round` on this system; every round by default. */
   when?(round: Round): boolean;
 };
@@ -74,24 +79,6 @@ const pageSettingsTabs: readonly Change[] = ["Search engines", "Social & sharing
 );
 
 const canvas = (page: Page) => editor(page).canvas;
-
-/**
- * Opens the side column's tab `tab`: from the column's tabs, or, where the window is too narrow to
- * show the column, from the strip it folds into (#1166).
- */
-export async function sideTab(page: Page, side: "Left" | "Right", tab: string): Promise<Locator> {
-  const { left, right, leftStrip, rightStrip } = editor(page);
-  const region = side === "Left" ? left : right;
-  if (await region.isVisible()) {
-    await region.getByRole("tab", { name: tab, exact: true }).click();
-  } else {
-    await (side === "Left" ? leftStrip : rightStrip)
-      .getByRole("button", { name: tab, exact: true })
-      .click();
-  }
-  await expect(region).toBeVisible();
-  return region;
-}
 
 /** Selects the home page's Hero, from the canvas, and shows its Edit panel. */
 async function selectHero(page: Page): Promise<Locator> {
@@ -202,6 +189,13 @@ async function openGripPicker(page: Page): Promise<Locator> {
   expect.soft(overlapping(picker, band), "the picker over the side it sets").toBe(false);
   return menu;
 }
+
+/**
+ * How long each of Add Page › Blog's click, its first post's showing, and the switch back to Home
+ * and its showing may take (#2481): 30 s each on CI, about twice the 14.5 s a slow Windows runner
+ * once took Add Page › Blog, and more on a busy local machine.
+ */
+const ADD_BLOG_MS = timeForRun(30_000);
 
 export const CASES: readonly FitCase[] = [
   // Dialogs.
@@ -851,32 +845,36 @@ export const CASES: readonly FitCase[] = [
       return shown(editor(page).drawer);
     },
   },
-  // A post's: its Date, Summary, Picture and Tags too (#1443). Last, as it adds a Blog to the
-  // site: Add Page › Blog shows its first post, and the Home page is shown again, as the other
-  // cases expect it.
+  // A post's: its Date, Summary, Picture and Tags too (#1443). Near the end, after the dialogs and
+  // panels that read the site as seeded, as it adds a Blog to the site: Add Page › Blog shows its
+  // first post, and the Home page is shown again, as the cases after it expect.
   {
     name: "Page Settings for a blog post",
     kind: "dialog",
-    // Quarantined on Windows (#2481): on a slow runner, Add Page › Blog's click went unanswered for
-    // over 10 s, and most likely the late Blog then took the Home page from the cases after it
-    // (the px popover's found no Hero). It passed on a re-run. Linux and macOS still check it.
-    when: () => process.platform !== "win32",
     open: async ({ page }) => {
       const panel = await sideTab(page, "Right", "Site");
       await panel.getByRole("button", { name: "Add Page" }).click();
-      await page.getByRole("menuitem", { name: "Blog", exact: true }).click();
+      // Add Page › Blog does its work inside the click: the Blog, its first post and the switch to
+      // it, which the click waits for. On a slow Windows runner that took over the click's usual
+      // 10 s on CI once (#2481, 14 Dec 2026, run 49196985078, attempt 1): the case waits for it,
+      // here and for the post shown, and the click's own cost is #2488.
+      // The menu opened, in the usual time: only the click itself waits longer.
+      const blog = page.getByRole("menuitem", { name: "Blog", exact: true });
+      await expect(blog).toBeVisible();
+      await blog.click({ timeout: ADD_BLOG_MS });
       // Its first post shown, which can switch the column to another tab: the Site tab again.
       const pages = (await sideTab(page, "Right", "Site")).getByRole("list", { name: "Pages" });
       await expect(pages.getByRole("button", { name: /^Our first post/ }).first()).toHaveAttribute(
         "aria-current",
         "page",
+        { timeout: ADD_BLOG_MS },
       );
-      // A page's button is named by its title, then what else it says of the page.
-      await pages.getByRole("button", { name: /^Home/ }).first().click();
-      await expect(pages.getByRole("button", { name: /^Home/ }).first()).toHaveAttribute(
-        "aria-current",
-        "page",
-      );
+      // A page's button is named by its title, then what else it says of the page. Showing Home
+      // is a page switch inside the click too: about a third of the Blog's time (1.6 s against
+      // 5.3 s with the renderer slowed six times, #2481), so it waits as long.
+      const home = pages.getByRole("button", { name: /^Home/ }).first();
+      await home.click({ timeout: ADD_BLOG_MS });
+      await expect(home).toHaveAttribute("aria-current", "page", { timeout: ADD_BLOG_MS });
       await pageActions(page, "Our first post");
       await page.getByRole("menuitem", { name: "Page Settings…" }).click();
       const settings = page.getByRole("dialog", { name: "Settings for “Our first post”" });
@@ -886,12 +884,19 @@ export const CASES: readonly FitCase[] = [
     changes: pageSettingsTabs,
   },
   // The Columns toolbar, at the breadcrumb line's end (UI5b, #1458): one line, its words never
-  // wrapping up over the canvas toolbar (#1577). Last, as it adds to the Home page: a Section, as the
-  // seeded page has none an element can go in, then Columns in it. The Add panel back on Sections.
+  // wrapping up over the canvas toolbar (#1577). Near the end, as it adds to the Home page: a
+  // Section, as the seeded page has none an element can go in, then Columns in it. The Add panel
+  // back on Sections.
   {
     name: "the Columns toolbar",
     kind: "panel",
     open: async ({ page }) => {
+      // On Home, as the blog post's case leaves it: a case before that left another page shown
+      // fails here, naming its cause, not on a missing Hero later (#2481).
+      await expect(
+        canvas(page).locator(".site-hero").first(),
+        "the Home page shown, with its Hero",
+      ).toBeVisible();
       const panel = await sideTab(page, "Left", "Add");
       await panel.getByRole("tab", { name: "Sections", exact: true }).click();
       await panel.getByRole("button", { name: "Section", exact: true }).click();
@@ -903,6 +908,27 @@ export const CASES: readonly FitCase[] = [
         await panel.getByRole("tab", { name: "Sections", exact: true }).click();
       }
     },
+  },
+  // A failed save's "Not saved" and its message (#2447): main refuses the save with the failure whose
+  // message is longest, an older version's copy not kept (#1525). Its one change is an Undo of the
+  // Columns toolbar's Columns, which the cases after don't need. Measured as a menu is: nothing in
+  // it takes the focus or scrolls.
+  {
+    name: "a failed save's message (#2447)",
+    kind: "menu",
+    open: async ({ app, page }) => {
+      await failSaves(app);
+      await page.getByRole("banner").getByRole("button", { name: "Undo", exact: true }).click();
+      await expect(saveStatus(page)).toHaveAttribute("data-status", "error", { timeout: 15_000 });
+      await page
+        .getByRole("banner")
+        .getByRole("button", { name: "Not saved", exact: true })
+        .click();
+      return shown(page.getByRole("dialog", { name: "Not saved", exact: true }));
+    },
+    // Saves let through only once it's measured: a save before then (a blur's, say) would
+    // say "Saved" and take the popover with it.
+    after: ({ app }) => letSavesThrough(app),
   },
   // Last of all, as it turns Advanced mode on, which no case before expects: the popover a grip's
   // picker gives way to for a size in px (C4a, #1830), and its field's message. Measured as a menu
@@ -931,6 +957,22 @@ export const CASES: readonly FitCase[] = [
     ],
   },
 ];
+
+/**
+ * Has main refuse every save, as a disk that can't keep an older version's copy does (#1525), until
+ * the function it returns lets saves through again: for a failed save's "Not saved" (#2447).
+ */
+export function failSaves(app: WebforgeApp): Promise<() => Promise<void>> {
+  return answerInMain(app, COMMIT, { answer: { status: "failed", reason: "no-copy" } });
+}
+
+/** Lets saves through again after {@link failSaves}. */
+function letSavesThrough(app: WebforgeApp): Promise<void> {
+  return mainAnswersAgain(app, COMMIT);
+}
+
+/** The channel a save goes through (`project.commit` in shared/ipc/project.ts). */
+const COMMIT = "project:commit";
 
 /**
  * Pairs an AI app in AI apps… and connects it, as ai-apps.spec.ts does, so the title bar shows

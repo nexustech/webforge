@@ -23,9 +23,9 @@ import { closeAsAPerson } from "../cdp-app.js";
 // stages come from the line a perf build logs (main/startup-timing.ts); the editor's from its own
 // marks and Chromium's paint and navigation timings, read once the canvas is styled.
 //
-// Started without Playwright's Electron launcher, which holds Electron's `ready` back until it has
-// attached through the inspector, and slows the main process: here Webforge runs as it does for a
-// person, with only Chromium's DevTools port open (on this computer only) to read the editor.
+// Started without Playwright's Electron launcher, whose inspector attached to the main process
+// slows it: here Webforge runs as it does for a person, with only Chromium's DevTools port open (on
+// this computer only) to read the editor.
 //
 // Launches without a site are timed too, to the start screen's first render (#896): what someone
 // opening Webforge from its icon waits for.

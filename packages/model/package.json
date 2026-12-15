@@ -11,6 +11,7 @@
     "./testing": "./src/testing.ts"
   },
   "devDependencies": {
+    "@webforge/test-run": "workspace:*",
     "fast-check": "4.10.2",
     "immer": "11.2.9",
     "vitest": "catalog:"

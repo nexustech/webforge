@@ -8,7 +8,8 @@ import { reportFailure } from "../log.js";
 /**
  * What the title bar shows (P2): `saved` once every change is in the file, `unsaved` while a save
  * is due, `saving` during one, `error` when the last save failed (the next change or Ctrl/Cmd+S
- * tries again).
+ * tries again, unless main refused the window's site as no longer open: `stale-session`, after
+ * which nothing does).
  */
 export type SaveStatus = "saved" | "unsaved" | "saving" | "error";
 
@@ -115,6 +116,9 @@ export function createAutosave(options: AutosaveOptions): Autosave {
     if (result.status === "failed" && result.reason === "stale-session") {
       // Another site has replaced this one in the window (a hand-off, R6): what was still to save
       // belongs to a site no longer open, so it is dropped, and the window reloads with the new one.
+      // Until it does, the title bar says these changes weren't saved, not "Saving…" for good
+      // (#2447). Nothing tries again: autosave stops here.
+      status.setState({ status: "error", failure: "stale-session" });
       disposed = true;
       clearTimers();
       unsubscribe();
@@ -145,6 +149,11 @@ export function createAutosave(options: AutosaveOptions): Autosave {
     // Wait for a save in progress, then save what changed since it started.
     while (running !== undefined) {
       await running;
+    }
+    // Disposed while it waited, or the save it waited for was refused (#2447): another would be
+    // refused too, and would say "Saving…" for good.
+    if (disposed) {
+      return;
     }
     if (saved === options.document.getState() && status.getState().status === "saved") {
       clearTimers();

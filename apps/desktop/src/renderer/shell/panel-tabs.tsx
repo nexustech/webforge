@@ -223,12 +223,13 @@ export function PanelTabs({
   // The tabs' list, measured for whether its names fit (#1781): level 1 is icons.
   const list = useRef<HTMLDivElement>(null);
   const folded =
-    useFitLevel(
-      list,
-      iconTabs === "when-narrow" ? 1 : 0,
-      panels.map((panel) => panel.title).join("\n"),
-      TAB_UNFOLD_MARGIN_PX,
-    ) === 1;
+    useFitLevel(list, iconTabs === "when-narrow" ? 1 : 0, {
+      content: panels.map((panel) => panel.title).join("\n"),
+      // The search button, beside the list, narrows it as it comes: fitted in that render, before
+      // paint, so the names never run under it for a frame (#1781, #2488).
+      shown: search === null ? "" : "search",
+      margin: TAB_UNFOLD_MARGIN_PX,
+    }) === 1;
   const icons = iconTabs === true || folded;
   useEffect(() => {
     if (tabs === null || activeId === undefined) return;

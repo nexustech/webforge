@@ -307,6 +307,32 @@ export default {
       to: { path: "^packages/test-utils/" },
     },
     {
+      name: "test-run-only-in-tests",
+      severity: "error",
+      comment:
+        "@webforge/test-run (#2467) holds what a Vitest run provides its tests: tests, the " +
+        "packages' Vitest files and test-utils, which re-exports it, may take it, and nothing " +
+        "the app ships.",
+      from: {
+        pathNot: [
+          "\\.test\\.tsx?$",
+          "^packages/test-run/",
+          "^packages/test-utils/",
+          "^(apps|packages)/[^/]+/vitest\\.[a-z-]+\\.ts$",
+        ],
+      },
+      to: { path: "^packages/test-run/" },
+    },
+    {
+      name: "test-run-is-a-leaf",
+      severity: "error",
+      comment:
+        "@webforge/test-run sits below every package, so any package's tests may take it " +
+        "without a loop turbo refuses (PR 2465): it takes nothing of ours.",
+      from: { path: "^packages/test-run/" },
+      to: { path: "^(packages|apps|tools|e2e|bench)/", pathNot: "^packages/test-run/" },
+    },
+    {
       name: "renderer-areas-through-index",
       severity: "error",
       comment:
@@ -361,7 +387,8 @@ export default {
           "^packages/engine/",
           "(^|/)node_modules/@puckeditor/",
         ],
-        pathNot: "^apps/desktop/src/renderer/editor/(disposers|registry|settings-registry)\\.ts$",
+        pathNot:
+          "^apps/desktop/src/renderer/editor/(disposers|registry|settings-registry|loaded|generations)\\.ts$",
       },
     },
     {
@@ -369,10 +396,11 @@ export default {
       severity: "error",
       comment:
         "The editor's helpers the start screen's areas may use (renderer-shell-area-no-editor's " +
-        "exception: disposers, registry and settings-registry, #2008) stay leaves: they import " +
+        "exception: disposers, registry and settings-registry, #2008; loaded and generations, which " +
+        "AI apps' pairing state uses, #2010) stay leaves: they import " +
         "nothing of the editor, so the exception can't let it into the start bundle (#896).",
       from: {
-        path: "^apps/desktop/src/renderer/editor/(disposers|registry|settings-registry)\\.ts$",
+        path: "^apps/desktop/src/renderer/editor/(disposers|registry|settings-registry|loaded|generations)\\.ts$",
       },
       to: {
         path: [

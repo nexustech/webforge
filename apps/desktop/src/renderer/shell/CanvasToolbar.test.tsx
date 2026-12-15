@@ -16,6 +16,7 @@ import { headerToolbar } from "../editor/HeaderToolbar.js";
 import { HEADING_LEVELS, headingToolbar } from "../editor/HeadingToolbar.js";
 import { CanvasTop } from "../testing/canvas-top.test-helper.js";
 import { preferencesForTest, sessionWith } from "../testing/fixtures.js";
+import { fakeResizeObservers } from "../testing/resize-observers.test-helper.js";
 import { CanvasToolbar } from "./CanvasToolbar.js";
 import { viewportFor, widthOf } from "./canvas-size.js";
 import { type CanvasZoom, connectCanvasView, createCanvasView } from "./canvas-view.js";
@@ -500,9 +501,12 @@ describe("a narrow toolbar (#1008)", () => {
         Reflect.deleteProperty(HTMLElement.prototype, key);
       });
     }
+    // The toolbar's resizes, as the window's would reach it: through its ResizeObserver.
+    const observers = fakeResizeObservers();
     return (next: number) => {
       measures.clientWidth = next;
       measures.scrollWidth = Math.max(next, content);
+      observers.resize(screen.getByRole("toolbar", { name: "Canvas", hidden: true }));
     };
   }
 

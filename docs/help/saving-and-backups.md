@@ -4,7 +4,7 @@ id: saving-and-backups
 title: Saving, copies and backups
 summary: How {appName} saves your work, how to copy a site to another computer, and what happens if something goes wrong.
 related: [version-history, undo-and-history, export, getting-started, what-you-get]
-updated: 2026-12-13
+updated: 2026-12-14
 ---
 
 # Saving, copies and backups
@@ -17,7 +17,7 @@ Each site is one file, ending `.wforge`, wherever you chose to save it. Its page
 
 {appName} saves as you work, so there's no Save button. It saves a moment after you stop typing, and when you switch page, switch to another program or close the window. If Windows shuts down or restarts, or you sign out, {appName} saves your changes and closes first. Press Ctrl+S (Cmd+S on a Mac) to save at once.
 
-The title bar shows **Saved**, **Saving…**, or **Not saved. {appName} will try again.**
+The title bar shows **Saved** or **Saving…**. If a save fails, a red warning mark shows in its place: point at it, or click it, to read why your changes weren't saved and what to do. Most of the time {appName} tries again by itself after your next change.
 
 ## Opening sites
 

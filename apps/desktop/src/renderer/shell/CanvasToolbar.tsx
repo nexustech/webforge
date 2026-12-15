@@ -116,19 +116,23 @@ export function CanvasToolbar({
   const pageId = useId();
   const zoomId = useId();
   const toolbar = useRef<HTMLDivElement>(null);
-  const fit = useFitLevel(toolbar, FIT.zoom);
-  // The page picker: as wide as its page's title, up to TITLE_CHARACTERS (#1769).
-  const pageSelect = useRef<HTMLSelectElement>(null);
   // One page for the title it measures, the tooltip and the value, as the select shows it: the
   // first where the shown one isn't listed (#2150), none while the site has no pages.
   const shown = pages.find((page) => page.id === shownPageId) ?? pages[0];
   const shownTitle = shown?.title ?? "";
+  // The page picker: as wide as its page's title, up to TITLE_CHARACTERS (#1769).
+  const pageSelect = useRef<HTMLSelectElement>(null);
   const title = useSelectTextFit(pageSelect, shownTitle, FIELD_SELECT_CHROME_PX, TITLE_CHARACTERS);
   // Cut where the picker has less room than its title: past TITLE_CHARACTERS, or at the toolbar's
   // last fold, where nothing else can give way and it shrinks again (#1769).
   const cutTitle = isSelectTextCut(title);
   const needed =
     title === null ? null : Math.ceil(Math.min(title.text, title.limit)) + FIELD_SELECT_CHROME_PX;
+  // The page picker's width and the size read-out: fitted in the render that draws them, before
+  // paint, so another page's longer title never shows the device buttons cut (#2488). The picker's
+  // width, not its title: the title is measured in a layout effect, and the wider picker drawn in
+  // the render after, still before paint.
+  const fit = useFitLevel(toolbar, FIT.zoom, { shown: `${needed ?? ""}|${readoutOf(size) ?? ""}` });
   // At the last fold, Desktop, Tablet and Mobile come first: the picker may be narrower.
   const keptWide = needed !== null && fit < FIT.zoom;
   const scale = typeof zoom === "number" ? zoom : (size?.zoom ?? 1);
@@ -434,6 +438,17 @@ function ViewMenu({
   );
 }
 
+/** The size read-out: the page's size and scale, as the device menu's button shows it. */
+function readoutOf(size: CanvasToolbarProps["size"]): string | undefined {
+  return size === null
+    ? undefined
+    : t("canvasToolbar.size", {
+        width: Math.round(size.width),
+        height: Math.round(size.height),
+        zoom: percent(size.zoom),
+      });
+}
+
 /**
  * The page's size and scale; a click lists the devices to show the page at (F-ED-25, UX-8):
  * Desktop, Tablet and Mobile, the person's own, and *Add device…*.
@@ -455,14 +470,7 @@ function DeviceMenu({
     canvas.devices.length >= MAX_DEVICES
       ? reason("canvasToolbar.addDevice.full", { max: MAX_DEVICES })
       : undefined;
-  const readout =
-    size === null
-      ? undefined
-      : t("canvasToolbar.size", {
-          width: Math.round(size.width),
-          height: Math.round(size.height),
-          zoom: percent(size.zoom),
-        });
+  const readout = readoutOf(size);
   const add = (device: NewDevice) => {
     setAdding(false);
     onCanvasChange({

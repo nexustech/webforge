@@ -12,6 +12,7 @@ import type {
   ListedDestination,
   PublishApi,
 } from "../../shared/ipc/publish.js";
+import { createGenerations, type StoreChange } from "../editor/generations.js";
 import type { Loaded } from "../editor/loaded.js";
 import { reportFailure } from "../log.js";
 import type { FileTransferSaved } from "./FileTransferDestinationForm.js";
@@ -153,9 +154,7 @@ export type DestinationsController = {
   dispose(): void;
 };
 
-type Change =
-  | Partial<DestinationsState>
-  | ((state: DestinationsState) => Partial<DestinationsState>);
+type Change = StoreChange<DestinationsState>;
 
 /**
  * What the Publish dialog does with the site's destinations, apart from what draws them (#2010):
@@ -180,16 +179,10 @@ export function createDestinationsController(
     saved: undefined,
   }));
 
-  // Raised by `dispose`: what was started before it sets nothing after. Not an end, as React's
-  // Strict Mode draws the dialog again after letting it go.
-  let generation = 0;
+  // Ended by `dispose`: what was started before it sets nothing after.
+  const lifetime = createGenerations(state);
   /** Sets state for what starts now, until `dispose`. */
-  const setter = () => {
-    const started = generation;
-    return (change: Change) => {
-      if (started === generation) state.setState(change);
-    };
-  };
+  const setter = lifetime.setter;
 
   // Whether the dialog is open, and the latest read: only its answer is kept, so a read the dialog
   // closed on, or one a later read overtook, changes nothing.
@@ -400,7 +393,7 @@ export function createDestinationsController(
       run().catch(() => notify(failureMessage("unknown")));
     },
     dispose() {
-      generation += 1;
+      lifetime.end();
       isOpen = false;
       latest += 1;
     },
