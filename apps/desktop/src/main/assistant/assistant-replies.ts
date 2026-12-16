@@ -3,7 +3,6 @@ import { t } from "@webforge/i18n/main";
 import { linkToOpen } from "../../shared/assistant-links.js";
 import type {
   AssistantErrorCode,
-  AssistantEvent,
   ConversationTurn,
   QuestionAnswer,
   ReplyQuestion,
@@ -11,8 +10,13 @@ import type {
 import type { AssistantService } from "../assistant-ipc.js";
 import { logFailure } from "../log.js";
 import { recordUsage } from "../usage.js";
-import type { AssistantHeld, RepliesForHeld } from "./assistant-held.js";
-import type { ReplyOutcome, Selection, ToolClient } from "./assistant-loop.js";
+import type {
+  AssistantHeld,
+  AssistantHeldOptions,
+  RepliesForHeld,
+  ToolConnection,
+} from "./assistant-held.js";
+import type { ReplyOutcome, Selection } from "./assistant-loop.js";
 import type { EndpointResult } from "./assistant-providers.js";
 import { type AssistantSettings, monthOf } from "./assistant-settings.js";
 import { streamChat } from "./chat-client.js";
@@ -41,23 +45,26 @@ export type Preflight =
   | { readonly status: "ok"; readonly project: string }
   | { readonly status: AssistantErrorCode };
 
-export type AssistantRepliesOptions = {
+export type AssistantRepliesOptions = Pick<AssistantHeldOptions, "projectOf" | "emit"> & {
   /** Electron's `net.fetch`, for the system's proxy. */
   readonly fetchFn: typeof fetch;
-  /** The open site's project id for a session, or undefined if it isn't the open one. */
-  readonly projectOf: (session: string) => string | undefined;
-  /** Sends an event to the editor window. */
-  readonly emit: (event: AssistantEvent) => void;
   /** Opens a web address in the person's browser (`shell.openExternal`). */
   readonly openExternal: (url: string) => Promise<void>;
-  /** Connects to the tool layer for a reply; `stage` names the reply whose changes are held. */
+  /**
+   * Connects to 4.9's tool layer for a reply (6.9b): the MCP service's in-memory client, with
+   * `beforeCommand` run ahead of each of its commands.
+   */
   readonly connectTools: (
     beforeCommand: () => Promise<void>,
+    /** The reply whose changes are held (6.9e): its requests go to its draft in the window. */
     stage?: string,
-  ) => Promise<{ readonly client: ToolClient; close(): Promise<void> }>;
-  /** Saves a version of `session`'s site named `name` before the assistant's first change. */
+  ) => Promise<ToolConnection>;
+  /** Saves a version of `session`'s site named `name` before the assistant's first change (S20). */
   readonly saveVersionBefore: (session: string, name: string) => Promise<SafetySave>;
-  /** Closes any question the window is asking for the assistant's commands, unanswered. */
+  /**
+   * Closes any question the window is asking for the assistant's commands (D7), unanswered: Stop
+   * doesn't wait for the person's answer (6.9b), and isn't their no (5.34).
+   */
   readonly cancelQuestions: () => void;
   /** Whether anything of `session`'s site may be sent now. */
   readonly preflight: (session: string) => Promise<Preflight>;
@@ -263,14 +270,13 @@ export function createAssistantReplies(options: AssistantRepliesOptions): Assist
     replyingIn,
     turnOf,
     safetyFirst,
-    settled: (project, replyId) => {
+    settled: (project, replyId, steps = []) => {
       const turns = conversations.get(project) ?? [];
       const index = turns.findIndex((each) => each.replyId === replyId);
       const turn = turns[index];
-      if (turn === undefined) return undefined;
+      if (turn === undefined) return;
       const { held: _settled, ...rest } = turn;
-      turns[index] = rest;
-      return rest;
+      turns[index] = { ...rest, steps: [...rest.steps, ...steps] };
     },
     send: async (session, text, context) => {
       const checked = await options.preflight(session);

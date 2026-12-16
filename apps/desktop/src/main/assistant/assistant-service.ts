@@ -1,6 +1,5 @@
 import {
   ASSISTANT_CONSENT_VERSION,
-  type AssistantEvent,
   type AssistantStatus,
   type ConversationTurn,
 } from "../../shared/ipc/assistant.js";
@@ -9,9 +8,12 @@ import type { CredentialStore } from "../credential-store.js";
 import type { JsonStoreFiles } from "../json-store.js";
 import { createAssistantHeld } from "./assistant-held.js";
 import { createAssistantKeys } from "./assistant-keys.js";
-import type { ToolClient } from "./assistant-loop.js";
 import { type EndpointResult, providerOf } from "./assistant-providers.js";
-import { createAssistantReplies, type Preflight, type SafetySave } from "./assistant-replies.js";
+import {
+  type AssistantRepliesOptions,
+  createAssistantReplies,
+  type Preflight,
+} from "./assistant-replies.js";
 import { covers, createAssistantSettings, monthOf } from "./assistant-settings.js";
 import { endpointFor } from "./endpoint.js";
 import type { OpenRouterSignIn } from "./openrouter-sign-in.js";
@@ -24,41 +26,25 @@ import type { OpenRouterSignIn } from "./openrouter-sign-in.js";
  * held changes `assistant-held.ts`'s.
  */
 
-/** What the service is built with: in the app, `assistant-feature.ts` gives Electron's. */
-export type AssistantServiceOptions = {
+/**
+ * What the service is built with: in the app, `assistant-feature.ts` gives Electron's. What the
+ * replies are built with is documented on `AssistantRepliesOptions`.
+ */
+export type AssistantServiceOptions = Pick<
+  AssistantRepliesOptions,
+  | "fetchFn"
+  | "projectOf"
+  | "emit"
+  | "openExternal"
+  | "connectTools"
+  | "saveVersionBefore"
+  | "cancelQuestions"
+> & {
   readonly dir: string;
   readonly credentials: CredentialStore;
   readonly signIn: OpenRouterSignIn;
-  /** Electron's `net.fetch`, for the system's proxy. */
-  readonly fetchFn: typeof fetch;
   /** The app's name, for OpenRouter's title header: it carries no content. */
   readonly appName: string;
-  /** The open site's project id for a session, or undefined if it isn't the open one. */
-  readonly projectOf: (session: string) => string | undefined;
-  /** Sends an event to the editor window. */
-  readonly emit: (event: AssistantEvent) => void;
-  /** Opens a web address in the person's browser (`shell.openExternal`). */
-  readonly openExternal: (url: string) => Promise<void>;
-  /**
-   * Connects to 4.9's tool layer for a reply (6.9b): the MCP service's in-memory client, with
-   * `beforeCommand` run ahead of each of its commands.
-   */
-  readonly connectTools: (
-    beforeCommand: () => Promise<void>,
-    /** The reply whose changes are held (6.9e): its requests go to its draft in the window. */
-    stage?: string,
-  ) => Promise<{ readonly client: ToolClient; close(): Promise<void> }>;
-  /**
-   * Saves a version of `session`'s site named `name` before the assistant's first change (S20):
-   * `saved` with its id; `held` when one from the last few minutes holds the site from before
-   * already; `failed` when none could be saved.
-   */
-  readonly saveVersionBefore: (session: string, name: string) => Promise<SafetySave>;
-  /**
-   * Closes any question the window is asking for the assistant's commands (D7), unanswered: Stop
-   * doesn't wait for the person's answer (6.9b), and isn't their no (5.34).
-   */
-  readonly cancelQuestions: () => void;
   readonly now?: () => Date;
   readonly files?: JsonStoreFiles;
 };
@@ -68,7 +54,7 @@ export type AssistantServiceOptions = {
  * adding a reply's cost.
  */
 export type Assistant = AssistantService & {
-  /** Each site's conversation, by its project id, in memory only: 6.9b's loop adds the turns. */
+  /** Each site's conversation, by its project id, in memory only (§6): the replies keep it. */
   readonly conversations: Map<string, ConversationTurn[]>;
   /**
    * Whether anything of `session`'s site may be sent now: it's the open site, the app's and the
@@ -81,8 +67,6 @@ export type Assistant = AssistantService & {
   /** Adds a reply's cost to the month's (§5), saying so at 80% and at the limit. */
   addCost(usd: number): Promise<AssistantStatus["month"]>;
 };
-
-/** The assistant's service in main (see the top of this file). */
 
 /** The assistant's service in main (see the top of this file). */
 export function createAssistantService(options: AssistantServiceOptions): Assistant {
@@ -111,11 +95,11 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
   const held = createAssistantHeld({
     projectOf: options.projectOf,
     emit: options.emit,
-    connectTools: (beforeCommand) => options.connectTools(beforeCommand),
+    connectTools: options.connectTools,
     replies: {
       replyingIn: (project) => replies.replyingIn(project),
       turnOf: (project, replyId) => replies.turnOf(project, replyId),
-      settled: (project, replyId) => replies.settled(project, replyId),
+      settled: (project, replyId, steps) => replies.settled(project, replyId, steps),
       safetyFirst: (session, project, turn) => replies.safetyFirst(session, project, turn),
     },
   });
@@ -127,7 +111,7 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
     connectTools: options.connectTools,
     saveVersionBefore: options.saveVersionBefore,
     cancelQuestions: options.cancelQuestions,
-    preflight: (session) => preflight(session),
+    preflight,
     endpoint,
     settings,
     held,
@@ -161,7 +145,7 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
     return next;
   }
 
-  const preflight = async (session: string): Promise<Preflight> => {
+  async function preflight(session: string): Promise<Preflight> {
     const { status: current, chosen, hasKey } = await look();
     const project = options.projectOf(session);
     if (project === undefined) return { status: "no-site" };
@@ -176,7 +160,7 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
     if (current.model === null) return { status: "no-model" };
     if (current.month.reached) return { status: "limit-reached" };
     return { status: "ok", project };
-  };
+  }
   async function endpoint(): Promise<EndpointResult> {
     return endpointFor(await read(), options.credentials, options.appName);
   }

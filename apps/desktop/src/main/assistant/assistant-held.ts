@@ -1,4 +1,4 @@
-import type { AssistantEvent, ConversationTurn } from "../../shared/ipc/assistant.js";
+import type { AssistantEvent, ConversationTurn, ReplyStep } from "../../shared/ipc/assistant.js";
 import type { AssistantService } from "../assistant-ipc.js";
 import type { HeldCall, ToolClient } from "./assistant-loop.js";
 
@@ -27,11 +27,14 @@ export type RepliesForHeld = {
   replyingIn(project: string): boolean;
   /** Turn `replyId` of `project`'s conversation, if it's still there. */
   turnOf(project: string, replyId: string): ConversationTurn | undefined;
-  /** That turn, without its held changes now they're settled. */
-  settled(project: string, replyId: string): ConversationTurn | undefined;
+  /** Settles that turn's held changes: drops them, and adds the `steps` applying them took. */
+  settled(project: string, replyId: string, steps?: readonly ReplyStep[]): void;
   /** Saves the conversation's safety version before its first change (S20). */
   safetyFirst(session: string, project: string, turn: ConversationTurn): Promise<void>;
 };
+
+/** A connection to the tool layer, closed once done with. */
+export type ToolConnection = { readonly client: ToolClient; close(): Promise<void> };
 
 export type AssistantHeldOptions = {
   /** The open site's project id for a session, or undefined if it isn't the open one. */
@@ -39,9 +42,7 @@ export type AssistantHeldOptions = {
   /** Sends an event to the editor window. */
   readonly emit: (event: AssistantEvent) => void;
   /** Connects to the tool layer to apply them, with `beforeCommand` run ahead of each command. */
-  readonly connectTools: (
-    beforeCommand: () => Promise<void>,
-  ) => Promise<{ readonly client: ToolClient; close(): Promise<void> }>;
+  readonly connectTools: (beforeCommand: () => Promise<void>) => Promise<ToolConnection>;
   readonly replies: RepliesForHeld;
 };
 
@@ -139,8 +140,7 @@ export function createAssistantHeld(options: AssistantHeldOptions): AssistantHel
           await tools.close().catch(() => undefined);
         }
         held.delete(project);
-        const now = options.replies.settled(project, replyId);
-        if (now !== undefined) now.steps = [...now.steps, ...applied.steps];
+        options.replies.settled(project, replyId, applied.steps);
         options.emit({ session, type: "held", replyId, state: "applied", ...applied });
         return { status: "applied" };
       } finally {
