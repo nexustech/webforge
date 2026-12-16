@@ -31,6 +31,11 @@
       // The configs name their CI reporters by path (stall-watch.reporter.ts, #2043).
       "entry": ["export/*.setup.ts", "perf/*.perf.ts", "*.reporter.ts"]
     },
+    "bench": {
+      // Imported by @webforge/storage, which the bundles inline; kept external, since it finds its
+      // native file from its own path, so bench/dist/ resolves it from here (#2226).
+      "ignoreDependencies": ["better-sqlite3"]
+    },
     "packages/*": {},
     "packages/storage": {
       // Run by hand to write a format's .wforge fixture (see the script's header).

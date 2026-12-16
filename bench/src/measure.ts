@@ -1,3 +1,6 @@
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { benchResultSchema } from "@webforge/tools/lib/bench-result";
 import type { TestContext } from "vitest";
 
 // One benchmark of the suite (5.1, standards §5): run, written to `results/<name>.json`, and its
@@ -5,6 +8,12 @@ import type { TestContext } from "vitest";
 // commits' results, run in interleaved rounds on one runner (`tools/src/compare-bench.ts`,
 // ADR 0022), since a shared runner's speed isn't the reference machine's, and the budgets are the
 // app's end to end (`pnpm e2e:perf`).
+
+/**
+ * Whether this runs bundled: `bench/build.ts` defines it (ADR 0022 decision 5). Each result says
+ * so, and `tools/src/compare-bench.ts` compares two runs only if both did, or neither (#2226).
+ */
+const BUNDLED = process.env.WEBFORGE_BENCH_BUNDLED === "true";
 
 /** How a benchmark runs: a fixed number of iterations for the slow ones, or for long enough. */
 export type MeasureOptions = {
@@ -27,7 +36,12 @@ export async function measure(
   options: MeasureOptions = {},
 ): Promise<void> {
   const { budgetMs, ...run } = options;
-  const result = await bench(name, { writeResult: `results/${name}.json` }, fn).run(run);
+  const file = join(import.meta.dirname, "..", "results", `${name}.json`);
+  const result = await bench(name, { writeResult: file }, fn).run(run);
+  if (BUNDLED) {
+    const written = benchResultSchema.parse(JSON.parse(readFileSync(file, "utf8")));
+    writeFileSync(file, JSON.stringify({ ...written, bundled: true }));
+  }
   const median = result.latency.p50 ?? result.latency.mean;
   console.log(
     `${name}: median ${median.toFixed(2)} ms` +

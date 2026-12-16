@@ -28,6 +28,8 @@ catalog:
   daisyui: 5.7.50
   react: 19.3.1
   react-dom: 19.3.1
+  # Bundles the benchmarks (bench/build.ts, #2226): the version vite brings, so one copy.
+  rolldown: 1.2.16
   tailwindcss: 4.3.5
   typescript: 7.0.2
   vitest: 5.1.0
