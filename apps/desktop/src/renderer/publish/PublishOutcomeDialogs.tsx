@@ -1,13 +1,6 @@
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
   Button,
+  ConfirmDialog,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -60,7 +53,7 @@ export function createPublishOutcomes(): PublishOutcomes {
     state,
     askReplace: (destination) =>
       new Promise((resolve) => {
-        // Answered once: Replace It closes the dialog too, which would answer again.
+        // Answered once: the dialog and `close` (the window closing it) can both answer.
         let answered = false;
         state.setState({
           shown: {
@@ -179,25 +172,16 @@ export function PublishOutcomeDialogs({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <AlertDialog
+      <ConfirmDialog
         open={replace !== undefined}
-        onOpenChange={(next) => (next ? undefined : replace?.answer(false))}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("publish.replace.title")}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t("publish.replace.body", { name: replace?.destination ?? "" })}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("publish.replace.cancel")}</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={() => replace?.answer(true)}>
-              {t("publish.replace.confirm")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={t("publish.replace.title")}
+        description={t("publish.replace.body", { name: replace?.destination ?? "" })}
+        confirm={t("publish.replace.confirm")}
+        cancel={t("publish.replace.cancel")}
+        destructive
+        onConfirm={() => replace?.answer(true)}
+        onCancel={() => replace?.answer(false)}
+      />
     </>
   );
 }

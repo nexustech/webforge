@@ -75,7 +75,8 @@ export const blog = {
   "blog.renameDialog.moveHintKept":
     "Each post's address changes from {from}/… to {folder}/…. Links and search results that use the old addresses go on to the new ones. Your blog's feed gets a new address.",
   "blog.deleteDialog.title": "Delete Blog “{name}”?",
-  "blog.deleteDialog.description": "It has no posts. Its design goes with it. You can undo this.",
+  "blog.deleteDialog.description":
+    "It has no posts. Its design and its page of posts go with it, and it leaves the menu. You can undo this.",
   "blog.deleteDialog.cancel": "Cancel",
   "blog.deleteDialog.confirm": "Delete Blog",
   "blog.blogItem": "blog “{name}”",

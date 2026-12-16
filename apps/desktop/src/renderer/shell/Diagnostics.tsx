@@ -1,13 +1,6 @@
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
   Button,
+  ConfirmDialog,
   Dialog,
   DialogCloseButton,
   DialogContent,
@@ -235,21 +228,20 @@ export function DiagnosticsDialog(props: DiagnosticsDialogProps) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <AlertDialog open={confirming} onOpenChange={setConfirming}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("diagnostics.confirm.title")}</AlertDialogTitle>
-            <AlertDialogDescription>{t("diagnostics.confirm.about")}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("diagnostics.confirm.cancel")}</AlertDialogCancel>
-            {/* Outside Undo: red (#1445). */}
-            <AlertDialogAction variant="destructive" onClick={props.onClear}>
-              {t("diagnostics.confirm.clear")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDialog
+        open={confirming}
+        title={t("diagnostics.confirm.title")}
+        description={t("diagnostics.confirm.about")}
+        confirm={t("diagnostics.confirm.clear")}
+        cancel={t("diagnostics.confirm.cancel")}
+        // Outside Undo: red (#1445).
+        destructive
+        onConfirm={() => {
+          props.onClear();
+          setConfirming(false);
+        }}
+        onCancel={() => setConfirming(false)}
+      />
     </>
   );
 }

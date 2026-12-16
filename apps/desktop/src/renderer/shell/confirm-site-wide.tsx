@@ -1,13 +1,4 @@
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@webforge/editor-ui";
+import { ConfirmDialog } from "@webforge/editor-ui";
 import type { HistoryCommand } from "@webforge/engine";
 import { t } from "@webforge/i18n";
 import { emitter } from "@webforge/model/emitter";
@@ -271,75 +262,58 @@ export function SiteWideConfirmDialog({ confirm }: { readonly confirm: SiteWideC
   const asked = useSyncExternalStore(confirm.subscribe, confirm.current, confirm.current);
   // The last question stays shown while the dialog fades out.
   const action = useSyncExternalStore(confirm.subscribe, confirm.last, confirm.last);
+  const pages =
+    action === null
+      ? ""
+      : action.affectedPages === 1
+        ? t("confirm.siteWide.affectsOne")
+        : t("confirm.siteWide.affectsMany", { count: action.affectedPages });
   return (
-    <AlertDialog
+    <ConfirmDialog
       open={asked !== null}
-      onOpenChange={(open) => {
-        if (!open) confirm.answer(false);
-      }}
-    >
-      {/* Never taller than the window: a long question scrolls, and the buttons stay (S30). */}
-      <AlertDialogContent className="flex flex-col">
-        <AlertDialogHeader className="min-h-0">
-          <AlertDialogTitle>{action?.action}</AlertDialogTitle>
-          {/*
-           * An AI app's question names whole web addresses, which wrap anywhere (S18), and a plan's
-           * comes in paragraphs. It scrolls, reachable from the keyboard.
-           */}
-          <AlertDialogDescription
-            // A region that scrolls takes focus, so the keyboard can scroll it (axe).
-            tabIndex={0}
-            className="min-h-0 overflow-y-auto whitespace-pre-line [overflow-wrap:anywhere]"
-          >
-            {action?.description === undefined
-              ? ""
-              : // After a plan's paragraphs, the pages it changes are one of their own.
-                `${action.description}${action.description.includes("\n") ? "\n\n" : " "}`}
-            {action === null
-              ? ""
-              : action.affectedPages === 1
-                ? t("confirm.siteWide.affectsOne")
-                : t("confirm.siteWide.affectsMany", { count: action.affectedPages })}
-          </AlertDialogDescription>
-          {action?.pictures === undefined || action.pictures.length === 0 ? null : (
-            <div className="flex flex-wrap gap-3">
-              {action.pictures.map(({ label, src }) => (
-                <figure key={`${label} ${src}`} className="m-0 flex flex-col items-center gap-1">
-                  {/* As Site Settings shows it (`ImageField`); named by its caption and the question. */}
-                  <img
-                    src={src}
-                    alt=""
-                    className="size-16 rounded-md border border-border bg-input object-contain"
-                  />
-                  <figcaption className="text-muted-foreground text-xs">{label}</figcaption>
-                </figure>
-              ))}
-            </div>
-          )}
-        </AlertDialogHeader>
-        {/* The other answer, then Cancel, then the primary (#1444); Cancel still has the focus. */}
-        <AlertDialogFooter>
-          {action?.allowAlways === undefined ? null : (
-            <AlertDialogAction
+      title={action?.action ?? ""}
+      // An AI app's question names whole web addresses, and a plan's comes in paragraphs, after
+      // which the pages it changes are one of their own. Never taller than the window: it scrolls,
+      // and the buttons stay (S30).
+      description={
+        action?.description === undefined
+          ? pages
+          : `${action.description}${action.description.includes("\n") ? "\n\n" : " "}${pages}`
+      }
+      long
+      confirm={action?.confirm ?? ""}
+      cancel={t("confirm.siteWide.cancel")}
+      destructive={action?.destructive === true}
+      onConfirm={() => confirm.answer(true)}
+      onCancel={() => confirm.answer(false)}
+      alternative={
+        action?.allowAlways === undefined
+          ? undefined
+          : {
               // Quieter than Allow: the change asked about is the one to weigh (5.35).
-              variant="outline"
-              onClick={() => {
+              label: t("confirm.siteWide.allowAlways"),
+              onSelect: () => {
                 action.allowAlways?.();
                 confirm.answer(true);
-              }}
-            >
-              {t("confirm.siteWide.allowAlways")}
-            </AlertDialogAction>
-          )}
-          <AlertDialogCancel>{t("confirm.siteWide.cancel")}</AlertDialogCancel>
-          <AlertDialogAction
-            variant={action?.destructive === true ? "destructive" : "default"}
-            onClick={() => confirm.answer(true)}
-          >
-            {action?.confirm}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+              },
+            }
+      }
+    >
+      {action?.pictures === undefined || action.pictures.length === 0 ? null : (
+        <div className="flex flex-wrap gap-3">
+          {action.pictures.map(({ label, src }) => (
+            <figure key={`${label} ${src}`} className="m-0 flex flex-col items-center gap-1">
+              {/* As Site Settings shows it (`ImageField`); named by its caption and the question. */}
+              <img
+                src={src}
+                alt=""
+                className="size-16 rounded-md border border-border bg-input object-contain"
+              />
+              <figcaption className="text-muted-foreground text-xs">{label}</figcaption>
+            </figure>
+          ))}
+        </div>
+      )}
+    </ConfirmDialog>
   );
 }

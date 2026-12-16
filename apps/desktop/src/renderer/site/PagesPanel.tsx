@@ -1,13 +1,6 @@
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
   Button,
+  ConfirmDialog,
   cn,
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -523,33 +516,19 @@ export function PagesPanel({
         }}
         onCancel={close}
       />
-      <AlertDialog
+      <ConfirmDialog
         open={open && dialog?.kind === "deleteBlog" && dialogBlog !== undefined}
-        onOpenChange={(next) => {
-          if (!next) close();
+        title={t("blog.deleteDialog.title", { name: dialogBlog?.name ?? "" })}
+        description={t("blog.deleteDialog.description")}
+        confirm={t("blog.deleteDialog.confirm")}
+        cancel={t("blog.deleteDialog.cancel")}
+        // Undo brings it back: the ordinary button, not red (#1445).
+        onConfirm={() => {
+          if (dialogBlog !== undefined) actions.removeBlog(dialogBlog.id);
+          close();
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {t("blog.deleteDialog.title", { name: dialogBlog?.name ?? "" })}
-            </AlertDialogTitle>
-            <AlertDialogDescription>{t("blog.deleteDialog.description")}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("blog.deleteDialog.cancel")}</AlertDialogCancel>
-            {/* Undo brings it back: the ordinary button, not red (#1445). */}
-            <AlertDialogAction
-              onClick={() => {
-                if (dialogBlog !== undefined) actions.removeBlog(dialogBlog.id);
-                close();
-              }}
-            >
-              {t("blog.deleteDialog.confirm")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        onCancel={close}
+      />
       <PageSettingsDialog
         open={open && dialog?.kind === "settings"}
         site={site}
