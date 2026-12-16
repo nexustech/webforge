@@ -9,10 +9,18 @@
 // best median is too slow against the base's best: one lucky-fast base run, or a drift between
 // runs, can't fail CI alone.
 //
-// This file has no relative imports so Node can run it directly with type stripping.
+// Only like is compared with like (#2226): runs whose benchmarks were bundled (ADR 0022 decision
+// 5), or runs that weren't. The one mix that passes is a base through vitest's module runner
+// against a bundled head, the change that brought the bundling: it's timed, not gated, with a
+// warning. Any other fails: once the base is bundled, a head that isn't means something broke,
+// such as a result written without `measure()`.
+//
+// This file has no relative imports so Node can run it directly with type stripping: it imports
+// its own package's modules by name.
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
+import { benchResultSchema } from "@webforge/tools/lib/bench-result";
 import { z } from "zod";
 
 /** How much slower a benchmark may be, and the slowdown in milliseconds under which it never counts. */
@@ -40,20 +48,29 @@ export function parseThresholds(json: string): Thresholds {
   return (name) => own[name] ?? DEFAULT_THRESHOLD;
 }
 
-const resultSchema = z.object({
-  latency: z.object({ p50: z.number().nonnegative().optional(), mean: z.number().nonnegative() }),
-});
+/** Each result in a run's results folder, by its benchmark's name (the file's, less `.json`). */
+function results(dir: string): [string, z.infer<typeof benchResultSchema>][] {
+  return readdirSync(dir)
+    .filter((file) => file.endsWith(".json"))
+    .sort()
+    .map((file) => [
+      basename(file, ".json"),
+      benchResultSchema.parse(JSON.parse(readFileSync(join(dir, file), "utf8"))),
+    ]);
+}
 
-/** The median of each benchmark in a run's results folder, by its name (the file's, less `.json`). */
+/** The median of each benchmark in a run's results folder, by its name. */
 export function readRun(dir: string): Map<string, number> {
-  const medians = new Map<string, number>();
-  for (const file of readdirSync(dir)
-    .filter((each) => each.endsWith(".json"))
-    .sort()) {
-    const { latency } = resultSchema.parse(JSON.parse(readFileSync(join(dir, file), "utf8")));
-    medians.set(basename(file, ".json"), latency.p50 ?? latency.mean);
-  }
-  return medians;
+  return new Map(results(dir).map(([name, { latency }]) => [name, latency.p50 ?? latency.mean]));
+}
+
+/**
+ * Whether every benchmark of the run in `dir` ran bundled (ADR 0022 decision 5, #2226). A folder
+ * with no results didn't.
+ */
+export function ranBundled(dir: string): boolean {
+  const all = results(dir);
+  return all.length > 0 && all.every(([, result]) => result.bundled === true);
 }
 
 /** Whether `head` is too slow against `base` under `threshold`. */
@@ -103,13 +120,16 @@ export function compareRuns(
   });
 }
 
-/** The comparison as a table for the log: each round's ratio, and the verdict. */
-export function formatComparison(comparisons: readonly Comparison[]): string {
+/**
+ * The comparison as a table for the log: each round's ratio, and the verdict. Runs that can't be
+ * compared (`gated` false) are shown as timed, with no verdict.
+ */
+export function formatComparison(comparisons: readonly Comparison[], gated = true): string {
   const ms = (value: number) => `${value.toFixed(value < 1 ? 3 : 1)} ms`;
   const ratio = (head: number, base: number) => (base === 0 ? "–" : `×${(head / base).toFixed(2)}`);
   const lines = comparisons.map((each) => {
     const rounds = each.rounds.map((round) => ratio(round.head, round.base)).join(" ");
-    const verdict = each.regressed ? "REGRESSED" : "ok";
+    const verdict = !gated ? "timed" : each.regressed ? "REGRESSED" : "ok";
     return `${verdict.padEnd(9)} ${each.name.padEnd(24)} best ${ms(each.best.head)} against ${ms(each.best.base)}, rounds ${rounds}`;
   });
   return lines.join("\n");
@@ -131,17 +151,42 @@ function foldersAfter(args: readonly string[], flag: string): string[] {
 export function compareFromArgs(args: readonly string[]): {
   readonly ok: boolean;
   readonly report: string;
+  /** Said on the run's page as well: the gate was skipped. */
+  readonly warning?: string;
 } {
   const [thresholdsFile] = foldersAfter(args, "--thresholds");
   const thresholds =
     thresholdsFile !== undefined && existsSync(thresholdsFile)
       ? parseThresholds(readFileSync(thresholdsFile, "utf8"))
       : () => DEFAULT_THRESHOLD;
-  const comparisons = compareRuns(
-    foldersAfter(args, "--base").map(readRun),
-    foldersAfter(args, "--head").map(readRun),
-    thresholds,
-  );
+  const base = foldersAfter(args, "--base");
+  const head = foldersAfter(args, "--head");
+  const comparisons = compareRuns(base.map(readRun), head.map(readRun), thresholds);
+  const baseBundled = base.map(ranBundled);
+  const headBundled = head.map(ranBundled);
+  const all = [...baseBundled, ...headBundled];
+  if (all.includes(true) && all.includes(false)) {
+    const table = formatComparison(comparisons, false);
+    if (!baseBundled.includes(true) && !headBundled.includes(false)) {
+      const warning =
+        "Not gated: the base's benchmarks ran through vitest's module runner and the head's " +
+        "bundled, the change that bundles them (#2226, ADR 0022 decision 5).";
+      return { ok: true, report: `${warning}\n\n${table}`, warning };
+    }
+    const how = (flags: readonly boolean[]) =>
+      flags.every(Boolean)
+        ? "bundled"
+        : flags.some(Boolean)
+          ? "partly bundled"
+          : "through vitest's module runner";
+    return {
+      ok: false,
+      report:
+        `Not comparable: the base's benchmarks ran ${how(baseBundled)}, the head's ${how(headBundled)}. ` +
+        "Each side runs bundled, or a base from before the bundling against a bundled head; a result " +
+        `written without measure() isn't marked bundled (#2226, ADR 0022 decision 5).\n\n${table}`,
+    };
+  }
   const regressed = comparisons.filter((each) => each.regressed);
   const report = formatComparison(comparisons);
   return regressed.length === 0
@@ -153,7 +198,9 @@ export function compareFromArgs(args: readonly string[]): {
 }
 
 if (import.meta.main) {
-  const { ok, report } = compareFromArgs(process.argv.slice(2));
+  const { ok, report, warning } = compareFromArgs(process.argv.slice(2));
   (ok ? console.log : console.error)(report);
+  // GitHub shows it on the run's page.
+  if (warning !== undefined) console.log(`::warning::${warning}`);
   if (!ok) process.exitCode = 1;
 }
