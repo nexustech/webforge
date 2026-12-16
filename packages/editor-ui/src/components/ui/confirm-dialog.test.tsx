@@ -156,4 +156,13 @@ describe("ConfirmDialog", () => {
     rerender(<Asking {...answers()} description="A plan." long />);
     expect(screen.getByText("A plan.").getAttribute("tabindex")).toBe("0");
   });
+
+  it("keeps a text's line breaks only in a long description, so a name holding one stays in line", () => {
+    const { rerender } = render(
+      <Asking {...answers()} description={"Remove \u201cShop\n\nTools\u201d?"} />,
+    );
+    expect(screen.getByText(/Remove/).className).not.toContain("whitespace-pre-line");
+    rerender(<Asking {...answers()} description={"A plan.\n\nIts pages."} long />);
+    expect(screen.getByText(/A plan/).className).toContain("whitespace-pre-line");
+  });
 });

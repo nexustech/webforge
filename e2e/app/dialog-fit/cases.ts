@@ -438,12 +438,16 @@ export const CASES: readonly FitCase[] = [
       return shown(page.getByRole("dialog", { name: "Choose a font" }));
     },
   },
+  // The seeded site has a destination (run.ts), so Publish lists it, and a web host is added from
+  // Add Destination.
   {
     name: "Publish",
     kind: "dialog",
     open: async ({ page }) => {
       await page.getByRole("banner").getByRole("button", { name: "Publish", exact: true }).click();
-      return shown(page.getByRole("dialog", { name: "Publish", exact: true }));
+      const publish = await shown(page.getByRole("dialog", { name: "Publish", exact: true }));
+      await expect(publish.getByText("Rosa's web host")).toBeVisible();
+      return publish;
     },
   },
   {
@@ -453,8 +457,9 @@ export const CASES: readonly FitCase[] = [
       await page.getByRole("banner").getByRole("button", { name: "Publish", exact: true }).click();
       await page
         .getByRole("dialog", { name: "Publish", exact: true })
-        .getByRole("button", { name: "Next", exact: true })
+        .getByRole("button", { name: "Add Destination", exact: true })
         .click();
+      await page.getByRole("menuitem", { name: "Web Host with a Control Panel…" }).click();
       return shown(page.getByRole("dialog", { name: "Publish to your web host" }));
     },
     changes: [
@@ -677,6 +682,18 @@ export const CASES: readonly FitCase[] = [
       );
       await theme.selectOption(other);
       return shown(page.getByRole("alertdialog"));
+    },
+  },
+  {
+    name: "Confirm: remove a destination",
+    kind: "dialog",
+    open: async ({ page }) => {
+      await page.getByRole("banner").getByRole("button", { name: "Publish", exact: true }).click();
+      await page
+        .getByRole("dialog", { name: "Publish", exact: true })
+        .getByRole("button", { name: "Remove “Rosa's web host”…" })
+        .click();
+      return shown(page.getByRole("alertdialog", { name: "Remove “Rosa's web host”?" }));
     },
   },
   {

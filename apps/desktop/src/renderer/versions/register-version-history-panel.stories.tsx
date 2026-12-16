@@ -184,14 +184,20 @@ const asking = (name: string, item: string) => async () => {
   await screen.findByRole("alertdialog");
 };
 
+/**
+ * A question's stories are drawn in a box no taller than the screenshot (456 px), so the picture
+ * shows the whole overlay behind the question, not the top of a taller one.
+ */
+const ASKED_HEIGHT = 456;
+
 /** Restore… asks first, in the ordinary colour: Undo brings the site back (D7, #1445). */
 export const RestoreAsked: Story = {
-  ...storyOf(LISTED),
+  ...storyOf(LISTED, { height: ASKED_HEIGHT }),
   play: asking("Before the new menu", t("versionHistory.restore")),
 };
 
 /** Delete… asks first, in red: a deleted version can't be brought back (T6, #1445). */
 export const DeleteAsked: Story = {
-  ...storyOf(LISTED),
+  ...storyOf(LISTED, { height: ASKED_HEIGHT }),
   play: asking("Before the new menu", t("versionHistory.delete")),
 };

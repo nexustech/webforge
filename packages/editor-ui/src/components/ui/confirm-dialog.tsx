@@ -18,8 +18,8 @@ export type ConfirmDialogProps = {
   readonly title: string;
   /**
    * What happens if the person confirms, and whether Undo brings it back. Text, or paragraphs
-   * (`<p>`s). It wraps anywhere, as names and web addresses can be longer than the dialog is wide,
-   * and keeps the line breaks it's given.
+   * (`<p>`s). It wraps anywhere, as names and web addresses can be longer than the dialog is wide.
+   * A line break in text shows only in a `long` one, so a name holding one stays in its sentence.
    */
   readonly description: ReactNode;
   /** The action, named in words: "Delete Page", never "OK". */
@@ -45,6 +45,7 @@ export type ConfirmDialogProps = {
   /**
    * The description can be longer than the window (an AI app's plan): it scrolls, with the title
    * and the buttons kept in view (S30), and takes the focus so the keyboard can scroll it (axe).
+   * Its text keeps the line breaks it's given, which set a plan's paragraphs apart.
    */
   readonly long?: boolean;
 };
@@ -92,8 +93,8 @@ export function ConfirmDialog({
               // A region that scrolls takes the focus, so the keyboard can scroll it (axe).
               tabIndex={long ? 0 : undefined}
               className={cn(
-                "flex flex-col gap-1 whitespace-pre-line [overflow-wrap:anywhere]",
-                long && "min-h-0 overflow-y-auto",
+                "flex flex-col gap-1 [overflow-wrap:anywhere]",
+                long && "min-h-0 overflow-y-auto whitespace-pre-line",
               )}
             >
               {description}

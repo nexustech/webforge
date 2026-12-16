@@ -178,7 +178,7 @@ A question asked before an action is `ConfirmDialog` (`@webforge/editor-ui`, #20
 - **`onConfirm` or `onCancel`, never both:** the action calls `onConfirm` alone; Cancel and Esc call `onCancel`; a click outside does nothing. Each closes the dialog by setting `open` false.
 - **Also:** `children`, shown under the description (the pictures an AI app's change would show); `alternative`, a quieter second answer before Cancel (_Always allow_); and `long`, for a description that can be longer than the window, which then scrolls with the buttons kept in view.
 
-Only a question that needs more than this is built on `AlertDialog`'s parts. Those there are today, and why: _Discard your changes?_ (`dialog.tsx`) places the focus as it closes, and Code Trust, Export's web address and Theme Studio's colours have more than a question in them.
+Only a question that needs more than this is built on `AlertDialog`'s parts. Those there are today, and why: _Discard your changes?_ (`dialog.tsx`) places the focus as it closes; Code Trust and Export's web address have more than a question in them; and deleting one of Theme Studio's own colours that's in use is a choice, not a confirmation, whose **Replace** shows only while there's another colour to replace it with (`Base/AlertDialog`'s story shows one).
 
 ### Window dialogs
 

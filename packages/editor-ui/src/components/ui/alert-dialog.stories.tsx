@@ -1,7 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import {
   AlertDialog,
-  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -9,6 +8,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "./alert-dialog.js";
+import { Button } from "./button.js";
+import { Select } from "./select.js";
+
+// A confirmation, an action with Cancel, is ConfirmDialog (Base/ConfirmDialog): these parts are for
+// a question that is more than that.
 
 const meta = {
   title: "Base/AlertDialog",
@@ -18,40 +22,33 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** A D5 confirmation: what happens, and that it can be undone, so the ordinary button (#1445). */
-export const DeletePage: Story = {
+/**
+ * A choice ConfirmDialog can't ask, as Theme Studio's colour in use asks it: a field of its own,
+ * and a second answer that shows only while there is something to replace with.
+ */
+export const AChoice: Story = {
   render: () => (
     <AlertDialog defaultOpen>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Delete Page “About”?</AlertDialogTitle>
-          <AlertDialogDescription>
-            Links to it will stop working. You can undo this with Undo.
-          </AlertDialogDescription>
+          <AlertDialogTitle>Delete “Brand blue”?</AlertDialogTitle>
+          <AlertDialogDescription>It's used in 3 places.</AlertDialogDescription>
         </AlertDialogHeader>
+        <label className="flex items-center gap-2 text-sm">
+          Replace it with
+          <Select
+            value="green"
+            onChange={() => undefined}
+            options={[
+              { value: "green", label: "Leaf green" },
+              { value: "sand", label: "Sand" },
+            ]}
+          />
+        </label>
         <AlertDialogFooter>
+          <Button variant="outline">Leave Them As They Are</Button>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction>Delete Page</AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
-  ),
-};
-
-/** What Undo can't bring back: the button is red (#1445). */
-export const DeleteVersion: Story = {
-  render: () => (
-    <AlertDialog defaultOpen>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Delete “Before theme changes”?</AlertDialogTitle>
-          <AlertDialogDescription>
-            This can't be undone. Your site itself doesn't change.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction variant="destructive">Delete Version</AlertDialogAction>
+          <Button>Replace</Button>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

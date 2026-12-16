@@ -87,8 +87,7 @@ function footerFaults(buttons: readonly FooterButton[]): string[] {
  * confirmation). One built on a plain `Dialog` with a red button in its footer would slip past.
  */
 const CONFIRMATIONS: ReadonlyMap<string, boolean> = new Map([
-  ["base-alertdialog--delete-page", false],
-  ["base-alertdialog--delete-version", true],
+  ["base-alertdialog--a-choice", false],
   ["base-confirmdialog--undoable", false],
   ["base-confirmdialog--cant-be-undone", true],
   ["base-confirmdialog--paragraphs", false],
