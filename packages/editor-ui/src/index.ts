@@ -117,6 +117,7 @@ export {
   filterByKeywords,
   filterForgiving,
 } from "./components/ui/command.js";
+export { ConfirmDialog, type ConfirmDialogProps } from "./components/ui/confirm-dialog.js";
 export {
   Dialog,
   DialogCancel,

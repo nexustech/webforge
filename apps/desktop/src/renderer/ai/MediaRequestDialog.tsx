@@ -1,13 +1,4 @@
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@webforge/editor-ui";
+import { ConfirmDialog } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import type { MediaAsk } from "./media-request.js";
 
@@ -27,27 +18,15 @@ export function MediaRequestDialog({
   readonly onAnswer: (addFiles: boolean) => void;
 }) {
   return (
-    <AlertDialog
+    <ConfirmDialog
       open={open}
-      onOpenChange={(open) => {
-        if (!open) onAnswer(false);
-      }}
-    >
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{t("ai.media.title", { app: asked?.app ?? "" })}</AlertDialogTitle>
-          {/* The app's words, which may name a long web address: they wrap anywhere. */}
-          <AlertDialogDescription className="[overflow-wrap:anywhere]">
-            {t("ai.media.description", { reason: asked?.reason ?? "" })}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>{t("ai.media.notNow")}</AlertDialogCancel>
-          <AlertDialogAction onClick={() => onAnswer(true)}>
-            {t("ai.media.addFiles")}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+      title={t("ai.media.title", { app: asked?.app ?? "" })}
+      // The app's words, which may name a long web address: ConfirmDialog wraps them anywhere.
+      description={t("ai.media.description", { reason: asked?.reason ?? "" })}
+      confirm={t("ai.media.addFiles")}
+      cancel={t("ai.media.notNow")}
+      onConfirm={() => onAnswer(true)}
+      onCancel={() => onAnswer(false)}
+    />
   );
 }
