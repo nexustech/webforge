@@ -1,6 +1,13 @@
 import { type ChildProcess, execFile, spawn } from "node:child_process";
 import { once } from "node:events";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { rm } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
@@ -28,6 +35,14 @@ const desktopPackageJson = join(desktopDir, "package.json");
 export const desktopVersion: string = (
   JSON.parse(readFileSync(desktopPackageJson, "utf8")) as { version: string }
 ).version;
+
+/** Every script of main's build: its path under `out/main`, and its code. */
+export function mainBuildScripts(): { file: string; code: string }[] {
+  const root = join(desktopDir, "out/main");
+  return readdirSync(root, { recursive: true, encoding: "utf8" })
+    .filter((file) => file.endsWith(".js"))
+    .map((file) => ({ file, code: readFileSync(join(root, file), "utf8") }));
+}
 
 /**
  * Whether process `pid` is still running. A missing id is not: `process.kill(0, 0)` would signal

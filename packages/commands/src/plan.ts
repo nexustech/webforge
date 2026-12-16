@@ -50,8 +50,8 @@ export function clearedAltNote(cleared: readonly ClearedAlt[]): string {
 }
 
 /**
- * What a command is planned with besides the site: what the window knows of it. Left out, the site
- * counts as never published.
+ * What a command is planned with besides the site: what the window knows of it. Every caller
+ * gives it, so a published site is never planned as if it weren't (#1990).
  */
 export type PlanContext = {
   /**
@@ -85,7 +85,10 @@ export type Invalid = ReturnType<typeof invalid>;
 /** What {@link refused} makes. */
 export type Refused = ReturnType<typeof refused>;
 
-/** Why a query has nothing to give: never busy or declined, which only a command is. */
+/**
+ * Why `api.query` has nothing to give: never busy or declined. Main may still answer an app's query
+ * busy, by its own limits or with no window to answer it.
+ */
 export type QueryFailure = Invalid | ReturnType<typeof notFound> | Refused;
 
 /** `zod`'s problems with an app's input, in its words (`APP_PARSE`), as an invalid failure. */

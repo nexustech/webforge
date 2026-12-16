@@ -3,7 +3,7 @@ import { describe, expect, expectTypeOf, it } from "vitest";
 import { z } from "zod";
 import { setup } from "./api.test-helper.js";
 import { defineCommand, defineQuery } from "./define.js";
-import { failed, invalid, type Plan, type PlanSummary } from "./plan.js";
+import { failed, invalid, type Plan, type PlanSummary, UNPUBLISHED } from "./plan.js";
 import { planCommand } from "./plan-command.js";
 
 /** A plan that changes nothing, for a command made only to be typed. */
@@ -64,7 +64,7 @@ describe("defineCommand and defineQuery: typed by their own schema (#1990)", () 
     });
     const checked = command.check({});
     if (failed(checked)) throw new Error(checked.message);
-    expect(command.plan(site(), checked)).toMatchObject({ action: "Moved 1" });
+    expect(command.plan(site(), checked, UNPUBLISHED)).toMatchObject({ action: "Moved 1" });
     expect(command.check({ steps: 0 })).toMatchObject({ status: "invalid" });
   });
 
@@ -78,7 +78,7 @@ describe("defineCommand and defineQuery: typed by their own schema (#1990)", () 
     const checked = command.check({ status: "published" });
     expect(failed(checked)).toBe(false);
     if (failed(checked)) return;
-    expect(command.plan(site(), checked)).toMatchObject({ action: "Set published" });
+    expect(command.plan(site(), checked, UNPUBLISHED)).toMatchObject({ action: "Set published" });
   });
 });
 
@@ -112,7 +112,7 @@ describe("a plan's steps, checked once each (#1990)", () => {
     if (failed(checked)) throw new Error(checked.message);
     checks = 0;
 
-    expect(failed(plan.plan(site(), checked))).toBe(false);
+    expect(failed(plan.plan(site(), checked, UNPUBLISHED))).toBe(false);
     expect(seen).toEqual({ plan: 2, summary: 2 });
     expect(checks).toBe(1);
   });

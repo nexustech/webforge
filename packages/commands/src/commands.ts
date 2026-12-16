@@ -46,7 +46,7 @@ const STEPS = {
       };
     },
   }),
-};
+} as const;
 
 /**
  * The commands AI apps can run (F-AI-1): each takes its input and plans one undo step; a plan runs

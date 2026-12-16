@@ -297,4 +297,4 @@ export const ELEMENT_COMMANDS = {
       };
     },
   }),
-};
+} as const;
