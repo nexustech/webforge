@@ -580,7 +580,7 @@ describe("disposing of the pairing state", () => {
     expect(now()).toBe(before);
   });
 
-  it("leaves no timer when it goes with a key waiting and a turning on under way (#2009)", async () => {
+  it("leaves no timer when it goes with a key waiting and a turning on under way (#2010)", async () => {
     const { pairing, mcp, now } = await opened({ apps: [] });
     pairing.choose("claudeCode");
     pairing.add();

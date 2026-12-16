@@ -11,8 +11,9 @@ import {
 import { reason, t } from "@webforge/i18n";
 import type { ThemeTokens } from "@webforge/model";
 import { TriangleAlertIcon } from "lucide-react";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import type { CanvasApi } from "../../../shared/ipc/canvas.js";
+import { callMain } from "../../call-main.js";
 import type { EditorSession } from "../../editor/editor-session.js";
 import { loadedOr } from "../../editor/loaded.js";
 import { useDocument } from "../../editor/use-document.js";
@@ -36,7 +37,7 @@ const classesOf = (value: string) => value.split(/\s+/).filter(Boolean);
 
 /**
  * The CSS each of `names` makes with `theme`, `null` for one that makes none; none if the worker
- * can't say. A call that fails is logged by `useLoaded`, by its kind only: never the classes.
+ * can't say. A call that fails is logged by its kind only (`callMain`): never the classes.
  */
 async function cssOf(
   canvas: () => CanvasApi,
@@ -63,14 +64,21 @@ function ClassPreview({
   return (
     <>
       <p className="m-0 font-mono text-sm">{name}</p>
-      {css.status === "loading" ? (
-        <Loading className="items-start text-2xs">{t("editPanel.classes.previewLoading")}</Loading>
-      ) : (
+      {/* The box stays as each class is read, so the picker doesn't jump from one to the next. */}
+      <div className="relative w-full">
         <pre className="m-0 max-h-64 w-full overflow-auto rounded-sm bg-input p-2 font-mono text-2xs whitespace-pre-wrap">
-          {/* None, too, when it can't be read. */}
-          {loadedOr(css, undefined)?.[0] ?? t("editPanel.classes.previewNone")}
+          {css.status === "loading"
+            ? "\u00a0"
+            : // None, too, when it can't be read.
+              (loadedOr(css, undefined)?.[0] ?? t("editPanel.classes.previewNone"))}
         </pre>
-      )}
+        <Loading
+          busy={css.status === "loading"}
+          className="absolute inset-0 items-start justify-center px-2 text-2xs"
+        >
+          {t("editPanel.classes.previewLoading")}
+        </Loading>
+      </div>
     </>
   );
 }
@@ -112,25 +120,27 @@ export function ClassesField({
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [browsing, setBrowsing] = useState(false);
+  const [unknown, setUnknown] = useState<{ readonly value: string; readonly names: string[] }>();
   const checkId = useId();
   const warningsId = useId();
 
   // The classes kept that make no style, asked of the worker each time the value or theme changes.
-  const names = classesOf(stored);
-  const checked = useLoaded(
-    names.length === 0 ? undefined : [canvas, theme, stored],
-    () => cssOf(canvas, theme, names),
-    { context: "classes.check" },
-  );
-  // Nothing said while it's checked, or if it can't be.
-  const css = names.length === 0 ? undefined : loadedOr(checked, undefined);
+  // Its own effect, not `useLoaded`: the warnings shown stay while the same value is checked again
+  // with a new theme, so the field doesn't empty and refill, nor say them all again (#2009).
+  useEffect(() => {
+    const names = classesOf(stored);
+    if (names.length === 0) return;
+    let live = true;
+    void callMain(() => cssOf(canvas, theme, names), { context: "classes.check" }).then((css) => {
+      if (!live || css === undefined) return;
+      setUnknown({ value: stored, names: names.filter((_, index) => css[index] === null) });
+    });
+    return () => {
+      live = false;
+    };
+  }, [canvas, theme, stored]);
   const warnings =
-    css === undefined
-      ? []
-      : warningsFor(
-          names.filter((_, index) => css[index] === null),
-          catalogue,
-        );
+    unknown?.value === stored && stored !== "" ? warningsFor(unknown.names, catalogue) : [];
 
   /** Keeps `text` if it's acceptable, else says why and leaves it to fix: one change. */
   const keep = (text: string) => {

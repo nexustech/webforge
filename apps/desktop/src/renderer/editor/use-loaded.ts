@@ -1,3 +1,4 @@
+import { toast } from "@webforge/editor-ui";
 import { useEffect, useEffectEvent, useState } from "react";
 import { type CallMainOptions, callMain } from "../call-main.js";
 import type { Loaded } from "./loaded.js";
@@ -24,14 +25,15 @@ const LOADING = { status: "loading" } as const;
 /**
  * Something a component reads from main (#2009), as it stands: `loading` while `load` runs for
  * `key`, then `ready` with its answer, or `failed` once it rejects, logged by `options.context`
- * and `options.failed` said, as {@link callMain} does.
+ * as {@link callMain} logs it, and `options.failed` said while the answer is still wanted.
  *
  * A new `key` shows `loading` as it's drawn, never the last key's answer, and loads again once
  * drawn; an answer for a key gone, or after the component has, sets nothing. While `key` is
  * `undefined` (a dialog that's closed, Netlify before signing in) nothing is asked, and what was
  * read last is still given, so a dialog keeps its content as it closes; the next key loads afresh,
- * even the same one again. Before any key it's `loading`: draw nothing from it then. `load` and
- * `options` are read as the load starts, so they needn't be the same objects each render.
+ * even the same one again. So something that isn't a dialog draws nothing from it while its key
+ * is `undefined`. Before any key it's `loading`. `load` and `options` are read as the load
+ * starts, so they needn't be the same objects each render.
  */
 export function useLoaded<T>(
   key: LoadKey | undefined,
@@ -44,15 +46,21 @@ export function useLoaded<T>(
     shown = { key, loaded: key === undefined ? kept.loaded : LOADING };
     setKept(shown);
   }
-  // Read as the load starts: what it calls isn't what it's keyed on.
-  const start = useEffectEvent(() => callMain(async () => ({ value: await load() }), options));
+  // Read as the load starts: what it calls isn't what it's keyed on. Logged however it ends; said
+  // only if it's still wanted (below).
+  const start = useEffectEvent(() => ({
+    answer: callMain(async () => ({ value: await load() }), { context: options.context }),
+    failed: options.failed,
+  }));
   // The key kept: the same array until a value in it changes.
   const current = shown.key;
   useEffect(() => {
     if (current === undefined) return undefined;
     let live = true;
-    void start().then((answer) => {
+    const { answer: answered, failed } = start();
+    void answered.then((answer) => {
       if (live) {
+        if (answer === undefined && failed !== undefined) toast.error(failed);
         setKept({
           key: current,
           loaded:

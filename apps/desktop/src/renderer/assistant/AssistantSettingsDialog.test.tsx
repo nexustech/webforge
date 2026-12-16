@@ -71,7 +71,9 @@ describe("the assistant's settings (6.9c, AIA-6, AIA-8)", () => {
     vi.spyOn(api, "status").mockRejectedValue(new Error("gone"));
     render(<AssistantSettingsDialog open onOpenChange={vi.fn()} api={api} />);
     const dialog = within(screen.getByRole("dialog", { name: "Assistant" }));
-    expect((await dialog.findByRole("alert")).textContent).toBe("Something went wrong. Try again.");
+    expect((await dialog.findByRole("alert")).textContent).toBe(
+      "The assistant's settings couldn't be read. Close this window and open it again.",
+    );
     expect(dialog.queryByText("Loading…")).toBeNull();
   });
 

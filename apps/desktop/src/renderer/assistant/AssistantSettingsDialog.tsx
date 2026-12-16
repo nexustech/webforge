@@ -111,7 +111,7 @@ export function AssistantSettingsDialog({ open, onOpenChange, api }: AssistantSe
           <Loading>{t("assistant.loading")}</Loading>
         ) : status === undefined ? (
           <p role="alert" className="m-0 text-sm text-destructive-text">
-            {t("assistant.error.failed")}
+            {t("assistant.settings.unreadable")}
           </p>
         ) : (
           <div className="flex flex-col gap-4 text-sm">

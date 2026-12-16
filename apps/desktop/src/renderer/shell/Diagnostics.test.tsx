@@ -134,10 +134,17 @@ describe("Help › Diagnostics… (5.41, BD-2)", () => {
     await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
     vi.mocked(api.getDiagnostics).mockReturnValue(new Promise(() => undefined));
-    // Each change to the page as it opens again, the first drawing included.
+    // What each change to the page adds as it opens again, the first drawing included, even if a
+    // later change in the same act takes it away.
     let seen = false;
-    const watch = new MutationObserver(() => {
-      seen ||= document.body.textContent?.includes(SHOWN.installId) === true;
+    const watch = new MutationObserver((changes) => {
+      for (const change of changes) {
+        const added = [
+          ...change.addedNodes,
+          ...(change.type === "characterData" ? [change.target] : []),
+        ];
+        seen ||= added.some((node) => node.textContent?.includes(SHOWN.installId) === true);
+      }
     });
     watch.observe(document.body, { childList: true, subtree: true, characterData: true });
     const again = await open();

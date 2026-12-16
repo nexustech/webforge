@@ -76,6 +76,17 @@ describe("useLoaded (#2009)", () => {
     expect(said).toHaveBeenCalledWith("It couldn't be read.");
   });
 
+  it("says nothing of a failure for a key that has gone, though it's logged (#2009)", async () => {
+    const log = vi.fn(async () => null);
+    setFailureLog(log);
+    const said = vi.spyOn(toast, "error").mockImplementation(() => "");
+    const { rerender, answers } = loading(["a"]);
+    rerender({ key: ["b"] });
+    await act(async () => answers[0]?.reject(new Error("x")));
+    expect(said).not.toHaveBeenCalled();
+    expect(log).toHaveBeenCalledWith("test.read", "Error");
+  });
+
   it("asks nothing while there's no key, keeps what it read, and loads afresh with a key again", async () => {
     const { result, rerender, load, answer } = loading(undefined);
     expect(result.current).toEqual({ status: "loading" });

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { FieldRendererProps } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
@@ -45,6 +45,7 @@ function setUp(value = "") {
   const onChange = vi.fn();
   const onCommit = vi.fn();
   const canvas = fakeCanvas();
+  const session = sessionWith();
   const props: FieldRendererProps<"classes"> = {
     id: "classes",
     labelId: "classes-label",
@@ -58,13 +59,14 @@ function setUp(value = "") {
       <label id="classes-label" htmlFor="classes">
         CSS classes
       </label>
-      <ClassesField {...props} session={sessionWith()} canvas={() => canvas} />
+      <ClassesField {...props} session={session} canvas={() => canvas} />
     </>,
   );
   return {
     onChange,
     onCommit,
     canvas,
+    session,
     input: () => screen.getByRole("combobox", { name: "CSS classes" }) as HTMLInputElement,
     user: userEvent.setup({ delay: null }),
   };
@@ -134,5 +136,59 @@ describe("the CSS classes field (#276)", () => {
     // Worded as now (#2009 critique): no new words for a read that failed.
     expect(await picker.findByText(t("editPanel.classes.previewNone"))).toBeTruthy();
     expect(log).toHaveBeenCalledWith("classes.preview", "TypeError");
+  });
+
+  it("keeps its warnings while the same classes are checked again with a new theme (#2009)", async () => {
+    const { canvas, session } = setUp("shadow-lg pading-4");
+    const warning = "No style called “pading-4”. Check the name: did you mean “p-4”?";
+    await screen.findByText(warning);
+    vi.mocked(canvas.classCss).mockReturnValue(new Promise(() => undefined));
+
+    act(() =>
+      session.history.run("Changed the theme", (site) => {
+        site.theme.scheme = site.theme.scheme === "light" ? "dark" : "light";
+      }),
+    );
+    await act(async () => undefined);
+    expect(canvas.classCss).toHaveBeenCalledTimes(2);
+    expect(screen.getByText(warning)).toBeTruthy();
+  });
+
+  it("keeps a class's preview box while the next class is read (#2009)", async () => {
+    const { canvas, user } = setUp();
+    const browse = screen.getByRole("button", { name: "Browse Classes…" });
+    await vi.waitFor(() => expect(browse.getAttribute("aria-disabled")).toBe("false"));
+    await user.click(browse);
+    const dialog = screen.getByRole("dialog", { name: "Browse Classes" });
+    const picker = within(dialog);
+    await user.type(picker.getByRole("searchbox"), "p-4");
+    await picker.findByText(".p-4 { padding: 1rem; }");
+
+    vi.mocked(canvas.classCss).mockReturnValue(new Promise(() => undefined));
+    await user.clear(picker.getByRole("searchbox"));
+    await user.type(picker.getByRole("searchbox"), "shadow");
+    await vi.waitFor(() => expect(picker.queryByText(".p-4 { padding: 1rem; }")).toBeNull());
+    expect(dialog.querySelector("pre")).not.toBeNull();
+  });
+
+  it("logs a check of the classes that can't be made, by its kind only, and warns of nothing (#2009)", async () => {
+    const log = vi.fn(async () => null);
+    setFailureLog(log);
+    const canvas = fakeCanvas();
+    vi.mocked(canvas.classCss).mockRejectedValue(new TypeError("pading-4 is gone"));
+    render(
+      <ClassesField
+        id="classes"
+        labelId="classes-label"
+        field={{ kind: "classes", label: "CSS classes", validate: () => undefined }}
+        value="pading-4"
+        onChange={vi.fn()}
+        onCommit={vi.fn()}
+        session={sessionWith()}
+        canvas={() => canvas}
+      />,
+    );
+    await vi.waitFor(() => expect(log).toHaveBeenCalledWith("classes.check", "TypeError"));
+    expect(screen.queryByText(/No style called/)).toBeNull();
   });
 });
