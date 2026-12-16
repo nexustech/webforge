@@ -1,39 +1,30 @@
-import { randomUUID } from "node:crypto";
-import { t } from "@webforge/i18n/main";
-import { linkToOpen } from "../../shared/assistant-links.js";
 import {
   ASSISTANT_CONSENT_VERSION,
-  type AssistantErrorCode,
   type AssistantEvent,
   type AssistantStatus,
   type ConversationTurn,
-  type QuestionAnswer,
-  type ReplyQuestion,
 } from "../../shared/ipc/assistant.js";
 import type { AssistantService } from "../assistant-ipc.js";
 import type { CredentialStore } from "../credential-store.js";
 import type { JsonStoreFiles } from "../json-store.js";
-import { logFailure } from "../log.js";
-import { recordUsage } from "../usage.js";
+import { createAssistantHeld } from "./assistant-held.js";
 import { createAssistantKeys } from "./assistant-keys.js";
-import type { HeldCall, ReplyOutcome, Selection, ToolClient } from "./assistant-loop.js";
+import type { ToolClient } from "./assistant-loop.js";
 import { type EndpointResult, providerOf } from "./assistant-providers.js";
+import { createAssistantReplies, type Preflight, type SafetySave } from "./assistant-replies.js";
 import { covers, createAssistantSettings, monthOf } from "./assistant-settings.js";
-import { streamChat } from "./chat-client.js";
 import { endpointFor } from "./endpoint.js";
 import type { OpenRouterSignIn } from "./openrouter-sign-in.js";
 
 /**
  * The assistant in main (6.9a, ADR 0026), behind the `assistant` domain's calls: its status and
- * the checks before a message, and the one-off drafts of 6.9d's writing help (#873). `send` runs
- * 6.9b's loop (`assistant-loop.ts`) for a message that passes every check, keeping the
- * conversation in memory. The settings, consent and the month's spend are
- * `assistant-settings.ts`'s; the keys, sign-in and model list `assistant-keys.ts`'s (#2004).
+ * the checks before a message, composed from its parts (#2004). The settings, consent and the
+ * month's spend are `assistant-settings.ts`'s; the keys, sign-in and model list
+ * `assistant-keys.ts`'s; the conversations, replies and drafts `assistant-replies.ts`'s; and the
+ * held changes `assistant-held.ts`'s.
  */
 
-/** How long a draft waits for the model before giving up: a local model on a slow computer. */
-const DRAFT_TIMEOUT_MS = 120_000;
-
+/** What the service is built with: in the app, `assistant-feature.ts` gives Electron's. */
 export type AssistantServiceOptions = {
   readonly dir: string;
   readonly credentials: CredentialStore;
@@ -72,17 +63,6 @@ export type AssistantServiceOptions = {
   readonly files?: JsonStoreFiles;
 };
 
-/** What came of saving the safety version: see {@link AssistantServiceOptions.saveVersionBefore}. */
-type SafetySave =
-  | { readonly status: "saved"; readonly versionId: string }
-  | { readonly status: "held" }
-  | { readonly status: "failed" };
-
-/** What {@link Assistant.preflight} found: the site's project id, or why nothing may be sent. */
-type Preflight =
-  | { readonly status: "ok"; readonly project: string }
-  | { readonly status: AssistantErrorCode };
-
 /**
  * The service and what 6.9b's loop uses beside it: the checks before sending, the endpoint, and
  * adding a reply's cost.
@@ -103,12 +83,14 @@ export type Assistant = AssistantService & {
 };
 
 /** The assistant's service in main (see the top of this file). */
+
+/** The assistant's service in main (see the top of this file). */
 export function createAssistantService(options: AssistantServiceOptions): Assistant {
   const settings = createAssistantSettings({
     dir: options.dir,
     now: options.now ?? (() => new Date()),
     ...(options.files === undefined ? {} : { files: options.files }),
-    // Each asks the other only once both are built: never while `createAssistantSettings` runs.
+    // Each part asks another only once all are built: never while one is being built.
     keys: {
       listed: () => keys.listed(),
       leaving: (from) => keys.leaving(from),
@@ -126,89 +108,30 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
     changed,
   });
   const { read } = settings;
-  /** Each site's conversation, by project id: in memory only, never written anywhere (§6). */
-  const conversations = new Map<string, ConversationTurn[]>();
-  /** The sites with a draft under way, by project id. */
-  const drafting = new Set<string>();
-  /**
-   * Each site's held changes (6.9e), by project id: the reply that made them, the opening of the
-   * site it was made in, and its calls as asked, to ask again when applied. Only the last reply's:
-   * its stage in the window replaces the one before. Never another opening's: the window's stage
-   * went with it, so a site switch discards them.
-   */
-  const held = new Map<
-    string,
-    { readonly replyId: string; readonly session: string; readonly calls: readonly HeldCall[] }
-  >();
-
-  /** `session`'s site's held changes of reply `replyId`, if it's still open as it was then. */
-  const holdingOf = (session: string, replyId: string) => {
-    const project = dropStale(session);
-    if (project === undefined) return undefined;
-    const holding = held.get(project);
-    if (holding === undefined || holding.replyId !== replyId) return undefined;
-    return { project, holding };
-  };
-
-  /**
-   * Drops `session`'s site's held changes if another opening of it made them: their stage went
-   * with that window's. Its card is told, so it never offers an Apply that finds nothing
-   * (#1063's review). The site's project id, or undefined if `session` isn't the open site.
-   */
-  const dropStale = (session: string) => {
-    const project = options.projectOf(session);
-    if (project === undefined) return undefined;
-    const holding = held.get(project);
-    if (holding !== undefined && holding.session !== session) {
-      held.delete(project);
-      settled(project, holding.replyId);
-      options.emit({
-        session,
-        type: "held",
-        replyId: holding.replyId,
-        state: "discarded",
-        steps: [],
-        refused: [],
-      });
-    }
-    return project;
-  };
-  /** The sites whose held changes are being applied. */
-  const applying = new Set<string>();
-  /** The replies under way, by their id: Stop aborts one. A site has one at a time. */
-  const replies = new Map<string, { readonly project: string; readonly stop: AbortController }>();
-  /**
-   * The question each reply waits on (5.16), by the reply's id: the site it's for, the call that
-   * asked it, and how the answer continues the reply. Gone once answered or the reply ends.
-   */
-  const waiting = new Map<
-    string,
-    {
-      readonly project: string;
-      readonly callId: string;
-      readonly answer: (answer: QuestionAnswer) => void;
-    }
-  >();
-
-  /** Puts `question` to the person (5.16): kept in the turn, told to the panel, waited on. */
-  const askPerson = (
-    run: { readonly session: string; readonly project: string; readonly turn: ConversationTurn },
-    question: ReplyQuestion,
-  ) => {
-    const { session, project, turn } = run;
-    turn.questions = [...(turn.questions ?? []), question];
-    // Waited on before the panel hears of it, so its answer always finds it.
-    const answered = new Promise<QuestionAnswer>((answer) => {
-      waiting.set(turn.replyId, { project, callId: question.callId, answer });
-    });
-    options.emit({ session, type: "question", replyId: turn.replyId, ...question });
-    return answered;
-  };
-  /**
-   * Each conversation's safety version (S20), by project id, saved before its first change. One
-   * that failed is forgotten, so the next change tries again.
-   */
-  const safety = new Map<string, Promise<SafetySave>>();
+  const held = createAssistantHeld({
+    projectOf: options.projectOf,
+    emit: options.emit,
+    connectTools: (beforeCommand) => options.connectTools(beforeCommand),
+    replies: {
+      replyingIn: (project) => replies.replyingIn(project),
+      turnOf: (project, replyId) => replies.turnOf(project, replyId),
+      settled: (project, replyId) => replies.settled(project, replyId),
+      safetyFirst: (session, project, turn) => replies.safetyFirst(session, project, turn),
+    },
+  });
+  const replies = createAssistantReplies({
+    fetchFn: options.fetchFn,
+    projectOf: options.projectOf,
+    emit: options.emit,
+    openExternal: options.openExternal,
+    connectTools: options.connectTools,
+    saveVersionBefore: options.saveVersionBefore,
+    cancelQuestions: options.cancelQuestions,
+    preflight: (session) => preflight(session),
+    endpoint,
+    settings,
+    held,
+  });
 
   /** The status, with the provider it's of and whether its key is kept. */
   const look = async () => {
@@ -238,167 +161,28 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
     return next;
   }
 
-  /**
-   * The conversation's safety version, saved before its first change (S20, ADR 0026 §1): the
-   * reply that saved it says so, and keeps it for a panel opened again.
-   */
-  const safetyFirst = async (session: string, project: string, turn: ConversationTurn) => {
-    const pending = safety.get(project);
-    if (pending !== undefined) {
-      await pending;
-      return;
+  const preflight = async (session: string): Promise<Preflight> => {
+    const { status: current, chosen, hasKey } = await look();
+    const project = options.projectOf(session);
+    if (project === undefined) return { status: "no-site" };
+    if (!current.enabled) return { status: "consent-needed" };
+    if (current.reach !== "this-computer" && !(await settings.siteConsent(session)).allowed) {
+      return { status: "consent-needed" };
     }
-    const label = t("assistant.version.before");
-    const saving = options
-      .saveVersionBefore(session, label)
-      .catch((): SafetySave => ({ status: "failed" }));
-    safety.set(project, saving);
-    const saved = await saving;
-    if (saved.status === "failed") {
-      // Not saved: the next change tries again. The command still runs, as an AI app's does.
-      safety.delete(project);
-      return;
+    // A provider one signs in to (OpenRouter), not signed in.
+    if (chosen.key?.required === true && !hasKey) {
+      return { status: "not-signed-in" };
     }
-    // A recent version holds the site from before already: kept for the conversation, unnamed.
-    if (saved.status === "held") return;
-    const { versionId } = saved;
-    turn.safetyVersion = { versionId, label };
-    options.emit({ session, type: "safety-version", replyId: turn.replyId, versionId, label });
+    if (current.model === null) return { status: "no-model" };
+    if (current.month.reached) return { status: "limit-reached" };
+    return { status: "ok", project };
   };
+  async function endpoint(): Promise<EndpointResult> {
+    return endpointFor(await read(), options.credentials, options.appName);
+  }
 
-  /** Runs `turn`'s reply, telling the window as it goes, and keeps how it ended. */
-  const reply = async (run: {
-    readonly session: string;
-    readonly project: string;
-    readonly turn: ConversationTurn;
-    readonly earlier: readonly ConversationTurn[];
-    readonly selection: Selection;
-    readonly target: Extract<EndpointResult, { status: "ok" }>;
-    readonly signal: AbortSignal;
-    /** _Review before applying_ (6.9e): the reply's changes go to a draft, held. */
-    readonly staged: boolean;
-  }) => {
-    const { session, project, turn } = run;
-    const { replyId } = turn;
-    /** Whether the reply's site is still the one open: another's is never its to read or change. */
-    const stillOpen = () => options.projectOf(session) === project;
-    // A new reply's stage replaces the last one's in the window: its held changes go, and the
-    // last reply's card says so (#1059's review).
-    const replaced = held.get(project);
-    if (replaced !== undefined) {
-      held.delete(project);
-      settled(project, replaced.replyId);
-      options.emit({
-        session: replaced.session,
-        type: "held",
-        replyId: replaced.replyId,
-        state: "discarded",
-        steps: [],
-        refused: [],
-      });
-    }
-    let outcome: ReplyOutcome;
-    try {
-      // Loaded with the first reply, never at start-up (#892): the loop brings the commands
-      // package, and the MCP service the SDK.
-      const { runReply } = await import("./assistant-loop.js");
-      const tools = await options.connectTools(
-        async () => {
-          // The window acts on whichever site it has open: not this reply's, no change is asked.
-          if (!stillOpen()) throw new Error("The reply's site isn't open");
-          // Held, nothing changes until they're applied: the version is saved then.
-          if (!run.staged) await safetyFirst(session, project, turn);
-        },
-        run.staged ? replyId : undefined,
-      );
-      try {
-        outcome = await runReply({
-          fetchFn: options.fetchFn,
-          endpoint: run.target.endpoint,
-          model: run.target.model,
-          tools: tools.client,
-          earlier: run.earlier,
-          message: turn.message,
-          selection: run.selection,
-          signal: run.signal,
-          stillOpen,
-          staged: run.staged,
-          ask: (question) => askPerson(run, question),
-          addCost: async (usd) => (await service.addCost(usd)).reached,
-          onText: (delta) => {
-            turn.reply += delta;
-            options.emit({ session, type: "text", replyId, delta });
-          },
-          onTool: (call) => {
-            // How each tool call came out, by the tool's name, in the usage summary (5.40).
-            if (call.state !== "running") {
-              recordUsage({ kind: "assistantTool", tool: call.tool, state: call.state });
-            }
-            options.emit({ session, type: "tool", replyId, ...call });
-          },
-        });
-      } finally {
-        await tools.close().catch(() => undefined);
-      }
-    } catch (error) {
-      logFailure("Webforge could not finish the assistant's reply", error);
-      outcome = { status: "failed", error: "failed", costUsd: null, steps: [], held: [] };
-    }
-    turn.costUsd = outcome.costUsd;
-    turn.steps = [...outcome.steps];
-    // Held only while the reply's site is still the one open: a site switch discards them.
-    const holds = outcome.held.length > 0 && stillOpen();
-    const changes = holds ? outcome.held.map((call) => call.change) : [];
-    if (holds) {
-      held.set(project, { replyId, session, calls: outcome.held });
-      turn.held = changes;
-    }
-    if (outcome.status === "failed") {
-      turn.state = "failed";
-      turn.error = outcome.error;
-      options.emit({
-        session,
-        type: "reply-failed",
-        replyId,
-        error: outcome.error,
-        steps: turn.steps,
-      });
-      return;
-    }
-    turn.state = "done";
-    turn.stop = outcome.stop;
-    turn.links = [...outcome.links];
-    // What to ask next (5.17): none for a reply whose changes went with its site.
-    const suggestions = stillOpen() ? outcome.suggestions : [];
-    if (suggestions.length > 0) turn.suggestions = [...suggestions];
-    const month = monthOf(await read());
-    options.emit({
-      session,
-      type: "reply-done",
-      replyId,
-      stop: outcome.stop,
-      costUsd: outcome.costUsd,
-      month: { spentUsd: month.spentUsd, limitUsd: month.limitUsd },
-      steps: turn.steps,
-      links: turn.links,
-      ...(changes.length > 0 ? { held: changes } : {}),
-      ...(suggestions.length > 0 ? { suggestions: [...suggestions] } : {}),
-    });
-  };
-
-  /** Turn `replyId` of `project`'s conversation, without its held changes now they're settled. */
-  const settled = (project: string, replyId: string) => {
-    const turns = conversations.get(project) ?? [];
-    const index = turns.findIndex((each) => each.replyId === replyId);
-    const turn = turns[index];
-    if (turn === undefined) return undefined;
-    const { held: _settled, ...rest } = turn;
-    turns[index] = rest;
-    return rest;
-  };
-
-  const service: Assistant = {
-    conversations,
+  return {
+    conversations: replies.conversations,
     status,
     setEnabled: settings.setEnabled,
     update: settings.update,
@@ -409,201 +193,17 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
     models: keys.models,
     siteConsent: settings.siteConsent,
     setSiteConsent: settings.setSiteConsent,
-    preflight: async (session) => {
-      const { status: current, chosen, hasKey } = await look();
-      const project = options.projectOf(session);
-      if (project === undefined) return { status: "no-site" };
-      if (!current.enabled) return { status: "consent-needed" };
-      if (current.reach !== "this-computer" && !(await service.siteConsent(session)).allowed) {
-        return { status: "consent-needed" };
-      }
-      // A provider one signs in to (OpenRouter), not signed in.
-      if (chosen.key?.required === true && !hasKey) {
-        return { status: "not-signed-in" };
-      }
-      if (current.model === null) return { status: "no-model" };
-      if (current.month.reached) return { status: "limit-reached" };
-      return { status: "ok", project };
-    },
-    endpoint: async () => endpointFor(await read(), options.credentials, options.appName),
-    send: async (session, text, context) => {
-      const checked = await service.preflight(session);
-      if (checked.status !== "ok") return { status: checked.status };
-      const { project } = checked;
-      // One reply at a time for a site, and none while its held changes are being applied.
-      if (applying.has(project) || [...replies.values()].some((each) => each.project === project)) {
-        return { status: "busy" };
-      }
-      // Taken before anything is awaited, so a second message can't start a second reply.
-      const replyId = randomUUID();
-      const stop = new AbortController();
-      replies.set(replyId, { project, stop });
-      const target = await service.endpoint();
-      if (target.status !== "ok") {
-        replies.delete(replyId);
-        return { status: target.status };
-      }
-      const turns = conversations.get(project) ?? [];
-      conversations.set(project, turns);
-      const earlier = [...turns];
-      const turn: ConversationTurn = {
-        replyId,
-        message: text,
-        reply: "",
-        state: "replying",
-        costUsd: null,
-        steps: [],
-        links: [],
-      };
-      turns.push(turn);
-      options.emit({ session, type: "reply-started", replyId, model: target.model });
-      const { reviewBeforeApplying: staged } = await read();
-      void reply({
-        session,
-        project,
-        turn,
-        earlier,
-        selection: context,
-        target,
-        signal: stop.signal,
-        staged,
-      })
-        .catch((error: unknown) =>
-          logFailure("Webforge could not finish the assistant's reply", error),
-        )
-        .finally(() => {
-          replies.delete(replyId);
-          // Its question, if one still waits, can't be answered now.
-          waiting.delete(replyId);
-        });
-      return { status: "sending", replyId };
-    },
-    draft: async (session, request) => {
-      const checked = await service.preflight(session);
-      if (checked.status !== "ok") return { status: checked.status };
-      // One draft at a time for a site: a second ask waits for the first's answer.
-      if (drafting.has(checked.project)) return { status: "busy" };
-      drafting.add(checked.project);
-      try {
-        const target = await service.endpoint();
-        if (target.status !== "ok") return { status: target.status };
-        // Loaded when first used, never at start-up (#892): the site text's rule comes from the
-        // commands package, which brings the site components with it.
-        const { draftChat, readDraft } = await import("./drafts.js");
-        const chat = draftChat(request, target.model, AbortSignal.timeout(DRAFT_TIMEOUT_MS));
-        const result = await streamChat(options.fetchFn, target.endpoint, chat, () => undefined);
-        // Only a timeout stops a draft: the model didn't answer in time.
-        if (result.status === "aborted") return { status: "offline" };
-        if (result.status === "failed") return { status: result.error };
-        const { costUsd } = result.usage;
-        // Counted even when the answer can't be used: the provider has billed it.
-        if (costUsd !== null && costUsd > 0) await service.addCost(costUsd);
-        const draft = readDraft(request, result.text);
-        return draft === undefined
-          ? { status: "provider-error" }
-          : {
-              status: "ok",
-              texts: draft.texts,
-              // Each text's flag, when the model flagged any (#1228).
-              ...(draft.examples.some(Boolean) ? { examples: draft.examples } : {}),
-              costUsd,
-            };
-      } finally {
-        drafting.delete(checked.project);
-      }
-    },
-    stop: async (replyId) => {
-      const reply = replies.get(replyId);
-      if (reply === undefined) return;
-      reply.stop.abort();
-      // A command waiting for the person's yes is declined, and the reply ends after it.
-      options.cancelQuestions();
-    },
-    applyHeld: async (session, replyId) => {
-      if (options.projectOf(session) === undefined) return { status: "no-site" };
-      const found = holdingOf(session, replyId);
-      if (found === undefined) return { status: "nothing-held" };
-      const { project, holding } = found;
-      const replying = [...replies.values()].some((each) => each.project === project);
-      if (replying || applying.has(project)) return { status: "busy" };
-      applying.add(project);
-      try {
-        const stillOpen = () => options.projectOf(session) === project;
-        const turn = conversations.get(project)?.find((each) => each.replyId === replyId);
-        const { applyHeld } = await import("./assistant-loop.js");
-        const tools = await options.connectTools(async () => {
-          if (!stillOpen()) throw new Error("The reply's site isn't open");
-          if (turn !== undefined) await safetyFirst(session, project, turn);
-        });
-        let applied: Awaited<ReturnType<typeof applyHeld>>;
-        try {
-          applied = await applyHeld(tools.client, holding.calls, stillOpen);
-        } finally {
-          await tools.close().catch(() => undefined);
-        }
-        held.delete(project);
-        const now = settled(project, replyId);
-        if (now !== undefined) now.steps = [...now.steps, ...applied.steps];
-        options.emit({ session, type: "held", replyId, state: "applied", ...applied });
-        return { status: "applied" };
-      } finally {
-        applying.delete(project);
-      }
-    },
-    discardHeld: async (session, replyId) => {
-      const found = holdingOf(session, replyId);
-      if (found === undefined) return;
-      const { project } = found;
-      if (applying.has(project)) return;
-      held.delete(project);
-      settled(project, replyId);
-      options.emit({ session, type: "held", replyId, state: "discarded", steps: [], refused: [] });
-    },
-    newConversation: async (session) => {
-      const project = options.projectOf(session);
-      if (project === undefined) return;
-      conversations.delete(project);
-      // A new conversation's first change saves a version of its own.
-      safety.delete(project);
-      held.delete(project);
-    },
-    conversation: async (session) => {
-      // A panel opened again never shows held changes it can't apply.
-      const project = dropStale(session);
-      return project === undefined ? [] : structuredClone(conversations.get(project) ?? []);
-    },
-    answer: async (session, replyId, callId, answer) => {
-      const asked = waiting.get(replyId);
-      // Only for the question that reply waits on, from the site it's for.
-      if (asked === undefined || asked.callId !== callId) return { status: "not-asked" };
-      if (options.projectOf(session) !== asked.project) return { status: "not-asked" };
-      waiting.delete(replyId);
-      const turn = conversations.get(asked.project)?.find((each) => each.replyId === replyId);
-      if (turn !== undefined) {
-        turn.questions = (turn.questions ?? []).map((each) =>
-          each.callId === callId ? { ...each, answer } : each,
-        );
-      }
-      asked.answer(answer);
-      return { status: "answered" };
-    },
-    openLink: async (session, replyId, href) => {
-      const project = options.projectOf(session);
-      const turn =
-        project === undefined
-          ? undefined
-          : conversations.get(project)?.find((each) => each.replyId === replyId);
-      // Only a web address that reply holds, in main's own copy of it.
-      const address = turn === undefined ? undefined : linkToOpen(turn, href);
-      if (address === undefined) return { status: "refused" };
-      try {
-        await options.openExternal(address);
-        return { status: "opened" };
-      } catch {
-        return { status: "failed" };
-      }
-    },
+    preflight,
+    endpoint,
+    send: replies.send,
+    draft: replies.draft,
+    stop: replies.stop,
+    applyHeld: held.applyHeld,
+    discardHeld: held.discardHeld,
+    newConversation: replies.newConversation,
+    conversation: replies.conversation,
+    answer: replies.answer,
+    openLink: replies.openLink,
     addCost: settings.addCost,
   };
-  return service;
 }

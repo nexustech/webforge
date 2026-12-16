@@ -19,6 +19,7 @@ import { preselected } from "./models.js";
  * are kept by `assistant-keys.ts`.
  */
 
+/** The chosen model, with what Settings shows of it. */
 const modelSchema = z.strictObject({
   id: z.string().min(1).max(200),
   name: z.string().min(1).max(200),
