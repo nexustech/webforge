@@ -88,7 +88,7 @@ When the new name would give your posts a new folder, such as `news/` for _News_
 
 If another folder of your site has the name already, the posts go to one with a number, such as `news-2/`. Your blog's own pages, its list of posts and its tag pages, move with them, and their old addresses go on to them too. Its feed moves as well, but a feed's old address can't send readers on: those who follow it in an app need its new address.
 
-A blog with no posts can be deleted from the same menu: choose **Delete…**, then **Delete Blog**. Its design and its page of posts go with it, and it leaves the menu; **Undo** brings it all back. With **Ask before changes that reach beyond this page** in [Settings](settings.md#interface) off, the menu says **Delete**, and the blog goes at once, with a message that offers **Undo**.
+A blog with no posts can be deleted from the same menu: choose **Delete…**, then **Delete Blog**. Its design and its page of posts go with it, and it leaves the menu; **Undo** brings it all back. With **Ask before changes that reach beyond this page** in [Settings](settings.md#interface) off, the menu says **Delete**, and the blog goes at once, with a message that says what went with it and offers **Undo**.
 
 ## What a post can't do
 
