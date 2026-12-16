@@ -116,7 +116,7 @@ describe("confirmSharedRemovals (D7, F-ED-7)", () => {
     await vi.waitFor(() => expect(labels()).toEqual(["Deleted shared Heading"]));
 
     expect(siteWide.asked).toEqual([]);
-    expect(notices).toEqual(["Deleted shared Heading. 2 pages of your site changed."]);
+    expect(notices).toEqual(["Deleted shared Heading · 2 pages of your site changed"]);
     session.history.undo();
     expect(session.history.document.getState()).toEqual(before);
   });

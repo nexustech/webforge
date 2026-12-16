@@ -661,6 +661,11 @@ describe("Ask before changes that reach beyond this page (#2543)", () => {
 
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(announceNext).toHaveBeenCalledOnce();
+    // What went with it, after the step's label (#2543).
+    const announce = announceNext.mock.calls[0]?.[0] as (label: string) => { message: string };
+    expect(announce("Deleted blog \u201cBlog\u201d").message).toBe(
+      "Deleted blog \u201cBlog\u201d \u00b7 Its page of posts and its menu item went with it",
+    );
     expect(panel.removeBlog).toHaveBeenCalledExactlyOnceWith("blog");
   });
 

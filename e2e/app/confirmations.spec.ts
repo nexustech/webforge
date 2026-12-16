@@ -187,7 +187,7 @@ test("Don't ask me again stops the question; the notice offers Undo; Settings as
   await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
   await expect(aboutRow()).toHaveCount(0, UNTIL_SAVED);
   await expect(confirmation()).toHaveCount(0);
-  const notice = toasts.filter({ hasText: "Deleted page “About”. 3 pages of your site changed." });
+  const notice = toasts.filter({ hasText: "Deleted page “About” · 3 pages of your site changed" });
   await notice.getByRole("button", { name: "Undo" }).click();
   await expect(aboutRow()).toHaveCount(1);
 

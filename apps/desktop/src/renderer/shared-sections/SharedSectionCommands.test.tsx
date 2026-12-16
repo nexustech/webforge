@@ -184,7 +184,7 @@ describe("the shared-section commands (1.29, F-ED-23)", () => {
 
     expect(siteWide.asked).toEqual([]);
     expect(notices).toHaveLength(1);
-    expect(notices[0]).toMatch(/\. 1 page of your site changed\.$/);
+    expect(notices[0]).toMatch(/ · 1 page of your site changed$/);
     session.history.undo();
     expect(session.history.document.getState()).toEqual(before);
   });

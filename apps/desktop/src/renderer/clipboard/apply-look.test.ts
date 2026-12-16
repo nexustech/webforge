@@ -179,7 +179,7 @@ describe("Apply Look to Every… (2.27, ST-4)", () => {
     expect(await applyLookToAll(session, "site", siteWide, () => undefined)).toBe(true);
 
     expect(siteWide.asked).toEqual([]);
-    expect(notices).toEqual(["Applied the Button look to 3 others. 2 pages of your site changed."]);
+    expect(notices).toEqual(["Applied the Button look to 3 others · 2 pages of your site changed"]);
     session.history.undo();
     expect(session.history.document.getState()).toEqual(before);
   });

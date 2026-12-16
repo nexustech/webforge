@@ -53,6 +53,6 @@ export const DeletedPage: Story = {
     </div>
   ),
   play: async () => {
-    await screen.findByText("Deleted page “About”. 3 pages of your site changed.");
+    await screen.findByText("Deleted page “About” · 3 pages of your site changed");
   },
 };

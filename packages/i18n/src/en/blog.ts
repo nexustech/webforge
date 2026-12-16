@@ -79,6 +79,8 @@ export const blog = {
   "blog.deleteDialog.title": "Delete Blog “{name}”?",
   "blog.deleteDialog.description":
     "It has no posts. Its design and its page of posts go with it, and it leaves the menu. You can undo this.",
+  // Its notice once deleted without asking (#2543): what went with it.
+  "blog.deleteDialog.description.done": "Its page of posts and its menu item went with it",
   "blog.deleteDialog.cancel": "Cancel",
   "blog.deleteDialog.confirm": "Delete Blog",
   "blog.blogItem": "blog “{name}”",

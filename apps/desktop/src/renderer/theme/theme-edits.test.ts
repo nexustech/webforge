@@ -170,7 +170,7 @@ describe("the Theme tab's edits (2.3a)", () => {
     expect(asks.siteWide.asked).toEqual([]);
     expect(theme()).toEqual(bistro);
     expect(notices).toEqual([
-      `Changed theme to “Bistro”. ${pages === 1 ? "1 page of your site changed." : `${pages} pages of your site changed.`}`,
+      `Changed theme to “Bistro” · ${pages === 1 ? "1 page of your site changed" : `${pages} pages of your site changed`}`,
     ]);
     session.history.undo();
     expect(session.history.document.getState()).toEqual(before);
@@ -670,7 +670,7 @@ describe("the theme's looks (3.12, CT-1)", () => {
     expect(theme().looks).toEqual({ Button: { lookCorners: "full" } });
     expect(notices).toHaveLength(1);
     expect(notices[0]).toMatch(
-      /^Changed the theme's look for Button\. \d+ pages? of your site changed\.$/,
+      /^Changed the theme's look for Button · \d+ pages? of your site changed$/,
     );
     session.history.undo();
     expect(session.history.document.getState()).toEqual(before);

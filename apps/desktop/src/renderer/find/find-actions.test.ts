@@ -115,7 +115,7 @@ describe("replaceAll", () => {
 
     expect(asked).toEqual([]);
     expect(notices).toEqual([
-      "Replaced “Smith” with “Smyth” in 3 places. 2 pages of your site changed.",
+      "Replaced “Smith” with “Smyth” in 3 places · 2 pages of your site changed",
     ]);
     session.history.undo();
     expect(doc()).toEqual(before);

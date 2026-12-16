@@ -444,7 +444,7 @@ describe("MediaPanel", () => {
       expect(document.querySelector('[role="alertdialog"]')).toBeNull();
       expect(media()).toEqual({});
       expect(announced.at(-1)).toMatchObject({
-        message: "Deleted image “shop.jpg”. 1 page of your site changed.",
+        message: "Deleted image “shop.jpg” · It was used on 1 page",
         unasked: true,
       });
       act(() => {

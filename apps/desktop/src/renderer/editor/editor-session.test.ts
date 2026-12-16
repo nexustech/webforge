@@ -772,12 +772,12 @@ describe("announceNext (#2543)", () => {
     const announced: unknown[] = [];
     session.onEntryAdded((_entry, _kind, announcement) => announced.push(announcement));
 
-    session.announceNext((label) => `${label}. 6 pages of your site changed.`);
+    session.announceNext((label) => `${label} · 6 pages of your site changed`);
     session.edit("remove", "Deleted page “About”", (draft) => {
       draft.settings.general.name = "One";
     });
 
-    expect(announced).toEqual(["Deleted page “About”. 6 pages of your site changed."]);
+    expect(announced).toEqual(["Deleted page “About” · 6 pages of your site changed"]);
   });
 
   it("waits for a step that changes something", () => {

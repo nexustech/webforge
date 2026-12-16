@@ -407,7 +407,7 @@ export function PagesPanel({
                                 return;
                               }
                               // Not asked, as the person chose: its notice offers Undo.
-                              askFirst.skip(0);
+                              askFirst.skip(t("blog.deleteDialog.description.done"));
                               actions.removeBlog(row.collection.id);
                             }}
                           >

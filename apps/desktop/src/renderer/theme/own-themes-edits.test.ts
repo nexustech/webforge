@@ -68,7 +68,7 @@ describe("your own themes (2.23, PH2-17)", () => {
     expect(asks.siteWide.asked).toEqual([]);
     expect(theme().own?.name).toBe("Shop");
     expect(notices).toHaveLength(1);
-    expect(notices[0]).toMatch(/^Created theme “Shop”\. \d+ pages? of your site changed\.$/);
+    expect(notices[0]).toMatch(/^Created theme “Shop” · \d+ pages? of your site changed$/);
     session.history.undo();
     expect(session.history.document.getState()).toEqual(before);
   });

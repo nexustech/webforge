@@ -68,19 +68,40 @@ const ARROWS: Readonly<Record<string, { readonly x: number; readonly y: number }
   ArrowDown: { x: 0, y: FOCAL_STEP },
 };
 
-/** Why deleting `item` warns when only shared sections no page shows yet use it (F-ED-23). */
-function sharedUsageText(item: MediaMeta, shared: readonly string[]): string {
+/**
+ * Why deleting `item` warns: the question's line, and its notice's line once deleted without asking
+ * (#2543), from the same numbers. By the `pages` that use it, or else the shared sections no page
+ * shows yet that do (F-ED-23).
+ */
+function usageLines(
+  item: MediaMeta,
+  pages: number,
+  shared: readonly string[],
+): { readonly asked: string; readonly done: string } {
+  const file = item.kind === "file";
+  if (pages > 0) {
+    const key =
+      pages === 1
+        ? file
+          ? "site.media.deleteDialog.linkedFromOne"
+          : "site.media.deleteDialog.usedOnOne"
+        : file
+          ? "site.media.deleteDialog.linkedFromMany"
+          : "site.media.deleteDialog.usedOnMany";
+    return { asked: t(key, { count: pages }), done: t(`${key}.done`, { count: pages }) };
+  }
   const [first] = shared;
   const name = first ?? "";
   const names = shared.map((each) => t("history.namedItem", { name: each })).join(", ");
-  if (item.kind === "file") {
-    return shared.length === 1
-      ? t("site.media.deleteDialog.linkedFromShared", { name })
-      : t("site.media.deleteDialog.linkedFromSharedMany", { names });
-  }
-  return shared.length === 1
-    ? t("site.media.deleteDialog.usedInShared", { name })
-    : t("site.media.deleteDialog.usedInSharedMany", { names });
+  const key =
+    shared.length === 1
+      ? file
+        ? "site.media.deleteDialog.linkedFromShared"
+        : "site.media.deleteDialog.usedInShared"
+      : file
+        ? "site.media.deleteDialog.linkedFromSharedMany"
+        : "site.media.deleteDialog.usedInSharedMany";
+  return { asked: t(key, { name, names }), done: t(`${key}.done`, { name, names }) };
 }
 
 /**
@@ -261,8 +282,8 @@ export function MediaPanel({
                 deleteMedia(session, selected.id);
                 setSelectedId(undefined);
               } else if (!askFirst.asks()) {
-                // Not asked, as the person chose: it says how many pages it reached, with Undo.
-                askFirst.skip(pages);
+                // Not asked, as the person chose: its notice says what used it, with Undo.
+                askFirst.skip(usageLines(selected, pages, shared).done);
                 deleteMedia(session, selected.id);
                 setSelectedId(undefined);
               } else {
@@ -276,15 +297,9 @@ export function MediaPanel({
         open={confirming !== undefined}
         title={t("site.media.deleteDialog.title", { name: confirming?.item.fileName ?? "" })}
         description={
-          confirming !== undefined && confirming.pages === 0
-            ? sharedUsageText(confirming.item, confirming.shared)
-            : confirming?.item.kind === "file"
-              ? confirming.pages === 1
-                ? t("site.media.deleteDialog.linkedFromOne")
-                : t("site.media.deleteDialog.linkedFromMany", { count: confirming.pages })
-              : confirming?.pages === 1
-                ? t("site.media.deleteDialog.usedOnOne")
-                : t("site.media.deleteDialog.usedOnMany", { count: confirming?.pages ?? 0 })
+          confirming === undefined
+            ? ""
+            : usageLines(confirming.item, confirming.pages, confirming.shared).asked
         }
         confirm={t("site.media.deleteDialog.confirm")}
         cancel={t("site.media.deleteDialog.cancel")}

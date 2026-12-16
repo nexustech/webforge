@@ -544,17 +544,19 @@ export const shell = {
   "shell.mode.design": "Design",
   "shell.mode.content": "Content",
   // Site-wide confirmations (D7, F-ED-14): actions that change more than the page shown.
+  // Each with the line its notice says once made without asking (#2543), from the same numbers.
   "confirm.siteWide.affectsOne": "1 page of your site will change. You can undo it afterwards.",
+  "confirm.siteWide.changedOne": "1 page of your site changed",
   "confirm.siteWide.affectsMany":
     "{count} pages of your site will change. You can undo it afterwards.",
+  "confirm.siteWide.changedMany": "{count} pages of your site changed",
   "confirm.siteWide.cancel": "Cancel",
   // An AI app's question (5.35, UA-2): allows this change, and lets the app work without asking.
   "confirm.siteWide.allowAlways": "Allow, and Don't Ask Again for an Hour",
   // Ask before changes that reach beyond this page, off (#2543): the change made at once, with
-  // its notice, which says what the question would have, in the past ("{label}" is its step's).
-  "confirm.siteWide.done": "{label}. {reach}",
-  "confirm.siteWide.changedOne": "1 page of your site changed.",
-  "confirm.siteWide.changedMany": "{count} pages of your site changed.",
+  // its notice: its step's label, then how far it reached, the question's own line in the past
+  // (each beside its question's), then Undo.
+  "confirm.siteWide.done": "{label} · {reach}",
   // A question's tick, ticked and confirmed: the person's Ask before changes… goes off (#2543).
   "confirm.dontAskAgain": "Don't ask me again",
   "confirm.askFirstOff":

@@ -147,7 +147,7 @@ describe("Site panel", () => {
     );
 
     expect(siteWide.asked).toEqual([]);
-    expect(notices).toEqual(["Deleted page “About”. 3 pages of your site changed."]);
+    expect(notices).toEqual(["Deleted page “About” · 3 pages of your site changed"]);
     expect(session.history.undo()).toBe(true);
     expect(session.history.document.getState()).toEqual(before);
   });

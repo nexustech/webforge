@@ -10,7 +10,7 @@ import type {
   VersionsApi,
   VersionUpdate,
 } from "../../shared/ipc/versions.js";
-import { skippedAnnouncement } from "../editor/ask-first.js";
+import { LABEL_ONLY, skippedAnnouncement } from "../editor/ask-first.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import type { VersionToRepublish } from "../editor/publish-requests.js";
 import type { EditorSelection } from "../editor/selection.js";
@@ -243,7 +243,9 @@ export function createVersionActions(deps: VersionActionsDeps): VersionActions {
             apply: true,
             // Not asked (#2543): its notice, with Undo, says what the success would have.
             ...(unasked
-              ? { announce: skippedAnnouncement(t("versionHistory.restored", { name }), 0) }
+              ? {
+                  announce: skippedAnnouncement(t("versionHistory.restored", { name }), LABEL_ONLY),
+                }
               : {}),
           },
         );
