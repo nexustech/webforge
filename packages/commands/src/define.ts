@@ -18,7 +18,7 @@ declare const CHECKED: unique symbol;
  * its `plan`, `summarize` or `read` never sees input that wasn't checked, and a plan's step is
  * checked once, its defaults filled in once, for both.
  */
-export type Checked = { readonly [CHECKED]: true };
+type Checked = { readonly [CHECKED]: true };
 
 /** What every command and query has: its description and input, which AI apps' tools list. */
 type Described<I extends z.ZodType> = {
