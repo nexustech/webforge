@@ -1,7 +1,7 @@
 import type { ImageValue, MediaId } from "@webforge/model";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { PlacedPicture, pictureField, placedPicture } from "./picture.js";
+import { Picture, PlacedPicture, pictureToDraw, placedPicture } from "./picture.js";
 import type { ResolvedImage } from "./schema.js";
 
 const picture: ResolvedImage = {
@@ -12,6 +12,12 @@ const picture: ResolvedImage = {
   height: 427,
   alt: "The bakery",
 };
+
+/** A media field's value: the picture placed, and its alt text here if given. */
+const placedAs = (mediaId: string, alt?: string): ImageValue => ({
+  mediaId: mediaId as MediaId,
+  ...(alt === undefined ? {} : { alt }),
+});
 
 describe("placedPicture (#1975)", () => {
   it("is the picture Media has for the image placed", () => {
@@ -35,11 +41,6 @@ describe("placedPicture (#1975)", () => {
 
 describe("PlacedPicture (#1642)", () => {
   const context = { image: (mediaId: string) => (mediaId === "bakery" ? picture : null) };
-  /** A media field's value: the picture placed, and its alt text here if given. */
-  const placedAs = (mediaId: string, alt?: string): ImageValue => ({
-    mediaId: mediaId as MediaId,
-    ...(alt === undefined ? {} : { alt }),
-  });
   const draw = (placed: ImageValue | undefined) =>
     renderToStaticMarkup(<PlacedPicture placed={placed} context={context} sizes="96px" />);
   const altOf = (html: string) => /<img[^>]*\salt="([^"]*)"/.exec(html)?.[1];
@@ -56,33 +57,34 @@ describe("PlacedPicture (#1642)", () => {
     expect(altOf(draw(placedAs("bakery", "")))).toBe("");
   });
 
-  it("draws Media's picture with the sizes, classes, id and shape it is given", () => {
-    const cropped = { image: () => ({ ...picture, aspectRatio: "1 / 1" }) };
-    const html = renderToStaticMarkup(
-      <PlacedPicture
-        placed={placedAs("bakery")}
-        context={cropped}
-        sizes="96px"
-        id="loaf-image"
-        className="size-24 rounded-full"
-        shaped
-      />,
-    );
+  it("is Media's picture drawn by Picture, with every other prop it is given", () => {
+    const props = {
+      sizes: "96px",
+      id: "loaf-image",
+      className: "size-24 rounded-full",
+      shaped: true,
+    };
 
-    expect(html).toContain(
-      '<source type="image/webp" srcSet="assets/img/bakery-640.webp 640w" sizes="96px"/>',
-    );
-    expect(html).toContain('id="loaf-image"');
-    expect(html).toContain('src="assets/img/bakery-640.jpg"');
-    expect(html).toContain('width="640" height="427"');
-    expect(html).toContain('class="size-24 rounded-full"');
-    // Cut to a shape of its own: the crop is left to its classes, as `--picture-ratio`.
-    expect(html).toContain('style="--picture-ratio:1 / 1"');
+    expect(
+      renderToStaticMarkup(
+        <PlacedPicture placed={placedAs("bakery")} context={context} {...props} />,
+      ),
+    ).toBe(renderToStaticMarkup(<Picture image={picture} alt="The bakery" {...props} />));
   });
 });
 
-describe("pictureField (#1642)", () => {
-  it("is a media field under the label given", () => {
-    expect(pictureField("Photo")).toEqual({ kind: "media", label: "Photo" });
+describe("pictureToDraw (#1642)", () => {
+  it("is Media's picture and its alt text, asking Media once; none without a picture", () => {
+    const image = vi.fn((mediaId: string) => (mediaId === "bakery" ? picture : null));
+
+    expect(pictureToDraw(placedAs("bakery", "Our loaves"), { image })).toEqual({
+      image: picture,
+      alt: "Our loaves",
+    });
+    // In the export, each ask for a picture gone from Media adds a warning to its report.
+    expect(image).toHaveBeenCalledOnce();
+    expect(pictureToDraw(placedAs("gone"), { image })).toBeNull();
+    expect(pictureToDraw(undefined, { image })).toBeNull();
+    expect(image).toHaveBeenCalledTimes(2);
   });
 });

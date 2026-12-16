@@ -11,7 +11,7 @@ import {
   HOVER_FIELDS,
   hoverClasses,
 } from "../motion.js";
-import { PlacedPicture, pictureField, placedPicture } from "../picture.js";
+import { Picture, pictureField, pictureToDraw } from "../picture.js";
 import { BUTTON_CLASSES } from "../typography.js";
 import { ALIGNMENT_FIELD, BUTTON_ALIGN_CLASS, ITEMS_ALIGN_CLASS } from "./elements.js";
 
@@ -54,26 +54,30 @@ const buyButton = defineComponent({
     const label = values.label.trim();
     const price = values.price.trim();
     const link = httpsAddress(values.link);
-    const image = placedPicture(values.image, context);
+    const picture = pictureToDraw(values.image, context);
     const hint = link === undefined ? context.elementHint?.("paymentLink") : undefined;
     const button = `${BUTTON_CLASSES.primary}${hoverClasses(values)}`;
     // What the link is for, after its text ("Buy now"): the price, and the image's alt text.
     const priceId = `${id}-price`;
     const imageId = `${id}-image`;
-    const describedBy = [...(price === "" ? [] : [priceId]), ...(image === null ? [] : [imageId])];
+    const describedBy = [
+      ...(price === "" ? [] : [priceId]),
+      ...(picture === null ? [] : [imageId]),
+    ];
     const showHint = hint !== undefined && hint !== null;
     return (
       <div
         className={`site-buy-button flex flex-col gap-3 ${ITEMS_ALIGN_CLASS[values.alignment]}${marginClasses(values.margin)}${entranceClasses(values)}`}
         {...entranceAttributes(values)}
       >
-        <PlacedPicture
-          id={imageId}
-          placed={values.image}
-          context={context}
-          sizes="(min-width: 768px) 20rem, 100vw"
-          className="h-auto w-full max-w-xs rounded-box"
-        />
+        {picture === null ? null : (
+          <Picture
+            {...picture}
+            id={imageId}
+            sizes="(min-width: 768px) 20rem, 100vw"
+            className="h-auto w-full max-w-xs rounded-box"
+          />
+        )}
         {price === "" ? null : (
           <p className="font-heading text-lg font-semibold" id={priceId}>
             {price}

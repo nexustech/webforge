@@ -929,6 +929,30 @@ describe("buildSite: checks (X5)", () => {
     expect(index).not.toContain("<img");
     expect([...built.files.keys()].some((path) => path.startsWith("assets/img/"))).toBe(false);
   });
+
+  it("warns once for each picture deleted from Media, however its component draws it (#1642)", async () => {
+    // A Buy button asks whether it has a picture, for its link's description, before drawing it:
+    // asking twice listed the missing picture twice in the export's report.
+    const site = siteWith([
+      {
+        type: "BuyButton",
+        props: {
+          id: "b",
+          label: "Loaf",
+          link: "https://pay.example.com/loaf",
+          image: { mediaId: "gone" },
+        },
+      },
+      { type: "TextImage", props: { id: "t", title: "Our bread", image: { mediaId: "gone" } } },
+    ]);
+
+    const built = await buildSite(site, siteLibrary, resources);
+
+    expect(built.report.warnings.filter((warning) => warning.code === "missing-image")).toEqual([
+      { code: "missing-image", page: "index", detail: "gone" },
+      { code: "missing-image", page: "index", detail: "gone" },
+    ]);
+  });
 });
 
 describe("buildSite: documents (1.28)", () => {
