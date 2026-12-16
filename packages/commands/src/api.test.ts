@@ -2237,3 +2237,27 @@ describe("what each command names for the assistant's Show (#1990)", () => {
     }
   });
 });
+
+describe("a location finds its own kind of place only (#1990)", () => {
+  it("doesn't take a page's id for the Header, or a shared section's for a page", async () => {
+    const { history, host, confirm } = setup(true, withHours);
+    const api = createCommandApi(host);
+    const pageId = history.document.getState().homePageId;
+
+    for (const location of [
+      { kind: "page", pageId: "header" },
+      { kind: "page", pageId: "footer" },
+      { kind: "page", pageId: HOURS },
+      { kind: "shared", sharedSectionId: pageId },
+      { kind: "shared", sharedSectionId: "header" },
+    ]) {
+      expect(api.query("pageTree", { location }).status, JSON.stringify(location)).toBe(
+        "not-found",
+      );
+      const edit = { location, nodeId: "header", values: { siteName: "Taken" } };
+      expect((await api.run("updateFields", edit, app)).status).toBe("not-found");
+    }
+    expect(confirm).not.toHaveBeenCalled();
+    expect(history.state.getState().entries).toEqual([]);
+  });
+});
