@@ -102,6 +102,7 @@ export function pagesPanelActions(
           description: t("pages.deleteDialog.description"),
           confirm: t("pages.deleteDialog.confirm"),
           destructive: false,
+          skippable: true,
           affectedPages: pagesChangedByDeleting(site, pageId),
         })
         .then((confirmed) => {

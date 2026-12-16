@@ -1,7 +1,10 @@
+import { toast } from "@webforge/editor-ui";
+import { t } from "@webforge/i18n";
 import { createElement } from "react";
 import type { Area, WindowContext } from "../editor/areas.js";
 import { disposers } from "../editor/disposers.js";
 import { provide } from "../editor/services.js";
+import { announceSkipped } from "../editor/skipped-questions.js";
 import { CanvasView, PanelControls, SiteWide } from "../editor/window-services.js";
 import { createCanvasView } from "./canvas-view.js";
 import {
@@ -39,16 +42,28 @@ export const viewCommandsArea: Area<WindowContext> = {
 /**
  * Asking before what changes more than the page shown (D7): one question for the window, drawn
  * above any other dialog (Theme Studio asks it too, #2007), and the commands held while it's asked
- * (#2006). Closing its error's message answers no.
+ * (#2006). Closing its error's message answers no. With the person's *Ask before changes…* off
+ * (#2543), a skippable question isn't asked: its change is made at once, with a notice saying what
+ * the question would have, and Undo. A question's *Don't ask me again* turns it off.
  */
 export const siteWideArea: Area<WindowContext> = {
   id: "siteWide",
-  // biome-ignore lint/plugin/no-optional-site-wide: the window's own confirmations, made once here
-  provides: [provide(SiteWide, () => createSiteWideConfirm())],
-  register: ({ commands, windowDialogs, use }) => {
+  provides: [
+    provide(SiteWide, ({ preferences }) =>
+      // biome-ignore lint/plugin/no-optional-site-wide: the window's own confirmations, made once here
+      createSiteWideConfirm({ askFirst: () => preferences.getState().preferences.askFirst }),
+    ),
+  ],
+  register: ({ commands, windowDialogs, use, session, preferences }) => {
     const confirm = use(SiteWide);
-    const SiteWideQuestion = () => createElement(SiteWideConfirmDialog, { confirm });
+    const dontAskAgain = () => {
+      preferences.change({ askFirst: false });
+      toast(t("confirm.askFirstOff"));
+    };
+    const SiteWideQuestion = () =>
+      createElement(SiteWideConfirmDialog, { confirm, onDontAskAgain: dontAskAgain });
     return disposers(
+      announceSkipped(confirm, session),
       pauseCommandsWhileAsking(confirm, commands),
       windowDialogs.register({
         id: "siteWide",

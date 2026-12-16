@@ -2,7 +2,11 @@ import { createHistoryManager, type HistoryEntry } from "@webforge/history";
 import { describe, expect, it, vi } from "vitest";
 import type { Announcement, EditKind } from "./editor-session.js";
 import { undoEntry } from "./undo-entry.js";
-import { installUndoToasts, UNDO_TOAST_DURATION_MS } from "./undo-toasts.js";
+import {
+  installUndoToasts,
+  UNASKED_TOAST_DURATION_MS,
+  UNDO_TOAST_DURATION_MS,
+} from "./undo-toasts.js";
 
 type Doc = { items: string[] };
 
@@ -189,6 +193,28 @@ describe("installUndoToasts", () => {
     history.redo();
     history.undo();
     expect(dismiss).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the notice of a change made unasked longer, and closes it once a step follows (#2543)", () => {
+    const { entry, history, items, listener, show, dismiss } = setUp();
+    const said = {
+      message: "Deleted Heading · 6 pages changed",
+      id: "unasked",
+      unasked: true,
+    } as const;
+    listener()?.(entry, "remove", said);
+
+    expect(show).toHaveBeenCalledWith(
+      "Deleted Heading · 6 pages changed",
+      expect.objectContaining({ id: "unasked", duration: UNASKED_TOAST_DURATION_MS }),
+    );
+    expect(UNASKED_TOAST_DURATION_MS).toBeGreaterThan(UNDO_TOAST_DURATION_MS);
+    // A later step: the notice goes, so its Undo can't undo that step too.
+    history.run("Edited Text", (draft) => {
+      draft.items.push("Edited Text");
+    });
+    expect(dismiss).toHaveBeenCalledWith("toast-1");
+    expect(items()).toEqual(["Added Hero", "Deleted Heading", "Edited Text"]);
   });
 
   it("stops watching a toast that closed on its own", () => {

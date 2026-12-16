@@ -143,6 +143,7 @@ describe("versionHistoryArea (4.6)", () => {
       confirm: "Delete Page",
       destructive: false,
       affectedPages: 3,
+      skippable: false,
     });
     siteWide.answer(true);
 
@@ -223,6 +224,7 @@ describe("versionHistoryArea (4.6)", () => {
       confirm: "Delete Page",
       destructive: false,
       affectedPages: 3,
+      skippable: false,
     });
     siteWide.answer(true);
     await answer;

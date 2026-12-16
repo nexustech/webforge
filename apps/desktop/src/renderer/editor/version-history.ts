@@ -1,7 +1,7 @@
 import type { PageId } from "@webforge/model";
 import type { StoreApi } from "zustand/vanilla";
 import type { VersionSummary } from "../../shared/ipc/versions.js";
-import type { SiteWideAction } from "../shell/confirm-site-wide.js";
+import type { UnaskedAction } from "../shell/confirm-site-wide.js";
 import type { Loaded } from "./loaded.js";
 
 // Version History's list and actions as the window's areas see them (4.6): Version History makes
@@ -81,5 +81,5 @@ export type VersionActions = {
    * each action the person confirms, named after it, and one before the first theme change that
    * asks no question in each opening of the site.
    */
-  beforeSiteWide(action: SiteWideAction, options: { readonly asked: boolean }): Promise<void>;
+  beforeSiteWide(action: UnaskedAction, options: { readonly asked: boolean }): Promise<void>;
 };

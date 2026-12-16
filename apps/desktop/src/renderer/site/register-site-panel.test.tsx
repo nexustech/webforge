@@ -126,6 +126,7 @@ describe("Site panel", () => {
       description: "This deletes the page and its content.",
       confirm: "Delete Page",
       destructive: false,
+      skippable: true,
       affectedPages: 3,
     });
     expect(session.history.entries().at(-1)?.label).toBe("Deleted page “About”");

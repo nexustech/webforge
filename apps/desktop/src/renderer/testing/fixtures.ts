@@ -14,6 +14,7 @@ import { createEditorSession, type EditorSession } from "../editor/editor-sessio
 import type { AppSettingsDeps } from "../settings/app-settings.js";
 import { type CommandRegistry, createCommandRegistry } from "../shell/commands.js";
 import {
+  asksFirst,
   createSiteWideConfirm,
   type SiteWideAction,
   type SiteWideConfirm,
@@ -161,6 +162,10 @@ export type SiteWideForTest = SiteWideConfirm & {
   readonly asked: readonly SiteWideAction[];
   /** The answer to the next question: a test sets it to answer no, then yes. */
   agree: boolean;
+  /** The person's *Ask before changes…* (#2543): off, a skippable question is skipped. */
+  askFirst: boolean;
+  /** Each question skipped, in order, as `askFirst` was off. */
+  readonly skipped: readonly SiteWideAction[];
 };
 
 /**
@@ -171,16 +176,25 @@ export type SiteWideForTest = SiteWideConfirm & {
  */
 export function siteWideForTest({
   agree = true,
+  askFirst = true,
 }: {
   readonly agree?: boolean;
+  readonly askFirst?: boolean;
 } = {}): SiteWideForTest {
-  const confirm = createSiteWideConfirm();
+  const confirm = createSiteWideConfirm({ askFirst: () => fixture.askFirst });
   const asked: SiteWideAction[] = [];
+  const skipped: SiteWideAction[] = [];
   const fixture: SiteWideForTest = {
     ...confirm,
     asked,
+    skipped,
     agree,
+    askFirst,
     confirmSiteWide(action) {
+      if (!asksFirst(action, fixture.askFirst)) {
+        skipped.push(action);
+        return confirm.confirmSiteWide(action);
+      }
       asked.push(action);
       const answered = confirm.confirmSiteWide(action);
       confirm.answer(fixture.agree);

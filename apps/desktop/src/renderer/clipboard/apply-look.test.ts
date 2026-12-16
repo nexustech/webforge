@@ -159,6 +159,7 @@ describe("Apply Look to Every… (2.27, ST-4)", () => {
           "This gives 3 other Button elements the same look. 1 of them is hidden in Layers.",
         confirm: "Apply Look",
         destructive: false,
+        skippable: true,
         affectedPages: 2,
       },
     ]);
@@ -310,6 +311,7 @@ describe("Apply Look to Every… (2.27, ST-4)", () => {
       description:
         "This gives 2 other Button elements the same look. The Footer is on other pages too.",
       destructive: false,
+      skippable: true,
       affectedPages: Object.keys(session.history.document.getState().pages).length,
     });
     expect(labels()).toEqual(["Applied the Button look to 2 others"]);
@@ -374,6 +376,7 @@ describe("Apply Look to Every… (2.27, ST-4)", () => {
         "This gives 3 other Section sections the same look. 1 of them is hidden in Layers.",
       confirm: "Apply Look",
       destructive: false,
+      skippable: true,
       affectedPages: 2,
     });
   });

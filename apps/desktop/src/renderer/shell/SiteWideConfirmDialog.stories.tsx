@@ -34,6 +34,7 @@ export const DeletePage: Story = {
       confirm: t("pages.deleteDialog.confirm"),
       destructive: false,
       affectedPages: 6,
+      skippable: false,
     },
   },
 };
@@ -49,6 +50,7 @@ export const AiAppOffersUnasked: Story = {
       confirm: t("ai.confirm.allow"),
       destructive: false,
       affectedPages: 6,
+      skippable: false,
       allowAlways: () => undefined,
     },
   },
@@ -65,6 +67,7 @@ export const SharedFooterElement: Story = {
       confirm: t("canvas.delete"),
       destructive: false,
       affectedPages: 1,
+      skippable: false,
     },
   },
 };
@@ -115,6 +118,7 @@ export const LongPlan: Story = {
       confirm: t("ai.confirm.allow"),
       destructive: false,
       affectedPages: 152,
+      skippable: false,
     },
   },
 };
@@ -163,6 +167,7 @@ export const AiAppSetsLogo: Story = {
       confirm: t("ai.confirm.allow"),
       destructive: false,
       affectedPages: 6,
+      skippable: false,
       pictures: [
         { label: t("site.settings.logo"), src: LOGO },
         { label: t("site.settings.icon"), src: ICON },

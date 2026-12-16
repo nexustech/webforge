@@ -1,4 +1,4 @@
-import type { MouseEvent, ReactNode } from "react";
+import { type MouseEvent, type ReactNode, useState } from "react";
 import { cn } from "../../lib/cn.js";
 import {
   AlertDialog,
@@ -10,6 +10,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "./alert-dialog.js";
+import { Checkbox } from "./checkbox.js";
 
 /** A {@link ConfirmDialog}'s props. Every word on it is the caller's: it holds no strings. */
 export type ConfirmDialogProps = {
@@ -48,7 +49,68 @@ export type ConfirmDialogProps = {
    * Its text keeps the line breaks it's given, which set a plan's paragraphs apart.
    */
   readonly long?: boolean;
+  /**
+   * A tick under the description, so the person can stop questions like this one (#2543): "Don't
+   * ask me again". Unticked each time the dialog opens. `onConfirmed` is called only when the
+   * action is chosen with it ticked, just before `onConfirm`; Cancel and Esc leave it unasked.
+   */
+  readonly dontAskAgain?: { readonly label: string; readonly onConfirmed: () => void } | undefined;
 };
+
+type AnswersProps = Pick<
+  ConfirmDialogProps,
+  "confirm" | "cancel" | "destructive" | "onConfirm" | "alternative" | "dontAskAgain"
+>;
+
+/**
+ * The dialog's tick, if it has one, and its buttons. Its own component inside the dialog's content,
+ * which closes with the dialog, so the tick starts unticked each time it opens.
+ */
+function Answers({
+  confirm,
+  cancel,
+  destructive,
+  onConfirm,
+  alternative,
+  dontAskAgain,
+}: AnswersProps) {
+  const [ticked, setTicked] = useState(false);
+  // An answer is the caller's to close on: the action and the other answer don't close the dialog
+  // themselves, so `onCancel` never follows them.
+  const answered = (answer: () => void) => (event: MouseEvent) => {
+    event.preventDefault();
+    answer();
+  };
+  return (
+    <>
+      {dontAskAgain === undefined ? null : (
+        <Checkbox
+          label={dontAskAgain.label}
+          checked={ticked}
+          onChange={(event) => setTicked(event.currentTarget.checked)}
+        />
+      )}
+      {/* The other answer, then Cancel, then the action (#1444); Cancel has the focus. */}
+      <AlertDialogFooter>
+        {alternative === undefined ? null : (
+          <AlertDialogAction variant="outline" onClick={answered(alternative.onSelect)}>
+            {alternative.label}
+          </AlertDialogAction>
+        )}
+        <AlertDialogCancel>{cancel}</AlertDialogCancel>
+        <AlertDialogAction
+          variant={destructive === true ? "destructive" : "default"}
+          onClick={answered(() => {
+            if (ticked) dontAskAgain?.onConfirmed();
+            onConfirm();
+          })}
+        >
+          {confirm}
+        </AlertDialogAction>
+      </AlertDialogFooter>
+    </>
+  );
+}
 
 /**
  * Asks before an action, with Cancel and the action named in words: the editor's one
@@ -71,13 +133,8 @@ export function ConfirmDialog({
   children,
   alternative,
   long = false,
+  dontAskAgain,
 }: ConfirmDialogProps) {
-  // An answer is the caller's to close on: the action and the other answer don't close the dialog
-  // themselves, so `onCancel` never follows them.
-  const answered = (answer: () => void) => (event: MouseEvent) => {
-    event.preventDefault();
-    answer();
-  };
   return (
     <AlertDialog
       open={open}
@@ -102,21 +159,14 @@ export function ConfirmDialog({
           </AlertDialogDescription>
           {children}
         </AlertDialogHeader>
-        {/* The other answer, then Cancel, then the action (#1444); Cancel has the focus. */}
-        <AlertDialogFooter>
-          {alternative === undefined ? null : (
-            <AlertDialogAction variant="outline" onClick={answered(alternative.onSelect)}>
-              {alternative.label}
-            </AlertDialogAction>
-          )}
-          <AlertDialogCancel>{cancel}</AlertDialogCancel>
-          <AlertDialogAction
-            variant={destructive ? "destructive" : "default"}
-            onClick={answered(onConfirm)}
-          >
-            {confirm}
-          </AlertDialogAction>
-        </AlertDialogFooter>
+        <Answers
+          confirm={confirm}
+          cancel={cancel}
+          destructive={destructive}
+          onConfirm={onConfirm}
+          alternative={alternative}
+          dontAskAgain={dontAskAgain}
+        />
       </AlertDialogContent>
     </AlertDialog>
   );

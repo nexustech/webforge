@@ -165,4 +165,60 @@ describe("ConfirmDialog", () => {
     rerender(<Asking {...answers()} description={"A plan.\n\nIts pages."} long />);
     expect(screen.getByText(/A plan/).className).toContain("whitespace-pre-line");
   });
+
+  it("offers a tick that counts only when the action is chosen, unticked each time it opens (#2543)", async () => {
+    const user = userEvent.setup();
+    const calls: string[] = [];
+    const dontAskAgain = { label: "Don't ask me again", onConfirmed: () => calls.push("off") };
+    /** Asks, and asks again with Ask Again once answered. */
+    function AskingAgain() {
+      const [open, setOpen] = useState(true);
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>
+            Ask Again
+          </button>
+          <ConfirmDialog
+            open={open}
+            title="Delete Page “About”?"
+            description="6 pages of your site will change."
+            confirm="Delete Page"
+            cancel="Cancel"
+            dontAskAgain={dontAskAgain}
+            onConfirm={() => {
+              calls.push("confirmed");
+              setOpen(false);
+            }}
+            onCancel={() => {
+              calls.push("cancelled");
+              setOpen(false);
+            }}
+          />
+        </>
+      );
+    }
+    render(<AskingAgain />);
+    const tick = () =>
+      screen.getByRole("checkbox", { name: "Don't ask me again" }) as HTMLInputElement;
+
+    // Ticked, then cancelled: only the cancel.
+    expect(tick().checked).toBe(false);
+    await user.click(tick());
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(calls).toEqual(["cancelled"]);
+
+    // Asked again: unticked; confirmed unticked, then ticked.
+    await user.click(screen.getByRole("button", { name: "Ask Again" }));
+    expect(tick().checked).toBe(false);
+    await user.click(screen.getByRole("button", { name: "Delete Page" }));
+    await user.click(screen.getByRole("button", { name: "Ask Again" }));
+    await user.click(tick());
+    await user.click(screen.getByRole("button", { name: "Delete Page" }));
+    expect(calls).toEqual(["cancelled", "confirmed", "off", "confirmed"]);
+  });
+
+  it("has no tick unless asked for one", () => {
+    render(<Asking {...answers()} />);
+    expect(screen.queryByRole("checkbox")).toBeNull();
+  });
 });

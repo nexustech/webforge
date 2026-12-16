@@ -94,6 +94,7 @@ describe("confirmSharedRemovals (D7, F-ED-7)", () => {
       action: "Delete Heading from the Shared Footer?",
       confirm: "Delete",
       destructive: false,
+      skippable: true,
       affectedPages: 2,
     });
     expect(footerIds()).toEqual(["footer", "fh2"]);
@@ -251,6 +252,7 @@ describe("confirmSharedRemovals (D7, F-ED-7)", () => {
       action: "Cut Heading from the Shared Footer?",
       confirm: "Cut",
       destructive: false,
+      skippable: true,
       affectedPages: 2,
     });
   });
@@ -339,6 +341,7 @@ describe("deleting inside a linked copy (F-ED-23, D7)", () => {
       description: "All 2 copies of the section show the change.",
       confirm: "Delete",
       destructive: false,
+      skippable: true,
       affectedPages: 2,
     });
     ctx.settle(true);
@@ -426,6 +429,7 @@ describe("deleting inside a linked copy (F-ED-23, D7)", () => {
       description: "The section's 1 copy shows the change.",
       confirm: "Cut",
       destructive: false,
+      skippable: true,
       affectedPages: 1,
     });
   });

@@ -20,6 +20,7 @@ const confirmation = {
   confirm: "Allow",
   destructive: false,
   affectedPages: 3,
+  skippable: false,
 };
 
 describe("commandHost (4.8)", () => {
@@ -221,6 +222,7 @@ describe("commandHost (4.8)", () => {
       confirm: "Delete",
       destructive: false,
       affectedPages: 2,
+      skippable: false,
     });
     expect(host.editing()).toBe(true);
     siteWide.answer(false);
@@ -239,6 +241,7 @@ describe("commandHost (4.8)", () => {
       confirm: "Delete",
       destructive: false,
       affectedPages: 2,
+      skippable: false,
     });
     siteWide.answer(true);
     expect(host.editing()).toBe(true);
@@ -285,6 +288,7 @@ describe("commandHost (4.8)", () => {
       confirm: "Delete",
       destructive: false,
       affectedPages: 2,
+      skippable: false,
     };
     void siteWide.confirmSiteWide(theirs);
     expect(await first).toBe(false);

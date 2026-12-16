@@ -546,4 +546,13 @@ export const shell = {
   "confirm.siteWide.cancel": "Cancel",
   // An AI app's question (5.35, UA-2): allows this change, and lets the app work without asking.
   "confirm.siteWide.allowAlways": "Allow, and Don't Ask Again for an Hour",
+  // Ask before changes that reach beyond this page, off (#2543): the change made at once, with
+  // its notice, which says what the question would have, in the past ("{label}" is its step's).
+  "confirm.siteWide.done": "{label}. {reach}",
+  "confirm.siteWide.changedOne": "1 page of your site changed.",
+  "confirm.siteWide.changedMany": "{count} pages of your site changed.",
+  // A question's tick, ticked and confirmed: the person's Ask before changes… goes off (#2543).
+  "confirm.dontAskAgain": "Don't ask me again",
+  "confirm.askFirstOff":
+    "{appName} won't ask before changes like this. Turn it back on in Settings › Interface.",
 } as const;

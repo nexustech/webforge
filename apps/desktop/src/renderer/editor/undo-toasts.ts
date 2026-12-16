@@ -1,10 +1,16 @@
 import type { HistoryEntry } from "@webforge/history";
 import { t } from "@webforge/i18n";
 import type { Announcement, EditKind } from "./editor-session.js";
-import { isApplied, type UndoableHistory, undoEntry } from "./undo-entry.js";
+import { isApplied, isCurrent, type UndoableHistory, undoEntry } from "./undo-entry.js";
 
 /** How long a toast offers Undo before it goes; Undo stays in the title bar and Ctrl/Cmd+Z. */
 export const UNDO_TOAST_DURATION_MS = 6_000;
+
+/**
+ * How long the notice of a change made without its question stays (#2543): longer, as it says what
+ * the question would have, and reaches past the page shown.
+ */
+export const UNASKED_TOAST_DURATION_MS = 10_000;
 
 /** The kinds of change that announce themselves with an Undo toast (D4: deleting, unconfirmed). */
 const ANNOUNCED: ReadonlySet<EditKind> = new Set(["remove"]);
@@ -46,7 +52,9 @@ type ToastSession = {
  * ("Brand colour changed on 6 pages · Undo", LF-15), or in place of the toast it names
  * ("Changed every Button on your site (12) · Undo", M1). `flush` ends a text edit in progress
  * first, so Undo acts on what the person sees. A toast closes as soon as its step is undone some
- * other way (Ctrl/Cmd+Z, Undo History), so it never offers an Undo that would do nothing.
+ * other way (Ctrl/Cmd+Z, Undo History), so it never offers an Undo that would do nothing. The
+ * notice of a change made without its question (#2543) stays longer, and closes as soon as another
+ * step comes after its own, so its Undo never undoes that later change too.
  * Returns a function that stops the toasts.
  */
 export function installUndoToasts(
@@ -62,6 +70,7 @@ export function installUndoToasts(
       return;
     }
     const replaces = typeof announced === "object" ? announced.id : undefined;
+    const unasked = typeof announced === "object" && announced.unasked === true;
     if (replaces !== undefined) named.get(replaces)?.();
     let stopWatching: () => void = () => undefined;
     const forget = () => {
@@ -77,7 +86,7 @@ export function installUndoToasts(
           : entry.label;
     const id = toasts.show(message, {
       ...(replaces === undefined ? {} : { id: replaces }),
-      duration: UNDO_TOAST_DURATION_MS,
+      duration: unasked ? UNASKED_TOAST_DURATION_MS : UNDO_TOAST_DURATION_MS,
       action: {
         label: t("editor.undo"),
         onClick: () => {
@@ -89,7 +98,10 @@ export function installUndoToasts(
       onAutoClose: forget,
     });
     stopWatching = session.history.state.subscribe(() => {
-      if (!isApplied(session.history, entry.id)) {
+      const offered = unasked
+        ? isCurrent(session.history, entry.id)
+        : isApplied(session.history, entry.id);
+      if (!offered) {
         forget();
         toasts.dismiss(id);
       }

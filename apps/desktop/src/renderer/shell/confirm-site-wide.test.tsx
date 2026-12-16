@@ -19,6 +19,7 @@ const deletePage = (affectedPages: number) => ({
   confirm: "Delete Page",
   destructive: false,
   affectedPages,
+  skippable: false,
 });
 
 describe("Undo and Redo keys around a site-wide question (#1344)", () => {
@@ -163,6 +164,7 @@ describe("confirmSiteWide (D7)", () => {
         confirm: "Allow",
         destructive: false,
         affectedPages: 6,
+        skippable: false,
         pictures: [{ label: "Logo", src: "webforge-media://thumbnail/abc" }],
       });
     });
@@ -246,6 +248,7 @@ describe("confirmSiteWide (D7)", () => {
       confirm: "Changed fonts",
       destructive: false,
       affectedPages: 4,
+      skippable: false,
     };
 
     await confirm.beforeUnaskedChange(fonts);
@@ -275,6 +278,7 @@ describe("confirmSiteWide (D7)", () => {
       confirm: "Changed fonts",
       destructive: false,
       affectedPages: 4,
+      skippable: false,
     };
     expect(confirm.savingFirst()).toBe(false);
 
