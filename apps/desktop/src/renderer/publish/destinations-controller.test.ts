@@ -439,24 +439,12 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
       });
     });
 
-    it("tests a Netlify one through Netlify, and fails one where Netlify isn't offered", async () => {
+    it("tests a Netlify one through Netlify", async () => {
       const { controller, netlify, state } = await setUp([LISTED_NETLIFY]);
       controller.test(LISTED_NETLIFY);
       await settle();
       expect(netlify.testSaved).toHaveBeenCalledWith(ON_NETLIFY.id);
       expect(state().tests[ON_NETLIFY.id]).toEqual({ ok: true });
-
-      const without = createDestinationsController({
-        publish: fakePublish([]),
-        netlify: undefined,
-        sessionId: () => SESSION,
-        notify: vi.fn(),
-        onListed: vi.fn(),
-        onSaved: vi.fn(),
-      });
-      without.test(LISTED_NETLIFY);
-      await settle();
-      expect(without.state.getState().tests[ON_NETLIFY.id]).toEqual({ ok: false, code: "failed" });
     });
   });
 

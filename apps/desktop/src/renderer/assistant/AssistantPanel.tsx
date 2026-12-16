@@ -1,4 +1,4 @@
-import { Button, Textarea } from "@webforge/editor-ui";
+import { Button, Loading, Textarea } from "@webforge/editor-ui";
 import type { ReadonlyStore } from "@webforge/history";
 import { reason, t } from "@webforge/i18n";
 import { PlusIcon } from "lucide-react";
@@ -94,7 +94,7 @@ export function AssistantPanel(props: AssistantPanelProps) {
     setFocusing(false);
   }, [focusing]);
   if (status === undefined || site === undefined) {
-    return <p className="m-0 p-3 text-sm text-muted-foreground">{t("assistant.loading")}</p>;
+    return <Loading className="items-start p-3">{t("assistant.loading")}</Loading>;
   }
   if (!status.enabled) {
     // Agreed once, for a provider that has since changed: asked again for this one.

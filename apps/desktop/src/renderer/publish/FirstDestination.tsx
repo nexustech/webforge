@@ -20,15 +20,12 @@ export const USUAL_FIRST_ANSWER: FirstAnswer = "file-transfer";
  */
 export function FirstDestination({
   id,
-  netlify,
   chosen,
   onChoose,
   onAdd,
 }: {
   /** The form's id, for the dialog's Next. */
   readonly id: string;
-  /** Whether Netlify is offered. */
-  readonly netlify: boolean;
   readonly chosen: FirstAnswer;
   readonly onChoose: (answer: FirstAnswer) => void;
   readonly onAdd: (kind: PublishDestination["kind"]) => void;
@@ -39,11 +36,8 @@ export function FirstDestination({
   // with its focus on Close. Enter then goes on, and the arrows choose another.
   const first = useRef<HTMLInputElement>(null);
   useEffect(() => first.current?.focus(), []);
-  // Netlify, or Help, may not be offered: then the usual answer is.
-  const shown =
-    (chosen === "netlify" && !netlify) || (chosen === "none" && choosingHost === undefined)
-      ? USUAL_FIRST_ANSWER
-      : chosen;
+  // Help may not be offered: then the usual answer is.
+  const shown = chosen === "none" && choosingHost === undefined ? USUAL_FIRST_ANSWER : chosen;
   const card = (answer: FirstAnswer, title: string, description: string) => (
     <ChoiceCard
       key={answer}
@@ -73,9 +67,7 @@ export function FirstDestination({
           t("publish.first.fileTransfer"),
           t("publish.first.fileTransfer.description"),
         )}
-        {netlify
-          ? card("netlify", t("publish.first.netlify"), t("publish.first.netlify.description"))
-          : null}
+        {card("netlify", t("publish.first.netlify"), t("publish.first.netlify.description"))}
         {choosingHost === undefined
           ? null
           : card("none", t("publish.first.none"), t("publish.first.none.description"))}
