@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describedText } from "@webforge/test-utils";
 import type { ComponentType } from "react";
@@ -64,6 +64,30 @@ describe("the assistant's settings (6.9c, AIA-6, AIA-8)", () => {
     await user.click(set);
     expect(update).toHaveBeenCalledWith({ monthlyLimitUsd: 12 });
     expect(await dialog.findByText("This month: $0.00 of $12.00")).toBeDefined();
+  });
+
+  it("says the status couldn't be read, not Loading for good (#2009)", async () => {
+    const api = createFakeAssistant();
+    vi.spyOn(api, "status").mockRejectedValue(new Error("gone"));
+    render(<AssistantSettingsDialog open onOpenChange={vi.fn()} api={api} />);
+    const dialog = within(screen.getByRole("dialog", { name: "Assistant" }));
+    expect((await dialog.findByRole("alert")).textContent).toBe(
+      "The assistant's settings couldn't be read. Close this window and open it again.",
+    );
+    expect(dialog.queryByText("Loading…")).toBeNull();
+  });
+
+  it("keeps a status an event said over a read that fails after it (#2009)", async () => {
+    const api = createFakeAssistant();
+    const read = Promise.withResolvers<never>();
+    vi.spyOn(api, "status").mockReturnValue(read.promise);
+    render(<AssistantSettingsDialog open onOpenChange={vi.fn()} api={api} />);
+    const dialog = within(screen.getByRole("dialog", { name: "Assistant" }));
+    act(() => api.emit({ type: "status", status: { ...FAKE_STATUS, enabled: false } }));
+    read.reject(new Error("gone"));
+    expect(await dialog.findByText("The assistant is off")).toBeDefined();
+    await act(async () => undefined);
+    expect(dialog.queryByRole("alert")).toBeNull();
   });
 
   it("shows the status as it is now when opened again (#1005 review)", async () => {

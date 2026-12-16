@@ -580,6 +580,20 @@ describe("disposing of the pairing state", () => {
     expect(now()).toBe(before);
   });
 
+  it("leaves no timer when it goes with a key waiting and a turning on under way (#2010)", async () => {
+    const { pairing, mcp, now } = await opened({ apps: [] });
+    pairing.choose("claudeCode");
+    pairing.add();
+    await settle();
+    mcp.setEnabled.mockReturnValueOnce(Promise.withResolvers<McpStatus>().promise);
+    pairing.setEnabled(true);
+    expect(now().switching).toBe(1);
+
+    // The count is put back before the countdown stops: a change to the state starts it again.
+    pairing.dispose();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it("lets nothing under way set anything after it", async () => {
     const { pairing, mcp, copySecret, copyText, now } = await opened({
       enabled: false,

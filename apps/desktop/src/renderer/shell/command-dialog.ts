@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { disposers } from "../editor/disposers.js";
 import type { CommandRegistry } from "./commands.js";
 import { createDialogRequest, type DialogRequest } from "./dialog-request.js";
@@ -21,7 +21,7 @@ export type CommandDialogProps = {
   /**
    * This opening, a new one each time it's opened, its command run again while it's open
    * included, or `null` while it's closed: what a dialog that reads something as it opens keys
-   * on, with {@link useEachOpen}.
+   * on, with {@link useEachOpen} and `useLoaded`.
    */
   readonly opened: object | null;
 };
@@ -70,26 +70,14 @@ export function registerCommandDialog(
 }
 
 /**
- * What a dialog does each time it's opened (#2007), keyed on `opened` ({@link CommandDialogProps}):
- * `reset`, as it's drawn, so it shows nothing from before, then `read` once drawn, whose answer it
- * keeps only while `current()` says this opening is still the one shown.
+ * Clears what a dialog said in the opening before (#2007): `reset`, called as a new opening is
+ * drawn, keyed on `opened` ({@link CommandDialogProps}). That is all it does: what the dialog
+ * reads as it opens is `useLoaded`'s, keyed on `[opened]` (#2009).
  */
-export function useEachOpen(
-  opened: object | null,
-  { reset, read }: { readonly reset: () => void; readonly read: (current: () => boolean) => void },
-): void {
+export function useEachOpen(opened: object | null, reset: () => void): void {
   const [seen, setSeen] = useState(opened);
   if (seen !== opened) {
     setSeen(opened);
     if (opened !== null) reset();
   }
-  const start = useEffectEvent(read);
-  useEffect(() => {
-    if (opened === null) return;
-    let current = true;
-    start(() => current);
-    return () => {
-      current = false;
-    };
-  }, [opened]);
 }

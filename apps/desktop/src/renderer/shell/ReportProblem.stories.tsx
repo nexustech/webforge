@@ -20,7 +20,10 @@ const meta = {
   args: {
     open: true,
     onOpenChange: noop,
-    info: { version: "0.3.0", system: "Windows 10.0.26300 (x64)", mail: false },
+    info: {
+      status: "ready",
+      value: { version: "0.3.0", system: "Windows 10.0.26300 (x64)", mail: false },
+    },
     text: "",
     onTextChange: noop,
     screenshot: null,

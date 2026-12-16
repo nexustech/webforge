@@ -126,6 +126,37 @@ describe("Help › Diagnostics… (5.41, BD-2)", () => {
     await vi.waitFor(() => expect(api.getDiagnostics).toHaveBeenCalledTimes(2));
   });
 
+  it("never draws the last opening's summary when opened again, its read held (#2009)", async () => {
+    const { api, open, user } = setUp();
+    const first = await open();
+    await first.findByText(SHOWN.installId);
+    await user.keyboard("{Escape}");
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    vi.mocked(api.getDiagnostics).mockReturnValue(new Promise(() => undefined));
+    // What each change to the page adds as it opens again, the first drawing included, even if a
+    // later change in the same act takes it away.
+    let seen = false;
+    const watch = new MutationObserver((changes) => {
+      for (const change of changes) {
+        const added = [
+          ...change.addedNodes,
+          ...(change.type === "characterData" ? [change.target] : []),
+        ];
+        seen ||= added.some((node) => node.textContent?.includes(SHOWN.installId) === true);
+      }
+    });
+    watch.observe(document.body, { childList: true, subtree: true, characterData: true });
+    const again = await open();
+    await act(async () => undefined);
+    watch.disconnect();
+    expect(seen).toBe(false);
+    expect(again.queryByText(SHOWN.installId)).toBeNull();
+    expect(again.getByRole("button", { name: "Clear…" }).getAttribute("aria-disabled")).toBe(
+      "true",
+    );
+  });
+
   it("is in the Help menu, and shows the summary in words, the install number and the computer", async () => {
     const { registry, open } = setUp();
     expect(registry.get(COMMAND_IDS.diagnostics)).toMatchObject({
@@ -175,5 +206,28 @@ describe("Help › Diagnostics… (5.41, BD-2)", () => {
     const after = within(screen.getByRole("dialog", { name: "Diagnostics" }));
     expect(await after.findByText("9b8a7c6d-5e4f-4a3b-9c2d-1e0f9a8b7c6d")).toBeDefined();
     expect(after.queryByText("Sites exported: 1")).toBeNull();
+  });
+
+  it("shows nothing of the last opening's Clear… when opened again, then the summary read (#2009)", async () => {
+    const { api, open, user } = setUp();
+    const cleared = "9b8a7c6d-5e4f-4a3b-9c2d-1e0f9a8b7c6d";
+    const first = await open();
+    await first.findByText("Sites exported: 1");
+    await user.click(first.getByRole("button", { name: "Clear…" }));
+    const ask = within(await screen.findByRole("alertdialog", { name: "Clear the Diagnostics?" }));
+    await user.click(ask.getByRole("button", { name: "Clear" }));
+    await first.findByText(cleared);
+    await user.keyboard("{Escape}");
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    const read = Promise.withResolvers<Diagnostics | null>();
+    vi.mocked(api.getDiagnostics).mockReturnValue(read.promise);
+    const again = await open();
+    expect(again.queryByText(cleared)).toBeNull();
+    expect(again.queryByText(t("diagnostics.status.cleared"))).toBeNull();
+
+    await act(async () => read.resolve(SHOWN));
+    expect(again.getByText(SHOWN.installId)).toBeDefined();
+    expect(again.queryByText(cleared)).toBeNull();
   });
 });
