@@ -9,7 +9,7 @@ import type { Loaded } from "./loaded.js";
 // service that shares them names no area (`renderer-editor-imports-no-area`).
 
 /** The site's versions as main lists them. */
-export type VersionListing = {
+type VersionListing = {
   /** Newest first. */
   readonly versions: readonly VersionSummary[];
   /** What all of them keep that the site itself doesn't. */
