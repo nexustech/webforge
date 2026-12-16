@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Toaster, toast } from "@webforge/editor-ui";
 import { useEffect } from "react";
 import { screen } from "storybook/test";
-import { pagesPanelActions } from "../site/register-site-panel.js";
+import { pagesPanelActions } from "../site/index.js";
 import { askFirstForTest, sessionWith, siteWideForTest } from "../testing/fixtures.js";
 import { pagesPanelDepsForTest } from "../testing/site-fixtures.js";
 import { announceSkipped } from "./ask-first.js";

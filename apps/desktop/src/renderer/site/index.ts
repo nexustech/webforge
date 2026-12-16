@@ -15,5 +15,6 @@ export {
 // The search result card (SEO-6), where a description the assistant drafts is reviewed (#873).
 export { pagePreview } from "./page-preview.js";
 export { recipeName } from "./recipe-name.js";
-export { registerSitePanel } from "./register-site-panel.js";
+// The Pages panel's actions, for the editor's story of a skipped question's notice (#2543).
+export { pagesPanelActions, registerSitePanel } from "./register-site-panel.js";
 export { SearchResultCard } from "./SearchResultCard.js";
