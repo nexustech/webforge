@@ -1,6 +1,6 @@
 import { t } from "@webforge/i18n/components";
 import type { ImageValue } from "@webforge/model";
-import { createContext, type ReactNode, useContext } from "react";
+import type { ReactNode } from "react";
 import { CARD_ROWS } from "../card-rows.js";
 import { defineComponent } from "../define.js";
 import { contentWidthClass, defineSection, TITLE_FIELD } from "../frame.js";
@@ -10,6 +10,7 @@ import { CARD_HOVER_FIELDS, hoverClasses } from "../motion.js";
 import { optionsOf } from "../options.js";
 import { PlacedPicture, pictureField } from "../picture.js";
 import type { RenderContext } from "../schema.js";
+import { createItemsContext } from "../section-items.js";
 import { BODY_TEXT_CLASSES, SectionHeader } from "../typography.js";
 
 const TESTIMONIALS_LAYOUTS = ["cards", "large", "photos"] as const;
@@ -23,13 +24,7 @@ const GRID_CLASS = {
 } as const satisfies Record<TestimonialsLayout, string>;
 
 /** The layout of the Testimonials section a testimonial is in, and its cards' hover effect's classes. */
-const TestimonialsContext = createContext<{
-  readonly layout: TestimonialsLayout;
-  readonly hover: string;
-}>({
-  layout: "cards",
-  hover: "",
-});
+const [TestimonialsItems, useTestimonialsItems] = createItemsContext<TestimonialsLayout>("cards");
 
 /**
  * What customers say (F-ED-6's testimonials): a title and testimonials, each a quote, a name, what
@@ -68,9 +63,9 @@ const testimonials = defineSection({
     return (
       <div className={`mx-auto ${contentWidthClass(values.contentWidth)} space-y-10`}>
         <SectionHeader title={values.title} align="centre" />
-        <TestimonialsContext value={{ layout: values.variant, hover: hoverClasses(values) }}>
+        <TestimonialsItems layout={values.variant} hover={hoverClasses(values)}>
           <Items className={GRID_CLASS[values.variant]} />
-        </TestimonialsContext>
+        </TestimonialsItems>
       </div>
     );
   },
@@ -110,7 +105,7 @@ function TestimonialView({
   readonly photo: ImageValue | undefined;
   readonly context: RenderContext;
 }) {
-  const { layout, hover } = useContext(TestimonialsContext);
+  const { layout, hover } = useTestimonialsItems();
   const caption = (
     <figcaption>
       <span className="block font-semibold">{name}</span>

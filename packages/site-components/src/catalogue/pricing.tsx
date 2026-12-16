@@ -1,5 +1,5 @@
 import { componentReason, t } from "@webforge/i18n/components";
-import { createContext, type ReactNode, useContext } from "react";
+import type { ReactNode } from "react";
 import { CARD_ROWS } from "../card-rows.js";
 import { defineComponent } from "../define.js";
 import { contentWidthClass, defineSection, TEXT_FIELD, TITLE_FIELD } from "../frame.js";
@@ -7,6 +7,7 @@ import type { ComponentDef } from "../library.js";
 import { CARD_HOVER_FIELDS, hoverClasses } from "../motion.js";
 import { optionsOf } from "../options.js";
 import type { RenderContext } from "../schema.js";
+import { createItemsContext } from "../section-items.js";
 import { BodyText, ButtonLink, SectionHeader, SectionTitle } from "../typography.js";
 
 const PRICING_LAYOUTS = ["cards", "list"] as const;
@@ -19,10 +20,7 @@ const GRID_CLASS = {
 } as const satisfies Record<PricingLayout, string>;
 
 /** The layout of the Pricing section a plan is in, and its cards' hover effect's classes. */
-const PricingContext = createContext<{ readonly layout: PricingLayout; readonly hover: string }>({
-  layout: "cards",
-  hover: "",
-});
+const [PricingItems, usePricingItems] = createItemsContext<PricingLayout>("cards");
 
 /** The starter plans: three steps up, the middle one highlighted. */
 const STARTER_PLANS = [
@@ -77,9 +75,9 @@ const pricing = defineSection({
     return (
       <div className={`mx-auto ${contentWidthClass(values.contentWidth)} space-y-10`}>
         <SectionHeader title={values.title} text={values.text} align="narrow" />
-        <PricingContext value={{ layout: values.variant, hover: hoverClasses(values) }}>
+        <PricingItems layout={values.variant} hover={hoverClasses(values)}>
           <Items className={GRID_CLASS[values.variant]} />
-        </PricingContext>
+        </PricingItems>
       </div>
     );
   },
@@ -108,7 +106,7 @@ function PricingPlanView({
   readonly badge: string;
   readonly context: RenderContext;
 }) {
-  const { layout, hover } = useContext(PricingContext);
+  const { layout, hover } = usePricingItems();
   // In the heading, so a screen reader says it with the plan's name: the highlight isn't colour
   // alone (WCAG 1.4.1).
   const title = (

@@ -1,16 +1,17 @@
 import { t } from "@webforge/i18n/components";
-import { createContext, type ReactNode, useContext } from "react";
+import type { ReactNode } from "react";
 import { defineComponent } from "../define.js";
 import { contentWidthClass, defineSection, TEXT_FIELD, TITLE_FIELD } from "../frame.js";
 import type { ComponentDef } from "../library.js";
 import { optionsOf } from "../options.js";
+import { createItemsContext } from "../section-items.js";
 import { BodyText, SectionHeader, SectionTitle } from "../typography.js";
 
 const STEPS_LAYOUTS = ["steps", "timeline"] as const;
 type StepsLayout = (typeof STEPS_LAYOUTS)[number];
 
 /** The layout of the Steps section a step is in, which draws it. */
-const StepsLayoutContext = createContext<StepsLayout>("steps");
+const [StepsItems, useStepsItems] = createItemsContext<StepsLayout>("steps");
 
 /** The starter steps: how most small businesses take on a job. */
 const STARTER_STEPS = [
@@ -62,12 +63,12 @@ const steps = defineSection({
     const Items = slots.items;
     const layout = values.variant;
     return (
-      <StepsLayoutContext value={layout}>
+      <StepsItems layout={layout}>
         <div className={`mx-auto ${contentWidthClass(values.contentWidth)} space-y-10`}>
           <SectionHeader title={values.title} text={values.text} align="narrow" />
           <Items as="ol" className={LIST_CLASSES[layout]} />
         </div>
-      </StepsLayoutContext>
+      </StepsItems>
     );
   },
 });
@@ -82,7 +83,7 @@ function StepView({
   readonly text: ReactNode;
   readonly date: ReactNode;
 }) {
-  const layout = useContext(StepsLayoutContext);
+  const { layout } = useStepsItems();
   if (layout === "timeline") {
     // A line with a dot at the step: down its start on Mobile, along its top from Tablet up. The
     // line and the dot only show where the step is, so they need no contrast with the page.

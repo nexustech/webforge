@@ -1,5 +1,5 @@
 import { t } from "@webforge/i18n/components";
-import { createContext, type ReactNode, useContext } from "react";
+import type { ReactNode } from "react";
 import { CARD_ROWS } from "../card-rows.js";
 import { defineComponent } from "../define.js";
 import { contentWidthClass, defineSection, TEXT_FIELD, TITLE_FIELD } from "../frame.js";
@@ -7,6 +7,7 @@ import { LucideIcon } from "../icons.js";
 import type { ComponentDef } from "../library.js";
 import { CARD_HOVER_FIELDS, hoverClasses } from "../motion.js";
 import { optionsOf } from "../options.js";
+import { createItemsContext } from "../section-items.js";
 import { BodyText, SectionHeader, SectionTitle } from "../typography.js";
 
 const FEATURES_LAYOUTS = ["cards", "centred", "list"] as const;
@@ -28,10 +29,7 @@ function gridClass(layout: FeaturesLayout, cardHeight: unknown): string {
 }
 
 /** The layout of the Features section a feature is in, and its cards' hover effect's classes. */
-const FeaturesContext = createContext<{ readonly layout: FeaturesLayout; readonly hover: string }>({
-  layout: "cards",
-  hover: "",
-});
+const [FeaturesItems, useFeaturesItems] = createItemsContext<FeaturesLayout>("cards");
 
 /** Starter features: what a small business most often says about itself. */
 const STARTER_ICONS = ["sparkles", "heart-handshake", "clock"] as const;
@@ -86,9 +84,9 @@ const features = defineSection({
     return (
       <div className={`mx-auto ${contentWidthClass(values.contentWidth)} space-y-10`}>
         <SectionHeader title={values.title} text={values.text} align="narrow" />
-        <FeaturesContext value={{ layout: values.variant, hover: hoverClasses(values) }}>
+        <FeaturesItems layout={values.variant} hover={hoverClasses(values)}>
           <Items className={gridClass(values.variant, values.cardHeight)} />
-        </FeaturesContext>
+        </FeaturesItems>
       </div>
     );
   },
@@ -104,7 +102,7 @@ function FeatureView({
   readonly title: ReactNode;
   readonly text: ReactNode;
 }) {
-  const { layout, hover } = useContext(FeaturesContext);
+  const { layout, hover } = useFeaturesItems();
   const symbol =
     icon === undefined ? null : layout === "centred" ? (
       <span className="mx-auto grid size-14 place-items-center rounded-full bg-primary text-primary-content">

@@ -1,5 +1,5 @@
 import { t } from "@webforge/i18n/components";
-import { createContext, type ReactNode, useContext } from "react";
+import type { ReactNode } from "react";
 import { gradientLayerClasses } from "../appearance.js";
 import { overlayLayer } from "../background.js";
 import { defineComponent } from "../define.js";
@@ -16,6 +16,7 @@ import {
 import type { ComponentDef } from "../library.js";
 import { optionsOf } from "../options.js";
 import { Picture, pictureField, pictureToDraw } from "../picture.js";
+import { createItemsContext } from "../section-items.js";
 import { BodyText, ButtonLink, SectionHeader, SectionLead, SectionTitle } from "../typography.js";
 
 /** Where a Hero's text sits: centred, or on the left. */
@@ -111,7 +112,7 @@ const FAQ_LAYOUTS = ["accordion", "columns", "open"] as const;
 type FaqLayout = (typeof FAQ_LAYOUTS)[number];
 
 /** The layout of the FAQ a question is in, which draws it: to open, or open already. */
-const FaqLayoutContext = createContext<FaqLayout>("accordion");
+const [FaqItems, useFaqItems] = createItemsContext<FaqLayout>("accordion");
 
 /**
  * The cap of the Hero's `hero-content` at each content width (#1404): a section's, plus the 1rem
@@ -541,7 +542,7 @@ const faq = defineSection({
     return (
       <div className={`mx-auto ${contentWidthClass(values.contentWidth)} space-y-4`}>
         <SectionTitle>{values.title}</SectionTitle>
-        <FaqLayoutContext value={layout}>
+        <FaqItems layout={layout}>
           {layout === "columns" ? (
             <Items className="grid items-start gap-2 md:grid-cols-2 md:gap-4" />
           ) : (
@@ -549,7 +550,7 @@ const faq = defineSection({
               <Items />
             </div>
           )}
-        </FaqLayoutContext>
+        </FaqItems>
       </div>
     );
   },
@@ -563,7 +564,7 @@ function FaqItemView({
   readonly question: ReactNode;
   readonly answer: ReactNode;
 }) {
-  const layout = useContext(FaqLayoutContext);
+  const { layout } = useFaqItems();
   if (layout === "open") {
     return (
       <div className="site-faq-item">

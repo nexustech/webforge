@@ -1,6 +1,6 @@
 import { t } from "@webforge/i18n/components";
 import type { ImageValue } from "@webforge/model";
-import { createContext, type ReactNode, useContext } from "react";
+import type { ReactNode } from "react";
 import { CARD_ROWS } from "../card-rows.js";
 import { defineComponent } from "../define.js";
 import { contentWidthClass, defineSection, TEXT_FIELD, TITLE_FIELD } from "../frame.js";
@@ -9,6 +9,7 @@ import { CARD_HOVER_FIELDS, hoverClasses } from "../motion.js";
 import { optionsOf } from "../options.js";
 import { PlacedPicture, pictureField } from "../picture.js";
 import type { RenderContext } from "../schema.js";
+import { createItemsContext } from "../section-items.js";
 import { BodyText, SectionHeader, SectionTitle } from "../typography.js";
 
 const TEAM_LAYOUTS = ["cards", "round", "list"] as const;
@@ -22,10 +23,7 @@ const GRID_CLASS = {
 } as const satisfies Record<TeamLayout, string>;
 
 /** The layout of the Team section a person is in, and its cards' hover effect's classes. */
-const TeamContext = createContext<{ readonly layout: TeamLayout; readonly hover: string }>({
-  layout: "cards",
-  hover: "",
-});
+const [TeamItems, useTeamItems] = createItemsContext<TeamLayout>("cards");
 
 /**
  * The people behind the business (F-ED-6's team): a title, an introduction and people, each a photo,
@@ -66,9 +64,9 @@ const team = defineSection({
     return (
       <div className={`mx-auto ${contentWidthClass(values.contentWidth)} space-y-10`}>
         <SectionHeader title={values.title} text={values.text} align="narrow" />
-        <TeamContext value={{ layout: values.variant, hover: hoverClasses(values) }}>
+        <TeamItems layout={values.variant} hover={hoverClasses(values)}>
           <Items className={GRID_CLASS[values.variant]} />
-        </TeamContext>
+        </TeamItems>
       </div>
     );
   },
@@ -88,7 +86,7 @@ function TeamMemberView({
   readonly text: ReactNode;
   readonly context: RenderContext;
 }) {
-  const { layout, hover } = useContext(TeamContext);
+  const { layout, hover } = useTeamItems();
   const picture = (className: string, sizes: string) => (
     <PlacedPicture
       placed={photo}

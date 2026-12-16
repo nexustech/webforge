@@ -1,17 +1,18 @@
 import { t } from "@webforge/i18n/components";
-import { createContext, type ReactNode, useContext } from "react";
+import type { ReactNode } from "react";
 import { CARD_ROWS } from "../card-rows.js";
 import { defineComponent } from "../define.js";
 import { contentWidthClass, defineSection, TEXT_FIELD, TITLE_FIELD } from "../frame.js";
 import type { ComponentDef } from "../library.js";
 import { optionsOf } from "../options.js";
+import { createItemsContext } from "../section-items.js";
 import { SectionHeader } from "../typography.js";
 
 const STATS_LAYOUTS = ["row", "cards", "split"] as const;
 type StatsLayout = (typeof STATS_LAYOUTS)[number];
 
 /** The layout of the Stats section a stat is in, which draws it. */
-const StatsLayoutContext = createContext<StatsLayout>("row");
+const [StatsItems, useStatsItems] = createItemsContext<StatsLayout>("row");
 
 /** The starter stats: what a small business can usually say in numbers. */
 const STARTER_STATS = [
@@ -51,7 +52,7 @@ const stats = defineSection({
     const Items = slots.items;
     const layout = values.variant;
     return (
-      <StatsLayoutContext value={layout}>
+      <StatsItems layout={layout}>
         {layout === "split" ? (
           <div
             className={`mx-auto grid ${contentWidthClass(values.contentWidth)} items-center gap-10 md:grid-cols-2`}
@@ -67,14 +68,14 @@ const stats = defineSection({
             />
           </div>
         )}
-      </StatsLayoutContext>
+      </StatsItems>
     );
   },
 });
 
 /** A stat as its section's layout draws it: the number large, what it counts below. */
 function StatView({ number, label }: { readonly number: ReactNode; readonly label: ReactNode }) {
-  const layout = useContext(StatsLayoutContext);
+  const { layout } = useStatsItems();
   // A <div>, not a <p>: on the canvas each text holds its editor.
   return (
     <div
