@@ -19,6 +19,8 @@ import {
   jsonSchema,
   styleFieldDetails,
   usableComponents,
+  valueSchemaDetails,
+  valueSchemaRef,
 } from "./catalogue.js";
 import { catalogueFields, nodeId } from "./command-checks.js";
 import { defineQuery } from "./define.js";
@@ -74,6 +76,10 @@ function treeNode(node: NodeDoc, site: SiteDoc): TreeNode {
   };
 }
 
+/** Where `components` and `fields` say a shared value schema is defined (#1480). */
+const SHARED_VALUES_NOTE =
+  "A value schema many fields share, such as a link's, is a $ref to its one definition, which the valueSchemas query gives.";
+
 /** What a query that reads one place or element answers when it isn't there. */
 const NOT_THERE = Object.freeze(notFound("That page, element or shared section isn't there."));
 
@@ -112,7 +118,7 @@ export const QUERIES = {
   }),
   /** An element's fields: their kinds, labels and value schemas, and what each holds now. */
   fields: defineQuery({
-    description: `One element's fields: each of its own fields' kind, label, help, JSON Schema for its value, what it holds now, and where that comes from: "own" (set on the element), "look" (the theme's look for its kind, which every one of them takes unless it sets its own) or "default". The styling fields it shares with other types come in styleFields with what each holds and where from; their schemas are in the styleFields query, or here with styles. Read it before updateFields, which takes these names and values.`,
+    description: `One element's fields: each of its own fields' kind, label, help, JSON Schema for its value, what it holds now, and where that comes from: "own" (set on the element), "look" (the theme's look for its kind, which every one of them takes unless it sets its own) or "default". The styling fields it shares with other types come in styleFields with what each holds and where from; their schemas are in the styleFields query, or here with styles. ${SHARED_VALUES_NOTE} Read it before updateFields, which takes these names and values.`,
     input: z.strictObject({
       location: locationSchema,
       nodeId,
@@ -191,6 +197,12 @@ export const QUERIES = {
     input: z.strictObject({}),
     read: () => ({ data: styleFieldDetails() }),
   }),
+  /** The value schemas many fields share, each once (#1480): a link's. */
+  valueSchemas: defineQuery({
+    description: `The JSON Schemas of values many fields share, each once, by name: link, what a link field (a button's, a logo's, a plan's) takes, to a page, a section on it, a collection's list page (a blog's list of posts), a file in Media, an email address, a phone number or a website. components and fields give such a field's schema as a $ref to its definition here (${valueSchemaRef("link")}).`,
+    input: z.strictObject({}),
+    read: () => ({ data: valueSchemaDetails() }),
+  }),
   /** Site Settings that say what the business is: never publishing, forms or analytics. */
   settings: defineQuery({
     description:
@@ -206,8 +218,7 @@ export const QUERIES = {
    * can choose what to add and fill its fields before adding it.
    */
   components: defineQuery({
-    description:
-      "The section and element types you can add. Without type: each type's place (section, element or child), label and category, place narrowing them. With type: its own fields (kind, label, help, JSON Schema of the value; a slot's types), presets and defaults, as addNode and updateFields take them, and the styling fields it shares with other types by name (styleFields), whose schemas the styleFields query gives once; with styles, those in full too. The catalogue resource holds them all at once.",
+    description: `The section and element types you can add. Without type: each type's place (section, element or child), label and category, place narrowing them. With type: its own fields (kind, label, help, JSON Schema of the value; a slot's types), presets and defaults, as addNode and updateFields take them, and the styling fields it shares with other types by name (styleFields), whose schemas the styleFields query gives once; with styles, those in full too. ${SHARED_VALUES_NOTE} The catalogue resource holds them all at once.`,
     input: z.strictObject({
       type: z.string().min(1).max(64).optional(),
       place: z.enum(["section", "element", "child"]).optional(),

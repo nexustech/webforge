@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { LOADING_DELAY_MS } from "@webforge/editor-ui";
 import { describedText } from "@webforge/test-utils";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -12,7 +13,10 @@ import {
 import { sessionWith } from "../testing/fixtures.js";
 import { registerAssistantPanel } from "./register-assistant-panel.js";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 /** The panel on a site, its component drawn as the window would. */
 function shown(
@@ -60,11 +64,13 @@ function shown(
 
 describe("the assistant's panel (6.9c)", () => {
   it("says it's loading once its status has taken a second to read (#2009)", async () => {
+    vi.useFakeTimers();
     shown({}, (api) => {
       vi.spyOn(api, "status").mockReturnValue(new Promise(() => undefined));
     });
     expect(screen.queryByText("Loading…")).toBeNull();
-    expect(await screen.findByText("Loading…", undefined, { timeout: 2000 })).toBeTruthy();
+    await act(async () => vi.advanceTimersByTime(LOADING_DELAY_MS));
+    expect(screen.getByText("Loading…")).toBeTruthy();
   });
 
   it("sends nothing before the site's yes, and nothing after a no (AIA-6)", async () => {
