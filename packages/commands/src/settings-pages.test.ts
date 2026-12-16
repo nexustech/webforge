@@ -1,26 +1,39 @@
 import {
   keptAddressesOf,
+  linkValueSchema,
   type MediaId,
   type MediaMeta,
   type PageId,
   type SiteDoc,
 } from "@webforge/model";
 import { testHash } from "@webforge/model/testing";
-import { CATALOGUE, SHARED_STYLE_FIELDS } from "@webforge/site-components/catalogue-data";
+import {
+  CATALOGUE,
+  fieldValueSchema,
+  SHARED_STYLE_FIELDS,
+} from "@webforge/site-components/catalogue-data";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import { createCommandApi } from "./api.js";
 import { app, home, type Setup, setup } from "./api.test-helper.js";
-import { type ComponentDetail, catalogueResourceText } from "./catalogue.js";
+import {
+  type ComponentDetail,
+  catalogueResourceText,
+  componentDetail,
+  jsonSchema,
+  usableComponents,
+  valueSchemaDetails,
+  valueSchemaRef,
+} from "./catalogue.js";
 import { COMMANDS } from "./commands.js";
 import { QUERIES } from "./queries.js";
 
 /**
- * The most a Hero's answer may be, in characters, without its shared styling fields (#1250). 12,000
- * since its second button (HH-5): each link field spells out a link's value, about 1,700
- * characters, and the Hero has two.
+ * The most a Hero's answer may be, in characters, without its shared styling fields (#1250), and
+ * with its two link fields' schemas named, not spelled out (#1480).
  */
-const HERO_ANSWER_MAX = 12_000;
+const HERO_ANSWER_MAX = 10_000;
 
 describe("the catalogue, offered (4.11, AIB-1)", () => {
   it("lists the types AI apps may add, by place, never the Header, Footer or Custom Code", () => {
@@ -152,7 +165,7 @@ describe("the catalogue, offered (4.11, AIB-1)", () => {
     expect(Object.keys(full.fields).sort()).toEqual(
       [...Object.keys(own.fields), ...(own.styleFields ?? [])].sort(),
     );
-    // Under a written-down size: about 10,700 now, where the trial's Hero took about 30,000 (#1230).
+    // Under a written-down size: about 7,750 now, where the trial's Hero took about 30,000 (#1230).
     expect(JSON.stringify(own).length).toBeLessThan(HERO_ANSWER_MAX);
     expect(JSON.stringify(full).length).toBeGreaterThan(JSON.stringify(own).length * 2);
   });
@@ -997,5 +1010,79 @@ describe("a link's value, checked as before (#1480)", () => {
       }
     `);
     expect((await set({ kind: "phone", number: "+44 20 7946 0000" })).status).toBe("done");
+  });
+});
+
+describe("a link's value schema, defined once (#1480)", () => {
+  const LINK = { $ref: valueSchemaRef("link") };
+  /** Text only a link's schema holds: its email branch. */
+  const LINK_BODY = '"const":"email"';
+
+  it("names it in every link field's schema, and spells it out in no answer", () => {
+    const { history, host } = setup();
+    const api = createCommandApi(host);
+    const hero = (api.query("components", { type: "Hero" }) as { data: ComponentDetail }).data;
+    const fields = api.query("fields", { location: home(history), nodeId: "hero" });
+
+    expect(hero.fields.buttonLink?.schema).toMatchObject(LINK);
+    expect(hero.fields.secondButtonLink?.schema).toMatchObject(LINK);
+    expect(JSON.stringify(fields)).toContain(JSON.stringify(LINK.$ref));
+    expect(JSON.stringify(fields)).not.toContain(LINK_BODY);
+    for (const [type] of usableComponents()) {
+      expect(JSON.stringify(componentDetail(type, { styles: true })), type).not.toContain(
+        LINK_BODY,
+      );
+    }
+  });
+
+  it("names it however a field holds it: in a list's items, optional, nullable or defaulted", () => {
+    const listed = jsonSchema(
+      fieldValueSchema({ kind: "list", fields: { link: { kind: "link" } } }),
+    );
+    const wrapped = jsonSchema(
+      z.strictObject({
+        optional: linkValueSchema.optional(),
+        nullable: linkValueSchema.nullable(),
+        defaulted: linkValueSchema.default({ kind: "url", href: "https://example.com" }),
+      }),
+    );
+
+    expect(listed).toMatchObject({ items: { properties: { link: LINK } } });
+    expect(wrapped).toMatchObject({
+      properties: {
+        optional: LINK,
+        nullable: { anyOf: [LINK, { type: "null" }] },
+        defaulted: { ...LINK, default: { kind: "url", href: "https://example.com" } },
+      },
+    });
+    expect(JSON.stringify([listed, wrapped])).not.toContain(LINK_BODY);
+  });
+
+  it("keeps what a field says of itself beside the reference", () => {
+    const described = linkValueSchema.describe("Where the button goes").meta({ title: "Button" });
+
+    expect(jsonSchema(described)).toEqual({
+      $schema: "https://json-schema.org/draft/2020-12/schema",
+      ...LINK,
+      description: "Where the button goes",
+      title: "Button",
+    });
+  });
+
+  it("defines it once, where the reference points, as the link schema itself", () => {
+    const api = createCommandApi(setup().host);
+    const resource = JSON.parse(catalogueResourceText()) as unknown;
+    const [uri, pointer] = LINK.$ref.split("#");
+    const resolved = (pointer ?? "")
+      .split("/")
+      .slice(1)
+      .reduce<unknown>((at, key) => (at as Record<string, unknown>)[key], resource);
+    const defined = valueSchemaDetails().link;
+
+    expect(uri).toBe("webforge://catalogue");
+    expect(resolved).toEqual(defined);
+    expect(api.query("valueSchemas", {})).toEqual({ status: "done", data: { link: defined } });
+    expect(defined).toEqual(z.toJSONSchema(linkValueSchema, { unrepresentable: "any" }));
+    expect(JSON.stringify(defined)).toContain(LINK_BODY);
   });
 });

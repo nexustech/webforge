@@ -1,3 +1,4 @@
+import { linkValueSchema } from "@webforge/model";
 import {
   CATALOGUE,
   type CatalogueComponent,
@@ -6,6 +7,9 @@ import {
   SHARED_STYLE_FIELDS,
 } from "@webforge/site-components/catalogue-data";
 import { z } from "zod";
+
+/** The catalogue resource's address: a shared value schema's `$ref` points into it (#1480). */
+const CATALOGUE_URI = "webforge://catalogue";
 
 /** Where a component goes, as AI apps place them: never the Header or Footer (`layout`). */
 export type Place = "section" | "element" | "child";
@@ -59,13 +63,62 @@ export function styleFieldDetails(): Record<string, FieldDetail> {
 export const offLimits = (component: CatalogueComponent) =>
   component.advancedOnly === true || Object.values(component.fields).some((f) => f.kind === "code");
 
-/** A field's value schema as JSON Schema, for an AI app to read; none when it can't be one. */
-export function jsonSchema(schema: z.ZodType): unknown {
+/**
+ * Value schemas many fields share, each defined once (#1480): a link's, about 1,700 characters,
+ * which every link field, and a link in a list's items, would otherwise spell out.
+ */
+const SHARED_VALUE_SCHEMAS: Readonly<Record<string, z.ZodType>> = { link: linkValueSchema };
+
+/**
+ * {@link SHARED_VALUE_SCHEMAS} by schema. A registry follows a schema's copies (`.describe()`,
+ * `.meta()`) to it; a wrapper (`.optional()`, `.nullable()`, `.default()`) holds it as it is.
+ */
+const SHARED_VALUES = z.registry<{ readonly name: string }>();
+for (const [name, schema] of Object.entries(SHARED_VALUE_SCHEMAS))
+  SHARED_VALUES.add(schema, { name });
+
+/** What a field's schema says of itself, kept beside a shared schema's `$ref`. */
+const ANNOTATIONS = new Set(["title", "description", "default", "examples", "deprecated"]);
+
+/** Where a shared value schema is defined: the catalogue resource's `valueSchemas` (#1480). */
+export const valueSchemaRef = (name: string) => `${CATALOGUE_URI}#/valueSchemas/${name}`;
+
+/** Each shared value schema in full, once: the `valueSchemas` query and the catalogue resource. */
+export function valueSchemaDetails(): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(SHARED_VALUE_SCHEMAS).map(([name, schema]) => [name, plainJsonSchema(schema)]),
+  );
+}
+
+/** `schema` as JSON Schema, shared value schemas and all; none when it can't be one. */
+function plainJsonSchema(schema: z.ZodType, override?: JsonSchemaOverride): unknown {
   try {
-    return z.toJSONSchema(schema, { unrepresentable: "any" });
+    return z.toJSONSchema(schema, {
+      unrepresentable: "any",
+      ...(override === undefined ? {} : { override }),
+    });
   } catch {
     return undefined;
   }
+}
+
+type JsonSchemaOverride = NonNullable<Parameters<typeof z.toJSONSchema>[1]>["override"];
+
+/** A shared value schema, wherever it is in a field's schema, as a `$ref` to its one definition. */
+const referShared: JsonSchemaOverride = ({ zodSchema, jsonSchema }) => {
+  const shared = SHARED_VALUES.get(zodSchema);
+  if (shared === undefined) return;
+  const own = jsonSchema as Record<string, unknown>;
+  for (const key of Object.keys(own)) if (!ANNOTATIONS.has(key)) delete own[key];
+  own.$ref = valueSchemaRef(shared.name);
+};
+
+/**
+ * A field's value schema as JSON Schema, for an AI app to read; none when it can't be one. A
+ * shared value schema, such as a link's, is a `$ref` to its one definition (#1480).
+ */
+export function jsonSchema(schema: z.ZodType): unknown {
+  return plainJsonSchema(schema, referShared);
 }
 
 /** The types AI apps may add, in the catalogue's order: not the Header, Footer or Custom Code. */
@@ -139,11 +192,11 @@ export function componentDetail(
  * once by an app that reads resources, rather than asking `components` type by type.
  */
 export const CATALOGUE_RESOURCE = {
-  uri: "webforge://catalogue",
+  uri: CATALOGUE_URI,
   name: "catalogue",
   title: "The component catalogue",
   description:
-    "Every section and element type an AI app may add, by type (components): its place, label, category, own fields (kind, label, help, JSON Schema of the value; a slot's types), the shared styling fields it has by name, presets and defaults, as addNode and updateFields take them. The shared styling fields are defined once, in styleFields.",
+    "Every section and element type an AI app may add, by type (components): its place, label, category, own fields (kind, label, help, JSON Schema of the value; a slot's types), the shared styling fields it has by name, presets and defaults, as addNode and updateFields take them. The shared styling fields are defined once, in styleFields, and the value schemas many fields share, such as a link's, in valueSchemas: a field's schema names one with a $ref into this resource.",
   mimeType: "application/json",
 } as const;
 
@@ -151,6 +204,7 @@ export const CATALOGUE_RESOURCE = {
 export function catalogueResourceText(): string {
   return JSON.stringify({
     styleFields: styleFieldDetails(),
+    valueSchemas: valueSchemaDetails(),
     components: Object.fromEntries(
       usableComponents().map(([type]) => [type, componentDetail(type)]),
     ),
