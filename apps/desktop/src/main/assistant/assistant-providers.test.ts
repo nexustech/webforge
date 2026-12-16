@@ -99,6 +99,15 @@ describe("the assistant's providers, by kind (#2004, ADR 0026 §2)", () => {
     expect(local).toHaveBeenCalledWith("http://localhost:11434/v1/models", { headers: {} });
   });
 
+  it("asks OpenRouter itself for its models", async () => {
+    const fetchFn = vi.fn<typeof fetch>(async () => Response.json({ data: [] }));
+    await providerOf({ kind: "openrouter" }).models(fetchFn, false, store());
+    const asked = fetchFn.mock.calls.map(([url]) => String(url));
+    expect(asked).toHaveLength(2);
+    // Written out, not OPENROUTER_BASE_URL: a wrong constant would pass a test that used it.
+    for (const url of asked) expect(url.startsWith("https://openrouter.ai/api/v1/")).toBe(true);
+  });
+
   it("is the one module of the assistant that tells providers apart by kind", () => {
     // Elsewhere, `provider.kind` is a difference by kind that belongs in this module's entries.
     // It finds the kind read as `provider.kind` (or `provider?.kind`), as all 21 reads were: a
