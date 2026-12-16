@@ -75,7 +75,7 @@ function treeNode(node: NodeDoc, site: SiteDoc): TreeNode {
 }
 
 /** What a query that reads one place or element answers when it isn't there. */
-const NOT_THERE = notFound("That page, element or shared section isn't there.");
+const NOT_THERE = Object.freeze(notFound("That page, element or shared section isn't there."));
 
 /** The queries AI apps can make (F-AI-1), each with its input and what it reads. */
 export const QUERIES = {
@@ -287,7 +287,7 @@ export const QUERIES = {
       };
     },
   }),
-};
+} as const;
 
 /** The name of a query. */
 export type QueryName = keyof typeof QUERIES;

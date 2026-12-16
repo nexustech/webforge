@@ -264,4 +264,4 @@ export const PAGE_COMMANDS = {
       };
     },
   }),
-};
+} as const;

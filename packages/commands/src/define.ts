@@ -9,7 +9,6 @@ import {
   type PlanContext,
   type PlanSummary,
   type QueryFailure,
-  UNPUBLISHED,
 } from "./plan.js";
 
 declare const CHECKED: unique symbol;
@@ -57,7 +56,11 @@ export type CommandDef = Described<z.ZodType> & {
   /** `raw` checked against the command's schema, its defaults filled in, or why it's invalid. */
   readonly check: (raw: unknown) => Checked | Invalid;
   readonly summarize: (summary: PlanSummary, site: SiteDoc, input: Checked) => void;
-  readonly plan: (site: SiteDoc, input: Checked, context?: PlanContext) => Plan | Failure;
+  /**
+   * Planned with what the window knows of the site, always given: a published site's page
+   * keeps its old address when it's renamed or moved (#862).
+   */
+  readonly plan: (site: SiteDoc, input: Checked, context: PlanContext) => Plan | Failure;
 };
 
 /** A query as it's written: its `read` takes what its own schema gives. */
@@ -88,6 +91,9 @@ const inputOf = <I extends z.ZodType>(checked: Checked) => checked.input as z.ou
  * A command AI apps can run (F-AI-1, #1990): its `plan` and `summarize` typed by its own input
  * schema's output, as `defineComponent` types a component's fields, so a field the schema lacks
  * doesn't compile. Its input is checked once, by `check`, and the rest take what that gives.
+ *
+ * A command that changes one page sets its plan's `target` with `targetAt` (`locations.ts`):
+ * left out, the assistant's _Show_ has nothing to show, and no type says so.
  */
 export function defineCommand<I extends z.ZodType>(spec: CommandSpec<I>): CommandDef {
   return {
@@ -96,7 +102,7 @@ export function defineCommand<I extends z.ZodType>(spec: CommandSpec<I>): Comman
     savesVersionFirst: spec.savesVersionFirst ?? true,
     check: checkWith(spec.input),
     summarize: (summary, site, checked) => spec.summarize(summary, site, inputOf<I>(checked)),
-    plan: (site, checked, context = UNPUBLISHED) => spec.plan(site, inputOf<I>(checked), context),
+    plan: (site, checked, context) => spec.plan(site, inputOf<I>(checked), context),
   };
 }
 
