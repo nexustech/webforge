@@ -22,15 +22,10 @@ import { createJsonStore, type JsonStoreFiles } from "../json-store.js";
 import { logFailure } from "../log.js";
 import { recordUsage } from "../usage.js";
 import type { HeldCall, ReplyOutcome, Selection, ToolClient } from "./assistant-loop.js";
-import { isLoopback, keySafeAt, streamChat } from "./chat-client.js";
-import {
-  type EndpointResult,
-  endpointFor,
-  OPENROUTER_BASE_URL,
-  OPENROUTER_KEY,
-  SERVER_KEY,
-} from "./endpoint.js";
-import { openRouterModels, preselected, serverModels } from "./models.js";
+import { OPENROUTER_KEY, PROVIDER_KEYS, providerOf, settingsOf } from "./assistant-providers.js";
+import { streamChat } from "./chat-client.js";
+import { type EndpointResult, endpointFor } from "./endpoint.js";
+import { preselected } from "./models.js";
 import type { OpenRouterSignIn } from "./openrouter-sign-in.js";
 
 /**
@@ -46,12 +41,6 @@ import type { OpenRouterSignIn } from "./openrouter-sign-in.js";
 
 /** How long a draft waits for the model before giving up: a local model on a slow computer. */
 const DRAFT_TIMEOUT_MS = 120_000;
-
-/** A local server's address when Settings gives none (ADR 0026 §2). */
-const LOCAL_DEFAULTS = {
-  ollama: "http://localhost:11434/v1",
-  lmstudio: "http://localhost:1234/v1",
-} as const;
 
 const modelSchema = z.strictObject({
   id: z.string().min(1).max(200),
@@ -103,17 +92,7 @@ type SignInResult = Awaited<ReturnType<AssistantApi["signIn"]>>;
 type ConsentReach = NonNullable<AssistantFile["consentReach"]>;
 
 /** Where requests go now: this computer, OpenRouter, or a named server by its host. */
-const reachOf = (file: AssistantFile): ConsentReach => {
-  if (file.provider.kind === "openrouter") return { reach: "openrouter" };
-  if (isLoopback(file.provider.baseUrl)) return { reach: "this-computer" };
-  let host = file.provider.baseUrl;
-  try {
-    host = new URL(file.provider.baseUrl).host;
-  } catch {
-    // An address that won't parse is its own host, so no other matches it.
-  }
-  return { reach: "server", host };
-};
+const reachOf = (file: AssistantFile): ConsentReach => providerOf(file.provider).reach;
 
 /**
  * Whether consent given for `given` covers requests going to `now` (§4): the same reach, and for
@@ -323,26 +302,16 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
 
   const status = async (): Promise<AssistantStatus> => {
     const file = await read();
-    const key =
-      file.provider.kind === "openrouter"
-        ? await options.credentials.get(OPENROUTER_KEY)
-        : file.provider.kind === "server"
-          ? await options.credentials.get(SERVER_KEY)
-          : null;
-    const provider: AssistantStatus["provider"] =
-      file.provider.kind === "openrouter"
-        ? { kind: "openrouter", signedIn: key !== null }
-        : file.provider.kind === "server"
-          ? { kind: "server", baseUrl: file.provider.baseUrl, hasKey: key !== null }
-          : { kind: file.provider.kind, baseUrl: file.provider.baseUrl };
-    const now = reachOf(file);
-    const reach = now.reach;
+    const chosen = providerOf(file.provider);
+    const key = chosen.key === null ? null : await options.credentials.get(chosen.key.name);
+    const provider = chosen.status(key !== null);
+    const now = chosen.reach;
     return {
       enabled: file.consentVersion === ASSISTANT_CONSENT_VERSION && covers(file.consentReach, now),
       consentVersion: file.consentVersion,
       consentReach: file.consentReach,
       provider,
-      reach,
+      reach: now.reach,
       model: file.model,
       month: {
         spentUsd: file.month.spentUsd,
@@ -554,8 +523,7 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
       } else {
         // Turn off: the keys go from this computer; the sites' answers name no secret, and stay.
         options.signIn.cancel();
-        await options.credentials.delete(OPENROUTER_KEY);
-        await options.credentials.delete(SERVER_KEY);
+        for (const name of PROVIDER_KEYS) await options.credentials.delete(name);
         await write((file) => ({ ...file, consentVersion: null, consentReach: null }));
       }
       return changed();
@@ -573,27 +541,17 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
               perReplyUsd: null,
               pricey: false,
             });
-      let forgetServerKey = false;
+      let forgetKey: string | null = null;
       await write((file) => {
         let next = { ...file };
         if (settings.provider !== undefined) {
-          const provider =
-            settings.provider.kind === "openrouter"
-              ? { kind: "openrouter" as const }
-              : {
-                  kind: settings.provider.kind,
-                  baseUrl: (
-                    settings.provider.baseUrl ??
-                    (settings.provider.kind === "server"
-                      ? ""
-                      : LOCAL_DEFAULTS[settings.provider.kind])
-                  ).replace(/\/+$/, ""),
-                };
+          const provider = settingsOf(settings.provider);
           // Another provider's models aren't this one's: the choice starts again.
           if (!sameJson(provider, file.provider)) {
             next = { ...next, provider, model: null };
             // A server's key was given for that server: it never goes to another address.
-            forgetServerKey = file.provider.kind === "server";
+            const { key } = providerOf(file.provider);
+            if (key?.forAddress === true) forgetKey = key.name;
           }
         }
         if (model !== undefined) next = { ...next, model };
@@ -609,7 +567,7 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
         // as ZDR, or not listed at all, gives way to the tested default if that's ZDR, or to none.
         if (
           settings.allowRetainingModels === false &&
-          next.provider.kind === "openrouter" &&
+          providerOf(next.provider).listsZdr &&
           next.model !== null &&
           !isZdr(next.model.id)
         ) {
@@ -618,7 +576,7 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
         }
         return next;
       });
-      if (forgetServerKey) await options.credentials.delete(SERVER_KEY);
+      if (forgetKey !== null) await options.credentials.delete(forgetKey);
       return changed();
     },
     signIn: (mode) => {
@@ -646,42 +604,24 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
       options.signIn.cancel();
     },
     setKey: async (key) => {
-      const file = await read();
-      if (file.provider.kind !== "openrouter" && file.provider.kind !== "server") {
-        return { status: "failed" };
-      }
+      const provider = providerOf((await read()).provider);
+      // A local server takes no key.
+      if (provider.key === null) return { status: "failed" };
       // A key for a server over plain http that isn't on this computer is never kept (#976).
-      if (file.provider.kind === "server" && !keySafeAt(file.provider.baseUrl)) {
-        return { status: "insecure-server" };
-      }
-      const [url, name] =
-        file.provider.kind === "openrouter"
-          ? [`${OPENROUTER_BASE_URL}/key`, OPENROUTER_KEY]
-          : [`${file.provider.baseUrl}/models`, SERVER_KEY];
-      const checked = await checkKey(url, key);
+      if (!provider.keySafe) return { status: "insecure-server" };
+      const checked = await checkKey(provider.key.checkUrl, key);
       if (checked !== "ok") return { status: checked };
-      if (!(await keep(name, key))) return { status: "keychain-unavailable" };
+      if (!(await keep(provider.key.name, key))) return { status: "keychain-unavailable" };
       await changed();
       return { status: "signed-in" };
     },
     models: async () => {
       const file = await read();
-      const key =
-        file.provider.kind === "server"
-          ? ((await options.credentials.get(SERVER_KEY)) ?? undefined)
-          : undefined;
-      // A key never travels unencrypted to another computer (#976), here as in the chat client.
-      if (
-        file.provider.kind !== "openrouter" &&
-        key !== undefined &&
-        !keySafeAt(file.provider.baseUrl)
-      ) {
-        return { status: "insecure-server" };
-      }
-      const result =
-        file.provider.kind === "openrouter"
-          ? await openRouterModels(options.fetchFn, file.allowRetainingModels)
-          : await serverModels(options.fetchFn, file.provider.baseUrl, key);
+      const result = await providerOf(file.provider).models(
+        options.fetchFn,
+        file.allowRetainingModels,
+        options.credentials,
+      );
       if (result.status !== "ok") return result;
       listed = result.models;
       // A first list preselects Webforge's tested default (§2).
@@ -713,7 +653,8 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
       if (current.reach !== "this-computer" && !(await service.siteConsent(session)).allowed) {
         return { status: "consent-needed" };
       }
-      if (current.provider.kind === "openrouter" && !current.provider.signedIn) {
+      // A provider one signs in to (OpenRouter), not signed in.
+      if ("signedIn" in current.provider && !current.provider.signedIn) {
         return { status: "not-signed-in" };
       }
       if (current.model === null) return { status: "no-model" };

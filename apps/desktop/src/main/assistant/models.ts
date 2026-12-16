@@ -58,7 +58,8 @@ const zdrSchema = listOf(
 
 const localSchema = listOf(z.looseObject({ id: z.string().min(1).max(200) }));
 
-type ModelList =
+/** The models a provider offers, or why there are none. */
+export type ModelList =
   | { readonly status: "ok"; readonly models: AssistantModel[] }
   | { readonly status: AssistantErrorCode };
 
