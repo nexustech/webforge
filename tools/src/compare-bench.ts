@@ -17,7 +17,7 @@
 //
 // This file has no relative imports so Node can run it directly with type stripping.
 
-import { appendFileSync, existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { z } from "zod";
 
@@ -48,29 +48,29 @@ export function parseThresholds(json: string): Thresholds {
 
 const resultSchema = z.object({
   latency: z.object({ p50: z.number().nonnegative().optional(), mean: z.number().nonnegative() }),
+  /** Written by `bench/src/measure.ts` when the benchmark ran bundled (#2226). */
+  bundled: z.literal(true).optional(),
 });
 
-/**
- * The file `bench/build.ts` writes in a run's results folder when its benchmarks ran bundled. It
- * isn't a result: `readRun` reads `.json` files only.
- */
-export const BUNDLED_MARKER = "bundled";
-
-/** Whether the benchmarks of the run in `dir` ran bundled (#2226). */
-export function ranBundled(dir: string): boolean {
-  return existsSync(join(dir, BUNDLED_MARKER));
+/** Each result in a run's results folder, by its benchmark's name (the file's, less `.json`). */
+function results(dir: string): [string, z.infer<typeof resultSchema>][] {
+  return readdirSync(dir)
+    .filter((file) => file.endsWith(".json"))
+    .sort()
+    .map((file) => [
+      basename(file, ".json"),
+      resultSchema.parse(JSON.parse(readFileSync(join(dir, file), "utf8"))),
+    ]);
 }
 
-/** The median of each benchmark in a run's results folder, by its name (the file's, less `.json`). */
+/** The median of each benchmark in a run's results folder, by its name. */
 export function readRun(dir: string): Map<string, number> {
-  const medians = new Map<string, number>();
-  for (const file of readdirSync(dir)
-    .filter((each) => each.endsWith(".json"))
-    .sort()) {
-    const { latency } = resultSchema.parse(JSON.parse(readFileSync(join(dir, file), "utf8")));
-    medians.set(basename(file, ".json"), latency.p50 ?? latency.mean);
-  }
-  return medians;
+  return new Map(results(dir).map(([name, { latency }]) => [name, latency.p50 ?? latency.mean]));
+}
+
+/** Whether every benchmark of the run in `dir` ran bundled (ADR 0022 decision 5, #2226). */
+export function ranBundled(dir: string): boolean {
+  return results(dir).every(([, result]) => result.bundled === true);
 }
 
 /** Whether `head` is too slow against `base` under `threshold`. */
@@ -160,21 +160,13 @@ export function compareFromArgs(args: readonly string[]): {
   const base = foldersAfter(args, "--base");
   const head = foldersAfter(args, "--head");
   const comparisons = compareRuns(base.map(readRun), head.map(readRun), thresholds);
-  const how = (dirs: readonly string[]) =>
-    dirs.map((dir) => (ranBundled(dir) ? "bundled" : "through vitest's module runner"));
-  const kinds = new Set([...how(base), ...how(head)]);
-  if (kinds.size > 1) {
-    // What would make them comparable: a base from before the bundling is gated again once the
-    // bundling is on `main`; a head from before it (locally) needs it merged in.
-    const next = how(base).every((kind) => kind !== "bundled")
-      ? "The base predates the bundling: they're compared again once it's on main."
-      : "Merge main into the head to compare them.";
+  const bundled = [...base, ...head].map(ranBundled);
+  if (bundled.includes(true) && bundled.includes(false)) {
     return {
       ok: true,
       report:
-        `Not comparable, so not gated: the base's benchmarks ran ${[...new Set(how(base))].join(" and ")}, ` +
-        `the head's ${[...new Set(how(head))].join(" and ")} (#2226, ADR 0022 decision 5). ` +
-        `${next}\n\n${formatComparison(comparisons, false)}`,
+        "Not comparable, so not gated: some runs' benchmarks ran bundled, some through vitest's " +
+        `module runner (#2226, ADR 0022 decision 5).\n\n${formatComparison(comparisons, false)}`,
     };
   }
   const regressed = comparisons.filter((each) => each.regressed);
@@ -190,8 +182,5 @@ export function compareFromArgs(args: readonly string[]): {
 if (import.meta.main) {
   const { ok, report } = compareFromArgs(process.argv.slice(2));
   (ok ? console.log : console.error)(report);
-  // The job's summary shows it too, so a pair that wasn't gated says why where it's seen.
-  const summary = process.env.GITHUB_STEP_SUMMARY;
-  if (summary !== undefined) appendFileSync(summary, `\`\`\`\n${report}\n\`\`\`\n`);
   if (!ok) process.exitCode = 1;
 }

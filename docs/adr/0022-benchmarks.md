@@ -36,7 +36,7 @@ Vitest 5 changed its benchmarks. They are tests in `*.bench.ts` files, run by `v
    - `bench/thresholds.json` gives a benchmark more room, with the spread that needed it.
    - Nightly, and from "Run workflow", the base is the commit itself, so the job measures the runner's own spread.
    - When the base has no `bench/` yet, the head runs once and nothing is compared.
-   - Only like is compared with like (#2226): two runs whose benchmarks ran bundled (decision 5), or two that didn't. A pair that differs is timed and shown, but passes, and the job's summary says why.
+   - Only like is compared with like (#2226): two runs whose benchmarks ran bundled (decision 5), or two that didn't. Each result says whether it ran bundled, so a run's results can't be mistaken for another's. A pair that differs is timed and shown, but passes, and the report says why.
      - On CI that's only the run of the PR that brought the bundling, whose base predates it. A PR's head is its merge with `main`, so every later PR has the bundling on both sides.
      - Locally, it's a comparison across that change in either direction. The report says what would make the pair comparable.
 4. **The §10 budgets aren't asserted by the benchmarks.** Each prints its budget beside its median. The budgets are checked where §10 means them: the app's own end-to-end timings (`pnpm e2e:perf`), on the Windows and macOS reference machines (5.1's later parts). They fail the job on Windows, and on macOS are reported only (#2386, ADR 0007's last addendum).
@@ -55,7 +55,7 @@ Vitest 5 changed its benchmarks. They are tests in `*.bench.ts` files, run by `v
      - The history, storage, Site Check and the theme's contrast are core packages, with no React.
      - So the bundles don't apply it.
    - **Each workspace module keeps its own place:** its `import.meta.url` and `import.meta.dirname` are its source's, not the bundle's. The pipeline finds the image codecs, Tailwind's stylesheets and the fonts from its own place, and the test kit its fixtures; the app's bundles bring those in by plugins of their own.
-   - `build.ts` removes the last build's bundles first, so a build that fails part way never leaves stale ones to run. It leaves `bench/dist/types`, TypeScript's. It writes a `bundled` file in `bench/results/`, which `compare-bench.ts` reads to compare only like with like (decision 3).
+   - `build.ts` removes the last build's bundles first, so a build that fails part way never leaves stale ones to run. It leaves `bench/dist/types`, TypeScript's. It defines `process.env.WEBFORGE_BENCH_BUNDLED`, so `measure.ts` adds `bundled: true` to each result it writes, which `compare-bench.ts` reads to compare only like with like (decision 3). The flag is in each result, not the folder, so a result an older run left behind still says how it ran.
    - What this still isn't is the app's exact output: the renderer's minified bundle, and electron-vite's own plugins. That matters far less than the runner's getters.
 
 ## Consequences
@@ -103,4 +103,5 @@ Vitest 5 changed its benchmarks. They are tests in `*.bench.ts` files, run by `v
 
 - **A baseline committed from one CI run, as Vitest's guide suggests.** Runner speed would fail PRs.
 - **A baseline from the last nightly run, as an artifact.** It has the same problem, plus a store to keep.
+- **Vitest's `experimental.viteModuleRunner: false`, rather than bundling (#2226).** Node's own loader would run the source without the runner's getters, but it can't strip JSX, so the site components' `.tsx` files would need a load hook of their own. It's experimental, `NODE_ENV` would need setting another way, and separate modules are further from what ships than a bundle.
 - **`pnpm e2e:perf` in every PR's CI.** ADR 0007 measured its noise. The whole app, end to end, varies too much between runs to gate at 20%.

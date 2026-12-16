@@ -1,9 +1,8 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
-  BUNDLED_MARKER,
   compareFromArgs,
   compareRuns,
   DEFAULT_THRESHOLD,
@@ -106,9 +105,9 @@ describe("compareFromArgs: the command line CI runs", () => {
     const folder = join(dir, name);
     mkdirSync(folder);
     for (const [bench, p50] of Object.entries(medians)) {
-      writeFileSync(join(folder, `${bench}.json`), JSON.stringify({ latency: { p50, mean: p50 } }));
+      const result = { latency: { p50, mean: p50 }, ...(bundled ? { bundled: true } : {}) };
+      writeFileSync(join(folder, `${bench}.json`), JSON.stringify(result));
     }
-    if (bundled) writeFileSync(join(folder, BUNDLED_MARKER), "bundled\n");
     return folder;
   };
 
@@ -146,55 +145,27 @@ describe("compareFromArgs: the command line CI runs", () => {
     expect(compareFromArgs(["--base", ...base, "--head", ...head]).ok).toBe(false);
   });
 
-  it("times a bundled run against one through the runner, either way round, and gates neither (#2226)", () => {
-    // A branch from before the bundling against main after it: the head about twice as slow.
-    const behind = compareFromArgs([
+  // Each round's [base, head] bundled or not: across the sides, and within one (#2226).
+  it.each<[string, [boolean, boolean], [boolean, boolean]]>([
+    ["a bundled base, a head through the runner", [true, false], [true, false]],
+    ["a base through the runner, a bundled head", [false, true], [false, true]],
+    ["rounds that differ within one side", [true, true], [false, true]],
+  ])("times %s, and gates it not", (_, [base1, head1], [base2, head2]) => {
+    const outcome = compareFromArgs([
       "--base",
-      results("base-1", { commit: 10 }),
-      results("base-2", { commit: 10 }),
+      results("base-1", { commit: 10 }, base1),
+      results("base-2", { commit: 10 }, base2),
       "--head",
-      results("head-1", { commit: 21 }, false),
-      results("head-2", { commit: 21 }, false),
+      results("head-1", { commit: 21 }, head1),
+      results("head-2", { commit: 21 }, head2),
     ]);
-    expect(behind).toEqual({
+    expect(outcome).toEqual({
       ok: true,
       report:
-        "Not comparable, so not gated: the base's benchmarks ran bundled, the head's through vitest's " +
-        "module runner (#2226, ADR 0022 decision 5). Merge main into the head to compare them.\n\n" +
+        "Not comparable, so not gated: some runs' benchmarks ran bundled, some through vitest's " +
+        "module runner (#2226, ADR 0022 decision 5).\n\n" +
         "timed     commit                   best 21.0 ms against 10.0 ms, rounds ×2.10 ×2.10",
     });
-    // The first PR's run: a base through the runner, a bundled head.
-    const first = compareFromArgs([
-      "--base",
-      results("old-1", { commit: 21 }, false),
-      "--head",
-      results("new-1", { commit: 10 }),
-    ]);
-    expect(first.ok).toBe(true);
-    expect(first.report).toContain(
-      "the base's benchmarks ran through vitest's module runner, the head's bundled (#2226, ADR 0022 decision 5). The base predates the bundling: they're compared again once it's on main.",
-    );
-    // Rounds that differ within one side aren't compared either.
-    const mixed = compareFromArgs([
-      "--base",
-      results("mixed-1", { commit: 10 }),
-      results("mixed-2", { commit: 10 }, false),
-      "--head",
-      results("same-1", { commit: 30 }),
-      results("same-2", { commit: 30 }),
-    ]);
-    expect(mixed.ok).toBe(true);
-    expect(mixed.report).toContain(
-      "the base's benchmarks ran bundled and through vitest's module runner, the head's bundled",
-    );
-  });
-});
-
-describe("the bundled run's marker", () => {
-  it("is the name bench/build.ts writes it by (#2226)", () => {
-    // Written in two places, as compare-bench.ts can't import from bench/: this holds them together.
-    const build = readFileSync(join(import.meta.dirname, "../../bench/build.ts"), "utf8");
-    expect(build).toContain(`const BUNDLED_MARKER = "${BUNDLED_MARKER}";`);
   });
 });
 
@@ -213,15 +184,21 @@ describe("readRun", () => {
     );
     writeFileSync(join(dir, "export-full.json"), JSON.stringify({ latency: { mean: 670 } }));
     writeFileSync(join(dir, "notes.txt"), "not a result");
-    // The marker of a bundled run isn't a result either (#2226).
-    expect(ranBundled(dir)).toBe(false);
-    writeFileSync(join(dir, BUNDLED_MARKER), "bundled\n");
-    expect(ranBundled(dir)).toBe(true);
     expect(readRun(dir)).toEqual(
       new Map([
         ["export-full", 670],
         ["history-jump", 3.3],
       ]),
     );
+  });
+
+  it("says a run ran bundled only if every result does (#2226)", () => {
+    const result = (bundled: boolean) =>
+      JSON.stringify({ latency: { mean: 1 }, ...(bundled ? { bundled: true } : {}) });
+    writeFileSync(join(dir, "a.json"), result(true));
+    expect(ranBundled(dir)).toBe(true);
+    // A result left by an older run in the same folder.
+    writeFileSync(join(dir, "b.json"), result(false));
+    expect(ranBundled(dir)).toBe(false);
   });
 });

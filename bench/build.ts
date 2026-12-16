@@ -6,19 +6,13 @@
 // their dependencies inlined and nothing split out: a chunk it imported would go through the runner
 // too. `vitest bench` then runs the bundles (`vitest.config.ts`).
 
-import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, rmSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { type BuildOptions, build, type Plugin } from "rolldown";
 
 const here = import.meta.dirname;
 const dist = join(here, "dist");
-
-/**
- * The file in a run's results that says its benchmarks ran bundled. `tools/src/compare-bench.ts`
- * looks for it by this name: it compares two runs only if both have it, or neither (#2226).
- */
-const BUNDLED_MARKER = "bundled";
 
 /**
  * Each workspace module keeps its own `import.meta.url` and `import.meta.dirname`, the paths it has
@@ -34,15 +28,12 @@ const ownPlace: Plugin = {
     filter: { id: { exclude: /[\\/]node_modules[\\/]/ } },
     handler(code, id) {
       if (!code.includes("import.meta.")) return null;
-      const place: Record<string, string> = {
-        url: pathToFileURL(id).href,
-        dirname: dirname(id),
-        filename: id,
-      };
+      const place = { url: pathToFileURL(id).href, dirname: dirname(id), filename: id };
       // Each swap stays on its line, so the source map's lines still hold (`map: null`).
       return {
-        code: code.replace(/\bimport\.meta\.(url|dirname|filename)\b/g, (whole, key: string) =>
-          place[key] === undefined ? whole : JSON.stringify(place[key]),
+        code: code.replace(
+          /\bimport\.meta\.(url|dirname|filename)\b/g,
+          (_, key: keyof typeof place) => JSON.stringify(place[key]),
         ),
         map: null,
       };
@@ -58,9 +49,7 @@ if (existsSync(dist)) {
   }
 }
 
-const entries = readdirSync(join(here, "src"))
-  .filter((file) => file.endsWith(".bench.ts"))
-  .sort();
+const entries = readdirSync(join(here, "src")).filter((file) => file.endsWith(".bench.ts"));
 if (entries.length === 0) throw new Error("No benchmarks in bench/src");
 
 await build(
@@ -85,7 +74,12 @@ await build(
         // The site components' JSX, as their own tsconfig compiles it (`react-jsx`).
         jsx: "react-jsx",
         // React's production build, as the app's bundles have, not its development checks.
-        define: { "process.env.NODE_ENV": JSON.stringify("production") },
+        define: {
+          "process.env.NODE_ENV": JSON.stringify("production"),
+          // Each result says it ran bundled (`measure.ts`), so two runs are compared only if both
+          // did, or neither (#2226, `tools/src/compare-bench.ts`).
+          "process.env.WEBFORGE_BENCH_BUNDLED": JSON.stringify("true"),
+        },
       },
       // `__PURE__` annotations are ignored: React's `jsx` calls and others carry them, and a benchmark
       // that called one without using its result would time nothing (critique point 2).
@@ -103,8 +97,3 @@ await build(
     }),
   ),
 );
-
-// The results folder says how its benchmarks ran, for the comparison of two commits.
-const results = join(here, "results");
-if (!existsSync(results)) mkdirSync(results, { recursive: true });
-writeFileSync(join(results, BUNDLED_MARKER), "Each benchmark ran bundled (bench/build.ts).\n");
