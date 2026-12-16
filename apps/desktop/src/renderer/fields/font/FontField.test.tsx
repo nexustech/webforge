@@ -177,6 +177,22 @@ describe("the font field (2.3a)", () => {
     expect(picker.getByRole("button", { name: "Browse All Fonts" })).toBeTruthy();
   });
 
+  it("says it's listing the fonts to download once that has taken a second (#2009)", async () => {
+    const { user } = setUp(
+      undefined,
+      fakeFonts(undefined, () => new Promise(() => undefined)),
+    );
+    await user.click(screen.getByRole("button", { name: "Headings Inter" }));
+    const picker = within(screen.getByRole("dialog", { name: "Choose a Font" }));
+    await user.click(picker.getByRole("button", { name: "Browse All Fonts" }));
+    expect(picker.queryByText("Listing the fonts there are to download…")).toBeNull();
+    expect(
+      await picker.findByText("Listing the fonts there are to download…", undefined, {
+        timeout: 2000,
+      }),
+    ).toBeTruthy();
+  });
+
   it("asks for a font when it has none", () => {
     setUp(null);
 

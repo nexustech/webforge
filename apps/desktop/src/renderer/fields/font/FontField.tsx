@@ -3,6 +3,7 @@ import {
   type FieldRenderer,
   type FieldRendererProps,
   Input,
+  Loading,
   Picker,
   type PickerItem,
 } from "@webforge/editor-ui";
@@ -196,13 +197,11 @@ export function FontField({
     ...(toDownload.length === 0 ? [] : [t("fonts.category.toDownload")]),
   ];
   const browseLine =
-    browse.status === "loading"
-      ? t("fonts.browse.loading")
-      : browse.status === "failed"
-        ? t(browse.reason === "offline" ? "fonts.browse.offline" : "fonts.browse.failed")
-        : browse.status === "listed"
-          ? plural("fonts.browse.listed", toDownload.length)
-          : undefined;
+    browse.status === "failed"
+      ? t(browse.reason === "offline" ? "fonts.browse.offline" : "fonts.browse.failed")
+      : browse.status === "listed"
+        ? plural("fonts.browse.listed", toDownload.length)
+        : undefined;
   const busy = status !== null && "downloading" in status;
 
   return (
@@ -297,6 +296,9 @@ export function FontField({
                 {t("fonts.browse")}
               </Button>
             ) : null}
+            <Loading busy={browse.status === "loading"} className="items-start text-xs">
+              {t("fonts.browse.loading")}
+            </Loading>
             {browseLine === undefined ? null : (
               <span aria-live="polite" className="text-xs text-muted-foreground">
                 {browseLine}

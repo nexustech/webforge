@@ -78,7 +78,6 @@ export const publish = {
     "What kind of host works, and other ways to put your website online.",
   "publish.destinations.add": "Add Destination",
   // Opening the dialog itself, where Netlify isn't offered: "…", as it asks first (#1445).
-  "publish.destinations.addOne": "Add Destination…",
   "publish.destinations.close": "Close",
   "publish.destinations.where": "{host} · {folder}",
   "publish.destinations.netlifySite": "Netlify: {url}",

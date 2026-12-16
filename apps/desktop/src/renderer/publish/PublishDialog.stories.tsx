@@ -52,7 +52,7 @@ const publishWith = (listed: ListedDestination[]): PublishDialogApi => ({
   chooseKeyFile: async () => ({ status: "cancelled" }),
 });
 
-/** Netlify offered (4.4b), with no sign-in through its page; nothing it's asked for works. */
+/** Netlify (4.4b), with no sign-in through its page; nothing it's asked for works. */
 const NETLIFY: NetlifyPublishApi = {
   canSignIn: false,
   signIn: async () => ({ status: "failed", reason: "not-set-up" }),
@@ -73,9 +73,11 @@ const meta = {
   args: {
     open: true,
     publish: publishWith(SOME),
+    netlify: NETLIFY,
     sessionId: () => "0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f",
     notify: () => undefined,
     onSaved: () => undefined,
+    onListed: () => undefined,
     onPublish: () => undefined,
     onClose: () => undefined,
   },
@@ -117,7 +119,7 @@ export const RepublishWithUnpublished: Story = {
  * open, and Close and Next.
  */
 export const None: Story = {
-  args: { publish: publishWith([]), netlify: NETLIFY },
+  args: { publish: publishWith([]) },
   decorators: [
     (Story) => (
       <HelpProvider open={() => undefined}>
@@ -127,7 +129,7 @@ export const None: Story = {
   ],
 };
 
-/** With Netlify offered (4.4b): a Netlify destination listed by its site's address. */
+/** A Netlify destination (4.4b), listed by its site's address. */
 export const WithNetlify: Story = {
   args: {
     publish: publishWith([
@@ -144,6 +146,5 @@ export const WithNetlify: Story = {
         trust: {},
       },
     ]),
-    netlify: NETLIFY,
   },
 };

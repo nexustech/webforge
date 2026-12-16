@@ -4,11 +4,14 @@ import {
   FormPane,
   type FormSchema,
   type FormSpec,
+  Loading,
 } from "@webforge/editor-ui";
 import { reason, t } from "@webforge/i18n";
 import { DESTINATION_NAME_MAX, SECRET_MAX } from "@webforge/model";
 import { useEffect, useRef, useState } from "react";
 import { callMain } from "../call-main.js";
+import type { Loaded } from "../editor/loaded.js";
+import { useLoaded } from "../editor/use-loaded.js";
 import "../shell/form-messages.js";
 
 /**
@@ -113,12 +116,11 @@ const NEW_SITE = "new";
 /** The longest name Netlify takes for a site (its subdomain). */
 const SITE_NAME_MAX = 63;
 
-/** Where the dialog is with Netlify. */
-type Sites =
-  | { readonly status: "none" }
-  | { readonly status: "loading" }
-  | { readonly status: "listed"; readonly sites: readonly NetlifySite[] }
-  | { readonly status: "failed"; readonly reason: NetlifyFailure };
+/**
+ * The account's sites, once there's a sign-in to ask with: main's answer, listed or why not.
+ * Nothing before signing in.
+ */
+type Sites = Loaded<Awaited<ReturnType<NetlifyDestinationApi["sites"]>>> | undefined;
 
 /** What signing in is doing. */
 type Signing =
@@ -160,7 +162,6 @@ export function NetlifyDestinationForm({
   const [account, setAccount] = useState<NetlifyAccount | undefined>(
     editing?.signedIn === true ? { saved: editing.id } : undefined,
   );
-  const [sites, setSites] = useState<Sites>({ status: "none" });
   const [signing, setSigning] = useState<Signing>({ status: "idle" });
   // Gone: a sign-in that ends after it is let go, not held for a form that's gone.
   const closed = useRef(false);
@@ -184,25 +185,16 @@ export function NetlifyDestinationForm({
     };
   }, []);
 
-  // The account's sites, once there's a sign-in to ask with. On `sites` alone, so a Netlify API
-  // object made again on a render asks no more.
+  // The account's sites, once there's a sign-in to ask with. Keyed on `sites` alone, so a Netlify
+  // API object made again on a render asks no more. A call that fails is logged (#2009).
   const { sites: listSites } = netlify;
-  useEffect(() => {
-    if (account === undefined) return undefined;
-    let current = true;
-    setSites({ status: "loading" });
-    listSites(account).then(
-      (result) => {
-        if (current) setSites(result);
-      },
-      () => {
-        if (current) setSites({ status: "failed", reason: "failed" });
-      },
-    );
-    return () => {
-      current = false;
-    };
-  }, [account, listSites]);
+  const read = useLoaded(
+    account === undefined ? undefined : [account, listSites],
+    // Asked only with a sign-in: without one, the key is undefined and nothing is asked.
+    () => (account === undefined ? Promise.reject(new Error("No sign-in")) : listSites(account)),
+    { context: "publish.netlify.sites" },
+  );
+  const sites: Sites = account === undefined ? undefined : read;
 
   const signIn = async (via: "browser" | "token", token = "") => {
     setSigning({ status: "waiting", via });
@@ -232,7 +224,7 @@ export function NetlifyDestinationForm({
     }
   };
 
-  const listed = sites.status === "listed" ? sites.sites : [];
+  const listed = listedIn(sites) ?? [];
   const siteOf = (id: string) => listed.find((site) => site.id === id);
 
   const spec: FormSpec<NetlifyValues, NetlifySaved> = {
@@ -286,8 +278,9 @@ export function NetlifyDestinationForm({
 
 /** The fields: the name, the token, and once there's a sign-in, the site picker. */
 function fieldsFor(values: NetlifyValues, sites: Sites, savedSignIn: boolean): FormField[] {
+  const listed = listedIn(sites);
   const picker: FormField[] =
-    sites.status === "listed"
+    listed !== undefined
       ? [
           {
             kind: "select",
@@ -297,7 +290,7 @@ function fieldsFor(values: NetlifyValues, sites: Sites, savedSignIn: boolean): F
             options: [
               // Nothing chosen yet: a select shows its first option, so it says so.
               { value: "", label: t("publish.netlify.site.choose") },
-              ...sites.sites.map((site) => ({
+              ...listed.map((site) => ({
                 value: site.id,
                 label:
                   site.url === undefined
@@ -455,23 +448,33 @@ function SignIn({
   );
 }
 
-/** The site picker's state: loading, or why it failed. */
+/** The account's sites, once listed. */
+function listedIn(sites: Sites): readonly NetlifySite[] | undefined {
+  return sites?.status === "ready" && sites.value.status === "listed"
+    ? sites.value.sites
+    : undefined;
+}
+
+/** The site picker's state: loading, or why it failed (main's reason, or a call that failed). */
 function SiteStatus({ sites }: { readonly sites: Sites }) {
-  if (sites.status === "loading") {
-    return (
-      <p role="status" className="text-sm text-muted-foreground">
+  const failed =
+    sites?.status === "failed"
+      ? "failed"
+      : sites?.status === "ready" && sites.value.status === "failed"
+        ? sites.value.reason
+        : undefined;
+  return (
+    <>
+      <Loading busy={sites?.status === "loading"} className="items-start text-sm">
         {t("publish.netlify.loadingSites")}
-      </p>
-    );
-  }
-  if (sites.status === "failed") {
-    return (
-      <p role="alert" className="text-sm text-destructive-text">
-        {netlifyFailureMessage(sites.reason)}
-      </p>
-    );
-  }
-  return null;
+      </Loading>
+      {failed !== undefined && (
+        <p role="alert" className="text-sm text-destructive-text">
+          {netlifyFailureMessage(failed)}
+        </p>
+      )}
+    </>
+  );
 }
 
 /**
@@ -487,25 +490,17 @@ function VisitorAccess({
   readonly account: NetlifyAccount;
   readonly siteId: string;
 }) {
-  const [checked, setChecked] = useState<{
-    readonly siteId: string;
-    readonly protected: boolean;
-  }>();
-  useEffect(() => {
-    let current = true;
-    check(account, siteId).then(
-      (result) => {
-        if (current && result.status === "checked") {
-          setChecked({ siteId, protected: result.protected });
-        }
-      },
-      () => undefined,
-    );
-    return () => {
-      current = false;
-    };
-  }, [check, account, siteId]);
-  if (checked?.siteId !== siteId || !checked.protected) return null;
+  // A call that fails is logged, and says nothing here (#2009).
+  const checked = useLoaded([check, account, siteId], () => check(account, siteId), {
+    context: "publish.netlify.checkAccess",
+  });
+  if (
+    checked.status !== "ready" ||
+    checked.value.status !== "checked" ||
+    !checked.value.protected
+  ) {
+    return null;
+  }
   return (
     <div
       role="alert"

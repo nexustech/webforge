@@ -15,8 +15,12 @@ import { registerAssistantPanel } from "./register-assistant-panel.js";
 afterEach(cleanup);
 
 /** The panel on a site, its component drawn as the window would. */
-function shown(options: FakeAssistantOptions = {}) {
+function shown(
+  options: FakeAssistantOptions = {},
+  before: (api: ReturnType<typeof createFakeAssistant>) => void = () => undefined,
+) {
   const api = createFakeAssistant({ delayMs: 0, ...options });
+  before(api);
   const send = vi.spyOn(api, "send");
   const session = sessionWith();
   const openSettings = vi.fn();
@@ -55,6 +59,14 @@ function shown(options: FakeAssistantOptions = {}) {
 }
 
 describe("the assistant's panel (6.9c)", () => {
+  it("says it's loading once its status has taken a second to read (#2009)", async () => {
+    shown({}, (api) => {
+      vi.spyOn(api, "status").mockReturnValue(new Promise(() => undefined));
+    });
+    expect(screen.queryByText("Loading…")).toBeNull();
+    expect(await screen.findByText("Loading…", undefined, { timeout: 2000 })).toBeTruthy();
+  });
+
   it("sends nothing before the site's yes, and nothing after a no (AIA-6)", async () => {
     const { send, user } = shown({ siteConsent: { asked: false, allowed: false } });
     const ask = await screen.findByRole("region", { name: /Use the assistant on/ });

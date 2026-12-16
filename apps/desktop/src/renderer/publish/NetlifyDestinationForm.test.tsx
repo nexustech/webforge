@@ -365,4 +365,51 @@ describe("a Netlify publish destination (4.4b, F-PB-1)", () => {
     await offline.connect("nfp_token");
     expect((await screen.findByRole("alert")).textContent).toContain("Netlify couldn't be reached");
   });
+
+  it("says it's getting the sites while they're read, then lists them (#2009)", async () => {
+    const read = Promise.withResolvers<Awaited<ReturnType<NetlifyDestinationApi["sites"]>>>();
+    const { connect } = setUp(fakeNetlify({ sites: vi.fn(() => read.promise) }));
+    // Before signing in, nothing is read, and nothing says so.
+    expect(screen.queryByText("Getting your Netlify sites…")).toBeNull();
+    await connect("nfp_token");
+    expect(
+      await screen.findByText("Getting your Netlify sites…", undefined, { timeout: 2000 }),
+    ).toBeTruthy();
+    expect(screen.queryByLabelText("Netlify site")).toBeNull();
+
+    read.resolve({ status: "listed", sites: [SHOP] });
+    expect(await screen.findByLabelText("Netlify site")).toBeTruthy();
+    expect(screen.queryByText("Getting your Netlify sites…")).toBeNull();
+  });
+
+  it("logs a sites list or access check whose call fails, and says only the list's (#2009)", async () => {
+    const logs = watchLogs();
+    const unlisted = setUp(
+      fakeNetlify({
+        sites: vi.fn(async () => {
+          throw new Error("No answer");
+        }),
+      }),
+    );
+    await unlisted.connect("nfp_token");
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Netlify didn't answer as expected. Try again.",
+    );
+    await waitFor(() => expect(logs.holds("publish.netlify.sites")).toBe(true));
+    cleanup();
+
+    const unchecked = setUp(
+      fakeNetlify({
+        checkAccess: vi.fn(async () => {
+          throw new Error("No answer");
+        }),
+      }),
+    );
+    await unchecked.connect("nfp_token");
+    await unchecked.user.selectOptions(await screen.findByLabelText("Netlify site"), STAGING.id);
+    await waitFor(() => expect(logs.holds("publish.netlify.checkAccess")).toBe(true));
+    // A warning, not a block: a check that can't be made says nothing.
+    expect(screen.queryByRole("alert")).toBeNull();
+    logs.stop();
+  });
 });
