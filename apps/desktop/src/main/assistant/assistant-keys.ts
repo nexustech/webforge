@@ -10,9 +10,10 @@ import type { OpenRouterSignIn } from "./openrouter-sign-in.js";
 /**
  * The assistant's keys (#2004): OpenRouter's sign-in, a key typed for a server, and the model
  * list, which a provider gives with its key. Keys are kept only in the credential store (ADR
- * 0026 §2), each checked with one request first.
+ * 0026 §2); a key typed in Settings is checked with one request before it's kept.
  */
 
+/** What signing in to OpenRouter came to, as the window hears it. */
 type SignInResult = Awaited<ReturnType<AssistantApi["signIn"]>>;
 
 export type AssistantKeysOptions = {
