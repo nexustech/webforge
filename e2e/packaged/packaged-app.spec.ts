@@ -13,6 +13,7 @@ import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { extractFile } from "@electron/asar";
 import { FuseState, FuseV1Options, getCurrentFuseWire } from "@electron/fuses";
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { FORMAT_VERSION, ProjectStore } from "@webforge/storage";
@@ -21,6 +22,7 @@ import { startSftpServer } from "@webforge/test-utils/sftp";
 import { FONT_BUDGET_BYTES, FONT_CATALOGUE } from "@webforge/themes";
 import { placeCaret } from "../app/caret.js";
 import { desktopVersion } from "../app/launch.js";
+import { reactDevelopmentIn } from "../app/react-build.js";
 import { IDLE_MS, saveStatus } from "../app/save-status.js";
 import { CANVAS_FRAME } from "../app/selectors.js";
 import { appWindow, prepareCloseAsAPerson, startOverCdp } from "../cdp-app.js";
@@ -192,6 +194,14 @@ test("carries Webforge's icon: in the executable on Windows, in the bundle on ma
     const exe = readFileSync(executable);
     for (const png of icoImages()) expect(exe.includes(png)).toBe(true);
   }
+});
+
+test("ships the export worker on React's production build, from app.asar (#2539)", () => {
+  const dir = resourcesDir();
+  test.skip(dir === undefined, "Linux is not a release target");
+  if (dir === undefined) return;
+  const worker = extractFile(join(dir, "app.asar"), join("out", "main", "export-worker.js"));
+  expect(reactDevelopmentIn(worker.toString("utf8"))).toBeUndefined();
 });
 
 test("ships every catalogue font beside app.asar, byte for byte, within the font budget (2.2)", () => {
