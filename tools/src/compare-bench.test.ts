@@ -3,11 +3,13 @@ import { join } from "node:path";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+  BUNDLED_MARKER,
   compareFromArgs,
   compareRuns,
   DEFAULT_THRESHOLD,
   formatComparison,
   parseThresholds,
+  ranBundled,
   readRun,
   slower,
 } from "./compare-bench.js";
@@ -96,13 +98,17 @@ describe("compareFromArgs: the command line CI runs", () => {
     dir = tempDir();
   });
 
-  /** A results folder `name` with `medians`, as `pnpm bench` writes them. */
-  const results = (name: string, medians: Record<string, number>) => {
+  /**
+   * A results folder `name` with `medians`, as `pnpm bench` writes them: with the marker of a
+   * bundled run (#2226) unless `bundled` is false, as a run from before the bundling has none.
+   */
+  const results = (name: string, medians: Record<string, number>, bundled = true) => {
     const folder = join(dir, name);
     mkdirSync(folder);
     for (const [bench, p50] of Object.entries(medians)) {
       writeFileSync(join(folder, `${bench}.json`), JSON.stringify({ latency: { p50, mean: p50 } }));
     }
+    if (bundled) writeFileSync(join(folder, BUNDLED_MARKER), "bundled\n");
     return folder;
   };
 
@@ -127,6 +133,61 @@ describe("compareFromArgs: the command line CI runs", () => {
     // A thresholds file that isn't there leaves the default.
     expect(compareFromArgs(["--thresholds", join(dir, "none.json"), ...args]).ok).toBe(false);
   });
+
+  it("gates two runs from before the bundling as it did", () => {
+    const base = [
+      results("base-1", { commit: 10 }, false),
+      results("base-2", { commit: 10 }, false),
+    ];
+    const head = [
+      results("head-1", { commit: 14 }, false),
+      results("head-2", { commit: 14 }, false),
+    ];
+    expect(compareFromArgs(["--base", ...base, "--head", ...head]).ok).toBe(false);
+  });
+
+  it("times a bundled run against one through the runner, either way round, and gates neither (#2226)", () => {
+    // A branch from before the bundling against main after it: the head about twice as slow.
+    const behind = compareFromArgs([
+      "--base",
+      results("base-1", { commit: 10 }),
+      results("base-2", { commit: 10 }),
+      "--head",
+      results("head-1", { commit: 21 }, false),
+      results("head-2", { commit: 21 }, false),
+    ]);
+    expect(behind).toEqual({
+      ok: true,
+      report:
+        "Not comparable, so not gated: the base's benchmarks ran bundled, the head's through vitest's " +
+        "module runner (#2226, ADR 0022 decision 5). Merge main to compare them.\n\n" +
+        "timed     commit                   best 21.0 ms against 10.0 ms, rounds ×2.10 ×2.10",
+    });
+    // The first PR's run: a base through the runner, a bundled head.
+    const first = compareFromArgs([
+      "--base",
+      results("old-1", { commit: 21 }, false),
+      "--head",
+      results("new-1", { commit: 10 }),
+    ]);
+    expect(first.ok).toBe(true);
+    expect(first.report).toContain(
+      "the base's benchmarks ran through vitest's module runner, the head's bundled",
+    );
+    // Rounds that differ within one side aren't compared either.
+    const mixed = compareFromArgs([
+      "--base",
+      results("mixed-1", { commit: 10 }),
+      results("mixed-2", { commit: 10 }, false),
+      "--head",
+      results("same-1", { commit: 30 }),
+      results("same-2", { commit: 30 }),
+    ]);
+    expect(mixed.ok).toBe(true);
+    expect(mixed.report).toContain(
+      "the base's benchmarks ran bundled and through vitest's module runner, the head's bundled",
+    );
+  });
 });
 
 describe("readRun", () => {
@@ -144,6 +205,10 @@ describe("readRun", () => {
     );
     writeFileSync(join(dir, "export-full.json"), JSON.stringify({ latency: { mean: 670 } }));
     writeFileSync(join(dir, "notes.txt"), "not a result");
+    // The marker of a bundled run isn't a result either (#2226).
+    expect(ranBundled(dir)).toBe(false);
+    writeFileSync(join(dir, BUNDLED_MARKER), "bundled\n");
+    expect(ranBundled(dir)).toBe(true);
     expect(readRun(dir)).toEqual(
       new Map([
         ["export-full", 670],

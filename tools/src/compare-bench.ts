@@ -9,9 +9,13 @@
 // best median is too slow against the base's best: one lucky-fast base run, or a drift between
 // runs, can't fail CI alone.
 //
+// Only like is compared with like (#2226): runs whose benchmarks were bundled (ADR 0022 decision
+// 5), or runs that weren't. A branch from before the bundling, against a base after it, runs its
+// benchmarks through vitest's module runner, about twice as slow: that pair is timed, not gated.
+//
 // This file has no relative imports so Node can run it directly with type stripping.
 
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { z } from "zod";
 
@@ -43,6 +47,17 @@ export function parseThresholds(json: string): Thresholds {
 const resultSchema = z.object({
   latency: z.object({ p50: z.number().nonnegative().optional(), mean: z.number().nonnegative() }),
 });
+
+/**
+ * The file `bench/build.ts` writes in a run's results folder when its benchmarks ran bundled. It
+ * isn't a result: `readRun` reads `.json` files only.
+ */
+export const BUNDLED_MARKER = "bundled";
+
+/** Whether the benchmarks of the run in `dir` ran bundled (#2226). */
+export function ranBundled(dir: string): boolean {
+  return existsSync(join(dir, BUNDLED_MARKER));
+}
 
 /** The median of each benchmark in a run's results folder, by its name (the file's, less `.json`). */
 export function readRun(dir: string): Map<string, number> {
@@ -103,13 +118,16 @@ export function compareRuns(
   });
 }
 
-/** The comparison as a table for the log: each round's ratio, and the verdict. */
-export function formatComparison(comparisons: readonly Comparison[]): string {
+/**
+ * The comparison as a table for the log: each round's ratio, and the verdict. Runs that can't be
+ * compared (`gated` false) are shown as timed, with no verdict.
+ */
+export function formatComparison(comparisons: readonly Comparison[], gated = true): string {
   const ms = (value: number) => `${value.toFixed(value < 1 ? 3 : 1)} ms`;
   const ratio = (head: number, base: number) => (base === 0 ? "–" : `×${(head / base).toFixed(2)}`);
   const lines = comparisons.map((each) => {
     const rounds = each.rounds.map((round) => ratio(round.head, round.base)).join(" ");
-    const verdict = each.regressed ? "REGRESSED" : "ok";
+    const verdict = !gated ? "timed" : each.regressed ? "REGRESSED" : "ok";
     return `${verdict.padEnd(9)} ${each.name.padEnd(24)} best ${ms(each.best.head)} against ${ms(each.best.base)}, rounds ${rounds}`;
   });
   return lines.join("\n");
@@ -137,11 +155,22 @@ export function compareFromArgs(args: readonly string[]): {
     thresholdsFile !== undefined && existsSync(thresholdsFile)
       ? parseThresholds(readFileSync(thresholdsFile, "utf8"))
       : () => DEFAULT_THRESHOLD;
-  const comparisons = compareRuns(
-    foldersAfter(args, "--base").map(readRun),
-    foldersAfter(args, "--head").map(readRun),
-    thresholds,
-  );
+  const base = foldersAfter(args, "--base");
+  const head = foldersAfter(args, "--head");
+  const comparisons = compareRuns(base.map(readRun), head.map(readRun), thresholds);
+  const how = (dirs: readonly string[]) =>
+    dirs.map((dir) => (ranBundled(dir) ? "bundled" : "through vitest's module runner"));
+  const kinds = new Set([...how(base), ...how(head)]);
+  if (kinds.size > 1) {
+    return {
+      ok: true,
+      report:
+        `Not comparable, so not gated: the base's benchmarks ran ${[...new Set(how(base))].join(" and ")}, ` +
+        `the head's ${[...new Set(how(head))].join(" and ")} (#2226, ADR 0022 decision 5). ` +
+        "Merge main to compare them.\n\n" +
+        formatComparison(comparisons, false),
+    };
+  }
   const regressed = comparisons.filter((each) => each.regressed);
   const report = formatComparison(comparisons);
   return regressed.length === 0
@@ -155,5 +184,8 @@ export function compareFromArgs(args: readonly string[]): {
 if (import.meta.main) {
   const { ok, report } = compareFromArgs(process.argv.slice(2));
   (ok ? console.log : console.error)(report);
+  // The job's summary shows it too, so a pair that wasn't gated says why where it's seen.
+  const summary = process.env.GITHUB_STEP_SUMMARY;
+  if (summary !== undefined) appendFileSync(summary, `\`\`\`\n${report}\n\`\`\`\n`);
   if (!ok) process.exitCode = 1;
 }

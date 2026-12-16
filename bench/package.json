@@ -5,7 +5,7 @@
   "description": "Benchmarks of the editor's and the pipeline's hot paths against architecture §10 (5.1)",
   "type": "module",
   "scripts": {
-    "bench": "vitest bench --run"
+    "bench": "node build.ts && vitest bench --run"
   },
   "devDependencies": {
     "@types/node": "catalog:",
@@ -17,6 +17,8 @@
     "@webforge/storage": "workspace:*",
     "@webforge/test-utils": "workspace:*",
     "@webforge/themes": "workspace:*",
+    "better-sqlite3": "catalog:",
+    "rolldown": "catalog:",
     "vitest": "catalog:"
   }
 }
