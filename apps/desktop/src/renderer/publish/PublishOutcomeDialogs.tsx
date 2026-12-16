@@ -53,7 +53,7 @@ export function createPublishOutcomes(): PublishOutcomes {
     state,
     askReplace: (destination) =>
       new Promise((resolve) => {
-        // Answered once: Replace It closes the dialog too, which would answer again.
+        // Answered once: the dialog and `close` (the window closing it) can both answer.
         let answered = false;
         state.setState({
           shown: {
