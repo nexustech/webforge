@@ -5,6 +5,7 @@ import { optionalLabel } from "@webforge/editor-ui";
 import { formatFileSize, t } from "@webforge/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { VersionSummary } from "../../shared/ipc/versions.js";
+import type { VersionListState } from "../editor/version-history.js";
 import { setFailureLog } from "../log.js";
 import { registriesForTest } from "../testing/fixtures.js";
 import { registerVersionHistoryPanel } from "./register-version-history-panel.js";
@@ -317,6 +318,31 @@ describe("the Version History panel (4.6)", () => {
     await userEvent.click(screen.getByRole("button", { name: t("versionHistory.cleanUp") }));
 
     expect(actions.cleanUp).toHaveBeenCalledOnce();
+  });
+
+  it("says they can't be found in a status already there, so it's read out (#2009)", () => {
+    const shown = (state: VersionListState) => (
+      <VersionHistoryPanel
+        state={state}
+        actions={{
+          preview: vi.fn(),
+          restore: vi.fn(),
+          republish: vi.fn(),
+          rename: vi.fn(),
+          keep: vi.fn(),
+          remove: vi.fn(),
+          openAsNewSite: vi.fn(),
+          cleanUp: vi.fn(),
+        }}
+        onSave={vi.fn()}
+        onDismissCleanUp={vi.fn()}
+        locale="en-GB"
+      />
+    );
+    const { rerender } = render(shown({ status: "loading" }));
+    const waiting = screen.getAllByRole("status");
+    rerender(shown({ status: "failed" }));
+    expect(waiting).toContain(screen.getByText(t("versionHistory.loadFailed")));
   });
 
   it("says when there are no versions yet, while they're found, and when they can't be", async () => {

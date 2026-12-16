@@ -185,8 +185,9 @@ export function NetlifyDestinationForm({
     };
   }, []);
 
-  // The account's sites, once there's a sign-in to ask with. Keyed on `sites` alone, so a Netlify
-  // API object made again on a render asks no more. A call that fails is logged (#2009).
+  // The account's sites, once there's a sign-in to ask with. Keyed on the sign-in and `sites`, not
+  // the Netlify API object, so one made again on a render asks no more. A call that fails is
+  // logged (#2009).
   const { sites: listSites } = netlify;
   const read = useLoaded(
     account === undefined ? undefined : [account, listSites],
@@ -465,7 +466,7 @@ function SiteStatus({ sites }: { readonly sites: Sites }) {
         : undefined;
   return (
     <>
-      <Loading busy={sites?.status === "loading"} className="items-start text-sm">
+      <Loading busy={sites?.status === "loading"} className="items-start">
         {t("publish.netlify.loadingSites")}
       </Loading>
       {failed !== undefined && (

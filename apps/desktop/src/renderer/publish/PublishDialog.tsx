@@ -427,7 +427,11 @@ export function PublishDialog({
               <Loading busy={listed.status === "loading"} className="items-start">
                 {t("publish.destinations.loading")}
               </Loading>
-              {listed.status === "loading" ? null : listed.status === "failed" ? (
+              {listed.status === "loading" ? (
+                // The status that says it couldn't be read, there and empty while it's read: words
+                // put in a status already there are read out; a status added with them often isn't.
+                <p role="status" className="sr-only" />
+              ) : listed.status === "failed" ? (
                 <p role="status" className="text-sm text-destructive-text">
                   {t("publish.destinations.unreadable")}
                 </p>

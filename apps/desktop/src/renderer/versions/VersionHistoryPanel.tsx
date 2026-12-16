@@ -143,11 +143,15 @@ export function VersionHistoryPanel({
           {t("versionHistory.loading")}
         </Loading>
         {listing === undefined ? (
-          state.status === "failed" ? (
-            <p className="m-0 p-3 text-xs text-muted-foreground" role="status">
-              {t("versionHistory.loadFailed")}
-            </p>
-          ) : null
+          // There and empty while they're found, so its words are read out when they come.
+          <p
+            className={
+              state.status === "failed" ? "m-0 p-3 text-xs text-muted-foreground" : "sr-only"
+            }
+            role="status"
+          >
+            {state.status === "failed" ? t("versionHistory.loadFailed") : null}
+          </p>
         ) : listing.versions.length === 0 ? (
           <EmptyState icon={HistoryIcon}>{t("versionHistory.empty")}</EmptyState>
         ) : (

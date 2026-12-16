@@ -100,7 +100,9 @@ async function browsed(fonts: () => FontsApi): Promise<Browse> {
     return result.status === "listed"
       ? { status: "listed", fonts: result.fonts }
       : { status: "failed", reason: result.reason };
-  } catch {
+  } catch (error) {
+    // Logged by its kind, so a failed Browse can be looked into (#2009).
+    reportFailure("fonts.browse", error);
     return { status: "failed", reason: "unknown" };
   }
 }
@@ -299,11 +301,13 @@ export function FontField({
             <Loading busy={browse.status === "loading"} className="items-start text-xs">
               {t("fonts.browse.loading")}
             </Loading>
-            {browseLine === undefined ? null : (
-              <span aria-live="polite" className="text-xs text-muted-foreground">
-                {browseLine}
-              </span>
-            )}
+            {/* There and empty until there's a line, so the line is read out when it comes. */}
+            <span
+              aria-live="polite"
+              className={browseLine === undefined ? "sr-only" : "text-xs text-muted-foreground"}
+            >
+              {browseLine}
+            </span>
           </div>
         }
         onChoose={(item) => {

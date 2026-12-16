@@ -412,4 +412,50 @@ describe("a Netlify publish destination (4.4b, F-PB-1)", () => {
     expect(screen.queryByRole("alert")).toBeNull();
     logs.stop();
   });
+
+  it("warns of visitor access only once the chosen site is checked, never the last one's (#2009)", async () => {
+    const held = Promise.withResolvers<Awaited<ReturnType<NetlifyDestinationApi["checkAccess"]>>>();
+    const { user, connect } = setUp(
+      fakeNetlify({
+        checkAccess: vi.fn<NetlifyDestinationApi["checkAccess"]>(async (_account, siteId) =>
+          siteId === STAGING.id ? { status: "checked", protected: true } : held.promise,
+        ),
+      }),
+    );
+    await connect("nfp_token");
+    await user.selectOptions(await screen.findByLabelText("Netlify site"), STAGING.id);
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "Visitors have to sign in to see this site",
+    );
+
+    // Its check held: nothing is said of it, and the warning for Staging goes.
+    await user.selectOptions(screen.getByLabelText("Netlify site"), SHOP.id);
+    expect(screen.queryByRole("alert")).toBeNull();
+    held.resolve({ status: "checked", protected: false });
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  });
+
+  it("lists the sites once, not again when drawn with a Netlify made again (#2009)", async () => {
+    const netlify = fakeNetlify();
+    const drawn = (calls: NetlifyDestinationApi) => (
+      <Dialog open>
+        <DialogContent>
+          <NetlifyDestinationForm
+            netlify={calls}
+            editing={{ id: SAVED, name: "Rosa's shop", siteId: SHOP.id, signedIn: true }}
+            onSave={vi.fn()}
+            onBack={vi.fn()}
+          />
+        </DialogContent>
+      </Dialog>
+    );
+    const { rerender } = render(drawn(netlify));
+    await screen.findByLabelText("Netlify site");
+    // The window makes its Netlify object again on each drawing, with the same calls.
+    rerender(drawn({ ...netlify }));
+    rerender(drawn({ ...netlify, canSignIn: true }));
+    await screen.findByLabelText("Netlify site");
+    expect(netlify.sites).toHaveBeenCalledOnce();
+    expect(netlify.checkAccess).toHaveBeenCalledOnce();
+  });
 });

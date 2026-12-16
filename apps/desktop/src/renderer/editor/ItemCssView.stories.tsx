@@ -109,15 +109,15 @@ export const Hidden: Story = {
 /** Its CSS still being written, past the one delay: the shared loading line (#2009). */
 export const Writing: Story = {
   ...dialogStory(
-    (session) => (
-      <Panel
-        session={session}
-        css={{
-          ...services(),
-          api: { ...services().api, itemHtml: () => new Promise(() => undefined) },
-        }}
-      />
-    ),
+    (session) => {
+      const css = services();
+      return (
+        <Panel
+          session={session}
+          css={{ ...css, api: { ...css.api, itemHtml: () => new Promise(() => undefined) } }}
+        />
+      );
+    },
     { site: siteWithHeading({}) },
   ),
   play: advancedTab("Writing the CSS…"),

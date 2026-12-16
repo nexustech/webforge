@@ -106,6 +106,17 @@ describe("ItemCssView (3.14)", () => {
     expect(screen.queryByText("Writing the CSS…")).toBeNull();
   });
 
+  it("says what it found in a status already there, so it's read out (#2009)", async () => {
+    const api = fakeApi();
+    const written = Promise.withResolvers<Awaited<ReturnType<ItemCssApi["itemHtml"]>>>();
+    vi.mocked(api.itemHtml).mockReturnValue(written.promise);
+    setUp(api);
+    const waiting = screen.getAllByRole("status");
+    written.resolve({ status: "html", html: "" });
+    const said = await screen.findByText("This item is hidden here, so the export leaves it out.");
+    expect(waiting).toContain(said);
+  });
+
   it("says when the item is hidden", async () => {
     setUp(fakeApi(""));
 

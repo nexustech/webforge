@@ -191,7 +191,10 @@ export function ItemCssView({
       <Loading busy={css === "loading"} className="items-start">
         {t("itemCss.loading")}
       </Loading>
-      {css === "loading" ? null : css.status === "hidden" ? (
+      {css === "loading" ? (
+        // There and empty while it's written, so what it says next is read out.
+        <p role="status" className="sr-only" />
+      ) : css.status === "hidden" ? (
         <p role="status" className="text-muted-foreground">
           {t("itemCss.hidden")}
         </p>

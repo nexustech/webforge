@@ -159,6 +159,41 @@ describe("the font field (2.3a)", () => {
     }
   });
 
+  it("logs, by its code, a Browse All Fonts whose call fails, and says so (#2009)", async () => {
+    const failures = vi.fn(async () => undefined);
+    setFailureLog(failures);
+    const { user } = setUp(
+      undefined,
+      fakeFonts(undefined, () => Promise.reject(new Error("C:\\Users\\rosa\\fonts"))),
+    );
+    await user.click(screen.getByRole("button", { name: "Headings Inter" }));
+    const picker = within(screen.getByRole("dialog", { name: "Choose a Font" }));
+    await user.click(picker.getByRole("button", { name: "Browse All Fonts" }));
+
+    await vi.waitFor(() =>
+      expect(failures).toHaveBeenCalledWith("fonts.browse", expect.any(String)),
+    );
+    expect(String(failures.mock.calls)).not.toContain("rosa");
+    expect(picker.getByRole("button", { name: "Browse All Fonts" })).toBeTruthy();
+  });
+
+  it("says what Browse All Fonts found in a line already there, so it's read out (#2009)", async () => {
+    const browse = Promise.withResolvers<Awaited<ReturnType<FontsApi["browse"]>>>();
+    const { user } = setUp(
+      undefined,
+      fakeFonts(undefined, () => browse.promise),
+    );
+    await user.click(screen.getByRole("button", { name: "Headings Inter" }));
+    const picker = within(screen.getByRole("dialog", { name: "Choose a Font" }));
+    await user.click(picker.getByRole("button", { name: "Browse All Fonts" }));
+    const line = screen.getByRole("dialog", { name: "Choose a Font" }).querySelector("[aria-live]");
+    browse.resolve({ status: "failed", reason: "offline" });
+    const said = await picker.findByText(
+      /You're offline, so the fonts to download can't be listed/,
+    );
+    expect(said).toBe(line);
+  });
+
   it("says when the fonts to download can't be listed, offline, and offers to try again", async () => {
     const { user } = setUp(
       undefined,

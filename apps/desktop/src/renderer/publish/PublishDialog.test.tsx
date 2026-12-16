@@ -2,6 +2,7 @@
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TooltipProvider } from "@webforge/editor-ui";
+import { t } from "@webforge/i18n";
 import { PUBLISH_DESTINATIONS_MAX, type PublishDestination } from "@webforge/model";
 import { describedText } from "@webforge/test-utils";
 import { type ComponentProps, type ReactNode, useState } from "react";
@@ -227,6 +228,16 @@ describe("the Publish dialog's destinations (4.4a, F-PB-1)", () => {
     expect(publishOld.getAttribute("aria-disabled")).toBe("true");
     expect(publishLive.hasAttribute("data-publish-primary")).toBe(false);
     expect(publishLive.className).toContain("bg-secondary");
+  });
+
+  it("says the destinations can't be read in a status already there, so it's read out (#2009)", async () => {
+    const publish = fakePublish([]);
+    const read = Promise.withResolvers<never>();
+    publish.destinations.mockReturnValue(read.promise);
+    setUp([], publish);
+    const waiting = screen.getAllByRole("status");
+    read.reject(new Error("No answer"));
+    expect(waiting).toContain(await screen.findByText(t("publish.destinations.unreadable")));
   });
 
   it("says it's reading the destinations once that has taken a second (#2009)", async () => {
