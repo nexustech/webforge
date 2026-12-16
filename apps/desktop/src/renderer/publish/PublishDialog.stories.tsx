@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { screen, userEvent } from "storybook/test";
 import type { ListedDestination } from "../../shared/ipc/publish.js";
 import { HelpProvider } from "../help/index.js";
 import { type NetlifyPublishApi, PublishDialog, type PublishDialogApi } from "./PublishDialog.js";
@@ -146,5 +147,13 @@ export const WithNetlify: Story = {
         trust: {},
       },
     ]),
+  },
+};
+
+/** Remove… asked about first: the saved password goes with it, outside Undo, so red (#1445). */
+export const RemoveDestination: Story = {
+  play: async () => {
+    await userEvent.click(await screen.findByRole("button", { name: "Remove “Old host”…" }));
+    await screen.findByRole("alertdialog", { name: "Remove “Old host”?" });
   },
 };

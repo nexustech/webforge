@@ -157,7 +157,7 @@ Every dialog ends with the same footer (#1444), so the eye learns it once:
   3. **Back**, in a dialog of steps, so it sits beside the primary it pairs with;
   4. the primary, last.
 - **The way out is always the filled grey `secondary`:**
-  - `DialogCancel` in a dialog, `AlertDialogCancel` in a confirmation;
+  - `DialogCancel` in a dialog, and the Cancel `ConfirmDialog` draws in a confirmation;
   - `DialogCloseButton` where there's nothing to save.
 - **`DialogCancel` never asks.** It calls the dialog's own handler, never Radix's Close, which goes through `onOpenChange` and would ask "Discard your changes?" (#1439).
 - **A dialog with nothing to save ends with one Close:** About, Keyboard Shortcuts, Publish, AI Apps.
@@ -167,6 +167,18 @@ Every dialog ends with the same footer (#1444), so the eye learns it once:
 - **A form drawn as a step inside another dialog ends with Back, not Cancel** (`FormPane`, #1456): Publish's destination forms. Back asks "Discard your changes?" first, as Esc does (`useAskBeforeDiscarding`), and Esc or the X close the whole dialog.
 
 `e2e/visual/stories.spec.ts` checks every editor story's footers against this rule (`footerFaults`).
+
+### A confirmation
+
+A question asked before an action is `ConfirmDialog` (`@webforge/editor-ui`, #2009), never one built from `AlertDialog`'s parts:
+
+- **Ask only where UI rules §2 says.** A change Undo reverses is applied with a notice that offers Undo; it asks first only where D7 asks, for a change that reaches past the page being edited.
+- **Every word is the caller's:** `title` (the question), `description` (what happens, and whether Undo brings it back: text, or `<p>`s), `confirm` (the action, named in words, never "OK") and `cancel`.
+- **It draws Cancel, focused, then the action,** at the right. The action is red only with `destructive`, for what Undo can't bring back (T6, #1445); `e2e/visual/stories.spec.ts` checks that against `CONFIRMATIONS`, where each new confirmation's story goes.
+- **`onConfirm` or `onCancel`, never both:** the action calls `onConfirm` alone; Cancel and Esc call `onCancel`; a click outside does nothing. Each closes the dialog by setting `open` false.
+- **Also:** `children`, shown under the description (the pictures an AI app's change would show); `alternative`, a quieter second answer before Cancel (_Always allow_); and `long`, for a description that can be longer than the window, which then scrolls with the buttons kept in view.
+
+Only a question that needs more than this is built on `AlertDialog`'s parts, saying why: _Discard your changes?_ (`dialog.tsx`) places the focus as it closes, and Code Trust, Export's web address and Theme Studio's colours have more than a question in them.
 
 ### Window dialogs
 
