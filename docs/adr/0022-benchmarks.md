@@ -47,7 +47,7 @@ Vitest 5 changed its benchmarks. They are tests in `*.bench.ts` files, run by `v
    - **With main's options for every benchmark,** as main's bundle is built, where the export worker and the storage writer run. The history, Site Check and the theme's contrast run in the renderer, whose bundle differs in its target (Chrome's) but lowers no more syntax, so it times the same:
      - the Node of the app's Electron as the target (`node24.18`, electron-vite's for Electron 45);
      - the automatic JSX runtime (`react-jsx`), as the site components compile;
-     - `NODE_ENV` as `production`: React's production build, which the renderer ships. Main's bundle picks React's build at run time today, and gets the development one (#2539);
+     - `NODE_ENV` as `production`: React's production build, as the app ships it. Main's build defines it too since #2539; before, it was left to run time and the export worker took React's development build;
      - readable and with source maps, so a failure's stack names the source.
    - **Nothing a benchmark times is shaken out:** `__PURE__` annotations are ignored (`treeshake.annotations: false`). React's `jsx` calls carry them, and a benchmark whose body called one without using its result would time nothing. The bundled-against-unbundled table under _Consequences_ is the check: no benchmark came out near nothing.
    - **No React Compiler:** the renderer's bundle compiles the editor's components with it (ADR 0010), but no benchmark times one.
@@ -94,7 +94,7 @@ Vitest 5 changed its benchmarks. They are tests in `*.bench.ts` files, run by `v
   | Site Check's rules over 1 ms (23) | 1.6–17.7 ms | 0.8–9.9 ms | ×0.25 to ×0.72 |
   | theme-contrast-whole-palette      | 16.8 ms     | 15.3 ms    | ×0.91          |
   - All 50 ran bundled, and none came out near nothing, as a body shaken empty would.
-  - **The export's ×0.38 is mostly React's production build,** which the renderer ships and vitest doesn't load; main's bundle picks React's build at run time today (#2539). Bundled with React's development build instead, it took 799 ms.
+  - **The export's ×0.38 is mostly React's production build,** which the app ships (since #2539 for the export worker) and vitest doesn't load. Bundled with React's development build instead, it took 799 ms. On CI's runner the speed-up was smaller: ×0.78 (run 49785862568, 16 Dec 2026).
   - **Site Check's ×0.25 to ×0.72** is the runner's getters in its walks (#2218).
   - Benchmarks under 0.05 ms move by more than that with noise alone, so they aren't in the table.
 - Results stay out of git (`bench/results/` is ignored).

@@ -13,6 +13,7 @@ import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { extractFile, listPackage } from "@electron/asar";
 import { FuseState, FuseV1Options, getCurrentFuseWire } from "@electron/fuses";
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { FORMAT_VERSION, ProjectStore } from "@webforge/storage";
@@ -21,6 +22,7 @@ import { startSftpServer } from "@webforge/test-utils/sftp";
 import { FONT_BUDGET_BYTES, FONT_CATALOGUE } from "@webforge/themes";
 import { placeCaret } from "../app/caret.js";
 import { desktopVersion } from "../app/launch.js";
+import { reactDevelopmentFiles } from "../app/react-build.js";
 import { IDLE_MS, saveStatus } from "../app/save-status.js";
 import { CANVAS_FRAME } from "../app/selectors.js";
 import { appWindow, prepareCloseAsAPerson, startOverCdp } from "../cdp-app.js";
@@ -192,6 +194,20 @@ test("carries Webforge's icon: in the executable on Windows, in the bundle on ma
     const exe = readFileSync(executable);
     for (const png of icoImages()) expect(exe.includes(png)).toBe(true);
   }
+});
+
+test("ships main's build on React's production build, from app.asar (#2539)", () => {
+  const dir = resourcesDir();
+  test.skip(dir === undefined, "Linux is not a release target");
+  if (dir === undefined) return;
+  const archive = join(dir, "app.asar");
+  // Every file of main's build: the export worker's React, and immer's and PostCSS's chunks.
+  const main = listPackage(archive, { isPack: false })
+    .map((file) => file.replace(/^[\\/]/, ""))
+    .filter((file) => /^out[\\/]main[\\/].+\.js$/.test(file));
+  expect(main).toContain(join("out", "main", "export-worker.js"));
+  const scripts = main.map((file) => ({ file, code: extractFile(archive, file).toString("utf8") }));
+  expect(reactDevelopmentFiles(scripts)).toEqual([]);
 });
 
 test("ships every catalogue font beside app.asar, byte for byte, within the font budget (2.2)", () => {

@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { changedDocuments, createSite, type SiteDoc } from "@webforge/model";
 import { FORMAT_VERSION } from "@webforge/storage";
-import { desktopDir, desktopVersion } from "./launch.js";
+import { desktopDir, desktopVersion, mainBuildScripts } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
 import { expectNoRendererErrors, letThroughOnce, watchRendererErrors } from "./renderer-errors.js";
 import { type RendererWindow, stubFileDialogs } from "./sites.js";
@@ -128,10 +128,7 @@ test.describe("desktop shell", () => {
 
   test("ships without the test-only dialog answers (ADR 0005)", () => {
     // Only `electron-vite build --mode e2e` (pnpm e2e:packaged) includes them.
-    const mainDir = join(desktopDir, "out/main");
-    const mainFiles = readdirSync(mainDir, { recursive: true, encoding: "utf8" })
-      .filter((file) => file.endsWith(".js"))
-      .map((file) => readFileSync(join(mainDir, file), "utf8"));
+    const mainFiles = mainBuildScripts().map(({ code }) => code);
 
     expect(mainFiles.length).toBeGreaterThan(0);
     expect(mainFiles.filter((code) => code.includes("WEBFORGE_E2E_DIALOGS"))).toEqual([]);
