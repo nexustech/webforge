@@ -1,6 +1,6 @@
 import type { Locator } from "@playwright/test";
 import { ACTION_BAR, COMPONENT, COMPONENT_ATTRIBUTE } from "@webforge/engine/puck-dom";
-import { timeForRun } from "./budget.js";
+import { tenth, timeForRun } from "./budget.js";
 
 // What a test presses on can move as it's pressed: the selected element's bar takes its place after
 // it shows (#1177) and widens when text editing adds its format menu; the canvas lays out a new
@@ -15,9 +15,6 @@ const SETTLE_MS = 5_000;
 
 /** A box on the window, as Playwright's `boundingBox` gives it. */
 type Box = NonNullable<Awaited<ReturnType<Locator["boundingBox"]>>>;
-
-/** A length rounded to a tenth of a pixel, as boxes are compared and told. */
-const tenth = (value: number) => Math.round(value * 10) / 10;
 
 /**
  * What a press's point hit, against its target, as the target's page saw it: what

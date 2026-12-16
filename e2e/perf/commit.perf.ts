@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type ElectronApplication, expect, test } from "@playwright/test";
 import { ProjectStore } from "@webforge/storage";
+import { holdToBudget, reportOverBudget, tenth } from "../app/budget.js";
 import { largeSiteEdits } from "../app/large-site.js";
 import { launchDesktopApp, waitForCanvas } from "../app/launch.js";
 import { saveStatus } from "../app/save-status.js";
@@ -35,9 +36,6 @@ function median(values: readonly number[]): number {
   const sorted = [...values].sort((a, b) => a - b);
   return sorted[Math.floor(sorted.length / 2)] ?? Number.POSITIVE_INFINITY;
 }
-
-/** `ms` to a tenth. */
-const tenth = (ms: number) => Math.round(ms * 10) / 10;
 
 // Not in test-results/: Playwright empties that folder at the start of every run.
 const RESULTS = join(import.meta.dirname, "../perf-results/commit.json");
@@ -137,17 +135,15 @@ for (const { name, otherPages } of [
       result.flushes,
     );
     if (result.medianMs >= COMMIT_BUDGET_MS) {
-      const description = `A commit of one page of ${otherPages + 1} took ${result.medianMs} ms end to end (median), ${result.flushMedianMs} ms of it the disk's flush; §10's budget is ${COMMIT_BUDGET_MS} ms`;
-      test.info().annotations.push({ type: "over budget", description });
-      console.log(`Over budget: ${description}`);
+      reportOverBudget(
+        `A commit of one page of ${otherPages + 1} took ${result.medianMs} ms end to end (median), ${result.flushMedianMs} ms of it the disk's flush; §10's budget is ${COMMIT_BUDGET_MS} ms`,
+      );
     }
     // Recorded first, so a failure here still leaves the times.
     expect(paired, `main timed ${flushes.length} flushes for ${durations.length} commits`).toBe(
       true,
     );
     // Soft, like the other budgets here: a miss is reported, not hidden.
-    expect
-      .soft(result.ourPartMedianMs, "our part of a commit, median (ms)")
-      .toBeLessThan(OUR_PART_BUDGET_MS);
+    holdToBudget(result.ourPartMedianMs, OUR_PART_BUDGET_MS, "our part of a commit, median (ms)");
   });
 }

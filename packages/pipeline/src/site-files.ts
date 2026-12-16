@@ -16,7 +16,7 @@ export const NOT_FOUND_PATH = "404";
  * address Site Settings would accept, an `https` host and nothing more, as it's written into
  * pages' links as it is.
  */
-export function siteAddress(site: SiteSnapshot): string | undefined {
+export function siteAddress(site: Pick<SiteSnapshot, "settings">): string | undefined {
   return exportedSiteAddress(site.settings?.["address.url"]);
 }
 

@@ -75,7 +75,7 @@ export type PublishDialogProps = {
   /**
    * Taken once, with `netlify`, `sessionId`, `notify`, `onSaved` and `onListed`, by the
    * destinations controller made as the dialog is first drawn (#2010): a different one given later
-   * isn't used. The window gives the same ones each time (`publish/area.ts`).
+   * isn't used. In the app, what the controller uses from them doesn't change (`publish/area.ts`).
    */
   readonly publish: PublishDialogApi;
   /** Netlify destinations (4.4b): offered in Add Destination when given. */
@@ -274,6 +274,12 @@ export function PublishDialog({
       target === undefined ||
       destinations.state.getState().reads < target.after
     ) {
+      return undefined;
+    }
+    // The list couldn't be read: neither the row nor Add is drawn, so it gives up, and a later read
+    // (a late save's, a removal's) doesn't move the focus the person has had since (#2474).
+    if (listed.status === "failed") {
+      returnTo.current = undefined;
       return undefined;
     }
     const later = setTimeout(() => {
