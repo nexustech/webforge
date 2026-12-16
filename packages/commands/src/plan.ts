@@ -1,6 +1,7 @@
 import { type PageId, pageEntryOf, type SiteDoc } from "@webforge/model";
 import type { ThemeContrast } from "@webforge/themes";
-import type { ChangeKind, Confirmation, Refusal } from "./types.js";
+import { z } from "zod";
+import type { ChangeKind, CommandTarget, Confirmation, Refusal } from "./types.js";
 
 /** What a command will do: one undo step, and the confirmation it waits for, if any (D7). */
 export type Plan = {
@@ -21,6 +22,12 @@ export type Plan = {
   readonly clearedAlt?: readonly ClearedAlt[];
   /** A theme change's pairs of colours left hard to read, and the shades that read (AS-6). */
   readonly contrast?: ThemeContrast;
+  /**
+   * The page, and the element on it, that it changes, for the assistant's _Show_ (6.9b): none for
+   * one that removes a page or changes no one page (the theme, the Header, the Footer, a shared
+   * section, Site Settings, a plan of several). Each command says so of itself (#1990).
+   */
+  readonly target?: CommandTarget;
 };
 
 /** An element's image field whose alt text a new picture cleared (#1371). */
@@ -43,8 +50,8 @@ export function clearedAltNote(cleared: readonly ClearedAlt[]): string {
 }
 
 /**
- * What a command is planned with besides the site: what the window knows of it. Left out, the site
- * counts as never published.
+ * What a command is planned with besides the site: what the window knows of it. Every caller
+ * gives it, so a published site is never planned as if it weren't (#1990).
  */
 export type PlanContext = {
   /**
@@ -54,14 +61,35 @@ export type PlanContext = {
   readonly published: boolean;
 };
 
-/** Planned with a site never published. */
-export const UNPUBLISHED: PlanContext = { published: false };
-
-/** Why a command can't be planned. */
+/** Why a command can't be planned, or a query has nothing to give: the one way either fails (#1990). */
 export type Failure = { readonly status: Refusal; readonly message: string };
 
-/** A {@link Failure}. */
+/** A {@link Failure} whose status is passed on: a plan's step failed. */
 export const fail = (status: Refusal, message: string): Failure => ({ status, message });
+
+/** The input isn't what it takes. */
+export const invalid = (message: string) => ({ status: "invalid", message }) as const;
+
+/** A page, element, shared section or file it names isn't there. */
+export const notFound = (message: string) => ({ status: "not-found", message }) as const;
+
+/** Not allowed: a place a component can't go, Custom Code, a colour still in use. */
+export const refused = (message: string) => ({ status: "refused", message }) as const;
+
+/** What {@link invalid} makes. */
+export type Invalid = ReturnType<typeof invalid>;
+
+/** What {@link refused} makes. */
+export type Refused = ReturnType<typeof refused>;
+
+/**
+ * Why `api.query` has nothing to give: never busy or declined. Main may still answer an app's query
+ * busy, by its own limits or with no window to answer it.
+ */
+export type QueryFailure = Invalid | ReturnType<typeof notFound> | Refused;
+
+/** `zod`'s problems with an app's input, in its words (`APP_PARSE`), as an invalid failure. */
+export const invalidInput = (error: z.ZodError): Invalid => invalid(z.prettifyError(error));
 
 /** Whether a planning step failed. */
 export const failed = (value: object): value is Failure => "status" in value;
