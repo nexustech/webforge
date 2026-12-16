@@ -1,3 +1,4 @@
+import type { ImageValue, MediaId } from "@webforge/model";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { PlacedPicture, pictureField, placedPicture } from "./picture.js";
@@ -34,29 +35,32 @@ describe("placedPicture (#1975)", () => {
 
 describe("PlacedPicture (#1642)", () => {
   const context = { image: (mediaId: string) => (mediaId === "bakery" ? picture : null) };
-  const draw = (placed: { mediaId: string; alt?: string } | undefined, more = {}) =>
-    renderToStaticMarkup(
-      <PlacedPicture placed={placed} context={context} sizes="96px" {...more} />,
-    );
+  /** A media field's value: the picture placed, and its alt text here if given. */
+  const placedAs = (mediaId: string, alt?: string): ImageValue => ({
+    mediaId: mediaId as MediaId,
+    ...(alt === undefined ? {} : { alt }),
+  });
+  const draw = (placed: ImageValue | undefined) =>
+    renderToStaticMarkup(<PlacedPicture placed={placed} context={context} sizes="96px" />);
   const altOf = (html: string) => /<img[^>]*\salt="([^"]*)"/.exec(html)?.[1];
 
   it("draws nothing while no picture is placed, or once it has gone from Media", () => {
     expect(draw(undefined)).toBe("");
-    expect(draw({ mediaId: "gone", alt: "Was here" })).toBe("");
+    expect(draw(placedAs("gone", "Was here"))).toBe("");
   });
 
   it("takes the alt text set here, else Media's, and keeps an empty one empty", () => {
-    expect(altOf(draw({ mediaId: "bakery", alt: "Our loaves" }))).toBe("Our loaves");
-    expect(altOf(draw({ mediaId: "bakery" }))).toBe("The bakery");
+    expect(altOf(draw(placedAs("bakery", "Our loaves")))).toBe("Our loaves");
+    expect(altOf(draw(placedAs("bakery")))).toBe("The bakery");
     // An empty alt text marks the picture as decorative: Media's mustn't fill it.
-    expect(altOf(draw({ mediaId: "bakery", alt: "" }))).toBe("");
+    expect(altOf(draw(placedAs("bakery", "")))).toBe("");
   });
 
   it("draws Media's picture with the sizes, classes, id and shape it is given", () => {
     const cropped = { image: () => ({ ...picture, aspectRatio: "1 / 1" }) };
     const html = renderToStaticMarkup(
       <PlacedPicture
-        placed={{ mediaId: "bakery" }}
+        placed={placedAs("bakery")}
         context={cropped}
         sizes="96px"
         id="loaf-image"
