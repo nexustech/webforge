@@ -2,16 +2,15 @@ import { AlertDialog as AlertDialogPrimitive } from "radix-ui";
 import type { ComponentProps } from "react";
 import { cn } from "../../lib/cn.js";
 import { buttonVariants } from "./button.js";
-import type { ConfirmDialog } from "./confirm-dialog.js";
 import { dialogStyles } from "./dialog-styles.js";
 import { useReturnFocus } from "./return-focus.js";
 import { inToasts } from "./sonner.js";
 
 /**
  * The parts of a question that needs an answer before the work goes on. A confirmation, an action
- * with Cancel ("Delete Page “About”?"), is {@link ConfirmDialog}, never built from these: they
- * are for a question that is more than that, such as a choice between answers with a field of its
- * own (Theme Studio's colour in use, Code Trust).
+ * with Cancel ("Delete Page “About”?"), is `ConfirmDialog` (`confirm-dialog.tsx`, which is
+ * built from these parts). They are for a question that is more than that, such as a choice
+ * between answers with a field of its own (Theme Studio's colour in use, Code Trust).
  */
 export function AlertDialog(props: ComponentProps<typeof AlertDialogPrimitive.Root>) {
   return <AlertDialogPrimitive.Root data-slot="alert-dialog" {...props} />;
