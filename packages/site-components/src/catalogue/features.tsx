@@ -7,7 +7,7 @@ import { LucideIcon } from "../icons.js";
 import type { ComponentDef } from "../library.js";
 import { CARD_HOVER_FIELDS, hoverClasses } from "../motion.js";
 import { optionsOf } from "../options.js";
-import { BodyText, SectionIntro, SectionTitle } from "../typography.js";
+import { BodyText, SectionHeader, SectionTitle } from "../typography.js";
 
 const FEATURES_LAYOUTS = ["cards", "centred", "list"] as const;
 type FeaturesLayout = (typeof FEATURES_LAYOUTS)[number];
@@ -85,10 +85,7 @@ const features = defineSection({
     const Items = slots.items;
     return (
       <div className={`mx-auto ${contentWidthClass(values.contentWidth)} space-y-10`}>
-        <div className="mx-auto max-w-3xl text-center">
-          <SectionTitle>{values.title}</SectionTitle>
-          <SectionIntro className="mt-4">{values.text}</SectionIntro>
-        </div>
+        <SectionHeader title={values.title} text={values.text} align="narrow" />
         <FeaturesContext value={{ layout: values.variant, hover: hoverClasses(values) }}>
           <Items className={gridClass(values.variant, values.cardHeight)} />
         </FeaturesContext>

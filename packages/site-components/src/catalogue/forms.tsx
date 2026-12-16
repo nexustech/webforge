@@ -32,7 +32,7 @@ import {
 } from "../motion.js";
 import { optionsOf } from "../options.js";
 import type { FormUnset, RenderContext } from "../schema.js";
-import { SectionIntro, SectionTitle } from "../typography.js";
+import { SectionHeader, SectionIntro } from "../typography.js";
 
 const FORM_LAYOUTS = ["stacked", "split"] as const;
 const layoutVariants = FORM_LAYOUTS.map((value) => ({
@@ -87,20 +87,14 @@ function FormSection({
   if (layout === "split") {
     return (
       <div className={`mx-auto grid ${contentWidthClass(width)} items-start gap-10 md:grid-cols-2`}>
-        <div>
-          <SectionTitle>{title}</SectionTitle>
-          <SectionIntro className="mt-4">{text}</SectionIntro>
-        </div>
+        <SectionHeader title={title} text={text} />
         {form}
       </div>
     );
   }
   return (
     <div className="mx-auto max-w-xl space-y-8">
-      <div className="text-center">
-        <SectionTitle>{title}</SectionTitle>
-        <SectionIntro className="mt-4">{text}</SectionIntro>
-      </div>
+      <SectionHeader title={title} text={text} align="centre" />
       {form}
     </div>
   );

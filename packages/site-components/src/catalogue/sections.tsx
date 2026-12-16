@@ -16,7 +16,7 @@ import {
 import type { ComponentDef } from "../library.js";
 import { optionsOf } from "../options.js";
 import { Picture, pictureField, pictureToDraw } from "../picture.js";
-import { BodyText, ButtonLink, SectionIntro, SectionLead, SectionTitle } from "../typography.js";
+import { BodyText, ButtonLink, SectionHeader, SectionLead, SectionTitle } from "../typography.js";
 
 /** Where a Hero's text sits: centred, or on the left. */
 const HERO_ALIGNMENTS = ["centre", "left"] as const;
@@ -391,8 +391,7 @@ const textSection = defineSection({
   frame: () => "bg-base-100",
   render: ({ values }) => (
     <div className={`mx-auto ${contentWidthClass(values.contentWidth)}`}>
-      <SectionTitle>{values.title}</SectionTitle>
-      <SectionIntro className="mt-4">{values.text}</SectionIntro>
+      <SectionHeader title={values.title} text={values.text} bare />
     </div>
   ),
 });
@@ -426,10 +425,7 @@ const textImage = defineSection({
         }
       >
         {/* The text comes first, as it is read; on wide screens CSS puts the image left. */}
-        <div>
-          <SectionTitle>{values.title}</SectionTitle>
-          <SectionIntro className="mt-4">{values.text}</SectionIntro>
-        </div>
+        <SectionHeader title={values.title} text={values.text} />
         {picture !== null && (
           <div className={values.variant === "imageLeft" ? "md:order-first" : undefined}>
             <Picture

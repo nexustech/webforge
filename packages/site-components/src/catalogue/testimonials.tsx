@@ -10,7 +10,7 @@ import { CARD_HOVER_FIELDS, hoverClasses } from "../motion.js";
 import { optionsOf } from "../options.js";
 import { PlacedPicture, pictureField } from "../picture.js";
 import type { RenderContext } from "../schema.js";
-import { BODY_TEXT_CLASSES, SectionTitle } from "../typography.js";
+import { BODY_TEXT_CLASSES, SectionHeader } from "../typography.js";
 
 const TESTIMONIALS_LAYOUTS = ["cards", "large", "photos"] as const;
 type TestimonialsLayout = (typeof TESTIMONIALS_LAYOUTS)[number];
@@ -67,9 +67,7 @@ const testimonials = defineSection({
     const Items = slots.items;
     return (
       <div className={`mx-auto ${contentWidthClass(values.contentWidth)} space-y-10`}>
-        <div className="text-center">
-          <SectionTitle>{values.title}</SectionTitle>
-        </div>
+        <SectionHeader title={values.title} align="centre" />
         <TestimonialsContext value={{ layout: values.variant, hover: hoverClasses(values) }}>
           <Items className={GRID_CLASS[values.variant]} />
         </TestimonialsContext>

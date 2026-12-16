@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { defineComponent } from "../define.js";
 import { contentWidthClass, defineSection, TEXT_FIELD, TITLE_FIELD } from "../frame.js";
 import type { ComponentDef } from "../library.js";
-import { BodyText, LEAD_TEXT_CLASSES, SectionIntro, SectionTitle } from "../typography.js";
+import { BodyText, LEAD_TEXT_CLASSES, SectionHeader, SectionTitle } from "../typography.js";
 
 /** The starter menu: two groups of a café's dishes and drinks, each a key for its words. */
 const STARTER_ITEMS = [
@@ -72,10 +72,7 @@ const menu = defineSection({
     const Items = slots.items;
     return (
       <div className={`mx-auto ${contentWidthClass(values.contentWidth)} space-y-8`}>
-        <div className="text-center">
-          <SectionTitle>{values.title}</SectionTitle>
-          <SectionIntro className="mt-4">{values.text}</SectionIntro>
-        </div>
+        <SectionHeader title={values.title} text={values.text} align="centre" />
         <Items className="grid gap-6" />
       </div>
     );

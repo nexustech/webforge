@@ -7,7 +7,7 @@ import type { ComponentDef } from "../library.js";
 import { openingHoursLines } from "../opening-hours.js";
 import { optionsOf } from "../options.js";
 import type { RenderContext } from "../schema.js";
-import { SectionIntro, SectionTitle } from "../typography.js";
+import { SectionHeader, SectionIntro, SectionTitle } from "../typography.js";
 
 const CONTACT_LAYOUTS = ["split", "stacked"] as const;
 
@@ -176,10 +176,7 @@ const contactDetails = defineSection({
     ].filter((part) => part !== null);
     return (
       <div className={`mx-auto ${contentWidthClass(values.contentWidth)} space-y-8`}>
-        <div>
-          <SectionTitle>{values.title}</SectionTitle>
-          <SectionIntro className="mt-4">{values.text}</SectionIntro>
-        </div>
+        <SectionHeader title={values.title} text={values.text} />
         {parts.length > 0 && (
           <div
             className={

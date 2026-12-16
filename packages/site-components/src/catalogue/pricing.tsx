@@ -7,7 +7,7 @@ import type { ComponentDef } from "../library.js";
 import { CARD_HOVER_FIELDS, hoverClasses } from "../motion.js";
 import { optionsOf } from "../options.js";
 import type { RenderContext } from "../schema.js";
-import { BodyText, ButtonLink, SectionIntro, SectionTitle } from "../typography.js";
+import { BodyText, ButtonLink, SectionHeader, SectionTitle } from "../typography.js";
 
 const PRICING_LAYOUTS = ["cards", "list"] as const;
 type PricingLayout = (typeof PRICING_LAYOUTS)[number];
@@ -76,10 +76,7 @@ const pricing = defineSection({
     const Items = slots.items;
     return (
       <div className={`mx-auto ${contentWidthClass(values.contentWidth)} space-y-10`}>
-        <div className="mx-auto max-w-3xl text-center">
-          <SectionTitle>{values.title}</SectionTitle>
-          <SectionIntro className="mt-4">{values.text}</SectionIntro>
-        </div>
+        <SectionHeader title={values.title} text={values.text} align="narrow" />
         <PricingContext value={{ layout: values.variant, hover: hoverClasses(values) }}>
           <Items className={GRID_CLASS[values.variant]} />
         </PricingContext>

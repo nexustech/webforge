@@ -24,7 +24,7 @@ import {
 } from "../motion.js";
 import { optionsOf } from "../options.js";
 import type { ElementHint, RenderContext } from "../schema.js";
-import { SectionIntro, SectionTitle } from "../typography.js";
+import { SectionHeader } from "../typography.js";
 
 const EMBED_LAYOUTS = ["stacked", "split"] as const;
 const layoutVariants = optionsOf("field.embedLayout.", EMBED_LAYOUTS);
@@ -66,10 +66,7 @@ function EmbedSection({
       <div
         className={`mx-auto grid ${contentWidthClass(width)} items-center gap-10 md:grid-cols-2`}
       >
-        <div>
-          <SectionTitle>{title}</SectionTitle>
-          <SectionIntro className="mt-4">{text}</SectionIntro>
-        </div>
+        <SectionHeader title={title} text={text} />
         {frame}
       </div>
     );
@@ -78,10 +75,7 @@ function EmbedSection({
     <div
       className={`mx-auto ${contentWidthClass(layout === "split" ? narrowerWidth(width, "medium") : width)} space-y-8`}
     >
-      <div className="text-center">
-        <SectionTitle>{title}</SectionTitle>
-        <SectionIntro className="mt-4">{text}</SectionIntro>
-      </div>
+      <SectionHeader title={title} text={text} align="centre" />
       {frame}
     </div>
   );

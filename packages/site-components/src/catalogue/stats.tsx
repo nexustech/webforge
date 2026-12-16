@@ -5,7 +5,7 @@ import { defineComponent } from "../define.js";
 import { contentWidthClass, defineSection, TEXT_FIELD, TITLE_FIELD } from "../frame.js";
 import type { ComponentDef } from "../library.js";
 import { optionsOf } from "../options.js";
-import { SectionIntro, SectionTitle } from "../typography.js";
+import { SectionHeader } from "../typography.js";
 
 const STATS_LAYOUTS = ["row", "cards", "split"] as const;
 type StatsLayout = (typeof STATS_LAYOUTS)[number];
@@ -50,24 +50,18 @@ const stats = defineSection({
   render: ({ values, slots }) => {
     const Items = slots.items;
     const layout = values.variant;
-    const intro = (
-      <>
-        <SectionTitle>{values.title}</SectionTitle>
-        <SectionIntro className="mt-4">{values.text}</SectionIntro>
-      </>
-    );
     return (
       <StatsLayoutContext value={layout}>
         {layout === "split" ? (
           <div
             className={`mx-auto grid ${contentWidthClass(values.contentWidth)} items-center gap-10 md:grid-cols-2`}
           >
-            <div>{intro}</div>
+            <SectionHeader title={values.title} text={values.text} />
             <Items className="grid grid-cols-2 gap-6" />
           </div>
         ) : (
           <div className={`mx-auto ${contentWidthClass(values.contentWidth)} space-y-10`}>
-            <div className="mx-auto max-w-3xl text-center">{intro}</div>
+            <SectionHeader title={values.title} text={values.text} align="narrow" />
             <Items
               className={layout === "cards" ? CARD_ROWS.twoThreeGap6 : CARD_ROWS.twoThreeGap8}
             />

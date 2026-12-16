@@ -9,7 +9,7 @@ import { CARD_HOVER_FIELDS, hoverClasses } from "../motion.js";
 import { optionsOf } from "../options.js";
 import { PlacedPicture, pictureField } from "../picture.js";
 import type { RenderContext } from "../schema.js";
-import { BodyText, SectionIntro, SectionTitle } from "../typography.js";
+import { BodyText, SectionHeader, SectionTitle } from "../typography.js";
 
 const TEAM_LAYOUTS = ["cards", "round", "list"] as const;
 type TeamLayout = (typeof TEAM_LAYOUTS)[number];
@@ -65,10 +65,7 @@ const team = defineSection({
     const Items = slots.items;
     return (
       <div className={`mx-auto ${contentWidthClass(values.contentWidth)} space-y-10`}>
-        <div className="mx-auto max-w-3xl text-center">
-          <SectionTitle>{values.title}</SectionTitle>
-          <SectionIntro className="mt-4">{values.text}</SectionIntro>
-        </div>
+        <SectionHeader title={values.title} text={values.text} align="narrow" />
         <TeamContext value={{ layout: values.variant, hover: hoverClasses(values) }}>
           <Items className={GRID_CLASS[values.variant]} />
         </TeamContext>
