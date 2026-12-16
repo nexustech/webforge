@@ -4,14 +4,14 @@ id: themes
 title: Themes, colours and fonts
 summary: Change your whole site's colours, fonts, corners and spacing at once, in the Theme tab or Theme Studio.
 related: [styling, templates, media]
-updated: 2026-12-08
+updated: 2026-12-16
 ---
 
 # Themes, colours and fonts
 
 Your site's **theme** sets its colours, fonts, text sizes, buttons, corners and spacing on every page. Change it and the whole site follows, so everything stays consistent. Each change is a single step you can undo.
 
-A new colour or font shows on your pages straight away, so you can try several. A message says how many pages it changed, such as "Brand colour changed on 6 pages", with **Undo** to take it back. Switching to another theme asks you first, and so does making one item's look the theme's look for its kind in [**Style This…**](styling.md#style-this). A look changed in Theme Studio's **Sections and elements** applies at once, with **Undo**.
+A new colour or font shows on your pages straight away, so you can try several. A message says how many pages it changed, such as "Brand colour changed on 6 pages", with **Undo** to take it back. Switching to another theme asks you first, and so does making one item's look the theme's look for its kind in [**Style This…**](styling.md#style-this), unless **Ask before changes that reach beyond this page** in [Settings](settings.md#interface) is off. A look changed in Theme Studio's **Sections and elements** applies at once, with **Undo**.
 
 You'll find the **Theme** tab in the right column, beside Site and Media, or under **Site › Show Theme Tab**.
 
@@ -121,7 +121,7 @@ Besides the theme's five colours, you can keep your business's own colours in th
 
 Your colours are in every colour picker on the Edit panel, under **Your colours**, with their shades and opacity, and either end of a gradient can be one ([Colours](styling.md#colours)). Change one in Theme Studio and everything that uses it changes too.
 
-**Delete**, the bin beside a colour, removes it. If nothing uses it, it goes straight away. If something does, {appName} says how many times, and asks what to do with them:
+**Delete**, the bin beside a colour, removes it. If nothing uses it, it goes straight away. If something does, {appName} says how many times, and asks what to do with them, even with **Ask before changes that reach beyond this page** off:
 
 - **Use That Colour** gives them another of your colours, chosen in the list, with the same shade and opacity.
 - **Keep Each as It Looks** keeps each one in the colour it has now, as a colour of its own that doesn't change with the theme.
