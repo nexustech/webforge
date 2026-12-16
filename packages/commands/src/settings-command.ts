@@ -10,6 +10,7 @@ import {
 import { z } from "zod";
 import { APP_PARSE } from "./app-errors.js";
 import { shortName } from "./command-checks.js";
+import { defineCommand } from "./define.js";
 import { type Failure, fail, type Plan } from "./plan.js";
 import type { ConfirmPicture } from "./types.js";
 
@@ -245,13 +246,13 @@ function namedChanges(site: SiteDoc, before: SiteSettings, after: SiteSettings):
  * too, choosing among the pictures in Media (UA-8): always asked, by file name, with each new one
  * shown small.
  */
-export const updateSettings = {
+export const updateSettings = defineCommand({
   description:
     "Changes Site Settings that say what the business is: general (name, description, language, businessType, businessKind, logo, logoOnDark, icon), address (the web address), contact (business name, email, phone, postal address, opening hours, note, price range, map position), social (profiles, X handle) and search (allowIndexing, includeSitemap, readableByAi). Each as the settings query gives it; null clears an optional one, and what's left out stays. general.logo, general.logoOnDark (a light version of the logo, which the Header shows in its place on a dark colour or photo) and general.icon take the id of a picture already in Media (the media query lists them; kind image), or null to clear it: you add no picture yourself. Never publishing, forms, analytics, code or search engines' verification codes. They show on every page, so it waits for the person to allow it, and a changed logo, logo for dark backgrounds or icon is always asked, with the picture shown, even while you work without asking. Not in Content mode for the logo, logo for dark backgrounds, icon, language, business type, web address or search. One undo step.",
   input: settingsChange,
   /** Nothing to count: its question names the settings it changes, first in a plan's (S30). */
   summarize() {},
-  plan(site: SiteDoc, input: SettingsChange): Plan | Failure {
+  plan(site, input): Plan | Failure {
     const before = site.settings;
     const picture = notAPicture(site, input);
     if (picture !== undefined) return picture;
@@ -288,4 +289,4 @@ export const updateSettings = {
       },
     };
   },
-};
+});

@@ -17,13 +17,13 @@ import {
   componentSummaries,
   isSharedStyleField,
   jsonSchema,
-  type Place,
   styleFieldDetails,
   usableComponents,
 } from "./catalogue.js";
 import { catalogueFields, nodeId } from "./command-checks.js";
-import { type Location, locate, locationSchema, nodesAt } from "./locations.js";
-import { failed } from "./plan.js";
+import { defineQuery } from "./define.js";
+import { locate, locationSchema, nodesAt } from "./locations.js";
+import { failed, invalid, notFound, refused } from "./plan.js";
 import { nextTheme, themeChanges, themeTokensInput } from "./theme-change.js";
 
 /** The most icon names one answer lists: a search narrows them (#1250). */
@@ -74,50 +74,44 @@ function treeNode(node: NodeDoc, site: SiteDoc): TreeNode {
   };
 }
 
-/**
- * Why a query has nothing to give, in words of its own: a query's `read` answers with one where
- * "that isn't there" wouldn't help (a type there isn't lists the ones there are).
- */
-export class QueryRefusal {
-  constructor(
-    readonly status: "invalid" | "not-found" | "refused",
-    readonly message: string,
-  ) {}
-}
+/** What a query that reads one place or element answers when it isn't there. */
+const NOT_THERE = notFound("That page, element or shared section isn't there.");
 
 /** The queries AI apps can make (F-AI-1), each with its input and what it reads. */
 export const QUERIES = {
   /** The site at a glance: its name, pages, shared sections and theme. */
-  outline: {
+  outline: defineQuery({
     description:
       "The open site at a glance: its name, language, home page, pages (id, title, file name, kind, folder), shared sections and theme preset. Start here: the other tools take the ids it gives.",
     input: z.strictObject({}),
-    read: (site: SiteDoc) => ({
-      name: site.settings.general.name,
-      language: site.settings.general.language,
-      homePageId: site.homePageId,
-      pages: site.pageOrder.flatMap((id) => {
-        const page = site.pages[id];
-        return page === undefined
-          ? []
-          : [{ id, title: page.title, slug: page.slug, kind: page.kind, folder: page.folder }];
-      }),
-      sharedSections: Object.values(site.sharedSections).map(({ id, name }) => ({ id, name })),
-      theme: site.theme.preset,
+    read: (site) => ({
+      data: {
+        name: site.settings.general.name,
+        language: site.settings.general.language,
+        homePageId: site.homePageId,
+        pages: site.pageOrder.flatMap((id) => {
+          const page = site.pages[id];
+          return page === undefined
+            ? []
+            : [{ id, title: page.title, slug: page.slug, kind: page.kind, folder: page.folder }];
+        }),
+        sharedSections: Object.values(site.sharedSections).map(({ id, name }) => ({ id, name })),
+        theme: site.theme.preset,
+      },
     }),
-  },
+  }),
   /** The elements at a location, as a tree: a page's, the Header's or a shared section's. */
-  pageTree: {
+  pageTree: defineQuery({
     description:
       'The elements at a location, as a tree of ids and types: a page\'s content (kind "page"), the Header or Footer every page shares ("layout"), or a shared section ("shared"). An element with an anchor gives it: a link goes to it as webforge:page/<pageId>#<anchor> in rich text, or a page link with that anchor.',
     input: z.strictObject({ location: locationSchema }),
-    read: (site: SiteDoc, { location }: { location: Location }) => {
+    read: (site, { location }) => {
       const nodes = nodesAt(site, location);
-      return nodes === undefined ? undefined : nodes.map((node) => treeNode(node, site));
+      return nodes === undefined ? NOT_THERE : { data: nodes.map((node) => treeNode(node, site)) };
     },
-  },
+  }),
   /** An element's fields: their kinds, labels and value schemas, and what each holds now. */
-  fields: {
+  fields: defineQuery({
     description: `One element's fields: each of its own fields' kind, label, help, JSON Schema for its value, what it holds now, and where that comes from: "own" (set on the element), "look" (the theme's look for its kind, which every one of them takes unless it sets its own) or "default". The styling fields it shares with other types come in styleFields with what each holds and where from; their schemas are in the styleFields query, or here with styles. Read it before updateFields, which takes these names and values.`,
     input: z.strictObject({
       location: locationSchema,
@@ -125,17 +119,10 @@ export const QUERIES = {
       /** The shared styling fields in full too, as each own field is (#1250). */
       styles: z.boolean().optional(),
     }),
-    read: (
-      site: SiteDoc,
-      {
-        location,
-        nodeId,
-        styles = false,
-      }: { location: Location; nodeId: string; styles?: boolean | undefined },
-    ) => {
+    read: (site, { location, nodeId, styles = false }) => {
       const nodes = nodesAt(site, location);
       const placed = nodes === undefined ? undefined : locate(nodes, nodeId);
-      if (placed === undefined) return undefined;
+      if (placed === undefined) return NOT_THERE;
       const { node } = placed;
       const component = CATALOGUE[node.type];
       // What the element draws with, as the export draws it (#670).
@@ -173,50 +160,52 @@ export const QUERIES = {
             ],
       );
       return {
-        type: node.type,
-        label: component?.label ?? node.type,
-        fields: Object.fromEntries(fields),
-        ...(shared.length === 0
-          ? {}
-          : { styleFields: Object.fromEntries(shared.map(([name]) => [name, held(name)])) }),
+        data: {
+          type: node.type,
+          label: component?.label ?? node.type,
+          fields: Object.fromEntries(fields),
+          ...(shared.length === 0
+            ? {}
+            : { styleFields: Object.fromEntries(shared.map(([name]) => [name, held(name)])) }),
+        },
       };
     },
-  },
+  }),
   /** The names an icon field takes (#1251): all of them, or those with `search` in them. */
-  icons: {
+  icons: defineQuery({
     description: `The names an icon field takes (Webforge's icons, which are Lucide's), A to Z, with how many there are: with search, only those with it in their name (phone, arrow, star). At most ${ICONS_LISTED} at a time: a search narrows them. An icon field refuses any other name.`,
     input: z.strictObject({ search: z.string().trim().min(1).max(40).optional() }),
-    read: (_site: SiteDoc, { search }: { readonly search?: string | undefined }) => {
+    read: (_site, { search }) => {
       const wanted = search?.toLowerCase();
       const found =
         wanted === undefined
           ? ICON_NAMES_TAKEN
           : ICON_NAMES_TAKEN.filter((name) => name.includes(wanted));
-      return { count: found.length, names: found.slice(0, ICONS_LISTED) };
+      return { data: { count: found.length, names: found.slice(0, ICONS_LISTED) } };
     },
-  },
+  }),
   /** The styling fields components share, each once (#1250). */
-  styleFields: {
+  styleFields: defineQuery({
     description:
       "The styling fields section and element types share (their Appearance: font, size, colours, background, spacing, border…), each once, by name: its kind, label, help and the JSON Schema of its value. components and fields name the ones a type has; set them with updateFields like any other field.",
     input: z.strictObject({}),
-    read: () => styleFieldDetails(),
-  },
+    read: () => ({ data: styleFieldDetails() }),
+  }),
   /** Site Settings that say what the business is: never publishing, forms or analytics. */
-  settings: {
+  settings: defineQuery({
     description:
       "Site Settings that say what the business is: its name, address, social profiles, contact details and search settings. general holds the logo the Header shows, its logo for dark backgrounds (logoOnDark: a light version the Header shows on a dark colour or photo) and the site's icon, as Media ids, when they're set: pictureColours gives their colours, and updateSettings sets or clears them, choosing a picture in Media, once the person allows it. Never publishing, forms or analytics.",
     input: z.strictObject({}),
-    read: (site: SiteDoc) => {
+    read: (site) => {
       const { general, address, social, contact, search } = site.settings;
-      return { general, address, social, contact, search };
+      return { data: { general, address, social, contact, search } };
     },
-  },
+  }),
   /**
    * The catalogue (AIB-1): every type AI apps may add, at a glance, or one type in full, so an app
    * can choose what to add and fill its fields before adding it.
    */
-  components: {
+  components: defineQuery({
     description:
       "The section and element types you can add. Without type: each type's place (section, element or child), label and category, place narrowing them. With type: its own fields (kind, label, help, JSON Schema of the value; a slot's types), presets and defaults, as addNode and updateFields take them, and the styling fields it shares with other types by name (styleFields), whose schemas the styleFields query gives once; with styles, those in full too. The catalogue resource holds them all at once.",
     input: z.strictObject({
@@ -225,35 +214,27 @@ export const QUERIES = {
       /** With a type: its shared styling fields in full too (#1250). */
       styles: z.boolean().optional(),
     }),
-    read: (
-      _site: SiteDoc,
-      {
-        type,
-        place,
-        styles,
-      }: { type?: string | undefined; place?: Place | undefined; styles?: boolean | undefined },
-    ) => {
-      if (type === undefined) return componentSummaries(place);
-      return (
-        componentDetail(type, { styles: styles === true }) ??
-        new QueryRefusal(
-          "invalid",
-          `There is no component "${type}". There are: ${usableComponents()
-            .map(([each]) => each)
-            .join(", ")}.`,
-        )
-      );
+    read: (_site, { type, place, styles }) => {
+      if (type === undefined) return { data: componentSummaries(place) };
+      const detail = componentDetail(type, { styles: styles === true });
+      return detail === undefined
+        ? invalid(
+            `There is no component "${type}". There are: ${usableComponents()
+              .map(([each]) => each)
+              .join(", ")}.`,
+          )
+        : { data: detail };
     },
-  },
+  }),
   /**
    * The site's Media (4.12b, AIB-7): each picture and file, to place by id. Pictures go in Image
    * fields as `{ mediaId }`; requestMedia asks the person for more.
    */
-  media: {
+  media: defineQuery({
     description: `The site's Media: each picture and file by id, with its file name, kind ("image" or "file"), type, a picture's width, height and alt text, and a file's size in bytes. The picture Site Settings use as the logo, the logo for dark backgrounds, or the site's icon, says so (usedAs). Put a picture in an Image field with updateFields, as { "mediaId": id }; pictureColours gives its main colours. runSiteCheck's templateImages tip lists those still the template's; requestMedia asks the person for their own.`,
     input: z.strictObject({}),
-    read: (site: SiteDoc) =>
-      Object.values(site.media).map((item) => {
+    read: (site) => ({
+      data: Object.values(site.media).map((item) => {
         if (item.kind !== "image") {
           return {
             id: item.id,
@@ -281,30 +262,33 @@ export const QUERIES = {
           ...(usedAs.length === 0 ? {} : { usedAs }),
         };
       }),
-  },
+    }),
+  }),
   /** The theme's tokens: colours, fonts, corners, spacing… */
-  theme: {
+  theme: defineQuery({
     description:
       "The theme's tokens (colours, fonts, corners, spacing and the rest), as setThemeTokens takes them.",
     input: z.strictObject({}),
-    read: (site: SiteDoc) => site.theme,
-  },
+    read: (site) => ({ data: site.theme }),
+  }),
   /** A theme change checked, not made (AS-6): what it would change, and what it'd leave hard to read. */
-  checkThemeTokens: {
+  checkThemeTokens: defineQuery({
     description: `Checks a theme change without making it: it takes what setThemeTokens takes, changes nothing and asks the person nothing. Answers with changes, each theme value the change would set (its path, its value now and after; null where there is none), and contrast, when the theme would leave colours hard to read: the pairs that fail WCAG AA, as Site Check finds them, at most ${MOST_CONTRAST_PAIRS} with those this change would make first (total counts them all, and more says some aren't listed). The fixes are meant to be sent together, merged into one setThemeTokens call or one after another: each is a shade of one colour, whose tokens setThemeTokens takes as they are, and a pair's fix names the one that makes it read once all are sent. On a theme without reversed colours of its own, a fix for a reversed colour gives it them all, so they stop following the page's colours. Your own colours (ownColors) aren't checked here: Site Check checks one where an element uses it as text. Tokens setThemeTokens would refuse (not a theme, or dropping one of your colours still in use) get the same refusal; it doesn't check Content mode or whether the person would allow the change.`,
     input: themeTokensInput,
-    read: (site: SiteDoc, input: { tokens: Record<string, unknown> }) => {
+    read: (site, input) => {
       const next = nextTheme(site, input.tokens);
       if (failed(next))
-        return new QueryRefusal(next.status === "refused" ? "refused" : "invalid", next.message);
+        return next.status === "refused" ? refused(next.message) : invalid(next.message);
       const contrast = themeContrast(site.theme, next);
       return {
-        changes: themeChanges(site.theme, next),
-        ...(contrast === undefined ? {} : { contrast }),
+        data: {
+          changes: themeChanges(site.theme, next),
+          ...(contrast === undefined ? {} : { contrast }),
+        },
       };
     },
-  },
-} as const;
+  }),
+};
 
 /** The name of a query. */
 export type QueryName = keyof typeof QUERIES;

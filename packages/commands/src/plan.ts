@@ -21,7 +21,16 @@ export type Plan = {
   readonly clearedAlt?: readonly ClearedAlt[];
   /** A theme change's pairs of colours left hard to read, and the shades that read (AS-6). */
   readonly contrast?: ThemeContrast;
+  /**
+   * The page, and the element on it, that it changes, for the assistant's _Show_ (6.9b): none for
+   * one that removes a page or changes no one page (the theme, the Header, the Footer, a shared
+   * section, Site Settings, a plan of several). Each command says so of itself (#1990).
+   */
+  readonly target?: PlanTarget;
 };
+
+/** A page, and an element on it, that a command changes. */
+export type PlanTarget = { readonly pageId: string; readonly nodeId?: string };
 
 /** An element's image field whose alt text a new picture cleared (#1371). */
 export type ClearedAlt = { readonly nodeId: string; readonly field: string };
@@ -57,11 +66,23 @@ export type PlanContext = {
 /** Planned with a site never published. */
 export const UNPUBLISHED: PlanContext = { published: false };
 
-/** Why a command can't be planned. */
+/** Why a command can't be planned, or a query has nothing to give: the one way either fails (#1990). */
 export type Failure = { readonly status: Refusal; readonly message: string };
+
+/** Why a query has nothing to give: never busy or declined, which only a command is. */
+export type QueryFailure = Failure & { readonly status: "invalid" | "not-found" | "refused" };
 
 /** A {@link Failure}. */
 export const fail = (status: Refusal, message: string): Failure => ({ status, message });
+
+/** The input isn't what it takes. */
+export const invalid = (message: string) => ({ status: "invalid", message }) as const;
+
+/** A page, element, shared section or file it names isn't there. */
+export const notFound = (message: string) => ({ status: "not-found", message }) as const;
+
+/** Not allowed: a place a component can't go, Custom Code, a colour still in use. */
+export const refused = (message: string) => ({ status: "refused", message }) as const;
 
 /** Whether a planning step failed. */
 export const failed = (value: object): value is Failure => "status" in value;

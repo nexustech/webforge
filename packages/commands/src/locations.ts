@@ -9,6 +9,7 @@ import {
   sharedSectionOf,
 } from "@webforge/model";
 import { z } from "zod";
+import type { PlanTarget } from "./plan.js";
 
 /**
  * Where elements live: a page's content, the Header or Footer every page shares, or a shared
@@ -22,6 +23,16 @@ export const locationSchema = z.discriminatedUnion("kind", [
 
 /** See {@link locationSchema}. */
 export type Location = z.infer<typeof locationSchema>;
+
+/**
+ * What a change at `location` names for the assistant's _Show_ (6.9b, #1990): its page, and the
+ * element `nodeId` on it. None off a page: the Header, the Footer and a shared section are on many.
+ */
+export function targetAt(location: Location, nodeId?: string): { readonly target?: PlanTarget } {
+  if (location.kind !== "page") return {};
+  const { pageId } = location;
+  return { target: nodeId === undefined ? { pageId } : { pageId, nodeId } };
+}
 
 /**
  * The top-level nodes at `location` in `site`, the array itself (a draft's, to change), or none
