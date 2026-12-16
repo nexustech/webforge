@@ -50,8 +50,13 @@ const ownPlace: Plugin = {
   },
 };
 
-// Emptied first, so a build that fails part way never leaves stale bundles for vitest to run.
-rmSync(dist, { recursive: true, force: true });
+// The last build's bundles go first, so a build that fails part way never leaves stale ones for
+// vitest to run. Only those: `dist/types` is TypeScript's (tsconfig.base.json's outDir).
+if (existsSync(dist)) {
+  for (const file of readdirSync(dist)) {
+    if (/\.bench\.mjs(\.map)?$/.test(file)) rmSync(join(dist, file));
+  }
+}
 
 const entries = readdirSync(join(here, "src"))
   .filter((file) => file.endsWith(".bench.ts"))

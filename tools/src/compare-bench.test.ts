@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -160,7 +160,7 @@ describe("compareFromArgs: the command line CI runs", () => {
       ok: true,
       report:
         "Not comparable, so not gated: the base's benchmarks ran bundled, the head's through vitest's " +
-        "module runner (#2226, ADR 0022 decision 5). Merge main to compare them.\n\n" +
+        "module runner (#2226, ADR 0022 decision 5). Merge main into the head to compare them.\n\n" +
         "timed     commit                   best 21.0 ms against 10.0 ms, rounds ×2.10 ×2.10",
     });
     // The first PR's run: a base through the runner, a bundled head.
@@ -172,7 +172,7 @@ describe("compareFromArgs: the command line CI runs", () => {
     ]);
     expect(first.ok).toBe(true);
     expect(first.report).toContain(
-      "the base's benchmarks ran through vitest's module runner, the head's bundled",
+      "the base's benchmarks ran through vitest's module runner, the head's bundled (#2226, ADR 0022 decision 5). The base predates the bundling: they're compared again once it's on main.",
     );
     // Rounds that differ within one side aren't compared either.
     const mixed = compareFromArgs([
@@ -187,6 +187,14 @@ describe("compareFromArgs: the command line CI runs", () => {
     expect(mixed.report).toContain(
       "the base's benchmarks ran bundled and through vitest's module runner, the head's bundled",
     );
+  });
+});
+
+describe("the bundled run's marker", () => {
+  it("is the name bench/build.ts writes it by (#2226)", () => {
+    // Written in two places, as compare-bench.ts can't import from bench/: this holds them together.
+    const build = readFileSync(join(import.meta.dirname, "../../bench/build.ts"), "utf8");
+    expect(build).toContain(`const BUNDLED_MARKER = "${BUNDLED_MARKER}";`);
   });
 });
 

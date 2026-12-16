@@ -10,8 +10,10 @@
 // runs, can't fail CI alone.
 //
 // Only like is compared with like (#2226): runs whose benchmarks were bundled (ADR 0022 decision
-// 5), or runs that weren't. A branch from before the bundling, against a base after it, runs its
-// benchmarks through vitest's module runner, about twice as slow: that pair is timed, not gated.
+// 5), or runs that weren't. Through vitest's module runner they're slower, so a pair that differs
+// is timed, not gated. On CI that's only the run of the PR that brought the bundling (its base
+// predates it): a PR's head is its merge with `main`, so it has the bundling once `main` does.
+// Locally, it's any comparison across that change.
 //
 // This file has no relative imports so Node can run it directly with type stripping.
 
@@ -162,13 +164,17 @@ export function compareFromArgs(args: readonly string[]): {
     dirs.map((dir) => (ranBundled(dir) ? "bundled" : "through vitest's module runner"));
   const kinds = new Set([...how(base), ...how(head)]);
   if (kinds.size > 1) {
+    // What would make them comparable: a base from before the bundling is gated again once the
+    // bundling is on `main`; a head from before it (locally) needs it merged in.
+    const next = how(base).every((kind) => kind !== "bundled")
+      ? "The base predates the bundling: they're compared again once it's on main."
+      : "Merge main into the head to compare them.";
     return {
       ok: true,
       report:
         `Not comparable, so not gated: the base's benchmarks ran ${[...new Set(how(base))].join(" and ")}, ` +
         `the head's ${[...new Set(how(head))].join(" and ")} (#2226, ADR 0022 decision 5). ` +
-        "Merge main to compare them.\n\n" +
-        formatComparison(comparisons, false),
+        `${next}\n\n${formatComparison(comparisons, false)}`,
     };
   }
   const regressed = comparisons.filter((each) => each.regressed);
