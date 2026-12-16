@@ -10,7 +10,7 @@
  *
  * While the tab is hidden, a reload or a move waits until it is shown again. It reads its base path
  * from its own tag, as the server wrote it, and the version the page was served at, which it sends
- * with its page when it connects: a page behind what is built is told to reload then (#2521).
+ * with its page when it connects: a page behind what is built is told then what it missed (#2521).
  */
 export const LIVE_RELOAD_SCRIPT = `(function () {
   "use strict";
@@ -46,7 +46,7 @@ export const LIVE_RELOAD_SCRIPT = `(function () {
   }
   // The stream's address keeps the version the page was served at. After a css or values
   // swap that version is behind the stylesheet, so if the stream drops and comes back by itself,
-  // the page reloads once, and is then served at the latest: once, never again (#2521).
+  // the page is sent the stylesheet again: a swap, never a reload (#2521).
   var version = script.getAttribute("data-version") || "0";
   var events = new EventSource(
     base + "__webforge/events?page=" + encodeURIComponent(here) + "&v=" + encodeURIComponent(version)

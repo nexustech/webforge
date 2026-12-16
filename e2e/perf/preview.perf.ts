@@ -173,7 +173,9 @@ type ServerEvents = {
 
 /**
  * Listens for the server's `event`s from now on, resolving once the stream is open: one opened
- * after the edit would miss its event. Gives up after OPEN_WAIT rather than hang the run.
+ * after the edit would miss its event. Gives up after OPEN_WAIT rather than hang the run. It names
+ * no page or version, so the server may send it a `reload` or `css` as it connects (#2521);
+ * `after` counts only events from the edit on.
  */
 async function serverEvents(url: string, event: "reload" | "values"): Promise<ServerEvents> {
   const { origin, pathname } = new URL(url);
