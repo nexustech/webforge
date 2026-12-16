@@ -79,29 +79,55 @@ function usageLines(
   shared: readonly string[],
 ): { readonly asked: string; readonly done: string } {
   const file = item.kind === "file";
+  // Each question's line and its reach once done, as pairs of whole keys, so the strings check can
+  // see both are read.
   if (pages > 0) {
-    const key =
+    const [asked, done] =
       pages === 1
         ? file
-          ? "site.media.deleteDialog.linkedFromOne"
-          : "site.media.deleteDialog.usedOnOne"
+          ? ([
+              "site.media.deleteDialog.linkedFromOne",
+              "site.media.deleteDialog.linkedFromOne.done",
+            ] as const)
+          : ([
+              "site.media.deleteDialog.usedOnOne",
+              "site.media.deleteDialog.usedOnOne.done",
+            ] as const)
         : file
-          ? "site.media.deleteDialog.linkedFromMany"
-          : "site.media.deleteDialog.usedOnMany";
-    return { asked: t(key, { count: pages }), done: t(`${key}.done`, { count: pages }) };
+          ? ([
+              "site.media.deleteDialog.linkedFromMany",
+              "site.media.deleteDialog.linkedFromMany.done",
+            ] as const)
+          : ([
+              "site.media.deleteDialog.usedOnMany",
+              "site.media.deleteDialog.usedOnMany.done",
+            ] as const);
+    return { asked: t(asked, { count: pages }), done: t(done, { count: pages }) };
   }
   const [first] = shared;
   const name = first ?? "";
   const names = shared.map((each) => t("history.namedItem", { name: each })).join(", ");
-  const key =
+  const [asked, done] =
     shared.length === 1
       ? file
-        ? "site.media.deleteDialog.linkedFromShared"
-        : "site.media.deleteDialog.usedInShared"
+        ? ([
+            "site.media.deleteDialog.linkedFromShared",
+            "site.media.deleteDialog.linkedFromShared.done",
+          ] as const)
+        : ([
+            "site.media.deleteDialog.usedInShared",
+            "site.media.deleteDialog.usedInShared.done",
+          ] as const)
       : file
-        ? "site.media.deleteDialog.linkedFromSharedMany"
-        : "site.media.deleteDialog.usedInSharedMany";
-  return { asked: t(key, { name, names }), done: t(`${key}.done`, { name, names }) };
+        ? ([
+            "site.media.deleteDialog.linkedFromSharedMany",
+            "site.media.deleteDialog.linkedFromSharedMany.done",
+          ] as const)
+        : ([
+            "site.media.deleteDialog.usedInSharedMany",
+            "site.media.deleteDialog.usedInSharedMany.done",
+          ] as const);
+  return { asked: t(asked, { name, names }), done: t(done, { name, names }) };
 }
 
 /**

@@ -85,6 +85,14 @@ export function VersionHistoryPanel({
   const [busy, setBusy] = useState(false);
   // Why its buttons are off while one works (#2187).
   const off = busy && reason("versionHistory.busy");
+  const run = (work: () => Promise<unknown>) => {
+    setBusy(true);
+    // Each action says itself what went wrong; the panel only waits for it, and logs a failure
+    // by its code (#990).
+    void work()
+      .catch((error: unknown) => reportFailure("versions.action", error))
+      .then(() => setBusy(false));
+  };
   // A right-click on a version opens its "…" menu's items at the pointer (#1446).
   const rowMenus = useRowMenus();
   // Opened once the menu has closed, so the dialog keeps the focus.
@@ -96,15 +104,6 @@ export function VersionHistoryPanel({
       run(() => actions.restore(choice.version, { unasked: true }));
     } else setAsked(choice);
   });
-
-  const run = (work: () => Promise<unknown>) => {
-    setBusy(true);
-    // Each action says itself what went wrong; the panel only waits for it, and logs a failure
-    // by its code (#990).
-    void work()
-      .catch((error: unknown) => reportFailure("versions.action", error))
-      .then(() => setBusy(false));
-  };
   const answer = () => {
     const question = asked;
     setAsked(null);
