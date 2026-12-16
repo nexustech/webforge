@@ -137,7 +137,8 @@ describe("which model answers (AIA-8, ADR 0026 §2)", () => {
     rerender(<ModelSection status={at("http://localhost:9090/v1")} api={api} onStatus={vi.fn()} />);
     expect(api.models).toHaveBeenCalledTimes(2);
     expect(screen.queryByRole("combobox")).toBeNull();
-    expect(screen.getByText("Loading…")).toBeDefined();
+    // Being read: the shared loading line, which says so once a second has passed (#2009).
+    expect(screen.getByRole("status")).toBeDefined();
     answer([PRICEY]);
     const list = await screen.findByRole("combobox", { name: "The model that answers" });
     expect([...(list as HTMLSelectElement).options].map((option) => option.value)).toEqual([

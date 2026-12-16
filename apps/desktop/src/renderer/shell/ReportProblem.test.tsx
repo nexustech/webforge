@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { t } from "@webforge/i18n";
 import { describedText } from "@webforge/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { preferencesForTest } from "../testing/fixtures.js";
@@ -118,6 +119,20 @@ describe("Help › Report a Problem (5.23, OL-10)", () => {
     await act(async () => arrive(INFO));
     expect(copy.getAttribute("aria-disabled")).toBe("false");
     expect(why()).toBe("");
+  });
+
+  it("keeps the space of what's sent with the message while it's read, so nothing below moves (#2009)", async () => {
+    const { api, open } = setUp("");
+    const read = Promise.withResolvers<typeof INFO>();
+    vi.mocked(api.getReportInfo).mockReturnValue(read.promise);
+    const dialog = await open();
+    // The line before the note that an issue is public.
+    const line = () => dialog.getByText(t("help.report.public")).previousElementSibling;
+    expect(line()?.className).toContain("invisible");
+    expect(line()?.getAttribute("aria-hidden")).toBe("true");
+    await act(async () => read.resolve(INFO));
+    expect(line()?.textContent).toContain(INFO.version);
+    expect(line()?.className).not.toContain("invisible");
   });
 
   it("copies the message alone when the version and system can't be read, never waiting for good (#2023)", async () => {

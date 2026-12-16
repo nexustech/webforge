@@ -278,14 +278,14 @@ export default {
         "A publish secret is saved only through PublishSecrets, tied to where it was typed for " +
         "(security review S2, S38): the keychain's store is opened by app.ts and used by " +
         "publish-secrets.ts, ai-apps.ts (its own MCP keys) and the assistant's service, " +
-        "providers and endpoint (its provider keys, ADR 0026), and the publish IPC reads its " +
+        "providers, keys and endpoint (its provider keys, ADR 0026), and the publish IPC reads its " +
         "error type.",
       from: {
         path: "^apps/desktop/src/",
         pathNot: [
           "\\.test\\.tsx?$",
           "^apps/desktop/src/main/(app|publish-secrets|ai-apps|publish-destinations-ipc)\\.ts$",
-          "^apps/desktop/src/main/assistant/(assistant-service|assistant-providers|endpoint)\\.ts$",
+          "^apps/desktop/src/main/assistant/(assistant-service|assistant-providers|assistant-keys|endpoint)\\.ts$",
         ],
       },
       to: { path: "^apps/desktop/src/main/credential-store\\.ts$" },
@@ -389,7 +389,7 @@ export default {
           "(^|/)node_modules/@puckeditor/",
         ],
         pathNot:
-          "^apps/desktop/src/renderer/editor/(disposers|registry|settings-registry|loaded|generations)\\.ts$",
+          "^apps/desktop/src/renderer/editor/(disposers|registry|settings-registry|loaded|use-loaded|generations)\\.ts$",
       },
     },
     {
@@ -398,10 +398,11 @@ export default {
       comment:
         "The editor's helpers the start screen's areas may use (renderer-shell-area-no-editor's " +
         "exception: disposers, registry and settings-registry, #2008; loaded and generations, which " +
-        "AI apps' pairing state uses, #2010) stay leaves: they import " +
-        "nothing of the editor, so the exception can't let it into the start bundle (#896).",
+        "AI apps' pairing state uses, #2010; use-loaded, which Diagnostics and the other Help " +
+        "dialogs use, #2009) stay leaves: they import nothing of the editor but each other, so the " +
+        "exception can't let it into the start bundle (#896).",
       from: {
-        path: "^apps/desktop/src/renderer/editor/(disposers|registry|settings-registry|loaded|generations)\\.ts$",
+        path: "^apps/desktop/src/renderer/editor/(disposers|registry|settings-registry|loaded|use-loaded|generations)\\.ts$",
       },
       to: {
         path: [
@@ -410,6 +411,8 @@ export default {
           "^packages/engine/",
           "(^|/)node_modules/@puckeditor/",
         ],
+        pathNot:
+          "^apps/desktop/src/renderer/editor/(disposers|registry|settings-registry|loaded|use-loaded|generations)\\.ts$",
       },
     },
     {

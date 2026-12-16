@@ -138,6 +138,9 @@ export const assistant = {
   // The panel (6.9c, UX-28).
   "assistant.panel": "Assistant",
   "assistant.loading": "Loading…",
+  // Assistant settings' status couldn't be read as it opened (#2009): no button there tries again.
+  "assistant.settings.unreadable":
+    "The assistant's settings couldn't be read. Close this window and open it again.",
   "assistant.off": "The assistant is off. Set it up to ask it to change your site.",
   "assistant.setUp": "Set Up the Assistant…",
   "assistant.reconsent":

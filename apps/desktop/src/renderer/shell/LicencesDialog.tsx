@@ -8,24 +8,18 @@ import {
   DialogHeader,
   DialogTitle,
   Input,
+  Loading,
   toast,
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { ChevronRightIcon } from "lucide-react";
-import { useEffect, useId, useState } from "react";
-import type { AppApi, Notice } from "../../shared/ipc/app.js";
+import { useId, useState } from "react";
+import type { AppApi, LicencesResult, Notice } from "../../shared/ipc/app.js";
+import { useLoaded } from "../editor/use-loaded.js";
 import { reportFailure } from "../log.js";
 
 /** What the screen asks the main process for: the app's notices, and Chromium's licences. */
 export type LicencesApi = Pick<AppApi, "listLicences" | "openChromiumLicences">;
-
-/** The packages once listed, while they're read, or that they couldn't be. */
-type Listing =
-  | { readonly status: "loading" | "failed" }
-  | {
-      readonly status: "listed";
-      readonly packages: readonly Notice[];
-    };
 
 /** Whether `notice` is one the person is looking for: `query` in its name or its licence. */
 const matches = (notice: Notice, query: string) => {
@@ -50,27 +44,14 @@ export type LicencesDialogProps = {
  * opens.
  */
 export function LicencesDialog({ open, onOpenChange, licences }: LicencesDialogProps) {
-  const [listing, setListing] = useState<Listing>({ status: "loading" });
   const [query, setQuery] = useState("");
   const searchId = useId();
-
-  useEffect(() => {
-    if (!open) return undefined;
-    let current = true;
-    setListing({ status: "loading" });
-    licences.listLicences().then(
-      (result) => {
-        if (current) setListing(result);
-      },
-      (error: unknown) => {
-        reportFailure("licences.list", error);
-        if (current) setListing({ status: "failed" });
-      },
-    );
-    return () => {
-      current = false;
-    };
-  }, [open, licences]);
+  const read = useLoaded(open ? [licences] : undefined, () => licences.listLicences(), {
+    context: "licences.list",
+  });
+  // The packages once listed, while they're read, or that they couldn't be, by main or at all.
+  const listing: LicencesResult | { readonly status: "loading" } =
+    read.status === "ready" ? read.value : read;
 
   const openChromium = () => {
     licences.openChromiumLicences().then(
@@ -94,9 +75,11 @@ export function LicencesDialog({ open, onOpenChange, licences }: LicencesDialogP
           <DialogTitle>{t("licences.title")}</DialogTitle>
           <DialogDescription>{t("licences.description")}</DialogDescription>
         </DialogHeader>
-        {listing.status !== "listed" ? (
+        {listing.status === "loading" ? (
+          <Loading>{t("licences.loading")}</Loading>
+        ) : listing.status === "failed" ? (
           <p role="status" className="text-sm text-muted-foreground">
-            {t(listing.status === "loading" ? "licences.loading" : "licences.failed")}
+            {t("licences.failed")}
           </p>
         ) : (
           <>
