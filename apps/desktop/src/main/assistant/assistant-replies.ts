@@ -35,7 +35,7 @@ const DRAFT_TIMEOUT_MS = 120_000;
  * What came of saving the safety version: `saved` with its id; `held` when one from the last few
  * minutes holds the site from before already; `failed` when none could be saved.
  */
-export type SafetySave =
+type SafetySave =
   | { readonly status: "saved"; readonly versionId: string }
   | { readonly status: "held" }
   | { readonly status: "failed" };

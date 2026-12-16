@@ -6,7 +6,7 @@ import type { HeldCall, ToolClient } from "./assistant-loop.js";
  * The assistant's held changes (6.9e, #2004): a reply's changes kept under _Review before
  * applying_ until the person applies or discards them. The replies are `assistant-replies.ts`'s;
  * each module asks the other through the functions the service gives it, so neither imports the
- * other.
+ * other at run time. The replies take the held changes' types.
  */
 
 /**
