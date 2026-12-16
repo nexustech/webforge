@@ -1,7 +1,10 @@
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join, normalize } from "node:path";
+import { pathToFileURL } from "node:url";
 import { expect, test } from "@playwright/test";
-import { desktopDir } from "./launch.js";
+import { desktopDir, mainBuildScripts } from "./launch.js";
+import { reactDevelopmentFiles } from "./react-build.js";
 
 // What the main process loads before it can make a window (#892, architecture §10's cold start):
 // the built entry and every chunk it imports statically, which all load and compile before main's
@@ -118,4 +121,26 @@ test("main's start-up loads none of the export's tools, within its budget (#892)
   expect(componentString, "the site components' strings, at main's start-up").toBeUndefined();
   expect(editorString, "the editor's own strings, at main's start-up").toBeUndefined();
   expect(bytes).toBeLessThanOrEqual(BUDGET_BYTES);
+});
+
+test("main's build runs React's production build, with no NODE_ENV left to read as it runs (#2539)", () => {
+  // Every file of it: the export worker's React, and immer's and PostCSS's checks in the chunks.
+  expect.soft(reactDevelopmentFiles(mainBuildScripts())).toEqual([]);
+  const worker = join(desktopDir, "out/main/export-worker.js");
+
+  // And it loads: a define that put in code, not a string, would throw here as the app starts it.
+  const loaded = spawnSync(
+    process.execPath,
+    [
+      "--input-type=module",
+      "-e",
+      // What the worker posts goes to stderr: its crash handler posts an error it catches.
+      "process.parentPort = { on() {}, postMessage(message) { console.error(JSON.stringify(message)); } }; await import(process.argv[1]);",
+      pathToFileURL(worker).href,
+    ],
+    { encoding: "utf8", timeout: 30_000 },
+  );
+  expect(loaded.error, "the worker didn't load, or kept running").toBeUndefined();
+  expect(loaded.status, loaded.stderr).toBe(0);
+  expect(loaded.stderr).toBe("");
 });

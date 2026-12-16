@@ -9,7 +9,10 @@ import { z } from "zod";
  * to it.
  */
 export const benchResultSchema = z.looseObject({
-  latency: z.object({ p50: z.number().nonnegative().optional(), mean: z.number().nonnegative() }),
+  latency: z.looseObject({
+    p50: z.number().nonnegative().optional(),
+    mean: z.number().nonnegative(),
+  }),
   /** Written by `bench/src/measure.ts` when the benchmark ran bundled (#2226, ADR 0022 decision 5). */
   bundled: z.literal(true).optional(),
 });

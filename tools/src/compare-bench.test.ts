@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
+import { benchResultSchema } from "@webforge/tools/lib/bench-result";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   compareFromArgs,
@@ -185,6 +186,17 @@ describe("compareFromArgs: the command line CI runs", () => {
     expect(outcome.ok).toBe(false);
     expect(outcome.report).toContain(`Not comparable: the base's benchmarks ran ${how}.`);
     expect(outcome.warning).toBeUndefined();
+  });
+});
+
+describe("benchResultSchema", () => {
+  it("keeps vitest's other figures, latency's too, for measure.ts to write back (#2539)", () => {
+    const result = {
+      latency: { p50: 1, mean: 1.1, p99: 3, min: 0.9, samplesCount: 40 },
+      throughput: { mean: 900 },
+      period: 1,
+    };
+    expect(benchResultSchema.parse(result)).toEqual(result);
   });
 });
 
