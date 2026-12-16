@@ -121,7 +121,7 @@ export const help = {
   "diagnostics.name.tool.fields": "Reading an element's options",
   "diagnostics.name.tool.icons": "Looking at the icons",
   "diagnostics.name.tool.styleFields": "Reading the style options",
-  "diagnostics.name.tool.valueSchemas": "Reading what a link can be",
+  "diagnostics.name.tool.valueSchemas": "Reading where a link can go",
   "diagnostics.name.tool.settings": "Reading Site Settings",
   "diagnostics.name.tool.components": "Looking at the sections and elements",
   "diagnostics.name.tool.media": "Looking at Media",

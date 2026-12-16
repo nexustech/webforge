@@ -83,42 +83,40 @@ const ANNOTATIONS = new Set(["title", "description", "default", "examples", "dep
 /** Where a shared value schema is defined: the catalogue resource's `valueSchemas` (#1480). */
 export const valueSchemaRef = (name: string) => `${CATALOGUE_URI}#/valueSchemas/${name}`;
 
-/** Each shared value schema in full, once: the `valueSchemas` query and the catalogue resource. */
+/**
+ * Each shared value schema in full, once: the `valueSchemas` query and the catalogue resource.
+ * Diagnostics names that query by a link alone ("Reading where a link can go"): another schema here
+ * changes that name too (`diagnostics.name.tool.valueSchemas`).
+ */
 export function valueSchemaDetails(): Record<string, unknown> {
   return Object.fromEntries(
-    Object.entries(SHARED_VALUE_SCHEMAS).map(([name, schema]) => [name, plainJsonSchema(schema)]),
+    Object.entries(SHARED_VALUE_SCHEMAS).map(([name, schema]) => [
+      name,
+      z.toJSONSchema(schema, { unrepresentable: "any" }),
+    ]),
   );
 }
 
-/** `schema` as JSON Schema, shared value schemas and all; none when it can't be one. */
-function plainJsonSchema(schema: z.ZodType, override?: JsonSchemaOverride): unknown {
+/**
+ * A field's value schema as JSON Schema, for an AI app to read; none when it can't be one. A
+ * shared value schema, such as a link's, is a `$ref` to its one definition wherever it is in it
+ * (#1480), beside what the field says of itself.
+ */
+export function jsonSchema(schema: z.ZodType): unknown {
   try {
     return z.toJSONSchema(schema, {
       unrepresentable: "any",
-      ...(override === undefined ? {} : { override }),
+      override: ({ zodSchema, jsonSchema: json }) => {
+        const shared = SHARED_VALUES.get(zodSchema);
+        if (shared === undefined) return;
+        const own = json as Record<string, unknown>;
+        for (const key of Object.keys(own)) if (!ANNOTATIONS.has(key)) delete own[key];
+        own.$ref = valueSchemaRef(shared.name);
+      },
     });
   } catch {
     return undefined;
   }
-}
-
-type JsonSchemaOverride = NonNullable<Parameters<typeof z.toJSONSchema>[1]>["override"];
-
-/** A shared value schema, wherever it is in a field's schema, as a `$ref` to its one definition. */
-const referShared: JsonSchemaOverride = ({ zodSchema, jsonSchema }) => {
-  const shared = SHARED_VALUES.get(zodSchema);
-  if (shared === undefined) return;
-  const own = jsonSchema as Record<string, unknown>;
-  for (const key of Object.keys(own)) if (!ANNOTATIONS.has(key)) delete own[key];
-  own.$ref = valueSchemaRef(shared.name);
-};
-
-/**
- * A field's value schema as JSON Schema, for an AI app to read; none when it can't be one. A
- * shared value schema, such as a link's, is a `$ref` to its one definition (#1480).
- */
-export function jsonSchema(schema: z.ZodType): unknown {
-  return plainJsonSchema(schema, referShared);
 }
 
 /** The types AI apps may add, in the catalogue's order: not the Header, Footer or Custom Code. */

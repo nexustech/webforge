@@ -18,6 +18,7 @@ import { z } from "zod";
 import { createCommandApi } from "./api.js";
 import { app, home, type Setup, setup } from "./api.test-helper.js";
 import {
+  CATALOGUE_RESOURCE,
   type ComponentDetail,
   catalogueResourceText,
   componentDetail,
@@ -118,6 +119,7 @@ describe("the catalogue, offered (4.11, AIB-1)", () => {
     const api = createCommandApi(setup().host);
     const resource = JSON.parse(catalogueResourceText()) as {
       styleFields: Record<string, unknown>;
+      valueSchemas: Record<string, unknown>;
       components: Record<string, unknown>;
     };
 
@@ -128,6 +130,9 @@ describe("the catalogue, offered (4.11, AIB-1)", () => {
       (api.query("components", { type: "Hero" }) as { data: unknown }).data,
     );
     expect(resource.styleFields).toEqual((api.query("styleFields", {}) as { data: unknown }).data);
+    expect(resource.valueSchemas).toEqual(
+      (api.query("valueSchemas", {}) as { data: unknown }).data,
+    );
   });
 
   it("names a field as shared only where it is the shared one, word for word (#1250)", () => {
@@ -1059,18 +1064,23 @@ describe("a link's value schema, defined once (#1480)", () => {
   });
 
   it("keeps what a field says of itself beside the reference", () => {
-    const described = linkValueSchema.describe("Where the button goes").meta({ title: "Button" });
+    const home = { kind: "url", href: "https://example.com" };
+    const described = linkValueSchema
+      .describe("Where the button goes")
+      .meta({ title: "Button", default: home, examples: [home], deprecated: true });
 
     expect(jsonSchema(described)).toEqual({
       $schema: "https://json-schema.org/draft/2020-12/schema",
       ...LINK,
       description: "Where the button goes",
       title: "Button",
+      default: home,
+      examples: [home],
+      deprecated: true,
     });
   });
 
   it("defines it once, where the reference points, as the link schema itself", () => {
-    const api = createCommandApi(setup().host);
     const resource = JSON.parse(catalogueResourceText()) as unknown;
     const [uri, pointer] = LINK.$ref.split("#");
     const resolved = (pointer ?? "")
@@ -1079,10 +1089,8 @@ describe("a link's value schema, defined once (#1480)", () => {
       .reduce<unknown>((at, key) => (at as Record<string, unknown>)[key], resource);
     const defined = valueSchemaDetails().link;
 
-    expect(uri).toBe("webforge://catalogue");
+    expect(uri).toBe(CATALOGUE_RESOURCE.uri);
     expect(resolved).toEqual(defined);
-    expect(api.query("valueSchemas", {})).toEqual({ status: "done", data: { link: defined } });
     expect(defined).toEqual(z.toJSONSchema(linkValueSchema, { unrepresentable: "any" }));
-    expect(JSON.stringify(defined)).toContain(LINK_BODY);
   });
 });
