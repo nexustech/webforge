@@ -11,7 +11,7 @@ import type { TestContext } from "vitest";
 
 /**
  * Whether this runs bundled: `bench/build.ts` defines it (ADR 0022 decision 5). Each result says
- * so, and `tools/src/compare-bench.ts` compares two runs only if both did, or neither (#2226).
+ * so, and `tools/src/compare-bench.ts` decides which runs it compares (#2226).
  */
 const BUNDLED = process.env.WEBFORGE_BENCH_BUNDLED === "true";
 

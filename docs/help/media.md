@@ -4,7 +4,7 @@ id: media
 title: Media
 summary: Add images and files to your site, describe them, and choose what stays in view.
 related: [elements, links, site-check]
-updated: 2026-12-03
+updated: 2026-12-16
 ---
 
 # Media
@@ -34,7 +34,7 @@ Select an image in Media to see:
 - **Focal point:** click the part of the image that must stay in view. When a shape or a small screen cuts the image to fit, that part stays.
 - **Crop:** _Original_, _Square_, _4:3_, _3:2_, _16:9_ or _3:4_, centred on the focal point.
 - **Replace…:** swaps in a new file everywhere the image is used. Its name, alt text and focal point stay.
-- **Delete:** says how many pages use it first. You can undo it.
+- **Delete:** if a page uses it, or a shared section not yet on a page does, {appName} asks first, saying how many pages use it, or which of those shared sections do; otherwise it goes at once. Either way, you can undo it.
 
 ## Placing an image
 
