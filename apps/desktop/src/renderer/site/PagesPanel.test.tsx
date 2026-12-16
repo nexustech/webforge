@@ -5,10 +5,12 @@ import userEvent from "@testing-library/user-event";
 import type { EditorLevel } from "@webforge/editor-ui";
 import { atLevel, simpleModeCodesIn } from "@webforge/editor-ui/simple-mode";
 import { menusFadeOut } from "@webforge/editor-ui/testing";
-import type { CollectionId, PageId, SiteDoc } from "@webforge/model";
+import { type CollectionId, insertPage, type PageId, type SiteDoc } from "@webforge/model";
 import { scaledTestTimeout } from "@webforge/test-utils/renderer";
+import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
+import { askFirstForTest, preferencesForTest } from "../testing/fixtures.js";
 import { insertBlog, insertPost } from "./blog-actions.js";
 import { PagesPanel, type PagesPanelActions } from "./PagesPanel.js";
 
@@ -85,6 +87,7 @@ function setUp({
   };
   render(
     <PagesPanel
+      askFirst={askFirstForTest()}
       site={site}
       shownPageId={site.homePageId}
       published={published}
@@ -461,32 +464,38 @@ describe("PagesPanel (F-ED-13)", () => {
   });
 });
 
-describe("PagesPanel with a Blog (6.10a)", () => {
-  const actions = (): PagesPanelActions => ({
-    show: vi.fn(),
-    add: vi.fn(),
-    addSuggested: vi.fn(),
-    addPolicy: vi.fn(),
-    addBlog: vi.fn(),
-    addPost: vi.fn(),
-    importPosts: vi.fn(),
-    renameBlog: vi.fn(),
-    removeBlog: vi.fn(),
-    rename: vi.fn(),
-    duplicate: vi.fn(),
-    move: vi.fn(),
-    moveToFolder: vi.fn(),
-    setHome: vi.fn(),
-    setHidden: vi.fn(),
-    setDraft: vi.fn(),
-    remove: vi.fn(),
-    changeSettings: vi.fn(),
-  });
+/** The Pages panel's actions, each a spy. */
+const actions = (): PagesPanelActions => ({
+  show: vi.fn(),
+  add: vi.fn(),
+  addSuggested: vi.fn(),
+  addPolicy: vi.fn(),
+  addBlog: vi.fn(),
+  addPost: vi.fn(),
+  importPosts: vi.fn(),
+  renameBlog: vi.fn(),
+  removeBlog: vi.fn(),
+  rename: vi.fn(),
+  duplicate: vi.fn(),
+  move: vi.fn(),
+  moveToFolder: vi.fn(),
+  setHome: vi.fn(),
+  setHidden: vi.fn(),
+  setDraft: vi.fn(),
+  remove: vi.fn(),
+  changeSettings: vi.fn(),
+});
 
+describe("PagesPanel with a Blog (6.10a)", () => {
   it("adds a Blog from Add Page's menu while the site has none", async () => {
     const panel = actions();
     render(
-      <PagesPanel site={starterSite()} shownPageId={starterSite().homePageId} actions={panel} />,
+      <PagesPanel
+        askFirst={askFirstForTest()}
+        site={starterSite()}
+        shownPageId={starterSite().homePageId}
+        actions={panel}
+      />,
     );
 
     await userEvent.click(screen.getByRole("button", { name: "Add Page" }));
@@ -501,7 +510,14 @@ describe("PagesPanel with a Blog (6.10a)", () => {
     insertBlog(site, blog, "first" as PageId, "2026-01-05");
     insertPost(site, blog, "later" as PageId, "Spring opening", {}, "2026-03-01");
     const panel = actions();
-    render(<PagesPanel site={site} shownPageId={site.homePageId} actions={panel} />);
+    render(
+      <PagesPanel
+        askFirst={askFirstForTest()}
+        site={site}
+        shownPageId={site.homePageId}
+        actions={panel}
+      />,
+    );
 
     const posts = within(screen.getByRole("list", { name: "Blog" }))
       .getAllByRole("button", { name: /^(?!Actions)/ })
@@ -525,7 +541,12 @@ describe("PagesPanel with a Blog (6.10a)", () => {
     insertBlog(site, blog, "first" as PageId, "2026-01-05");
     const panel = actions();
     const { rerender } = render(
-      <PagesPanel site={site} shownPageId={site.homePageId} actions={panel} />,
+      <PagesPanel
+        askFirst={askFirstForTest()}
+        site={site}
+        shownPageId={site.homePageId}
+        actions={panel}
+      />,
     );
 
     await openMenu("Blog");
@@ -554,7 +575,15 @@ describe("PagesPanel with a Blog (6.10a)", () => {
     expect(panel.renameBlog).toHaveBeenCalledExactlyOnceWith(blog, "News", true);
 
     // Once published, the posts stay where they are unless asked, and their old addresses are kept.
-    rerender(<PagesPanel site={site} shownPageId={site.homePageId} published actions={panel} />);
+    rerender(
+      <PagesPanel
+        askFirst={askFirstForTest()}
+        site={site}
+        shownPageId={site.homePageId}
+        published
+        actions={panel}
+      />,
+    );
     await openMenu("Blog");
     await userEvent.click(screen.getByRole("menuitem", { name: "Rename…" }));
     const again = screen.getByRole("dialog", { name: "Rename Blog" });
@@ -577,7 +606,14 @@ describe("PagesPanel with a Blog (6.10a)", () => {
       pageOrder: site.pageOrder.filter((id) => id !== "first"),
     };
     const panel = actions();
-    render(<PagesPanel site={empty} shownPageId={empty.homePageId} actions={panel} />);
+    render(
+      <PagesPanel
+        askFirst={askFirstForTest()}
+        site={empty}
+        shownPageId={empty.homePageId}
+        actions={panel}
+      />,
+    );
 
     await openMenu("Blog");
     await userEvent.click(screen.getByRole("menuitem", { name: "Delete…" }));
@@ -591,6 +627,92 @@ describe("PagesPanel with a Blog (6.10a)", () => {
       within(screen.getByRole("alertdialog")).getByRole("button", { name: "Delete Blog" }),
     );
     expect(panel.removeBlog).toHaveBeenCalledExactlyOnceWith(blog);
+  });
+});
+
+describe("Ask before changes that reach beyond this page (#2543)", () => {
+  /** A site whose blog has no posts, so it can be deleted. */
+  function emptyBlogSite(): SiteDoc {
+    const site = starterSite();
+    insertBlog(site, "blog" as CollectionId, "first" as PageId, "2026-01-05");
+    insertPage(site, "team" as PageId, "Team");
+    return {
+      ...site,
+      pages: Object.fromEntries(Object.entries(site.pages).filter(([id]) => id !== "first")),
+      pageOrder: site.pageOrder.filter((id) => id !== "first"),
+    };
+  }
+
+  it("off, deletes a Blog from its menu at once, announced, with no \u2026 on Delete (T8)", async () => {
+    const site = emptyBlogSite();
+    const announceNext = vi.fn();
+    const panel = actions();
+    render(
+      <PagesPanel
+        askFirst={askFirstForTest({ askFirst: false, session: { announceNext } })}
+        site={site}
+        shownPageId={site.homePageId}
+        actions={panel}
+      />,
+    );
+
+    await openMenu("Blog");
+    await userEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
+
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(announceNext).toHaveBeenCalledOnce();
+    expect(panel.removeBlog).toHaveBeenCalledExactlyOnceWith("blog");
+  });
+
+  it("puts \u2026 on Delete Page and Delete Blog only while they ask, as the setting changes", async () => {
+    const site = emptyBlogSite();
+    const preferences = preferencesForTest();
+    render(
+      <PagesPanel
+        askFirst={askFirstForTest({ preferences })}
+        site={site}
+        shownPageId={site.homePageId}
+        actions={actions()}
+      />,
+    );
+    const items = async (row: string) => {
+      await openMenu(row);
+      const names = screen.getAllByRole("menuitem").map((item) => item.textContent);
+      await userEvent.keyboard("{Escape}");
+      return names;
+    };
+
+    expect(await items("Blog")).toContain("Delete\u2026");
+    expect(await items("Team")).toContain("Delete\u2026");
+    act(() => {
+      preferences.change({ askFirst: false });
+    });
+    expect(await items("Blog")).toContain("Delete");
+    expect(await items("Team")).toContain("Delete");
+    expect(await items("Team")).not.toContain("Delete\u2026");
+  });
+
+  it("offers Don't ask me again in Delete Blog's question, which turns it off", async () => {
+    const site = emptyBlogSite();
+    const preferences = preferencesForTest();
+    const panel = actions();
+    render(
+      <PagesPanel
+        askFirst={askFirstForTest({ preferences })}
+        site={site}
+        shownPageId={site.homePageId}
+        actions={panel}
+      />,
+    );
+
+    await openMenu("Blog");
+    await userEvent.click(screen.getByRole("menuitem", { name: "Delete\u2026" }));
+    const asked = screen.getByRole("alertdialog", { name: "Delete Blog \u201cBlog\u201d?" });
+    await userEvent.click(within(asked).getByRole("checkbox", { name: "Don't ask me again" }));
+    await userEvent.click(within(asked).getByRole("button", { name: "Delete Blog" }));
+
+    expect(panel.removeBlog).toHaveBeenCalledOnce();
+    expect(preferences.getState().preferences.askFirst).toBe(false);
   });
 });
 

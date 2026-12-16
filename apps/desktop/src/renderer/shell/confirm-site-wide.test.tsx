@@ -406,7 +406,12 @@ describe("Ask before changes that reach beyond this page, off (#2543)", () => {
   it("offers Don't ask me again only on a question the preference could skip", async () => {
     const confirm = createSiteWideConfirm();
     const dontAskAgain = vi.fn();
-    render(<SiteWideConfirmDialog confirm={confirm} onDontAskAgain={dontAskAgain} />);
+    render(
+      <SiteWideConfirmDialog
+        confirm={confirm}
+        dontAskAgain={{ label: "Don't ask me again", onConfirmed: dontAskAgain }}
+      />,
+    );
     const tick = () => screen.queryByRole("checkbox", { name: "Don't ask me again" });
 
     for (const action of [deletePage(6), { ...skippable, destructive: true }]) {

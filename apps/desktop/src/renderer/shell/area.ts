@@ -1,11 +1,9 @@
-import { toast } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
 import { createElement } from "react";
 import type { Area, WindowContext } from "../editor/areas.js";
+import { announceSkipped, askFirstFor } from "../editor/ask-first.js";
 import { disposers } from "../editor/disposers.js";
 import { provide } from "../editor/services.js";
-import { announceSkipped } from "../editor/skipped-questions.js";
-import { CanvasView, PanelControls, SiteWide } from "../editor/window-services.js";
+import { AskingFirst, CanvasView, PanelControls, SiteWide } from "../editor/window-services.js";
 import { createCanvasView } from "./canvas-view.js";
 import {
   createSiteWideConfirm,
@@ -53,17 +51,15 @@ export const siteWideArea: Area<WindowContext> = {
       // biome-ignore lint/plugin/no-optional-site-wide: the window's own confirmations, made once here
       createSiteWideConfirm({ askFirst: () => preferences.getState().preferences.askFirst }),
     ),
+    provide(AskingFirst, ({ preferences, session }) => askFirstFor(preferences, session)),
   ],
-  register: ({ commands, windowDialogs, use, session, preferences }) => {
+  register: ({ commands, windowDialogs, use }) => {
     const confirm = use(SiteWide);
-    const dontAskAgain = () => {
-      preferences.change({ askFirst: false });
-      toast(t("confirm.askFirstOff"));
-    };
+    const askFirst = use(AskingFirst);
     const SiteWideQuestion = () =>
-      createElement(SiteWideConfirmDialog, { confirm, onDontAskAgain: dontAskAgain });
+      createElement(SiteWideConfirmDialog, { confirm, dontAskAgain: askFirst.dontAskAgain });
     return disposers(
-      announceSkipped(confirm, session),
+      announceSkipped(confirm, askFirst),
       pauseCommandsWhileAsking(confirm, commands),
       windowDialogs.register({
         id: "siteWide",

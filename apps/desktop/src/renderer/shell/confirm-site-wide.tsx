@@ -1,4 +1,4 @@
-import { ConfirmDialog } from "@webforge/editor-ui";
+import { ConfirmDialog, type ConfirmDialogProps } from "@webforge/editor-ui";
 import type { HistoryCommand } from "@webforge/engine";
 import { t } from "@webforge/i18n";
 import { emitter } from "@webforge/model/emitter";
@@ -306,15 +306,14 @@ export function pauseCommandsWhileAsking(
 
 /**
  * The dialog that asks {@link SiteWideConfirm}'s questions, stating how many pages change. A
- * skippable one offers "Don't ask me again" (#2543): ticked and confirmed, `onDontAskAgain` turns
- * the person's *Ask before changes…* off.
+ * skippable one offers `dontAskAgain` (#2543), the person's *Don't ask me again*.
  */
 export function SiteWideConfirmDialog({
   confirm,
-  onDontAskAgain,
+  dontAskAgain,
 }: {
   readonly confirm: SiteWideConfirm;
-  readonly onDontAskAgain?: () => void;
+  readonly dontAskAgain?: ConfirmDialogProps["dontAskAgain"];
 }) {
   const asked = useSyncExternalStore(confirm.subscribe, confirm.current, confirm.current);
   // The last question stays shown while the dialog fades out.
@@ -343,11 +342,7 @@ export function SiteWideConfirmDialog({
       destructive={action?.destructive === true}
       onConfirm={() => confirm.answer(true)}
       onCancel={() => confirm.answer(false)}
-      dontAskAgain={
-        onDontAskAgain === undefined || action === null || asksFirst(action, false)
-          ? undefined
-          : { label: t("confirm.dontAskAgain"), onConfirmed: onDontAskAgain }
-      }
+      dontAskAgain={action === null || asksFirst(action, false) ? undefined : dontAskAgain}
       alternative={
         action?.allowAlways === undefined
           ? undefined

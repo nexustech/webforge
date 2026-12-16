@@ -222,6 +222,10 @@ export const shell = {
   "settings.interface.dark": "Dark",
   "settings.interface.light": "Light",
   "settings.interface.level": "Editing",
+  // D7's questions, on by default (#2543): off, each change is made at once with Undo in its notice.
+  "settings.interface.askFirst": "Ask before changes that reach beyond this page",
+  "settings.interface.askFirstHelp":
+    "Such as deleting a page, switching the theme or replacing text everywhere. Off, each is made at once, and its notice offers Undo. A change Undo can't bring back always asks.",
   "settings.interface.simple": "Simple mode",
   "settings.interface.advanced": "Advanced mode",
   "settings.interface.levelHelp":

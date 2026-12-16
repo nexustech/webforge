@@ -47,6 +47,7 @@ import {
   PlusIcon,
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import { type AskFirst, useAsksFirst } from "../editor/ask-first.js";
 import { NameDialog } from "../shell/NameDialog.js";
 import { blogFolderFor, canDeleteBlog, renameMovesBlog } from "./blog-actions.js";
 import { offersCookiePolicy } from "./cookie-page.js";
@@ -108,6 +109,11 @@ export type PagesPanelProps = {
   /** Whether the site has been published: renaming a page then keeps its old address by default. */
   readonly published?: boolean;
   readonly actions: PagesPanelActions;
+  /**
+   * The person's *Ask before changes…* (#2543): off, Delete Blog is made at once, with a notice
+   * that offers Undo. The window's (`AskingFirst`), `askFirstForTest()` in tests and stories.
+   */
+  readonly askFirst: AskFirst;
   /**
    * Beside the heading, before Add Page: what the panel says for a moment, such as a change
    * waiting for its version (#1949), in a row of its own height so nothing below it moves.
@@ -182,6 +188,7 @@ export function PagesPanel({
   shownPageId,
   published = false,
   actions,
+  askFirst,
   headingAside,
 }: PagesPanelProps) {
   // A page's file is named in Advanced mode only: Simple mode shows no file names (UI rules §8.3,
@@ -199,6 +206,8 @@ export function PagesPanel({
   };
   // The page menu's dialogs open once the menu has closed, so their field keeps the focus.
   // Delete asks through the shared site-wide confirmation (D7), which `actions.remove` opens.
+  // Whether Delete Page and Delete Blog ask first (#2543): their "…" says so (T8).
+  const asks = useAsksFirst(askFirst);
   const menuDialog = useMenuDialog((next: OpenDialog | { kind: "delete"; pageId: PageId }) =>
     next.kind === "delete" ? actions.remove(next.pageId) : openDialog(next),
   );
@@ -264,6 +273,7 @@ export function PagesPanel({
           onRename={() => menuDialog.choose({ kind: "rename", pageId: page.id })}
           onNewFolder={() => menuDialog.choose({ kind: "folder", pageId: page.id })}
           onDelete={() => menuDialog.choose({ kind: "delete", pageId: page.id })}
+          asksFirst={asks}
           menuDialog={menuDialog}
           menu={rowMenus.of(page.id)}
         />
@@ -388,14 +398,20 @@ export function PagesPanel({
                         {canDeleteBlog(site, row.collection.id) && (
                           <DropdownMenuItem
                             variant="destructive"
-                            onSelect={() =>
-                              menuDialog.choose({
-                                kind: "deleteBlog",
-                                collectionId: row.collection.id,
-                              })
-                            }
+                            onSelect={() => {
+                              if (asks) {
+                                menuDialog.choose({
+                                  kind: "deleteBlog",
+                                  collectionId: row.collection.id,
+                                });
+                                return;
+                              }
+                              // Not asked, as the person chose: its notice offers Undo.
+                              askFirst.skip(0);
+                              actions.removeBlog(row.collection.id);
+                            }}
                           >
-                            {t("blog.delete")}
+                            {t(asks ? "blog.delete" : "blog.deleteAtOnce")}
                           </DropdownMenuItem>
                         )}
                       </>
@@ -528,6 +544,7 @@ export function PagesPanel({
           close();
         }}
         onCancel={close}
+        dontAskAgain={askFirst.dontAskAgain}
       />
       <PageSettingsDialog
         open={open && dialog?.kind === "settings"}
@@ -554,6 +571,8 @@ type PageMenuProps = {
   readonly onRename: () => void;
   readonly onNewFolder: () => void;
   readonly onDelete: () => void;
+  /** Whether Delete asks first (#2543), which its "…" says (T8). */
+  readonly asksFirst: boolean;
   /** Opens the dialog chosen once the menu has closed, and where the focus goes then. */
   readonly menuDialog: MenuDialogHandlers;
 };
@@ -583,6 +602,7 @@ function PageMenuItems({
   onRename,
   onNewFolder,
   onDelete,
+  asksFirst,
 }: PageMenuProps) {
   const folders = foldersOf(site).filter((folder) => folder !== page.folder);
   // Why Move Up or Down is off, at an end of the list (#2251).
@@ -656,7 +676,7 @@ function PageMenuItems({
         <>
           <DropdownMenuSeparator />
           <DropdownMenuItem variant="destructive" onSelect={onDelete}>
-            {t("pages.delete")}
+            {t(asksFirst ? "pages.delete" : "pages.deleteAtOnce")}
           </DropdownMenuItem>
         </>
       )}

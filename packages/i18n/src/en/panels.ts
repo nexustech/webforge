@@ -71,6 +71,8 @@ export const panels = {
   "pages.setHome": "Set as Home Page",
   "pages.hideFromNavigation": "Hide in Menu",
   "pages.delete": "Delete…",
+  // Delete with Ask before changes… off (#2543): it acts at once, so no "…" (T8).
+  "pages.deleteAtOnce": "Delete",
   "pages.newPageName": "New page",
   "pages.copyName": "{name} (copy)",
   "pages.nameLabel": "Page name",

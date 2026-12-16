@@ -9,9 +9,9 @@ import { siteLibrary } from "@webforge/site-components";
 import { DEFAULT_PREFERENCES } from "../../shared/ipc/prefs.js";
 import type { Preferences, PreferencesChange } from "../../shared/ipc-contract.js";
 import { starterSite } from "../../shared/starter-site.js";
+import { type AskFirst, announceSkipped, askFirstFor } from "../editor/ask-first.js";
 import type { CanvasPointer } from "../editor/canvas-pointer.js";
 import { createEditorSession, type EditorSession } from "../editor/editor-session.js";
-import { announceSkipped } from "../editor/skipped-questions.js";
 import type { AppSettingsDeps } from "../settings/app-settings.js";
 import { type CommandRegistry, createCommandRegistry } from "../shell/commands.js";
 import {
@@ -206,6 +206,23 @@ export function siteWideForTest({
 }
 
 /**
+ * The window's {@link AskFirst} for a test or a story (#2543): the person's *Ask before changes…*
+ * as `askFirst` says (on unless told), announcing on `session` (nowhere unless given), and their
+ * *Don't ask me again* changing `preferences`.
+ */
+export function askFirstForTest({
+  askFirst = true,
+  session = { announceNext: () => undefined },
+  preferences = preferencesForTest({ preferences: { askFirst } }),
+}: {
+  readonly askFirst?: boolean;
+  readonly session?: Pick<EditorSession, "announceNext">;
+  readonly preferences?: PreferencesStore;
+} = {}): AskFirst {
+  return askFirstFor(preferences, session, () => undefined);
+}
+
+/**
  * What each step made through a question `siteWide` skipped was announced as (#2543), wired as the
  * window wires it (`announceSkipped`): each notice's words, in order.
  */
@@ -214,7 +231,7 @@ export function skippedNoticesForTest(
   session: Pick<EditorSession, "announceNext" | "onEntryAdded">,
 ): readonly string[] {
   const notices: string[] = [];
-  announceSkipped(siteWide, session);
+  announceSkipped(siteWide, askFirstForTest({ session }));
   session.onEntryAdded((_entry, _kind, announced) => {
     if (typeof announced === "object" && announced.unasked === true)
       notices.push(announced.message);

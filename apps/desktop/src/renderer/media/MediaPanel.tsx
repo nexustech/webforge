@@ -17,6 +17,7 @@ import type { FileMeta, ImageMeta, MediaId, MediaMeta } from "@webforge/model";
 import { ImageIcon, ImagePlusIcon } from "lucide-react";
 import { type DragEvent, type KeyboardEvent, type PointerEvent, useId, useState } from "react";
 import { type MediaApi, mediaImageUrl } from "../../shared/ipc/media.js";
+import type { AskFirst } from "../editor/ask-first.js";
 import { runWithProgress } from "../editor/build-flow.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { useDocument } from "../editor/use-document.js";
@@ -44,6 +45,11 @@ import { mediaUsage, unplacedSharedUsage } from "./media-usage.js";
 /** Props of {@link MediaPanel}. */
 export type MediaPanelProps = {
   readonly session: EditorSession;
+  /**
+   * The person's *Ask before changes…* (#2543): off, deleting an image the site uses is made at
+   * once, with a notice that offers Undo. The window's (`AskingFirst`), `askFirstForTest()` in tests.
+   */
+  readonly askFirst: AskFirst;
   /** The preload API's Media calls (`ctx.api.media`), or a stand-in in tests and stories. */
   readonly media: Pick<MediaApi, "import" | "importFiles" | "choose">;
   /** Shows a message, e.g. why a file wasn't added; a toast by default. */
@@ -85,6 +91,7 @@ function sharedUsageText(item: MediaMeta, shared: readonly string[]): string {
  */
 export function MediaPanel({
   session,
+  askFirst,
   media,
   notify = toast,
   imageUrl = mediaImageUrl,
@@ -253,6 +260,11 @@ export function MediaPanel({
               if (pages === 0 && shared.length === 0) {
                 deleteMedia(session, selected.id);
                 setSelectedId(undefined);
+              } else if (!askFirst.asks()) {
+                // Not asked, as the person chose: it says how many pages it reached, with Undo.
+                askFirst.skip(pages);
+                deleteMedia(session, selected.id);
+                setSelectedId(undefined);
               } else {
                 setConfirming({ item: selected, pages, shared });
               }
@@ -286,6 +298,7 @@ export function MediaPanel({
           setConfirming(undefined);
         }}
         onCancel={() => setConfirming(undefined)}
+        dontAskAgain={askFirst.dontAskAgain}
       />
     </section>
   );

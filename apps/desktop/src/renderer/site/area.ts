@@ -2,7 +2,7 @@ import { toast } from "@webforge/editor-ui";
 import type { Area, EditorContext, WindowContext } from "../editor/areas.js";
 import { disposers } from "../editor/disposers.js";
 import { provide } from "../editor/services.js";
-import { PageSettings, PublishedYear, SiteWide } from "../editor/window-services.js";
+import { AskingFirst, PageSettings, PublishedYear, SiteWide } from "../editor/window-services.js";
 import { connectCanvasItem } from "./canvas-item.js";
 import { connectCanvasPosts } from "./canvas-posts.js";
 import { registerPageCommands } from "./page-commands.js";
@@ -23,10 +23,11 @@ export const canvasItemArea: Area<EditorContext> = {
 /** The Site panel's Pages and Menu (2.20, B1). */
 export const sitePanelArea: Area<WindowContext> = {
   id: "sitePanel",
-  uses: [PublishedYear, SiteWide],
+  uses: [PublishedYear, SiteWide, AskingFirst],
   register: ({ api, panels, session, use }) =>
     registerSitePanel(panels, session, {
       siteWide: use(SiteWide),
+      askFirst: use(AskingFirst),
       publishedYear: use(PublishedYear),
       imports: {
         chooseFiles: () => api.posts.chooseFiles(),

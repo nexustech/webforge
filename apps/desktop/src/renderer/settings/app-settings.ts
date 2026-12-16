@@ -25,6 +25,7 @@ type InterfaceValues = {
   readonly editorLevel: Preferences["editorLevel"];
   /** The interface zoom as its option's value: "1.1" for 110%. */
   readonly textSize: string;
+  readonly askFirst: boolean;
   readonly showTips: boolean;
   readonly showAgain: boolean;
 };
@@ -36,6 +37,7 @@ const interfaceSchema = z.strictObject({
     .string()
     .transform(Number)
     .refine((zoom) => INTERFACE_ZOOM_LEVELS.includes(zoom)),
+  askFirst: z.boolean(),
   showTips: z.boolean(),
   showAgain: z.boolean(),
 });
@@ -90,6 +92,12 @@ const INTERFACE: FormSpec<InterfaceValues, z.infer<typeof interfaceSchema>> = {
       help: t("settings.interface.textSizeHelp"),
       options: textSizeOptions(),
       width: "md",
+    },
+    {
+      kind: "toggle",
+      name: "askFirst",
+      label: t("settings.interface.askFirst"),
+      help: t("settings.interface.askFirstHelp"),
     },
     {
       kind: "toggle",
@@ -276,11 +284,13 @@ export function registerAppSettings(
             theme: now().theme,
             editorLevel: now().editorLevel,
             textSize: String(now().interfaceZoom),
+            askFirst: now().askFirst,
             showTips: now().onboarding.showTips,
             showAgain: false,
           },
-          save: ({ showTips, showAgain, textSize, ...change }) => {
+          save: ({ showTips, showAgain, textSize, askFirst, ...change }) => {
             const { theme, editorLevel, interfaceZoom, onboarding } = now();
+            if (askFirst !== now().askFirst) preferences.change({ askFirst });
             if (change.theme !== theme || change.editorLevel !== editorLevel) {
               preferences.change(change);
             }
