@@ -2,27 +2,27 @@ import type { PageId } from "@webforge/model";
 import type { StoreApi } from "zustand/vanilla";
 import type { VersionSummary } from "../../shared/ipc/versions.js";
 import type { SiteWideAction } from "../shell/confirm-site-wide.js";
+import type { Loaded } from "./loaded.js";
 
 // Version History's list and actions as the window's areas see them (4.6): Version History makes
 // them, and AI apps' While you were away restores with them (5.36). Here, in editor/, so the
 // service that shares them names no area (`renderer-editor-imports-no-area`).
 
+/** The site's versions as main lists them. */
+type VersionListing = {
+  /** Newest first. */
+  readonly versions: readonly VersionSummary[];
+  /** What all of them keep that the site itself doesn't. */
+  readonly bytes: number;
+  /**
+   * What Clean up would give back to the disk, when it's worth suggesting and the suggestion
+   * hasn't been dismissed this opening (#2247).
+   */
+  readonly cleanUpFrees?: number;
+};
+
 /** What the Version History panel shows: the site's versions once main has listed them. */
-export type VersionListState =
-  | { readonly status: "loading" }
-  | { readonly status: "failed" }
-  | {
-      readonly status: "ready";
-      /** Newest first. */
-      readonly versions: readonly VersionSummary[];
-      /** What all of them keep that the site itself doesn't. */
-      readonly bytes: number;
-      /**
-       * What Clean up would give back to the disk, when it's worth suggesting and the suggestion
-       * hasn't been dismissed this opening (#2247).
-       */
-      readonly cleanUpFrees?: number;
-    };
+export type VersionListState = Loaded<VersionListing>;
 
 /** The open site's versions, listed again after each change to them. */
 export type VersionList = {

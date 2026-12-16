@@ -365,4 +365,97 @@ describe("a Netlify publish destination (4.4b, F-PB-1)", () => {
     await offline.connect("nfp_token");
     expect((await screen.findByRole("alert")).textContent).toContain("Netlify couldn't be reached");
   });
+
+  it("says it's getting the sites while they're read, then lists them (#2009)", async () => {
+    const read = Promise.withResolvers<Awaited<ReturnType<NetlifyDestinationApi["sites"]>>>();
+    const { connect } = setUp(fakeNetlify({ sites: vi.fn(() => read.promise) }));
+    // Before signing in, nothing is read, and nothing says so.
+    expect(screen.queryByText("Getting your Netlify sites…")).toBeNull();
+    await connect("nfp_token");
+    expect(
+      await screen.findByText("Getting your Netlify sites…", undefined, { timeout: 2000 }),
+    ).toBeTruthy();
+    expect(screen.queryByLabelText("Netlify site")).toBeNull();
+
+    read.resolve({ status: "listed", sites: [SHOP] });
+    expect(await screen.findByLabelText("Netlify site")).toBeTruthy();
+    expect(screen.queryByText("Getting your Netlify sites…")).toBeNull();
+  });
+
+  it("logs a sites list or access check whose call fails, and says only the list's (#2009)", async () => {
+    const logs = watchLogs();
+    const unlisted = setUp(
+      fakeNetlify({
+        sites: vi.fn(async () => {
+          throw new Error("No answer");
+        }),
+      }),
+    );
+    await unlisted.connect("nfp_token");
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Netlify didn't answer as expected. Try again.",
+    );
+    await waitFor(() => expect(logs.holds("publish.netlify.sites")).toBe(true));
+    cleanup();
+
+    const unchecked = setUp(
+      fakeNetlify({
+        checkAccess: vi.fn(async () => {
+          throw new Error("No answer");
+        }),
+      }),
+    );
+    await unchecked.connect("nfp_token");
+    await unchecked.user.selectOptions(await screen.findByLabelText("Netlify site"), STAGING.id);
+    await waitFor(() => expect(logs.holds("publish.netlify.checkAccess")).toBe(true));
+    // A warning, not a block: a check that can't be made says nothing.
+    expect(screen.queryByRole("alert")).toBeNull();
+    logs.stop();
+  });
+
+  it("warns of visitor access only once the chosen site is checked, never the last one's (#2009)", async () => {
+    const held = Promise.withResolvers<Awaited<ReturnType<NetlifyDestinationApi["checkAccess"]>>>();
+    const { user, connect } = setUp(
+      fakeNetlify({
+        checkAccess: vi.fn<NetlifyDestinationApi["checkAccess"]>(async (_account, siteId) =>
+          siteId === STAGING.id ? { status: "checked", protected: true } : held.promise,
+        ),
+      }),
+    );
+    await connect("nfp_token");
+    await user.selectOptions(await screen.findByLabelText("Netlify site"), STAGING.id);
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "Visitors have to sign in to see this site",
+    );
+
+    // Its check held: nothing is said of it, and the warning for Staging goes.
+    await user.selectOptions(screen.getByLabelText("Netlify site"), SHOP.id);
+    expect(screen.queryByRole("alert")).toBeNull();
+    held.resolve({ status: "checked", protected: false });
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  });
+
+  it("lists the sites once, not again when drawn with a Netlify made again (#2009)", async () => {
+    const netlify = fakeNetlify();
+    const drawn = (calls: NetlifyDestinationApi) => (
+      <Dialog open>
+        <DialogContent>
+          <NetlifyDestinationForm
+            netlify={calls}
+            editing={{ id: SAVED, name: "Rosa's shop", siteId: SHOP.id, signedIn: true }}
+            onSave={vi.fn()}
+            onBack={vi.fn()}
+          />
+        </DialogContent>
+      </Dialog>
+    );
+    const { rerender } = render(drawn(netlify));
+    await screen.findByLabelText("Netlify site");
+    // The window makes its Netlify object again on each drawing, with the same calls.
+    rerender(drawn({ ...netlify }));
+    rerender(drawn({ ...netlify, canSignIn: true }));
+    await screen.findByLabelText("Netlify site");
+    expect(netlify.sites).toHaveBeenCalledOnce();
+    expect(netlify.checkAccess).toHaveBeenCalledOnce();
+  });
 });
