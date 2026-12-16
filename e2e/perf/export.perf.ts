@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
 import { ProjectStore } from "@webforge/storage";
+import { holdToBudget } from "../app/budget.js";
 import { largeSiteEdits } from "../app/large-site.js";
 import { launchDesktopApp, removeWhenFree, waitForCanvas } from "../app/launch.js";
 import { stubFileDialogs } from "../app/sites.js";
@@ -71,5 +72,5 @@ test(`exports a ${PAGES}-page site in under 5 s, its caches warm (§10)`, async 
   console.log(
     `Export of ${PAGES} pages: first ${first} ms, again ${again} ms (budget ${EXPORT_BUDGET_MS} ms)`,
   );
-  expect(again).toBeLessThan(EXPORT_BUDGET_MS);
+  holdToBudget(again, EXPORT_BUDGET_MS, "the export again, its caches warm (ms)");
 });

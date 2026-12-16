@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type ElectronApplication, expect, test } from "@playwright/test";
 import { ProjectStore } from "@webforge/storage";
-import { OPEN_WAIT } from "../app/budget.js";
+import { OPEN_WAIT, reportOverBudget } from "../app/budget.js";
 import { editor } from "../app/editor.js";
 import { launchDesktopApp, waitForCanvas } from "../app/launch.js";
 
@@ -88,8 +88,8 @@ test(`an opening's first theme change, made once its version is saved (§10, ${B
     times,
   );
   if (result.medianMs >= BUDGET_MS) {
-    const description = `An opening's first theme change took ${result.medianMs} ms (median of ${OPENINGS}) to be made, waiting for its version; §10's budget is ${BUDGET_MS} ms`;
-    test.info().annotations.push({ type: "over budget", description });
-    console.log(`Over budget: ${description}`);
+    reportOverBudget(
+      `An opening's first theme change took ${result.medianMs} ms (median of ${OPENINGS}) to be made, waiting for its version; §10's budget is ${BUDGET_MS} ms`,
+    );
   }
 });

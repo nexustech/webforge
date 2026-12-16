@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type Browser, chromium, expect, type Page, test } from "@playwright/test";
+import { reportOverBudget, tenth } from "../app/budget.js";
 import {
   closingWithin,
   desktopDir,
@@ -144,9 +145,6 @@ function watchOutput(child: ChildProcess) {
   };
 }
 
-/** `ms` to a tenth of a millisecond. */
-const tenths = (ms: number) => Math.round(ms * 10) / 10;
-
 /** The main process's line: when it started (ms since the epoch), and each stage after that. */
 function mainStages(line: string, launchedAt: number): Stages {
   const values = new Map(
@@ -157,10 +155,10 @@ function mainStages(line: string, launchedAt: number): Stages {
   );
   const origin = values.get("origin");
   if (origin === undefined || Number.isNaN(origin)) throw new Error(`No origin in ${line}`);
-  const stages: Stages = { processStart: tenths(origin - launchedAt) };
+  const stages: Stages = { processStart: tenth(origin - launchedAt) };
   for (const [name, stage] of Object.entries(MAIN_STAGES)) {
     const at = values.get(name);
-    if (at !== undefined && !Number.isNaN(at)) stages[stage] = tenths(origin + at - launchedAt);
+    if (at !== undefined && !Number.isNaN(at)) stages[stage] = tenth(origin + at - launchedAt);
   }
   return stages;
 }
@@ -185,9 +183,9 @@ async function rendererStages(page: Page, launchedAt: number): Promise<Stages> {
     };
   });
   const { origin, ...marks } = timeline;
-  const stages: Stages = { navigationStart: tenths(origin - launchedAt) };
+  const stages: Stages = { navigationStart: tenth(origin - launchedAt) };
   for (const [stage, at] of Object.entries(marks) as [Stage, number | undefined][]) {
-    if (at !== undefined) stages[stage] = tenths(origin + at - launchedAt);
+    if (at !== undefined) stages[stage] = tenth(origin + at - launchedAt);
   }
   return stages;
 }
@@ -262,7 +260,7 @@ function median(values: readonly number[]): number {
   const middle = Math.floor(sorted.length / 2);
   return sorted.length % 2 === 1
     ? (sorted[middle] ?? 0)
-    : tenths(((sorted[middle - 1] ?? 0) + (sorted[middle] ?? 0)) / 2);
+    : tenth(((sorted[middle - 1] ?? 0) + (sorted[middle] ?? 0)) / 2);
 }
 
 /** Each stage's step: its time after the stage it is timed from, or after the launch. */
@@ -271,7 +269,7 @@ function steps(stages: Stages): Stages {
   for (const [stage, , from] of STAGES) {
     const at = stages[stage];
     const start = from === undefined ? 0 : stages[from];
-    if (at !== undefined && start !== undefined) timed[stage] = tenths(at - start);
+    if (at !== undefined && start !== undefined) timed[stage] = tenth(at - start);
   }
   return timed;
 }
@@ -373,12 +371,11 @@ test(`a cold start reaches an editable canvas of a 5-page site (§10, ${BUDGET_M
   // Recorded, not failed yet: the review measured 5–8 s from launch to a styled canvas, so failing
   // here would turn the nightly job red until the start-up chores (#892–#896) land, and hide the
   // other budgets' misses meanwhile. Each of them is measured with this check; once they bring it
-  // under the budget, this becomes an `expect`.
+  // under the budget, this becomes a `holdToBudget` (`app/budget.ts`).
   const editable = later.median.canvasStyled ?? Number.POSITIVE_INFINITY;
   if (editable >= BUDGET_MS || (first.canvasStyled ?? Number.POSITIVE_INFINITY) >= BUDGET_MS) {
-    const description = `An editable canvas ${Math.round(first.canvasStyled ?? 0)} ms after the first launch, ${Math.round(editable)} ms (median) after later ones; §10's budget is ${BUDGET_MS} ms`;
-    // In the report, and in the job's log, which the list reporter doesn't show annotations in.
-    test.info().annotations.push({ type: "over budget", description });
-    console.log(`Over budget: ${description}`);
+    reportOverBudget(
+      `An editable canvas ${Math.round(first.canvasStyled ?? 0)} ms after the first launch, ${Math.round(editable)} ms (median) after later ones; §10's budget is ${BUDGET_MS} ms`,
+    );
   }
 });
