@@ -1280,10 +1280,27 @@ test.describe("exported site from disk", () => {
 
     // With the network blocked, Chromium commits its error page into the player's frame, in another
     // process; Firefox and WebKit commit nothing there.
-    const committed =
-      browserName === "chromium"
-        ? page.waitForEvent("framenavigated", (frame) => frame.parentFrame() === page.mainFrame())
-        : undefined;
+    const commitsErrorPage = browserName === "chromium";
+    const committed = commitsErrorPage
+      ? page
+          .waitForEvent("framenavigated", {
+            predicate: async (frame) =>
+              frame.parentFrame() === page.mainFrame() &&
+              (await frame
+                .frameElement()
+                .then((element) =>
+                  element.evaluate(
+                    (node) => node instanceof Element && node.matches(".site-video iframe"),
+                  ),
+                )
+                .catch(() => false)),
+            timeout: 15_000,
+          })
+          .then(
+            () => "committed",
+            () => "never committed",
+          )
+      : undefined;
     await video.getByRole("button", { name: "Play the video from YouTube" }).click();
 
     const player = video.locator("iframe");
@@ -1295,10 +1312,17 @@ test.describe("exported site from disk", () => {
     // The player is the page's active element, and still is once its frame has committed. Not
     // toBeFocused: that also needs the page to hold the window's focus, which Chromium on macOS
     // briefly says it doesn't while the frame swaps process, and once didn't for 5 s (#2534).
-    const active = () => player.evaluate((frame) => document.activeElement === frame);
-    await expect.poll(active).toBe(true);
-    await committed;
-    expect(await active()).toBe(true);
+    const focused = () =>
+      player.evaluate((frame) =>
+        document.activeElement === frame
+          ? "the player"
+          : (document.activeElement?.outerHTML.slice(0, 80) ?? "nothing"),
+      );
+    await expect.poll(focused).toBe("the player");
+    if (committed !== undefined) {
+      expect(await committed, "the player's frame, in Chromium").toBe("committed");
+      expect(await focused()).toBe("the player");
+    }
     // The click is the one request that leaves the computer, to the privacy-enhanced player.
     await expect
       .poll(() => externalRequests.map((url) => new URL(url).origin))
