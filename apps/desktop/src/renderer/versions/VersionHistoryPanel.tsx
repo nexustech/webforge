@@ -1,13 +1,6 @@
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
   Button,
+  ConfirmDialog,
   DropdownMenuItem,
   DropdownMenuSeparator,
   EmptyState,
@@ -298,48 +291,32 @@ export function VersionHistoryPanel({
           onCancel={closeRename}
         />
       )}
-      <AlertDialog
-        open={asked !== null}
-        onOpenChange={(open) => {
-          if (!open) setAsked(null);
-        }}
-      >
-        {asked === null ? null : (
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>
-                {t(
-                  asked.kind === "restore"
-                    ? "versionHistory.restore.title"
-                    : "versionHistory.delete.title",
-                  { name: versionName(asked.version) },
-                )}
-              </AlertDialogTitle>
-              <AlertDialogDescription>
-                {t(
-                  asked.kind === "restore"
-                    ? "versionHistory.restore.description"
-                    : "versionHistory.delete.description",
-                  { date: versionDate(asked.version, locale) },
-                )}
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>{t("versionHistory.cancel")}</AlertDialogCancel>
-              <AlertDialogAction
-                variant={asked.kind === "delete" ? "destructive" : "default"}
-                onClick={answer}
-              >
-                {t(
-                  asked.kind === "restore"
-                    ? "versionHistory.restore.confirm"
-                    : "versionHistory.delete.confirm",
-                )}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        )}
-      </AlertDialog>
+      {asked === null ? null : (
+        <ConfirmDialog
+          open
+          title={t(
+            asked.kind === "restore"
+              ? "versionHistory.restore.title"
+              : "versionHistory.delete.title",
+            { name: versionName(asked.version) },
+          )}
+          description={t(
+            asked.kind === "restore"
+              ? "versionHistory.restore.description"
+              : "versionHistory.delete.description",
+            { date: versionDate(asked.version, locale) },
+          )}
+          confirm={t(
+            asked.kind === "restore"
+              ? "versionHistory.restore.confirm"
+              : "versionHistory.delete.confirm",
+          )}
+          cancel={t("versionHistory.cancel")}
+          destructive={asked.kind === "delete"}
+          onConfirm={answer}
+          onCancel={() => setAsked(null)}
+        />
+      )}
     </div>
   );
 }

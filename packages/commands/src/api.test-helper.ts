@@ -1,6 +1,7 @@
 import { createHistoryManager, type HistoryManager } from "@webforge/history";
 import { createSite, type NodeDoc, newId, type SiteDoc } from "@webforge/model";
 import { vi } from "vitest";
+import type { PlanContext } from "./plan.js";
 import type { CommandHost } from "./types.js";
 
 /** A site with a home page (a Section holding a Heading, and a Hero) and an About page. */
@@ -78,4 +79,7 @@ export const content = (history: Setup["history"]): NodeDoc[] => {
   const doc = history.document.getState();
   return doc.pages[doc.homePageId]?.doc.content ?? [];
 };
+/** Planned with a site never published. */
+export const UNPUBLISHED: PlanContext = { published: false };
+
 export const app = { app: "Claude" };

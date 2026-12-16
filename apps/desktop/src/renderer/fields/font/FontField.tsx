@@ -88,7 +88,9 @@ function listInstalled(
 async function downloaded(fonts: () => FontsApi, id: string) {
   try {
     return await fonts().download(id);
-  } catch {
+  } catch (error) {
+    // Logged by its kind, as Browse's is, so a failed download can be looked into (#2009).
+    reportFailure("fonts.download", error);
     return { status: "failed", reason: "unknown" } as const;
   }
 }

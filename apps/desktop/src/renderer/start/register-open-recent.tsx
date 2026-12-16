@@ -1,15 +1,4 @@
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  clipFileName,
-  toast,
-} from "@webforge/editor-ui";
+import { ConfirmDialog, clipFileName, toast } from "@webforge/editor-ui";
 import { reason, t } from "@webforge/i18n";
 import type { ProjectApi, RecentSite } from "../../shared/ipc/project.js";
 import { callMain } from "../call-main.js";
@@ -132,24 +121,17 @@ export function registerOpenRecent({
   function ClearRecent() {
     const open = confirming.useOpen() !== null;
     return (
-      <AlertDialog
+      <ConfirmDialog
         open={open}
-        onOpenChange={(next) => (next ? confirming.open() : confirming.close())}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("site.clearRecent.title")}</AlertDialogTitle>
-            <AlertDialogDescription>{t("site.clearRecent.description")}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("site.clearRecent.cancel")}</AlertDialogCancel>
-            {/* Outside Undo: red (#1445). */}
-            <AlertDialogAction variant="destructive" onClick={() => void clear()}>
-              {t("site.clearRecent.confirm")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={t("site.clearRecent.title")}
+        description={t("site.clearRecent.description")}
+        confirm={t("site.clearRecent.confirm")}
+        cancel={t("site.clearRecent.cancel")}
+        // Outside Undo: red (#1445).
+        destructive
+        onConfirm={() => void clear()}
+        onCancel={() => confirming.close()}
+      />
     );
   }
 

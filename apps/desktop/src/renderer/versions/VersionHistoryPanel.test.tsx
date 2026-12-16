@@ -1,11 +1,10 @@
 // @vitest-environment happy-dom
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { optionalLabel } from "@webforge/editor-ui";
+import { LOADING_DELAY_MS, optionalLabel } from "@webforge/editor-ui";
 import { formatFileSize, t } from "@webforge/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { VersionSummary } from "../../shared/ipc/versions.js";
-import type { VersionListState } from "../editor/version-history.js";
 import { setFailureLog } from "../log.js";
 import { registriesForTest } from "../testing/fixtures.js";
 import { registerVersionHistoryPanel } from "./register-version-history-panel.js";
@@ -15,6 +14,7 @@ import { createVersionList } from "./version-list.js";
 afterEach(() => {
   cleanup();
   setFailureLog(undefined);
+  vi.useRealTimers();
 });
 
 const mine: VersionSummary = {
@@ -46,7 +46,7 @@ function draw(props: Partial<VersionHistoryPanelProps> = {}) {
   };
   const onSave = vi.fn();
   const onDismissCleanUp = vi.fn();
-  render(
+  const shown = (more: Partial<VersionHistoryPanelProps> = {}) => (
     <VersionHistoryPanel
       state={{ status: "ready", value: { versions: [mine, daily], bytes: 2_516_582 } }}
       actions={actions}
@@ -54,9 +54,13 @@ function draw(props: Partial<VersionHistoryPanelProps> = {}) {
       onDismissCleanUp={onDismissCleanUp}
       locale="en-GB"
       {...props}
-    />,
+      {...more}
+    />
   );
-  return { actions, onSave, onDismissCleanUp };
+  const { rerender } = render(shown());
+  /** Draws the same panel again with `more` changed, as its area would. */
+  const redraw = (more: Partial<VersionHistoryPanelProps>) => rerender(shown(more));
+  return { actions, onSave, onDismissCleanUp, redraw };
 }
 
 /** Opens version `name`'s menu and chooses `item`. */
@@ -321,27 +325,9 @@ describe("the Version History panel (4.6)", () => {
   });
 
   it("says they can't be found in a status already there, so it's read out (#2009)", () => {
-    const shown = (state: VersionListState) => (
-      <VersionHistoryPanel
-        state={state}
-        actions={{
-          preview: vi.fn(),
-          restore: vi.fn(),
-          republish: vi.fn(),
-          rename: vi.fn(),
-          keep: vi.fn(),
-          remove: vi.fn(),
-          openAsNewSite: vi.fn(),
-          cleanUp: vi.fn(),
-        }}
-        onSave={vi.fn()}
-        onDismissCleanUp={vi.fn()}
-        locale="en-GB"
-      />
-    );
-    const { rerender } = render(shown({ status: "loading" }));
+    const { redraw } = draw({ state: { status: "loading" } });
     const waiting = screen.getAllByRole("status");
-    rerender(shown({ status: "failed" }));
+    redraw({ state: { status: "failed" } });
     expect(waiting).toContain(screen.getByText(t("versionHistory.loadFailed")));
   });
 
@@ -350,11 +336,12 @@ describe("the Version History panel (4.6)", () => {
     expect(screen.getByText(t("versionHistory.empty"))).toBeTruthy();
     cleanup();
     // Said once the finding has taken a second, as every loading line is (#2009).
+    vi.useFakeTimers();
     draw({ state: { status: "loading" } });
     expect(screen.queryByText(t("versionHistory.loading"))).toBeNull();
-    expect(
-      await screen.findByText(t("versionHistory.loading"), undefined, { timeout: 2000 }),
-    ).toBeTruthy();
+    act(() => vi.advanceTimersByTime(LOADING_DELAY_MS));
+    expect(screen.getByText(t("versionHistory.loading"))).toBeTruthy();
+    vi.useRealTimers();
     cleanup();
     draw({ state: { status: "failed" } });
     expect(screen.getByText(t("versionHistory.loadFailed")).getAttribute("role")).toBe("status");

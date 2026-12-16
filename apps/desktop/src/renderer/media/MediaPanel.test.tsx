@@ -387,6 +387,8 @@ describe("MediaPanel", () => {
     });
     expect(lastLabel()).toBe("Deleted image “shop.jpg”");
     expect(media()).toEqual({});
+    // Answered, the question closes (ConfirmDialog leaves that to the panel).
+    expect(document.querySelector('[role="alertdialog"]')).toBeNull();
     // The placement still points at the image, so one Undo restores both.
     act(() => {
       session.history.undo();

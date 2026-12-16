@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { LOADING_DELAY_MS } from "@webforge/editor-ui";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { sessionWith } from "../testing/fixtures.js";
 import { ItemCssView } from "./ItemCssView.js";
@@ -95,11 +96,14 @@ describe("ItemCssView (3.14)", () => {
     const other = Promise.withResolvers<Awaited<ReturnType<typeof api.itemHtml>>>();
     vi.mocked(api.itemHtml).mockReturnValue(other.promise);
 
+    vi.useFakeTimers();
     act(() => session.select("other"));
 
     expect(screen.queryByText('<h2 class="text-primary p-4">Fresh bread</h2>')).toBeNull();
     // Said once it has taken a second, as every loading line is (#2009).
-    expect(await screen.findByText("Writing the CSS…", undefined, { timeout: 2000 })).toBeDefined();
+    await act(async () => vi.advanceTimersByTime(LOADING_DELAY_MS));
+    expect(screen.getByText("Writing the CSS…")).toBeDefined();
+    vi.useRealTimers();
     expect(screen.queryByText('<h2 class="text-primary p-4">Fresh bread</h2>')).toBeNull();
     other.resolve({ status: "html", html: "<p>Other</p>" });
     expect(await screen.findByText("<p>Other</p>")).toBeDefined();

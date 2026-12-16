@@ -72,8 +72,11 @@ for (const round of ROUNDS) {
             unchecked.push(`${each.name}, after it: ${firstLines(error)}`);
           });
         }
-        if (!(await closeAll(current.page).catch(() => false))) {
-          unchecked.push(`${each.name}: left something open, so the app was started again`);
+        const closed = await closeAll(current.page).catch(() => false);
+        if (!closed || each.changesTheSite === true) {
+          if (!closed) {
+            unchecked.push(`${each.name}: left something open, so the app was started again`);
+          }
           await current.app.close().catch(() => undefined);
           context = undefined;
           try {

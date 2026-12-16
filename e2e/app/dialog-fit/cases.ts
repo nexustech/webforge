@@ -39,6 +39,13 @@ export type FitCase = {
   readonly changes?: readonly Change[];
   /** What it puts back once it's been checked, whether or not it passed. */
   after?(context: Context): Promise<void>;
+  /**
+   * It changes the seeded site in a way `after` can't put back (removing its destination, which
+   * only a saved password could add again): the app is started again after it, on a fresh seeded
+   * site, so no case depends on the order they run in. The cases after it start from a fresh app,
+   * with nothing selected.
+   */
+  readonly changesTheSite?: true;
   /** Whether it's checked in `round` on this system; every round by default. */
   when?(round: Round): boolean;
 };
@@ -63,7 +70,17 @@ export type KnownFault = {
   readonly change?: string;
 };
 
-export const KNOWN_FAULTS: readonly KnownFault[] = [];
+export const KNOWN_FAULTS: readonly KnownFault[] = [
+  // With nothing selected, the Edit menu's height limit is the room below the title bar, not below
+  // the menu's top, so it runs 0.3 px past the window (#2552). Seen once "Publish: first
+  // destination" started the app again mid-round, on Windows and Linux; macOS's menus are its own.
+  {
+    case: "the Edit menu, Undo naming a long step",
+    rule: 2,
+    issue: 2552,
+    rounds: ["1366 × 768 at 125%, Dark"],
+  },
+];
 
 /** Whether an AI app's key can be kept: Windows' and macOS's keychains (ADR 0006 §5, ADR 0021). */
 
@@ -438,12 +455,36 @@ export const CASES: readonly FitCase[] = [
       return shown(page.getByRole("dialog", { name: "Choose a font" }));
     },
   },
+  // The seeded site has a destination (run.ts), so Publish lists it, and a web host is added from
+  // Add Destination.
   {
     name: "Publish",
     kind: "dialog",
     open: async ({ page }) => {
       await page.getByRole("banner").getByRole("button", { name: "Publish", exact: true }).click();
-      return shown(page.getByRole("dialog", { name: "Publish", exact: true }));
+      const publish = await shown(page.getByRole("dialog", { name: "Publish", exact: true }));
+      await expect(publish.getByText("Rosa's web host")).toBeVisible();
+      return publish;
+    },
+  },
+  // What a site with no destination shows first (#1014): the seeded one removed, as a person would,
+  // and the app started again after it on a fresh site, which has it.
+  {
+    name: "Publish: first destination",
+    kind: "dialog",
+    changesTheSite: true,
+    open: async ({ page }) => {
+      await page.getByRole("banner").getByRole("button", { name: "Publish", exact: true }).click();
+      const publish = page.getByRole("dialog", { name: "Publish", exact: true });
+      await publish
+        .getByRole("button", { name: "Remove \u201cRosa's web host\u201d\u2026" })
+        .click();
+      await page
+        .getByRole("alertdialog")
+        .getByRole("button", { name: "Remove", exact: true })
+        .click();
+      await expect(publish.getByRole("button", { name: "Next", exact: true })).toBeVisible();
+      return shown(publish);
     },
   },
   {
@@ -453,8 +494,9 @@ export const CASES: readonly FitCase[] = [
       await page.getByRole("banner").getByRole("button", { name: "Publish", exact: true }).click();
       await page
         .getByRole("dialog", { name: "Publish", exact: true })
-        .getByRole("button", { name: "Next", exact: true })
+        .getByRole("button", { name: "Add Destination", exact: true })
         .click();
+      await page.getByRole("menuitem", { name: "Web Host with a Control Panel…" }).click();
       return shown(page.getByRole("dialog", { name: "Publish to your web host" }));
     },
     changes: [
@@ -677,6 +719,18 @@ export const CASES: readonly FitCase[] = [
       );
       await theme.selectOption(other);
       return shown(page.getByRole("alertdialog"));
+    },
+  },
+  {
+    name: "Confirm: remove a destination",
+    kind: "dialog",
+    open: async ({ page }) => {
+      await page.getByRole("banner").getByRole("button", { name: "Publish", exact: true }).click();
+      await page
+        .getByRole("dialog", { name: "Publish", exact: true })
+        .getByRole("button", { name: "Remove “Rosa's web host”…" })
+        .click();
+      return shown(page.getByRole("alertdialog", { name: "Remove “Rosa's web host”?" }));
     },
   },
   {
