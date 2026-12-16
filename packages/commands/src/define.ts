@@ -58,7 +58,7 @@ export type CommandDef = Described<z.ZodType> & {
   readonly summarize: (summary: PlanSummary, site: SiteDoc, input: Checked) => void;
   /**
    * Planned with what the window knows of the site, always given: a published site's page
-   * keeps its old address when it's renamed or moved (#862).
+   * keeps its old address when it's renamed (#862).
    */
   readonly plan: (site: SiteDoc, input: Checked, context: PlanContext) => Plan | Failure;
 };

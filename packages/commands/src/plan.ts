@@ -61,9 +61,6 @@ export type PlanContext = {
   readonly published: boolean;
 };
 
-/** Planned with a site never published. */
-export const UNPUBLISHED: PlanContext = { published: false };
-
 /** Why a command can't be planned, or a query has nothing to give: the one way either fails (#1990). */
 export type Failure = { readonly status: Refusal; readonly message: string };
 
