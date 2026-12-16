@@ -1,13 +1,8 @@
 import { DESIGN_GUIDANCE, EXAMPLES_RULE } from "@webforge/commands";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  applyHeld,
-  REPLY_CAPS,
-  type ReplyOptions,
-  runReply,
-  type ToolClient,
-  type ToolEvent,
-} from "./assistant-loop.js";
+import type { ToolClient, ToolEvent } from "./assistant-calls.js";
+import { applyHeld } from "./assistant-held-apply.js";
+import { REPLY_CAPS, type ReplyOptions, runReply } from "./assistant-loop.js";
 
 /** One model call as the fake model answers it: text, tool calls, how it ends, what it cost. */
 type Call = {
