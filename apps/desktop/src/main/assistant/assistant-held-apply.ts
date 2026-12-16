@@ -5,7 +5,8 @@ import { callTool, type HeldCall, type ToolClient, textOf } from "./assistant-ca
 /**
  * A reply's held changes applied (6.9e, #2004): each asked again of the site itself, with the ids
  * the draft made paired with the ones the site makes, and what a held change made read off the
- * draft straight after it. Loaded when changes are first applied, never at start-up (#892).
+ * draft straight after it. Loaded with the loop, which reads the draft's snapshots, or when
+ * changes are first applied: never at start-up (#892).
  */
 
 /**

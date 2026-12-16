@@ -14,7 +14,7 @@ const BUSY_RETRY_MS = 2_000;
 /** The longest step label the panel takes. */
 const LABEL_MAX = 300;
 
-/** The MCP client's calls the loop uses. */
+/** The MCP client's calls the assistant makes. */
 export type ToolClient = Pick<Client, "listTools" | "callTool">;
 
 /** A tool call starting (`running`), or how it came out, with the step a change made. */
@@ -40,7 +40,7 @@ export type HeldCall = {
 };
 
 /** What a tool call needs: the client, and Stop for a wait before asking again. */
-export type CallContext = {
+type CallContext = {
   readonly tools: ToolClient;
   readonly signal: AbortSignal;
   readonly busyRetryMs?: number;

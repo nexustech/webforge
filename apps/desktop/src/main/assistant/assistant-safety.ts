@@ -1,6 +1,5 @@
 import { t } from "@webforge/i18n/main";
-import type { ConversationTurn } from "../../shared/ipc/assistant.js";
-import type { AssistantHeldOptions } from "./assistant-held.js";
+import type { AssistantEvent, ConversationTurn } from "../../shared/ipc/assistant.js";
 
 /**
  * The safety version of each conversation (S20, ADR 0026 §1, #2004): a version of the site saved
@@ -17,7 +16,9 @@ type SafetySave =
   | { readonly status: "failed" };
 
 /** What the safety versions are made with. */
-export type SafetyOptions = Pick<AssistantHeldOptions, "emit"> & {
+export type SafetyOptions = {
+  /** Sends an event to the editor window. */
+  readonly emit: (event: AssistantEvent) => void;
   /** Saves a version of `session`'s site named `name` before the assistant's first change (S20). */
   readonly saveVersionBefore: (session: string, name: string) => Promise<SafetySave>;
 };
