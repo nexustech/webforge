@@ -172,8 +172,8 @@ The examples are the ones the reviews gave; most have been fixed since, and they
 
 - **Looks like:** one colour change took two dialogs and a red button, while deleting a section asked nothing and showed "Deleted FAQ · Undo" (F4).
 - **Why it hurts:** red means danger, and the dialog itself said the change could be undone.
-- **Instead:** apply the change and show a toast that says how far it reached and offers Undo (LF-15, M1). Ask first only where [D7](../research/stack/03-undo-redo.md) asks for a change that reaches past the page being edited, such as deleting a page or an image in use, and then not in red. Red is for what can't be undone (T6, #1445). [UI rules §2](ui-rules.md#2-nothing-typed-is-lost) lists what still asks.
-- **Found by:** UX/UI review F4, F17; UI/UX audit §9.2. **See:** D7, M1 ([#1442](https://github.com/nexustech/webforge/issues/1442)), LF-15 ([#1168](https://github.com/nexustech/webforge/issues/1168)), [#1445](https://github.com/nexustech/webforge/issues/1445), [#2503](https://github.com/nexustech/webforge/issues/2503).
+- **Instead:** apply the change and show a toast that says how far it reached and offers Undo (LF-15, M1). Ask first only where [D7](../research/stack/03-undo-redo.md) asks for a change that reaches past the page being edited, such as deleting a page or an image in use, and then not in red. Red is for what can't be undone (T6, #1445). [UI rules §2](ui-rules.md#2-nothing-typed-is-lost) lists what still asks. An AI app's or the assistant's changes ask under their own decisions, with **Allow** (UA-2, S18; see [AI apps](help/ai-apps.md)).
+- **Found by:** UX/UI review F4, F17; UI/UX audit §9.2. **See:** D7, M1 ([#1442](https://github.com/nexustech/webforge/issues/1442)), LF-15 ([#1168](https://github.com/nexustech/webforge/issues/1168)), [#1445](https://github.com/nexustech/webforge/issues/1445), [#2503](https://github.com/nexustech/webforge/issues/2503), [#2543](https://github.com/nexustech/webforge/issues/2543).
 
 ### 18. Hand-building a piece of interface that has a shared component
 
