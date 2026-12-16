@@ -964,3 +964,38 @@ describe("the new commands (4.11, property)", () => {
     );
   });
 });
+
+describe("a link's value, checked as before (#1480)", () => {
+  it("refuses a link that isn't one, in the same words", async () => {
+    const { history, host } = setup();
+    const api = createCommandApi(host);
+    const location = home(history);
+    const set = async (buttonLink: unknown) =>
+      api.run("updateFields", { location, nodeId: "hero", values: { buttonLink } }, app);
+
+    expect({
+      noKind: await set({ href: "https://example.com" }),
+      badEmail: await set({ kind: "email", address: "not an address" }),
+      badUrl: await set({ kind: "url", href: "javascript:alert(1)" }),
+    }).toMatchInlineSnapshot(`
+      {
+        "badEmail": {
+          "message": ""buttonLink" isn't a valid link: ✖ Invalid email address
+        → at address",
+          "status": "invalid",
+        },
+        "badUrl": {
+          "message": ""buttonLink" isn't a valid link: ✖ Invalid URL
+        → at href",
+          "status": "invalid",
+        },
+        "noKind": {
+          "message": ""buttonLink" isn't a valid link: ✖ Invalid discriminator value. Expected 'page' | 'email' | 'phone' | 'url' | 'file' | 'list'
+        → at kind",
+          "status": "invalid",
+        },
+      }
+    `);
+    expect((await set({ kind: "phone", number: "+44 20 7946 0000" })).status).toBe("done");
+  });
+});
