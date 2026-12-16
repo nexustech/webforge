@@ -2168,3 +2168,72 @@ describe("what an app reads when nothing changes (#1990)", () => {
     `);
   });
 });
+
+describe("what each command names for the assistant's Show (#1990)", () => {
+  it("names a page, and the element on it, only for a change to one page", async () => {
+    const { history, host } = setup(true, withHours);
+    const api = createCommandApi(host);
+    const location = home(history);
+    const pageId = location.pageId;
+    const shared = { kind: "shared", sharedSectionId: HOURS } as const;
+    const header = { kind: "layout", part: "header" } as const;
+    const aboutId = about(history.document.getState()).id;
+
+    const run = (name: string, input: object) => api.run(name, input, app);
+    const answers = {
+      moved: await run("moveNode", {
+        location,
+        nodeId: "hero",
+        parentId: null,
+        slot: null,
+        index: 0,
+      }),
+      inShared: await run("editText", {
+        location: shared,
+        nodeId: "hours-title",
+        field: "text",
+        text: "Our hours",
+      }),
+      inHeader: await run("updateFields", {
+        location: header,
+        nodeId: "header",
+        values: { siteName: "Rosa's" },
+      }),
+      renamed: await run("renamePage", { pageId: aboutId, title: "Our story" }),
+      movedPage: await run("movePage", { pageId: aboutId, direction: "up" }),
+      pageSet: await run("updatePageSettings", { pageId: aboutId, description: "Who we are" }),
+      theme: await run("setThemeTokens", { tokens: { animations: "lively" } }),
+      settings: await run("updateSettings", { general: { name: "Rosa's" } }),
+      plan: await run("plan", {
+        title: "Tidy up",
+        commands: [
+          {
+            name: "editText",
+            input: { location, nodeId: "heading", field: "text", text: "Hi" },
+          },
+        ],
+      }),
+      removedPage: await run("removePage", { pageId: aboutId }),
+    };
+
+    const statuses = Object.entries(answers).map(([name, { status }]) => [name, status]);
+    expect(Object.fromEntries(statuses)).toEqual(
+      Object.fromEntries(statuses.map(([name]) => [name, "done"])),
+    );
+    expect(answers.moved).toMatchObject({ target: { pageId, nodeId: "hero" } });
+    for (const page of [answers.renamed, answers.movedPage, answers.pageSet]) {
+      expect(page).toMatchObject({ target: { pageId: aboutId } });
+      expect(page).not.toHaveProperty("target.nodeId");
+    }
+    for (const none of [
+      answers.inShared,
+      answers.inHeader,
+      answers.theme,
+      answers.settings,
+      answers.plan,
+      answers.removedPage,
+    ]) {
+      expect(none).not.toHaveProperty("target");
+    }
+  });
+});
