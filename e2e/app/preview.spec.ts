@@ -136,6 +136,9 @@ test("swaps the stylesheet in place in under 100 ms, the median of five (#622)",
       () => (window as unknown as { stylesheetSwaps: number[] }).stylesheetSwaps.length,
     );
 
+  // A page that connects behind the stylesheet swaps it then (#2521): only the swaps from here on
+  // are the changes'.
+  const start = await swaps();
   // The buttons' style is in the stylesheet's rules, not its values: each change is a swap.
   for (const style of ["Outline", "Filled", "Outline", "Filled", "Outline"]) {
     const done = await swaps();
@@ -154,9 +157,9 @@ test("swaps the stylesheet in place in under 100 ms, the median of five (#622)",
       .toBe(done + 1);
   }
 
-  const times = await site.evaluate(
-    () => (window as unknown as { stylesheetSwaps: number[] }).stylesheetSwaps,
-  );
+  const times = (
+    await site.evaluate(() => (window as unknown as { stylesheetSwaps: number[] }).stylesheetSwaps)
+  ).slice(start);
   console.log(`[work] stylesheet swaps: ${times.map((ms) => Math.round(ms)).join(", ")} ms`);
   expect(times).toHaveLength(5);
   expectMedianWithin(times, hotSwapBudgetMs(), "The preview's stylesheet swap");

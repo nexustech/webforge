@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  type EndpointSettings,
-  endpointFor,
-  OPENROUTER_BASE_URL,
-  OPENROUTER_KEY,
-  SERVER_KEY,
-} from "./endpoint.js";
+import { OPENROUTER_BASE_URL, OPENROUTER_KEY, SERVER_KEY } from "./assistant-providers.js";
+import { type EndpointSettings, endpointFor } from "./endpoint.js";
 
 const MODEL = { id: "anthropic/claude-model" };
 

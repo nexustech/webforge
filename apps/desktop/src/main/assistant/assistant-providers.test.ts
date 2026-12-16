@@ -24,6 +24,8 @@ describe("the assistant's providers, by kind (#2004, ADR 0026 §2)", () => {
       name: OPENROUTER_KEY,
       checkUrl: `${OPENROUTER_BASE_URL}/key`,
       forAddress: false,
+      // Nothing goes to OpenRouter before signing in: a server may take no key.
+      required: true,
     });
     expect(openRouter.reach).toEqual({ reach: "openrouter" });
     expect(openRouter.status(true)).toEqual({ kind: "openrouter", signedIn: true });
@@ -42,6 +44,7 @@ describe("the assistant's providers, by kind (#2004, ADR 0026 §2)", () => {
       name: SERVER_KEY,
       checkUrl: "https://ai.example.com/v1/models",
       forAddress: true,
+      required: false,
     });
     expect(server.keySafe).toBe(true);
     expect(server.reach).toEqual({ reach: "server", host: "ai.example.com" });

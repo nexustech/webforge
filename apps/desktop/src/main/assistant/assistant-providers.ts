@@ -11,8 +11,8 @@ import { type ModelList, openRouterModels, serverModels } from "./models.js";
  * The assistant's providers (ADR 0026 §2), by kind: all the assistant does differently for
  * OpenRouter, a local server (Ollama, LM Studio) and another server (#2004). The rest of
  * `main/assistant` asks {@link providerOf} and never reads a provider's kind, so what a new kind
- * does is added here: {@link PROVIDERS} won't compile without its entry, and its key goes in
- * {@link PROVIDER_KEYS}. Its settings are also in the IPC's schemas and the assistant's file.
+ * does is added here: {@link PROVIDERS} won't compile without its entry, nor `KEYS` without its
+ * key (or none). Its settings are also in the IPC's schemas and the assistant's file.
  */
 
 /** OpenRouter's API, up to `/api/v1`. */
@@ -76,13 +76,14 @@ type CallSettings = {
 export type Provider = {
   /**
    * The key Settings takes for it: where it's kept, the address that checks it, and whether it
-   * was given for that address alone, so it's forgotten when the provider changes. None for a
-   * local server.
+   * was given for that address alone, so it's forgotten when the provider changes, and whether
+   * nothing is sent without it (OpenRouter's, which one signs in for). None for a local server.
    */
   readonly key: {
     readonly name: string;
     readonly checkUrl: string;
     readonly forAddress: boolean;
+    readonly required: boolean;
   } | null;
   /** Whether a key may go to it: never over plain `http:` to another computer (#976). */
   readonly keySafe: boolean;
@@ -125,12 +126,18 @@ function reachAt(baseUrl: string): ConsentReach {
  * `data_collection: "deny"` unless *Allow models that may keep requests* is on.
  */
 const openRouter: Provider = {
-  key: { name: KEYS.openrouter, checkUrl: `${OPENROUTER_BASE_URL}/key`, forAddress: false },
+  key: {
+    name: KEYS.openrouter,
+    checkUrl: `${OPENROUTER_BASE_URL}/key`,
+    forAddress: false,
+    required: true,
+  },
   keySafe: true,
   listsZdr: true,
   reach: { reach: "openrouter" },
   status: (hasKey) => ({ kind: "openrouter", signedIn: hasKey }),
-  models: (fetchFn, allowRetaining) => openRouterModels(fetchFn, allowRetaining),
+  models: (fetchFn, allowRetaining) =>
+    openRouterModels(fetchFn, OPENROUTER_BASE_URL, allowRetaining),
   endpoint: async (credentials, { model, allowRetaining, title }) => {
     const key = await credentials.get(KEYS.openrouter);
     if (key === null) return { status: "not-signed-in" };
@@ -159,7 +166,7 @@ function local({ kind, baseUrl }: SettingsOf["ollama" | "lmstudio"]): Provider {
 function server({ baseUrl }: SettingsOf["server"]): Provider {
   const keySafe = keySafeAt(baseUrl);
   return {
-    key: { name: KEYS.server, checkUrl: `${baseUrl}/models`, forAddress: true },
+    key: { name: KEYS.server, checkUrl: `${baseUrl}/models`, forAddress: true, required: false },
     keySafe,
     listsZdr: false,
     reach: reachAt(baseUrl),

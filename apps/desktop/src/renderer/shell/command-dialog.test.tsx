@@ -2,6 +2,7 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { useLoaded } from "../editor/use-loaded.js";
 import { registerCommandDialog, useEachOpen } from "./command-dialog.js";
 import { COMMAND_IDS } from "./command-ids.js";
 import { createCommandRegistry } from "./commands.js";
@@ -90,16 +91,17 @@ describe("a command that opens a dialog (#2007)", () => {
     const ctx = setUp();
     const read = vi.fn(async () => "Read");
     function Reading({ opened }: { readonly opened: object | null }) {
-      const [shown, setShown] = useState("Nothing yet");
-      useEachOpen(opened, {
-        reset: () => setShown("Reading"),
-        read: (current) => {
-          void read().then((answer) => {
-            if (current()) setShown(answer);
-          });
-        },
-      });
-      return opened === null ? null : <p>{shown}</p>;
+      const [said, setSaid] = useState("Nothing said");
+      useEachOpen(opened, () => setSaid("Nothing said"));
+      const loaded = useLoaded(opened === null ? undefined : [opened], read, { context: "test" });
+      return opened === null ? null : (
+        <>
+          <p>{loaded.status === "ready" ? loaded.value : "Reading"}</p>
+          <button type="button" onClick={() => setSaid("Said")}>
+            {said}
+          </button>
+        </>
+      );
     }
     act(() => {
       registerCommandDialog(ctx, {
@@ -112,10 +114,14 @@ describe("a command that opens a dialog (#2007)", () => {
       await ctx.commands.run(COMMAND_IDS.about);
     });
     expect(await screen.findByText("Read")).toBeDefined();
+    act(() => screen.getByRole("button", { name: "Nothing said" }).click());
+    expect(screen.getByRole("button", { name: "Said" })).toBeDefined();
     await act(async () => {
       await ctx.commands.run(COMMAND_IDS.about);
     });
     expect(read).toHaveBeenCalledTimes(2);
+    // What the opening before said is gone.
+    expect(screen.getByRole("button", { name: "Nothing said" })).toBeDefined();
   });
 
   it("takes both away with its one remover, and registers again after (StrictMode)", () => {

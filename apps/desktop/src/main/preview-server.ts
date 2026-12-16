@@ -5,6 +5,7 @@ import { t } from "@webforge/i18n/main";
 import { PREVIEW_STYLESHEET } from "@webforge/pipeline/light";
 import { listenOnUsablePort } from "@webforge/publish/ports";
 import { THEME_VALUES_MARKER } from "@webforge/themes";
+import { z } from "zod";
 import type { PreviewOutcome } from "../shared/export-worker-protocol.js";
 import { LIVE_RELOAD_SCRIPT } from "./preview-live-reload.js";
 
@@ -164,13 +165,35 @@ const pageFile = (path: string) => (path === "" || path.endsWith("/") ? `${path}
 
 /**
  * `html` with the live reload script before its `</body>`, or at its end: it follows the editor,
- * swapping the stylesheet in place, reloading a changed page or going to the page shown.
+ * swapping the stylesheet in place, reloading a changed page or going to the page shown. `stamp`
+ * is the version the page is served at, which the script sends back when it connects (#2521).
  */
-function withLiveReload(html: string, base: string): string {
-  const tag = `<script src="${base}__webforge/live.js" data-base="${base}" defer></script>`;
+function withLiveReload(html: string, base: string, stamp: number): string {
+  const tag = `<script src="${base}__webforge/live.js" data-base="${base}" data-version="${stamp}" defer></script>`;
   const at = html.toLowerCase().lastIndexOf("</body>");
   return at === -1 ? `${html}${tag}` : `${html.slice(0, at)}${tag}${html.slice(at)}`;
 }
+
+/**
+ * What a page's live reload script says when it connects (#2521): its page, and the version it
+ * was served at. Anything else is a version of 0, so the page reloads once, and a page the server
+ * doesn't know is checked against the stylesheet and the changes that reload every page alone.
+ */
+const watchedSchema = z.object({
+  page: z.string().catch(""),
+  v: z
+    .string()
+    .regex(/^\d{1,15}$/)
+    .transform(Number)
+    .catch(0),
+});
+
+/** What a `css` event says: the stylesheet to take in place. */
+const SWAP_STYLESHEET = { href: PREVIEW_STYLESHEET };
+
+/** One server-sent event, as written to a page's stream. */
+const eventMessage = (event: string, data: unknown) =>
+  `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
 
 /**
  * The preview server (3.2). It serves only the files of the latest build, by their exact paths,
@@ -193,9 +216,12 @@ export function createPreviewServer(
   let versionFiles = new Map<string, Uint8Array>();
   /** The files of the site as a page of it is drawn, while it is (5.22). */
   let captureFiles = new Map<string, Uint8Array>();
-  // Each file's version, its ETag: a number that only ever goes up while the server runs.
+  // Each file's version, its ETag: a number that only ever goes up while the server runs. A
+  // removed file's is its removal's, so a browser still showing a removed page is behind.
   const versions = new Map<string, number>();
   let version = 0;
+  /** The version of the last change that reloaded every page: an asset's, or a full build's. */
+  let everything = 0;
   let built = false;
   /** The pages asked for before the first build, each answered with it, or as not ready. */
   const waiting = new Set<(ready: boolean) => void>();
@@ -233,9 +259,23 @@ export function createPreviewServer(
   };
 
   const send = (event: string, data: unknown) => {
-    const message = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+    const message = eventMessage(event, data);
     for (const stream of streams.keys()) stream.write(message);
   };
+
+  /**
+   * The version of the last change that reloads a page (#2521): its own, or one that reloaded
+   * every page. A page not known (or not given) has the second only.
+   */
+  const pageVersion = (page: string) => Math.max(everything, versions.get(page) ?? 0);
+  const stylesheetVersion = () => versions.get(PREVIEW_STYLESHEET) ?? 0;
+
+  /**
+   * The version a page served now is up to date with (#2521): the later of its own and the
+   * stylesheet's. It is the page's ETag too, so a page whose stamp is behind is served afresh,
+   * never from the browser's cache with the old stamp, which would be told to catch up forever.
+   */
+  const stampOf = (page: string) => Math.max(pageVersion(page), stylesheetVersion());
 
   const notReady = (response: ServerResponse) => {
     response.writeHead(503, { ...COMMON_HEADERS, "Content-Type": "text/plain; charset=utf-8" });
@@ -259,15 +299,17 @@ export function createPreviewServer(
       notFound(response);
       return;
     }
-    const etag = `"${versions.get(path) ?? 0}"`;
+    const type = contentTypeOf(path);
+    const html = type.startsWith("text/html");
+    const stamp = html ? stampOf(path) : (versions.get(path) ?? 0);
+    const etag = `"${stamp}"`;
     if (request.headers["if-none-match"] === etag) {
       response.writeHead(304, { ...FILE_HEADERS, ETag: etag });
       response.end();
       return;
     }
-    const type = contentTypeOf(path);
-    const body = type.startsWith("text/html")
-      ? encoder.encode(withLiveReload(decoder.decode(data), listener.base))
+    const body = html
+      ? encoder.encode(withLiveReload(decoder.decode(data), listener.base, stamp))
       : data;
     response.writeHead(200, {
       ...FILE_HEADERS,
@@ -278,7 +320,12 @@ export function createPreviewServer(
     response.end(head ? undefined : body);
   };
 
-  const openStream = (listener: Listener, request: IncomingMessage, response: ServerResponse) => {
+  const openStream = (
+    listener: Listener,
+    request: IncomingMessage,
+    response: ServerResponse,
+    url: URL,
+  ) => {
     response.writeHead(200, {
       ...COMMON_HEADERS,
       "Content-Type": "text/event-stream; charset=utf-8",
@@ -287,6 +334,13 @@ export function createPreviewServer(
     // A dropped stream comes back after a second. It isn't told the page shown: a visitor who
     // followed a link to another page stays there until the editor shows another.
     response.write("retry: 1000\n\n");
+    // A page that connects behind what is built catches up at once (#2521): one reloading as the
+    // next build landed missed what that build sent, as nothing was listening then. Told to this
+    // browser alone: a page behind its own changes reloads; one behind the stylesheet alone (it
+    // loaded during a colour drag, say) swaps it, so a drag never keeps a page reloading.
+    const { page, v } = watchedSchema.parse(Object.fromEntries(url.searchParams));
+    if (pageVersion(page) > v) response.write(eventMessage("reload", { pages: [], all: true }));
+    else if (stylesheetVersion() > v) response.write(eventMessage("css", SWAP_STYLESHEET));
     streams.set(response, listener);
     const alive = setInterval(() => response.write(": alive\n\n"), KEEP_ALIVE_MS);
     request.on("close", () => {
@@ -338,7 +392,7 @@ export function createPreviewServer(
       return;
     }
     if (path === "__webforge/events") {
-      openStream(listener, request, response);
+      openStream(listener, request, response, url);
       return;
     }
     const held = path.startsWith(VERSION_PATH)
@@ -428,12 +482,11 @@ export function createPreviewServer(
     update(build) {
       const stylesheet = files.get(PREVIEW_STYLESHEET);
       if (build.full) files = new Map();
-      for (const { path, data } of build.changed) {
-        files.set(path, data);
-        versions.set(path, ++version);
-      }
+      for (const { path, data } of build.changed) files.set(path, data);
       for (const path of build.removed) files.delete(path);
       const changed = [...build.changed.map((file) => file.path), ...build.removed];
+      // A removed page's version moves on too: one served before is behind (#2521).
+      for (const path of changed) versions.set(path, ++version);
       if (!built) {
         built = true;
         for (const answer of [...waiting]) answer(true);
@@ -448,13 +501,17 @@ export function createPreviewServer(
             ? undefined
             : changedValues(decoder.decode(stylesheet), decoder.decode(next));
         if (values !== undefined) send("values", { css: values });
-        else send("css", { href: PREVIEW_STYLESHEET });
+        else send("css", SWAP_STYLESHEET);
         return;
       }
       // Pages that changed reload; anything else (an image, the script) reloads every page.
       const pages = changed.filter((path) => path.endsWith(".html"));
       const assets = changed.some((path) => !path.endsWith(".html") && path !== PREVIEW_STYLESHEET);
-      send("reload", { pages, all: build.full || assets });
+      const all = build.full || assets;
+      if (all) everything = version;
+      send("reload", { pages, all });
+      // The stylesheet changed with some pages: the pages that don't reload take it in place.
+      if (!all && changed.includes(PREVIEW_STYLESHEET)) send("css", SWAP_STYLESHEET);
     },
     showVersion(build) {
       versionFiles = new Map(build.changed.map(({ path, data }) => [path, data]));
