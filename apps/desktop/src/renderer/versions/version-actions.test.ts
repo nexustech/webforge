@@ -199,6 +199,29 @@ describe("Version History's actions (4.6)", () => {
     expect(doc()).toEqual(before);
   });
 
+  it("restores unasked with a notice that offers Undo, in place of its success (#2543)", async () => {
+    const { site, version } = siteAndVersion();
+    const { actions, session, notify, doc } = setUp(
+      fakeVersions({ readSite: async () => ({ status: "ok", site: version }) }),
+      site,
+    );
+    const announced: unknown[] = [];
+    session.onEntryAdded((_entry, _kind, announcement) => announced.push(announcement));
+    const before = doc();
+
+    expect(await actions.restore(summary(), { unasked: true })).toBe(true);
+
+    expect(announced).toEqual([
+      expect.objectContaining({
+        message: t("versionHistory.restored", { name: "Before the menu" }),
+        unasked: true,
+      }),
+    ]);
+    expect(notify.success).not.toHaveBeenCalled();
+    session.history.undo();
+    expect(doc()).toEqual(before);
+  });
+
   it("previews a version's site as it was, its rich text cleaned, at the page shown (F-SITE-4)", async () => {
     const { site, version } = siteAndVersion();
     const { actions, preview, notify, session } = setUp(

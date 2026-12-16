@@ -10,6 +10,7 @@ import type {
   VersionsApi,
   VersionUpdate,
 } from "../../shared/ipc/versions.js";
+import { skippedAnnouncement } from "../editor/ask-first.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import type { VersionToRepublish } from "../editor/publish-requests.js";
 import type { EditorSelection } from "../editor/selection.js";
@@ -217,7 +218,7 @@ export function createVersionActions(deps: VersionActionsDeps): VersionActions {
       return false;
     },
 
-    async restore(version) {
+    async restore(version, { unasked = false } = {}) {
       const name = versionName(version);
       session.flush();
       // Said once it takes over a second (#1745). It can't be stopped: it reads the version, saves
@@ -237,14 +238,21 @@ export function createVersionActions(deps: VersionActionsDeps): VersionActions {
           "root",
           t("versionHistory.history.restored", { name }),
           (draft) => restoreSite(draft, read),
-          { selectionAfter: selectionIn(read), apply: true },
+          {
+            selectionAfter: selectionIn(read),
+            apply: true,
+            // Not asked (#2543): its notice, with Undo, says what the success would have.
+            ...(unasked
+              ? { announce: skippedAnnouncement(t("versionHistory.restored", { name }), 0) }
+              : {}),
+          },
         );
         // Once the site is swapped and its page drawn, the notice gives way to the result.
         await nextFrame();
       } finally {
         done();
       }
-      notify.success(t("versionHistory.restored", { name }));
+      if (!unasked) notify.success(t("versionHistory.restored", { name }));
       return true;
     },
 

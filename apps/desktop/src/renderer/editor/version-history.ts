@@ -51,9 +51,10 @@ export type VersionActions = {
   save(name: string): Promise<boolean>;
   /**
    * Restores `version` as one undo step, "Restored version '…'", once a version of the site as it
-   * is now is saved; true once restored.
+   * is now is saved; true once restored. `unasked`: made without its question, as the person chose
+   * (#2543), so its notice offers Undo, longer, and goes once another change follows.
    */
-  restore(version: VersionSummary): Promise<boolean>;
+  restore(version: VersionSummary, options?: { readonly unasked?: boolean }): Promise<boolean>;
   /** Republishes `version` (4.6b): the site's destinations open, to choose where. */
   republish(version: VersionSummary): void;
   /**

@@ -2,6 +2,7 @@ import { t } from "@webforge/i18n";
 import { ArchiveRestoreIcon } from "lucide-react";
 import { useEffect } from "react";
 import { useStore } from "zustand";
+import type { AskFirst } from "../editor/ask-first.js";
 import type { VersionActions, VersionList } from "../editor/version-history.js";
 import type { PanelRegistry } from "../shell/panels.js";
 import { VersionHistoryPanel } from "./VersionHistoryPanel.js";
@@ -20,6 +21,8 @@ type VersionHistoryPanelDeps = {
   >;
   /** *Save a Version…*: asks for its name. */
   readonly onSave: () => void;
+  /** The person's *Ask before changes…* (#2543), which Restore reads. */
+  readonly askFirst: AskFirst;
 };
 
 /**
@@ -28,7 +31,7 @@ type VersionHistoryPanelDeps = {
  */
 export function registerVersionHistoryPanel(
   panels: PanelRegistry,
-  { list, actions, onSave }: VersionHistoryPanelDeps,
+  { list, actions, onSave, askFirst }: VersionHistoryPanelDeps,
 ): () => void {
   function VersionHistory() {
     const state = useStore(list.state);
@@ -41,6 +44,7 @@ export function registerVersionHistoryPanel(
         state={state}
         actions={actions}
         onSave={onSave}
+        askFirst={askFirst}
         onDismissCleanUp={() => list.dismissCleanUp()}
       />
     );
