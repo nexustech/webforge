@@ -77,9 +77,8 @@ await build(
         // its development checks.
         define: {
           "process.env.NODE_ENV": JSON.stringify("production"),
-          // Each result says it ran bundled (`measure.ts`). `tools/src/compare-bench.ts` compares two
-          // runs that both did, or neither; a base that didn't against a head that did is timed with
-          // a warning, and any other mix fails (#2226).
+          // Each result says it ran bundled (`measure.ts`); `tools/src/compare-bench.ts` decides
+          // which runs it compares (#2226).
           "process.env.WEBFORGE_BENCH_BUNDLED": JSON.stringify("true"),
         },
       },

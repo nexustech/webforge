@@ -22,7 +22,7 @@ import { startSftpServer } from "@webforge/test-utils/sftp";
 import { FONT_BUDGET_BYTES, FONT_CATALOGUE } from "@webforge/themes";
 import { placeCaret } from "../app/caret.js";
 import { desktopVersion } from "../app/launch.js";
-import { reactDevelopmentIn } from "../app/react-build.js";
+import { reactDevelopmentFiles } from "../app/react-build.js";
 import { IDLE_MS, saveStatus } from "../app/save-status.js";
 import { CANVAS_FRAME } from "../app/selectors.js";
 import { appWindow, prepareCloseAsAPerson, startOverCdp } from "../cdp-app.js";
@@ -206,11 +206,8 @@ test("ships main's build on React's production build, from app.asar (#2539)", ()
     .map((file) => file.replace(/^[\\/]/, ""))
     .filter((file) => /^out[\\/]main[\\/].+\.js$/.test(file));
   expect(main).toContain(join("out", "main", "export-worker.js"));
-  const development = main.flatMap((file) => {
-    const found = reactDevelopmentIn(extractFile(archive, file).toString("utf8"));
-    return found === undefined ? [] : [`${file}: ${found}`];
-  });
-  expect(development).toEqual([]);
+  const scripts = main.map((file) => ({ file, code: extractFile(archive, file).toString("utf8") }));
+  expect(reactDevelopmentFiles(scripts)).toEqual([]);
 });
 
 test("ships every catalogue font beside app.asar, byte for byte, within the font budget (2.2)", () => {
