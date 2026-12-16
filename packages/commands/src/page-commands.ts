@@ -12,37 +12,27 @@ import {
   pagesChangedByDeleting,
   pageTitle,
   renamePageIn,
-  type SiteDoc,
   swapPages,
   tidyKeptAddresses,
 } from "@webforge/model";
 import { z } from "zod";
 import { pageId, pageItem, pageOf } from "./command-checks.js";
-import {
-  type Failure,
-  fail,
-  failed,
-  type Plan,
-  type PlanContext,
-  type PlanSummary,
-  pageTitleOf,
-  summarizeRename,
-  UNPUBLISHED,
-} from "./plan.js";
+import { defineCommand } from "./define.js";
+import { failed, invalid, pageTitleOf, refused, summarizeRename } from "./plan.js";
 
 /** The commands that add, remove, rename, move and set pages (F-AI-1, 4.11). */
 export const PAGE_COMMANDS = {
   /** Adds an empty page called `title`, before "Page not found", in the menu (asked first: D7). */
-  addPage: {
+  addPage: defineCommand({
     description:
       'Adds an empty page called title, before "Page not found", with a menu entry on every page: waits for the person to allow it. Answers with the new page\'s id.',
     input: z.strictObject({ title: z.string().min(1).max(PAGE_TITLE_MAX) }),
-    summarize(summary: PlanSummary, _site: SiteDoc, input: { title: string }) {
+    summarize(summary, _site, input) {
       summary.pagesAdded.push(input.title.trim());
     },
-    plan(site: SiteDoc, input: { title: string }): Plan | Failure {
+    plan(site, input) {
       const title = pageTitle(input.title);
-      if (title === "") return fail("invalid", "A page needs a title.");
+      if (title === "") return invalid("A page needs a title.");
       const id: PageId = newId("page");
       return {
         action: t("history.added", { item: t("pages.item", { name: title }) }),
@@ -55,6 +45,7 @@ export const PAGE_COMMANDS = {
           affectedPages: site.pageOrder.length,
         }),
         id,
+        target: { pageId: id },
         // A page added where an old address was kept takes it: the list loses it (#862, #925).
         recipe: (draft) => {
           insertPage(draft, id, title);
@@ -62,24 +53,23 @@ export const PAGE_COMMANDS = {
         },
       };
     },
-  },
+  }),
   /**
    * Deletes a page, as the person's *Delete Page* does (4.11, AIB-3): asked first, naming how many
    * pages change, as links to it elsewhere break; never the Home page or *Page not found*.
    */
-  removePage: {
+  removePage: defineCommand({
     description:
       'Deletes a page and its content, as the person\'s Delete Page does. It waits for the person to allow it, saying how many pages change: links to it on other pages break. Never the home page or "Page not found". One undo step.',
     input: z.strictObject({ pageId }),
-    summarize(summary: PlanSummary, site: SiteDoc, input: { pageId: string }) {
+    summarize(summary, site, input) {
       summary.pagesRemoved.push(pageTitleOf(site, input.pageId));
     },
-    plan(site: SiteDoc, input: { pageId: string }): Plan | Failure {
+    plan(site, input) {
       const page = pageOf(site, input.pageId);
       if (failed(page)) return page;
       if (!canDeletePage(site, page)) {
-        return fail(
-          "refused",
+        return refused(
           page.kind === "not-found"
             ? 'The "Page not found" page can\'t be deleted.'
             : "The home page can't be deleted. Make another page the home page first.",
@@ -104,7 +94,7 @@ export const PAGE_COMMANDS = {
         },
       };
     },
-  },
+  }),
   /**
    * Renames a page, as the person's *Rename* does (4.11, AIB-3): its title, and its file name with
    * it unless that was set by hand. Once the site has been published, or when `keepOldAddress`
@@ -112,7 +102,7 @@ export const PAGE_COMMANDS = {
    * *Keep the old address working* does (#862, #925); either way, the list loses an address the
    * page has again. All in the one undo step.
    */
-  renamePage: {
+  renamePage: defineCommand({
     description:
       "Renames a page: its title, and its file name with it unless the person set that by hand. updatePageSettings changes the title alone. Once the site has been published, the page's old address keeps working (visitors and search engines are sent on to the new one); keepOldAddress true or false chooses. One undo step.",
     input: z.strictObject({
@@ -120,24 +110,21 @@ export const PAGE_COMMANDS = {
       title: z.string().min(1).max(PAGE_TITLE_MAX),
       keepOldAddress: z.boolean().optional(),
     }),
-    summarize(summary: PlanSummary, site: SiteDoc, input: { pageId: string; title: string }) {
+    summarize(summary, site, input) {
       summarizeRename(summary, site, input.pageId, input.title);
     },
-    plan(
-      site: SiteDoc,
-      input: { pageId: string; title: string; keepOldAddress?: boolean | undefined },
-      context: PlanContext = UNPUBLISHED,
-    ): Plan | Failure {
+    plan(site, input, context) {
       const page = pageOf(site, input.pageId);
       if (failed(page)) return page;
       const title = pageTitle(input.title);
-      if (title === "") return fail("invalid", "A page needs a title.");
-      if (title === page.title) return fail("invalid", `The page is already called "${title}".`);
+      if (title === "") return invalid("A page needs a title.");
+      if (title === page.title) return invalid(`The page is already called "${title}".`);
       const { id } = page;
       return {
         action: t("pages.history.renamed", { name: title }),
         structural: true,
         kind: "props",
+        target: { pageId: id },
         recipe: (draft) => {
           if (input.keepOldAddress ?? context.published) {
             keepingOldAddresses(draft, () => renamePageIn(draft, id, title));
@@ -148,12 +135,12 @@ export const PAGE_COMMANDS = {
         },
       };
     },
-  },
+  }),
   /**
    * Moves a page up or down among its folder's pages, as the Pages panel's arrows do (4.11, AIB-3):
    * the navigation's order too, while the menu follows the pages.
    */
-  movePage: {
+  movePage: defineCommand({
     description:
       "Moves a page up or down among the pages in its folder, steps places (1 if left out): the navigation's order too, while the menu follows the pages. One undo step.",
     input: z.strictObject({
@@ -161,13 +148,10 @@ export const PAGE_COMMANDS = {
       direction: z.enum(["up", "down"]),
       steps: z.int().min(1).max(200).default(1),
     }),
-    summarize(summary: PlanSummary, site: SiteDoc, input: { pageId: string }) {
+    summarize(summary, site, input) {
       summary.pagesMoved.add(pageTitleOf(site, input.pageId));
     },
-    plan(
-      site: SiteDoc,
-      input: { pageId: string; direction: "up" | "down"; steps: number },
-    ): Plan | Failure {
+    plan(site, input) {
       const page = pageOf(site, input.pageId);
       if (failed(page)) return page;
       const direction = input.direction === "up" ? -1 : 1;
@@ -176,8 +160,7 @@ export const PAGE_COMMANDS = {
       for (let step = 0; step < input.steps; step++) {
         const other = pageNeighbour(order, page.id, direction);
         if (other === undefined) {
-          return fail(
-            "invalid",
+          return invalid(
             step === 0
               ? `The page is already the ${direction === -1 ? "first" : "last"} in its folder.`
               : `The page can move ${step} place${step === 1 ? "" : "s"} ${input.direction}, not ${input.steps}.`,
@@ -192,6 +175,7 @@ export const PAGE_COMMANDS = {
         action: t("history.moved", { item: pageItem(title) }),
         structural: true,
         kind: "move",
+        target: { pageId: id },
         recipe: (draft) => {
           for (let step = 0; step < input.steps; step++) {
             const other = pageNeighbour(draft, id, direction);
@@ -201,13 +185,13 @@ export const PAGE_COMMANDS = {
         },
       };
     },
-  },
+  }),
   /**
    * Changes a page's settings, as Page Settings does (4.11, AIB-3): its title (its file name
    * stays), search description, *Hide from navigation* and *Hide this page from search engines*.
    * Content mode takes the title and description only (§5.10).
    */
-  updatePageSettings: {
+  updatePageSettings: defineCommand({
     description:
       'Changes a page\'s settings: its title (shown in the browser tab and search results; the file name stays), its search description ("" for the site\'s), hideFromNavigation and hideFromSearch. "Page not found" is always hidden from both. One undo step.',
     input: z
@@ -226,37 +210,23 @@ export const PAGE_COMMANDS = {
           input.hideFromSearch !== undefined,
         "Give at least one setting to change.",
       ),
-    summarize(
-      summary: PlanSummary,
-      site: SiteDoc,
-      input: { pageId: string; title?: string | undefined },
-    ) {
+    summarize(summary, site, input) {
       const { pageId, title, ...others } = input;
       summarizeRename(summary, site, pageId, title);
       // Its other settings, besides the title, are named as Page Settings changed.
       if (Object.keys(others).length > 0) summary.pagesSet.add(pageTitleOf(site, pageId));
     },
-    plan(
-      site: SiteDoc,
-      input: {
-        pageId: string;
-        title?: string | undefined;
-        description?: string | undefined;
-        hideFromNavigation?: boolean | undefined;
-        hideFromSearch?: boolean | undefined;
-      },
-    ): Plan | Failure {
+    plan(site, input) {
       const page = pageOf(site, input.pageId);
       if (failed(page)) return page;
       const switches = input.hideFromNavigation !== undefined || input.hideFromSearch !== undefined;
       if (page.kind === "not-found" && switches) {
-        return fail(
-          "refused",
+        return refused(
           'The "Page not found" page is always hidden from navigation and search engines.',
         );
       }
       const title = input.title === undefined ? page.title : pageTitle(input.title);
-      if (title === "") return fail("invalid", "A page needs a title.");
+      if (title === "") return invalid("A page needs a title.");
       const description = input.description?.trim();
       const { settings } = page;
       if (
@@ -267,7 +237,7 @@ export const PAGE_COMMANDS = {
         (input.hideFromSearch === undefined ||
           input.hideFromSearch === (settings.hideFromSearch === true))
       ) {
-        return fail("invalid", "The page's settings are already like that.");
+        return invalid("The page's settings are already like that.");
       }
       const { id } = page;
       return {
@@ -275,6 +245,7 @@ export const PAGE_COMMANDS = {
         // Content mode: the title and description are content; the two switches aren't (§5.10).
         structural: switches,
         kind: "props",
+        target: { pageId: id },
         recipe: (draft) => {
           const target = draft.pages[id];
           if (target === undefined) return;
@@ -292,5 +263,5 @@ export const PAGE_COMMANDS = {
         },
       };
     },
-  },
+  }),
 } as const;
