@@ -142,11 +142,13 @@ test("main's build runs React's production build, with no NODE_ENV left to read 
     [
       "--input-type=module",
       "-e",
-      "process.parentPort = { on() {}, postMessage() {} }; await import(process.argv[1]);",
+      // What the worker posts goes to stderr: its crash handler posts an error it catches.
+      "process.parentPort = { on() {}, postMessage(message) { console.error(JSON.stringify(message)); } }; await import(process.argv[1]);",
       pathToFileURL(worker).href,
     ],
-    { encoding: "utf8" },
+    { encoding: "utf8", timeout: 30_000 },
   );
+  expect(loaded.error, "the worker didn't load, or kept running").toBeUndefined();
   expect(loaded.stderr).toBe("");
-  expect(loaded.status).toBe(0);
+  expect(loaded.status, loaded.stderr).toBe(0);
 });

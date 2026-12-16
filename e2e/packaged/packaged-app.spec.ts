@@ -13,7 +13,7 @@ import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { extractFile } from "@electron/asar";
+import { extractFile, listPackage } from "@electron/asar";
 import { FuseState, FuseV1Options, getCurrentFuseWire } from "@electron/fuses";
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { FORMAT_VERSION, ProjectStore } from "@webforge/storage";
@@ -196,12 +196,21 @@ test("carries Webforge's icon: in the executable on Windows, in the bundle on ma
   }
 });
 
-test("ships the export worker on React's production build, from app.asar (#2539)", () => {
+test("ships main's build on React's production build, from app.asar (#2539)", () => {
   const dir = resourcesDir();
   test.skip(dir === undefined, "Linux is not a release target");
   if (dir === undefined) return;
-  const worker = extractFile(join(dir, "app.asar"), join("out", "main", "export-worker.js"));
-  expect(reactDevelopmentIn(worker.toString("utf8"))).toBeUndefined();
+  const archive = join(dir, "app.asar");
+  // Every file of main's build: the export worker's React, and immer's and PostCSS's chunks.
+  const main = listPackage(archive, { isPack: false })
+    .map((file) => file.replace(/^[\\/]/, ""))
+    .filter((file) => /^out[\\/]main[\\/].+\.js$/.test(file));
+  expect(main).toContain(join("out", "main", "export-worker.js"));
+  const development = main.flatMap((file) => {
+    const found = reactDevelopmentIn(extractFile(archive, file).toString("utf8"));
+    return found === undefined ? [] : [`${file}: ${found}`];
+  });
+  expect(development).toEqual([]);
 });
 
 test("ships every catalogue font beside app.asar, byte for byte, within the font budget (2.2)", () => {
