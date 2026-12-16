@@ -8,7 +8,12 @@ import type { EditorSession } from "../editor/editor-session.js";
 import { copySelection, saveAsSharedSection } from "../editor/shared-sections.js";
 import { COMMAND_IDS, type CommandId } from "../shell/command-ids.js";
 import type { SiteWideConfirm } from "../shell/confirm-site-wide.js";
-import { registriesForTest, sessionWith, siteWideForTest } from "../testing/fixtures.js";
+import {
+  registriesForTest,
+  sessionWith,
+  siteWideForTest,
+  skippedNoticesForTest,
+} from "../testing/fixtures.js";
 import {
   registerSharedSectionCommands,
   removeSharedSection,
@@ -165,6 +170,23 @@ describe("the shared-section commands (1.29, F-ED-23)", () => {
     siteWide.agree = true;
     commands.run(COMMAND_IDS.deleteSharedSection);
     await vi.waitFor(() => expect(sharedIds(session)).toEqual([]));
+  });
+
+  it("deletes it at once with Ask before changes… off, saying so, and Undo brings it back (#2543)", async () => {
+    const siteWide = siteWideForTest({ askFirst: false });
+    const { session, commands } = setUp(siteWide);
+    const notices = skippedNoticesForTest(siteWide, session);
+    saveAndSelectCopy(session);
+    const before = session.history.document.getState();
+
+    commands.run(COMMAND_IDS.deleteSharedSection);
+    await vi.waitFor(() => expect(sharedIds(session)).toEqual([]));
+
+    expect(siteWide.asked).toEqual([]);
+    expect(notices).toHaveLength(1);
+    expect(notices[0]).toMatch(/\. 1 page of your site changed\.$/);
+    session.history.undo();
+    expect(session.history.document.getState()).toEqual(before);
   });
 
   it("deletes one no page has a copy of without asking, and nothing for one that's gone", () => {

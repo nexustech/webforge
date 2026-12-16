@@ -10,7 +10,12 @@ import { createFakeEngine } from "@webforge/test-utils/renderer";
 import { describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import { createSiteWideConfirm, type SiteWideAction } from "../shell/confirm-site-wide.js";
-import { sessionWith } from "../testing/fixtures.js";
+import {
+  type SiteWideForTest,
+  sessionWith,
+  siteWideForTest,
+  skippedNoticesForTest,
+} from "../testing/fixtures.js";
 import { connectEngine, currentPage } from "./editor-session.js";
 import { confirmSharedRemovals, sharedCutConfirmation } from "./shared-confirmations.js";
 
@@ -28,7 +33,8 @@ function footerSite(): SiteDoc {
  * A session on `site`. `answer` settles the question when it is asked; without one, the test
  * answers it with `settle`.
  */
-function setUp(answer?: boolean, site: SiteDoc = footerSite()) {
+/** `given`: the window's real confirmations in place of the stand-in that `answer` answers. */
+function setUp(answer?: boolean, site: SiteDoc = footerSite(), given?: SiteWideForTest) {
   const session = sessionWith(site);
   const engine = createFakeEngine();
   let settle: (confirmed: boolean) => void = () => undefined;
@@ -44,7 +50,7 @@ function setUp(answer?: boolean, site: SiteDoc = footerSite()) {
         if (answer !== undefined) settle(answer);
       }),
   );
-  const siteWide = {
+  const siteWide = given ?? {
     confirmSiteWide,
     busy: () => asking,
     current: () => (asking ? (confirmSiteWide.mock.lastCall?.[0] ?? null) : null),
@@ -98,6 +104,21 @@ describe("confirmSharedRemovals (D7, F-ED-7)", () => {
       affectedPages: 2,
     });
     expect(footerIds()).toEqual(["footer", "fh2"]);
+  });
+
+  it("removes it at once with Ask before changes… off, saying so, and Undo brings it back (#2543)", async () => {
+    const siteWide = siteWideForTest({ askFirst: false });
+    const { session, removeHeading, labels } = setUp(undefined, footerSite(), siteWide);
+    const notices = skippedNoticesForTest(siteWide, session);
+    const before = session.history.document.getState();
+
+    removeHeading();
+    await vi.waitFor(() => expect(labels()).toEqual(["Deleted shared Heading"]));
+
+    expect(siteWide.asked).toEqual([]);
+    expect(notices).toEqual(["Deleted shared Heading. 2 pages of your site changed."]);
+    session.history.undo();
+    expect(session.history.document.getState()).toEqual(before);
   });
 
   it("removes only the element, from the Footer as it is when confirmed", async () => {

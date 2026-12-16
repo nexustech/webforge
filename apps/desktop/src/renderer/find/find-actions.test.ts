@@ -11,7 +11,7 @@ import { siteLibrary } from "@webforge/site-components";
 import { describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import { insertBlog, insertPost } from "../site/index.js";
-import { sessionWith, siteWideForTest } from "../testing/fixtures.js";
+import { sessionWith, siteWideForTest, skippedNoticesForTest } from "../testing/fixtures.js";
 import {
   type FindActions,
   groupName,
@@ -103,6 +103,22 @@ describe("replaceAll", () => {
     expect(doc().sharedSections[shared]?.section.props.content).toEqual([
       heading("hours-title", "Smith"),
     ]);
+  });
+
+  it("replaces at once with Ask before changes… off, saying so, and Undo brings it back (#2543)", async () => {
+    const { actions, asked, siteWide, doc, session } = setUp();
+    siteWide.askFirst = false;
+    const notices = skippedNoticesForTest(siteWide, session);
+    const before = doc();
+
+    expect(await replaceAll(actions, SMITH, "Smyth")).toBe(3);
+
+    expect(asked).toEqual([]);
+    expect(notices).toEqual([
+      "Replaced “Smith” with “Smyth” in 3 places. 2 pages of your site changed.",
+    ]);
+    session.history.undo();
+    expect(doc()).toEqual(before);
   });
 
   it("changes nothing when the question is cancelled, or nothing is found", async () => {

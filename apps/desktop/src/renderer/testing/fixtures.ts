@@ -11,6 +11,7 @@ import type { Preferences, PreferencesChange } from "../../shared/ipc-contract.j
 import { starterSite } from "../../shared/starter-site.js";
 import type { CanvasPointer } from "../editor/canvas-pointer.js";
 import { createEditorSession, type EditorSession } from "../editor/editor-session.js";
+import { announceSkipped } from "../editor/skipped-questions.js";
 import type { AppSettingsDeps } from "../settings/app-settings.js";
 import { type CommandRegistry, createCommandRegistry } from "../shell/commands.js";
 import {
@@ -202,6 +203,23 @@ export function siteWideForTest({
     },
   };
   return fixture;
+}
+
+/**
+ * What each step made through a question `siteWide` skipped was announced as (#2543), wired as the
+ * window wires it (`announceSkipped`): each notice's words, in order.
+ */
+export function skippedNoticesForTest(
+  siteWide: Pick<SiteWideConfirm, "onSkipped">,
+  session: Pick<EditorSession, "announceNext" | "onEntryAdded">,
+): readonly string[] {
+  const notices: string[] = [];
+  announceSkipped(siteWide, session);
+  session.onEntryAdded((_entry, _kind, announced) => {
+    if (typeof announced === "object" && announced.unasked === true)
+      notices.push(announced.message);
+  });
+  return notices;
 }
 
 /**

@@ -359,3 +359,69 @@ describe("confirmSiteWide (D7)", () => {
     expect(confirm.busy()).toBe(false);
   });
 });
+
+describe("Ask before changes that reach beyond this page, off (#2543)", () => {
+  const skippable = { ...deletePage(6), skippable: true };
+
+  it("makes a skippable change without asking, after the same version, telling who listens first", async () => {
+    let askFirst = false;
+    const confirm = createSiteWideConfirm({ askFirst: () => askFirst });
+    const order: string[] = [];
+    confirm.setBeforeSiteWideAction((_action, { asked }) => {
+      order.push(`version (asked: ${String(asked)})`);
+    });
+    confirm.onSkipped((action) => order.push(`skipped ${action.confirm}`));
+    render(<SiteWideConfirmDialog confirm={confirm} />);
+
+    let answer: Promise<boolean> | undefined;
+    act(() => {
+      answer = confirm.confirmSiteWide(skippable);
+    });
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    await expect(answer).resolves.toBe(true);
+    // The version a question's answer saves, then the notice, then the change (the caller's).
+    expect(order).toEqual(["version (asked: true)", "skipped Delete Page"]);
+
+    // Turned back on in Settings: the next question asks, with no restart.
+    askFirst = true;
+    act(() => {
+      void confirm.confirmSiteWide(skippable);
+    });
+    expect(screen.getByRole("alertdialog", { name: "Delete page 'About'?" })).toBeTruthy();
+    expect(order).toHaveLength(2);
+  });
+
+  it("still asks what Undo can't bring back, and what isn't skippable (an AI app's)", () => {
+    const confirm = createSiteWideConfirm({ askFirst: () => false });
+    const skipped = vi.fn();
+    confirm.onSkipped(skipped);
+
+    void confirm.confirmSiteWide({ ...skippable, destructive: true });
+    expect(confirm.current()?.destructive).toBe(true);
+    void confirm.confirmSiteWide(deletePage(6));
+    expect(confirm.current()?.skippable).toBe(false);
+    expect(skipped).not.toHaveBeenCalled();
+  });
+
+  it("offers Don't ask me again only on a question the preference could skip", async () => {
+    const confirm = createSiteWideConfirm();
+    const dontAskAgain = vi.fn();
+    render(<SiteWideConfirmDialog confirm={confirm} onDontAskAgain={dontAskAgain} />);
+    const tick = () => screen.queryByRole("checkbox", { name: "Don't ask me again" });
+
+    for (const action of [deletePage(6), { ...skippable, destructive: true }]) {
+      act(() => {
+        void confirm.confirmSiteWide(action);
+      });
+      expect(tick()).toBeNull();
+    }
+    let answer: Promise<boolean> | undefined;
+    act(() => {
+      answer = confirm.confirmSiteWide(skippable);
+    });
+    await userEvent.click(tick() as HTMLElement);
+    await userEvent.click(screen.getByRole("button", { name: "Delete Page" }));
+    await expect(answer).resolves.toBe(true);
+    expect(dontAskAgain).toHaveBeenCalledOnce();
+  });
+});

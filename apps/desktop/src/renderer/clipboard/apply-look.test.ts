@@ -16,7 +16,7 @@ import type { EditorSession } from "../editor/editor-session.js";
 import { saveAsSharedSection } from "../editor/shared-sections.js";
 import { createCommandRegistry } from "../shell/commands.js";
 import { insertBlog, insertPost } from "../site/index.js";
-import { sessionWith, siteWideForTest } from "../testing/fixtures.js";
+import { sessionWith, siteWideForTest, skippedNoticesForTest } from "../testing/fixtures.js";
 import {
   APPEARANCE_GROUP_ID,
   applyLook,
@@ -168,6 +168,20 @@ describe("Apply Look to Every… (2.27, ST-4)", () => {
     expect(lookOf(props(home, "plain"))).toEqual({});
     expect(lookOf(props(about, "other"))).toEqual({});
     expect(lookOf(props(home, "styled"))).toEqual(LOOK);
+  });
+
+  it("applies at once with Ask before changes… off, saying so, and Undo brings it back (#2543)", async () => {
+    const { session } = setUp();
+    const siteWide = siteWideForTest({ askFirst: false });
+    const notices = skippedNoticesForTest(siteWide, session);
+    const before = session.history.document.getState();
+
+    expect(await applyLookToAll(session, "site", siteWide, () => undefined)).toBe(true);
+
+    expect(siteWide.asked).toEqual([]);
+    expect(notices).toEqual(["Applied the Button look to 3 others. 2 pages of your site changed."]);
+    session.history.undo();
+    expect(session.history.document.getState()).toEqual(before);
   });
 
   it("copies a gradient and borders on one side, as the dialog sets them (3.13b)", async () => {
