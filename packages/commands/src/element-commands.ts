@@ -72,7 +72,7 @@ export const ELEMENT_COMMANDS = {
         nodes,
         node: built.node,
       });
-      if (wrong !== undefined) return fail("refused", wrong);
+      if (wrong !== undefined) return wrong;
       const node = withNewIds(built.node);
       const { location, slot, index } = input;
       return {
@@ -240,7 +240,7 @@ export const ELEMENT_COMMANDS = {
         nodes,
         node: placed.node,
       });
-      if (wrong !== undefined) return fail("refused", wrong);
+      if (wrong !== undefined) return wrong;
       const { location, nodeId: id, slot, index } = input;
       const label = CATALOGUE[placed.node.type]?.label ?? placed.node.type;
       return {

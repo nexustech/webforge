@@ -74,7 +74,7 @@ export function nextTheme(site: SiteDoc, tokens: Record<string, unknown>): Theme
   const theme = themeTokensSchema.safeParse(withTokens(site.theme, tokens), APP_PARSE);
   if (!theme.success) return fail("invalid", z.prettifyError(theme.error));
   const dropped = droppedOwnColourInUse(site, theme.data);
-  return dropped === undefined ? theme.data : fail("refused", dropped);
+  return dropped ?? theme.data;
 }
 
 /** One theme value a change sets: where it is, as setThemeTokens names it, and its value either side. */

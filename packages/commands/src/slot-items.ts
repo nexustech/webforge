@@ -113,7 +113,7 @@ export function builtNode(
         const takes = field?.kind === "slot" ? field.allow?.join(", ") : undefined;
         return fail(
           "invalid",
-          `Item ${at + 1} of "${slot}": ${wrong}${takes === undefined ? "" : ` It takes ${takes}.`}`,
+          `Item ${at + 1} of "${slot}": ${wrong.message}${takes === undefined ? "" : ` It takes ${takes}.`}`,
         );
       }
       const built = builtNode(
