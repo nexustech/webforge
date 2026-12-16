@@ -2188,6 +2188,7 @@ describe("what each command names for the assistant's Show (#1990)", () => {
         slot: null,
         index: 0,
       }),
+      fields: await run("updateFields", { location, nodeId: "heading", values: { text: "Hi" } }),
       inShared: await run("editText", {
         location: shared,
         nodeId: "hours-title",
@@ -2221,6 +2222,7 @@ describe("what each command names for the assistant's Show (#1990)", () => {
       Object.fromEntries(statuses.map(([name]) => [name, "done"])),
     );
     expect(answers.moved).toMatchObject({ target: { pageId, nodeId: "hero" } });
+    expect(answers.fields).toMatchObject({ target: { pageId, nodeId: "heading" } });
     for (const page of [answers.renamed, answers.movedPage, answers.pageSet]) {
       expect(page).toMatchObject({ target: { pageId: aboutId } });
       expect(page).not.toHaveProperty("target.nodeId");

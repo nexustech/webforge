@@ -1,9 +1,10 @@
 import type { SiteDoc } from "@webforge/model";
-import { z } from "zod";
+import type { z } from "zod";
 import { APP_PARSE } from "./app-errors.js";
 import {
   type Failure,
-  invalid,
+  type Invalid,
+  invalidInput,
   type Plan,
   type PlanContext,
   type PlanSummary,
@@ -14,11 +15,13 @@ import {
 declare const CHECKED: unique symbol;
 
 /**
- * An input a command's or query's own schema has checked (#1990): only its `check` makes one, so
- * its `plan`, `summarize` or `read` never sees input that wasn't checked, and a plan's step is
- * checked once, its defaults filled in once, for both.
+ * An input a definition's `check` has checked (#1990), held apart from what it gives so a checked
+ * input is never read as a failure. Only a `check` makes one, so a `plan`, `summarize` or `read`
+ * never sees input that wasn't checked, and a plan's step is checked once, its defaults filled in
+ * once, for both. The brand says it was checked, not by whose schema: each caller passes a
+ * definition's own `check` to its own `plan`, `summarize` or `read`.
  */
-type Checked = { readonly [CHECKED]: true };
+type Checked = { readonly input: unknown; readonly [CHECKED]: true };
 
 /** What every command and query has: its description and input, which AI apps' tools list. */
 type Described<I extends z.ZodType> = {
@@ -49,9 +52,10 @@ type CommandSpec<I extends z.ZodType> = Described<I> & {
  * `plan` and `summarize` with what that gives.
  */
 export type CommandDef = Described<z.ZodType> & {
-  readonly savesVersionFirst?: boolean;
+  /** Whether main saves a version before it runs (S20). */
+  readonly savesVersionFirst: boolean;
   /** `raw` checked against the command's schema, its defaults filled in, or why it's invalid. */
-  readonly check: (raw: unknown) => Checked | Failure;
+  readonly check: (raw: unknown) => Checked | Invalid;
   readonly summarize: (summary: PlanSummary, site: SiteDoc, input: Checked) => void;
   readonly plan: (site: SiteDoc, input: Checked, context?: PlanContext) => Plan | Failure;
 };
@@ -64,18 +68,21 @@ type QuerySpec<I extends z.ZodType> = Described<I> & {
 
 /** A query as the command layer runs it, whatever it takes (F-AI-1). */
 export type QueryDef = Described<z.ZodType> & {
-  readonly check: (raw: unknown) => Checked | Failure;
+  readonly check: (raw: unknown) => Checked | Invalid;
   readonly read: (site: SiteDoc, input: Checked) => { readonly data: unknown } | QueryFailure;
 };
 
 /** `schema`'s check of an app's input: what it gives, or why it's invalid, in zod's words. */
-function checkWith(schema: z.ZodType): (raw: unknown) => Checked | Failure {
+function checkWith(schema: z.ZodType): (raw: unknown) => Checked | Invalid {
   return (raw) => {
     const parsed = schema.safeParse(raw, APP_PARSE);
     // Only `check` brands an input: the one place the brand is given.
-    return parsed.success ? (parsed.data as Checked) : invalid(z.prettifyError(parsed.error));
+    return parsed.success ? ({ input: parsed.data } as Checked) : invalidInput(parsed.error);
   };
 }
+
+/** What `check` gave, as `I` gives it: the one place the brand is taken off. */
+const inputOf = <I extends z.ZodType>(checked: Checked) => checked.input as z.output<I>;
 
 /**
  * A command AI apps can run (F-AI-1, #1990): its `plan` and `summarize` typed by its own input
@@ -83,15 +90,13 @@ function checkWith(schema: z.ZodType): (raw: unknown) => Checked | Failure {
  * doesn't compile. Its input is checked once, by `check`, and the rest take what that gives.
  */
 export function defineCommand<I extends z.ZodType>(spec: CommandSpec<I>): CommandDef {
-  // What `check` gives is what `spec.input` gave: the brand only says it was checked.
-  const typed = (input: Checked) => input as unknown as z.output<I>;
   return {
     description: spec.description,
     input: spec.input,
-    ...(spec.savesVersionFirst === undefined ? {} : { savesVersionFirst: spec.savesVersionFirst }),
+    savesVersionFirst: spec.savesVersionFirst ?? true,
     check: checkWith(spec.input),
-    summarize: (summary, site, input) => spec.summarize(summary, site, typed(input)),
-    plan: (site, input, context = UNPUBLISHED) => spec.plan(site, typed(input), context),
+    summarize: (summary, site, checked) => spec.summarize(summary, site, inputOf<I>(checked)),
+    plan: (site, checked, context = UNPUBLISHED) => spec.plan(site, inputOf<I>(checked), context),
   };
 }
 
@@ -101,6 +106,6 @@ export function defineQuery<I extends z.ZodType>(spec: QuerySpec<I>): QueryDef {
     description: spec.description,
     input: spec.input,
     check: checkWith(spec.input),
-    read: (site, input) => spec.read(site, input as unknown as z.output<I>),
+    read: (site, checked) => spec.read(site, inputOf<I>(checked)),
   };
 }

@@ -22,7 +22,7 @@ import { defineCommand } from "./define.js";
 import { EXAMPLES_FIELD, examplesInput, knownFacts, markWritten } from "./examples.js";
 import { fieldInLabel } from "./field-label.js";
 import { holds, locate, locationSchema, nodesAt, targetAt } from "./locations.js";
-import { type Failure, fail, failed, type Plan } from "./plan.js";
+import { failed, invalid, notFound, refused } from "./plan.js";
 import {
   builtNode,
   confirmationOf,
@@ -46,12 +46,11 @@ export const ELEMENT_COMMANDS = {
     summarize(summary) {
       summary.elements.added += 1;
     },
-    plan(site, input): Plan | Failure {
+    plan(site, input) {
       const nodes = nodesAt(site, input.location);
-      if (nodes === undefined) return fail("not-found", "That page or shared section isn't there.");
+      if (nodes === undefined) return notFound("That page or shared section isn't there.");
       const parent = input.parentId === null ? null : locate(nodes, input.parentId)?.node;
-      if (parent === undefined)
-        return fail("not-found", `There is no element "${input.parentId}" there.`);
+      if (parent === undefined) return notFound(`There is no element "${input.parentId}" there.`);
       const component = componentOf(input.type, () =>
         usableComponents()
           .map(([type]) => type)
@@ -81,7 +80,6 @@ export const ELEMENT_COMMANDS = {
         kind: "insert",
         confirm: confirmationOf(site, input.location, built),
         id: node.props.id,
-        // The page it changes, and the element on it, for the assistant's Show (#1990).
         ...targetAt(location, node.props.id),
         recipe: (draft) => {
           const top = nodesAt(draft, location);
@@ -101,7 +99,7 @@ export const ELEMENT_COMMANDS = {
     summarize(summary) {
       summary.elements.changed += 1;
     },
-    plan(site, input): Plan | Failure {
+    plan(site, input) {
       const placed = find(site, input.location, input.nodeId);
       if (failed(placed)) return placed;
       const component = componentOf(placed.node.type);
@@ -110,7 +108,7 @@ export const ELEMENT_COMMANDS = {
       if (failed(stored)) return stored;
       const { values } = stored;
       const names = Object.keys(values);
-      if (names.length === 0) return fail("invalid", "Give at least one field to set.");
+      if (names.length === 0) return invalid("Give at least one field to set.");
       const fields = names.map((name) => component.fields[name]).filter((f) => f !== undefined);
       const [only] = fields;
       const onlyName = names.find((name) => component.fields[name] === only) ?? "";
@@ -141,7 +139,6 @@ export const ELEMENT_COMMANDS = {
         structural: fields.some((field) => !isContent(field)),
         kind: "props",
         confirm: confirmationFor(site, location, component, placed.node.props, values),
-        // The page it changes, and the element on it, for the assistant's Show (#1990).
         ...targetAt(location, id),
         recipe: (draft) => {
           const top = nodesAt(draft, location);
@@ -167,14 +164,14 @@ export const ELEMENT_COMMANDS = {
     summarize(summary) {
       summary.elements.changed += 1;
     },
-    plan(site, input): Plan | Failure {
+    plan(site, input) {
       const placed = find(site, input.location, input.nodeId);
       if (failed(placed)) return placed;
       const component = componentOf(placed.node.type);
       if (failed(component)) return component;
       const field = component.fields[input.field];
       if (field?.kind !== "text" && field?.kind !== "richtext") {
-        return fail("invalid", `${component.label} has no text field "${input.field}".`);
+        return invalid(`${component.label} has no text field "${input.field}".`);
       }
       // As updateFields sets it: the field's own schema, rich text cleaned, its links checked.
       const stored = storedValues(site, component, { [input.field]: input.text });
@@ -190,7 +187,6 @@ export const ELEMENT_COMMANDS = {
         confirm: confirmationFor(site, location, component, placed.node.props, {
           [input.field]: text,
         }),
-        // The page it changes, and the element on it, for the assistant's Show (#1990).
         ...targetAt(location, id),
         recipe: (draft) => {
           const top = nodesAt(draft, location);
@@ -221,20 +217,19 @@ export const ELEMENT_COMMANDS = {
     summarize(summary) {
       summary.elements.moved += 1;
     },
-    plan(site, input): Plan | Failure {
+    plan(site, input) {
       const placed = find(site, input.location, input.nodeId);
       if (failed(placed)) return placed;
       const kept = untouchable(placed.node);
       if (kept !== undefined) return kept;
       const nodes = nodesAt(site, input.location) ?? [];
       const parent = input.parentId === null ? null : locate(nodes, input.parentId)?.node;
-      if (parent === undefined)
-        return fail("not-found", `There is no element "${input.parentId}" there.`);
+      if (parent === undefined) return notFound(`There is no element "${input.parentId}" there.`);
       if (
         parent !== null &&
         (parent.props.id === input.nodeId || holds(placed.node, parent.props.id))
       ) {
-        return fail("refused", "An element can't go inside itself.");
+        return refused("An element can't go inside itself.");
       }
       const wrong = canGo(placed.node.type, input.location, parent, input.slot, input.nodeId, {
         nodes,
@@ -248,7 +243,6 @@ export const ELEMENT_COMMANDS = {
         structural: true,
         kind: "move",
         confirm: confirmationAt(site, location),
-        // The page it changes, and the element on it, for the assistant's Show (#1990).
         ...targetAt(location, id),
         recipe: (draft) => {
           const top = nodesAt(draft, location);
@@ -272,18 +266,17 @@ export const ELEMENT_COMMANDS = {
     summarize(summary) {
       summary.elements.removed += 1;
     },
-    plan(site, input): Plan | Failure {
+    plan(site, input) {
       const placed = find(site, input.location, input.nodeId);
       if (failed(placed)) return placed;
       if (input.location.kind === "shared" && placed.parent === null) {
-        return fail(
-          "refused",
+        return refused(
           "A shared section's own section can't be removed; remove its copies from pages.",
         );
       }
       // The site's Header and Footer: the catalogue's layout components (#982).
       if (CATALOGUE[placed.node.type]?.place === "layout") {
-        return fail("refused", "The Header and Footer can't be removed.");
+        return refused("The Header and Footer can't be removed.");
       }
       const kept = untouchable(placed.node);
       if (kept !== undefined) return kept;
@@ -294,7 +287,7 @@ export const ELEMENT_COMMANDS = {
         structural: true,
         kind: "remove",
         confirm: confirmationAt(site, location),
-        // The page it changes, and the element on it, for the assistant's Show (#1990).
+        // The page only: the removed element isn't there to show.
         ...targetAt(location),
         recipe: (draft) => {
           const top = nodesAt(draft, location);

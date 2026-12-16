@@ -4,14 +4,7 @@ import { themeContrast } from "@webforge/themes";
 import { produce } from "immer";
 import { z } from "zod";
 import { type CommandDef, defineCommand } from "./define.js";
-import {
-  type ClearedAlt,
-  type Failure,
-  fail,
-  failed,
-  type Plan,
-  type PlanSummary,
-} from "./plan.js";
+import { type ClearedAlt, type Failure, fail, failed, invalid, type PlanSummary } from "./plan.js";
 import type { ConfirmPicture } from "./types.js";
 
 /** The longest plan: a whole site's build, with room to spare. */
@@ -136,7 +129,7 @@ function described(summary: PlanSummary, switches: readonly string[]): string {
  * refused there.
  */
 export function planCommand(commands: Readonly<Record<string, CommandDef>>): CommandDef {
-  const names = Object.keys(commands) as [string, ...string[]];
+  const names = Object.keys(commands);
   return defineCommand({
     description: `Runs a titled list of commands as one change: one question for the person, with a summary of everything it does, then one undo step named after the title ("Build the Rapidfix site"), a version saved before it. Every command is checked first, each against the site as the ones before it leave it; if any fails, nothing changes and the answer says which. Use it for a build of more than a few edits. Each command takes what it takes on its own (${names.join(", ")}); a plan holds no plan. New ids from addPage and addNode aren't known before it runs: add a page and fill it in two plans. If the person hasn't answered within about 25 seconds, it answers waiting with a changeId: ask changeStatus with it a little later, rather than sending the plan again.`,
     /**
@@ -153,7 +146,7 @@ export function planCommand(commands: Readonly<Record<string, CommandDef>>): Com
     }),
     /** A plan holds no plan, so it's never a step to summarize. */
     summarize() {},
-    plan(site, input, context): Plan | Failure {
+    plan(site, input, context) {
       // Each command against the site as the ones before it leave it: immer's copies share what a
       // step leaves alone, as the history's do, so a long build isn't the whole site copied per step.
       let working: SiteDoc = site;
@@ -179,16 +172,15 @@ export function planCommand(commands: Readonly<Record<string, CommandDef>>): Com
       const pictures: ConfirmPicture[] = [];
       for (const [at, step] of input.commands.entries()) {
         const command = commands[step.name];
-        if (command === undefined) return fail("invalid", `There is no command "${step.name}".`);
-        const where = `Command ${at + 1} (${step.name})`;
+        if (command === undefined) return invalid(`There is no command "${step.name}".`);
+        /** Its failure, as the plan's: which command, and that nothing changed. */
+        const stepFailed = ({ status, message }: Failure) =>
+          fail(status, `Command ${at + 1} (${step.name}): ${message} Nothing changed.`);
         // Checked once, its defaults filled in once, for its plan and its summary alike (#1990).
         const checked = command.check(step.input);
-        if (failed(checked))
-          return fail("invalid", `${where}: ${checked.message} Nothing changed.`);
+        if (failed(checked)) return stepFailed(checked);
         const planned = command.plan(working, checked, context);
-        if (failed(planned)) {
-          return fail(planned.status, `${where}: ${planned.message} Nothing changed.`);
-        }
+        if (failed(planned)) return stepFailed(planned);
         command.summarize(summary, working, checked);
         const asked = planned.confirm?.("{app}");
         if (asked !== undefined) {

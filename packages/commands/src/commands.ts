@@ -3,7 +3,7 @@ import { themeContrast } from "@webforge/themes";
 import { defineCommand } from "./define.js";
 import { ELEMENT_COMMANDS } from "./element-commands.js";
 import { PAGE_COMMANDS } from "./page-commands.js";
-import { type Failure, failed, type Plan } from "./plan.js";
+import { failed } from "./plan.js";
 import { planCommand } from "./plan-command.js";
 import { updateSettings } from "./settings-command.js";
 import { nextTheme, themeTokensInput } from "./theme-change.js";
@@ -25,7 +25,7 @@ const STEPS = {
     summarize(summary) {
       summary.theme = true;
     },
-    plan(site, input): Plan | Failure {
+    plan(site, input) {
       const next = nextTheme(site, input.tokens);
       if (failed(next)) return next;
       // What it leaves hard to read, and a shade that reads, for the app to put right (AS-6).

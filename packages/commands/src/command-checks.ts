@@ -36,7 +36,7 @@ import { z } from "zod";
 import { APP_PARSE } from "./app-errors.js";
 import { offLimits } from "./catalogue.js";
 import { type Location, locate, nodesAt, type Placed, pagesShowing } from "./locations.js";
-import { type Failure, fail, invalid, notFound, type Plan, refused } from "./plan.js";
+import { type Failure, invalid, notFound, type Plan, type Refused, refused } from "./plan.js";
 
 // What the commands share (#986, out of `commands.ts`): looking a component up in the catalogue,
 // checking values and placements, new ids, and the questions a change asks (D7, S18).
@@ -58,15 +58,14 @@ export function componentOf(
   const component = Object.hasOwn(CATALOGUE, type) ? CATALOGUE[type] : undefined;
   if (component === undefined) {
     const valid = goes?.() ?? [];
-    return fail(
-      "invalid",
+    return invalid(
       valid.length === 0
         ? `There is no component "${type}". The components query lists them.`
         : `There is no component "${type}". These go there: ${valid.join(", ")}.`,
     );
   }
   if (offLimits(component)) {
-    return fail("refused", `AI apps can't add or edit ${component.label}.`);
+    return refused(`AI apps can't add or edit ${component.label}.`);
   }
   return component;
 }
@@ -80,8 +79,7 @@ export function untouchable(node: NodeDoc): Failure | undefined {
   for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
     const component = CATALOGUE[next.type];
     if (component !== undefined && offLimits(component)) {
-      return fail(
-        "refused",
+      return refused(
         next === node
           ? `AI apps can't move or remove ${component.label}.`
           : `AI apps can't move or remove this: it holds ${component.label}.`,
@@ -234,7 +232,7 @@ const isCatalogueColorField = colorFieldsIn(CATALOGUE);
  * one, and a look it moves onto it is. Dropping it would leave each use drawing nothing (#1308):
  * Theme Studio's Delete asks what its uses become instead.
  */
-export function droppedOwnColourInUse(site: SiteDoc, next: ThemeTokens): Failure | undefined {
+export function droppedOwnColourInUse(site: SiteDoc, next: ThemeTokens): Refused | undefined {
   const ids = new Set((next.ownColors ?? []).map(({ id }) => id));
   const changed = { ...site, theme: next };
   for (const { id, name } of site.theme.ownColors ?? []) {
@@ -331,8 +329,8 @@ export function canGo(
 /** The node `nodeId` at `location` in `site`, or why it isn't there. */
 export function find(site: SiteDoc, location: Location, nodeId: string): Placed | Failure {
   const nodes = nodesAt(site, location);
-  if (nodes === undefined) return fail("not-found", "That page or shared section isn't there.");
-  return locate(nodes, nodeId) ?? fail("not-found", `There is no element "${nodeId}" there.`);
+  if (nodes === undefined) return notFound("That page or shared section isn't there.");
+  return locate(nodes, nodeId) ?? notFound(`There is no element "${nodeId}" there.`);
 }
 
 /** The confirmation a change at `location` needs, if it shows on more than one page (D7). */
@@ -622,7 +620,7 @@ export function confirmationFor(
 export function pageOf(site: SiteDoc, pageId: string): PageEntry | Failure {
   return (
     pageEntryOf(site.pages, pageId) ??
-    fail("not-found", `There is no page "${pageId}". The outline lists them.`)
+    notFound(`There is no page "${pageId}". The outline lists them.`)
   );
 }
 

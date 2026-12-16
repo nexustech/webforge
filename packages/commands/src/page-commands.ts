@@ -18,7 +18,7 @@ import {
 import { z } from "zod";
 import { pageId, pageItem, pageOf } from "./command-checks.js";
 import { defineCommand } from "./define.js";
-import { type Failure, fail, failed, type Plan, pageTitleOf, summarizeRename } from "./plan.js";
+import { failed, invalid, pageTitleOf, refused, summarizeRename } from "./plan.js";
 
 /** The commands that add, remove, rename, move and set pages (F-AI-1, 4.11). */
 export const PAGE_COMMANDS = {
@@ -30,9 +30,9 @@ export const PAGE_COMMANDS = {
     summarize(summary, _site, input) {
       summary.pagesAdded.push(input.title.trim());
     },
-    plan(site, input): Plan | Failure {
+    plan(site, input) {
       const title = pageTitle(input.title);
-      if (title === "") return fail("invalid", "A page needs a title.");
+      if (title === "") return invalid("A page needs a title.");
       const id: PageId = newId("page");
       return {
         action: t("history.added", { item: t("pages.item", { name: title }) }),
@@ -45,7 +45,6 @@ export const PAGE_COMMANDS = {
           affectedPages: site.pageOrder.length,
         }),
         id,
-        // The page it changes, for the assistant's Show (#1990).
         target: { pageId: id },
         // A page added where an old address was kept takes it: the list loses it (#862, #925).
         recipe: (draft) => {
@@ -66,12 +65,11 @@ export const PAGE_COMMANDS = {
     summarize(summary, site, input) {
       summary.pagesRemoved.push(pageTitleOf(site, input.pageId));
     },
-    plan(site, input): Plan | Failure {
+    plan(site, input) {
       const page = pageOf(site, input.pageId);
       if (failed(page)) return page;
       if (!canDeletePage(site, page)) {
-        return fail(
-          "refused",
+        return refused(
           page.kind === "not-found"
             ? 'The "Page not found" page can\'t be deleted.'
             : "The home page can't be deleted. Make another page the home page first.",
@@ -115,18 +113,17 @@ export const PAGE_COMMANDS = {
     summarize(summary, site, input) {
       summarizeRename(summary, site, input.pageId, input.title);
     },
-    plan(site, input, context): Plan | Failure {
+    plan(site, input, context) {
       const page = pageOf(site, input.pageId);
       if (failed(page)) return page;
       const title = pageTitle(input.title);
-      if (title === "") return fail("invalid", "A page needs a title.");
-      if (title === page.title) return fail("invalid", `The page is already called "${title}".`);
+      if (title === "") return invalid("A page needs a title.");
+      if (title === page.title) return invalid(`The page is already called "${title}".`);
       const { id } = page;
       return {
         action: t("pages.history.renamed", { name: title }),
         structural: true,
         kind: "props",
-        // The page it changes, for the assistant's Show (#1990).
         target: { pageId: id },
         recipe: (draft) => {
           if (input.keepOldAddress ?? context.published) {
@@ -154,7 +151,7 @@ export const PAGE_COMMANDS = {
     summarize(summary, site, input) {
       summary.pagesMoved.add(pageTitleOf(site, input.pageId));
     },
-    plan(site, input): Plan | Failure {
+    plan(site, input) {
       const page = pageOf(site, input.pageId);
       if (failed(page)) return page;
       const direction = input.direction === "up" ? -1 : 1;
@@ -163,8 +160,7 @@ export const PAGE_COMMANDS = {
       for (let step = 0; step < input.steps; step++) {
         const other = pageNeighbour(order, page.id, direction);
         if (other === undefined) {
-          return fail(
-            "invalid",
+          return invalid(
             step === 0
               ? `The page is already the ${direction === -1 ? "first" : "last"} in its folder.`
               : `The page can move ${step} place${step === 1 ? "" : "s"} ${input.direction}, not ${input.steps}.`,
@@ -179,7 +175,6 @@ export const PAGE_COMMANDS = {
         action: t("history.moved", { item: pageItem(title) }),
         structural: true,
         kind: "move",
-        // The page it changes, for the assistant's Show (#1990).
         target: { pageId: id },
         recipe: (draft) => {
           for (let step = 0; step < input.steps; step++) {
@@ -221,18 +216,17 @@ export const PAGE_COMMANDS = {
       // Its other settings, besides the title, are named as Page Settings changed.
       if (Object.keys(others).length > 0) summary.pagesSet.add(pageTitleOf(site, pageId));
     },
-    plan(site, input): Plan | Failure {
+    plan(site, input) {
       const page = pageOf(site, input.pageId);
       if (failed(page)) return page;
       const switches = input.hideFromNavigation !== undefined || input.hideFromSearch !== undefined;
       if (page.kind === "not-found" && switches) {
-        return fail(
-          "refused",
+        return refused(
           'The "Page not found" page is always hidden from navigation and search engines.',
         );
       }
       const title = input.title === undefined ? page.title : pageTitle(input.title);
-      if (title === "") return fail("invalid", "A page needs a title.");
+      if (title === "") return invalid("A page needs a title.");
       const description = input.description?.trim();
       const { settings } = page;
       if (
@@ -243,7 +237,7 @@ export const PAGE_COMMANDS = {
         (input.hideFromSearch === undefined ||
           input.hideFromSearch === (settings.hideFromSearch === true))
       ) {
-        return fail("invalid", "The page's settings are already like that.");
+        return invalid("The page's settings are already like that.");
       }
       const { id } = page;
       return {
@@ -251,7 +245,6 @@ export const PAGE_COMMANDS = {
         // Content mode: the title and description are content; the two switches aren't (§5.10).
         structural: switches,
         kind: "props",
-        // The page it changes, for the assistant's Show (#1990).
         target: { pageId: id },
         recipe: (draft) => {
           const target = draft.pages[id];

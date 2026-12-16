@@ -1,14 +1,12 @@
 import { t } from "@webforge/i18n";
 import { isKeyOf } from "@webforge/model";
-import { COMMANDS, type CommandName } from "./commands.js";
-import { clearedAltNote, type Failure, failed, type Plan } from "./plan.js";
+import { COMMANDS } from "./commands.js";
+import { clearedAltNote, failed, type Plan, type QueryFailure } from "./plan.js";
 import { QUERIES } from "./queries.js";
 import type { Actor, CommandHost, CommandResult } from "./types.js";
 
 /** What a query answers: its data, or why there is none. */
-export type QueryResult =
-  | { readonly status: "done"; readonly data: unknown }
-  | { readonly status: "invalid" | "not-found" | "refused" | "busy"; readonly message: string };
+export type QueryResult = { readonly status: "done"; readonly data: unknown } | QueryFailure;
 
 /** The command layer AI apps use (F-AI-1, 4.8): queries that read the site, commands that change it. */
 export type CommandApi = {
@@ -41,16 +39,6 @@ const busy = (host: CommandHost) =>
  * {@link COMMANDS}.
  */
 export function createCommandApi(host: CommandHost): CommandApi {
-  /** The command `name` planned against the site as it is now. */
-  const planNow = (name: CommandName, input: unknown): Plan | Failure => {
-    const command = COMMANDS[name];
-    const checked = command.check(input);
-    if (failed(checked)) return checked;
-    return command.plan(host.history.document.getState(), checked, {
-      published: host.published(),
-    });
-  };
-
   /**
    * Asks the person to allow a change, and waits for their answer however long it takes (5.34,
    * UA-1): walking away is no refusal. `unanswered` when the asker gives up first (an app's cancel,
@@ -95,7 +83,7 @@ export function createCommandApi(host: CommandHost): CommandApi {
       }
       const query = QUERIES[name];
       const checked = query.check(input);
-      if (failed(checked)) return { status: "invalid", message: checked.message };
+      if (failed(checked)) return checked;
       const read = query.read(host.history.document.getState(), checked);
       return failed(read) ? read : { status: "done", data: read.data };
     },
@@ -104,7 +92,14 @@ export function createCommandApi(host: CommandHost): CommandApi {
       if (!isKeyOf(COMMANDS, name)) {
         return { status: "invalid", message: `There is no command "${name}".` };
       }
-      const first = planNow(name, input);
+      const command = COMMANDS[name];
+      // Checked once, for the plan and for its plan again after the question.
+      const checked = command.check(input);
+      if (failed(checked)) return checked;
+      /** The command planned against the site as it is now. */
+      const planNow = () =>
+        command.plan(host.history.document.getState(), checked, { published: host.published() });
+      const first = planNow();
       if (failed(first)) return first;
       if (busy(host)) return { status: "busy", message: BUSY };
       if (first.structural && host.mode() === "content") {
@@ -120,7 +115,7 @@ export function createCommandApi(host: CommandHost): CommandApi {
         return { status: "declined", message: "The person didn't allow this change." };
       }
       // Planned again: the site may have changed while the person was asked.
-      const plan = first.confirm === undefined ? first : planNow(name, input);
+      const plan = first.confirm === undefined ? first : planNow();
       if (failed(plan)) return plan;
       if (busy(host)) return { status: "busy", message: BUSY };
       const label = t("ai.history", { app: actor.app, action: plan.action });

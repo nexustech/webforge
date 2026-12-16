@@ -1,5 +1,5 @@
 import type { SiteDoc } from "@webforge/model";
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 import { z } from "zod";
 import { setup } from "./api.test-helper.js";
 import { defineCommand, defineQuery } from "./define.js";
@@ -24,8 +24,8 @@ describe("defineCommand and defineQuery: typed by their own schema (#1990)", () 
       plan(_site, checked) {
         // @ts-expect-error: the schema has no `name`.
         void checked.name;
-        const title: string = checked.title;
-        return title === "" ? invalid("No title.") : nothing;
+        expectTypeOf(checked).toEqualTypeOf<{ title: string }>();
+        return checked.title === "" ? invalid("No title.") : nothing;
       },
     });
     defineQuery({
@@ -37,7 +37,6 @@ describe("defineCommand and defineQuery: typed by their own schema (#1990)", () 
         return { data: checked.title };
       },
     });
-    expect(true).toBe(true);
   });
 
   it("refuses a command with no summary, or a plan that answers with a bare message", () => {
@@ -51,7 +50,6 @@ describe("defineCommand and defineQuery: typed by their own schema (#1990)", () 
       // @ts-expect-error: a plan fails with a Failure, never a bare message.
       plan: () => "Not yet.",
     });
-    expect(true).toBe(true);
   });
 
   it("gives a defaulted field its default, typed as given", () => {
@@ -60,14 +58,27 @@ describe("defineCommand and defineQuery: typed by their own schema (#1990)", () 
       input: z.strictObject({ steps: z.int().min(1).default(1) }),
       summarize() {},
       plan(_site, checked) {
-        const steps: number = checked.steps;
-        return { ...nothing, action: `Moved ${steps}` };
+        expectTypeOf(checked.steps).toEqualTypeOf<number>();
+        return { ...nothing, action: `Moved ${checked.steps}` };
       },
     });
     const checked = command.check({});
     if (failed(checked)) throw new Error(checked.message);
     expect(command.plan(site(), checked)).toMatchObject({ action: "Moved 1" });
     expect(command.check({ steps: 0 })).toMatchObject({ status: "invalid" });
+  });
+
+  it("plans an input with a status of its own, which is no failure", () => {
+    const command = defineCommand({
+      description: "A post's status.",
+      input: z.strictObject({ status: z.enum(["draft", "published"]) }),
+      summarize() {},
+      plan: (_site, checked) => ({ ...nothing, action: `Set ${checked.status}` }),
+    });
+    const checked = command.check({ status: "published" });
+    expect(failed(checked)).toBe(false);
+    if (failed(checked)) return;
+    expect(command.plan(site(), checked)).toMatchObject({ action: "Set published" });
   });
 });
 

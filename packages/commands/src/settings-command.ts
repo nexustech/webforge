@@ -11,7 +11,7 @@ import { z } from "zod";
 import { APP_PARSE } from "./app-errors.js";
 import { shortName } from "./command-checks.js";
 import { defineCommand } from "./define.js";
-import { type Failure, fail, type Plan } from "./plan.js";
+import { type Failure, invalid, invalidInput } from "./plan.js";
 import type { ConfirmPicture } from "./types.js";
 
 /**
@@ -165,8 +165,7 @@ function notAPicture(site: SiteDoc, change: SettingsChange): Failure | undefined
       .map((each) => each.id);
     const listed = pictures.slice(0, LISTED_MAX).join(", ");
     const more = pictures.length > LISTED_MAX ? ", and more: the media query lists them all" : "";
-    return fail(
-      "invalid",
+    return invalid(
       `general.${key}: "${id}" isn't a picture in Media. ${
         pictures.length === 0
           ? "Media has no pictures: ask the person to add one with requestMedia."
@@ -252,15 +251,15 @@ export const updateSettings = defineCommand({
   input: settingsChange,
   /** Nothing to count: its question names the settings it changes, first in a plan's (S30). */
   summarize() {},
-  plan(site, input): Plan | Failure {
+  plan(site, input) {
     const before = site.settings;
     const picture = notAPicture(site, input);
     if (picture !== undefined) return picture;
     const parsed = siteSettingsSchema.safeParse(changed(before, input), APP_PARSE);
-    if (!parsed.success) return fail("invalid", z.prettifyError(parsed.error));
+    if (!parsed.success) return invalidInput(parsed.error);
     const after = parsed.data;
     const parts = PARTS.filter((part: Part) => !sameJson(before[part], after[part]));
-    if (parts.length === 0) return fail("invalid", "Site Settings are already like that.");
+    if (parts.length === 0) return invalid("Site Settings are already like that.");
     const sections = parts.map((part) => t(`site.settings.section.${part}`)).join(", ");
     const lines = namedChanges(site, before, after);
     // Each new logo or icon, shown small in the question (UA-8); one cleared shows nothing.

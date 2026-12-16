@@ -272,7 +272,7 @@ describe("each command's part of a plan's summary (#981)", () => {
     for (const [name, command] of Object.entries(COMMANDS)) {
       if (name !== "plan") expect(command).toHaveProperty("summarize");
     }
-    // And one written without it doesn't compile: `defineCommand` requires it (define.test.ts).
+    // One written without it doesn't compile: define.test.ts.
   });
 });
 

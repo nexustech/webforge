@@ -1,6 +1,7 @@
 import { type PageId, pageEntryOf, type SiteDoc } from "@webforge/model";
 import type { ThemeContrast } from "@webforge/themes";
-import type { ChangeKind, Confirmation, Refusal } from "./types.js";
+import { z } from "zod";
+import type { ChangeKind, CommandTarget, Confirmation, Refusal } from "./types.js";
 
 /** What a command will do: one undo step, and the confirmation it waits for, if any (D7). */
 export type Plan = {
@@ -26,11 +27,8 @@ export type Plan = {
    * one that removes a page or changes no one page (the theme, the Header, the Footer, a shared
    * section, Site Settings, a plan of several). Each command says so of itself (#1990).
    */
-  readonly target?: PlanTarget;
+  readonly target?: CommandTarget;
 };
-
-/** A page, and an element on it, that a command changes. */
-export type PlanTarget = { readonly pageId: string; readonly nodeId?: string };
 
 /** An element's image field whose alt text a new picture cleared (#1371). */
 export type ClearedAlt = { readonly nodeId: string; readonly field: string };
@@ -69,10 +67,7 @@ export const UNPUBLISHED: PlanContext = { published: false };
 /** Why a command can't be planned, or a query has nothing to give: the one way either fails (#1990). */
 export type Failure = { readonly status: Refusal; readonly message: string };
 
-/** Why a query has nothing to give: never busy or declined, which only a command is. */
-export type QueryFailure = Failure & { readonly status: "invalid" | "not-found" | "refused" };
-
-/** A {@link Failure}. */
+/** A {@link Failure} whose status is passed on: a plan's step failed. */
 export const fail = (status: Refusal, message: string): Failure => ({ status, message });
 
 /** The input isn't what it takes. */
@@ -83,6 +78,18 @@ export const notFound = (message: string) => ({ status: "not-found", message }) 
 
 /** Not allowed: a place a component can't go, Custom Code, a colour still in use. */
 export const refused = (message: string) => ({ status: "refused", message }) as const;
+
+/** What {@link invalid} makes. */
+export type Invalid = ReturnType<typeof invalid>;
+
+/** What {@link refused} makes. */
+export type Refused = ReturnType<typeof refused>;
+
+/** Why a query has nothing to give: never busy or declined, which only a command is. */
+export type QueryFailure = Invalid | ReturnType<typeof notFound> | Refused;
+
+/** `zod`'s problems with an app's input, in its words (`APP_PARSE`), as an invalid failure. */
+export const invalidInput = (error: z.ZodError): Invalid => invalid(z.prettifyError(error));
 
 /** Whether a planning step failed. */
 export const failed = (value: object): value is Failure => "status" in value;

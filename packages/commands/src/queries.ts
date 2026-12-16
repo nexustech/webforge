@@ -23,7 +23,7 @@ import {
 import { catalogueFields, nodeId } from "./command-checks.js";
 import { defineQuery } from "./define.js";
 import { locate, locationSchema, nodesAt } from "./locations.js";
-import { failed, invalid, notFound, refused } from "./plan.js";
+import { failed, invalid, notFound } from "./plan.js";
 import { nextTheme, themeChanges, themeTokensInput } from "./theme-change.js";
 
 /** The most icon names one answer lists: a search narrows them (#1250). */
@@ -277,8 +277,7 @@ export const QUERIES = {
     input: themeTokensInput,
     read: (site, input) => {
       const next = nextTheme(site, input.tokens);
-      if (failed(next))
-        return next.status === "refused" ? refused(next.message) : invalid(next.message);
+      if (failed(next)) return next;
       const contrast = themeContrast(site.theme, next);
       return {
         data: {
