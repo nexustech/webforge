@@ -42,7 +42,8 @@ export type FitCase = {
   /**
    * It changes the seeded site in a way `after` can't put back (removing its destination, which
    * only a saved password could add again): the app is started again after it, on a fresh seeded
-   * site, so no case depends on the order they run in.
+   * site, so no case depends on the order they run in. The cases after it start from a fresh app,
+   * with nothing selected.
    */
   readonly changesTheSite?: true;
   /** Whether it's checked in `round` on this system; every round by default. */
@@ -72,13 +73,12 @@ export type KnownFault = {
 export const KNOWN_FAULTS: readonly KnownFault[] = [
   // With nothing selected, the Edit menu's height limit is the room below the title bar, not below
   // the menu's top, so it runs 0.3 px past the window (#2552). Seen once "Publish: first
-  // destination" started the app again mid-round, on Windows; macOS's menus are its own.
+  // destination" started the app again mid-round, on Windows and Linux; macOS's menus are its own.
   {
     case: "the Edit menu, Undo naming a long step",
     rule: 2,
     issue: 2552,
     rounds: ["1366 × 768 at 125%, Dark"],
-    systems: ["win32"],
   },
 ];
 

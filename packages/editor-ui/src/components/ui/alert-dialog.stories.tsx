@@ -32,12 +32,15 @@ export const AChoice: Story = {
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Delete “Brand blue”?</AlertDialogTitle>
-          <AlertDialogDescription>It's used in 3 places.</AlertDialogDescription>
+          <AlertDialogDescription>
+            It's used 3 times on your site. What should it become?
+          </AlertDialogDescription>
         </AlertDialogHeader>
         <label className="flex items-center gap-2 text-sm">
-          Replace it with
+          Another of your colours:
           <Select
             value="green"
+            className="h-8 w-auto"
             onChange={() => undefined}
             options={[
               { value: "green", label: "Leaf green" },
@@ -46,9 +49,9 @@ export const AChoice: Story = {
           />
         </label>
         <AlertDialogFooter>
-          <Button variant="outline">Leave Them As They Are</Button>
+          <Button variant="outline">Keep Each as It Looks</Button>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <Button>Replace</Button>
+          <Button>Use That Colour</Button>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

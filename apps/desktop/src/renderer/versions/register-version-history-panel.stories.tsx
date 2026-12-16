@@ -185,10 +185,11 @@ const asking = (name: string, item: string) => async () => {
 };
 
 /**
- * A question's stories are drawn in a box no taller than the screenshot (456 px), so the picture
- * shows the whole overlay behind the question, not the top of a taller one.
+ * A question's stories are drawn in a box that, with the story's own padding, fills the screenshot
+ * (480 px) exactly, so the picture shows the whole overlay behind the question, not the top of a
+ * taller one.
  */
-const ASKED_HEIGHT = 456;
+const ASKED_HEIGHT = 452;
 
 /** Restore… asks first, in the ordinary colour: Undo brings the site back (D7, #1445). */
 export const RestoreAsked: Story = {
