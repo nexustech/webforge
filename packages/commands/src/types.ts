@@ -151,5 +151,5 @@ export type CommandResult =
     }
   | { readonly status: Refusal; readonly message: string };
 
-/** A page, and an element on it, that a command changed. */
-type CommandTarget = { readonly pageId: string; readonly nodeId?: string };
+/** A page, and an element on it, that a command changes: a plan's and its result's (#1990). */
+export type CommandTarget = { readonly pageId: string; readonly nodeId?: string };
