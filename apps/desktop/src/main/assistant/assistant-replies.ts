@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { t } from "@webforge/i18n/main";
 import { linkToOpen } from "../../shared/assistant-links.js";
 import type {
   AssistantErrorCode,
@@ -18,61 +17,52 @@ import type {
 } from "./assistant-held.js";
 import type { ReplyOutcome, Selection } from "./assistant-loop.js";
 import type { EndpointResult } from "./assistant-providers.js";
+import { createSafetyVersions, type SafetyOptions } from "./assistant-safety.js";
 import { type AssistantSettings, monthOf } from "./assistant-settings.js";
 import { streamChat } from "./chat-client.js";
 
 /**
  * The assistant's replies (6.9b, #2004): each site's conversation, kept in memory only, the reply
  * under way and the question it waits on, the one-off drafts of 6.9d's writing help (#873), and
- * the safety version saved before a conversation's first change (S20). The held changes are
- * `assistant-held.ts`'s.
+ * the safety version before a conversation's first change (S20), which `assistant-safety.ts` saves.
+ * The held changes are `assistant-held.ts`'s.
  */
 
 /** How long a draft waits for the model before giving up: a local model on a slow computer. */
 const DRAFT_TIMEOUT_MS = 120_000;
-
-/**
- * What came of saving the safety version: `saved` with its id; `held` when one from the last few
- * minutes holds the site from before already; `failed` when none could be saved.
- */
-type SafetySave =
-  | { readonly status: "saved"; readonly versionId: string }
-  | { readonly status: "held" }
-  | { readonly status: "failed" };
 
 /** What the checks before sending found: the site's project id, or why nothing may be sent. */
 export type Preflight =
   | { readonly status: "ok"; readonly project: string }
   | { readonly status: AssistantErrorCode };
 
-export type AssistantRepliesOptions = Pick<AssistantHeldOptions, "projectOf" | "emit"> & {
-  /** Electron's `net.fetch`, for the system's proxy. */
-  readonly fetchFn: typeof fetch;
-  /** Opens a web address in the person's browser (`shell.openExternal`). */
-  readonly openExternal: (url: string) => Promise<void>;
-  /**
-   * Connects to 4.9's tool layer for a reply (6.9b): the MCP service's in-memory client, with
-   * `beforeCommand` run ahead of each of its commands.
-   */
-  readonly connectTools: (
-    beforeCommand: () => Promise<void>,
-    /** The reply whose changes are held (6.9e): its requests go to its draft in the window. */
-    stage?: string,
-  ) => Promise<ToolConnection>;
-  /** Saves a version of `session`'s site named `name` before the assistant's first change (S20). */
-  readonly saveVersionBefore: (session: string, name: string) => Promise<SafetySave>;
-  /**
-   * Closes any question the window is asking for the assistant's commands (D7), unanswered: Stop
-   * doesn't wait for the person's answer (6.9b), and isn't their no (5.34).
-   */
-  readonly cancelQuestions: () => void;
-  /** Whether anything of `session`'s site may be sent now. */
-  readonly preflight: (session: string) => Promise<Preflight>;
-  /** Where model calls go now, with the key and the model. */
-  readonly endpoint: () => Promise<EndpointResult>;
-  readonly settings: Pick<AssistantSettings, "read" | "addCost">;
-  readonly held: Pick<AssistantHeld, "applying" | "hold" | "replace" | "forget" | "dropStale">;
-};
+export type AssistantRepliesOptions = Pick<AssistantHeldOptions, "projectOf" | "emit"> &
+  Pick<SafetyOptions, "saveVersionBefore"> & {
+    /** Electron's `net.fetch`, for the system's proxy. */
+    readonly fetchFn: typeof fetch;
+    /** Opens a web address in the person's browser (`shell.openExternal`). */
+    readonly openExternal: (url: string) => Promise<void>;
+    /**
+     * Connects to 4.9's tool layer for a reply (6.9b): the MCP service's in-memory client, with
+     * `beforeCommand` run ahead of each of its commands.
+     */
+    readonly connectTools: (
+      beforeCommand: () => Promise<void>,
+      /** The reply whose changes are held (6.9e): its requests go to its draft in the window. */
+      stage?: string,
+    ) => Promise<ToolConnection>;
+    /**
+     * Closes any question the window is asking for the assistant's commands (D7), unanswered: Stop
+     * doesn't wait for the person's answer (6.9b), and isn't their no (5.34).
+     */
+    readonly cancelQuestions: () => void;
+    /** Whether anything of `session`'s site may be sent now. */
+    readonly preflight: (session: string) => Promise<Preflight>;
+    /** Where model calls go now, with the key and the model. */
+    readonly endpoint: () => Promise<EndpointResult>;
+    readonly settings: Pick<AssistantSettings, "read" | "addCost">;
+    readonly held: Pick<AssistantHeld, "applying" | "hold" | "replace" | "forget" | "dropStale">;
+  };
 
 /** The replies, and what the held changes ask of them. */
 export type AssistantReplies = Pick<
@@ -88,6 +78,8 @@ export type AssistantReplies = Pick<
 export function createAssistantReplies(options: AssistantRepliesOptions): AssistantReplies {
   const { settings } = options;
   const conversations = new Map<string, ConversationTurn[]>();
+  const safety = createSafetyVersions(options);
+  const safetyFirst = safety.first;
   /** The sites with a draft under way, by project id. */
   const drafting = new Set<string>();
   /** The replies under way, by their id: Stop aborts one. A site has one at a time. */
@@ -104,11 +96,6 @@ export function createAssistantReplies(options: AssistantRepliesOptions): Assist
       readonly answer: (answer: QuestionAnswer) => void;
     }
   >();
-  /**
-   * Each conversation's safety version (S20), by project id, saved before its first change. One
-   * that failed is forgotten, so the next change tries again.
-   */
-  const safety = new Map<string, Promise<SafetySave>>();
 
   const replyingIn = (project: string) =>
     [...replies.values()].some((each) => each.project === project);
@@ -128,34 +115,6 @@ export function createAssistantReplies(options: AssistantRepliesOptions): Assist
     });
     options.emit({ session, type: "question", replyId: turn.replyId, ...question });
     return answered;
-  };
-
-  /**
-   * The conversation's safety version, saved before its first change (S20, ADR 0026 §1): the
-   * reply that saved it says so, and keeps it for a panel opened again.
-   */
-  const safetyFirst = async (session: string, project: string, turn: ConversationTurn) => {
-    const pending = safety.get(project);
-    if (pending !== undefined) {
-      await pending;
-      return;
-    }
-    const label = t("assistant.version.before");
-    const saving = options
-      .saveVersionBefore(session, label)
-      .catch((): SafetySave => ({ status: "failed" }));
-    safety.set(project, saving);
-    const saved = await saving;
-    if (saved.status === "failed") {
-      // Not saved: the next change tries again. The command still runs, as an AI app's does.
-      safety.delete(project);
-      return;
-    }
-    // A recent version holds the site from before already: kept for the conversation, unnamed.
-    if (saved.status === "held") return;
-    const { versionId } = saved;
-    turn.safetyVersion = { versionId, label };
-    options.emit({ session, type: "safety-version", replyId: turn.replyId, versionId, label });
   };
 
   /** Runs `turn`'s reply, telling the window as it goes, and keeps how it ended. */
@@ -374,7 +333,7 @@ export function createAssistantReplies(options: AssistantRepliesOptions): Assist
       if (project === undefined) return;
       conversations.delete(project);
       // A new conversation's first change saves a version of its own.
-      safety.delete(project);
+      safety.forget(project);
       options.held.forget(project);
     },
     conversation: async (session) => {
