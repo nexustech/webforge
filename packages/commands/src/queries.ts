@@ -76,11 +76,11 @@ function treeNode(node: NodeDoc, site: SiteDoc): TreeNode {
   };
 }
 
-/** What a query that reads one place or element answers when it isn't there. */
 /** Where `components` and `fields` say a shared value schema is defined (#1480). */
 const SHARED_VALUES_NOTE =
   "A value schema many fields share, such as a link's, is a $ref to its one definition, which the valueSchemas query gives.";
 
+/** What a query that reads one place or element answers when it isn't there. */
 const NOT_THERE = Object.freeze(notFound("That page, element or shared section isn't there."));
 
 /** The queries AI apps can make (F-AI-1), each with its input and what it reads. */
@@ -199,7 +199,7 @@ export const QUERIES = {
   }),
   /** The value schemas many fields share, each once (#1480): a link's. */
   valueSchemas: defineQuery({
-    description: `The JSON Schemas of values many fields share, each once, by name: link, what a link field (a button's, a logo's, a plan's) takes, to a page, a section on it, a file in Media, an email address, a phone number or a website. components and fields give such a field's schema as a $ref to its definition here (${valueSchemaRef("link")}).`,
+    description: `The JSON Schemas of values many fields share, each once, by name: link, what a link field (a button's, a logo's, a plan's) takes, to a page, a section on it, a collection's list page (a blog's list of posts), a file in Media, an email address, a phone number or a website. components and fields give such a field's schema as a $ref to its definition here (${valueSchemaRef("link")}).`,
     input: z.strictObject({}),
     read: () => ({ data: valueSchemaDetails() }),
   }),
