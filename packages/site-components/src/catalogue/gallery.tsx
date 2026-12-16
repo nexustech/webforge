@@ -6,7 +6,7 @@ import { contentWidthClass, defineSection } from "../frame.js";
 import type { ComponentDef } from "../library.js";
 import { Lightbox } from "../lightbox.js";
 import { optionsOf } from "../options.js";
-import { Picture, placedImage, placedPicture } from "../picture.js";
+import { Picture, pictureField, placedImage, placedPicture } from "../picture.js";
 import { opensLarger, PICTURE_LINK_FIELD, pictureLinkAttributes } from "../picture-link.js";
 import type { RenderContext } from "../schema.js";
 import { SectionTitle } from "../typography.js";
@@ -343,7 +343,7 @@ const galleryImage = defineComponent({
   label: t("element.galleryImage"),
   place: "child",
   fields: {
-    image: { kind: "media", label: t("field.image") },
+    image: pictureField(t("field.image")),
     caption: { kind: "text", label: t("field.caption"), inline: true },
     // The Image's link, said for a picture that would otherwise open larger.
     link: { ...PICTURE_LINK_FIELD, help: t("field.galleryImageLink.help") },

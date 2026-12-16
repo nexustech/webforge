@@ -1,5 +1,6 @@
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { placedPicture } from "./picture.js";
+import { PlacedPicture, pictureField, placedPicture } from "./picture.js";
 import type { ResolvedImage } from "./schema.js";
 
 const picture: ResolvedImage = {
@@ -28,5 +29,56 @@ describe("placedPicture (#1975)", () => {
 
   it("is none once the picture placed has gone from Media", () => {
     expect(placedPicture({ mediaId: "gone" }, { image: () => null })).toBeNull();
+  });
+});
+
+describe("PlacedPicture (#1642)", () => {
+  const context = { image: (mediaId: string) => (mediaId === "bakery" ? picture : null) };
+  const draw = (placed: { mediaId: string; alt?: string } | undefined, more = {}) =>
+    renderToStaticMarkup(
+      <PlacedPicture placed={placed} context={context} sizes="96px" {...more} />,
+    );
+  const altOf = (html: string) => /<img[^>]*\salt="([^"]*)"/.exec(html)?.[1];
+
+  it("draws nothing while no picture is placed, or once it has gone from Media", () => {
+    expect(draw(undefined)).toBe("");
+    expect(draw({ mediaId: "gone", alt: "Was here" })).toBe("");
+  });
+
+  it("takes the alt text set here, else Media's, and keeps an empty one empty", () => {
+    expect(altOf(draw({ mediaId: "bakery", alt: "Our loaves" }))).toBe("Our loaves");
+    expect(altOf(draw({ mediaId: "bakery" }))).toBe("The bakery");
+    // An empty alt text marks the picture as decorative: Media's mustn't fill it.
+    expect(altOf(draw({ mediaId: "bakery", alt: "" }))).toBe("");
+  });
+
+  it("draws Media's picture with the sizes, classes, id and shape it is given", () => {
+    const cropped = { image: () => ({ ...picture, aspectRatio: "1 / 1" }) };
+    const html = renderToStaticMarkup(
+      <PlacedPicture
+        placed={{ mediaId: "bakery" }}
+        context={cropped}
+        sizes="96px"
+        id="loaf-image"
+        className="size-24 rounded-full"
+        shaped
+      />,
+    );
+
+    expect(html).toContain(
+      '<source type="image/webp" srcSet="assets/img/bakery-640.webp 640w" sizes="96px"/>',
+    );
+    expect(html).toContain('id="loaf-image"');
+    expect(html).toContain('src="assets/img/bakery-640.jpg"');
+    expect(html).toContain('width="640" height="427"');
+    expect(html).toContain('class="size-24 rounded-full"');
+    // Cut to a shape of its own: the crop is left to its classes, as `--picture-ratio`.
+    expect(html).toContain('style="--picture-ratio:1 / 1"');
+  });
+});
+
+describe("pictureField (#1642)", () => {
+  it("is a media field under the label given", () => {
+    expect(pictureField("Photo")).toEqual({ kind: "media", label: "Photo" });
   });
 });

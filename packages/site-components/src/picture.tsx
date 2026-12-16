@@ -113,3 +113,30 @@ export function Picture({
     </picture>
   );
 }
+
+/** Props of {@link PlacedPicture}: {@link Picture}'s, with the field's placed image for its picture. */
+export type PlacedPictureProps = Omit<PictureProps, "image" | "alt"> & {
+  /** The media field's value: the picture placed, and the alt text set for it here, if any. */
+  readonly placed: ImageValue | undefined;
+  readonly context: Pick<RenderContext, "image">;
+};
+
+/**
+ * A media field's picture drawn as it is (#1642), at the `sizes` and classes its layout gives it:
+ * its alt text here, else Media's own (G15), an empty one kept, as a decorative picture's is.
+ * Nothing while no picture is placed, or once it has gone from Media, on the canvas as in the
+ * export. A component that shows something else then, or names the picture from more than its alt
+ * text, draws it with {@link placedPicture} and {@link Picture} itself.
+ */
+export function PlacedPicture({ placed, context, ...props }: PlacedPictureProps) {
+  const image = placedPicture(placed, context);
+  if (placed === undefined || image === null) return null;
+  return <Picture {...props} image={image} alt={placed.alt ?? image.alt} />;
+}
+
+/**
+ * A media field for a picture, under the component's own `label` (#1642): one definition, drawn
+ * with {@link PlacedPicture}, or with {@link placedPicture} and {@link Picture} where a component
+ * draws more round it.
+ */
+export const pictureField = (label: string) => ({ kind: "media", label }) as const;

@@ -8,7 +8,7 @@ import { LucideIcon } from "../icons.js";
 import type { ComponentDef } from "../library.js";
 import { CARD_HOVER_FIELDS, hoverClasses } from "../motion.js";
 import { optionsOf } from "../options.js";
-import { Picture } from "../picture.js";
+import { PlacedPicture, pictureField } from "../picture.js";
 import type { RenderContext } from "../schema.js";
 import { BODY_TEXT_CLASSES, SectionTitle } from "../typography.js";
 
@@ -88,13 +88,10 @@ function Photo({
   readonly context: RenderContext;
   readonly className: string;
 }) {
-  const image = photo === undefined ? null : context.image(photo.mediaId);
-  if (photo === undefined || image === null) return null;
   return (
-    <Picture
-      image={image}
-      // Its alt text here, else Media's own (G15).
-      alt={photo.alt ?? image.alt}
+    <PlacedPicture
+      placed={photo}
+      context={context}
       sizes="96px"
       className={`${className} shrink-0 rounded-full object-cover`}
     />
@@ -173,7 +170,7 @@ const testimonial = defineComponent({
     quote: { kind: "text", label: t("field.quote"), inline: true },
     name: { kind: "text", label: t("field.testimonialName"), inline: true },
     role: { kind: "text", label: t("field.testimonialRole"), inline: true },
-    photo: { kind: "media", label: t("field.photo") },
+    photo: pictureField(t("field.photo")),
   },
   defaults: {
     quote: t("starter.testimonialQuote"),

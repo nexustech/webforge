@@ -13,7 +13,7 @@ import {
 } from "../frame.js";
 import type { ComponentDef } from "../library.js";
 import { optionsOf } from "../options.js";
-import { Picture, placedPicture } from "../picture.js";
+import { Picture, PlacedPicture, pictureField, placedPicture } from "../picture.js";
 import { BodyText, ButtonLink, SectionIntro, SectionLead, SectionTitle } from "../typography.js";
 
 /** Where a Hero's text sits: centred, or on the left. */
@@ -174,7 +174,7 @@ const hero = defineSection({
       label: t("field.alignment"),
       options: optionsOf("field.alignment.", HERO_ALIGNMENTS),
     },
-    image: { kind: "media", label: t("field.image") },
+    image: pictureField(t("field.image")),
     height: {
       kind: "select",
       label: t("field.heroHeight"),
@@ -403,7 +403,7 @@ const textImage = defineSection({
   fields: {
     title: { kind: "text", label: t("field.title"), inline: true },
     text: { kind: "richtext", label: t("field.text"), inline: true },
-    image: { kind: "media", label: t("field.image") },
+    image: pictureField(t("field.image")),
   },
   defaults: {
     title: t("starter.textImageTitle"),
@@ -412,8 +412,7 @@ const textImage = defineSection({
   },
   frame: () => "bg-base-100",
   render: ({ values, context }) => {
-    const placed = values.image;
-    const image = placedPicture(placed, context);
+    const image = placedPicture(values.image, context);
     return (
       // Without an image yet, the text alone, in the Text section's readable measure at most.
       <div
@@ -430,9 +429,9 @@ const textImage = defineSection({
         </div>
         {image !== null && (
           <div className={values.variant === "imageLeft" ? "md:order-first" : undefined}>
-            <Picture
-              image={image}
-              alt={placed?.alt ?? image.alt}
+            <PlacedPicture
+              placed={values.image}
+              context={context}
               sizes="(min-width: 768px) 50vw, 100vw"
               className="h-auto w-full rounded-box shadow-lg"
             />

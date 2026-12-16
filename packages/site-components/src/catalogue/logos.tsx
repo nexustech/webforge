@@ -5,7 +5,7 @@ import { defineComponent } from "../define.js";
 import { contentWidthClass, defineSection } from "../frame.js";
 import { type ComponentDef, linkAttributes, linkValue } from "../library.js";
 import { optionsOf } from "../options.js";
-import { Picture, placedPicture } from "../picture.js";
+import { Picture, pictureField, placedPicture } from "../picture.js";
 import type { RenderContext } from "../schema.js";
 import { SectionTitle } from "../typography.js";
 
@@ -138,7 +138,7 @@ const logo = defineComponent({
   label: t("element.logo"),
   place: "child",
   fields: {
-    image: { kind: "media", label: t("field.image") },
+    image: pictureField(t("field.image")),
     name: { kind: "text", label: t("field.logoName"), help: t("field.logoName.help") },
     link: { kind: "link", label: t("field.logoLink"), help: t("field.logoLink.help") },
   },
