@@ -9,6 +9,7 @@ import {
   sharedSectionOf,
 } from "@webforge/model";
 import { z } from "zod";
+import type { CommandTarget } from "./types.js";
 
 /**
  * Where elements live: a page's content, the Header or Footer every page shares, or a shared
@@ -24,8 +25,23 @@ export const locationSchema = z.discriminatedUnion("kind", [
 export type Location = z.infer<typeof locationSchema>;
 
 /**
+ * What a change at `location` names for the assistant's _Show_ (6.9b, #1990): its page, and the
+ * element `nodeId` on it. None off a page: the Header, the Footer and a shared section are on many.
+ */
+export function targetAt(location: Location, nodeId?: string): { readonly target?: CommandTarget } {
+  if (location.kind !== "page") return {};
+  const { pageId } = location;
+  return { target: nodeId === undefined ? { pageId } : { pageId, nodeId } };
+}
+
+/**
  * The top-level nodes at `location` in `site`, the array itself (a draft's, to change), or none
- * when the page or shared section isn't there. A shared section's is its one section.
+ * when the page or shared section isn't there. A shared section's is its one section, in a list
+ * of its own: nothing splices it, as `canGo` refuses the top of anywhere but a page and
+ * `removeNode` refuses a shared section's own section.
+ *
+ * Each kind finds its own kind of place only (#1990): the model's `elementsAt` takes any id, the
+ * Header's first, so a page named "header" would reach the Header past its question (D7).
  */
 export function nodesAt(site: SiteDoc, location: Location): NodeDoc[] | undefined {
   switch (location.kind) {

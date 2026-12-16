@@ -1,4 +1,4 @@
-import { THEME_ANIMATIONS } from "@webforge/model";
+import { entriesOf, THEME_ANIMATIONS } from "@webforge/model";
 import { z } from "zod";
 import { COMMANDS, type CommandName } from "./commands.js";
 import { QUERIES, type QueryName } from "./queries.js";
@@ -105,22 +105,22 @@ export const toMcpTool = (tool: ToolDef): McpTool => ({
  * version first unless its own definition says not (a plan, whose Allow saves one).
  */
 export const AI_TOOLS: readonly (ToolDef & { readonly name: QueryName | CommandName })[] = [
-  ...Object.entries(QUERIES).map(([name, query]) => ({
+  ...entriesOf(QUERIES).map(([name, query]) => ({
     kind: "query" as const,
-    name: name as QueryName,
+    name,
     description: query.description,
     input: query.input,
     answeredBy: "window" as const,
     savesVersionFirst: false,
     forAssistant: true,
   })),
-  ...Object.entries(COMMANDS).map(([name, command]) => ({
+  ...entriesOf(COMMANDS).map(([name, command]) => ({
     kind: "command" as const,
-    name: name as CommandName,
+    name,
     description: command.description,
     input: command.input,
     answeredBy: "window" as const,
-    savesVersionFirst: !("savesVersionFirst" in command) || command.savesVersionFirst,
+    savesVersionFirst: command.savesVersionFirst,
     forAssistant: true,
   })),
 ];
