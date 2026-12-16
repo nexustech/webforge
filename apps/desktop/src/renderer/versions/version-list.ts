@@ -17,9 +17,9 @@ export function createVersionList(list: () => Promise<ListVersionsResult>): Vers
     dismissCleanUp() {
       dismissed = true;
       const shown = state.getState();
-      if (shown.status === "ready" && shown.cleanUpFrees !== undefined) {
-        const { cleanUpFrees: _, ...rest } = shown;
-        state.setState(rest, true);
+      if (shown.status === "ready" && shown.value.cleanUpFrees !== undefined) {
+        const { cleanUpFrees: _, ...rest } = shown.value;
+        state.setState({ status: "ready", value: rest }, true);
       }
     },
     async refresh() {
@@ -32,11 +32,13 @@ export function createVersionList(list: () => Promise<ListVersionsResult>): Vers
           result.status === "ok"
             ? {
                 status: "ready",
-                versions: result.versions,
-                bytes: result.bytes,
-                ...(result.cleanUpFrees === undefined || dismissed
-                  ? {}
-                  : { cleanUpFrees: result.cleanUpFrees }),
+                value: {
+                  versions: result.versions,
+                  bytes: result.bytes,
+                  ...(result.cleanUpFrees === undefined || dismissed
+                    ? {}
+                    : { cleanUpFrees: result.cleanUpFrees }),
+                },
               }
             : { status: "failed" };
       } catch (error) {

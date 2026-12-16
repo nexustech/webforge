@@ -11,6 +11,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   EmptyState,
+  Loading,
   RowActions,
   useMenuDialog,
   useRowMenus,
@@ -68,6 +69,7 @@ export function VersionHistoryPanel({
   onDismissCleanUp,
   locale,
 }: VersionHistoryPanelProps) {
+  const listing = state.status === "ready" ? state.value : undefined;
   const [asked, setAsked] = useState<Asked | null>(null);
   // The version being renamed, kept while its dialog closes so its lines stay as they were.
   const [renaming, setRenaming] = useState<{
@@ -117,12 +119,12 @@ export function VersionHistoryPanel({
           {t("versionHistory.save")}
         </Button>
       </div>
-      {state.status === "ready" && state.cleanUpFrees !== undefined ? (
+      {listing?.cleanUpFrees !== undefined ? (
         // What Clean up would give back, once it's worth it (#2247): a suggestion, so it can go.
         <div className="flex items-start gap-2 border-b px-2 py-1.5">
           <InfoIcon aria-hidden className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
           <p className="m-0 min-w-0 flex-1 text-xs" role="status">
-            {t("versionHistory.cleanUpSuggested", { size: formatFileSize(state.cleanUpFrees) })}
+            {t("versionHistory.cleanUpSuggested", { size: formatFileSize(listing.cleanUpFrees) })}
           </p>
           <Button
             variant="ghost"
@@ -137,17 +139,24 @@ export function VersionHistoryPanel({
       ) : null}
       {/* A plain scroller: ScrollArea's table-like content box would stop long names being cut short. */}
       <div className="min-h-0 flex-1 overflow-y-auto">
-        {state.status !== "ready" ? (
-          <p className="m-0 p-3 text-xs text-muted-foreground" role="status">
-            {state.status === "loading"
-              ? t("versionHistory.loading")
-              : t("versionHistory.loadFailed")}
+        <Loading busy={state.status === "loading"} className="items-start p-3 text-xs">
+          {t("versionHistory.loading")}
+        </Loading>
+        {listing === undefined ? (
+          // There and empty while they're found, so its words are read out when they come.
+          <p
+            className={
+              state.status === "failed" ? "m-0 p-3 text-xs text-muted-foreground" : "sr-only"
+            }
+            role="status"
+          >
+            {state.status === "failed" ? t("versionHistory.loadFailed") : null}
           </p>
-        ) : state.versions.length === 0 ? (
+        ) : listing.versions.length === 0 ? (
           <EmptyState icon={HistoryIcon}>{t("versionHistory.empty")}</EmptyState>
         ) : (
           <ol aria-label={t("versionHistory.list")} className="flex flex-col gap-0.5 p-1">
-            {state.versions.map((version) => {
+            {listing.versions.map((version) => {
               const name = versionName(version);
               const published = versionPublished(version, locale);
               return (
@@ -247,12 +256,12 @@ export function VersionHistoryPanel({
           </ol>
         )}
       </div>
-      {state.status === "ready" ? (
+      {listing !== undefined ? (
         // The space the versions use, and Clean up (P3).
         <div className="flex items-center justify-between gap-2 border-t px-2 py-1.5">
           <span className="truncate text-xs text-muted-foreground">
-            {state.versions.length > 0
-              ? t("versionHistory.space", { size: formatFileSize(state.bytes) })
+            {listing.versions.length > 0
+              ? t("versionHistory.space", { size: formatFileSize(listing.bytes) })
               : null}
           </span>
           <Button

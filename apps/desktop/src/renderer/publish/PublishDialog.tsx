@@ -19,6 +19,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  Loading,
 } from "@webforge/editor-ui";
 import { type DisabledReasonText, plural, reason, t } from "@webforge/i18n";
 import { PUBLISH_DESTINATIONS_MAX, type PublishDestination } from "@webforge/model";
@@ -78,8 +79,8 @@ export type PublishDialogProps = {
    * isn't used. In the app, what the controller uses from them doesn't change (`publish/area.ts`).
    */
   readonly publish: PublishDialogApi;
-  /** Netlify destinations (4.4b): offered in Add Destination when given. */
-  readonly netlify?: NetlifyPublishApi;
+  /** Netlify destinations (4.4b): offered in Add Destination and on the first screen. */
+  readonly netlify: NetlifyPublishApi;
   /** The opening of the site this window was loaded for (R6). */
   readonly sessionId: () => string;
   /** Says what went wrong, in the window's toasts. */
@@ -89,7 +90,7 @@ export type PublishDialogProps = {
   /** A destination was saved: Site Settings may take its web address. */
   readonly onSaved: (destination: PublishDestination) => void;
   /** The site's destinations, each time the dialog reads them: as it opens, and after a change. */
-  readonly onListed?: ((destinations: readonly PublishDestination[]) => void) | undefined;
+  readonly onListed: (destinations: readonly PublishDestination[]) => void;
   /** Publishes the site to `destination` (4.5); the dialog closes as it starts. */
   readonly onPublish: (destination: PublishDestination) => void;
   readonly onClose: () => void;
@@ -235,7 +236,7 @@ export function PublishDialog({
       netlify,
       sessionId,
       notify,
-      onListed: (each) => onListed?.(each),
+      onListed,
       onSaved,
     }),
   );
@@ -331,13 +332,7 @@ export function PublishDialog({
         ? reason("publish.destinations.failed.full", { max: PUBLISH_DESTINATIONS_MAX })
         : false;
 
-  // A Netlify destination is published to here only with 4.2's IPC.
-  const canEdit = ({ destination }: ListedDestination) =>
-    destination.kind !== "netlify" || netlify !== undefined;
-  const primaryId = primaryOf(
-    loadedOr(listed, []),
-    (each) => canEdit(each) && publishRefusal(each) === undefined,
-  );
+  const primaryId = primaryOf(loadedOr(listed, []), (each) => publishRefusal(each) === undefined);
 
   return (
     <>
@@ -373,7 +368,7 @@ export function PublishDialog({
             its own title, and Back to the list. Drawn only while it shows, so each time starts
             afresh: no key or trust from the last.
           */}
-          {editing?.kind === "netlify" && netlify !== undefined ? (
+          {editing?.kind === "netlify" ? (
             <NetlifyDestinationForm
               {...(editedNetlify === undefined || edited === undefined
                 ? {}
@@ -429,10 +424,13 @@ export function PublishDialog({
                   onShow={onClose}
                 />
               )}
+              <Loading busy={listed.status === "loading"} className="items-start">
+                {t("publish.destinations.loading")}
+              </Loading>
               {listed.status === "loading" ? (
-                <p role="status" className="text-sm text-muted-foreground">
-                  {t("publish.destinations.loading")}
-                </p>
+                // The status that says it couldn't be read, there and empty while it's read: words
+                // put in a status already there are read out; a status added with them often isn't.
+                <p role="status" className="sr-only" />
               ) : listed.status === "failed" ? (
                 <p role="status" className="text-sm text-destructive-text">
                   {t("publish.destinations.unreadable")}
@@ -440,7 +438,6 @@ export function PublishDialog({
               ) : none ? (
                 <FirstDestination
                   id={firstForm}
-                  netlify={netlify !== undefined}
                   chosen={firstAnswer}
                   onChoose={destinations.chooseFirst}
                   onAdd={(kind) =>
@@ -459,7 +456,6 @@ export function PublishDialog({
                       republish={republishing !== undefined}
                       onTest={() => destinations.test(each)}
                       onPublish={() => onPublish(each.destination)}
-                      canEdit={canEdit(each)}
                       onEdit={() =>
                         edit(
                           { kind: each.destination.kind, listed: each },
@@ -472,16 +468,7 @@ export function PublishDialog({
                 </ul>
               )}
               <DialogFooter>
-                {listed.status === "failed" || none ? null : netlify === undefined ? (
-                  <Button
-                    variant="outline"
-                    unavailable={whyNotAdd}
-                    data-destination-add=""
-                    onClick={() => edit({ kind: "file-transfer", listed: undefined }, ADD_BUTTON)}
-                  >
-                    {t("publish.destinations.addOne")}
-                  </Button>
-                ) : (
+                {listed.status === "failed" || none ? null : (
                   // Which kind of destination (4.4b): a web host with a control panel, or Netlify. The
                   // first one is chosen from cards instead (#1014).
                   <DropdownMenu>
@@ -556,7 +543,6 @@ function DestinationRow({
   test,
   primary,
   republish,
-  canEdit,
   onPublish,
   onTest,
   onEdit,
@@ -568,8 +554,6 @@ function DestinationRow({
   readonly primary: boolean;
   /** Its first action republishes a saved version, rather than publishing the site (4.6b). */
   readonly republish: boolean;
-  /** Whether it can be published, tested and edited here: a Netlify one needs 4.2's IPC. */
-  readonly canEdit: boolean;
   readonly onPublish: () => void;
   readonly onTest: () => void;
   readonly onEdit: () => void;
@@ -611,44 +595,40 @@ function DestinationRow({
         </p>
       </div>
       <div className="flex flex-wrap gap-2">
-        {canEdit && (
-          <>
-            <Button
-              size="sm"
-              variant={primary ? "default" : "secondary"}
-              data-publish-primary={primary ? "" : undefined}
-              aria-label={
-                republish
-                  ? t("publish.republish.button.label", { name })
-                  : t("publish.run.publish.label", { name })
-              }
-              unavailable={refusal ?? false}
-              onClick={onPublish}
-            >
-              {republish ? t("publish.republish.button") : t("publish.run.publish")}
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              aria-label={t("publish.destinations.test.label", { name })}
-              unavailable={
-                refusal ?? (test === "testing" && reason("publish.destinations.testing.reason"))
-              }
-              onClick={onTest}
-            >
-              {t("publish.destinations.test")}
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              aria-label={t("publish.destinations.edit.label", { name })}
-              data-destination-edit={destination.id}
-              onClick={onEdit}
-            >
-              {t("publish.destinations.edit")}
-            </Button>
-          </>
-        )}
+        <Button
+          size="sm"
+          variant={primary ? "default" : "secondary"}
+          data-publish-primary={primary ? "" : undefined}
+          aria-label={
+            republish
+              ? t("publish.republish.button.label", { name })
+              : t("publish.run.publish.label", { name })
+          }
+          unavailable={refusal ?? false}
+          onClick={onPublish}
+        >
+          {republish ? t("publish.republish.button") : t("publish.run.publish")}
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          aria-label={t("publish.destinations.test.label", { name })}
+          unavailable={
+            refusal ?? (test === "testing" && reason("publish.destinations.testing.reason"))
+          }
+          onClick={onTest}
+        >
+          {t("publish.destinations.test")}
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          aria-label={t("publish.destinations.edit.label", { name })}
+          data-destination-edit={destination.id}
+          onClick={onEdit}
+        >
+          {t("publish.destinations.edit")}
+        </Button>
         <Button
           size="sm"
           variant="ghost"

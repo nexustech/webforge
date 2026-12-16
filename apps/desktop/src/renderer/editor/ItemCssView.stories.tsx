@@ -105,3 +105,20 @@ export const Hidden: Story = {
   }),
   play: advancedTab("This item is hidden here, so the export leaves it out."),
 };
+
+/** Its CSS still being written, past the one delay: the shared loading line (#2009). */
+export const Writing: Story = {
+  ...dialogStory(
+    (session) => {
+      const css = services();
+      return (
+        <Panel
+          session={session}
+          css={{ ...css, api: { ...css.api, itemHtml: () => new Promise(() => undefined) } }}
+        />
+      );
+    },
+    { site: siteWithHeading({}) },
+  ),
+  play: advancedTab("Writing the CSS…"),
+};

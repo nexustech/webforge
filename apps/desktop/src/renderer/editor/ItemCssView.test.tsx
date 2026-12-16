@@ -92,13 +92,29 @@ describe("ItemCssView (3.14)", () => {
   it("shows another item's CSS only once it has it, not the last item's", async () => {
     const { session, api } = setUp();
     await screen.findByText('<h2 class="text-primary p-4">Fresh bread</h2>');
-    vi.mocked(api.itemHtml).mockResolvedValue({ status: "html", html: "<p>Other</p>" });
+    const other = Promise.withResolvers<Awaited<ReturnType<typeof api.itemHtml>>>();
+    vi.mocked(api.itemHtml).mockReturnValue(other.promise);
 
     act(() => session.select("other"));
 
-    expect(screen.getByText("Writing the CSS…")).toBeDefined();
     expect(screen.queryByText('<h2 class="text-primary p-4">Fresh bread</h2>')).toBeNull();
+    // Said once it has taken a second, as every loading line is (#2009).
+    expect(await screen.findByText("Writing the CSS…", undefined, { timeout: 2000 })).toBeDefined();
+    expect(screen.queryByText('<h2 class="text-primary p-4">Fresh bread</h2>')).toBeNull();
+    other.resolve({ status: "html", html: "<p>Other</p>" });
     expect(await screen.findByText("<p>Other</p>")).toBeDefined();
+    expect(screen.queryByText("Writing the CSS…")).toBeNull();
+  });
+
+  it("says what it found in a status already there, so it's read out (#2009)", async () => {
+    const api = fakeApi();
+    const written = Promise.withResolvers<Awaited<ReturnType<ItemCssApi["itemHtml"]>>>();
+    vi.mocked(api.itemHtml).mockReturnValue(written.promise);
+    setUp(api);
+    const waiting = screen.getAllByRole("status");
+    written.resolve({ status: "html", html: "" });
+    const said = await screen.findByText("This item is hidden here, so the export leaves it out.");
+    expect(waiting).toContain(said);
   });
 
   it("says when the item is hidden", async () => {

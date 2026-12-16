@@ -3,6 +3,7 @@ import {
   type FieldRenderer,
   type FieldRendererProps,
   Input,
+  Loading,
   Picker,
   type PickerItem,
 } from "@webforge/editor-ui";
@@ -99,7 +100,9 @@ async function browsed(fonts: () => FontsApi): Promise<Browse> {
     return result.status === "listed"
       ? { status: "listed", fonts: result.fonts }
       : { status: "failed", reason: result.reason };
-  } catch {
+  } catch (error) {
+    // Logged by its kind, so a failed Browse can be looked into (#2009).
+    reportFailure("fonts.browse", error);
     return { status: "failed", reason: "unknown" };
   }
 }
@@ -196,13 +199,11 @@ export function FontField({
     ...(toDownload.length === 0 ? [] : [t("fonts.category.toDownload")]),
   ];
   const browseLine =
-    browse.status === "loading"
-      ? t("fonts.browse.loading")
-      : browse.status === "failed"
-        ? t(browse.reason === "offline" ? "fonts.browse.offline" : "fonts.browse.failed")
-        : browse.status === "listed"
-          ? plural("fonts.browse.listed", toDownload.length)
-          : undefined;
+    browse.status === "failed"
+      ? t(browse.reason === "offline" ? "fonts.browse.offline" : "fonts.browse.failed")
+      : browse.status === "listed"
+        ? plural("fonts.browse.listed", toDownload.length)
+        : undefined;
   const busy = status !== null && "downloading" in status;
 
   return (
@@ -297,11 +298,16 @@ export function FontField({
                 {t("fonts.browse")}
               </Button>
             ) : null}
-            {browseLine === undefined ? null : (
-              <span aria-live="polite" className="text-xs text-muted-foreground">
-                {browseLine}
-              </span>
-            )}
+            <Loading busy={browse.status === "loading"} className="items-start text-xs">
+              {t("fonts.browse.loading")}
+            </Loading>
+            {/* There and empty until there's a line, so the line is read out when it comes. */}
+            <span
+              aria-live="polite"
+              className={browseLine === undefined ? "sr-only" : "text-xs text-muted-foreground"}
+            >
+              {browseLine}
+            </span>
           </div>
         }
         onChoose={(item) => {

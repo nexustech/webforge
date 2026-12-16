@@ -1,4 +1,4 @@
-import { Button, EmptyState } from "@webforge/editor-ui";
+import { Button, EmptyState, Loading } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { CheckIcon, CopyIcon } from "lucide-react";
 import { type ReactNode, useEffect, useId, useState } from "react";
@@ -188,10 +188,12 @@ export function ItemCssView({
           </Button>
         )}
       </p>
+      <Loading busy={css === "loading"} className="items-start">
+        {t("itemCss.loading")}
+      </Loading>
       {css === "loading" ? (
-        <p role="status" className="text-muted-foreground">
-          {t("itemCss.loading")}
-        </p>
+        // There and empty while it's written, so what it says next is read out.
+        <p role="status" className="sr-only" />
       ) : css.status === "hidden" ? (
         <p role="status" className="text-muted-foreground">
           {t("itemCss.hidden")}

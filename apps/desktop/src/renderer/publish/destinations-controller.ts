@@ -104,8 +104,8 @@ export type DestinationsControllerDeps = {
     PublishApi,
     "destinations" | "saveDestination" | "removeDestination" | "testSavedDestination"
   >;
-  /** Netlify's calls, where this build offers Netlify destinations (4.4b); none where it doesn't. */
-  readonly netlify: NetlifySaveCalls | undefined;
+  /** Netlify's calls (4.4b). */
+  readonly netlify: NetlifySaveCalls;
   /** The opening of the site this window was loaded for (R6). */
   readonly sessionId: () => string;
   /** Says what went wrong, in the window's toasts. */
@@ -269,10 +269,6 @@ export function createDestinationsController(
     return "status" in result ? { ok: false, code: "failed" } : result;
   };
 
-  /** A Netlify destination's test: its sign-in still works, and its site is still there. */
-  const testNetlify = (id: string): Promise<ConnectionResult> =>
-    netlify === undefined ? Promise.resolve({ ok: false, code: "failed" }) : netlify.testSaved(id);
-
   const saveFileTransfer = async (set: FormSetter, saved: FileTransferSaved) => {
     const id = state.getState().editing?.listed?.destination.id;
     const result = await publish.saveDestination(
@@ -395,7 +391,7 @@ export function createDestinationsController(
         const result =
           destination.kind === "file-transfer"
             ? await testSaved(destination.id, destination.settings, trust)
-            : await testNetlify(destination.id);
+            : await netlify.testSaved(destination.id);
         set((all) => ({ tests: { ...all.tests, [destination.id]: result } }));
       };
       run().catch((error: unknown) => {
@@ -414,7 +410,7 @@ export function createDestinationsController(
       });
     },
     saveNetlify(saved) {
-      if (netlify === undefined || savingIn?.() === true) return;
+      if (savingIn?.() === true) return;
       const set = forms.setter();
       savingIn = set.live;
       saveNetlifyNow(set, netlify, saved)
