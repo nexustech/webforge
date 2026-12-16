@@ -2,7 +2,7 @@ import { t } from "@webforge/i18n/components";
 import { isRecord } from "@webforge/model";
 import { createContext, type ReactNode, useContext } from "react";
 import { defineComponent } from "../define.js";
-import { contentWidthClass, defineSection } from "../frame.js";
+import { contentWidthClass, defineSection, TITLE_FIELD } from "../frame.js";
 import type { ComponentDef } from "../library.js";
 import { Lightbox } from "../lightbox.js";
 import { optionsOf } from "../options.js";
@@ -252,7 +252,7 @@ const gallery = defineSection({
     { label: t("field.galleryLayout.featured"), value: "featured" },
   ],
   fields: {
-    title: { kind: "text", label: t("field.title"), inline: true },
+    title: TITLE_FIELD,
     across: {
       kind: "select",
       label: t("field.galleryAcross"),

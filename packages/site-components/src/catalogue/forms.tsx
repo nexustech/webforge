@@ -20,6 +20,8 @@ import {
   defineSection,
   MARGIN_FIELD,
   marginClasses,
+  TEXT_FIELD,
+  TITLE_FIELD,
 } from "../frame.js";
 import type { ComponentDef } from "../library.js";
 import {
@@ -131,8 +133,8 @@ const contactForm = defineSection({
   category: t("category.contact"),
   variants: layoutVariants,
   fields: {
-    title: { kind: "text", label: t("field.title"), inline: true },
-    text: { kind: "richtext", label: t("field.text"), inline: true },
+    title: TITLE_FIELD,
+    text: TEXT_FIELD,
     askPhone: { kind: "toggle", label: t("field.askPhone") },
     buttonLabel: { kind: "text", label: t("field.buttonLabel") },
   },
@@ -263,8 +265,8 @@ const newsletter = defineSection({
   category: t("category.contact"),
   variants: layoutVariants,
   fields: {
-    title: { kind: "text", label: t("field.title"), inline: true },
-    text: { kind: "richtext", label: t("field.text"), inline: true },
+    title: TITLE_FIELD,
+    text: TEXT_FIELD,
     askName: { kind: "toggle", label: t("field.askName") },
     buttonLabel: { kind: "text", label: t("field.buttonLabel") },
     action: {

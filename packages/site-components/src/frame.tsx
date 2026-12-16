@@ -50,6 +50,26 @@ export function sectionPadding(value: unknown, underHeader = false): string {
 }
 
 /**
+ * A title written on the canvas (#1997): a section's, a card's or an element's heading, the one
+ * field every section with a header has.
+ */
+export const TITLE_FIELD = {
+  kind: "text",
+  label: t("field.title"),
+  inline: true,
+} as const satisfies FieldDef;
+
+/**
+ * Text written on the canvas (#1997): a section's intro under its title, or an item's body. A
+ * field that differs (bound to a collection item, or with a label of its own) is written out.
+ */
+export const TEXT_FIELD = {
+  kind: "richtext",
+  label: t("field.text"),
+  inline: true,
+} as const satisfies FieldDef;
+
+/**
  * A section's padding, per side and device (1.32): *Space inside*, its CSS name in its help and
  * for the search (F23, #1180).
  */

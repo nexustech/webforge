@@ -2,7 +2,7 @@ import { componentReason, t } from "@webforge/i18n/components";
 import { createContext, type ReactNode, useContext } from "react";
 import { CARD_ROWS } from "../card-rows.js";
 import { defineComponent } from "../define.js";
-import { contentWidthClass, defineSection } from "../frame.js";
+import { contentWidthClass, defineSection, TEXT_FIELD, TITLE_FIELD } from "../frame.js";
 import type { ComponentDef } from "../library.js";
 import { CARD_HOVER_FIELDS, hoverClasses } from "../motion.js";
 import { optionsOf } from "../options.js";
@@ -46,8 +46,8 @@ const pricing = defineSection({
   category: t("category.pricing"),
   variants: optionsOf("field.pricingLayout.", PRICING_LAYOUTS),
   fields: {
-    title: { kind: "text", label: t("field.title"), inline: true },
-    text: { kind: "richtext", label: t("field.text"), inline: true },
+    title: TITLE_FIELD,
+    text: TEXT_FIELD,
     items: { kind: "slot", label: t("field.plans"), allow: ["PricingPlan"] },
     // Every card alike under the pointer, those added later too (F-DS-5, 2.12).
     ...CARD_HOVER_FIELDS,

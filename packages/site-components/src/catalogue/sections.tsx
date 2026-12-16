@@ -10,6 +10,8 @@ import {
   contentWidthClass,
   defineSection,
   narrowerWidth,
+  TEXT_FIELD,
+  TITLE_FIELD,
 } from "../frame.js";
 import type { ComponentDef } from "../library.js";
 import { optionsOf } from "../options.js";
@@ -153,7 +155,7 @@ const hero = defineSection({
     ...(value === "split" ? { hides: ["textPlace", "textWidth"] as const } : {}),
   })),
   fields: {
-    title: { kind: "text", label: t("field.title"), inline: true },
+    title: TITLE_FIELD,
     text: { kind: "text", label: t("field.text"), inline: true },
     buttonLabel: { kind: "text", label: t("field.buttonLabel") },
     buttonLink: { kind: "link", label: t("field.buttonLink"), button: "buttonLabel" },
@@ -378,8 +380,8 @@ const textSection = defineSection({
   name: "text-section",
   category: t("category.text"),
   fields: {
-    title: { kind: "text", label: t("field.title"), inline: true },
-    text: { kind: "richtext", label: t("field.text"), inline: true },
+    title: TITLE_FIELD,
+    text: TEXT_FIELD,
   },
   defaults: {
     title: t("starter.textTitle"),
@@ -402,8 +404,8 @@ const textImage = defineSection({
   category: t("category.text"),
   variants: optionsOf("field.textImageLayout.", TEXT_IMAGE_LAYOUTS),
   fields: {
-    title: { kind: "text", label: t("field.title"), inline: true },
-    text: { kind: "richtext", label: t("field.text"), inline: true },
+    title: TITLE_FIELD,
+    text: TEXT_FIELD,
     image: pictureField(t("field.image")),
   },
   defaults: {
@@ -455,7 +457,7 @@ const callToAction = defineSection({
   category: t("category.callToAction"),
   variants: optionsOf("field.ctaLayout.", CTA_LAYOUTS),
   fields: {
-    title: { kind: "text", label: t("field.title"), inline: true },
+    title: TITLE_FIELD,
     text: { kind: "text", label: t("field.text"), inline: true },
     buttonLabel: { kind: "text", label: t("field.buttonLabel") },
     buttonLink: { kind: "link", label: t("field.buttonLink"), button: "buttonLabel" },
@@ -512,7 +514,7 @@ const faq = defineSection({
   category: t("category.questions"),
   variants: optionsOf("field.faqLayout.", FAQ_LAYOUTS),
   fields: {
-    title: { kind: "text", label: t("field.title"), inline: true },
+    title: TITLE_FIELD,
     items: { kind: "slot", label: t("field.questions"), allow: ["FaqItem"] },
   },
   // Its two columns were Wide before 3.21; format 10 keeps those saved then. Three sample questions

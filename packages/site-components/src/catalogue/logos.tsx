@@ -2,7 +2,7 @@ import { t } from "@webforge/i18n/components";
 import type { ImageValue, LinkValue } from "@webforge/model";
 import { createContext, useContext } from "react";
 import { defineComponent } from "../define.js";
-import { contentWidthClass, defineSection } from "../frame.js";
+import { contentWidthClass, defineSection, TITLE_FIELD } from "../frame.js";
 import { type ComponentDef, linkAttributes, linkValue } from "../library.js";
 import { optionsOf } from "../options.js";
 import { Picture, pictureField, placedPicture } from "../picture.js";
@@ -28,7 +28,7 @@ const logos = defineSection({
   category: t("category.logos"),
   variants: optionsOf("field.logosLayout.", LOGOS_LAYOUTS),
   fields: {
-    title: { kind: "text", label: t("field.title"), inline: true },
+    title: TITLE_FIELD,
     items: { kind: "slot", label: t("field.logos"), allow: ["Logo"] },
   },
   defaults: {

@@ -2,7 +2,7 @@ import { t } from "@webforge/i18n/components";
 import { createContext, type ReactNode, useContext } from "react";
 import { defineComponent } from "../define.js";
 import { Disclosure } from "../disclosure.js";
-import { MARGIN_FIELD, marginClasses } from "../frame.js";
+import { MARGIN_FIELD, marginClasses, TEXT_FIELD, TITLE_FIELD } from "../frame.js";
 import type { ComponentDef } from "../library.js";
 import {
   ENTRANCE_FIELDS,
@@ -68,8 +68,8 @@ const accordionItem = defineComponent({
   label: t("element.accordionItem"),
   place: "child",
   fields: {
-    title: { kind: "text", label: t("field.title"), inline: true },
-    text: { kind: "richtext", label: t("field.text"), inline: true },
+    title: TITLE_FIELD,
+    text: TEXT_FIELD,
   },
   defaults: {
     title: t("starter.accordionItemTitle", { number: 1 }),

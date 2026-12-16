@@ -2,7 +2,7 @@ import { t } from "@webforge/i18n/components";
 import { createContext, type ReactNode, useContext } from "react";
 import { CARD_ROWS } from "../card-rows.js";
 import { defineComponent } from "../define.js";
-import { contentWidthClass, defineSection } from "../frame.js";
+import { contentWidthClass, defineSection, TEXT_FIELD, TITLE_FIELD } from "../frame.js";
 import { LucideIcon } from "../icons.js";
 import type { ComponentDef } from "../library.js";
 import { CARD_HOVER_FIELDS, hoverClasses } from "../motion.js";
@@ -51,8 +51,8 @@ const features = defineSection({
   category: t("category.features"),
   variants: optionsOf("field.featuresLayout.", FEATURES_LAYOUTS),
   fields: {
-    title: { kind: "text", label: t("field.title"), inline: true },
-    text: { kind: "richtext", label: t("field.text"), inline: true },
+    title: TITLE_FIELD,
+    text: TEXT_FIELD,
     items: { kind: "slot", label: t("field.features"), allow: ["Feature"] },
     cardHeight: {
       kind: "select",
@@ -148,8 +148,8 @@ const feature = defineComponent({
   place: "child",
   fields: {
     icon: { kind: "icon", label: t("field.icon") },
-    title: { kind: "text", label: t("field.title"), inline: true },
-    text: { kind: "richtext", label: t("field.text"), inline: true },
+    title: TITLE_FIELD,
+    text: TEXT_FIELD,
   },
   // No icon: one the person removes stays removed (a default would come back in its place). The
   // section's starter features each have one.

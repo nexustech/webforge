@@ -3,7 +3,7 @@ import type { ImageValue } from "@webforge/model";
 import { createContext, type ReactNode, useContext } from "react";
 import { CARD_ROWS } from "../card-rows.js";
 import { defineComponent } from "../define.js";
-import { contentWidthClass, defineSection } from "../frame.js";
+import { contentWidthClass, defineSection, TEXT_FIELD, TITLE_FIELD } from "../frame.js";
 import type { ComponentDef } from "../library.js";
 import { CARD_HOVER_FIELDS, hoverClasses } from "../motion.js";
 import { optionsOf } from "../options.js";
@@ -39,8 +39,8 @@ const team = defineSection({
   category: t("category.team"),
   variants: optionsOf("field.teamLayout.", TEAM_LAYOUTS),
   fields: {
-    title: { kind: "text", label: t("field.title"), inline: true },
-    text: { kind: "richtext", label: t("field.text"), inline: true },
+    title: TITLE_FIELD,
+    text: TEXT_FIELD,
     items: { kind: "slot", label: t("field.teamMembers"), allow: ["TeamMember"] },
     // Every card alike under the pointer, those added later too (F-DS-5, 2.12).
     ...CARD_HOVER_FIELDS,
@@ -141,7 +141,7 @@ const teamMember = defineComponent({
     photo: pictureField(t("field.photo")),
     name: { kind: "text", label: t("field.teamMemberName"), inline: true },
     role: { kind: "text", label: t("field.teamMemberRole"), inline: true },
-    text: { kind: "richtext", label: t("field.text"), inline: true },
+    text: TEXT_FIELD,
   },
   defaults: {
     name: t("starter.teamMemberName"),

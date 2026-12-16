@@ -1,7 +1,7 @@
 import { t } from "@webforge/i18n/components";
 import { createContext, type ReactNode, useContext } from "react";
 import { defineComponent } from "../define.js";
-import { contentWidthClass, defineSection } from "../frame.js";
+import { contentWidthClass, defineSection, TEXT_FIELD, TITLE_FIELD } from "../frame.js";
 import type { ComponentDef } from "../library.js";
 import { optionsOf } from "../options.js";
 import { BodyText, SectionIntro, SectionTitle } from "../typography.js";
@@ -43,8 +43,8 @@ const steps = defineSection({
   category: t("category.features"),
   variants: optionsOf("field.stepsLayout.", STEPS_LAYOUTS),
   fields: {
-    title: { kind: "text", label: t("field.title"), inline: true },
-    text: { kind: "richtext", label: t("field.text"), inline: true },
+    title: TITLE_FIELD,
+    text: TEXT_FIELD,
     items: { kind: "slot", label: t("field.steps"), allow: ["Step"] },
   },
   defaults: {
@@ -114,8 +114,8 @@ const step = defineComponent({
   label: t("element.step"),
   place: "child",
   fields: {
-    title: { kind: "text", label: t("field.title"), inline: true },
-    text: { kind: "richtext", label: t("field.text"), inline: true },
+    title: TITLE_FIELD,
+    text: TEXT_FIELD,
     date: {
       kind: "text",
       label: t("field.stepDate"),

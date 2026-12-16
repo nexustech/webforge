@@ -3,7 +3,7 @@ import type { ImageValue } from "@webforge/model";
 import { createContext, type ReactNode, useContext } from "react";
 import { CARD_ROWS } from "../card-rows.js";
 import { defineComponent } from "../define.js";
-import { contentWidthClass, defineSection } from "../frame.js";
+import { contentWidthClass, defineSection, TITLE_FIELD } from "../frame.js";
 import { LucideIcon } from "../icons.js";
 import type { ComponentDef } from "../library.js";
 import { CARD_HOVER_FIELDS, hoverClasses } from "../motion.js";
@@ -43,7 +43,7 @@ const testimonials = defineSection({
   category: t("category.testimonials"),
   variants: optionsOf("field.testimonialsLayout.", TESTIMONIALS_LAYOUTS),
   fields: {
-    title: { kind: "text", label: t("field.title"), inline: true },
+    title: TITLE_FIELD,
     items: { kind: "slot", label: t("field.testimonials"), allow: ["Testimonial"] },
     // Every card alike under the pointer, those added later too (F-DS-5, 2.12).
     ...CARD_HOVER_FIELDS,

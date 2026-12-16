@@ -1,7 +1,7 @@
 import { t } from "@webforge/i18n/components";
 import type { ReactNode } from "react";
 import { defineComponent } from "../define.js";
-import { contentWidthClass, defineSection } from "../frame.js";
+import { contentWidthClass, defineSection, TEXT_FIELD, TITLE_FIELD } from "../frame.js";
 import type { ComponentDef } from "../library.js";
 import { BodyText, LEAD_TEXT_CLASSES, SectionIntro, SectionTitle } from "../typography.js";
 
@@ -46,8 +46,8 @@ const menu = defineSection({
   name: "food-menu",
   category: t("category.pricing"),
   fields: {
-    title: { kind: "text", label: t("field.title"), inline: true },
-    text: { kind: "richtext", label: t("field.text"), inline: true },
+    title: TITLE_FIELD,
+    text: TEXT_FIELD,
     items: { kind: "slot", label: t("field.menuItems"), allow: ["MenuItem"] },
   },
   defaults: {

@@ -2,7 +2,7 @@ import { t } from "@webforge/i18n/components";
 import type { BindableSetting } from "@webforge/model";
 import type { ReactNode } from "react";
 import { FooterColumnTitle } from "../footer-column.js";
-import { contentWidthClass, defineSection } from "../frame.js";
+import { contentWidthClass, defineSection, TEXT_FIELD, TITLE_FIELD } from "../frame.js";
 import type { ComponentDef } from "../library.js";
 import { openingHoursLines } from "../opening-hours.js";
 import { optionsOf } from "../options.js";
@@ -143,8 +143,8 @@ const contactDetails = defineSection({
   category: t("category.contact"),
   variants: optionsOf("field.contactLayout.", CONTACT_LAYOUTS),
   fields: {
-    title: { kind: "text", label: t("field.title"), inline: true },
-    text: { kind: "richtext", label: t("field.text"), inline: true },
+    title: TITLE_FIELD,
+    text: TEXT_FIELD,
     showHours: { kind: "toggle", label: t("field.showHours"), help: t("field.showHours.help") },
     showContact: {
       kind: "toggle",

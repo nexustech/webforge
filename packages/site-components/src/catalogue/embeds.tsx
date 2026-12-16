@@ -12,6 +12,8 @@ import {
   MARGIN_FIELD,
   marginClasses,
   narrowerWidth,
+  TEXT_FIELD,
+  TITLE_FIELD,
 } from "../frame.js";
 import type { ComponentDef } from "../library.js";
 import {
@@ -98,8 +100,8 @@ const video = defineSection({
   category: t("category.media"),
   variants: layoutVariants,
   fields: {
-    title: { kind: "text", label: t("field.title"), inline: true },
-    text: { kind: "richtext", label: t("field.text"), inline: true },
+    title: TITLE_FIELD,
+    text: TEXT_FIELD,
     address: {
       kind: "text",
       label: t("field.videoAddress"),
@@ -149,8 +151,8 @@ const map = defineSection({
   category: t("category.contact"),
   variants: layoutVariants,
   fields: {
-    title: { kind: "text", label: t("field.title"), inline: true },
-    text: { kind: "richtext", label: t("field.text"), inline: true },
+    title: TITLE_FIELD,
+    text: TEXT_FIELD,
     address: {
       kind: "text",
       label: t("field.mapAddress"),
