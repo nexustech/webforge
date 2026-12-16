@@ -6,7 +6,7 @@ import type { PreferencesStore } from "../shell/preferences-store.js";
 import type { Announcement, EditorSession } from "./editor-session.js";
 
 /** The id of a skipped question's notice: a second one replaces the first (#2543). */
-export const SKIPPED_NOTICE_ID = "skipped-question";
+const SKIPPED_NOTICE_ID = "skipped-question";
 
 /**
  * A skipped question with nothing to say beyond its step's label, chosen on purpose: Restore, whose
@@ -21,7 +21,7 @@ export const LABEL_ONLY: unique symbol = Symbol("label-only");
 export type Reach = string | typeof LABEL_ONLY;
 
 /** A site-wide question's reach, from the pages it said would change. */
-export function pagesChanged(pages: number): string {
+function pagesChanged(pages: number): string {
   return pages === 1
     ? t("confirm.siteWide.changedOne")
     : t("confirm.siteWide.changedMany", { count: pages });
@@ -31,7 +31,7 @@ export function pagesChanged(pages: number): string {
  * What the notice of a change made without its question says (#2543): its step's own label, then
  * how far it reached; Undo is the notice's button.
  */
-export function skippedNotice(label: string, reach: Reach): string {
+function skippedNotice(label: string, reach: Reach): string {
   return reach === LABEL_ONLY ? label : t("confirm.siteWide.done", { label, reach });
 }
 
