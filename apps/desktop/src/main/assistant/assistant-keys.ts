@@ -20,7 +20,7 @@ export type AssistantKeysOptions = {
   readonly signIn: OpenRouterSignIn;
   /** Electron's `net.fetch`, for the system's proxy. */
   readonly fetchFn: typeof fetch;
-  readonly settings: Pick<AssistantSettings, "read" | "write">;
+  readonly settings: Pick<AssistantSettings, "read" | "preselect">;
   /** Tells the window the status after a change, and gives it. */
   readonly changed: () => Promise<AssistantStatus>;
 };
@@ -63,7 +63,11 @@ export function createAssistantKeys(options: AssistantKeysOptions): AssistantKey
 
   return {
     listed: () => listed,
-    forget: (name) => options.credentials.delete(name),
+    leaving: async (from) => {
+      // A server's key was given for that server: it never goes to another address.
+      const { key } = providerOf(from);
+      if (key?.forAddress === true) await options.credentials.delete(key.name);
+    },
     forgetAll: async () => {
       options.signIn.cancel();
       for (const name of PROVIDER_KEYS) await options.credentials.delete(name);
@@ -116,9 +120,7 @@ export function createAssistantKeys(options: AssistantKeysOptions): AssistantKey
       // A first list preselects Webforge's tested default (§2).
       const first = preselected(result.models);
       if (file.model === null && first !== null) {
-        await options.settings.write((each) =>
-          each.model === null ? { ...each, model: first } : each,
-        );
+        await options.settings.preselect(first);
         await options.changed();
       }
       return result;

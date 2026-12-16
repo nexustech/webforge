@@ -16,7 +16,7 @@ import { preselected } from "./models.js";
  * The assistant's settings (#2004), kept in `assistant.json` in the app's user data with no
  * content: the provider and model, the limit, the month's spend, the app's consent and where it
  * was given for, and each site's yes by its project id (never in the site file). Never a key: those
- * are {@link AssistantKeys}'.
+ * are kept by `assistant-keys.ts`.
  */
 
 const modelSchema = z.strictObject({
@@ -91,12 +91,26 @@ export const monthOf = (file: AssistantFile): AssistantStatus["month"] => ({
   reached: file.month.spentUsd >= file.limitUsd,
 });
 
-/** What the settings ask of the keys: the models last listed, and forgetting keys. */
+/** A new file, in `date`'s month: OpenRouter, no model, no consent. */
+export const emptyFile = (date: Date): AssistantFile => ({
+  version: 1,
+  consentVersion: null,
+  consentReach: null,
+  provider: { kind: "openrouter" },
+  model: null,
+  limitUsd: MONTHLY_LIMIT_DEFAULT_USD,
+  allowRetainingModels: false,
+  reviewBeforeApplying: false,
+  month: { key: monthKey(date), spentUsd: 0, warned: false },
+  sites: {},
+});
+
+/** What the settings ask of the keys: the models last listed, and letting keys go. */
 export type KeysForSettings = {
   /** The models last listed, for `update({ modelId })` to keep the chosen one's details. */
   listed(): readonly AssistantModel[];
-  /** Deletes the key kept under `name`: a server's, when its address changes. */
-  forget(name: string): Promise<void>;
+  /** The provider was `from` and is now another: a key given for its address alone goes. */
+  leaving(from: AssistantFile["provider"]): Promise<void>;
   /** *Turn off*: ends any sign-in and deletes every kind's key. */
   forgetAll(): Promise<void>;
 };
@@ -122,26 +136,15 @@ export type AssistantSettings = Pick<
   addCost(usd: number): Promise<AssistantStatus["month"]>;
   /** The file, with last month's spend let go. */
   read(): Promise<AssistantFile>;
-  write(change: (file: AssistantFile) => AssistantFile): Promise<void>;
+  /** Chooses `model` where none is chosen yet: a first list's tested default (§2). */
+  preselect(model: AssistantModel): Promise<void>;
 };
 
 /** The assistant's settings, in `options.dir`'s `assistant.json`. */
 export function createAssistantSettings(options: AssistantSettingsOptions): AssistantSettings {
   const { now } = options;
-  const empty = (): AssistantFile => ({
-    version: 1,
-    consentVersion: null,
-    consentReach: null,
-    provider: { kind: "openrouter" },
-    model: null,
-    limitUsd: MONTHLY_LIMIT_DEFAULT_USD,
-    allowRetainingModels: false,
-    reviewBeforeApplying: false,
-    month: { key: monthKey(now()), spentUsd: 0, warned: false },
-    sites: {},
-  });
   const store = createJsonStore(join(options.dir, "assistant.json"), fileSchema, {
-    empty: empty(),
+    empty: emptyFile(now()),
     onDamaged: "reset",
     ...(options.files === undefined ? {} : { files: options.files }),
   });
@@ -161,7 +164,7 @@ export function createAssistantSettings(options: AssistantSettingsOptions): Assi
 
   return {
     read,
-    write,
+    preselect: (model) => write((file) => (file.model === null ? { ...file, model } : file)),
     setEnabled: async (enabled, version) => {
       if (enabled) {
         // The consent covers where requests go now: the wording the person saw named it.
@@ -186,7 +189,7 @@ export function createAssistantSettings(options: AssistantSettingsOptions): Assi
               perReplyUsd: null,
               pricey: false,
             });
-      let forgetKey: string | null = null;
+      let left: AssistantFile["provider"] | null = null;
       await write((file) => {
         let next = { ...file };
         if (settings.provider !== undefined) {
@@ -194,9 +197,7 @@ export function createAssistantSettings(options: AssistantSettingsOptions): Assi
           // Another provider's models aren't this one's: the choice starts again.
           if (!sameJson(provider, file.provider)) {
             next = { ...next, provider, model: null };
-            // A server's key was given for that server: it never goes to another address.
-            const { key } = providerOf(file.provider);
-            if (key?.forAddress === true) forgetKey = key.name;
+            left = file.provider;
           }
         }
         if (model !== undefined) next = { ...next, model };
@@ -221,7 +222,8 @@ export function createAssistantSettings(options: AssistantSettingsOptions): Assi
         }
         return next;
       });
-      if (forgetKey !== null) await options.keys.forget(forgetKey);
+      // The keys let go of one given for the old provider's address alone.
+      if (left !== null) await options.keys.leaving(left);
       return options.changed();
     },
     siteConsent: async (session) => {

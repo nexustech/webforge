@@ -9,7 +9,7 @@ const tempDir = tempDirFactory("webforge-assistant-settings-");
 function setUp(clock: { now: Date }) {
   const keys = {
     listed: () => [],
-    forget: vi.fn(async (_name: string) => undefined),
+    leaving: vi.fn(async (_from: unknown) => undefined),
     forgetAll: vi.fn(async () => undefined),
   };
   const emit = vi.fn();
@@ -38,13 +38,13 @@ describe("the assistant's settings (#2004)", () => {
     expect((await settings.read()).month).toEqual({ key: "2027-01", spentUsd: 1, warned: false });
   });
 
-  it("asks the keys to forget a server's key when its address changes, and every key when off", async () => {
+  it("tells the keys which provider it left, never for the same one, and forgets all when off", async () => {
     const { settings, keys } = setUp({ now: new Date(2026, 11, 15) });
-    await settings.update({ provider: { kind: "server", baseUrl: "https://models.example/v1" } });
-    await settings.update({ provider: { kind: "server", baseUrl: "https://models.example/v1" } });
-    expect(keys.forget).not.toHaveBeenCalled();
+    const first = { kind: "server", baseUrl: "https://models.example/v1" } as const;
+    await settings.update({ provider: first });
+    await settings.update({ provider: first });
     await settings.update({ provider: { kind: "server", baseUrl: "https://other.example/v1" } });
-    expect(keys.forget).toHaveBeenCalledTimes(1);
+    expect(keys.leaving.mock.calls).toEqual([[{ kind: "openrouter" }], [first]]);
 
     await settings.setEnabled(false, 1);
     expect(keys.forgetAll).toHaveBeenCalledTimes(1);

@@ -24,14 +24,11 @@ import { endpointFor } from "./endpoint.js";
 import type { OpenRouterSignIn } from "./openrouter-sign-in.js";
 
 /**
- * The assistant in main (6.9a, ADR 0026): its settings, consent, keys, sign-in, the month's spend
- * and the model list, behind the `assistant` domain's calls, and the one-off drafts of 6.9d's
- * writing help (#873). `send` runs 6.9b's loop (`assistant-loop.ts`) for a message that passes
- * every check, keeping the conversation in memory.
- *
- * Kept in `assistant.json` in the app's user data, with no content: the provider and model, the
- * limit, the month's spend, the app's consent version and each site's yes by its project id
- * (never in the site file). Keys only in the credential store.
+ * The assistant in main (6.9a, ADR 0026), behind the `assistant` domain's calls: its status and
+ * the checks before a message, and the one-off drafts of 6.9d's writing help (#873). `send` runs
+ * 6.9b's loop (`assistant-loop.ts`) for a message that passes every check, keeping the
+ * conversation in memory. The settings, consent and the month's spend are
+ * `assistant-settings.ts`'s; the keys, sign-in and model list `assistant-keys.ts`'s (#2004).
  */
 
 /** How long a draft waits for the model before giving up: a local model on a slow computer. */
@@ -111,21 +108,22 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
     dir: options.dir,
     now: options.now ?? (() => new Date()),
     ...(options.files === undefined ? {} : { files: options.files }),
+    // Each asks the other only once both are built: never while `createAssistantSettings` runs.
     keys: {
       listed: () => keys.listed(),
-      forget: (name) => keys.forget(name),
+      leaving: (from) => keys.leaving(from),
       forgetAll: () => keys.forgetAll(),
     },
     projectOf: options.projectOf,
     emit: options.emit,
-    changed: () => changed(),
+    changed,
   });
   const keys = createAssistantKeys({
     credentials: options.credentials,
     signIn: options.signIn,
     fetchFn: options.fetchFn,
     settings,
-    changed: () => changed(),
+    changed,
   });
   const { read } = settings;
   /** Each site's conversation, by project id: in memory only, never written anywhere (§6). */
@@ -234,11 +232,11 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
   const status = async (): Promise<AssistantStatus> => (await look()).status;
 
   /** The status, told to the window too: Settings and the panel follow it. */
-  const changed = async () => {
+  async function changed(): Promise<AssistantStatus> {
     const next = await status();
     options.emit({ type: "status", status: next });
     return next;
-  };
+  }
 
   /**
    * The conversation's safety version, saved before its first change (S20, ADR 0026 §1): the
@@ -373,7 +371,7 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
     // What to ask next (5.17): none for a reply whose changes went with its site.
     const suggestions = stillOpen() ? outcome.suggestions : [];
     if (suggestions.length > 0) turn.suggestions = [...suggestions];
-    const { month } = await status();
+    const month = monthOf(await read());
     options.emit({
       session,
       type: "reply-done",
@@ -420,7 +418,7 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
         return { status: "consent-needed" };
       }
       // A provider one signs in to (OpenRouter), not signed in.
-      if (chosen.needsKey && !hasKey) {
+      if (chosen.key?.required === true && !hasKey) {
         return { status: "not-signed-in" };
       }
       if (current.model === null) return { status: "no-model" };

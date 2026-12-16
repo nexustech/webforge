@@ -76,16 +76,15 @@ type CallSettings = {
 export type Provider = {
   /**
    * The key Settings takes for it: where it's kept, the address that checks it, and whether it
-   * was given for that address alone, so it's forgotten when the provider changes. None for a
-   * local server.
+   * was given for that address alone, so it's forgotten when the provider changes, and whether
+   * nothing is sent without it (OpenRouter's, which one signs in for). None for a local server.
    */
   readonly key: {
     readonly name: string;
     readonly checkUrl: string;
     readonly forAddress: boolean;
+    readonly required: boolean;
   } | null;
-  /** Whether nothing is sent without its key: OpenRouter's, which one signs in for. */
-  readonly needsKey: boolean;
   /** Whether a key may go to it: never over plain `http:` to another computer (#976). */
   readonly keySafe: boolean;
   /**
@@ -127,8 +126,12 @@ function reachAt(baseUrl: string): ConsentReach {
  * `data_collection: "deny"` unless *Allow models that may keep requests* is on.
  */
 const openRouter: Provider = {
-  key: { name: KEYS.openrouter, checkUrl: `${OPENROUTER_BASE_URL}/key`, forAddress: false },
-  needsKey: true,
+  key: {
+    name: KEYS.openrouter,
+    checkUrl: `${OPENROUTER_BASE_URL}/key`,
+    forAddress: false,
+    required: true,
+  },
   keySafe: true,
   listsZdr: true,
   reach: { reach: "openrouter" },
@@ -150,7 +153,6 @@ const openRouter: Provider = {
 function local({ kind, baseUrl }: SettingsOf["ollama" | "lmstudio"]): Provider {
   return {
     key: null,
-    needsKey: false,
     keySafe: keySafeAt(baseUrl),
     listsZdr: false,
     reach: reachAt(baseUrl),
@@ -164,8 +166,7 @@ function local({ kind, baseUrl }: SettingsOf["ollama" | "lmstudio"]): Provider {
 function server({ baseUrl }: SettingsOf["server"]): Provider {
   const keySafe = keySafeAt(baseUrl);
   return {
-    key: { name: KEYS.server, checkUrl: `${baseUrl}/models`, forAddress: true },
-    needsKey: false,
+    key: { name: KEYS.server, checkUrl: `${baseUrl}/models`, forAddress: true, required: false },
     keySafe,
     listsZdr: false,
     reach: reachAt(baseUrl),
