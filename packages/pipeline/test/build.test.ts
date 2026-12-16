@@ -931,8 +931,9 @@ describe("buildSite: checks (X5)", () => {
   });
 
   it("warns once for each picture deleted from Media, however its component draws it (#1642)", async () => {
-    // A Buy button asks whether it has a picture, for its link's description, before drawing it:
-    // asking twice listed the missing picture twice in the export's report.
+    // A guard: a component that asks whether it has a picture before drawing it (a Buy button, for
+    // its link's description; Image & text, for its grid) asks Media once. Each ask for a picture
+    // gone from Media adds a warning, so asking twice would list it twice in the report.
     const site = siteWith([
       {
         type: "BuyButton",
@@ -940,17 +941,20 @@ describe("buildSite: checks (X5)", () => {
           id: "b",
           label: "Loaf",
           link: "https://pay.example.com/loaf",
-          image: { mediaId: "gone" },
+          image: { mediaId: "gone-buy" },
         },
       },
-      { type: "TextImage", props: { id: "t", title: "Our bread", image: { mediaId: "gone" } } },
+      {
+        type: "TextImage",
+        props: { id: "t", title: "Our bread", image: { mediaId: "gone-text" } },
+      },
     ]);
 
     const built = await buildSite(site, siteLibrary, resources);
 
     expect(built.report.warnings.filter((warning) => warning.code === "missing-image")).toEqual([
-      { code: "missing-image", page: "index", detail: "gone" },
-      { code: "missing-image", page: "index", detail: "gone" },
+      { code: "missing-image", page: "index", detail: "gone-buy" },
+      { code: "missing-image", page: "index", detail: "gone-text" },
     ]);
   });
 });

@@ -3,8 +3,12 @@ import { renderComponent } from "./component-test-kit.test-helper.js";
 import { EDITOR_RENDER_CONTEXT } from "./library.js";
 import type { RenderContext, ResolvedImage } from "./schema.js";
 
-// What the five components that draw a placed picture as it is give, in each layout, on the canvas
-// and in the export (#1642): moving them onto one drawing must leave every line as it was.
+// What the six components that draw a media field's picture with the shared pieces give, in each
+// layout and state, with the canvas's picture and with the export's (#1642): Testimonials, Team and
+// Carousel's slide draw it with `PlacedPicture`; the Buy button, Image & text and the Hero, which
+// lay out the rest by whether there is one, with `pictureToDraw`. Written on main's code before
+// the move, every line must stay as it was. That each asks Media once, and so warns once for a
+// picture gone from it, the pipeline's build test holds.
 
 /** Rosa's photo as the export resolves it: cut already, WebP with a JPEG fallback. */
 const EXPORTED: ResolvedImage = {
@@ -22,8 +26,13 @@ const ON_CANVAS: ResolvedImage = { ...EXPORTED, aspectRatio: "1 / 1", objectPosi
 /** Media with Rosa's photo in it; any other picture has gone from it. */
 const withRosa = (image: ResolvedImage) => (id: string) => (id === "rosa" ? image : null);
 
+/**
+ * The render contexts each case is drawn in. Both are the editor's context, links and settings
+ * left as they are, with the picture that differs: the export's (cut already, no inline crop) and
+ * the canvas's (its crop drawn inline, and `emptyImage` set, as the canvas has it).
+ */
 const CONTEXTS: Readonly<Record<string, RenderContext>> = {
-  export: { ...EDITOR_RENDER_CONTEXT, image: withRosa(EXPORTED) },
+  "export's picture": { ...EDITOR_RENDER_CONTEXT, image: withRosa(EXPORTED) },
   canvas: {
     ...EDITOR_RENDER_CONTEXT,
     image: withRosa(ON_CANVAS),
@@ -82,6 +91,12 @@ function cases(): string[] {
       link: "https://pay.example.com/loaf",
       ...(image === undefined ? {} : { image }),
     });
+  for (const variant of ["split", "centred", "background", "minimal"])
+    for (const [state, image] of Object.entries(STATES))
+      add(`Hero ${variant} ${state}`, "Hero", {
+        variant,
+        ...(image === undefined ? {} : { image }),
+      });
   for (const variant of ["imageRight", "imageLeft"])
     for (const [state, image] of Object.entries(STATES))
       add(`TextImage ${variant} ${state}`, "TextImage", {
