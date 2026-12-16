@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type ElectronApplication, expect, test } from "@playwright/test";
-import { OPEN_WAIT } from "../app/budget.js";
+import { holdToBudget, OPEN_WAIT } from "../app/budget.js";
 import { launchDesktopApp, removeWhenFree } from "../app/launch.js";
 import { stubFileDialogs } from "../app/sites.js";
 import { stepsSince } from "../app/steps.js";
@@ -81,23 +81,8 @@ async function openOnce(
   return { ms, steps };
 }
 
-/**
- * The templates whose opening passed only on a retry on macOS (#2386): Café / Restaurant on 2 and
- * 13 Dec, Trades on 2 Dec, Salon / Beauty on 4 Dec. Quarantined there: its runner's slow nights take
- * the 3 s budget, which has no margin there. Windows still runs them.
- */
-const QUARANTINED_ON_MACOS: ReadonlySet<string> = new Set([
-  "Café / Restaurant",
-  "Trades",
-  "Salon / Beauty",
-]);
-
 for (const template of TEMPLATES) {
   test(`opens a ${template.title} site in under 3 s (F-SITE-1)`, async () => {
-    test.fixme(
-      process.platform === "darwin" && QUARANTINED_ON_MACOS.has(template.title),
-      "#2386: the macOS runner's speed varies past its budget",
-    );
     // Three launches and closes, each up to its opening's wait and a slow runner's start.
     test.setTimeout(OPENINGS * 90_000);
     const openings: { readonly ms: number; readonly steps: string }[] = [];
@@ -110,8 +95,11 @@ for (const template of TEMPLATES) {
     );
     // A miss names each opening's steps, so a wait shows where it was (#1560, #1621).
     const steps = openings.map((each) => `${each.ms} ms: ${each.steps}`).join("\n");
-    expect(medianMs, `the median opening; each one's steps:\n${steps}`).toBeLessThan(
+    holdToBudget(
+      medianMs,
       OPEN_BUDGET_MS,
+      `${template.title}: the median opening (ms)`,
+      `each one's steps:\n${steps}`,
     );
   });
 }

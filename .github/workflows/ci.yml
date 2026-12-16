@@ -1246,9 +1246,11 @@ jobs:
 
   perf:
     # The app's own timings against architecture §10's budgets (`pnpm e2e:perf`, e2e/perf/, ADR 0007
-    # and 0022), on the reference machines 5.1 names: Windows and macOS. Nightly and from "Run
-    # workflow" only: timings on a shared runner are too noisy to gate a PR (ADR 0007), and the
-    # benchmarks' comparison does that. Then the installers are built, and their size checked
+    # and 0022), on the reference machines 5.1 names: Windows and macOS. A figure over its budget
+    # fails the job on Windows; on macOS it's reported only, as a warning and in the job's summary,
+    # and only an error fails it there (#2386). Nightly and from "Run workflow" only: timings on a
+    # shared runner are too noisy to gate a PR (ADR 0007), and the benchmarks' comparison does
+    # that. Then the installers are built, and their size checked
     # against §10's 150 MB.
     name: Performance (${{ matrix.os }})
     needs: changes

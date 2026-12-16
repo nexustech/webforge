@@ -36,7 +36,7 @@ Vitest 5 changed its benchmarks. They are tests in `*.bench.ts` files, run by `v
    - `bench/thresholds.json` gives a benchmark more room, with the spread that needed it.
    - Nightly, and from "Run workflow", the base is the commit itself, so the job measures the runner's own spread.
    - When the base has no `bench/` yet, the head runs once and nothing is compared.
-4. **The §10 budgets aren't asserted by the benchmarks.** Each prints its budget beside its median. The budgets are checked where §10 means them: the app's own end-to-end timings (`pnpm e2e:perf`), on the Windows and macOS reference machines (5.1's later parts).
+4. **The §10 budgets aren't asserted by the benchmarks.** Each prints its budget beside its median. The budgets are checked where §10 means them: the app's own end-to-end timings (`pnpm e2e:perf`), on the Windows and macOS reference machines (5.1's later parts). They fail the job on Windows, and on macOS are reported only (#2386, ADR 0007's last addendum).
 
 ## Consequences
 

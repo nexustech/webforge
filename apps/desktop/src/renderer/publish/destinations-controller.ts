@@ -11,8 +11,9 @@ import type {
   DestinationsFailure,
   ListedDestination,
   PublishApi,
+  SaveDestinationResult,
 } from "../../shared/ipc/publish.js";
-import { createGenerations, type StoreChange } from "../editor/generations.js";
+import { createGenerations, type Generations } from "../editor/generations.js";
 import type { Loaded } from "../editor/loaded.js";
 import { reportFailure } from "../log.js";
 import type { FileTransferSaved } from "./FileTransferDestinationForm.js";
@@ -31,9 +32,6 @@ function failureMessage(failure: DestinationsFailure): string {
     ? t("publish.destinations.failed.full", { max: PUBLISH_DESTINATIONS_MAX })
     : t(`publish.destinations.failed.${failure}`);
 }
-
-/** What saving a destination gives: as {@link PublishApi}'s `saveDestination` does. */
-type SaveResult = Awaited<ReturnType<PublishApi["saveDestination"]>>;
 
 /**
  * What the main process does for a Netlify destination once its form is done (4.4b, 4.2's IPC): a
@@ -55,7 +53,7 @@ export type NetlifySaveCalls = {
   readonly save: (
     draft: { readonly id?: string; readonly name: string; readonly site: NetlifySite },
     signIn: NetlifySaved["signIn"],
-  ) => Promise<SaveResult>;
+  ) => Promise<SaveDestinationResult>;
 };
 
 /** A destination being added (none yet) or edited, and of which kind. */
@@ -76,7 +74,10 @@ type DestinationsState = {
    * staying meanwhile.
    */
   readonly listed: Loaded<readonly ListedDestination[]>;
-  /** How many times main has answered a read of the list, for the focus to wait for one (#1456). */
+  /**
+   * How many reads of the list have ended, answered or not, for the focus to wait for one (#1456):
+   * a call that fails counts too (#2474), so the focus doesn't wait on for a later read.
+   */
   readonly reads: number;
   /** The destination whose form shows in place of the list, if one does. */
   readonly editing: Editing | undefined;
@@ -124,7 +125,10 @@ export type DestinationsController = {
   close(): void;
   /** Draws `next`'s form in place of the list. */
   edit(next: Editing): void;
-  /** Back to the list from a form, nothing of it kept: its refusal, or a site a save made. */
+  /**
+   * Back to the list from a form, nothing of it kept: its refusal, or what its save still under way
+   * would set. A site its save made is kept for a later save to the same account and name.
+   */
   leave(): void;
   /** The dialog has finished closing: it opens on its list next time, nothing of the form kept. */
   reset(): void;
@@ -141,7 +145,8 @@ export type DestinationsController = {
   save(saved: FileTransferSaved): void;
   /**
    * Saves the Netlify destination being added or edited, making its new site first when it asks
-   * for one: one save at a time, and a site made once, though its save fails and is tried again.
+   * for one: one save at a time in each form, and a site made once for an account and name, though
+   * its save fails or its form is left and it's tried again (#2474).
    */
   saveNetlify(saved: NetlifySaved): void;
   /** Asks whether to remove `listed`. */
@@ -150,19 +155,20 @@ export type DestinationsController = {
   cancelRemove(): void;
   /** Removes `listed`, as the question was answered. */
   remove(listed: ListedDestination): void;
-  /** The dialog has gone: what's under way sets nothing more. */
+  /** The dialog has gone: what's under way sets nothing more, and no site made is kept. */
   dispose(): void;
 };
 
-type Change = StoreChange<DestinationsState>;
+/** Sets the state for a save while its form is still shown (see `forms`). */
+type FormSetter = ReturnType<Generations<DestinationsState>["setter"]>;
 
 /**
  * What the Publish dialog does with the site's destinations, apart from what draws them (#2010):
  * the list, read as the dialog opens and after each change, only the latest read's answer kept;
  * the form being shown; the first screen's answer; save, test and remove, and the removal question;
  * a refused save's reason; and a Netlify save that makes its new site first, keeping the site for
- * the next try when the save fails, never making another. Its shape follows
- * `createPublishController`'s (`publish-controller.ts`).
+ * the next try when the save fails or its form is left, never making another for the same account
+ * and name. Its shape follows `createPublishController`'s (`publish-controller.ts`).
  */
 export function createDestinationsController(
   deps: DestinationsControllerDeps,
@@ -183,6 +189,9 @@ export function createDestinationsController(
   const lifetime = createGenerations(state);
   /** Sets state for what starts now, until `dispose`. */
   const setter = lifetime.setter;
+  // Each form's own (#2474): ended as it's left, as the dialog finishes closing, and by `dispose`,
+  // so a save's answer for a form that has gone sets nothing in the one shown now.
+  const forms = createGenerations(state);
 
   // Whether the dialog is open, and the latest read: only its answer is kept, so a read the dialog
   // closed on, or one a later read overtook, changes nothing.
@@ -208,7 +217,8 @@ export function createDestinationsController(
       },
       () => {
         if (reading !== latest) return;
-        state.setState({ listed: { status: "failed" } });
+        // Counted as ended (#2474): a focus waiting for this read gives up, the list being unreadable.
+        state.setState(({ reads }) => ({ reads: reads + 1, listed: { status: "failed" } }));
         notify(failureMessage("unknown"));
       },
     );
@@ -218,15 +228,30 @@ export function createDestinationsController(
     if (isOpen) read();
   };
 
-  const refuse = (set: (change: Change) => void, message: string) => set({ refused: { message } });
-  /** Back to the list after `saved` is saved, the list read again. */
-  const leaveSaved = (set: (change: Change) => void, saved: PublishDestination) => {
-    set({ editing: undefined, saved: { id: saved.id, after: state.getState().reads + 1 } });
+  /**
+   * Says why a save was refused: in its form, while that's still shown; else in a toast while the
+   * dialog is open, as the person started that save and a Netlify site may have been made for it
+   * (#2474). Once the dialog has closed, it's dropped.
+   */
+  const refuse = (set: FormSetter, message: string) => {
+    if (set.live()) set({ refused: { message } });
+    else if (isOpen) notify(message);
+  };
+  /**
+   * Back to the list after `saved` is saved, the list read again: from its form, if that's still
+   * shown, though the list is read again either way, as the destination is there now (#2474).
+   */
+  const leaveSaved = (set: FormSetter, saved: PublishDestination) => {
+    set({
+      editing: undefined,
+      refused: undefined,
+      saved: { id: saved.id, after: state.getState().reads + 1 },
+    });
     reload();
   };
   const refuseSave = (
-    set: (change: Change) => void,
-    result: Exclude<SaveResult, { status: "saved" }>,
+    set: FormSetter,
+    result: Exclude<SaveDestinationResult, { status: "saved" }>,
   ) =>
     refuse(
       set,
@@ -248,7 +273,7 @@ export function createDestinationsController(
   const testNetlify = (id: string): Promise<ConnectionResult> =>
     netlify === undefined ? Promise.resolve({ ok: false, code: "failed" }) : netlify.testSaved(id);
 
-  const saveFileTransfer = async (set: (change: Change) => void, saved: FileTransferSaved) => {
+  const saveFileTransfer = async (set: FormSetter, saved: FileTransferSaved) => {
     const id = state.getState().editing?.listed?.destination.id;
     const result = await publish.saveDestination(
       sessionId(),
@@ -264,32 +289,55 @@ export function createDestinationsController(
     refuseSave(set, result);
   };
 
-  // A Netlify save under way, which a second Save leaves be; and the site the last one made, which
-  // a retry with the same sign-in and name uses rather than making another on the account.
-  let netlifySaving = false;
-  let madeSite: { readonly key: string; readonly site: NetlifySite } | undefined;
+  // Whether the form a Netlify save is under way in is still shown: a second Save there leaves it
+  // be, and a form shown after it can save at once (#2474). And the sites being made, and made and
+  // not yet saved to, by account and name asked for, which a later save to the same ones waits for
+  // or uses rather than making another, for as long as the dialog lasts. A new destination's
+  // account is the sign-in made in its form, so only a saved one's is asked for again: a site made
+  // for a new destination's form left and never saved to stays on the account (#2523).
+  let savingIn: (() => boolean) | undefined;
+  const makingSites = new Map<string, ReturnType<NetlifySaveCalls["createSite"]>>();
+  const madeSites = new Map<string, NetlifySite>();
 
-  const saveNetlifyNow = async (
-    set: (change: Change) => void,
-    calls: NetlifySaveCalls,
-    saved: NetlifySaved,
-  ) => {
+  /** The site made for `key`, by `making` (shared by every save to `key` while it's under way). */
+  const madeFor = async (key: string, making: () => ReturnType<NetlifySaveCalls["createSite"]>) => {
+    const alive = setter();
+    let creating = makingSites.get(key);
+    if (creating === undefined) {
+      creating = making();
+      makingSites.set(key, creating);
+    }
+    try {
+      const created = await creating;
+      // Kept though its form has gone, so trying again doesn't make another; not past `dispose`.
+      if (created.status === "created" && alive.live()) madeSites.set(key, created.site);
+      return created;
+    } finally {
+      if (makingSites.get(key) === creating) makingSites.delete(key);
+    }
+  };
+
+  const saveNetlifyNow = async (set: FormSetter, calls: NetlifySaveCalls, saved: NetlifySaved) => {
     const id = state.getState().editing?.listed?.destination.id;
     const account: NetlifyAccount =
       "handle" in saved.signIn ? { handle: saved.signIn.handle } : { saved: id ?? "" };
     let site: NetlifySite;
     let name = saved.name;
+    let key: string | undefined;
     if ("create" in saved.site) {
-      const key = JSON.stringify([account, saved.site.create ?? null]);
-      let made = madeSite?.key === key ? madeSite.site : undefined;
+      key = JSON.stringify([account, saved.site.create ?? null]);
+      const asked = saved.site.create;
+      let made = madeSites.get(key);
       if (made === undefined) {
-        const created = await calls.createSite(account, saved.site.create);
+        const created = await madeFor(key, () => calls.createSite(account, asked));
         if (created.status === "failed") {
           refuse(set, netlifyFailureMessage(created.reason));
           return;
         }
         made = created.site;
-        madeSite = { key, site: made };
+        // Its form has gone: the site is kept for trying again, and nothing is saved for a form
+        // the person left, which a save from the form shown now would overwrite.
+        if (!set.live()) return;
       }
       site = made;
       // Left unnamed, as the new site was: listed by the name Netlify gave it.
@@ -304,12 +352,18 @@ export function createDestinationsController(
       saved.signIn,
     );
     if (result.status === "saved") {
-      madeSite = undefined;
+      if (key !== undefined) madeSites.delete(key);
       leaveSaved(set, result.destination);
       deps.onSaved(result.destination);
       return;
     }
     refuseSave(set, result);
+  };
+
+  /** Back to the list, the form shown ended: what its saves still under way set nothing. */
+  const leaveForm = () => {
+    forms.end();
+    state.setState({ refused: undefined, editing: undefined });
   };
 
   return {
@@ -324,16 +378,12 @@ export function createDestinationsController(
       latest += 1;
     },
     edit(next) {
-      state.setState({ editing: next });
+      forms.end();
+      // A new form never starts with a refusal, whenever one for the last form answered.
+      state.setState({ editing: next, refused: undefined });
     },
-    leave() {
-      madeSite = undefined;
-      state.setState({ refused: undefined, editing: undefined });
-    },
-    reset() {
-      madeSite = undefined;
-      state.setState({ editing: undefined });
-    },
+    leave: leaveForm,
+    reset: leaveForm,
     chooseFirst(answer) {
       state.setState({ firstAnswer: answer });
     },
@@ -357,23 +407,23 @@ export function createDestinationsController(
     },
     testSaved,
     save(saved) {
-      const set = setter();
+      const set = forms.setter();
       saveFileTransfer(set, saved).catch((error: unknown) => {
         reportFailure("publish.save", error);
         refuse(set, failureMessage("unknown"));
       });
     },
     saveNetlify(saved) {
-      if (netlify === undefined || netlifySaving) return;
-      netlifySaving = true;
-      const set = setter();
+      if (netlify === undefined || savingIn?.() === true) return;
+      const set = forms.setter();
+      savingIn = set.live;
       saveNetlifyNow(set, netlify, saved)
         .catch((error: unknown) => {
           reportFailure("publish.netlify.save", error);
           refuse(set, failureMessage("unknown"));
         })
         .finally(() => {
-          netlifySaving = false;
+          if (savingIn === set.live) savingIn = undefined;
         });
     },
     askRemove(listed) {
@@ -394,6 +444,9 @@ export function createDestinationsController(
     },
     dispose() {
       lifetime.end();
+      forms.end();
+      makingSites.clear();
+      madeSites.clear();
       isOpen = false;
       latest += 1;
     },

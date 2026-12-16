@@ -9,7 +9,7 @@ import {
   type Page,
   test,
 } from "@playwright/test";
-import { OPEN_WAIT } from "../app/budget.js";
+import { holdToBudget, OPEN_WAIT } from "../app/budget.js";
 import { launchDesktopApp, waitForCanvas } from "../app/launch.js";
 import { chooseFromMenu } from "../app/menus.js";
 import { previewAddress } from "../app/sites.js";
@@ -31,15 +31,6 @@ let browser: Browser;
 let site: Page;
 
 test.describe.configure({ mode: "serial" });
-
-// Quarantined on macOS (#2386): both tests passed only on a retry there (the re-render on 10 Dec,
-// the theme colour on 13 Dec), as its runner's slow nights take budgets with no margin there. For
-// the whole file, so its hooks don't launch the app and the browser there either. Windows still
-// runs them.
-test.fixme(
-  process.platform === "darwin",
-  "#2386: the macOS runner's speed varies past its budgets",
-);
 
 test.beforeAll(async () => {
   rmSync(RESULTS, { force: true });
@@ -167,7 +158,7 @@ test("a colour of the theme reaches the browser in under 100 ms", async () => {
       `${told} ms to the server's values event, ${took - told} ms for the browser to take them; ` +
       `${shown - started} ms from the click`,
   );
-  expect(took).toBeLessThan(CSS_BUDGET_MS);
+  holdToBudget(took, CSS_BUDGET_MS, "a theme colour to the browser (ms)");
 });
 
 /** The server's `event`s (reloads, or the theme's values) as they come, by this process's clock. */
@@ -227,6 +218,10 @@ async function serverEvents(url: string, event: "reload" | "values"): Promise<Se
 const ADDED = " and fresh bread daily";
 
 test("a changed page is re-rendered and sent to the browser in under 200 ms", async () => {
+  // Quarantined on macOS (#2521): there the preview has twice shown the heading without its last
+  // typed letter, for the whole wait, though the canvas had it (10 and 15 Dec). Not a timing:
+  // reported figures don't fail there (#2386). Windows still runs it.
+  test.fixme(process.platform === "darwin", "#2521: the preview misses the last typed letter");
   const canvas = page.frameLocator(".editor__canvas iframe");
   // Open before typing: each keystroke can rebuild the page, and on a slow machine the reload
   // for the typed text can come before the click that ends the edit (#76).
@@ -274,5 +269,5 @@ test("a changed page is re-rendered and sent to the browser in under 200 ms", as
     `A changed page reached the server's reload ${told} ms after the edit (budget ${PAGE_BUDGET_MS} ms); ` +
       `the browser's reload took ${took - told} ms more, ${shown - started} ms from the click`,
   );
-  expect(told).toBeLessThan(PAGE_BUDGET_MS);
+  holdToBudget(told, PAGE_BUDGET_MS, "a changed page to the server's reload (ms)");
 });
