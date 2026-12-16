@@ -46,7 +46,7 @@ export type LicencesDialogProps = {
 export function LicencesDialog({ open, onOpenChange, licences }: LicencesDialogProps) {
   const [query, setQuery] = useState("");
   const searchId = useId();
-  const read = useLoaded(open ? [] : undefined, () => licences.listLicences(), {
+  const read = useLoaded(open ? [licences] : undefined, () => licences.listLicences(), {
     context: "licences.list",
   });
   // The packages once listed, while they're read, or that they couldn't be, by main or at all.

@@ -154,7 +154,7 @@ describe("the CSS classes field (#276)", () => {
     expect(screen.getByText(warning)).toBeTruthy();
   });
 
-  it("keeps a class's preview box while the next class is read (#2009)", async () => {
+  it("keeps a class's preview box at its size while the next class is read (#2009)", async () => {
     const { canvas, user } = setUp();
     const browse = screen.getByRole("button", { name: "Browse Classes…" });
     await vi.waitFor(() => expect(browse.getAttribute("aria-disabled")).toBe("false"));
@@ -167,8 +167,11 @@ describe("the CSS classes field (#276)", () => {
     vi.mocked(canvas.classCss).mockReturnValue(new Promise(() => undefined));
     await user.clear(picker.getByRole("searchbox"));
     await user.type(picker.getByRole("searchbox"), "shadow");
-    await vi.waitFor(() => expect(picker.queryByText(".p-4 { padding: 1rem; }")).toBeNull());
-    expect(dialog.querySelector("pre")).not.toBeNull();
+    await picker.findByText("shadow-lg", { selector: "p" });
+    // The last preview's text holds the box's size, hidden: never another class's CSS on show.
+    const box = dialog.querySelector("pre");
+    expect(box?.textContent).toBe(".p-4 { padding: 1rem; }");
+    expect(box?.firstElementChild?.className).toBe("invisible");
   });
 
   it("logs a check of the classes that can't be made, by its kind only, and warns of nothing (#2009)", async () => {

@@ -207,4 +207,27 @@ describe("Help › Diagnostics… (5.41, BD-2)", () => {
     expect(await after.findByText("9b8a7c6d-5e4f-4a3b-9c2d-1e0f9a8b7c6d")).toBeDefined();
     expect(after.queryByText("Sites exported: 1")).toBeNull();
   });
+
+  it("shows nothing of the last opening's Clear… when opened again, then the summary read (#2009)", async () => {
+    const { api, open, user } = setUp();
+    const cleared = "9b8a7c6d-5e4f-4a3b-9c2d-1e0f9a8b7c6d";
+    const first = await open();
+    await first.findByText("Sites exported: 1");
+    await user.click(first.getByRole("button", { name: "Clear…" }));
+    const ask = within(await screen.findByRole("alertdialog", { name: "Clear the Diagnostics?" }));
+    await user.click(ask.getByRole("button", { name: "Clear" }));
+    await first.findByText(cleared);
+    await user.keyboard("{Escape}");
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    const read = Promise.withResolvers<Diagnostics | null>();
+    vi.mocked(api.getDiagnostics).mockReturnValue(read.promise);
+    const again = await open();
+    expect(again.queryByText(cleared)).toBeNull();
+    expect(again.queryByText(t("diagnostics.status.cleared"))).toBeNull();
+
+    await act(async () => read.resolve(SHOWN));
+    expect(again.getByText(SHOWN.installId)).toBeDefined();
+    expect(again.queryByText(cleared)).toBeNull();
+  });
 });

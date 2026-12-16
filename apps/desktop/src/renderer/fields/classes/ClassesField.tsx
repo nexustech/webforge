@@ -61,16 +61,21 @@ function ClassPreview({
   const css = useLoaded([canvas, theme, name], () => cssOf(canvas, theme, [name]), {
     context: "classes.preview",
   });
+  // None, too, when it can't be read.
+  const text =
+    css.status === "loading"
+      ? undefined
+      : (loadedOr(css, undefined)?.[0] ?? t("editPanel.classes.previewNone"));
+  // The last preview shown, kept hidden while the next is read: the box keeps its size, so the
+  // picker doesn't jump from one class to the next (#2009).
+  const [last, setLast] = useState("\u00a0");
+  if (text !== undefined && text !== last) setLast(text);
   return (
     <>
       <p className="m-0 font-mono text-sm">{name}</p>
-      {/* The box stays as each class is read, so the picker doesn't jump from one to the next. */}
       <div className="relative w-full">
         <pre className="m-0 max-h-64 w-full overflow-auto rounded-sm bg-input p-2 font-mono text-2xs whitespace-pre-wrap">
-          {css.status === "loading"
-            ? "\u00a0"
-            : // None, too, when it can't be read.
-              (loadedOr(css, undefined)?.[0] ?? t("editPanel.classes.previewNone"))}
+          {text ?? <span className="invisible">{last}</span>}
         </pre>
         <Loading
           busy={css.status === "loading"}

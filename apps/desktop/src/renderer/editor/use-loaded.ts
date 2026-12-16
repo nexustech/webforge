@@ -61,11 +61,10 @@ export function useLoaded<T>(
     void answered.then((answer) => {
       if (live) {
         if (answer === undefined && failed !== undefined) toast.error(failed);
-        setKept({
-          key: current,
-          loaded:
-            answer === undefined ? { status: "failed" } : { status: "ready", value: answer.value },
-        });
+        const loaded: Loaded<T> =
+          answer === undefined ? { status: "failed" } : { status: "ready", value: answer.value };
+        // Only while it's still the key kept: one drawn since, not yet committed, keeps its read.
+        setKept((now) => (now.key === current ? { key: current, loaded } : now));
       }
     });
     return () => {

@@ -106,7 +106,12 @@ export function ReportProblemDialog(props: ReportProblemDialogProps) {
               onChange={(event) => props.onTextChange(event.currentTarget.value)}
             />
           </div>
-          {details === undefined ? null : (
+          {info.status === "loading" ? (
+            // Its space kept while they're read, so what's below doesn't move as it comes (§8.1).
+            <p aria-hidden className="invisible m-0 text-sm">
+              {"\u00a0"}
+            </p>
+          ) : details === undefined ? null : (
             <p className="m-0 text-sm text-muted-foreground">
               {t("help.report.sentWith", {
                 details: t("help.report.details", {
