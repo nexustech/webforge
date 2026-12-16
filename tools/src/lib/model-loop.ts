@@ -6,7 +6,7 @@
 import type { McpTool, ToolAnswer } from "@webforge/tools/lib/mcp-client";
 import { z } from "zod";
 
-/** The assistant's limits for one reply (assistant-loop.ts:34), and the trial's time limit. */
+/** The assistant's limits for one reply (`REPLY_CAPS`, assistant-loop.ts), and the trial's time limit. */
 export type LoopCaps = {
   readonly toolCalls: number;
   readonly modelCalls: number;
