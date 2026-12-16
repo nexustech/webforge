@@ -1,0 +1,509 @@
+{
+  "Section": {
+    "colors": "page",
+    "overlay": "60",
+    "overlayColor": "base",
+    "gap": "medium",
+    "contentWidth": "wide",
+    "content": []
+  },
+  "Hero": {
+    "variant": "split",
+    "colors": "page",
+    "overlay": "60",
+    "overlayColor": "neutral",
+    "title": "Fresh ideas, made by hand",
+    "text": "Say in one sentence what makes your business special.",
+    "buttonLabel": "Get in touch",
+    "secondButtonLabel": "",
+    "alignment": "centre",
+    "height": "fit",
+    "textPlace": "middle",
+    "textWidth": "narrow",
+    "contentWidth": "wide"
+  },
+  "TextSection": {
+    "colors": "page",
+    "overlay": "60",
+    "overlayColor": "base",
+    "title": "Our story",
+    "text": "<p>Tell visitors who you are, what you do and why you do it.</p>",
+    "contentWidth": "narrow"
+  },
+  "TextImage": {
+    "variant": "imageRight",
+    "colors": "page",
+    "overlay": "60",
+    "overlayColor": "base",
+    "title": "What we do",
+    "text": "<p>Describe what you offer, and add a photo that shows it.</p>",
+    "contentWidth": "wide"
+  },
+  "CallToAction": {
+    "variant": "banner",
+    "colors": "page",
+    "overlay": "60",
+    "overlayColor": "base",
+    "title": "Ready to visit?",
+    "text": "Tell visitors the one thing you would like them to do next.",
+    "buttonLabel": "Contact us",
+    "contentWidth": "narrow"
+  },
+  "Faq": {
+    "variant": "accordion",
+    "colors": "page",
+    "overlay": "60",
+    "overlayColor": "base",
+    "title": "Frequently asked questions",
+    "contentWidth": "narrow",
+    "items": [
+      {
+        "type": "FaqItem",
+        "props": {
+          "id": "faq-item-0",
+          "question": "When are you open?",
+          "answer": "<p>Add your opening hours here.</p>"
+        }
+      },
+      {
+        "type": "FaqItem",
+        "props": {
+          "id": "faq-item-1",
+          "question": "Where can I find you?",
+          "answer": "<p>Add your address, and how to get there.</p>"
+        }
+      },
+      {
+        "type": "FaqItem",
+        "props": {
+          "id": "faq-item-2",
+          "question": "How do I book?",
+          "answer": "<p>Say how people can book or order, and how far ahead.</p>"
+        }
+      }
+    ]
+  },
+  "Gallery": {
+    "variant": "grid",
+    "colors": "page",
+    "overlay": "60",
+    "overlayColor": "base",
+    "title": "Our work",
+    "contentWidth": "wide",
+    "across": "4",
+    "shape": "square",
+    "gap": "small",
+    "images": []
+  },
+  "Video": {
+    "variant": "stacked",
+    "colors": "page",
+    "overlay": "60",
+    "overlayColor": "base",
+    "title": "See us at work",
+    "text": "<p>Say what this video shows.</p>",
+    "address": "",
+    "contentWidth": "medium"
+  },
+  "Map": {
+    "variant": "stacked",
+    "colors": "page",
+    "overlay": "60",
+    "overlayColor": "base",
+    "title": "Find us",
+    "text": "<p>Tell visitors how to get here, and where to park.</p>",
+    "address": "",
+    "contentWidth": "medium"
+  },
+  "ContactDetails": {
+    "variant": "split",
+    "colors": "page",
+    "overlay": "60",
+    "overlayColor": "base",
+    "contentWidth": "medium",
+    "title": "Visit us",
+    "text": "<p>We'd love to see you.</p>",
+    "showHours": true,
+    "showContact": true
+  },
+  "ContactForm": {
+    "variant": "stacked",
+    "colors": "page",
+    "overlay": "60",
+    "overlayColor": "base",
+    "title": "Get in touch",
+    "text": "<p>Send us a message and we'll reply within a day.</p>",
+    "askPhone": false,
+    "buttonLabel": "Send message",
+    "contentWidth": "wide"
+  },
+  "Newsletter": {
+    "variant": "stacked",
+    "colors": "page",
+    "overlay": "60",
+    "overlayColor": "base",
+    "title": "Stay in the loop",
+    "text": "<p>News and offers, once a month. Unsubscribe at any time.</p>",
+    "askName": false,
+    "buttonLabel": "Sign up",
+    "action": "",
+    "emailName": "email",
+    "contentWidth": "wide"
+  },
+  "Features": {
+    "variant": "cards",
+    "colors": "page",
+    "overlay": "60",
+    "overlayColor": "base",
+    "contentWidth": "wide",
+    "title": "What we offer",
+    "text": "<p>A few good reasons to choose us.</p>",
+    "items": [
+      {
+        "type": "Feature",
+        "props": {
+          "id": "feature-0",
+          "icon": "sparkles",
+          "title": "A good reason",
+          "text": "<p>Say in a sentence or two what it means for your customers.</p>"
+        }
+      },
+      {
+        "type": "Feature",
+        "props": {
+          "id": "feature-1",
+          "icon": "heart-handshake",
+          "title": "A good reason",
+          "text": "<p>Say in a sentence or two what it means for your customers.</p>"
+        }
+      },
+      {
+        "type": "Feature",
+        "props": {
+          "id": "feature-2",
+          "icon": "clock",
+          "title": "A good reason",
+          "text": "<p>Say in a sentence or two what it means for your customers.</p>"
+        }
+      }
+    ]
+  },
+  "Testimonials": {
+    "variant": "cards",
+    "colors": "page",
+    "overlay": "60",
+    "overlayColor": "base",
+    "contentWidth": "wide",
+    "title": "What our customers say",
+    "items": [
+      {
+        "type": "Testimonial",
+        "props": {
+          "id": "testimonial-0",
+          "quote": "Friendly, quick and good value. We'll be back.",
+          "name": "A happy customer",
+          "role": "Regular customer"
+        }
+      },
+      {
+        "type": "Testimonial",
+        "props": {
+          "id": "testimonial-1",
+          "quote": "Friendly, quick and good value. We'll be back.",
+          "name": "A happy customer",
+          "role": "Regular customer"
+        }
+      },
+      {
+        "type": "Testimonial",
+        "props": {
+          "id": "testimonial-2",
+          "quote": "Friendly, quick and good value. We'll be back.",
+          "name": "A happy customer",
+          "role": "Regular customer"
+        }
+      }
+    ]
+  },
+  "Team": {
+    "variant": "cards",
+    "colors": "page",
+    "overlay": "60",
+    "overlayColor": "base",
+    "contentWidth": "wide",
+    "title": "Meet the team",
+    "text": "<p>The people you'll see when you visit.</p>",
+    "items": [
+      {
+        "type": "TeamMember",
+        "props": {
+          "id": "team-member-0",
+          "name": "Your name",
+          "role": "What you do",
+          "text": "<p>A sentence or two about them: what they love about the job.</p>"
+        }
+      },
+      {
+        "type": "TeamMember",
+        "props": {
+          "id": "team-member-1",
+          "name": "Your name",
+          "role": "What you do",
+          "text": "<p>A sentence or two about them: what they love about the job.</p>"
+        }
+      },
+      {
+        "type": "TeamMember",
+        "props": {
+          "id": "team-member-2",
+          "name": "Your name",
+          "role": "What you do",
+          "text": "<p>A sentence or two about them: what they love about the job.</p>"
+        }
+      }
+    ]
+  },
+  "Pricing": {
+    "variant": "cards",
+    "colors": "page",
+    "overlay": "60",
+    "overlayColor": "base",
+    "contentWidth": "wide",
+    "title": "Prices",
+    "text": "<p>Simple prices, no surprises.</p>",
+    "items": [
+      {
+        "type": "PricingPlan",
+        "props": {
+          "id": "pricing-plan-0",
+          "name": "Basic",
+          "price": "£20",
+          "period": "a visit",
+          "details": "<p>Say what's included, so customers can compare.</p>",
+          "buttonLabel": "Book now",
+          "featured": false,
+          "badge": "Recommended"
+        }
+      },
+      {
+        "type": "PricingPlan",
+        "props": {
+          "id": "pricing-plan-1",
+          "name": "Standard",
+          "price": "£35",
+          "period": "a visit",
+          "details": "<p>Say what's included, so customers can compare.</p>",
+          "buttonLabel": "Book now",
+          "featured": true,
+          "badge": "Recommended"
+        }
+      },
+      {
+        "type": "PricingPlan",
+        "props": {
+          "id": "pricing-plan-2",
+          "name": "Premium",
+          "price": "£50",
+          "period": "a visit",
+          "details": "<p>Say what's included, so customers can compare.</p>",
+          "buttonLabel": "Book now",
+          "featured": false,
+          "badge": "Recommended"
+        }
+      }
+    ]
+  },
+  "Logos": {
+    "variant": "row",
+    "colors": "page",
+    "overlay": "60",
+    "overlayColor": "base",
+    "contentWidth": "wide",
+    "title": "As seen in",
+    "items": [
+      {
+        "type": "Logo",
+        "props": {
+          "id": "logo-0"
+        }
+      },
+      {
+        "type": "Logo",
+        "props": {
+          "id": "logo-1"
+        }
+      },
+      {
+        "type": "Logo",
+        "props": {
+          "id": "logo-2"
+        }
+      },
+      {
+        "type": "Logo",
+        "props": {
+          "id": "logo-3"
+        }
+      }
+    ]
+  },
+  "Stats": {
+    "variant": "row",
+    "colors": "page",
+    "overlay": "60",
+    "overlayColor": "base",
+    "contentWidth": "wide",
+    "title": "In numbers",
+    "text": "<p>A few things we're proud of.</p>",
+    "items": [
+      {
+        "type": "Stat",
+        "props": {
+          "id": "stat-0",
+          "number": "15",
+          "label": "years in business"
+        }
+      },
+      {
+        "type": "Stat",
+        "props": {
+          "id": "stat-1",
+          "number": "500+",
+          "label": "happy customers"
+        }
+      },
+      {
+        "type": "Stat",
+        "props": {
+          "id": "stat-2",
+          "number": "4.9",
+          "label": "average review"
+        }
+      }
+    ]
+  },
+  "AnnouncementBar": {
+    "colors": "page",
+    "overlay": "60",
+    "overlayColor": "base",
+    "text": "Closed 24–26 December. Back on the 27th.",
+    "lastDay": "",
+    "contentWidth": "full",
+    "padding": {
+      "top": "none",
+      "bottom": "none"
+    }
+  },
+  "LatestPosts": {
+    "variant": "cards",
+    "colors": "page",
+    "overlay": "60",
+    "overlayColor": "base",
+    "title": "Latest posts",
+    "count": "3",
+    "showPicture": true,
+    "showDate": true,
+    "showSummary": true,
+    "allPosts": true,
+    "contentWidth": "wide"
+  },
+  "ContactButtons": {
+    "colors": "page",
+    "call": true,
+    "phone": "",
+    "whatsapp": false,
+    "whatsappNumber": "",
+    "email": true,
+    "emailAddress": "",
+    "contentWidth": "full",
+    "padding": {
+      "top": "none",
+      "bottom": "none"
+    }
+  },
+  "Steps": {
+    "variant": "steps",
+    "colors": "page",
+    "overlay": "60",
+    "overlayColor": "base",
+    "contentWidth": "wide",
+    "title": "How it works",
+    "text": "<p>Getting started with us is simple.</p>",
+    "items": [
+      {
+        "type": "Step",
+        "props": {
+          "id": "step-0",
+          "title": "Get in touch",
+          "text": "<p>Call or send us a message, and tell us what you need.</p>"
+        }
+      },
+      {
+        "type": "Step",
+        "props": {
+          "id": "step-1",
+          "title": "Get a quote",
+          "text": "<p>We'll talk it through and tell you what it costs, with no obligation.</p>"
+        }
+      },
+      {
+        "type": "Step",
+        "props": {
+          "id": "step-2",
+          "title": "We get to work",
+          "text": "<p>We do the job when it suits you, and make sure you're happy with it.</p>"
+        }
+      }
+    ]
+  },
+  "Menu": {
+    "colors": "page",
+    "overlay": "60",
+    "overlayColor": "base",
+    "contentWidth": "narrow",
+    "title": "Our menu",
+    "text": "<p>Everything is made here, fresh each day.</p>",
+    "items": [
+      {
+        "type": "MenuItem",
+        "props": {
+          "id": "menu-item-0",
+          "heading": "Breakfast",
+          "name": "Eggs on toast",
+          "price": "£6.50",
+          "description": "<p>Poached, fried or scrambled, on sourdough toast.</p>"
+        }
+      },
+      {
+        "type": "MenuItem",
+        "props": {
+          "id": "menu-item-1",
+          "heading": "",
+          "name": "Porridge",
+          "price": "£5.00",
+          "description": "<p>With berries and honey.</p>"
+        }
+      },
+      {
+        "type": "MenuItem",
+        "props": {
+          "id": "menu-item-2",
+          "heading": "Drinks",
+          "name": "Coffee",
+          "price": "£2.80",
+          "description": "<p>Espresso, americano, flat white or latte.</p>"
+        }
+      },
+      {
+        "type": "MenuItem",
+        "props": {
+          "id": "menu-item-3",
+          "heading": "",
+          "name": "Tea",
+          "price": "£2.50",
+          "description": "<p>A pot of breakfast tea, Earl Grey or peppermint.</p>"
+        }
+      }
+    ]
+  }
+}
