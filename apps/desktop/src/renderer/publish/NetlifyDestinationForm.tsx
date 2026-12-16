@@ -113,6 +113,12 @@ type NetlifyValues = {
 /** The value of the site picker's last choice, a new site. */
 const NEW_SITE = "new";
 
+/**
+ * The load given while there's no sign-in, which {@link useLoaded} never calls: it asks nothing
+ * without a key. Called anyway, it would never answer, rather than log a failure that isn't one.
+ */
+const unasked = () => new Promise<never>(() => undefined);
+
 /** The longest name Netlify takes for a site (its subdomain). */
 const SITE_NAME_MAX = 63;
 
@@ -187,14 +193,16 @@ export function NetlifyDestinationForm({
 
   // The account's sites, once there's a sign-in to ask with. Keyed on the sign-in and `sites`, not
   // the Netlify API object, so one made again on a render asks no more. A call that fails is
-  // logged (#2009).
+  // logged (#2009). The key and the load come from the one sign-in: without it there's no key, so
+  // nothing is asked.
   const { sites: listSites } = netlify;
-  const read = useLoaded(
-    account === undefined ? undefined : [account, listSites],
-    // Asked only with a sign-in: without one, the key is undefined and nothing is asked.
-    () => (account === undefined ? Promise.reject(new Error("No sign-in")) : listSites(account)),
-    { context: "publish.netlify.sites" },
-  );
+  const listing =
+    account === undefined
+      ? undefined
+      : { key: [account, listSites], load: () => listSites(account) };
+  const read = useLoaded(listing?.key, listing?.load ?? unasked, {
+    context: "publish.netlify.sites",
+  });
   const sites: Sites = account === undefined ? undefined : read;
 
   const signIn = async (via: "browser" | "token", token = "") => {
