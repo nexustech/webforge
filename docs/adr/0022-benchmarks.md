@@ -36,9 +36,9 @@ Vitest 5 changed its benchmarks. They are tests in `*.bench.ts` files, run by `v
    - `bench/thresholds.json` gives a benchmark more room, with the spread that needed it.
    - Nightly, and from "Run workflow", the base is the commit itself, so the job measures the runner's own spread.
    - When the base has no `bench/` yet, the head runs once and nothing is compared.
-   - Only like is compared with like (#2226): two runs whose benchmarks ran bundled (decision 5), or two that didn't. Each result says whether it ran bundled, so a run's results can't be mistaken for another's. A pair that differs is timed and shown, but passes, and the report says why.
-     - On CI that's only the run of the PR that brought the bundling, whose base predates it. A PR's head is its merge with `main`, so every later PR has the bundling on both sides.
-     - Locally, it's a comparison across that change in either direction. The report says what would make the pair comparable.
+   - Only like is compared with like (#2226): two runs whose benchmarks ran bundled (decision 5), or two that didn't. Each result says whether it ran bundled, so a run's results can't be mistaken for another's.
+     - One mix passes: a base through the runner against a bundled head, the run of the PR that brought the bundling. It's timed, not gated, with a warning on the run's page.
+     - Any other mix fails, saying why. A PR's head is its merge with `main`, so once the base is bundled, a head that isn't means something broke, such as a benchmark that writes its result without `measure()`.
 4. **The §10 budgets aren't asserted by the benchmarks.** Each prints its budget beside its median. The budgets are checked where §10 means them: the app's own end-to-end timings (`pnpm e2e:perf`), on the Windows and macOS reference machines (5.1's later parts). They fail the job on Windows, and on macOS are reported only (#2386, ADR 0007's last addendum).
 5. **What's timed: each benchmark bundled, as the app ships its code (#2226).** vitest loads code through vite's module runner, which exports each name as a getter and rewrites every call to an imported function to go through it. So under the runner, every call to an imported helper costs a getter first, and the app's bundles have none of that. #2218 found the gap: PR 2201 moved a check in Site Check's walk into an imported helper, and `site-check-publish` went about 20% slower under the runner, while bundled it didn't change. Unbundled, the runner's own cost was over half of what Site Check's benchmark timed (111–122 ms against 52–53 ms bundled, on one machine, interleaved, 9 Dec 2026).
    - **How:** `pnpm bench` runs `bench/build.ts` first. It bundles each `bench/src/*.bench.ts` with rolldown (vite's own version) into one file, `bench/dist/<name>.bench.mjs`, and `vitest bench` runs those. Only each file's entry goes through the runner. A benchmark's own code and everything it calls are one module, as in the app.
@@ -47,7 +47,7 @@ Vitest 5 changed its benchmarks. They are tests in `*.bench.ts` files, run by `v
    - **With main's options for every benchmark,** as main's bundle is built, where the export worker and the storage writer run. The history, Site Check and the theme's contrast run in the renderer, whose bundle differs in its target (Chrome's) but lowers no more syntax, so it times the same:
      - the Node of the app's Electron as the target (`node24.18`, electron-vite's for Electron 45);
      - the automatic JSX runtime (`react-jsx`), as the site components compile;
-     - `NODE_ENV` as `production`;
+     - `NODE_ENV` as `production`: React's production build, which the renderer ships. Main's bundle picks React's build at run time today, and gets the development one (#2539);
      - readable and with source maps, so a failure's stack names the source.
    - **Nothing a benchmark times is shaken out:** `__PURE__` annotations are ignored (`treeshake.annotations: false`). React's `jsx` calls carry them, and a benchmark whose body called one without using its result would time nothing. The bundled-against-unbundled table under _Consequences_ is the check: no benchmark came out near nothing.
    - **No React Compiler:** the renderer's bundle compiles the editor's components with it (ADR 0010), but no benchmark times one.
@@ -94,7 +94,7 @@ Vitest 5 changed its benchmarks. They are tests in `*.bench.ts` files, run by `v
   | Site Check's rules over 1 ms (23) | 1.6–17.7 ms | 0.8–9.9 ms | ×0.25 to ×0.72 |
   | theme-contrast-whole-palette      | 16.8 ms     | 15.3 ms    | ×0.91          |
   - All 50 ran bundled, and none came out near nothing, as a body shaken empty would.
-  - **The export's ×0.38 is mostly React's production build,** which the app ships and vitest doesn't load: bundled with React's development build instead, it took 799 ms.
+  - **The export's ×0.38 is mostly React's production build,** which the renderer ships and vitest doesn't load; main's bundle picks React's build at run time today (#2539). Bundled with React's development build instead, it took 799 ms.
   - **Site Check's ×0.25 to ×0.72** is the runner's getters in its walks (#2218).
   - Benchmarks under 0.05 ms move by more than that with noise alone, so they aren't in the table.
 - Results stay out of git (`bench/results/` is ignored).

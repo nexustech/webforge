@@ -73,7 +73,8 @@ await build(
         target: "node24.18",
         // The site components' JSX, as their own tsconfig compiles it (`react-jsx`).
         jsx: "react-jsx",
-        // React's production build, as the app's bundles have, not its development checks.
+        // React's production build, which the renderer ships, not its development checks. Main's
+        // bundle picks React's build at run time today, and gets the development one (#2539).
         define: {
           "process.env.NODE_ENV": JSON.stringify("production"),
           // Each result says it ran bundled (`measure.ts`), so two runs are compared only if both

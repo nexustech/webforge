@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { benchResultSchema } from "@webforge/tools/lib/bench-result";
 import type { TestContext } from "vitest";
 
 // One benchmark of the suite (5.1, standards §5): run, written to `results/<name>.json`, and its
@@ -38,10 +39,8 @@ export async function measure(
   const file = join(import.meta.dirname, "..", "results", `${name}.json`);
   const result = await bench(name, { writeResult: file }, fn).run(run);
   if (BUNDLED) {
-    writeFileSync(
-      file,
-      JSON.stringify({ ...JSON.parse(readFileSync(file, "utf8")), bundled: true }),
-    );
+    const written = benchResultSchema.parse(JSON.parse(readFileSync(file, "utf8")));
+    writeFileSync(file, JSON.stringify({ ...written, bundled: true }));
   }
   const median = result.latency.p50 ?? result.latency.mean;
   console.log(

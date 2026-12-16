@@ -528,6 +528,9 @@ importers:
       '@webforge/themes':
         specifier: workspace:*
         version: link:../packages/themes
+      '@webforge/tools':
+        specifier: workspace:*
+        version: link:../tools
       better-sqlite3:
         specifier: 'catalog:'
         version: 13.0.3

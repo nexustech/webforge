@@ -10,15 +10,17 @@
 // runs, can't fail CI alone.
 //
 // Only like is compared with like (#2226): runs whose benchmarks were bundled (ADR 0022 decision
-// 5), or runs that weren't. Through vitest's module runner they're slower, so a pair that differs
-// is timed, not gated. On CI that's only the run of the PR that brought the bundling (its base
-// predates it): a PR's head is its merge with `main`, so it has the bundling once `main` does.
-// Locally, it's any comparison across that change.
+// 5), or runs that weren't. The one mix that passes is a base through vitest's module runner
+// against a bundled head, the change that brought the bundling: it's timed, not gated, with a
+// warning. Any other fails: once the base is bundled, a head that isn't means something broke,
+// such as a result written without `measure()`.
 //
-// This file has no relative imports so Node can run it directly with type stripping.
+// This file has no relative imports so Node can run it directly with type stripping: it imports
+// its own package's modules by name.
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
+import { benchResultSchema } from "@webforge/tools/lib/bench-result";
 import { z } from "zod";
 
 /** How much slower a benchmark may be, and the slowdown in milliseconds under which it never counts. */
@@ -46,20 +48,14 @@ export function parseThresholds(json: string): Thresholds {
   return (name) => own[name] ?? DEFAULT_THRESHOLD;
 }
 
-const resultSchema = z.object({
-  latency: z.object({ p50: z.number().nonnegative().optional(), mean: z.number().nonnegative() }),
-  /** Written by `bench/src/measure.ts` when the benchmark ran bundled (#2226). */
-  bundled: z.literal(true).optional(),
-});
-
 /** Each result in a run's results folder, by its benchmark's name (the file's, less `.json`). */
-function results(dir: string): [string, z.infer<typeof resultSchema>][] {
+function results(dir: string): [string, z.infer<typeof benchResultSchema>][] {
   return readdirSync(dir)
     .filter((file) => file.endsWith(".json"))
     .sort()
     .map((file) => [
       basename(file, ".json"),
-      resultSchema.parse(JSON.parse(readFileSync(join(dir, file), "utf8"))),
+      benchResultSchema.parse(JSON.parse(readFileSync(join(dir, file), "utf8"))),
     ]);
 }
 
@@ -68,9 +64,13 @@ export function readRun(dir: string): Map<string, number> {
   return new Map(results(dir).map(([name, { latency }]) => [name, latency.p50 ?? latency.mean]));
 }
 
-/** Whether every benchmark of the run in `dir` ran bundled (ADR 0022 decision 5, #2226). */
+/**
+ * Whether every benchmark of the run in `dir` ran bundled (ADR 0022 decision 5, #2226). A folder
+ * with no results didn't.
+ */
 export function ranBundled(dir: string): boolean {
-  return results(dir).every(([, result]) => result.bundled === true);
+  const all = results(dir);
+  return all.length > 0 && all.every(([, result]) => result.bundled === true);
 }
 
 /** Whether `head` is too slow against `base` under `threshold`. */
@@ -151,6 +151,8 @@ function foldersAfter(args: readonly string[], flag: string): string[] {
 export function compareFromArgs(args: readonly string[]): {
   readonly ok: boolean;
   readonly report: string;
+  /** Said on the run's page as well: the gate was skipped. */
+  readonly warning?: string;
 } {
   const [thresholdsFile] = foldersAfter(args, "--thresholds");
   const thresholds =
@@ -160,13 +162,29 @@ export function compareFromArgs(args: readonly string[]): {
   const base = foldersAfter(args, "--base");
   const head = foldersAfter(args, "--head");
   const comparisons = compareRuns(base.map(readRun), head.map(readRun), thresholds);
-  const bundled = [...base, ...head].map(ranBundled);
-  if (bundled.includes(true) && bundled.includes(false)) {
+  const baseBundled = base.map(ranBundled);
+  const headBundled = head.map(ranBundled);
+  const all = [...baseBundled, ...headBundled];
+  if (all.includes(true) && all.includes(false)) {
+    const table = formatComparison(comparisons, false);
+    if (!baseBundled.includes(true) && !headBundled.includes(false)) {
+      const warning =
+        "Not gated: the base's benchmarks ran through vitest's module runner and the head's " +
+        "bundled, the change that bundles them (#2226, ADR 0022 decision 5).";
+      return { ok: true, report: `${warning}\n\n${table}`, warning };
+    }
+    const how = (flags: readonly boolean[]) =>
+      flags.every(Boolean)
+        ? "bundled"
+        : flags.some(Boolean)
+          ? "partly bundled"
+          : "through vitest's module runner";
     return {
-      ok: true,
+      ok: false,
       report:
-        "Not comparable, so not gated: some runs' benchmarks ran bundled, some through vitest's " +
-        `module runner (#2226, ADR 0022 decision 5).\n\n${formatComparison(comparisons, false)}`,
+        `Not comparable: the base's benchmarks ran ${how(baseBundled)}, the head's ${how(headBundled)}. ` +
+        "Each side runs bundled, or a base from before the bundling against a bundled head; a result " +
+        `written without measure() isn't marked bundled (#2226, ADR 0022 decision 5).\n\n${table}`,
     };
   }
   const regressed = comparisons.filter((each) => each.regressed);
@@ -180,7 +198,9 @@ export function compareFromArgs(args: readonly string[]): {
 }
 
 if (import.meta.main) {
-  const { ok, report } = compareFromArgs(process.argv.slice(2));
+  const { ok, report, warning } = compareFromArgs(process.argv.slice(2));
   (ok ? console.log : console.error)(report);
+  // GitHub shows it on the run's page.
+  if (warning !== undefined) console.log(`::warning::${warning}`);
   if (!ok) process.exitCode = 1;
 }

@@ -145,27 +145,46 @@ describe("compareFromArgs: the command line CI runs", () => {
     expect(compareFromArgs(["--base", ...base, "--head", ...head]).ok).toBe(false);
   });
 
-  // Each round's [base, head] bundled or not: across the sides, and within one (#2226).
-  it.each<[string, [boolean, boolean], [boolean, boolean]]>([
-    ["a bundled base, a head through the runner", [true, false], [true, false]],
-    ["a base through the runner, a bundled head", [false, true], [false, true]],
-    ["rounds that differ within one side", [true, true], [false, true]],
-  ])("times %s, and gates it not", (_, [base1, head1], [base2, head2]) => {
-    const outcome = compareFromArgs([
+  // Each round's [base, head], bundled or not (#2226).
+  const mixed = (first: [boolean, boolean], second: [boolean, boolean]) =>
+    compareFromArgs([
       "--base",
-      results("base-1", { commit: 10 }, base1),
-      results("base-2", { commit: 10 }, base2),
+      results("base-1", { commit: 21 }, first[0]),
+      results("base-2", { commit: 21 }, second[0]),
       "--head",
-      results("head-1", { commit: 21 }, head1),
-      results("head-2", { commit: 21 }, head2),
+      results("head-1", { commit: 10 }, first[1]),
+      results("head-2", { commit: 10 }, second[1]),
     ]);
-    expect(outcome).toEqual({
+
+  it("times a base through the runner against a bundled head, the change that bundles them, with a warning", () => {
+    const warning =
+      "Not gated: the base's benchmarks ran through vitest's module runner and the head's " +
+      "bundled, the change that bundles them (#2226, ADR 0022 decision 5).";
+    expect(mixed([false, true], [false, true])).toEqual({
       ok: true,
-      report:
-        "Not comparable, so not gated: some runs' benchmarks ran bundled, some through vitest's " +
-        "module runner (#2226, ADR 0022 decision 5).\n\n" +
-        "timed     commit                   best 21.0 ms against 10.0 ms, rounds ×2.10 ×2.10",
+      report: `${warning}\n\ntimed     commit                   best 10.0 ms against 21.0 ms, rounds ×0.48 ×0.48`,
+      warning,
     });
+  });
+
+  it.each<[string, [boolean, boolean], [boolean, boolean], string]>([
+    [
+      "a bundled base, a head through the runner",
+      [true, false],
+      [true, false],
+      "bundled, the head's through vitest's module runner",
+    ],
+    [
+      "rounds that differ within one side",
+      [true, true],
+      [false, true],
+      "partly bundled, the head's bundled",
+    ],
+  ])("fails %s, saying why", (_, first, second, how) => {
+    const outcome = mixed(first, second);
+    expect(outcome.ok).toBe(false);
+    expect(outcome.report).toContain(`Not comparable: the base's benchmarks ran ${how}.`);
+    expect(outcome.warning).toBeUndefined();
   });
 });
 
@@ -199,6 +218,10 @@ describe("readRun", () => {
     expect(ranBundled(dir)).toBe(true);
     // A result left by an older run in the same folder.
     writeFileSync(join(dir, "b.json"), result(false));
+    expect(ranBundled(dir)).toBe(false);
+  });
+
+  it("says a folder with no results didn't run bundled", () => {
     expect(ranBundled(dir)).toBe(false);
   });
 });
