@@ -39,6 +39,12 @@ export type FitCase = {
   readonly changes?: readonly Change[];
   /** What it puts back once it's been checked, whether or not it passed. */
   after?(context: Context): Promise<void>;
+  /**
+   * It changes the seeded site in a way `after` can't put back (removing its destination, which
+   * only a saved password could add again): the app is started again after it, on a fresh seeded
+   * site, so no case depends on the order they run in.
+   */
+  readonly changesTheSite?: true;
   /** Whether it's checked in `round` on this system; every round by default. */
   when?(round: Round): boolean;
 };
@@ -448,6 +454,26 @@ export const CASES: readonly FitCase[] = [
       const publish = await shown(page.getByRole("dialog", { name: "Publish", exact: true }));
       await expect(publish.getByText("Rosa's web host")).toBeVisible();
       return publish;
+    },
+  },
+  // What a site with no destination shows first (#1014): the seeded one removed, as a person would,
+  // and the app started again after it on a fresh site, which has it.
+  {
+    name: "Publish: first destination",
+    kind: "dialog",
+    changesTheSite: true,
+    open: async ({ page }) => {
+      await page.getByRole("banner").getByRole("button", { name: "Publish", exact: true }).click();
+      const publish = page.getByRole("dialog", { name: "Publish", exact: true });
+      await publish
+        .getByRole("button", { name: "Remove \u201cRosa's web host\u201d\u2026" })
+        .click();
+      await page
+        .getByRole("alertdialog")
+        .getByRole("button", { name: "Remove", exact: true })
+        .click();
+      await expect(publish.getByRole("button", { name: "Next", exact: true })).toBeVisible();
+      return shown(publish);
     },
   },
   {
