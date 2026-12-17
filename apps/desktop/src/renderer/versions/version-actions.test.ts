@@ -6,9 +6,21 @@ import type { PreviewApi } from "../../shared/ipc/preview.js";
 import type { ProjectResult } from "../../shared/ipc/project.js";
 import type { VersionSummary, VersionsApi } from "../../shared/ipc/versions.js";
 import { starterSite } from "../../shared/starter-site.js";
+import { setFailureLog } from "../log.js";
 import { endSiteOpening, openSiteWith } from "../start/index.js";
 import { sessionWith } from "../testing/fixtures.js";
 import { createVersionActions } from "./version-actions.js";
+
+// What the person is told: notices, and a progress notice while something is under way.
+const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }));
+vi.mock("@webforge/editor-ui", async (original) => ({
+  ...(await original<typeof import("@webforge/editor-ui")>()),
+  toast,
+}));
+const workingNotice = vi.hoisted(() =>
+  vi.fn((_message: string, _options?: { after?: number }) => () => undefined),
+);
+vi.mock("./working-notice.js", () => ({ workingNotice }));
 
 const SESSION_ID = "5d1c6e2a-3b4f-4c5d-8e9f-0a1b2c3d4e5f";
 const HOSTILE = '<p>Hi<script>alert(1)</script><img src="x" onerror="alert(1)"></p>';
@@ -54,11 +66,8 @@ function setUp(
     dismissCleanUp: vi.fn(),
   };
   const working = vi.fn();
-  const notify = {
-    success: vi.fn(),
-    error: vi.fn(),
-    working: vi.fn((_message: string, _options?: { after?: number }) => working),
-  };
+  workingNotice.mockImplementation(() => working);
+  const notify = { success: toast.success, error: toast.error, working: workingNotice };
   const restart = vi.fn();
   const republish = vi.fn();
   const showHistory = vi.fn();
@@ -68,7 +77,6 @@ function setUp(
     sessionId: () => SESSION_ID,
     session,
     list,
-    notify,
     restart,
     republish,
     showHistory,
@@ -111,7 +119,10 @@ function siteAndVersion() {
 }
 
 // An open that worked would start the window over, ending the wait; tests end it by hand (#1788).
-afterEach(endSiteOpening);
+afterEach(() => {
+  endSiteOpening();
+  vi.clearAllMocks();
+});
 describe("Version History's actions (4.6)", () => {
   it("saves the person's version by its name, once the canvas's edit has ended", async () => {
     const { actions, versions, flush, list, notify, showHistory } = setUp();
@@ -627,6 +638,90 @@ describe("Version History's actions (4.6)", () => {
     expect(await failed.actions.cleanUp()).toBe(false);
     expect(failed.notify.error).toHaveBeenCalledWith(t("versionHistory.cleanUpFailed"));
     expect(failed.working).toHaveBeenCalledOnce();
+  });
+
+  describe("a call to main that failed (#2596)", () => {
+    /** What was logged, by where. */
+    const logging = () => {
+      const logged: string[] = [];
+      setFailureLog(async (context) => {
+        logged.push(context);
+        return null;
+      });
+      return logged;
+    };
+    afterEach(() => setFailureLog(undefined));
+    const gone = () => Promise.reject(new Error("gone"));
+
+    it.each([
+      [
+        "save",
+        "versions.save",
+        t("versionHistory.saveFailed"),
+        (actions: ReturnType<typeof setUp>["actions"]) => actions.save("Before"),
+      ],
+      [
+        "update",
+        "versions.update",
+        t("versionHistory.updateFailed"),
+        (actions: ReturnType<typeof setUp>["actions"]) => actions.keep(summary(), true),
+      ],
+      [
+        "delete",
+        "versions.delete",
+        t("versionHistory.deleteFailed"),
+        (actions: ReturnType<typeof setUp>["actions"]) => actions.remove(summary()),
+      ],
+      [
+        "cleanUp",
+        "versions.cleanUp",
+        t("versionHistory.cleanUpFailed"),
+        (actions: ReturnType<typeof setUp>["actions"]) => actions.cleanUp(),
+      ],
+      [
+        "readSite",
+        "versions.readSite",
+        t("versionHistory.unreadable.invalid"),
+        (actions: ReturnType<typeof setUp>["actions"]) => actions.preview(summary()),
+      ],
+    ] as const)("%s: logged once as %s, and said once", async (call, context, said, act) => {
+      const logged = logging();
+      const { actions, notify, list } = setUp(fakeVersions({ [call]: vi.fn(gone) }));
+      expect(await act(actions)).toBe(false);
+      expect(logged).toEqual([context]);
+      expect(notify.error).toHaveBeenCalledExactlyOnceWith(said);
+      expect(notify.success).not.toHaveBeenCalled();
+      // Clean Up lists the versions again whatever happened; the others only once main answered.
+      expect(list.refresh).toHaveBeenCalledTimes(call === "cleanUp" ? 1 : 0);
+    });
+
+    it("previewing: logged once, and said once", async () => {
+      const logged = logging();
+      const { site, version } = siteAndVersion();
+      const { actions, preview, notify } = setUp(
+        fakeVersions({ readSite: vi.fn(async () => ({ status: "ok" as const, site: version })) }),
+        site,
+      );
+      preview.openVersion.mockImplementationOnce(gone);
+      expect(await actions.preview(summary())).toBe(false);
+      expect(logged).toEqual(["versions.preview"]);
+      expect(notify.error).toHaveBeenCalledExactlyOnceWith(t("versionHistory.previewFailed"));
+    });
+
+    it("a picture: logged, and nothing said", async () => {
+      const logged = logging();
+      const { version } = siteAndVersion();
+      const { actions, notify, list } = setUp(
+        fakeVersions({
+          readSite: vi.fn(async () => ({ status: "ok" as const, site: version })),
+          addPicture: vi.fn(gone),
+        }),
+      );
+      expect(await actions.addPicture(summary().id, version.homePageId)).toBe(false);
+      expect(logged).toEqual(["versions.addPicture"]);
+      expect(notify.error).not.toHaveBeenCalled();
+      expect(list.refresh).not.toHaveBeenCalled();
+    });
   });
 
   it("tries the theme changes' version again when it couldn't be saved", async () => {

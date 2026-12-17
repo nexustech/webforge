@@ -1,4 +1,3 @@
-import { toast } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { type PageId, VERSION_NAME_MAX } from "@webforge/model";
 import { createElement } from "react";
@@ -19,7 +18,6 @@ import { createVersionActions } from "./version-actions.js";
 import { createVersionList } from "./version-list.js";
 import { versionPictures } from "./version-pictures.js";
 import { registerVersionSettings } from "./versions-settings.js";
-import { workingNotice } from "./working-notice.js";
 
 /**
  * Version History (F-SITE-4, 4.6): its panel beside Undo History, File → Save Version…
@@ -43,11 +41,6 @@ export const versionHistoryArea: Area<WindowContext> = {
         sessionId: siteSession,
         session,
         list,
-        notify: {
-          success: (message, next) => toast.success(message, next),
-          error: (message) => toast.error(message),
-          working: workingNotice,
-        },
         restart: () => window.location.reload(),
         republish: (version) => publishing.republish(version),
         showHistory: () => void commands.run(COMMAND_IDS.versionHistory),

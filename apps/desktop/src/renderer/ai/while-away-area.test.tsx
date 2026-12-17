@@ -68,7 +68,6 @@ function setUp(listed: readonly VersionSummary[] = [BEFORE], listing: "ok" | "fa
       refresh: vi.fn(async () => undefined),
       dismissCleanUp: vi.fn(),
     },
-    notify: { success: vi.fn(), error: vi.fn(), working: vi.fn(() => vi.fn()) },
     restart: vi.fn(),
     republish: vi.fn(),
     showHistory: vi.fn(),
