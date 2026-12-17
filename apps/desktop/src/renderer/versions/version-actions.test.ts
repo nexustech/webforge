@@ -67,7 +67,6 @@ function setUp(
   };
   const working = vi.fn();
   workingNotice.mockImplementation(() => working);
-  const notify = { success: toast.success, error: toast.error, working: workingNotice };
   const restart = vi.fn();
   const republish = vi.fn();
   const showHistory = vi.fn();
@@ -89,7 +88,6 @@ function setUp(
     session,
     flush,
     list,
-    notify,
     working,
     restart,
     republish,
@@ -125,7 +123,7 @@ afterEach(() => {
 });
 describe("Version History's actions (4.6)", () => {
   it("saves the person's version by its name, once the canvas's edit has ended", async () => {
-    const { actions, versions, flush, list, notify, showHistory } = setUp();
+    const { actions, versions, flush, list, showHistory } = setUp();
 
     expect(await actions.save("Before the menu")).toBe(true);
 
@@ -136,7 +134,7 @@ describe("Version History's actions (4.6)", () => {
     });
     expect(list.refresh).toHaveBeenCalledOnce();
     // It worked, and where the version is now, with a button there (#1740).
-    expect(notify.success).toHaveBeenCalledWith(
+    expect(toast.success).toHaveBeenCalledWith(
       t("versionHistory.saved", { name: "Before the menu" }),
       {
         description: t("versionHistory.savedNext"),
@@ -150,7 +148,7 @@ describe("Version History's actions (4.6)", () => {
       fakeVersions({ save: async () => ({ status: "failed", reason: "read-only" }) }),
     );
     expect(await readOnly.actions.save("Mine")).toBe(false);
-    expect(readOnly.notify.error).toHaveBeenCalledWith(t("versionHistory.readOnly"));
+    expect(toast.error).toHaveBeenCalledWith(t("versionHistory.readOnly"));
 
     const thrown = setUp(
       fakeVersions({
@@ -160,13 +158,13 @@ describe("Version History's actions (4.6)", () => {
       }),
     );
     expect(await thrown.actions.save("Mine")).toBe(false);
-    expect(thrown.notify.error).toHaveBeenCalledWith(t("versionHistory.saveFailed"));
+    expect(toast.error).toHaveBeenCalledWith(t("versionHistory.saveFailed"));
   });
 
   it("restores a version as one undo step, after a version of the site as it is now (F-SITE-4)", async () => {
     const { site, version, about: gone } = siteAndVersion();
     const order: string[] = [];
-    const { actions, session, notify, doc, working } = setUp(
+    const { actions, session, doc, working } = setUp(
       fakeVersions({
         readSite: async () => {
           order.push("read");
@@ -187,7 +185,7 @@ describe("Version History's actions (4.6)", () => {
 
     expect(order).toEqual(["read", "before-restore: true"]);
     // Said once it has taken a second, until the site is swapped (#1745).
-    expect(notify.working).toHaveBeenCalledWith(
+    expect(workingNotice).toHaveBeenCalledWith(
       t("versionHistory.restoring", { name: "Before the menu" }),
       { after: LOADING_DELAY_MS },
     );
@@ -202,7 +200,7 @@ describe("Version History's actions (4.6)", () => {
     expect(session.history.entries().map((entry) => entry.label)).toEqual([
       t("versionHistory.history.restored", { name: "Before the menu" }),
     ]);
-    expect(notify.success).toHaveBeenCalledWith(
+    expect(toast.success).toHaveBeenCalledWith(
       t("versionHistory.restored", { name: "Before the menu" }),
     );
 
@@ -212,7 +210,7 @@ describe("Version History's actions (4.6)", () => {
 
   it("restores unasked with a notice that offers Undo, in place of its success (#2543)", async () => {
     const { site, version } = siteAndVersion();
-    const { actions, session, notify, doc } = setUp(
+    const { actions, session, doc } = setUp(
       fakeVersions({ readSite: async () => ({ status: "ok", site: version }) }),
       site,
     );
@@ -228,14 +226,14 @@ describe("Version History's actions (4.6)", () => {
         unasked: true,
       }),
     ]);
-    expect(notify.success).not.toHaveBeenCalled();
+    expect(toast.success).not.toHaveBeenCalled();
     session.history.undo();
     expect(doc()).toEqual(before);
   });
 
   it("previews a version's site as it was, its rich text cleaned, at the page shown (F-SITE-4)", async () => {
     const { site, version } = siteAndVersion();
-    const { actions, preview, notify, session } = setUp(
+    const { actions, preview, session } = setUp(
       fakeVersions({ readSite: async () => ({ status: "ok", site: version }) }),
       site,
     );
@@ -247,14 +245,14 @@ describe("Version History's actions (4.6)", () => {
     expect(page).toBe("index.html");
     expect(JSON.stringify(content)).toContain("As it was");
     expect(JSON.stringify(content)).not.toContain("<script>");
-    expect(notify.error).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
     // Nothing of the site changes.
     expect(session.history.entries()).toEqual([]);
   });
 
   it("gives a saved version its picture, from its own site at the page shown, and lists it again (#1561)", async () => {
     const { site, version, about } = siteAndVersion();
-    const { actions, versions, list, notify, session } = setUp(
+    const { actions, versions, list, session } = setUp(
       fakeVersions({ readSite: async () => ({ status: "ok", site: version }) }),
       site,
     );
@@ -271,7 +269,7 @@ describe("Version History's actions (4.6)", () => {
     // A page the version didn't have yet: its home page instead.
     expect(await actions.addPicture("v1", about)).toBe(true);
     expect(calls[1]?.[3]).toBe("index.html");
-    expect(notify.error).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
     expect(session.history.entries()).toEqual([]);
   });
 
@@ -308,8 +306,8 @@ describe("Version History's actions (4.6)", () => {
     expect(await unmade.actions.addPicture("v1", version.homePageId)).toBe(false);
     expect(unmade.versions.addPicture).not.toHaveBeenCalled();
 
-    for (const { notify, list } of [gone, undrawn, broken, unmade]) {
-      expect(notify.error).not.toHaveBeenCalled();
+    for (const { list } of [gone, undrawn, broken, unmade]) {
+      expect(toast.error).not.toHaveBeenCalled();
       expect(list.refresh).not.toHaveBeenCalled();
     }
   });
@@ -322,11 +320,11 @@ describe("Version History's actions (4.6)", () => {
       "failed",
     );
     expect(await failed.actions.preview(summary())).toBe(false);
-    expect(failed.notify.error).toHaveBeenCalledWith(t("versionHistory.previewFailed"));
+    expect(toast.error).toHaveBeenCalledWith(t("versionHistory.previewFailed"));
 
     const gone = setUp();
     expect(await gone.actions.preview(summary())).toBe(false);
-    expect(gone.notify.error).toHaveBeenCalledWith(t("versionHistory.unreadable.gone"));
+    expect(toast.error).toHaveBeenCalledWith(t("versionHistory.unreadable.gone"));
     expect(gone.preview.openVersion).not.toHaveBeenCalled();
   });
 
@@ -343,7 +341,7 @@ describe("Version History's actions (4.6)", () => {
     [{ status: "unreadable", reason: "invalid" } as const, t("versionHistory.unreadable.invalid")],
     [{ status: "failed", reason: "unknown" } as const, t("versionHistory.unreadable.invalid")],
   ])("restores nothing from a version that doesn't read (%o)", async (read, message) => {
-    const { actions, versions, session, notify, working } = setUp(
+    const { actions, versions, session, working } = setUp(
       fakeVersions({ readSite: async () => read }),
     );
 
@@ -351,14 +349,14 @@ describe("Version History's actions (4.6)", () => {
     // Its notice goes, whatever happened.
     expect(working).toHaveBeenCalledOnce();
 
-    expect(notify.error).toHaveBeenCalledWith(message);
+    expect(toast.error).toHaveBeenCalledWith(message);
     expect(versions.save).not.toHaveBeenCalled();
     expect(session.history.entries()).toEqual([]);
   });
 
   it("restores nothing when the site as it is now can't be saved first", async () => {
     const { site, version } = siteAndVersion();
-    const { actions, session, notify } = setUp(
+    const { actions, session } = setUp(
       fakeVersions({
         readSite: async () => ({ status: "ok", site: version }),
         save: async () => ({ status: "failed", reason: "unknown" }),
@@ -368,7 +366,7 @@ describe("Version History's actions (4.6)", () => {
 
     expect(await actions.restore(summary())).toBe(false);
 
-    expect(notify.error).toHaveBeenCalledWith(t("versionHistory.restore.notSaved"));
+    expect(toast.error).toHaveBeenCalledWith(t("versionHistory.restore.notSaved"));
     expect(session.history.entries()).toEqual([]);
   });
 
@@ -387,7 +385,7 @@ describe("Version History's actions (4.6)", () => {
   });
 
   it("renames a version, putting back the name it was saved with for that one or none (#1484)", async () => {
-    const { actions, versions, list, notify, doc } = setUp();
+    const { actions, versions, list, doc } = setUp();
     const before = summary({ name: "Before deleting 3 pages", reason: "before-site-wide" });
     const site = doc();
 
@@ -411,13 +409,13 @@ describe("Version History's actions (4.6)", () => {
     expect(versions.update).not.toHaveBeenCalled();
 
     // No notice, and no undo step: the row shows it, and the site didn't change.
-    expect(notify.success).not.toHaveBeenCalled();
+    expect(toast.success).not.toHaveBeenCalled();
     expect(doc()).toBe(site);
   });
 
   it("keeps a version and stops, and says when the site is read-only or it went wrong (#1494)", async () => {
     const versions = fakeVersions();
-    const { actions, notify } = setUp(versions);
+    const { actions } = setUp(versions);
     const daily = summary({ name: "", reason: "daily" });
 
     expect(await actions.keep(daily, true)).toBe(true);
@@ -425,15 +423,15 @@ describe("Version History's actions (4.6)", () => {
 
     vi.mocked(versions.update).mockResolvedValueOnce({ status: "failed", reason: "read-only" });
     expect(await actions.keep(daily, false)).toBe(false);
-    expect(notify.error).toHaveBeenLastCalledWith(t("versionHistory.readOnly.change"));
+    expect(toast.error).toHaveBeenLastCalledWith(t("versionHistory.readOnly.change"));
 
     vi.mocked(versions.update).mockResolvedValueOnce({ status: "failed", reason: "unknown" });
     expect(await actions.rename(daily, "Spring")).toBe(false);
-    expect(notify.error).toHaveBeenLastCalledWith(t("versionHistory.updateFailed"));
+    expect(toast.error).toHaveBeenLastCalledWith(t("versionHistory.updateFailed"));
 
     vi.mocked(versions.update).mockRejectedValueOnce(new Error("gone"));
     expect(await actions.keep(daily, true)).toBe(false);
-    expect(notify.error).toHaveBeenLastCalledWith(t("versionHistory.updateFailed"));
+    expect(toast.error).toHaveBeenLastCalledWith(t("versionHistory.updateFailed"));
 
     // One gone meanwhile is as good as done: the list, read again, shows it gone.
     vi.mocked(versions.update).mockResolvedValueOnce({ status: "not-found" });
@@ -441,14 +439,14 @@ describe("Version History's actions (4.6)", () => {
   });
 
   it("deletes a version, and says so", async () => {
-    const { actions, versions, list, notify } = setUp();
+    const { actions, versions, list } = setUp();
     const version = summary({ name: "", reason: "daily" });
 
     expect(await actions.remove(version)).toBe(true);
 
     expect(versions.delete).toHaveBeenCalledWith(SESSION_ID, version.id);
     expect(list.refresh).toHaveBeenCalledOnce();
-    expect(notify.success).toHaveBeenCalledWith(
+    expect(toast.success).toHaveBeenCalledWith(
       t("versionHistory.deleted", { name: t("versionHistory.reason.daily") }),
     );
 
@@ -456,7 +454,7 @@ describe("Version History's actions (4.6)", () => {
       fakeVersions({ delete: async () => ({ status: "failed", reason: "unknown" }) }),
     );
     expect(await failed.actions.remove(version)).toBe(false);
-    expect(failed.notify.error).toHaveBeenCalledWith(t("versionHistory.deleteFailed"));
+    expect(toast.error).toHaveBeenCalledWith(t("versionHistory.deleteFailed"));
   });
 
   it("opens a version as a new site named after both, and starts the window over with it (P5)", async () => {
@@ -505,14 +503,14 @@ describe("Version History's actions (4.6)", () => {
     const canceled = setUp();
     await canceled.actions.openAsNewSite(summary());
     expect(canceled.restart).not.toHaveBeenCalled();
-    expect(canceled.notify.error).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
 
     const gone = setUp(
       fakeVersions({ openAsNewSite: async () => ({ status: "failed", reason: "not-found" }) }),
     );
     await gone.actions.openAsNewSite(summary());
     expect(gone.restart).not.toHaveBeenCalled();
-    expect(gone.notify.error).toHaveBeenCalledWith(t("versionHistory.openFailed.gone"));
+    expect(toast.error).toHaveBeenCalledWith(t("versionHistory.openFailed.gone"));
   });
 
   it("saves a version before each confirmed change to every page, and one before the first unasked theme change (A21)", async () => {
@@ -561,9 +559,7 @@ describe("Version History's actions (4.6)", () => {
   });
 
   it("takes a version main skips, one from moments ago holding the site, as saved", async () => {
-    const { actions, list, notify } = setUp(
-      fakeVersions({ save: async () => ({ status: "skipped" }) }),
-    );
+    const { actions, list } = setUp(fakeVersions({ save: async () => ({ status: "skipped" }) }));
     const deletePage = {
       action: "Delete page 'About'?",
       confirm: "Delete Page",
@@ -574,7 +570,7 @@ describe("Version History's actions (4.6)", () => {
     await actions.beforeSiteWide(deletePage, { asked: true });
 
     expect(list.refresh).not.toHaveBeenCalled();
-    expect(notify.error).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
   });
 
   it("holds a second unasked theme change until the first one's version is saved", async () => {
@@ -608,7 +604,7 @@ describe("Version History's actions (4.6)", () => {
   });
 
   it("cleans up, saying it's working until it's done, and how much it gave back (P3)", async () => {
-    const { actions, versions, flush, list, notify, working } = setUp(
+    const { actions, versions, flush, list, working } = setUp(
       fakeVersions({
         cleanUp: vi.fn<VersionsApi["cleanUp"]>(async () => ({
           status: "cleaned",
@@ -621,22 +617,22 @@ describe("Version History's actions (4.6)", () => {
 
     expect(flush).toHaveBeenCalledOnce();
     expect(versions.cleanUp).toHaveBeenCalledWith(SESSION_ID);
-    expect(notify.working).toHaveBeenCalledWith(t("versionHistory.cleaningUp"));
+    expect(workingNotice).toHaveBeenCalledWith(t("versionHistory.cleaningUp"));
     expect(working).toHaveBeenCalledOnce();
-    expect(notify.success).toHaveBeenCalledWith(t("versionHistory.cleanedUp", { size: "3.1 MB" }));
+    expect(toast.success).toHaveBeenCalledWith(t("versionHistory.cleanedUp", { size: "3.1 MB" }));
     expect(list.refresh).toHaveBeenCalledOnce();
   });
 
   it("says when Clean up had nothing to give back, or couldn't clean up", async () => {
     const nothing = setUp();
     await nothing.actions.cleanUp();
-    expect(nothing.notify.success).toHaveBeenCalledWith(t("versionHistory.nothingToCleanUp"));
+    expect(toast.success).toHaveBeenCalledWith(t("versionHistory.nothingToCleanUp"));
 
     const failed = setUp(
       fakeVersions({ cleanUp: async () => ({ status: "failed", reason: "unknown" }) }),
     );
     expect(await failed.actions.cleanUp()).toBe(false);
-    expect(failed.notify.error).toHaveBeenCalledWith(t("versionHistory.cleanUpFailed"));
+    expect(toast.error).toHaveBeenCalledWith(t("versionHistory.cleanUpFailed"));
     expect(failed.working).toHaveBeenCalledOnce();
   });
 
@@ -686,11 +682,11 @@ describe("Version History's actions (4.6)", () => {
       ],
     ] as const)("%s: logged once as %s, and said once", async (call, context, said, act) => {
       const logged = logging();
-      const { actions, notify, list } = setUp(fakeVersions({ [call]: vi.fn(gone) }));
+      const { actions, list } = setUp(fakeVersions({ [call]: vi.fn(gone) }));
       expect(await act(actions)).toBe(false);
       expect(logged).toEqual([context]);
-      expect(notify.error).toHaveBeenCalledExactlyOnceWith(said);
-      expect(notify.success).not.toHaveBeenCalled();
+      expect(toast.error).toHaveBeenCalledExactlyOnceWith(said);
+      expect(toast.success).not.toHaveBeenCalled();
       // Clean Up lists the versions again whatever happened; the others only once main answered.
       expect(list.refresh).toHaveBeenCalledTimes(call === "cleanUp" ? 1 : 0);
     });
@@ -698,20 +694,20 @@ describe("Version History's actions (4.6)", () => {
     it("previewing: logged once, and said once", async () => {
       const logged = logging();
       const { site, version } = siteAndVersion();
-      const { actions, preview, notify } = setUp(
+      const { actions, preview } = setUp(
         fakeVersions({ readSite: vi.fn(async () => ({ status: "ok" as const, site: version })) }),
         site,
       );
       preview.openVersion.mockImplementationOnce(gone);
       expect(await actions.preview(summary())).toBe(false);
       expect(logged).toEqual(["versions.preview"]);
-      expect(notify.error).toHaveBeenCalledExactlyOnceWith(t("versionHistory.previewFailed"));
+      expect(toast.error).toHaveBeenCalledExactlyOnceWith(t("versionHistory.previewFailed"));
     });
 
     it("a picture: logged, and nothing said", async () => {
       const logged = logging();
       const { version } = siteAndVersion();
-      const { actions, notify, list } = setUp(
+      const { actions, list } = setUp(
         fakeVersions({
           readSite: vi.fn(async () => ({ status: "ok" as const, site: version })),
           addPicture: vi.fn(gone),
@@ -719,7 +715,7 @@ describe("Version History's actions (4.6)", () => {
       );
       expect(await actions.addPicture(summary().id, version.homePageId)).toBe(false);
       expect(logged).toEqual(["versions.addPicture"]);
-      expect(notify.error).not.toHaveBeenCalled();
+      expect(toast.error).not.toHaveBeenCalled();
       expect(list.refresh).not.toHaveBeenCalled();
     });
   });

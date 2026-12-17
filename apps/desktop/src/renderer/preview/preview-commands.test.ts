@@ -41,6 +41,16 @@ function siteWithAbout() {
   return { site, about };
 }
 
+/** What's logged from now on, by where (#2596). */
+function logging() {
+  const logged: string[] = [];
+  setFailureLog(async (context) => {
+    logged.push(context);
+    return null;
+  });
+  return logged;
+}
+
 /** The opening of the site the page was loaded for, which every call names (#663). */
 const SESSION = "11111111-1111-4111-8111-111111111111";
 
@@ -74,9 +84,7 @@ function setUp(phone: PhoneAddress = { status: "ready", url: "http://192.168.1.2
     onSitePicture: () => () => undefined,
   };
   const phoneState = createStore<PhoneState>(() => ({ status: "closed" }));
-  const notify = toast.error;
   const tell = vi.fn();
-  const saved = toast.success;
   const confirmCode = vi.fn(
     async (): Promise<CodeDecision> => ({ go: true, keeps: () => true, allowListConfirmed: true }),
   );
@@ -109,9 +117,7 @@ function setUp(phone: PhoneAddress = { status: "ready", url: "http://192.168.1.2
     registry,
     api,
     phoneState,
-    notify,
     tell,
-    saved,
     remove,
     edit,
     about,
@@ -258,7 +264,7 @@ describe("registerPreviewCommands (3.2)", () => {
   });
 
   it("opens the site at the page shown, from File → Preview and the title bar's button", async () => {
-    const { session, registry, api, about, tell, notify } = setUp();
+    const { session, registry, api, about, tell } = setUp();
     session.showPage(about);
 
     expect(registry.get(COMMAND_IDS.preview)).toMatchObject({ label: "Preview", menu: "file" });
@@ -267,7 +273,7 @@ describe("registerPreviewCommands (3.2)", () => {
     expect(api.open).toHaveBeenCalledOnce();
     // The browser may open behind the window: the app says it did (#1009).
     await vi.waitFor(() => expect(tell).toHaveBeenCalledWith("Opened in your browser"));
-    expect(notify).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
     const [sessionId, content, page] = api.open.mock.calls[0] ?? [];
     expect(sessionId).toBe(SESSION);
     expect(page).toBe("services/about.html");
@@ -293,12 +299,12 @@ describe("registerPreviewCommands (3.2)", () => {
   });
 
   it("saves the page shown as an image or a PDF at the canvas's device width (5.22)", async () => {
-    const { session, registry, api, saved, about } = setUp();
+    const { session, registry, api, about } = setUp();
     session.showPage(about);
 
     await runSettled(registry, COMMAND_IDS.savePageImage);
     await vi.waitFor(() =>
-      expect(saved).toHaveBeenCalledWith("Saved “About.png”", {
+      expect(toast.success).toHaveBeenCalledWith("Saved “About.png”", {
         description: "The page as Preview shows it, 375 pixels wide.",
       }),
     );
@@ -320,7 +326,7 @@ describe("registerPreviewCommands (3.2)", () => {
   });
 
   it("draws a Desktop wider than any device at the widest, and asks nothing about code (5.22)", async () => {
-    const { session, api, confirmCode, saved } = setUp();
+    const { session, api, confirmCode } = setUp();
     const commands = createCommandRegistry();
     const remove = registerPreviewCommands(commands, {
       session,
@@ -339,7 +345,7 @@ describe("registerPreviewCommands (3.2)", () => {
     await vi.waitFor(() => expect(api.savePage).toHaveBeenCalledOnce());
     expect(api.savePage.mock.calls[0]?.[2].width).toBe(2560);
     await vi.waitFor(() =>
-      expect(saved).toHaveBeenCalledWith("Saved “About.png”", {
+      expect(toast.success).toHaveBeenCalledWith("Saved “About.png”", {
         description: "The page as Preview shows it, 2560 pixels wide.",
       }),
     );
@@ -349,11 +355,11 @@ describe("registerPreviewCommands (3.2)", () => {
   });
 
   it("says when a picture stops short, and why a page wasn't saved; nothing when cancelled (5.22)", async () => {
-    const { registry, api, saved, notify } = setUp();
+    const { registry, api } = setUp();
     api.savePage.mockResolvedValueOnce({ status: "saved", fileName: "Home.png", cut: true });
     await runSettled(registry, COMMAND_IDS.savePageImage);
     await vi.waitFor(() =>
-      expect(saved).toHaveBeenCalledWith("Saved “Home.png”", {
+      expect(toast.success).toHaveBeenCalledWith("Saved “Home.png”", {
         description: expect.stringContaining("stops short"),
       }),
     );
@@ -370,61 +376,53 @@ describe("registerPreviewCommands (3.2)", () => {
     ] as const) {
       api.savePage.mockResolvedValueOnce({ status: "failed", reason });
       await runSettled(registry, COMMAND_IDS.savePagePdf);
-      await vi.waitFor(() => expect(notify).toHaveBeenLastCalledWith(words));
+      await vi.waitFor(() => expect(toast.error).toHaveBeenLastCalledWith(words));
     }
 
     // A picture that couldn't be drawn says so.
     api.savePage.mockResolvedValueOnce({ status: "failed", reason: "draw" });
     await runSettled(registry, COMMAND_IDS.savePageImage);
     await vi.waitFor(() =>
-      expect(notify).toHaveBeenLastCalledWith(
+      expect(toast.error).toHaveBeenLastCalledWith(
         "Webforge couldn't draw the page. Try again in a moment.",
       ),
     );
 
-    notify.mockClear();
-    saved.mockClear();
+    toast.error.mockClear();
+    toast.success.mockClear();
     api.savePage.mockResolvedValueOnce({ status: "canceled" });
     await runSettled(registry, COMMAND_IDS.savePagePdf);
     await vi.waitFor(() => expect(api.savePage).toHaveBeenCalledTimes(7));
-    expect(notify).not.toHaveBeenCalled();
-    expect(saved).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(toast.success).not.toHaveBeenCalled();
   });
 
   it("logs a save or an open that failed, and says so once (#2596)", async () => {
-    const logged: string[] = [];
-    setFailureLog(async (context) => {
-      logged.push(context);
-      return null;
-    });
-    const { registry, api, notify, saved, tell } = setUp();
+    const logged = logging();
+    const { registry, api, tell } = setUp();
     api.savePage.mockRejectedValueOnce(new Error("gone"));
     await runSettled(registry, COMMAND_IDS.savePageImage);
     await vi.waitFor(() => expect(logged).toEqual(["preview.savePage"]));
-    expect(notify).toHaveBeenCalledExactlyOnceWith(
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith(
       "Webforge couldn't draw the page. Try again in a moment.",
     );
-    expect(saved).not.toHaveBeenCalled();
+    expect(toast.success).not.toHaveBeenCalled();
     // Both saves are on again.
     expect(registry.get(COMMAND_IDS.savePagePdf)?.enabled).not.toBe(false);
 
-    notify.mockClear();
+    toast.error.mockClear();
     api.open.mockRejectedValueOnce(new Error("gone"));
     await runSettled(registry, COMMAND_IDS.preview);
     await vi.waitFor(() => expect(logged).toEqual(["preview.savePage", "preview.open"]));
-    expect(notify).toHaveBeenCalledExactlyOnceWith(
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith(
       "Webforge couldn't open the preview. Try again in a moment.",
     );
     expect(tell).not.toHaveBeenCalled();
   });
 
   it("only logs a failed call the person isn't waiting on (#2596)", async () => {
-    const logged: string[] = [];
-    setFailureLog(async (context) => {
-      logged.push(context);
-      return null;
-    });
-    const { registry, api, notify, phoneState, edit, session, about, confirmCode } = setUp();
+    const logged = logging();
+    const { registry, api, phoneState, edit, session, about, confirmCode } = setUp();
     // Declined at the code question: the AI app waiting for the preview's address is told.
     confirmCode.mockResolvedValueOnce({ go: false });
     api.cancelNext.mockRejectedValueOnce(new Error("gone"));
@@ -450,31 +448,27 @@ describe("registerPreviewCommands (3.2)", () => {
         "preview.update",
       ]),
     );
-    expect(notify).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
   });
 
   it("keeps the phone's commands when stopping it failed, and only logs it (#2596)", async () => {
-    const logged: string[] = [];
-    setFailureLog(async (context) => {
-      logged.push(context);
-      return null;
-    });
-    const { registry, api, notify } = setUp();
+    const logged = logging();
+    const { registry, api } = setUp();
     await runSettled(registry, COMMAND_IDS.previewOnPhone);
     await vi.waitFor(() => expect(registry.get(COMMAND_IDS.stopPhonePreview)).toBeDefined());
     api.stopPhone.mockRejectedValueOnce(new Error("gone"));
     await runSettled(registry, COMMAND_IDS.stopPhonePreview);
     await vi.waitFor(() => expect(logged).toEqual(["preview.stopPhone"]));
     expect(registry.get(COMMAND_IDS.stopPhonePreview)).toBeDefined();
-    expect(notify).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
   });
 
   it("says so when the preview couldn't open", async () => {
-    const { registry, api, notify, tell } = setUp();
+    const { registry, api, tell } = setUp();
     api.open.mockResolvedValueOnce("failed");
     await runSettled(registry, COMMAND_IDS.preview);
     await vi.waitFor(() =>
-      expect(notify).toHaveBeenCalledWith(
+      expect(toast.error).toHaveBeenCalledWith(
         "Webforge couldn't open the preview. Try again in a moment.",
       ),
     );
@@ -586,14 +580,14 @@ describe("registerPreviewCommands (3.2)", () => {
   });
 
   it("says so when main stopped the phone's preview by itself, and takes its address away (S9)", async () => {
-    const { registry, phoneState, notify, phoneStopped, phoneStoppedListeners, remove } = setUp();
+    const { registry, phoneState, phoneStopped, phoneStoppedListeners, remove } = setUp();
     await runSettled(registry, COMMAND_IDS.previewOnPhone);
     await vi.waitFor(() => expect(phoneState.getState().status).toBe("ready"));
 
     phoneStopped();
     expect(registry.get(COMMAND_IDS.stopPhonePreview)).toBeUndefined();
     expect(phoneState.getState()).toEqual({ status: "closed" });
-    expect(notify).toHaveBeenCalledWith(
+    expect(toast.error).toHaveBeenCalledWith(
       "Phone preview stopped: no phone used it for 10 minutes, or this computer left its Wi-Fi. Choose Preview on Phone again for a new address.",
     );
     remove();
