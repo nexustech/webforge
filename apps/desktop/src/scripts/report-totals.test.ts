@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { UsageLists, UsageSummaryData } from "../main/usage-summary.js";
 import { USAGE_COMMANDS } from "../shared/usage.js";
 import {
   formatTotals,
@@ -7,7 +8,6 @@ import {
   reportTotals,
   TIMING_BUDGETS_MS,
 } from "./report-totals.js";
-import type { UsageLists, UsageSummaryData } from "./usage-summary.js";
 
 /** The names these tests' summaries count by: two kinds of element, a rule and a tool. */
 const LISTS: UsageLists = { components: ["Hero", "Text"], rules: ["alt-text"], tools: ["addNode"] };

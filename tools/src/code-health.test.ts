@@ -14,6 +14,7 @@ import {
   report,
   SETTINGS,
   type Snapshot,
+  snapshotSchema,
 } from "./code-health.js";
 import { withoutLongPrefix } from "./lib/duplicates.js";
 
@@ -225,6 +226,23 @@ describe("pnpm code-health (#2276)", () => {
     expect(() =>
       readSnapshot(file("edited.json", JSON.stringify({ ...snapshot(), productLines: "many" }))),
     ).toThrow(/productLines/);
+  });
+
+  it("refuses a snapshot measured by a setting it doesn't know, naming it (#2299)", () => {
+    const folder = tempDirForFile("code-health-strict-");
+    const newer = join(folder, "newer.json");
+    writeFileSync(
+      newer,
+      JSON.stringify({ ...snapshot(), settings: { ...SETTINGS, mediumLines: 200 } }),
+    );
+
+    expect(() => readSnapshot(newer)).toThrow(/mediumLines/);
+  });
+
+  it("knows every setting it measures by, and no other (#2299)", () => {
+    expect(snapshotSchema.shape.settings.keyof().options.toSorted()).toEqual(
+      Object.keys(SETTINGS).toSorted(),
+    );
   });
 
   it("refuses arguments it doesn't know, an option with no value, and one file for both options", async () => {

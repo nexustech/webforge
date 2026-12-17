@@ -23,26 +23,33 @@ import { z } from "zod";
 /** The snapshot's format; raise it when its fields change. */
 export const SNAPSHOT_VERSION = 1;
 
-/** What the snapshot is measured by: two snapshots compare only when these are the same. */
-export const SETTINGS = {
-  productRule: PRODUCT_RULE_VERSION,
-  largeLines: 400,
-  veryLargeLines: 1000,
-  duplicateMinLines: 10,
-  duplicateMinTokens: DUPLICATE_MATCHING.minTokens,
-  duplicateFormats: DUPLICATE_MATCHING.formats,
-} as const;
-
 const count0 = z.number().int().nonnegative();
 
-/** {@link SETTINGS}' shape, as a snapshot on disk has it: each field is needed to compare. */
-const settingsSchema = z.object({
+/**
+ * {@link SETTINGS}' shape, as a snapshot on disk has it: each field is needed to compare. Strict
+ * (#2299): a key it doesn't know would be dropped on reading, and so never compared.
+ */
+const settingsSchema = z.strictObject({
   productRule: count0,
   largeLines: count0,
   veryLargeLines: count0,
   duplicateMinLines: count0,
   duplicateMinTokens: count0,
   duplicateFormats: z.string(),
+});
+
+/**
+ * What the snapshot is measured by: two snapshots compare only when these are the same. Read
+ * through {@link settingsSchema} when the module loads, so a setting the schema lacks fails every
+ * run rather than going uncompared (#2299).
+ */
+export const SETTINGS = settingsSchema.parse({
+  productRule: PRODUCT_RULE_VERSION,
+  largeLines: 400,
+  veryLargeLines: 1000,
+  duplicateMinLines: 10,
+  duplicateMinTokens: DUPLICATE_MATCHING.minTokens,
+  duplicateFormats: DUPLICATE_MATCHING.formats,
 });
 
 /** The code's health at one commit, as `--json` writes it and `--compare` reads it. */
