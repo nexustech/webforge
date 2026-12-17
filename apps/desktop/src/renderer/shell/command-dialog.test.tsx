@@ -195,23 +195,24 @@ describe("a command that opens a dialog (#2007)", () => {
     });
 
     it("keeps what was said as the dialog closes, for its fade, and nothing after", () => {
-      function Probe({ opened }: { readonly opened: object | null }) {
+      function Probe({ opened, says }: { readonly opened: object | null; readonly says: string }) {
         const [said, setSaid] = useOpeningState<string>(opened);
         return (
-          <button type="button" onClick={() => setSaid("Saved")}>
+          <button type="button" onClick={() => setSaid(says)}>
             {said ?? "Nothing said"}
           </button>
         );
       }
-      const first = {};
-      const { rerender } = render(<Probe opened={first} />);
+      const { rerender } = render(<Probe opened={{}} says="Saved" />);
       act(() => screen.getByRole("button").click());
 
-      rerender(<Probe opened={null} />);
+      rerender(<Probe opened={null} says="Saved while closed" />);
       expect(screen.getByRole("button", { name: "Saved" })).toBeDefined();
-      // Closed: a press (an answer that comes now) keeps nothing.
-      rerender(<Probe opened={{}} />);
+      // An answer that comes while it's closed keeps nothing: the fade still shows the last one's.
+      act(() => screen.getByRole("button").click());
+      expect(screen.getByRole("button", { name: "Saved" })).toBeDefined();
 
+      rerender(<Probe opened={{}} says="Saved" />);
       expect(screen.getByRole("button", { name: "Nothing said" })).toBeDefined();
     });
 

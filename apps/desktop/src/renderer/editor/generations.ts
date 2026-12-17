@@ -8,6 +8,12 @@ type GenerationSetter<S> = {
   (change: StoreChange<S>): void;
   /** Whether the generation the work started in is still the current one. */
   readonly live: () => boolean;
+  /**
+   * Sets the store's whole state, while the generation lasts: for a store that holds this value
+   * alone (a list, a flag), never one with other keys, which it would drop. An array is merged
+   * key by key without it, as zustand merges any object.
+   */
+  readonly replace: (next: S) => void;
 };
 
 /** A store's generations (see {@link createGenerations}). */
@@ -23,6 +29,9 @@ export type Generations<S> = {
  * step sets the store through a setter taken as it starts, and `end()` (a dialog gone, say) leaves
  * every one taken before it setting nothing. Not an end of the store: React's Strict Mode draws a
  * dialog again after letting it go, and work started after `end()` sets the store as before.
+ *
+ * The latest read wins the same way (#2499): `end()` as a new read starts, then its setter, so
+ * the answer of a read a later one overtook, or one the dialog closed on, sets nothing.
  * A dialog that keeps an action's answer in its own state, not a store, tags it with its opening
  * instead: `useOpeningState` (`shell/command-dialog.ts`, #2528).
  */
@@ -35,7 +44,10 @@ export function createGenerations<S>(store: StoreApi<S>): Generations<S> {
       const set = (change: StoreChange<S>) => {
         if (live()) store.setState(change);
       };
-      return Object.assign(set, { live });
+      const replace = (next: S) => {
+        if (live()) store.setState(next, true);
+      };
+      return Object.assign(set, { live, replace });
     },
     end() {
       generation += 1;

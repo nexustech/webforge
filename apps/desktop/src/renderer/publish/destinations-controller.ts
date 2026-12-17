@@ -193,17 +193,19 @@ export function createDestinationsController(
   // so a save's answer for a form that has gone sets nothing in the one shown now.
   const forms = createGenerations(state);
 
-  // Whether the dialog is open, and the latest read: only its answer is kept, so a read the dialog
-  // closed on, or one a later read overtook, changes nothing.
+  // Whether the dialog is open, which decides whether to read at all.
   let isOpen = false;
-  let latest = 0;
+  // The list's reads (#2499): only the latest one's answer is kept, so a read the dialog closed
+  // on, or one a later read overtook, changes nothing. Ended by each new read, `close` and
+  // `dispose`.
+  const listReads = createGenerations(state);
   const read = () => {
-    latest += 1;
-    const reading = latest;
+    listReads.end();
+    const set = listReads.setter();
     publish.destinations(sessionId()).then(
       (result) => {
-        if (reading !== latest) return;
-        state.setState(({ reads }) => ({
+        if (!set.live()) return;
+        set(({ reads }) => ({
           reads: reads + 1,
           listed:
             result.status === "listed"
@@ -216,9 +218,9 @@ export function createDestinationsController(
         if (result.status === "failed") notify(failureMessage(result.reason));
       },
       () => {
-        if (reading !== latest) return;
+        if (!set.live()) return;
         // Counted as ended (#2474): a focus waiting for this read gives up, the list being unreadable.
-        state.setState(({ reads }) => ({ reads: reads + 1, listed: { status: "failed" } }));
+        set(({ reads }) => ({ reads: reads + 1, listed: { status: "failed" } }));
         notify(failureMessage("unknown"));
       },
     );
@@ -371,7 +373,7 @@ export function createDestinationsController(
     },
     close() {
       isOpen = false;
-      latest += 1;
+      listReads.end();
     },
     edit(next) {
       forms.end();
@@ -444,7 +446,7 @@ export function createDestinationsController(
       makingSites.clear();
       madeSites.clear();
       isOpen = false;
-      latest += 1;
+      listReads.end();
     },
   };
 }
