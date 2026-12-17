@@ -9,14 +9,13 @@ import {
   DialogTitle,
   Input,
   Loading,
-  toast,
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { ChevronRightIcon } from "lucide-react";
 import { useId, useState } from "react";
 import type { AppApi, LicencesResult, Notice } from "../../shared/ipc/app.js";
+import { openThroughMain } from "../call-main.js";
 import { useLoaded } from "../editor/use-loaded.js";
-import { reportFailure } from "../log.js";
 
 /** What the screen asks the main process for: the app's notices, and Chromium's licences. */
 export type LicencesApi = Pick<AppApi, "listLicences" | "openChromiumLicences">;
@@ -53,17 +52,11 @@ export function LicencesDialog({ open, onOpenChange, licences }: LicencesDialogP
   const listing: LicencesResult | { readonly status: "loading" } =
     read.status === "ready" ? read.value : read;
 
-  const openChromium = () => {
-    licences.openChromiumLicences().then(
-      (opened) => {
-        if (!opened) toast.error(t("licences.chromiumFailed"));
-      },
-      (error: unknown) => {
-        reportFailure("licences.chromium", error);
-        toast.error(t("licences.chromiumFailed"));
-      },
-    );
-  };
+  const openChromium = () =>
+    void openThroughMain(() => licences.openChromiumLicences(), {
+      context: "licences.chromium",
+      failed: t("licences.chromiumFailed"),
+    });
 
   const shown =
     listing.status === "listed" ? listing.packages.filter((each) => matches(each, query)) : [];

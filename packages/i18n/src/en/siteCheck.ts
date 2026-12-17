@@ -31,6 +31,10 @@ export const siteCheck = {
   "siteCheck.show.label": "Show {item}",
   "siteCheck.restore.one": "Show 1 ignored item again",
   "siteCheck.restore.other": "Show {count} ignored items again",
+  "siteCheck.ignore.failed":
+    "{appName} couldn't remember what you ignored in Site Check, so the list is back as it was. Try again.",
+  "siteCheck.ignore.readOnly":
+    "This site is read-only, so what you ignore in Site Check is forgotten when you close it: update {appName}, then open the site again.",
   "siteCheck.status.pass": "Passed",
   "siteCheck.passed": "Passed ({count})",
 
