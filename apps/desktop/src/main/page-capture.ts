@@ -96,7 +96,11 @@ export function createPageCapture(
 ): PageCapture {
   /** Draws the page once, in a window of its own, each step within {@link STEP_MS}. */
   const drawOnce = async (url: string, width: number, kind: DrawKind): Promise<Capture> => {
-    const window = createWindow(width, WINDOW_HEIGHT, new URL(url).origin);
+    // A site's or a version's picture is laid out in a window as tall as the picture, as a browser
+    // that size shows the page: a short page's Footer at its foot, not under the picture's edge
+    // (#2129). Other kinds load in a taller one.
+    const viewHeight = kind === "thumbnail" ? SITE_PICTURE.height : WINDOW_HEIGHT;
+    const window = createWindow(width, viewHeight, new URL(url).origin);
     const { webContents } = window;
     /** Runs `step`, failing with a {@link CaptureTimeout} once it has taken `stepMs`. */
     const within = async <T>(step: CaptureStep, work: () => Promise<T>): Promise<T> => {
@@ -127,7 +131,7 @@ export function createPageCapture(
         });
         await send("Emulation.setDeviceMetricsOverride", {
           width,
-          height: WINDOW_HEIGHT,
+          height: viewHeight,
           deviceScaleFactor: 1,
           mobile: false,
         });
