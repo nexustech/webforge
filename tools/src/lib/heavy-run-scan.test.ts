@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
   checkoutOf,
+  cimProcess,
   claimedRunName,
   classify,
   containerRuns,
@@ -58,14 +59,7 @@ const listed = (processes: readonly Process[]) =>
 const recordedList = (name: string) =>
   listed(
     z
-      .array(
-        z.object({
-          ProcessId: z.number(),
-          ParentProcessId: z.number(),
-          CommandLine: z.string().nullable(),
-          Started: z.string().nullable(),
-        }),
-      )
+      .array(cimProcess.extend({ CommandLine: z.string().nullable() }))
       .parse(JSON.parse(recorded(name)))
       .map((each) => ({
         pid: each.ProcessId,
@@ -618,11 +612,22 @@ describe("parsing the process lists", () => {
     expect(() => parseWindowsProcesses("Get-CimInstance : Access denied\r\n")).toThrow(
       `PowerShell's process list couldn't be read: 33 characters, starting "Get-CimInstance : Access denied".`,
     );
-    // A command line as it was before Base64: not read, and not shown.
+    // A command line as it was before Base64: not read, and not shown. (One without a space can
+    // be valid Base64, `node` or `pnpm`, so this one has spaces.)
     const plain =
       '[{"ProcessId":6,"ParentProcessId":4,"CommandLine":"pnpm e2e my-bakery","Started":null}]';
     expect(() => parseWindowsProcesses(plain)).toThrow(
-      `${plain.length} characters, starting "[{\\"ProcessId\\":6,\\"ParentProcessId\\":4,".`,
+      `${plain.length} characters, starting "[{\\"ProcessId\\":6,\\"ParentProcessId\\":4,"; [0].CommandLine: invalid_format.`,
+    );
+    // Which fields failed, the first three, by path and code only.
+    const typeless = JSON.stringify({
+      ProcessId: "x",
+      ParentProcessId: "y",
+      CommandLine: 1,
+      Started: 2,
+    });
+    expect(() => parseWindowsProcesses(typeless)).toThrow(
+      "; ProcessId: invalid_type, ParentProcessId: invalid_type, CommandLine: invalid_type and 1 more.",
     );
   });
 

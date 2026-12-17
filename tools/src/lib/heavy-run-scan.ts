@@ -394,13 +394,30 @@ export function mergeRuns(fromProcesses: readonly HeavyRun[], fromContainers: re
   return merged;
 }
 
-const cimProcess = z.object({
+/** A record of {@link WINDOWS_LIST}'s. */
+export const cimProcess = z.object({
   ProcessId: z.number(),
   ParentProcessId: z.number(),
   /** In Base64, as {@link WINDOWS_LIST} sends it. */
   CommandLine: z.base64().nullable(),
   Started: z.string().nullable(),
 });
+
+/**
+ * Which fields of a list failed and how (`[12].Started: invalid_type`), the first few: their
+ * paths and codes only, never their values, which can be a command line.
+ */
+function issuesOf(error: z.ZodError): string {
+  const named = error.issues.map(
+    (issue) =>
+      `${issue.path
+        .map((key) => (typeof key === "number" ? `[${key}]` : `.${String(key)}`))
+        .join("")
+        .replace(/^\./, "")}: ${issue.code}`,
+  );
+  const more = named.length > 3 ? ` and ${named.length - 3} more` : "";
+  return `${named.slice(0, 3).join(", ")}${more}`;
+}
 
 /** What came back in place of a process list, for its error: its length and how it starts. */
 function describeOutput(text: string): string {
@@ -415,13 +432,21 @@ function describeOutput(text: string): string {
  * command line decoded from its Base64.
  */
 export function parseWindowsProcesses(json: string): Process[] {
-  let parsed: z.infer<typeof cimProcess> | z.infer<typeof cimProcess>[];
+  const unreadable = (why = "") =>
+    new Error(`PowerShell's process list couldn't be read: ${describeOutput(json)}${why}.`);
+  let value: unknown;
   try {
-    parsed = z.union([z.array(cimProcess), cimProcess]).parse(JSON.parse(json));
+    value = JSON.parse(json);
   } catch {
-    throw new Error(`PowerShell's process list couldn't be read: ${describeOutput(json)}.`);
+    // Not JSON.parse's message: it quotes the text.
+    throw unreadable();
   }
-  return (Array.isArray(parsed) ? parsed : [parsed]).map((each) => ({
+  // A list of one process comes as the record alone.
+  const parsed = (
+    Array.isArray(value) ? z.array(cimProcess) : cimProcess.transform((one) => [one])
+  ).safeParse(value);
+  if (!parsed.success) throw unreadable(`; ${issuesOf(parsed.error)}`);
+  return parsed.data.map((each) => ({
     pid: each.ProcessId,
     ppid: each.ParentProcessId,
     command:
