@@ -1,6 +1,6 @@
 import type { AssistantEvent, ConversationTurn, ReplyStep } from "../../shared/ipc/assistant.js";
 import type { AssistantService } from "../assistant-ipc.js";
-import type { HeldCall, ToolClient } from "./assistant-loop.js";
+import type { HeldCall, ToolClient } from "./assistant-calls.js";
 
 /**
  * The assistant's held changes (6.9e, #2004): a reply's changes kept under _Review before
@@ -128,7 +128,7 @@ export function createAssistantHeld(options: AssistantHeldOptions): AssistantHel
       try {
         const stillOpen = () => options.projectOf(session) === project;
         const turn = options.replies.turnOf(project, replyId);
-        const { applyHeld } = await import("./assistant-loop.js");
+        const { applyHeld } = await import("./assistant-held-apply.js");
         const tools = await options.connectTools(async () => {
           if (!stillOpen()) throw new Error("The reply's site isn't open");
           if (turn !== undefined) await options.replies.safetyFirst(session, project, turn);
