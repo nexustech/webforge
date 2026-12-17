@@ -74,10 +74,11 @@ export const test = base.extend<
         tools: systemTools(stopping),
       });
     },
-    // Its own limit, since Playwright's for a worker's fixtures is the test's: listing (a few
-    // seconds; 30 s at most), closing (35 s), listing again and ending what's left, waiting (15 s),
-    // ending the orphans and waiting (15 s), listing once more and ending the worker: about 90 s on
-    // a usual runner, inside the stall watch's 5 minutes.
+    // Its own limit, since Playwright's for a worker's fixtures is the test's: listing, closing
+    // (35 s), listing again and ending what's left, waiting (15 s), listing, ending the orphans and
+    // waiting (15 s), listing once more and ending the worker. About 90 s on a usual runner. Each
+    // listing or ending may take up to 30 s, so a very slow one can pass this limit: Playwright then
+    // goes on to its own close, which waits, while this goes on and still ends the worker.
     { scope: "worker", auto: true, timeout: 240_000 },
   ],
   motion: [false, { option: true }],

@@ -179,12 +179,7 @@ export function orphansOf(
   });
   const found = new Map<number, Listed>();
   for (const each of tops.flatMap((top) => [top, ...descendants(listed, top.id)])) {
-    found.set(each.id, {
-      id: each.id,
-      parent: each.parent,
-      name: each.name,
-      started: each.started,
-    });
+    found.set(each.id, each);
   }
   return [...found.values()];
 }
@@ -192,7 +187,9 @@ export function orphansOf(
 /**
  * Whether the runner has told this worker to stop (#2563): it sends `__stop__` (playwright 1.64's
  * `common/index.js`), and a lost runner shows as `disconnect`. Watching starts now, and lasts while
- * the worker does. A worker's fixtures are torn down only once one of these has come.
+ * the worker does. Between projects and at the run's end, the stop comes before the worker's fixtures
+ * are torn down. After a test fails, they're torn down inside that test, before any stop: its result
+ * and trace aren't sent yet, so the worker mustn't end then.
  */
 export function watchForStop(source: Pick<NodeJS.Process, "on"> = process): () => boolean {
   let stopped = false;
@@ -318,7 +315,12 @@ export async function closeWithin(
 
   const later = await tools.list();
   const self = later.find((each) => each.id === worker);
-  const names = new Set([...recorded, ...found.values()].map((each) => each.name));
+  // Only the browser's own names: never a helper under it, such as conhost.exe.
+  const names = new Set(
+    [...recorded, ...found.values()]
+      .map((each) => each.name)
+      .filter((each) => BROWSER_PROCESS.test(each)),
+  );
   const orphans = self === undefined ? [] : orphansOf(later, self, names);
   if (orphans.length > 0) {
     if (tools.ci) {
@@ -347,7 +349,8 @@ export async function closeWithin(
     return "left to Playwright";
   }
   const last = await tools.list();
-  const left = [...found.values(), ...orphans].filter((each) => stillRunning(each, last));
+  const ended = [...found.values(), ...(tools.ci ? orphans : [])];
+  const left = ended.filter((each) => stillRunning(each, last));
   const strays =
     self === undefined ? [] : orphansOf(last, self, new Set(last.map((each) => each.name)));
   tools.report(

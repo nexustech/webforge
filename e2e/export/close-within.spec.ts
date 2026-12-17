@@ -15,10 +15,10 @@ import { expect, test } from "./test.js";
 // the system's process list, taskkill and the worker's exit, as no browser here is made to hang.
 
 const WORKER = 100;
-const at = (id: number, parent: number, name: string, started = "2026-12-11T04:57:33") =>
+const at = (id: number, parent: number, name: string, started = "2026-12-11T04:57:33+00:00") =>
   ({ id, parent, name, started }) satisfies Listed;
 /** Started after the worker, as an orphan of this run is. */
-const LATER = "2026-12-11T05:00:00";
+const LATER = "2026-12-11T05:00:00+00:00";
 
 /** The worker's processes: WebKit's, with its web and network processes, and a test's server. */
 const TREE: readonly Listed[] = [
@@ -110,7 +110,7 @@ test("ends each recorded process still running as itself when the close doesn't 
   const now = [
     at(WORKER, 1, "node.exe"),
     at(201, 4, "WebKitWebProcess.exe"),
-    at(202, 4, "WebKitNetworkProcess.exe", "2026-12-11T05:00:01"),
+    at(202, 4, "WebKitNetworkProcess.exe", "2026-12-11T05:00:01+00:00"),
     at(300, WORKER, "node.exe"),
   ];
   const { fake, ended, reported } = tools(now);
@@ -266,6 +266,20 @@ test("only says which orphans it would end when not on CI, where they may be the
   );
 });
 
+test("never takes a helper under the browser, such as conhost.exe, as an orphan of its", async () => {
+  // Recorded under WebKit, as run 49920566110's conhost.exe (2608) was; one started since, orphaned.
+  const recorded = [...browserProcesses(TREE, WORKER), at(203, 200, "conhost.exe")];
+  const { fake, ended, reported } = tools(
+    [TREE, [at(WORKER, 1, "node.exe"), at(207, 4, "conhost.exe", LATER)]],
+    { ci: true },
+  );
+
+  await closeWithin(never(), recorded, { ...fast, tools: fake });
+
+  expect(ended).toEqual([200]);
+  expect(reported.join("\n")).not.toContain("orphans");
+});
+
 test("takes as orphans only processes named as the browser's, started since the worker, with no parent running", () => {
   const worker = at(WORKER, 1, "node.exe");
   const names = new Set(["Playwright.exe", "WebKitWebProcess.exe"]);
@@ -293,7 +307,7 @@ test("takes a process as an orphan when its parent's id is another, later proces
   const worker = at(WORKER, 1, "node.exe");
   const listed = [
     worker,
-    at(200, 4, "svchost.exe", "2026-12-11T05:00:09"),
+    at(200, 4, "svchost.exe", "2026-12-11T05:00:09+00:00"),
     at(205, 200, "WebKitWebProcess.exe", "2026-12-11T05:00:00.1234567+00:00"),
   ];
 
