@@ -10,6 +10,7 @@ import {
   checkForm,
   heldTooLong,
   issueOf,
+  itemFieldAt,
   itemIssuesOf,
   unplacedIssues,
   useForm,
@@ -133,6 +134,36 @@ describe("a text too long (#2231)", () => {
     };
     const values = { devices: [{ id: "a", name: "Rosalind" }] };
     expect(heldTooLong(listed, values, checkForm(listed, values).issues)).toBe(
+      "“Name” is too long: shorten it to 5 characters or fewer.",
+    );
+  });
+
+  it("names the item field the list shows the text under, for a list at the form's root too", () => {
+    // A list at path "" (the whole of the form's values), as a list field may be.
+    const root: FormField = {
+      kind: "list",
+      name: "rows",
+      path: "",
+      label: "Rows",
+      itemLabel: "Row",
+      addLabel: "Add Row",
+      removeLabel: (name) => `Remove ${name}`,
+      itemFields: [
+        { kind: "text", name: "name", label: "Name" },
+        { kind: "text", name: "note", label: "Note" },
+      ],
+    };
+    const atRoot: FormSpec<{ readonly rows: readonly FormValues[] }, unknown> = {
+      fields: [root],
+      schema: z.object({}),
+      toModel: (each) => each,
+    };
+    const rows = [{ id: "a", name: "Rosalind", note: "" }];
+    const tooLong = { path: [0, "name"], message: "Too long", maxLength: 5 };
+    expect(itemFieldAt(root, tooLong.path)).toEqual({ index: 0, name: "name", label: "Name" });
+    // The field shows it under Name, and Save names Name.
+    expect(itemIssuesOf(root, rows, [tooLong])).toEqual({ a: { name: "Too long" } });
+    expect(heldTooLong(atRoot, { rows }, [tooLong])).toBe(
       "“Name” is too long: shorten it to 5 characters or fewer.",
     );
   });

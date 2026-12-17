@@ -35,10 +35,10 @@ function emptiableItemFields<V extends FormValues, Out>(
       if (said !== undefined) return said ? [at] : [];
       const emptied = { ...values, [field.name]: [{ ...item, [sub.name]: "" }] } as V;
       const { issues } = checkForm(spec, emptied);
-      // At the field, or at the item itself, as Site code's addresses are checked (one string each).
-      const needed = issues.some((issue) =>
-        [at, `${field.path ?? field.name}.0`].includes(issue.path.map(String).join(".")),
-      );
+      // At the field, or for an item of one field at the item itself, as Site code's addresses are
+      // checked (one string each): a problem at an item of several doesn't say which is needed.
+      const places = field.itemFields.length === 1 ? [at, `${field.path ?? field.name}.0`] : [at];
+      const needed = issues.some((issue) => places.includes(issue.path.map(String).join(".")));
       return needed ? [] : [at];
     });
     return [{ list: field.path ?? field.name, emptiable }];

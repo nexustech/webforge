@@ -186,38 +186,57 @@ export function issueOf(field: FormField, issues: readonly FormIssue[]): string 
 const namingField = (message: string, label: string) =>
   message === t("form.error.empty") ? t("form.error.emptyNamed", { label }) : message;
 
+/** An item's field that a problem's path names: the item's position, the field's name and label. */
+type ItemFieldAt = {
+  readonly index: number;
+  readonly name: string;
+  readonly label: string | undefined;
+};
+
+/**
+ * The item field of `field`, a list, that `path` names: `social.profiles.2.url` is the third
+ * item's `url`. Undefined for a path outside the list, or about the list or an item as a whole.
+ * One reading, for the field that shows a problem and the Save that names it (#2231).
+ */
+export function itemFieldAt(
+  field: FormField,
+  path: readonly PropertyKey[],
+): ItemFieldAt | undefined {
+  const own = (field.path ?? field.name).split(".").filter((part) => part !== "");
+  const index = path[own.length];
+  const name = path[own.length + 1];
+  if (
+    typeof index !== "number" ||
+    name === undefined ||
+    !own.every((part, at) => String(path[at]) === part)
+  ) {
+    return undefined;
+  }
+  const label =
+    field.kind === "list"
+      ? field.itemFields.find((each) => each.name === String(name))?.label
+      : undefined;
+  return { index, name: String(name), label };
+}
+
 /**
  * A list field's problems by item, as its renderer shows them: by the item's id, then the field's
- * name (`social.profiles.2.url` is the third item's `url`). Its first problem each.
+ * name ({@link itemFieldAt}). Its first problem each.
  */
 export function itemIssuesOf(
   field: FormField,
   items: readonly ListItem[],
   issues: readonly FormIssue[],
 ): Readonly<Record<string, Readonly<Record<string, string>>>> {
-  const own = (field.path ?? field.name).split(".").filter((part) => part !== "");
   const found: Record<string, Record<string, string>> = {};
   for (const issue of issues) {
-    const keys = issue.path;
-    const index = keys[own.length];
-    const name = keys[own.length + 1];
-    if (
-      typeof index !== "number" ||
-      name === undefined ||
-      !own.every((part, at) => String(keys[at]) === part)
-    ) {
-      continue;
-    }
-    const item = items[index];
-    if (item === undefined) continue;
+    const at = itemFieldAt(field, issue.path);
+    const item = at === undefined ? undefined : items[at.index];
+    if (at === undefined || item === undefined) continue;
     const byField = found[item.id] ?? {};
     // An item's empty field names itself too, as a form's does.
-    const label =
-      field.kind === "list"
-        ? field.itemFields.find((each) => each.name === String(name))?.label
-        : undefined;
-    byField[String(name)] ??=
-      label === undefined ? issue.message : namingField(issue.message, label);
+    byField[at.name] ??=
+      at.label === undefined ? issue.message : namingField(issue.message, at.label);
     found[item.id] = byField;
   }
   return found;
@@ -227,7 +246,8 @@ export function itemIssuesOf(
  * Why a held Save is off when the first of `values`' `problems` is a text too long (#2231):
  * "“Name” is too long: shorten it to 40 characters or fewer.", from the schema's limit and the
  * label of the field it's about, or of a list item's field (`devices.0.name`). Said here once, for
- * every form that holds Save, before its own `holdSave`.
+ * every form that holds Save, before its own `holdSave`. Undefined when no field of the form names
+ * the text, so the form's `holdSave` says why: none of the forms that hold Save has such a text.
  */
 export function heldTooLong<V extends FormValues>(
   spec: FormSpec<V, unknown>,
@@ -237,15 +257,8 @@ export function heldTooLong<V extends FormValues>(
   const first = problems[0];
   if (first?.maxLength === undefined) return undefined;
   const field = fieldsOf(spec, values).find((each) => concerns(each, first));
-  // In a list, the item's field: its name follows the item's position, as `itemIssuesOf` reads it.
-  const label =
-    field?.kind === "list"
-      ? field.itemFields.find(
-          (each) =>
-            each.name ===
-            String(first.path[(field.path ?? field.name).split(".").length + 1] ?? ""),
-        )?.label
-      : field?.label;
+  // In a list, the item's field, read as the list reads it to show the problem there.
+  const label = field?.kind === "list" ? itemFieldAt(field, first.path)?.label : field?.label;
   return label === undefined
     ? undefined
     : reason("form.held.tooLong", { label, max: first.maxLength });

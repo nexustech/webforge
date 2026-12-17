@@ -39,7 +39,9 @@ export type FormField = FieldSpec &
 /**
  * Why a value isn't acceptable: the schema path it is about, and a translated message. A text
  * longer than the schema allows also says its limit (`maxLength`), so a held Save can say "too
- * long" from the schema's own number (#2231).
+ * long" from the schema's own number (#2231). A schema that rewrites its issues (a message of the
+ * form's own) keeps the rest of each, as `{ ...issue, message }`: without its `code` and `maximum`
+ * the limit is lost, and Save falls back to the form's own reason.
  */
 export type FormIssue = {
   readonly path: readonly PropertyKey[];
@@ -105,8 +107,8 @@ export type FormSpec<V extends FormValues, Out> = {
   /**
    * Why Save is off while the values can't be saved, from `reason(key)` (UR-11), or `false` while
    * they can (#1756): given `problems`, every problem the values have now, shown or not, so it
-   * names the first. A first problem that is a text too long is said by the form itself, from the
-   * schema's limit, and this isn't asked (#2231): a form says only what's its own. Only a small
+   * names the first. A first problem that is a text too long, of a field the form shows, is
+   * said by the form itself, from the schema's limit, and this isn't asked (#2231): a form says only what's its own. Only a small
    * dialog holds Save (the Link, Device, canvas width, Name and own theme dialogs); every other
    * form lets Save be pressed and shows what's wrong. A field's own problem shows as the focus
    * leaves it, whichever kind.
