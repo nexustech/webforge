@@ -1,4 +1,5 @@
 import { type ErrorDetails, workerCrashSchema } from "../shared/error-details.js";
+import { createPerMinute } from "../shared/per-minute.js";
 import {
   buildCrashReport,
   type CrashContext,
@@ -128,17 +129,12 @@ export function installCrashHandlers(
     }
   });
 
-  let recent: number[] = [];
-  /** Whether another report fits in this minute's {@link MAX_REPORTED_PER_MINUTE}; counts it. */
-  const fits = () => {
-    const now = (context.now?.() ?? new Date()).getTime();
-    recent = recent.filter((time) => now - time < 60_000);
-    if (recent.length >= MAX_REPORTED_PER_MINUTE) return false;
-    recent.push(now);
-    return true;
-  };
+  /** The reports of this minute, at most {@link MAX_REPORTED_PER_MINUTE}. */
+  const thisMinute = createPerMinute(MAX_REPORTED_PER_MINUTE, () =>
+    (context.now?.() ?? new Date()).getTime(),
+  );
   const report = (reported: ReportedError) => {
-    if (!fits()) return;
+    if (!thisMinute.take()) return;
     write({
       process: reported.process,
       kind: reported.kind,
@@ -163,7 +159,7 @@ export function installCrashHandlers(
       return worker;
     },
     reportThread(thread, crash) {
-      if (!fits()) return;
+      if (!thisMinute.take()) return;
       write({
         process: "main",
         kind: "error" in crash ? `${thread}-error` : `${thread}-exit`,
