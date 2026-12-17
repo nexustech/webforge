@@ -23,19 +23,28 @@ describe("createCanvasStyles' compileCss", () => {
     vi.useRealTimers();
   });
 
-  it("keeps one worker and matches each answer to its request", async () => {
+  it("keeps one worker, sends compiles in turn, and matches each answer to its request", async () => {
     const fake = fakeWorker();
     const start = vi.fn(() => fake.worker);
     const compile = createCanvasStyles(start).compileCss;
 
     const first = compile(request(["btn"]));
     const second = compile(request(["card"]));
-    const [a, b] = fake.jobs;
-    fake.answer({ type: "css", id: b?.id, css: ".card{}", bodyClass: "x" });
-    fake.answer({ type: "css", id: a?.id, css: ".btn{}", bodyClass: "x" });
+    // The second waits for the first to end (#2595).
+    expect(fake.jobs).toHaveLength(1);
+    fake.answer({ type: "css", id: fake.jobs[0]?.id, css: ".btn{}", bodyClass: "x" });
+    await vi.waitFor(() => expect(fake.jobs).toHaveLength(2));
+    // One asked while the second runs waits for the second, not the first.
+    const third = compile(request(["nav"]));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fake.jobs).toHaveLength(2);
+    fake.answer({ type: "css", id: fake.jobs[1]?.id, css: ".card{}", bodyClass: "x" });
+    await vi.waitFor(() => expect(fake.jobs).toHaveLength(3));
+    fake.answer({ type: "css", id: fake.jobs[2]?.id, css: ".nav{}", bodyClass: "x" });
 
     expect(start).toHaveBeenCalledOnce();
-    expect(fake.jobs.map((job) => job.candidates)).toEqual([["btn"], ["card"]]);
+    expect(fake.jobs.map((job) => job.candidates)).toEqual([["btn"], ["card"], ["nav"]]);
+    expect(await third).toMatchObject({ css: ".nav{}" });
     expect(await first).toEqual({ status: "compiled", css: ".btn{}", bodyClass: "x" });
     expect(await second).toEqual({ status: "compiled", css: ".card{}", bodyClass: "x" });
   });
@@ -87,7 +96,7 @@ describe("createCanvasStyles' compileCss", () => {
     expect(fake.worker.kill).toHaveBeenCalled();
   });
 
-  it("gives the canvas's compile 20 s and the other jobs 60 s (#2595)", async () => {
+  it("gives a compile 20 s and the other jobs 60 s (#2595)", async () => {
     const fake = fakeWorker();
     const styles = createCanvasStyles(() => fake.worker);
 
@@ -115,6 +124,24 @@ describe("createCanvasStyles' compileCss", () => {
     expect(await slow).toEqual({ status: "failed" });
   });
 
+  it("times each compile from when it's sent, so a burst of previews can't make the canvas's run out (#2595)", async () => {
+    const fake = fakeWorker();
+    const compile = createCanvasStyles(() => fake.worker).compileCss;
+
+    // Five previews, then the canvas's: each takes 10 s, a minute in all, past any one's 20 s.
+    const previews = [1, 2, 3, 4, 5].map((n) => compile(request([`preview-${n}`])));
+    const canvas = compile(request(["canvas"]));
+    for (let n = 0; n < 6; n++) {
+      await vi.waitFor(() => expect(fake.jobs).toHaveLength(n + 1));
+      await vi.advanceTimersByTimeAsync(10_000);
+      fake.answer({ type: "css", id: fake.jobs[n]?.id, css: `.n${n}{}`, bodyClass: "" });
+    }
+
+    for (const preview of previews) expect(await preview).toMatchObject({ status: "compiled" });
+    expect(await canvas).toEqual({ status: "compiled", css: ".n5{}", bodyClass: "" });
+    expect(fake.worker.kill).not.toHaveBeenCalled();
+  });
+
   it("fails what was pending when the worker exits, then starts a new one", async () => {
     const workers = [fakeWorker(), fakeWorker()];
     const start = vi.fn(
@@ -125,6 +152,7 @@ describe("createCanvasStyles' compileCss", () => {
     const lost = compile(request([]));
     workers[0]?.exit();
     const next = compile(request(["btn"]));
+    await vi.waitFor(() => expect(workers[1]?.jobs).toHaveLength(1));
     workers[1]?.answer({ type: "css", id: workers[1].jobs[0]?.id, css: ".btn{}", bodyClass: "" });
 
     expect(await lost).toEqual({ status: "failed", retry: true });
@@ -292,6 +320,7 @@ describe("createCanvasStyles' compileCss after a timeout", () => {
     const stuck = compile(request([]));
     vi.advanceTimersByTime(1_000);
     const next = compile(request(["btn"]));
+    await vi.waitFor(() => expect(fresh.jobs).toHaveLength(1));
     old.exit();
     // A late answer from the stopped worker doesn't count either.
     old.answer({ type: "css", id: fresh.jobs[0]?.id, css: ".old{}", bodyClass: "" });

@@ -1,7 +1,7 @@
 import { errorCode } from "@webforge/errors";
 import type { Theme, ThemeTokens } from "@webforge/model";
 import type { CatalogueFont } from "@webforge/themes";
-import type { ItemHtmlRequest } from "../shared/export-worker-protocol.js";
+import type { ItemHtmlRequest, JobOf } from "../shared/export-worker-protocol.js";
 import type {
   CanvasCssRequest,
   CanvasCssResult,
@@ -67,12 +67,12 @@ function compileFailed(reason: CompileFailure, code?: string): CanvasCssResult {
 
 /**
  * How long a compile may take before it counts as failed, and its worker is stopped (#2595): the
- * canvas's, and the Add panel's and Theme Studio's previews, which compile the same way. The other
- * jobs keep {@link JOB_TIMEOUT_MS}. A compile's time counts from when it's sent, so in a burst of
- * previews each counts its wait behind the others: nothing has measured one, and if one runs out,
- * the canvas's own compile is tried again. A cold start loads the pipeline: on Windows CI the
- * slowest of 693 openings, from Create to the canvas styled with the worker started cold, took
- * 2.2 s (`pnpm ci-openings`, 16–17 Dec 2026), and openings on a loaded developer's machine up to 8.4 s
+ * canvas's, and the Add panel's and Theme Studio's previews, which compile the same way. Compiles go
+ * to the worker one at a time, each timed from when it's sent, so a burst of previews counts no
+ * time waiting behind each other, and none can make the canvas's run out. The other jobs keep
+ * {@link JOB_TIMEOUT_MS}. A cold start loads the pipeline: on Windows CI the slowest of 693
+ * openings, from Create to the canvas styled with the worker started cold, took 2.2 s (`pnpm
+ * ci-openings`, 16–17 Dec 2026), and openings on a loaded developer's machine up to 8.4 s
  * (`e2e/app/budget.ts`). A timeout replaces the worker, so the next try starts cold again: this
  * leaves a slow machine's cold start room, over twice that, while a hung worker is replaced in time
  * for the canvas's next try to show the page well before a person gives up (it was 60 s).
@@ -97,6 +97,18 @@ export function createCanvasStyles(
   const request = createWorkerRequests<
     "compile-css" | "class-catalogue" | "class-css" | "item-html"
   >(startWorker, timeoutMs);
+  // The compile last sent or waiting its turn, until it ends (see COMPILE_TIMEOUT_MS). `run` never
+  // rejects: a failure is its answer.
+  let compiling: Promise<unknown> | undefined;
+  const compileInTurn = (job: JobOf<"compile-css">) => {
+    const send = () => request.run(job, Math.min(timeoutMs, COMPILE_TIMEOUT_MS));
+    const turn = compiling === undefined ? send() : compiling.then(send);
+    compiling = turn;
+    void turn.then(() => {
+      if (compiling === turn) compiling = undefined;
+    });
+    return turn;
+  };
   return {
     start: request.start,
     compileCss: async (css) => {
@@ -106,10 +118,7 @@ export function createCanvasStyles(
       } catch (error) {
         return compileFailed("families-failed", errorCode(error));
       }
-      const result = await request.run(
-        { type: "compile-css", ...css, families: used },
-        Math.min(timeoutMs, COMPILE_TIMEOUT_MS),
-      );
+      const result = await compileInTurn({ type: "compile-css", ...css, families: used });
       if (!result.ok) return compileFailed(result.reason);
       const { outcome } = result;
       return outcome.type === "css"
