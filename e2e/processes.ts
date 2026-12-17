@@ -137,26 +137,137 @@ const settlesWithin = (promise: Promise<unknown>, ms: number): Promise<boolean> 
     new Promise<boolean>((resolve) => setTimeout(() => resolve(false), ms).unref()),
   ]);
 
+/**
+ * When a listed process started, in milliseconds, or `undefined` when the system didn't say. Windows
+ * gives seven decimals of a second, which JavaScript doesn't read: three are kept.
+ */
+function startedAt(each: Listed): number | undefined {
+  const at = Date.parse(each.started.replace(/(\.\d{3})\d+/, "$1"));
+  return Number.isNaN(at) ? undefined : at;
+}
+
+/** Whether `was` is still running as itself in `now`: its id, name and start time all the same. */
+function stillRunning(was: Listed, now: readonly Listed[]): boolean {
+  return now.some(
+    (each) => each.id === was.id && each.name === was.name && each.started === was.started,
+  );
+}
+
+/**
+ * The orphans among `listed` (#2563): processes started after `worker` whose parent isn't running,
+ * named as one of `names`. A parent is running when a process with its id started before it did
+ * (Windows soon gives a gone process's id to another). POSIX gives an orphan to process 1. Windows'
+ * tree walks (`taskkill /T`, {@link descendants}) go by parent ids, so neither finds these. Each
+ * comes with every process under it, as {@link browserProcesses} gives them.
+ */
+export function orphansOf(
+  listed: readonly Listed[],
+  worker: Listed,
+  names: ReadonlySet<string>,
+): readonly Listed[] {
+  const since = startedAt(worker);
+  if (since === undefined) return [];
+  const tops = listed.filter((each) => {
+    const at = startedAt(each);
+    if (each.id === worker.id || !names.has(each.name) || at === undefined || at <= since) {
+      return false;
+    }
+    if (each.parent === 1 && process.platform !== "win32") return true;
+    const parent = listed.find((other) => other.id === each.parent);
+    const parentAt = parent === undefined ? undefined : startedAt(parent);
+    return parent === undefined || (parentAt !== undefined && parentAt > at);
+  });
+  const found = new Map<number, Listed>();
+  for (const each of tops.flatMap((top) => [top, ...descendants(listed, top.id)])) {
+    found.set(each.id, {
+      id: each.id,
+      parent: each.parent,
+      name: each.name,
+      started: each.started,
+    });
+  }
+  return [...found.values()];
+}
+
+/**
+ * Whether the runner has told this worker to stop (#2563): it sends `__stop__` (playwright 1.64's
+ * `common/index.js`), and a lost runner shows as `disconnect`. Watching starts now, and lasts while
+ * the worker does. A worker's fixtures are torn down only once one of these has come.
+ */
+export function watchForStop(source: Pick<NodeJS.Process, "on"> = process): () => boolean {
+  let stopped = false;
+  source.on("message", (message: unknown) => {
+    if (
+      typeof message === "object" &&
+      message !== null &&
+      "method" in message &&
+      message.method === "__stop__"
+    ) {
+      stopped = true;
+    }
+  });
+  source.on("disconnect", () => {
+    stopped = true;
+  });
+  return () => stopped;
+}
+
 /** What {@link closeWithin} lists, ends and reports processes with: the real ones by default. */
 export type CloseWithinTools = {
   readonly list: () => Promise<readonly Listed[]>;
   readonly kill: (id: number, listed: readonly Listed[]) => Promise<void>;
   readonly report: (line: string) => void;
+  /** Whether orphans are ended (#2563): on CI only, where no process is the person's own. */
+  readonly ci: boolean;
+  /** Whether the runner has told the worker to stop ({@link watchForStop}). */
+  readonly stopping: () => boolean;
+  /** Ends the worker, once the lines before it have reached the runner. */
+  readonly exit: () => Promise<void>;
 };
 
+/** The real tools, for a worker whose stop `stopping` tells ({@link watchForStop}). */
+export function systemTools(stopping: () => boolean): CloseWithinTools {
+  return {
+    list: listProcesses,
+    kill: killTree,
+    report: (line) => console.error(line),
+    ci: (process.env.CI ?? "") !== "",
+    stopping,
+    exit: async () => {
+      // The worker's output reaches the runner by IPC: a moment for the last lines to arrive.
+      await new Promise((resolve) => setTimeout(resolve, 1_000));
+      process.exit(0);
+    },
+  };
+}
+
+/** How a browser's close ended (#2563): which step, if any, it took. */
+export type CloseOutcome =
+  | "closed"
+  | "after Playwright's kill"
+  | "after the limit"
+  | "after the orphans"
+  | "gave up"
+  | "left to Playwright";
+
 /**
- * Waits up to `limitMs` for `closing`, the browser's close (#2043, #2329). If it hasn't settled by
- * then, lists the processes again and ends the browser's:
- * - each of `recorded` (its processes as they were before it closed) still running as the same
- *   process, its id, name and start time all as recorded, since Windows gives a gone process's id
- *   to another within seconds; with
- * - the browser's processes under `worker` now, in case the listing before the close failed.
- *
- * It ends only the tops of what it found, each with everything under it, so no id is ended after
- * its process has gone and its id may have been taken. Likely, the browser's own processes outlive
- * its first one and hold its pipes, so its close never ends on its own (#2329). Says on one line
- * what it ended and what it skipped, then waits up to `afterMs` more. Playwright's own close of the
- * browser comes after, with no limit: if ending these didn't end it, the stall watch (#2043) does.
+ * Waits up to `limitMs` for `closing`, the browser's close (#2043, #2329, #2563), and then takes
+ * these steps in turn while it still hasn't ended, saying on a line which step it ended after:
+ * 1. Closed after `playwrightKillMs` but within the limit: Playwright's own kill of its process
+ *    tree ended it.
+ * 2. Lists the processes again and ends the browser's: each of `recorded` (its processes before it
+ *    closed) still running as itself, its id, name and start time all as recorded, since Windows
+ *    gives a gone process's id to another within seconds; and the browser's processes under
+ *    `worker` now, in case the listing before the close failed. Only the tops of what it found,
+ *    each with everything under it, so no id is ended after its process has gone. Waits up to
+ *    `afterMs`.
+ * 3. Ends the browser's orphans ({@link orphansOf}): processes named as its own, started since the
+ *    worker, whose parent is gone, which hold the browser's pipes, so Playwright's close (which
+ *    waits for every copy of its stdio pipes to close) never ends (#2563). On CI only; elsewhere it
+ *    says what it would have ended. Waits up to `afterMs`.
+ * 4. Gives up: once the runner has stopped the worker, a warning on the job names what's still
+ *    running and the worker ends, which the runner expects after its stop, so the run goes on.
+ *    Before then, it leaves the close to Playwright, and the stall watch (#2043).
  */
 export async function closeWithin(
   closing: Promise<unknown>,
@@ -165,24 +276,28 @@ export async function closeWithin(
     readonly name: string;
     readonly limitMs: number;
     readonly afterMs: number;
+    /** When Playwright kills the browser's process tree itself, from the close's start. */
+    readonly playwrightKillMs: number;
     readonly worker?: number;
-    readonly tools?: CloseWithinTools;
+    readonly tools: CloseWithinTools;
   },
-): Promise<"closed" | "ended"> {
-  const tools = options.tools ?? {
-    list: listProcesses,
-    kill: killTree,
-    report: (line: string) => console.error(line),
-  };
-  if (await settlesWithin(closing, options.limitMs)) return "closed";
-  const now = await tools.list();
-  const same = (was: Listed) =>
-    now.some(
-      (each) => each.id === was.id && each.name === was.name && each.started === was.started,
+): Promise<CloseOutcome> {
+  const { tools } = options;
+  const worker = options.worker ?? process.pid;
+  const { name } = options;
+  const began = Date.now();
+  if (await settlesWithin(closing, options.limitMs)) {
+    const took = Date.now() - began;
+    if (took < options.playwrightKillMs) return "closed";
+    tools.report(
+      `${name}'s browser closed ${Math.round(took / 1000)} s in, after Playwright's own kill at ${options.playwrightKillMs / 1000} s (#2563).`,
     );
+    return "after Playwright's kill";
+  }
+  const now = await tools.list();
   const found = new Map<number, Listed>();
-  for (const each of recorded.filter(same)) found.set(each.id, each);
-  for (const each of browserProcesses(now, options.worker ?? process.pid)) found.set(each.id, each);
+  for (const each of recorded.filter((was) => stillRunning(was, now))) found.set(each.id, each);
+  for (const each of browserProcesses(now, worker)) found.set(each.id, each);
   // The tops: those whose parent isn't among them. Ending one ends everything under it.
   const tops = [...found.values()].filter((each) => !found.has(each.parent));
   for (const each of tops) await tools.kill(each.id, now);
@@ -190,12 +305,56 @@ export async function closeWithin(
     list.map((each) => `${each.name} (${each.id})`).join(", ") || "none";
   const skipped = recorded.filter((each) => !found.has(each.id));
   tools.report(
-    `${options.name}'s browser didn't close within ${options.limitMs / 1000} s (#2329): ended ` +
+    `${name}'s browser didn't close within ${options.limitMs / 1000} s (#2329): ended ` +
       named(tops) +
       (found.size > tops.length ? `, with the ${found.size - tops.length} under them` : "") +
       (skipped.length === 0 ? "" : `; gone, or their ids taken since: ${named(skipped)}`) +
       ".",
   );
-  await settlesWithin(closing, options.afterMs);
-  return "ended";
+  if (await settlesWithin(closing, options.afterMs)) {
+    tools.report(`${name}'s browser closed once the close limit ended its processes (#2563).`);
+    return "after the limit";
+  }
+
+  const later = await tools.list();
+  const self = later.find((each) => each.id === worker);
+  const names = new Set([...recorded, ...found.values()].map((each) => each.name));
+  const orphans = self === undefined ? [] : orphansOf(later, self, names);
+  if (orphans.length > 0) {
+    if (tools.ci) {
+      const ids = new Set(orphans.map((each) => each.id));
+      for (const each of orphans.filter((orphan) => !ids.has(orphan.parent))) {
+        await tools.kill(each.id, later);
+      }
+      tools.report(
+        `${name}'s browser still hadn't closed: ended its orphans, started since the worker with no parent running: ${named(orphans)} (#2563).`,
+      );
+      if (await settlesWithin(closing, options.afterMs)) {
+        tools.report(`${name}'s browser closed once its orphans were ended (#2563).`);
+        return "after the orphans";
+      }
+    } else {
+      tools.report(
+        `${name}'s browser still hadn't closed: on CI its orphans would be ended, here they're left as they may be yours: ${named(orphans)} (#2563).`,
+      );
+    }
+  }
+
+  if (!tools.stopping()) {
+    tools.report(
+      `${name}'s browser still hadn't closed, and the runner hasn't stopped this worker: its close is left to Playwright, and the stall watch (#2043) (#2563).`,
+    );
+    return "left to Playwright";
+  }
+  const last = await tools.list();
+  const left = [...found.values(), ...orphans].filter((each) => stillRunning(each, last));
+  const strays =
+    self === undefined ? [] : orphansOf(last, self, new Set(last.map((each) => each.name)));
+  tools.report(
+    `::warning title=${name}'s browser didn't close (#2563)::${name}'s browser still hadn't closed ` +
+      `${Math.round((Date.now() - began) / 1000)} s in, so the worker ends, as the runner has stopped it, and the run goes on. ` +
+      `Still running of what was ended: ${named(left)}. Started since the worker with no parent running: ${named(strays)}.`,
+  );
+  await tools.exit();
+  return "gave up";
 }

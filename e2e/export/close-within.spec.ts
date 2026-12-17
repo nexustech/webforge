@@ -1,13 +1,24 @@
-import { browserProcesses, type CloseWithinTools, closeWithin, type Listed } from "../processes.js";
+import { EventEmitter } from "node:events";
+import {
+  browserProcesses,
+  type CloseWithinTools,
+  closeWithin,
+  type Listed,
+  orphansOf,
+  watchForStop,
+} from "../processes.js";
 import { expect, test } from "./test.js";
 
-// A browser that doesn't close (#2043, #2329): its processes as recorded before it closed are ended,
-// each only if it's still the same process, and the worker goes on. Fakes stand in for the system's
-// process list and taskkill, as no browser here is made to hang.
+// A browser that doesn't close (#2043, #2329, #2563): its processes as recorded before it closed are
+// ended, each only if it's still the same process; then, on CI, its orphans; and last, once the
+// runner has stopped the worker, the worker. Each step that ends a close says so. Fakes stand in for
+// the system's process list, taskkill and the worker's exit, as no browser here is made to hang.
 
 const WORKER = 100;
 const at = (id: number, parent: number, name: string, started = "2026-12-11T04:57:33") =>
   ({ id, parent, name, started }) satisfies Listed;
+/** Started after the worker, as an orphan of this run is. */
+const LATER = "2026-12-11T05:00:00";
 
 /** The worker's processes: WebKit's, with its web and network processes, and a test's server. */
 const TREE: readonly Listed[] = [
@@ -18,26 +29,60 @@ const TREE: readonly Listed[] = [
   at(300, WORKER, "node.exe"),
 ];
 
-/** A close that never ends, as WebKit's didn't in job 149747757217. */
+/** A close that never ends, as WebKit's didn't in job 149747757217 and run 49920566110. */
 const never = () => new Promise<never>(() => {});
 
-/** Fake tools: `now` as the system's list after the limit, and what was ended and reported. */
-function tools(now: readonly Listed[]) {
+/** A close that ends once `id` is ended. */
+function closesOnKill(id: number) {
+  let close = () => {};
+  const closing = new Promise<void>((resolve) => {
+    close = resolve;
+  });
+  return { closing, endsOn: (ended: number) => ended === id && close() };
+}
+
+/**
+ * Fake tools: the system's list after the limit (`now`, or one list per listing, the last kept),
+ * whether this is CI and whether the runner has stopped the worker, and what was ended, reported
+ * and exited.
+ */
+function tools(
+  now: readonly Listed[] | readonly (readonly Listed[])[],
+  options: { ci?: boolean; stopping?: boolean; onKill?: (id: number) => void } = {},
+) {
+  const lists = (Array.isArray(now[0]) ? now : [now]) as readonly (readonly Listed[])[];
   const ended: number[] = [];
   const reported: string[] = [];
   const listed: number[] = [];
+  let exits = 0;
   const fake: CloseWithinTools = {
     list: async () => {
-      listed.push(now.length);
-      return now;
+      const list = lists[Math.min(listed.length, lists.length - 1)] ?? [];
+      listed.push(list.length);
+      return list;
     },
     kill: async (id) => {
       ended.push(id);
+      options.onKill?.(id);
     },
     report: (line) => reported.push(line),
+    ci: options.ci ?? false,
+    stopping: () => options.stopping ?? false,
+    exit: async () => {
+      exits += 1;
+    },
   };
-  return { fake, ended, reported, listed };
+  return { fake, ended, reported, listed, exits: () => exits };
 }
+
+/** The options every test closes with: limits in milliseconds, Playwright's kill well after them. */
+const fast = {
+  name: "export-webkit",
+  limitMs: 50,
+  afterMs: 50,
+  playwrightKillMs: 60_000,
+  worker: WORKER,
+};
 
 test("records the browser's processes only, never the worker's other children", () => {
   expect(browserProcesses(TREE, WORKER).map((each) => each.id)).toEqual([200, 201, 202]);
@@ -72,16 +117,13 @@ test("ends each recorded process still running as itself when the close doesn't 
   const started = Date.now();
 
   const outcome = await closeWithin(never(), browserProcesses(TREE, WORKER), {
-    name: "export-webkit",
-    limitMs: 50,
-    afterMs: 50,
-    worker: WORKER,
+    ...fast,
     tools: fake,
   });
 
-  expect(outcome).toBe("ended");
+  expect(outcome).toBe("left to Playwright");
   expect(ended).toEqual([201]);
-  expect(reported).toEqual([
+  expect(reported.slice(0, 1)).toEqual([
     "export-webkit's browser didn't close within 0.05 s (#2329): ended WebKitWebProcess.exe (201); gone, or their ids taken since: Playwright.exe (200), WebKitNetworkProcess.exe (202).",
   ]);
   // The limit and the wait after it, not the close's own time, which never comes.
@@ -92,10 +134,8 @@ test("ends nothing and says nothing when the browser closes in time", async () =
   const { fake, ended, reported, listed } = tools(TREE);
 
   const outcome = await closeWithin(Promise.resolve(), browserProcesses(TREE, WORKER), {
-    name: "export-webkit",
+    ...fast,
     limitMs: 1_000,
-    afterMs: 1_000,
-    worker: WORKER,
     tools: fake,
   });
 
@@ -109,15 +149,12 @@ test("ends only the top of what's still running, which ends what's under it", as
   const { fake, ended, reported } = tools(TREE);
 
   await closeWithin(never(), browserProcesses(TREE, WORKER), {
-    name: "export-webkit",
-    limitMs: 50,
-    afterMs: 50,
-    worker: WORKER,
+    ...fast,
     tools: fake,
   });
 
   expect(ended).toEqual([200]);
-  expect(reported).toEqual([
+  expect(reported.slice(0, 1)).toEqual([
     "export-webkit's browser didn't close within 0.05 s (#2329): ended Playwright.exe (200), with the 2 under them.",
   ]);
 });
@@ -127,10 +164,7 @@ test("ends the browser's processes as they are now when the listing before the c
   const { fake, ended } = tools(TREE);
 
   await closeWithin(never(), [], {
-    name: "export-webkit",
-    limitMs: 50,
-    afterMs: 50,
-    worker: WORKER,
+    ...fast,
     tools: fake,
   });
 
@@ -143,15 +177,177 @@ test("skips a recorded process whose id and start time are another process's now
   const { fake, ended, reported } = tools(now);
 
   await closeWithin(never(), [at(201, 200, "WebKitWebProcess.exe")], {
-    name: "export-webkit",
-    limitMs: 50,
-    afterMs: 50,
-    worker: WORKER,
+    ...fast,
     tools: fake,
   });
 
   expect(ended).toEqual([]);
-  expect(reported).toEqual([
+  expect(reported.slice(0, 1)).toEqual([
     "export-webkit's browser didn't close within 0.05 s (#2329): ended none; gone, or their ids taken since: WebKitWebProcess.exe (201).",
   ]);
+});
+
+test("says Playwright's own kill ended a close that took past it, within the limit", async () => {
+  const { fake, ended, reported } = tools(TREE);
+  const closing = new Promise((resolve) => setTimeout(resolve, 100));
+
+  const outcome = await closeWithin(closing, browserProcesses(TREE, WORKER), {
+    ...fast,
+    limitMs: 2_000,
+    playwrightKillMs: 50,
+    tools: fake,
+  });
+
+  expect(outcome).toBe("after Playwright's kill");
+  expect(ended).toEqual([]);
+  expect(reported).toEqual([
+    "export-webkit's browser closed 0 s in, after Playwright's own kill at 0.05 s (#2563).",
+  ]);
+});
+
+test("says the close limit ended a close that ended once its processes were", async () => {
+  const { closing, endsOn } = closesOnKill(200);
+  const { fake, reported } = tools(TREE, { onKill: endsOn });
+
+  const outcome = await closeWithin(closing, browserProcesses(TREE, WORKER), {
+    ...fast,
+    afterMs: 2_000,
+    tools: fake,
+  });
+
+  expect(outcome).toBe("after the limit");
+  expect(reported.at(-1)).toBe(
+    "export-webkit's browser closed once the close limit ended its processes (#2563).",
+  );
+});
+
+/**
+ * After the limit's step, as run 49920566110's was: the browser's first process gone, and a web
+ * process of its, started since the worker, left with no parent running.
+ */
+const ORPHANED: readonly Listed[] = [
+  at(WORKER, 1, "node.exe"),
+  at(300, WORKER, "node.exe"),
+  at(205, 200, "WebKitWebProcess.exe", LATER),
+  at(206, 205, "WebKitWebProcess.exe", LATER),
+];
+
+test("ends the browser's orphans on CI, the top of them only, and says they ended the close", async () => {
+  const { closing, endsOn } = closesOnKill(205);
+  const { fake, ended, reported, exits } = tools([TREE, ORPHANED], {
+    ci: true,
+    stopping: true,
+    onKill: endsOn,
+  });
+
+  const outcome = await closeWithin(closing, browserProcesses(TREE, WORKER), {
+    ...fast,
+    afterMs: 500,
+    tools: fake,
+  });
+
+  expect(outcome).toBe("after the orphans");
+  expect(ended).toEqual([200, 205]);
+  expect(reported.slice(1)).toEqual([
+    "export-webkit's browser still hadn't closed: ended its orphans, started since the worker with no parent running: WebKitWebProcess.exe (205), WebKitWebProcess.exe (206) (#2563).",
+    "export-webkit's browser closed once its orphans were ended (#2563).",
+  ]);
+  expect(exits()).toBe(0);
+});
+
+test("only says which orphans it would end when not on CI, where they may be the person's", async () => {
+  const { fake, ended, reported } = tools([TREE, ORPHANED]);
+
+  await closeWithin(never(), browserProcesses(TREE, WORKER), { ...fast, tools: fake });
+
+  expect(ended).toEqual([200]);
+  expect(reported[1]).toBe(
+    "export-webkit's browser still hadn't closed: on CI its orphans would be ended, here they're left as they may be yours: WebKitWebProcess.exe (205), WebKitWebProcess.exe (206) (#2563).",
+  );
+});
+
+test("takes as orphans only processes named as the browser's, started since the worker, with no parent running", () => {
+  const worker = at(WORKER, 1, "node.exe");
+  const names = new Set(["Playwright.exe", "WebKitWebProcess.exe"]);
+  const listed = [
+    worker,
+    // Its parent gone: an orphan.
+    at(205, 200, "WebKitWebProcess.exe", LATER),
+    // Started before the worker: another run's, or the person's own.
+    at(207, 200, "WebKitWebProcess.exe"),
+    // Not a name the browser ran.
+    at(208, 200, "msedge.exe", LATER),
+    // Its parent running, and started before it.
+    at(209, WORKER, "Playwright.exe", LATER),
+    at(210, 209, "WebKitWebProcess.exe", LATER),
+    // No start time: never taken.
+    at(211, 200, "WebKitWebProcess.exe", ""),
+  ];
+
+  expect(orphansOf(listed, worker, names).map((each) => each.id)).toEqual([205]);
+});
+
+test("takes a process as an orphan when its parent's id is another, later process's now", () => {
+  // Windows gives a gone process's id to another within seconds: 200 is now an svchost.exe
+  // started after the web process it was the parent of.
+  const worker = at(WORKER, 1, "node.exe");
+  const listed = [
+    worker,
+    at(200, 4, "svchost.exe", "2026-12-11T05:00:09"),
+    at(205, 200, "WebKitWebProcess.exe", "2026-12-11T05:00:00.1234567+00:00"),
+  ];
+
+  expect(
+    orphansOf(listed, worker, new Set(["WebKitWebProcess.exe"])).map((each) => each.id),
+  ).toEqual([205]);
+});
+
+test("ends the worker with a warning on the job once the runner has stopped it and nothing ended the close", async () => {
+  const still = [...ORPHANED, at(400, 399, "WebKitGPUProcess.exe", LATER)];
+  const { fake, reported, exits } = tools([TREE, ORPHANED, still], { ci: true, stopping: true });
+
+  const outcome = await closeWithin(never(), browserProcesses(TREE, WORKER), {
+    ...fast,
+    tools: fake,
+  });
+
+  expect(outcome).toBe("gave up");
+  expect(exits()).toBe(1);
+  const warning = reported.at(-1) ?? "";
+  expect(warning).toMatch(
+    /^::warning title=export-webkit's browser didn't close \(#2563\)::export-webkit's browser still hadn't closed \d+ s in, so the worker ends, as the runner has stopped it, and the run goes on\. /,
+  );
+  expect(warning).toContain(
+    "Still running of what was ended: WebKitWebProcess.exe (205), WebKitWebProcess.exe (206). Started since the worker with no parent running: WebKitWebProcess.exe (205), WebKitWebProcess.exe (206), WebKitGPUProcess.exe (400).",
+  );
+});
+
+test("never ends the worker before the runner has stopped it: its close is left to Playwright", async () => {
+  const { fake, reported, exits } = tools([TREE, ORPHANED], { ci: true });
+
+  const outcome = await closeWithin(never(), browserProcesses(TREE, WORKER), {
+    ...fast,
+    tools: fake,
+  });
+
+  expect(outcome).toBe("left to Playwright");
+  expect(exits()).toBe(0);
+  expect(reported.at(-1)).toBe(
+    "export-webkit's browser still hadn't closed, and the runner hasn't stopped this worker: its close is left to Playwright, and the stall watch (#2043) (#2563).",
+  );
+});
+
+test("knows the runner has stopped the worker from its stop message, or from losing the runner", () => {
+  const runner = new EventEmitter();
+  const stopping = watchForStop(runner as unknown as NodeJS.Process);
+  runner.emit("message", { method: "__dispatch__" });
+  runner.emit("message", "__stop__");
+  expect(stopping()).toBe(false);
+  runner.emit("message", { method: "__stop__" });
+  expect(stopping()).toBe(true);
+
+  const lost = new EventEmitter();
+  const lostStopping = watchForStop(lost as unknown as NodeJS.Process);
+  lost.emit("disconnect");
+  expect(lostStopping()).toBe(true);
 });
