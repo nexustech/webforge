@@ -4,7 +4,7 @@ id: undo-and-history
 title: Undo and Undo History
 summary: Take back any change, or jump back several steps at once.
 related: [version-history, saving-and-backups, editing-on-the-page]
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 # Undo and Undo History
