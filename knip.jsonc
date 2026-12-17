@@ -38,8 +38,8 @@
       "ignoreDependencies": ["better-sqlite3"]
     },
     // An export a package's entry (its index or a subpath) offers must be imported by another file
-    // (#1994): what nothing else imports stays inside, or goes. knip takes a package's own entry
-    // below in place of this one, not as well, so each of those sets it too.
+    // (#1994): what nothing else imports stays inside, or goes. knip takes a package's own entry in
+    // this list in place of this one, not as well, so each of those sets it too.
     "packages/*": { "includeEntryExports": true },
     // Not yet: #1994's second part trims these two and turns it on for them.
     "packages/model": {},

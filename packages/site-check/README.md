@@ -6,9 +6,8 @@ Site Check's rules (F-CHK-1, X5, plan item 3.6): pure functions over the site do
 
 `src/index.ts` is the only entry point.
 
-- `checkSite(input, mode, ignored?, rules?)` → `CheckReport`: every rule's findings for an `"export"` or a `"publish"`, without what the person ignored.
+- `checkSite(input, mode, ignored?, rules?)` → `CheckReport`: every rule's findings for an `"export"` or a `"publish"`, without what the person ignored. Publishing makes the publish-strict rules _Must fix_.
 - `SITE_CHECK_RULES`: the registry, in the panel's order. Later items add theirs here (forms 3.7, external resources 3.9).
-- `levelIn(rule, mode)`: _Must fix_, _Should fix_ or _Tip_. Publishing makes the publish-strict rules _Must fix_.
 - `blockingCount(report)`: the _Must fix_ findings, which stop an export or publish.
 - `ignoreKey(rule, key)`: what _Ignore_ remembers for a finding.
 

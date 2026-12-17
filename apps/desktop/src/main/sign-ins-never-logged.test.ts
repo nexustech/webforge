@@ -447,9 +447,11 @@ const FAULTS = [
 
 // The packages a first publish and a first connection test load, loaded before any call is timed:
 // from a cold disk, straight after an install, they took a call past its wait.
+// Each names what it loads for, so knip sees what the packages' entries are used for (#1994).
 beforeAll(async () => {
-  await import("@webforge/site-check");
-  await import("@webforge/publish");
+  const { publishGate } = await import("@webforge/site-check");
+  const { publisherFor } = await import("@webforge/publish");
+  expect([publishGate, publisherFor]).toEqual([expect.any(Function), expect.any(Function)]);
 }, scaledTestTimeout(60_000));
 
 describe("a sign-in reaches no log, answer or event (#2357)", () => {

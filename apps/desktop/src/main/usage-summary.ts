@@ -56,16 +56,17 @@ export type UsageLists = {
 
 /** The lists, from the packages that hold them: loaded once the window has opened. */
 export async function loadUsageLists(): Promise<UsageLists> {
-  const [{ CATALOGUE }, { SITE_CHECK_RULES }, { AI_TOOLS }] = await Promise.all([
-    import("@webforge/site-components/catalogue-data"),
-    import("@webforge/site-check"),
-    import("@webforge/commands"),
+  // Each import names what it takes, so knip sees what the package's entry is used for (#1994).
+  const [components, rules, tools] = await Promise.all([
+    import("@webforge/site-components/catalogue-data").then(({ CATALOGUE }) =>
+      Object.keys(CATALOGUE),
+    ),
+    import("@webforge/site-check").then(({ SITE_CHECK_RULES }) =>
+      SITE_CHECK_RULES.map((rule) => rule.id),
+    ),
+    import("@webforge/commands").then(({ AI_TOOLS }) => AI_TOOLS.map((tool) => tool.name)),
   ]);
-  return {
-    components: Object.keys(CATALOGUE),
-    rules: SITE_CHECK_RULES.map((rule) => rule.id),
-    tools: AI_TOOLS.map((tool) => tool.name),
-  };
+  return { components, rules, tools };
 }
 
 /** A version as numbers, at most four: `10.0.26100-generic` is `[10, 0, 26100]`. */
