@@ -250,10 +250,9 @@ function StaticNode(props: { readonly node: NodeDoc; readonly rendering: Renderi
 /**
  * `context` with the page's `pageHeading` (#1173): the section whose title is its main heading,
  * where `regions`, its Header, content and Footer as they are drawn, have none of their own. The
- * export's pages and its single elements both take it from here, as the canvas takes it from
- * {@link pageHeadings} too.
+ * canvas takes it from {@link pageHeadings} too.
  */
-export function withPageHeading(
+function withPageHeading(
   regions: {
     readonly header: readonly NodeDoc[];
     readonly content: readonly NodeDoc[];
@@ -277,11 +276,57 @@ export type RenderedPage = {
   readonly footer: string;
 };
 
+/** The contexts a page's Header, content and Footer are drawn with ({@link pageContexts}). */
+export type PageContexts = {
+  readonly header: RenderContext;
+  readonly content: RenderContext;
+  readonly footer: RenderContext;
+};
+
+/**
+ * The contexts `regions`, a page's Header, content and Footer, are drawn with (#2322): the page's
+ * main heading where it has none of its own (#1173); the Header on its first section (HH-1) and a
+ * first section filling the window under the Header's own band (HH-4), which the Header and the
+ * content both draw; and the first section, whose picture loads first (3.15, SEO-4). What the
+ * page's Header and first section are is found here, for this page, never taken from `context`:
+ * one the canvas made for the page it shows would be another page's (#2311). The Header's and
+ * Footer's sections don't follow the theme's Animations (#2183). {@link renderPage} draws a page
+ * with these, and the export's single elements (`itemHtml`) theirs.
+ */
+export function pageContexts(
+  regions: {
+    readonly header: readonly NodeDoc[];
+    readonly content: readonly NodeDoc[];
+    readonly footer: readonly NodeDoc[];
+  },
+  library: ComponentLibrary,
+  context: RenderContext,
+): PageContexts {
+  const first = regions.content.find((node) => node.props.hidden !== true)?.props.id;
+  const {
+    joinedHeader: _was,
+    belowHeader: _below,
+    ...shown
+  } = withPageHeading(regions, library, context);
+  const joined = joinedHeaderOf(regions, library, context.looks);
+  const below = belowHeaderOf(regions, library, context.looks);
+  const placed = {
+    ...shown,
+    ...(joined === undefined ? {} : { joinedHeader: joined }),
+    ...(below === undefined ? {} : { belowHeader: below }),
+  };
+  return {
+    header: withoutAnimations(placed),
+    content: typeof first === "string" ? { ...placed, firstSection: first } : placed,
+    footer: withoutAnimations(shown),
+  };
+}
+
 /**
  * Renders a page to static HTML (ADR 0005): its `content`, and the `header` and `footer` it shows
- * (none where its Page Settings hide them), each with {@link renderNodesToHtml}. The one static
- * renderer: the export builds every page with it, from the same render functions the canvas draws
- * with, so the two never differ.
+ * (none where its Page Settings hide them), each with {@link renderNodesToHtml} and its context
+ * from {@link pageContexts}. The one static renderer: the export builds every page with it, from
+ * the same render functions the canvas draws with, so the two never differ.
  */
 export function renderPage(
   regions: {
@@ -292,33 +337,11 @@ export function renderPage(
   library: ComponentLibrary,
   context: RenderContext,
 ): RenderedPage {
-  const first = regions.content.find((node) => node.props.hidden !== true)?.props.id;
-  // A page with no main heading of its own writes its first section title as one (#1173). What
-  // the page's Header and first section are is found here, for this page, never taken from the
-  // context: one the canvas made for the page it shows would be another page's (#2311).
-  const {
-    joinedHeader: _was,
-    belowHeader: _below,
-    ...shown
-  } = withPageHeading(regions, library, context);
-  // The Header on its first section (HH-1): both draw it.
-  const joined = joinedHeaderOf(regions, library, context.looks);
-  // A first section filling the window under the Header's own band (HH-4): both draw it too.
-  const below = belowHeaderOf(regions, library, context.looks);
-  const placed = {
-    ...shown,
-    ...(joined === undefined ? {} : { joinedHeader: joined }),
-    ...(below === undefined ? {} : { belowHeader: below }),
-  };
+  const contexts = pageContexts(regions, library, context);
   return {
-    // The Header's and Footer's sections don't follow the theme's Animations (#2183).
-    header: renderNodesToHtml(regions.header, library, withoutAnimations(placed)),
-    main: renderNodesToHtml(
-      regions.content,
-      library,
-      typeof first === "string" ? { ...placed, firstSection: first } : placed,
-    ),
-    footer: renderNodesToHtml(regions.footer, library, withoutAnimations(shown)),
+    header: renderNodesToHtml(regions.header, library, contexts.header),
+    main: renderNodesToHtml(regions.content, library, contexts.content),
+    footer: renderNodesToHtml(regions.footer, library, contexts.footer),
   };
 }
 

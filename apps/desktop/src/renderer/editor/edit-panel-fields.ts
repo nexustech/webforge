@@ -25,6 +25,7 @@ import {
   type FieldSite,
   fieldsHiddenBy,
   MAX_TEXT_LENGTH,
+  optionsOf,
   shownValueOf,
   textStylesOf,
   withLook,
@@ -82,11 +83,8 @@ export function specOf(field: FieldDef): FieldSpec | undefined {
       return {
         kind: "box",
         label,
-        options: SPACING_TOKENS.map((value) => ({ label: t(`field.spacing.${value}`), value })),
-        sides: (field.sides ?? BOX_SIDES).map((value) => ({
-          label: t(`field.side.${value}`),
-          value,
-        })),
+        options: optionsOf("field.spacing.", SPACING_TOKENS),
+        sides: optionsOf("field.side.", field.sides ?? BOX_SIDES),
       };
     // A Media image, with alt text for this placement (1.16): see ImageField.
     case "media":
