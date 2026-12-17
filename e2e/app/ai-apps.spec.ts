@@ -9,6 +9,7 @@ import { unzipSync } from "fflate";
 import { editor, showUndoHistoryAtStart } from "./editor.js";
 import { needsKeychain, type WebforgeApp, waitForCanvas } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
+import { answerQuestion } from "./questions.js";
 import { openPreview, stubFileDialogs } from "./sites.js";
 import { expect, test } from "./test.js";
 
@@ -177,7 +178,11 @@ test("an AI app paired in AI apps… changes the site, as undo steps named after
   // Removed, it's cut off: its connection and its key.
   await chooseFromMenu(app, page, "File", "AI Apps…");
   await dialog().getByRole("button", { name: "Remove “Test client”" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
+  await answerQuestion(
+    page.getByRole("alertdialog"),
+    "Remove",
+    "The question “Remove Test client?”",
+  );
   await expect(dialog().getByText("No AI apps yet.")).toBeVisible();
   await expect(client.callTool({ name: "outline", arguments: {} })).rejects.toThrow();
   await expect(connect(address, key)).rejects.toThrow();
@@ -272,7 +277,11 @@ test("Claude Desktop connects through the extension AI apps… writes, with its 
   // Removed, its extension goes with it.
   await shown.getByRole("button", { name: "Done" }).click();
   await dialog().getByRole("button", { name: "Remove “Claude Desktop”…" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
+  await answerQuestion(
+    page.getByRole("alertdialog"),
+    "Remove",
+    "The question “Remove Claude Desktop?”",
+  );
   await expect(dialog().getByText("No AI apps yet.")).toBeVisible();
   expect(existsSync(file)).toBe(false);
 });
@@ -482,7 +491,7 @@ test("an AI app asks for images with its reason; the person chooses them in Add 
       arguments: { reason: "Photos of your workshop" },
     });
     await expect(asked.getByText("Its reason: “Photos of your workshop”")).toBeVisible();
-    await asked.getByRole("button", { name: "Add Files…" }).click();
+    await answerQuestion(asked, "Add Files…", "The request for files");
     const added = answer(await request) as unknown as {
       status: string;
       data: { added: { id: string; fileName: string; kind: string }[] };
@@ -525,7 +534,7 @@ test("an AI app asks for images with its reason; the person chooses them in Add 
     await expect
       .poll(() => thumbnail.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth))
       .toBeGreaterThan(0);
-    await allowLogo.getByRole("button", { name: "Allow", exact: true }).click();
+    await answerQuestion(allowLogo, "Allow", "The question to allow the logo", { exact: true });
     expect(answer(await logo)).toMatchObject({ status: "done" });
     expect(answer(await client.callTool({ name: "settings", arguments: {} }))).toMatchObject({
       data: { general: { logo: added.data.added[0]?.id } },
@@ -537,7 +546,7 @@ test("an AI app asks for images with its reason; the person chooses them in Add 
       arguments: { reason: "Photos of your team" },
     });
     await expect(asked.getByText("Its reason: “Photos of your team”")).toBeVisible();
-    await asked.getByRole("button", { name: "Not Now" }).click();
+    await answerQuestion(asked, "Not Now", "The request for files");
     expect(answer(await notNow)).toMatchObject({ status: "declined" });
     expect(
       answer(await client.callTool({ name: "requestMedia", arguments: { reason: "Photos" } })),
@@ -584,7 +593,7 @@ test("files chosen in Add files after an app's timeouts still reach it, through 
       name: "requestMedia",
       arguments: { reason: "Photos of your workshop" },
     });
-    await asked.getByRole("button", { name: "Add Files…" }).click();
+    await answerQuestion(asked, "Add Files…", "The request for files");
     // Within the client's minute: waiting, with the request's id.
     const waiting = answer(await request) as unknown as {
       status: string;
@@ -766,7 +775,7 @@ test("Rapidfix: an AI app builds a garage's site from a brief and one plan, with
       "Sections and elements: 1 added, 3 changed, 0 moved, 3 removed.",
     );
     // Allow alone: a paired app's question also offers to let it work without asking (5.35).
-    await allow.getByRole("button", { name: "Allow", exact: true }).click();
+    await answerQuestion(allow, "Allow", "The question to allow the site's build", { exact: true });
     expect(answer(await build)).toEqual({
       status: "done",
       label: "AI (Test client): Build the Rapidfix site",

@@ -5,6 +5,7 @@ import { selectSection } from "./canvas-click.js";
 import { editor } from "./editor.js";
 import type { WebforgeApp } from "./launch.js";
 import { chooseFromMenu, chooseFromSubmenu } from "./menus.js";
+import { answerQuestion } from "./questions.js";
 import { CANVAS_FRAME } from "./selectors.js";
 import { expect, test } from "./test.js";
 
@@ -79,17 +80,15 @@ test("places a copy from the Add panel, asks before deleting inside one, marks c
   await expect(confirmation()).toContainText(
     "All 2 copies of the section show the change. 1 page of your site will change.",
   );
-  await confirmation().getByRole("button", { name: "Cancel" }).click();
   // Gone, not fading out: until then the canvas takes no clicks.
-  await expect(confirmation()).toHaveCount(0);
+  await answerQuestion(confirmation(), "Cancel", "The question to delete the Heading");
   await expect(headings()).toHaveCount(2);
 
   await deleteHeading(app, 1);
-  await confirmation().getByRole("button", { name: "Delete" }).click();
+  await answerQuestion(confirmation(), "Delete", "The question to delete the Heading");
   // The canvas drew them gone as Delete was chosen; the step is recorded once Version History's
   // version is saved (4.6), which can be after the question has faded out.
   await expect(headings()).toHaveCount(0);
-  await expect(confirmation()).toHaveCount(0);
 
   // Undo on the canvas, where macOS' menu bar leaves the focus, on every OS, without waiting for
   // the step: pressed before it's recorded, Undo waits for it rather than being lost (#1344).

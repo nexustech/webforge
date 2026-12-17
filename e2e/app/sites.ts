@@ -1,4 +1,5 @@
 import { type ElectronApplication, expect, type Page } from "@playwright/test";
+import { answerQuestion } from "./questions.js";
 
 type ProjectSummary = {
   sessionId: string;
@@ -58,13 +59,13 @@ export async function exportFromEditor(
     const asked = page.getByRole("alertdialog", {
       name: "This site contains code that will run for your visitors",
     });
-    await asked.getByRole("button", { name: code }).click();
+    await answerQuestion(asked, code, "The question about the site's code");
   }
   const prompt = page.getByRole("alertdialog", { name: "Add your site's web address?" });
   const options = page.getByRole("dialog", { name: "Export Site" });
   await expect(prompt.or(options)).toBeVisible();
   if (await prompt.isVisible()) {
-    await prompt.getByRole("button", { name: "Export without it" }).click();
+    await answerQuestion(prompt, "Export without it", "The question for the web address");
   }
   await options.getByRole("button", { name: "Export…" }).click();
   const report = page.getByRole("dialog", { name: "Site exported" });
