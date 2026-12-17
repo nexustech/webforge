@@ -1,7 +1,5 @@
 import { writeFile } from "node:fs/promises";
 import { basename } from "node:path";
-import type { SiteSnapshot } from "@webforge/model";
-import type { PreviewJob, PreviewOutcome } from "../shared/export-worker-protocol.js";
 import {
   type PhoneAddress,
   PREVIEW_OPEN_WAIT_MS,
@@ -11,58 +9,18 @@ import {
 } from "../shared/ipc/preview.js";
 import type { SiteContent } from "../shared/ipc/site.js";
 import type { AppFeature } from "./app-feature.js";
-import { snapshotOf } from "./export-ipc.js";
 import { registerDomain } from "./ipc.js";
-import { log } from "./log.js";
+import { log, logFailure } from "./log.js";
 import type { CaptureKind, PageCapture } from "./page-capture.js";
-import type { PreviewBuilder } from "./preview-builder.js";
-import {
-  CAPTURE_PATH,
-  type PreviewScope,
-  type PreviewServer,
-  VERSION_PATH,
-} from "./preview-server.js";
-import type { SessionSite } from "./project-session.js";
+import { isCurrent, type PreviewDeps, pageUrl } from "./preview-deps.js";
+import { buildOnce, createDrawing } from "./preview-drawing.js";
+import { createOpening } from "./preview-opening.js";
+import { createAddressWatch } from "./preview-phone.js";
+import { VERSION_PATH } from "./preview-server.js";
+import { createOpenedWaiters } from "./preview-waiting.js";
 import { recordUsage } from "./usage.js";
 
-/** The open site as a preview of one opening of it reaches it (R6, #663): its Media. */
-type PreviewSite = Pick<SessionSite, "staleReason" | "readMedia">;
-
-/** What the preview reaches outside this module; injected, so tests need no Electron or network. */
-export type PreviewDeps = {
-  /** A new preview server, not yet listening. */
-  readonly startServer: () => PreviewServer;
-  /**
-   * A new preview builder, reading the site's Media with `readMedia` and telling `onBuilt` each
-   * build's outcome.
-   */
-  readonly startBuilder: (
-    onBuilt: (outcome: PreviewOutcome) => void,
-    readMedia: PreviewSite["readMedia"],
-  ) => PreviewBuilder;
-  /** The open site for a call from a renderer loaded for opening `sessionId` (R6). */
-  readonly site: (sessionId: string) => PreviewSite;
-  /** The build job for `snapshot`: its fonts read and checked here, as an export's (2.2). */
-  readonly jobFor: (snapshot: SiteSnapshot) => Promise<PreviewJob>;
-  /** Opens `url`, the preview's own address, in the default browser; whether it could. */
-  readonly openInBrowser: (url: string) => Promise<boolean>;
-  /** This computer's address on its local network, for a phone; none when it isn't on one. */
-  readonly networkAddress: () => string | undefined;
-  /**
-   * Whether `address` is still one of this computer's: the phone's listener stops once it isn't.
-   */
-  readonly hasAddress: (address: string) => boolean;
-  /** Tells the window the phone's listener stopped by itself: unused, or its network gone (S9). */
-  readonly phoneStopped: () => void;
-  /** How long a page has to be built and drawn (5.22); {@link RENDER_MS} unless a test says. */
-  readonly renderMs?: number | undefined;
-};
-
-/** How long a page has to be built and drawn as a picture or a PDF, all told (5.22). */
-const RENDER_MS = 180_000;
-
-/** How often the phone's address is checked for, while a phone can open the preview. */
-const ADDRESS_CHECK_MS = 5_000;
+export type { PreviewDeps } from "./preview-deps.js";
 
 /**
  * The open site's preview (3.2): started by the first open, stopped when the site closes. Each
@@ -108,10 +66,6 @@ export type Preview = {
   close(): Promise<void>;
 };
 
-/** `page`'s address under the server's base, each part of its path encoded. */
-const pageUrl = (host: string, port: number, base: string, page: PreviewPage) =>
-  `http://${host}:${port}${base}${page.split("/").map(encodeURIComponent).join("/")}`;
-
 /**
  * The open site's preview (3.2, F-PV-1). The first `open` or `phone` starts a server and a build
  * worker; each later change of the site replaces the job to build. It is built only while a browser
@@ -121,221 +75,57 @@ const pageUrl = (host: string, port: number, base: string, page: PreviewPage) =>
  *
  * A preview is of one opening of the site (#663): its builds read that opening's Media only. A call
  * for an opening a hand-off has replaced changes nothing: the window reloads with the new site.
+ *
+ * It's made of four parts, each over its own state (#2511), which only this wires together: the
+ * opening (its server, builder and the site to build), who waits for the next address opened, the
+ * phone's address check (S9), and building once and drawing (4.6, 5.22).
  */
 export function createPreview(deps: PreviewDeps): Preview {
-  /**
-   * The preview's server and builder, for one opening. `shown` once a browser or a phone has been
-   * given its address: a drawing (5.22, #1561) stops one it started that nothing has shown since,
-   * so a version's picture never leaves a server and a builder running that nobody asked for.
-   */
-  let running:
-    | {
-        server: PreviewServer;
-        builder: PreviewBuilder;
-        readonly sessionId: string;
-        shown: boolean;
-      }
-    | undefined;
-  let latest: PreviewJob | undefined;
-  let stale = false;
-  // Who waits for the address of the next page opened, by the opening it's for (#1255).
-  const waiting = new Set<{
-    readonly sessionId: string;
-    readonly tell: (url: string | null) => void;
-  }>();
-  /** Tells those waiting for `sessionId` the address opened, or `null`; answers `open` with it. */
-  const opened = (sessionId: string, url: string | null): "opened" | "failed" => {
-    for (const waiter of [...waiting]) if (waiter.sessionId === sessionId) waiter.tell(url);
-    return url === null ? "failed" : "opened";
-  };
-  // While a phone can open the preview: the check that its address is still this computer's.
-  let watchingAddress: ReturnType<typeof setInterval> | undefined;
-  const stopWatchingAddress = () => {
-    clearInterval(watchingAddress);
-    watchingAddress = undefined;
-  };
-  // Each site taken in turn: one whose fonts take longer to read never replaces a later one.
-  let taken = 0;
-
-  const build = () => {
-    if (running === undefined || latest === undefined || !stale) return;
-    stale = false;
-    running.builder.request(latest);
-  };
-
-  const stop = async () => {
-    stopWatchingAddress();
-    const stopping = running;
-    running = undefined;
-    latest = undefined;
-    stale = false;
-    if (stopping === undefined) return;
-    stopping.builder.close();
-    await stopping.server.close();
-  };
-
-  /** The preview of opening `sessionId`: the running one, or a new one in place of another's. */
-  const start = async (sessionId: string) => {
-    if (running?.sessionId === sessionId) return running;
-    // Another opening's: `open` and `phone` stop it before they take the site, which this keeps.
-    if (running !== undefined) await stop();
-    const site = deps.site(sessionId);
-    const server = deps.startServer();
-    const builder = deps.startBuilder(
-      (outcome) => {
-        if (outcome.type === "previewed") {
-          server.update(outcome);
-          return;
-        }
-        log.error("Webforge could not build the preview", { detail: outcome.detail });
-        server.failed();
-      },
-      (hash) => site.readMedia(hash),
-    );
-    // A browser that starts watching gets the latest edits built.
-    server.onWatch(build);
-    server.onPhoneStopped(() => {
-      stopWatchingAddress();
+  const waiters = createOpenedWaiters();
+  const address = createAddressWatch(deps);
+  const opening = createOpening(deps, {
+    // The phone's check stops first, before the builder and the server.
+    stopping: address.stop,
+    phoneStopped: () => {
+      address.stop();
       deps.phoneStopped();
-    });
-    running = { server, builder, sessionId, shown: false };
-    return running;
-  };
-
-  /** Whether opening `sessionId` is still the open site's: else the call changes nothing. */
-  const current = (sessionId: string) => deps.site(sessionId).staleReason() === undefined;
-
-  const take = async (site: SiteContent) => {
-    const turn = ++taken;
-    const job = await deps.jobFor(snapshotOf(site));
-    if (turn !== taken) return;
-    latest = job;
-    stale = true;
-  };
-
-  /**
-   * `site` built once, by a builder of its own so the editor's builds never drop it; none once
-   * `stopped`, whose builder then closes.
-   */
-  const buildOnce = async (sessionId: string, site: SiteContent, stopped?: AbortSignal) => {
-    const job = await deps.jobFor(snapshotOf(site));
-    const media = deps.site(sessionId);
-    return new Promise<PreviewOutcome | undefined>((resolve) => {
-      const builder = deps.startBuilder(
-        (outcome) => {
-          builder.close();
-          resolve(outcome);
-        },
-        (hash) => media.readMedia(hash),
-      );
-      stopped?.addEventListener(
-        "abort",
-        () => {
-          builder.close();
-          resolve(undefined);
-        },
-        { once: true },
-      );
-      builder.request(job);
-    });
-  };
-
-  /** Builds `site` once and draws `page` of it with `draw` (5.22): see {@link Preview.render}. */
-  async function drawOnce<T>(
-    sessionId: string,
-    site: SiteContent,
-    page: PreviewPage,
-    draw: (url: string) => Promise<T>,
-    stopped: AbortSignal,
-  ): Promise<T | undefined> {
-    if (!current(sessionId)) return undefined;
-    try {
-      if (running?.sessionId !== sessionId) await stop();
-      const started = await start(sessionId);
-      const { server } = started;
-      try {
-        const built = await buildOnce(sessionId, site, stopped);
-        if (built?.type !== "previewed") {
-          if (built !== undefined) {
-            log.error("Webforge could not build a page to draw", { detail: built.detail });
-          }
-          return undefined;
-        }
-        // The site closed, or another opened, while it built: its server has stopped.
-        if (running?.server !== server || stopped.aborted) return undefined;
-        server.showCapture(built);
-        try {
-          const port = await server.listen("local");
-          return await draw(pageUrl("127.0.0.1", port, `${server.base}${CAPTURE_PATH}`, page));
-        } finally {
-          server.showCapture(undefined);
-        }
-      } finally {
-        // Started for this drawing, and shown to nobody since: stopped again (#1561).
-        if (running === started && !started.shown) await stop();
-      }
-    } catch (error) {
-      log.error("Webforge could not draw a page", {
-        code: error instanceof Error && "code" in error ? String(error.code) : "unknown",
-      });
-      return undefined;
-    }
-  }
-
-  // One drawing at a time: each takes the server's capture files while it's drawn.
-  let drawing: Promise<unknown> = Promise.resolve();
-
-  const listen = async (sessionId: string, scope: PreviewScope, host?: string) => {
-    const started = await start(sessionId);
-    started.shown = true;
-    const { server } = started;
-    const port = await server.listen(scope, host);
-    build();
-    return { port, base: (scope === "network" ? server.phoneBase() : undefined) ?? server.base };
-  };
+    },
+  });
+  const current = (sessionId: string) => isCurrent(deps, sessionId);
+  const drawing = createDrawing(deps, {
+    running: opening.running,
+    start: opening.start,
+    stop: opening.stop,
+  });
 
   return {
     async open(sessionId, site, page) {
-      if (!current(sessionId)) return opened(sessionId, null);
+      if (!current(sessionId)) return waiters.opened(sessionId, null);
       try {
-        if (running?.sessionId !== sessionId) await stop();
-        await take(site);
-        const { port, base } = await listen(sessionId, "local");
+        if (opening.running()?.sessionId !== sessionId) await opening.stop();
+        await opening.take(site);
+        const { port, base } = await opening.listen(sessionId, "local");
         const url = pageUrl("127.0.0.1", port, base, page);
-        return opened(sessionId, (await deps.openInBrowser(url)) ? url : null);
+        return waiters.opened(sessionId, (await deps.openInBrowser(url)) ? url : null);
       } catch (error) {
-        log.error("Webforge could not start the preview", {
-          code: error instanceof Error && "code" in error ? String(error.code) : "unknown",
-        });
-        return opened(sessionId, null);
+        logFailure("Webforge could not start the preview", error);
+        return waiters.opened(sessionId, null);
       }
     },
     cancelNext(sessionId) {
-      opened(sessionId, null);
+      waiters.opened(sessionId, null);
     },
     nextOpened(sessionId, timeoutMs = PREVIEW_OPEN_WAIT_MS) {
-      return new Promise((resolve) => {
-        const waiter = {
-          sessionId,
-          tell: (url: string | null) => {
-            clearTimeout(timer);
-            waiting.delete(waiter);
-            resolve(url);
-          },
-        };
-        const timer = setTimeout(() => waiter.tell(null), timeoutMs);
-        timer.unref?.();
-        waiting.add(waiter);
-      });
+      return waiters.next(sessionId, timeoutMs);
     },
     async openVersion(sessionId, site, page) {
       if (!current(sessionId)) return "failed";
       try {
-        if (running?.sessionId !== sessionId) await stop();
-        const started = await start(sessionId);
+        if (opening.running()?.sessionId !== sessionId) await opening.stop();
+        const started = await opening.start(sessionId);
         started.shown = true;
         const { server } = started;
-        const built = await buildOnce(sessionId, site);
+        const built = await buildOnce(deps, sessionId, site);
         if (built?.type !== "previewed") {
           log.error("Webforge could not build a version's preview", {
             detail: built?.detail ?? "stopped",
@@ -343,72 +133,44 @@ export function createPreview(deps: PreviewDeps): Preview {
           return "failed";
         }
         // The site closed, or another opened, while it built: its server has stopped.
-        if (running?.server !== server) return "failed";
+        if (opening.running()?.server !== server) return "failed";
         server.showVersion(built);
         const port = await server.listen("local");
         const url = pageUrl("127.0.0.1", port, `${server.base}${VERSION_PATH}`, page);
         return (await deps.openInBrowser(url)) ? "opened" : "failed";
       } catch (error) {
-        log.error("Webforge could not preview a version", {
-          code: error instanceof Error && "code" in error ? String(error.code) : "unknown",
-        });
+        logFailure("Webforge could not preview a version", error);
         return "failed";
       }
     },
     async update(sessionId, site) {
-      if (running?.sessionId !== sessionId || !current(sessionId)) return;
-      await take(site);
-      if (running?.sessionId === sessionId && running.server.watching() > 0) build();
+      if (opening.running()?.sessionId !== sessionId || !current(sessionId)) return;
+      await opening.take(site);
+      const running = opening.running();
+      if (running?.sessionId === sessionId && running.server.watching() > 0) opening.build();
     },
     show(page) {
-      running?.server.show(page);
+      opening.running()?.server.show(page);
     },
     async phone(sessionId, site, page) {
       const host = deps.networkAddress();
       // No address to give: no network, or the site was replaced (the window reloads with it).
       if (host === undefined || !current(sessionId)) return { status: "offline" };
       // The last address's check stops first: it mustn't stop the listener started here.
-      stopWatchingAddress();
-      if (running?.sessionId !== sessionId) await stop();
-      await take(site);
-      const { port, base } = await listen(sessionId, "network", host);
+      address.stop();
+      if (opening.running()?.sessionId !== sessionId) await opening.stop();
+      await opening.take(site);
+      const { port, base } = await opening.listen(sessionId, "network", host);
       // Once the computer leaves that network, the phone's listener stops (S9).
-      stopWatchingAddress();
-      const phoneServer = running?.server;
-      watchingAddress = setInterval(() => {
-        if (deps.hasAddress(host)) return;
-        // The window is told before the listener closes, as for the idle stop.
-        stopWatchingAddress();
-        deps.phoneStopped();
-        void phoneServer?.stop("network");
-      }, ADDRESS_CHECK_MS);
+      address.watch(host, opening.running()?.server);
       return { status: "ready", url: pageUrl(host, port, base, page) };
     },
     async stopPhone() {
-      stopWatchingAddress();
-      await running?.server.stop("network");
+      address.stop();
+      await opening.running()?.server.stop("network");
     },
-    render(sessionId, site, page, draw) {
-      const turn = drawing.then(() => {
-        // Built and drawn within a time, all told: a build that never answers mustn't keep the
-        // saves off, nor hold every later one behind it. Its builder closes when time's up.
-        const stopped = new AbortController();
-        let timer: ReturnType<typeof setTimeout> | undefined;
-        const late = new Promise<undefined>((resolve) => {
-          timer = setTimeout(() => {
-            log.error("Webforge took too long to draw a page");
-            stopped.abort();
-            resolve(undefined);
-          }, deps.renderMs ?? RENDER_MS);
-        });
-        return Promise.race([drawOnce(sessionId, site, page, draw, stopped.signal), late]).finally(
-          () => clearTimeout(timer),
-        );
-      });
-      drawing = turn.catch(() => undefined);
-      return turn;
-    },
-    close: stop,
+    render: drawing.render,
+    close: opening.stop,
   };
 }
 

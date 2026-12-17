@@ -1,15 +1,16 @@
 import { t } from "@webforge/i18n/components";
 import type { ImageValue } from "@webforge/model";
-import { createContext, type ReactNode, useContext } from "react";
+import type { ReactNode } from "react";
 import { CARD_ROWS } from "../card-rows.js";
 import { defineComponent } from "../define.js";
-import { contentWidthClass, defineSection } from "../frame.js";
+import { contentWidthClass, defineSection, TEXT_FIELD, TITLE_FIELD } from "../frame.js";
 import type { ComponentDef } from "../library.js";
 import { CARD_HOVER_FIELDS, hoverClasses } from "../motion.js";
 import { optionsOf } from "../options.js";
 import { PlacedPicture, pictureField } from "../picture.js";
 import type { RenderContext } from "../schema.js";
-import { BodyText, SectionIntro, SectionTitle } from "../typography.js";
+import { createItemsContext, starterItems } from "../section-items.js";
+import { BodyText, SectionHeader, SectionTitle } from "../typography.js";
 
 const TEAM_LAYOUTS = ["cards", "round", "list"] as const;
 type TeamLayout = (typeof TEAM_LAYOUTS)[number];
@@ -22,10 +23,7 @@ const GRID_CLASS = {
 } as const satisfies Record<TeamLayout, string>;
 
 /** The layout of the Team section a person is in, and its cards' hover effect's classes. */
-const TeamContext = createContext<{ readonly layout: TeamLayout; readonly hover: string }>({
-  layout: "cards",
-  hover: "",
-});
+const [TeamItems, useTeamItems] = createItemsContext<TeamLayout>("cards");
 
 /**
  * The people behind the business (F-ED-6's team): a title, an introduction and people, each a photo,
@@ -39,8 +37,8 @@ const team = defineSection({
   category: t("category.team"),
   variants: optionsOf("field.teamLayout.", TEAM_LAYOUTS),
   fields: {
-    title: { kind: "text", label: t("field.title"), inline: true },
-    text: { kind: "richtext", label: t("field.text"), inline: true },
+    title: TITLE_FIELD,
+    text: TEXT_FIELD,
     items: { kind: "slot", label: t("field.teamMembers"), allow: ["TeamMember"] },
     // Every card alike under the pointer, those added later too (F-DS-5, 2.12).
     ...CARD_HOVER_FIELDS,
@@ -49,29 +47,24 @@ const team = defineSection({
     contentWidth: "wide",
     title: t("starter.teamTitle"),
     text: `<p>${t("starter.teamText")}</p>`,
-    items: [0, 1, 2].map((index) => ({
-      type: "TeamMember",
-      props: {
-        // Placing the section gives every person an id of its own.
-        id: `team-member-${index}`,
+    items: starterItems(
+      "TeamMember",
+      "team-member",
+      Array.from({ length: 3 }, () => ({
         name: t("starter.teamMemberName"),
         role: t("starter.teamMemberRole"),
         text: `<p>${t("starter.teamMemberText")}</p>`,
-      },
-    })),
+      })),
+    ),
   },
-  frame: () => "bg-base-100",
   render: ({ values, slots }) => {
     const Items = slots.items;
     return (
       <div className={`mx-auto ${contentWidthClass(values.contentWidth)} space-y-10`}>
-        <div className="mx-auto max-w-3xl text-center">
-          <SectionTitle>{values.title}</SectionTitle>
-          <SectionIntro className="mt-4">{values.text}</SectionIntro>
-        </div>
-        <TeamContext value={{ layout: values.variant, hover: hoverClasses(values) }}>
+        <SectionHeader title={values.title} text={values.text} align="narrow" />
+        <TeamItems layout={values.variant} hover={hoverClasses(values)}>
           <Items className={GRID_CLASS[values.variant]} />
-        </TeamContext>
+        </TeamItems>
       </div>
     );
   },
@@ -91,7 +84,7 @@ function TeamMemberView({
   readonly text: ReactNode;
   readonly context: RenderContext;
 }) {
-  const { layout, hover } = useContext(TeamContext);
+  const { layout, hover } = useTeamItems();
   const picture = (className: string, sizes: string) => (
     <PlacedPicture
       placed={photo}
@@ -141,7 +134,7 @@ const teamMember = defineComponent({
     photo: pictureField(t("field.photo")),
     name: { kind: "text", label: t("field.teamMemberName"), inline: true },
     role: { kind: "text", label: t("field.teamMemberRole"), inline: true },
-    text: { kind: "richtext", label: t("field.text"), inline: true },
+    text: TEXT_FIELD,
   },
   defaults: {
     name: t("starter.teamMemberName"),

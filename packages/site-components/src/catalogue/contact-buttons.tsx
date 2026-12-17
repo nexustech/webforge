@@ -141,6 +141,8 @@ const contactButtons = defineSection({
     // Its buttons only, with no band of its own around them.
     padding: { top: "none", bottom: "none" },
   },
+  // A band of buttons shows the page's background, with none of its own.
+  frame: () => "",
   render: ({ values, context }) => {
     const links = contactLinks(values, context);
     const buttons = [

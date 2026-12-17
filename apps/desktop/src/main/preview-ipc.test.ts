@@ -1,11 +1,9 @@
-import { DEFAULT_THEME, type SiteSnapshot } from "@webforge/model";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { PreviewJob, PreviewOutcome } from "../shared/export-worker-protocol.js";
+import type { PreviewOutcome } from "../shared/export-worker-protocol.js";
 import { previewChannels } from "../shared/ipc/preview.js";
-import type { SiteContent } from "../shared/ipc/site.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { IPC_FAILED } from "./ipc.js";
-import type { PreviewBuilder } from "./preview-builder.js";
+import { BASE, fakePreview, PHONE_BASE, SITE_A, SITE_B } from "./preview.test-helper.js";
 import {
   createPreview,
   type PageSaves,
@@ -14,27 +12,8 @@ import {
   previewFeature,
   savePage,
 } from "./preview-ipc.js";
-import type { PreviewBuild, PreviewServer } from "./preview-server.js";
-
-/** The site as the renderer sends it, named `name`. */
-const site = (name: string): SiteContent => ({
-  snapshot: {
-    name,
-    language: "en",
-    theme: DEFAULT_THEME,
-    layout: { header: [], footer: [] },
-    pages: [
-      { id: "home", path: "index", title: "Home", doc: { root: { props: {} }, content: [] } },
-    ],
-    media: [],
-  },
-  media: [],
-  documents: [],
-});
-
-const BASE = "/0123456789abcdef0123456789abcdef/";
-/** The phone's own base, a secret apart from this computer's (S9). */
-const PHONE_BASE = "/fedcba9876543210fedcba9876543210/";
+import type { PreviewBuild } from "./preview-server.js";
+import { siteContent as site } from "./site-content.test-helper.js";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -47,90 +26,10 @@ const PAGE_SAVES: PageSaves = {
   write: async () => undefined,
 };
 
-/** The opening of the site the window was loaded for, and the one a hand-off opens (#663). */
-const SITE_A = "11111111-1111-4111-8111-111111111111";
-const SITE_B = "22222222-2222-4222-8222-222222222222";
-
 /** A preview over a fake server and builder, recording what they were asked. */
 function previewOf(overrides: Partial<PreviewDeps> = {}) {
-  const watchers: (() => void)[] = [];
-  const phoneStoppedListeners: (() => void)[] = [];
-  let watching = 0;
-  const server = {
-    base: BASE,
-    phoneBase: () => PHONE_BASE,
-    onPhoneStopped: (listener: () => void) => phoneStoppedListeners.push(listener),
-    listen: vi.fn(async (scope: "local" | "network", _host?: string) =>
-      scope === "local" ? 5001 : 5002,
-    ),
-    stop: vi.fn(async (_scope: "local" | "network") => undefined),
-    update: vi.fn((_build: PreviewBuild) => undefined),
-    showVersion: vi.fn((_build: PreviewBuild) => undefined),
-    showCapture: vi.fn((_build: PreviewBuild | undefined) => undefined),
-    show: vi.fn((_page: string) => undefined),
-    watching: () => watching,
-    onWatch: (listener: () => void) => watchers.push(listener),
-    failed: vi.fn(() => undefined),
-    close: vi.fn(async () => undefined),
-  } satisfies PreviewServer;
-  let onBuilt: (outcome: PreviewOutcome) => void = () => undefined;
-  // The builder's way to the site's Media, and the opening that is open now.
-  let readMedia: Parameters<PreviewDeps["startBuilder"]>[1] = async () => undefined;
-  const opened = { sessionId: SITE_A as string | undefined };
-  const media = vi.fn(async (_sessionId: string, _hash: string) => undefined);
-  const builder = {
-    request: vi.fn((_job: PreviewJob) => undefined),
-    close: vi.fn(() => undefined),
-  } satisfies PreviewBuilder;
-  const deps: PreviewDeps = {
-    startServer: vi.fn(() => server),
-    startBuilder: vi.fn((built, read) => {
-      onBuilt = built;
-      readMedia = read;
-      return builder;
-    }),
-    site: (sessionId) => ({
-      staleReason: () =>
-        opened.sessionId === undefined
-          ? "no-site"
-          : opened.sessionId === sessionId
-            ? undefined
-            : "stale-session",
-      readMedia: (hash) => media(sessionId, hash),
-    }),
-    jobFor: async (snapshot: SiteSnapshot) => ({
-      type: "preview",
-      snapshot,
-      fonts: [],
-      families: [],
-    }),
-    openInBrowser: vi.fn(async () => true),
-    networkAddress: () => "192.168.1.23",
-    hasAddress: () => true,
-    phoneStopped: vi.fn(() => undefined),
-    ...overrides,
-  };
-  const built = () => builder.request.mock.calls.map(([job]) => job.snapshot.name);
-  return {
-    preview: createPreview(deps),
-    deps,
-    server,
-    builder,
-    built,
-    watch: () => {
-      watching++;
-      for (const watcher of watchers) watcher();
-    },
-    finish: (outcome: PreviewOutcome) => onBuilt(outcome),
-    /** The server stops the phone's listener by itself, unused. */
-    idle: () => {
-      for (const listener of phoneStoppedListeners) listener();
-    },
-    /** What the builder asks for: a file's bytes, from the site the preview was started for. */
-    read: (hash: string) => readMedia(hash),
-    opened,
-    media,
-  };
+  const fake = fakePreview(overrides);
+  return { preview: createPreview(fake.deps), ...fake };
 }
 
 describe("createPreview (3.2)", () => {
@@ -501,6 +400,53 @@ describe("createPreview (3.2)", () => {
 
     await preview.open(SITE_A, site("Three"), "index.html");
     expect(deps.startServer).toHaveBeenCalledTimes(2);
+  });
+
+  it("closes the phone's check, then the builder, then the server, once; the rest wait on (#2511)", async () => {
+    vi.useFakeTimers();
+    let connected = true;
+    const { preview, deps, server, builder } = previewOf({ hasAddress: () => connected });
+    const order: string[] = [];
+    builder.close.mockImplementation(() => {
+      order.push("builder");
+    });
+    server.close.mockImplementation(async () => {
+      order.push("server");
+    });
+    await preview.phone(SITE_A, site("Bakery"), "index.html");
+    // Asked before the Preview command runs (#1255): a close doesn't answer it.
+    const next = preview.nextOpened(SITE_A, 60_000);
+
+    await preview.close();
+    expect(order).toEqual(["builder", "server"]);
+    // The phone's check stopped with it: off the Wi-Fi now, nothing is stopped or told.
+    connected = false;
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(server.stop).not.toHaveBeenCalled();
+    expect(deps.phoneStopped).not.toHaveBeenCalled();
+    // A second close finds nothing to stop.
+    await preview.close();
+    expect(order).toEqual(["builder", "server"]);
+
+    // The next open, of a preview started afresh, answers who waited.
+    await preview.open(SITE_A, site("Bakery"), "index.html");
+    expect(await next).toBe(`http://127.0.0.1:5001${BASE}index.html`);
+  });
+
+  it("draws nothing once closed while the page builds (#2511)", async () => {
+    const { preview, server, builder, finish } = previewOf();
+    const draw = vi.fn(async () => "drawn");
+    const drawing = preview.render(SITE_A, site("Now"), "index.html", draw);
+    await vi.waitFor(() => expect(builder.request).toHaveBeenCalledOnce());
+
+    // The site closes while the drawing's build runs: the drawing sees its server has stopped.
+    await preview.close();
+    finish({ type: "previewed", full: true, changed: [], removed: [] });
+
+    expect(await drawing).toBeUndefined();
+    expect(draw).not.toHaveBeenCalled();
+    expect(server.showCapture).not.toHaveBeenCalled();
+    expect(server.close).toHaveBeenCalledOnce();
   });
 });
 

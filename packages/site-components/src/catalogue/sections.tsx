@@ -1,5 +1,5 @@
 import { t } from "@webforge/i18n/components";
-import { createContext, type ReactNode, useContext } from "react";
+import type { ReactNode } from "react";
 import { gradientLayerClasses } from "../appearance.js";
 import { overlayLayer } from "../background.js";
 import { defineComponent } from "../define.js";
@@ -10,11 +10,15 @@ import {
   contentWidthClass,
   defineSection,
   narrowerWidth,
+  PLAIN_TEXT_FIELD,
+  TEXT_FIELD,
+  TITLE_FIELD,
 } from "../frame.js";
 import type { ComponentDef } from "../library.js";
 import { optionsOf } from "../options.js";
 import { Picture, pictureField, pictureToDraw } from "../picture.js";
-import { BodyText, ButtonLink, SectionIntro, SectionLead, SectionTitle } from "../typography.js";
+import { createItemsContext, starterItems } from "../section-items.js";
+import { BodyText, ButtonLink, SectionHeader, SectionLead, SectionTitle } from "../typography.js";
 
 /** Where a Hero's text sits: centred, or on the left. */
 const HERO_ALIGNMENTS = ["centre", "left"] as const;
@@ -109,7 +113,7 @@ const FAQ_LAYOUTS = ["accordion", "columns", "open"] as const;
 type FaqLayout = (typeof FAQ_LAYOUTS)[number];
 
 /** The layout of the FAQ a question is in, which draws it: to open, or open already. */
-const FaqLayoutContext = createContext<FaqLayout>("accordion");
+const [FaqItems, useFaqItems] = createItemsContext<FaqLayout>("accordion");
 
 /**
  * The cap of the Hero's `hero-content` at each content width (#1404): a section's, plus the 1rem
@@ -153,8 +157,8 @@ const hero = defineSection({
     ...(value === "split" ? { hides: ["textPlace", "textWidth"] as const } : {}),
   })),
   fields: {
-    title: { kind: "text", label: t("field.title"), inline: true },
-    text: { kind: "text", label: t("field.text"), inline: true },
+    title: TITLE_FIELD,
+    text: PLAIN_TEXT_FIELD,
     buttonLabel: { kind: "text", label: t("field.buttonLabel") },
     buttonLink: { kind: "link", label: t("field.buttonLink"), button: "buttonLabel" },
     // A second button beside the first, empty until given text (HH-5). Its link is a button's, so
@@ -378,19 +382,17 @@ const textSection = defineSection({
   name: "text-section",
   category: t("category.text"),
   fields: {
-    title: { kind: "text", label: t("field.title"), inline: true },
-    text: { kind: "richtext", label: t("field.text"), inline: true },
+    title: TITLE_FIELD,
+    text: TEXT_FIELD,
   },
   defaults: {
     title: t("starter.textTitle"),
     text: `<p>${t("starter.textBody")}</p>`,
     contentWidth: "narrow",
   },
-  frame: () => "bg-base-100",
   render: ({ values }) => (
     <div className={`mx-auto ${contentWidthClass(values.contentWidth)}`}>
-      <SectionTitle>{values.title}</SectionTitle>
-      <SectionIntro className="mt-4">{values.text}</SectionIntro>
+      <SectionHeader title={values.title} text={values.text} bare />
     </div>
   ),
 });
@@ -402,8 +404,8 @@ const textImage = defineSection({
   category: t("category.text"),
   variants: optionsOf("field.textImageLayout.", TEXT_IMAGE_LAYOUTS),
   fields: {
-    title: { kind: "text", label: t("field.title"), inline: true },
-    text: { kind: "richtext", label: t("field.text"), inline: true },
+    title: TITLE_FIELD,
+    text: TEXT_FIELD,
     image: pictureField(t("field.image")),
   },
   defaults: {
@@ -411,7 +413,6 @@ const textImage = defineSection({
     text: `<p>${t("starter.textImageBody")}</p>`,
     contentWidth: "wide",
   },
-  frame: () => "bg-base-100",
   render: ({ values, context }) => {
     const picture = pictureToDraw(values.image, context);
     return (
@@ -424,10 +425,7 @@ const textImage = defineSection({
         }
       >
         {/* The text comes first, as it is read; on wide screens CSS puts the image left. */}
-        <div>
-          <SectionTitle>{values.title}</SectionTitle>
-          <SectionIntro className="mt-4">{values.text}</SectionIntro>
-        </div>
+        <SectionHeader title={values.title} text={values.text} />
         {picture !== null && (
           <div className={values.variant === "imageLeft" ? "md:order-first" : undefined}>
             <Picture
@@ -455,8 +453,8 @@ const callToAction = defineSection({
   category: t("category.callToAction"),
   variants: optionsOf("field.ctaLayout.", CTA_LAYOUTS),
   fields: {
-    title: { kind: "text", label: t("field.title"), inline: true },
-    text: { kind: "text", label: t("field.text"), inline: true },
+    title: TITLE_FIELD,
+    text: PLAIN_TEXT_FIELD,
     buttonLabel: { kind: "text", label: t("field.buttonLabel") },
     buttonLink: { kind: "link", label: t("field.buttonLink"), button: "buttonLabel" },
   },
@@ -512,7 +510,7 @@ const faq = defineSection({
   category: t("category.questions"),
   variants: optionsOf("field.faqLayout.", FAQ_LAYOUTS),
   fields: {
-    title: { kind: "text", label: t("field.title"), inline: true },
+    title: TITLE_FIELD,
     items: { kind: "slot", label: t("field.questions"), allow: ["FaqItem"] },
   },
   // Its two columns were Wide before 3.21; format 10 keeps those saved then. Three sample questions
@@ -520,30 +518,28 @@ const faq = defineSection({
   defaults: {
     title: t("starter.faqTitle"),
     contentWidth: "narrow",
-    items: (
-      [
-        ["starter.faqQuestion", "starter.faqAnswer"],
-        ["starter.faqQuestion2", "starter.faqAnswer2"],
-        ["starter.faqQuestion3", "starter.faqAnswer3"],
-      ] as const
-    ).map(([question, answer], index) => ({
-      type: "FaqItem",
-      props: {
-        // Placing the section gives every question an id of its own.
-        id: `faq-item-${index}`,
+    items: starterItems(
+      "FaqItem",
+      "faq-item",
+      (
+        [
+          ["starter.faqQuestion", "starter.faqAnswer"],
+          ["starter.faqQuestion2", "starter.faqAnswer2"],
+          ["starter.faqQuestion3", "starter.faqAnswer3"],
+        ] as const
+      ).map(([question, answer]) => ({
         question: t(question),
         answer: `<p>${t(answer)}</p>`,
-      },
-    })),
+      })),
+    ),
   },
-  frame: () => "bg-base-100",
   render: ({ values, slots }) => {
     const Items = slots.items;
     const layout = values.variant;
     return (
       <div className={`mx-auto ${contentWidthClass(values.contentWidth)} space-y-4`}>
         <SectionTitle>{values.title}</SectionTitle>
-        <FaqLayoutContext value={layout}>
+        <FaqItems layout={layout}>
           {layout === "columns" ? (
             <Items className="grid items-start gap-2 md:grid-cols-2 md:gap-4" />
           ) : (
@@ -551,7 +547,7 @@ const faq = defineSection({
               <Items />
             </div>
           )}
-        </FaqLayoutContext>
+        </FaqItems>
       </div>
     );
   },
@@ -565,7 +561,7 @@ function FaqItemView({
   readonly question: ReactNode;
   readonly answer: ReactNode;
 }) {
-  const layout = useContext(FaqLayoutContext);
+  const { layout } = useFaqItems();
   if (layout === "open") {
     return (
       <div className="site-faq-item">

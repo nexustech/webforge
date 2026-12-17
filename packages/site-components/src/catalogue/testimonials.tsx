@@ -1,15 +1,16 @@
 import { t } from "@webforge/i18n/components";
 import type { ImageValue } from "@webforge/model";
-import { createContext, type ReactNode, useContext } from "react";
+import type { ReactNode } from "react";
 import { CARD_ROWS } from "../card-rows.js";
 import { defineComponent } from "../define.js";
-import { contentWidthClass, defineSection } from "../frame.js";
+import { contentWidthClass, defineSection, TITLE_FIELD } from "../frame.js";
 import { LucideIcon } from "../icons.js";
 import type { ComponentDef } from "../library.js";
 import { CARD_HOVER_FIELDS, hoverClasses } from "../motion.js";
 import { optionsOf } from "../options.js";
 import { PlacedPicture, pictureField } from "../picture.js";
 import type { RenderContext } from "../schema.js";
+import { createItemsContext, starterItems } from "../section-items.js";
 import { BODY_TEXT_CLASSES, SectionTitle } from "../typography.js";
 
 const TESTIMONIALS_LAYOUTS = ["cards", "large", "photos"] as const;
@@ -23,13 +24,7 @@ const GRID_CLASS = {
 } as const satisfies Record<TestimonialsLayout, string>;
 
 /** The layout of the Testimonials section a testimonial is in, and its cards' hover effect's classes. */
-const TestimonialsContext = createContext<{
-  readonly layout: TestimonialsLayout;
-  readonly hover: string;
-}>({
-  layout: "cards",
-  hover: "",
-});
+const [TestimonialsItems, useTestimonialsItems] = createItemsContext<TestimonialsLayout>("cards");
 
 /**
  * What customers say (F-ED-6's testimonials): a title and testimonials, each a quote, a name, what
@@ -43,7 +38,7 @@ const testimonials = defineSection({
   category: t("category.testimonials"),
   variants: optionsOf("field.testimonialsLayout.", TESTIMONIALS_LAYOUTS),
   fields: {
-    title: { kind: "text", label: t("field.title"), inline: true },
+    title: TITLE_FIELD,
     items: { kind: "slot", label: t("field.testimonials"), allow: ["Testimonial"] },
     // Every card alike under the pointer, those added later too (F-DS-5, 2.12).
     ...CARD_HOVER_FIELDS,
@@ -51,18 +46,16 @@ const testimonials = defineSection({
   defaults: {
     contentWidth: "wide",
     title: t("starter.testimonialsTitle"),
-    items: [0, 1, 2].map((index) => ({
-      type: "Testimonial",
-      props: {
-        // Placing the section gives every testimonial an id of its own.
-        id: `testimonial-${index}`,
+    items: starterItems(
+      "Testimonial",
+      "testimonial",
+      Array.from({ length: 3 }, () => ({
         quote: t("starter.testimonialQuote"),
         name: t("starter.testimonialName"),
         role: t("starter.testimonialRole"),
-      },
-    })),
+      })),
+    ),
   },
-  frame: () => "bg-base-100",
   render: ({ values, slots }) => {
     const Items = slots.items;
     return (
@@ -70,9 +63,9 @@ const testimonials = defineSection({
         <div className="text-center">
           <SectionTitle>{values.title}</SectionTitle>
         </div>
-        <TestimonialsContext value={{ layout: values.variant, hover: hoverClasses(values) }}>
+        <TestimonialsItems layout={values.variant} hover={hoverClasses(values)}>
           <Items className={GRID_CLASS[values.variant]} />
-        </TestimonialsContext>
+        </TestimonialsItems>
       </div>
     );
   },
@@ -112,7 +105,7 @@ function TestimonialView({
   readonly photo: ImageValue | undefined;
   readonly context: RenderContext;
 }) {
-  const { layout, hover } = useContext(TestimonialsContext);
+  const { layout, hover } = useTestimonialsItems();
   const caption = (
     <figcaption>
       <span className="block font-semibold">{name}</span>

@@ -2,12 +2,12 @@ import { t } from "@webforge/i18n/components";
 import type { BindableSetting } from "@webforge/model";
 import type { ReactNode } from "react";
 import { FooterColumnTitle } from "../footer-column.js";
-import { contentWidthClass, defineSection } from "../frame.js";
+import { contentWidthClass, defineSection, TEXT_FIELD, TITLE_FIELD } from "../frame.js";
 import type { ComponentDef } from "../library.js";
 import { openingHoursLines } from "../opening-hours.js";
 import { optionsOf } from "../options.js";
 import type { RenderContext } from "../schema.js";
-import { SectionIntro, SectionTitle } from "../typography.js";
+import { SectionHeader, SectionIntro, SectionTitle } from "../typography.js";
 
 const CONTACT_LAYOUTS = ["split", "stacked"] as const;
 
@@ -143,8 +143,8 @@ const contactDetails = defineSection({
   category: t("category.contact"),
   variants: optionsOf("field.contactLayout.", CONTACT_LAYOUTS),
   fields: {
-    title: { kind: "text", label: t("field.title"), inline: true },
-    text: { kind: "richtext", label: t("field.text"), inline: true },
+    title: TITLE_FIELD,
+    text: TEXT_FIELD,
     showHours: { kind: "toggle", label: t("field.showHours"), help: t("field.showHours.help") },
     showContact: {
       kind: "toggle",
@@ -159,7 +159,6 @@ const contactDetails = defineSection({
     showHours: true,
     showContact: true,
   },
-  frame: () => "bg-base-100",
   // In a Footer column (5.39): its title, text and parts one under another, without its frame.
   column: ({ values, context }) => (
     <div className="site-contact space-y-4">
@@ -176,10 +175,7 @@ const contactDetails = defineSection({
     ].filter((part) => part !== null);
     return (
       <div className={`mx-auto ${contentWidthClass(values.contentWidth)} space-y-8`}>
-        <div>
-          <SectionTitle>{values.title}</SectionTitle>
-          <SectionIntro className="mt-4">{values.text}</SectionIntro>
-        </div>
+        <SectionHeader title={values.title} text={values.text} />
         {parts.length > 0 && (
           <div
             className={
