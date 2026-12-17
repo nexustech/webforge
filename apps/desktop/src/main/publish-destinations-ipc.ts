@@ -5,6 +5,7 @@ import {
   type FileTransferTrust,
   PUBLISH_DESTINATIONS_MAX,
   type PublishDestination,
+  sameJson,
 } from "@webforge/model";
 import type { PublishSignIn } from "@webforge/publish";
 import type { ProjectStore } from "@webforge/storage";
@@ -200,6 +201,11 @@ type DestinationsStore = Pick<ProjectStore, "info" | "readMeta" | "writeMeta">;
  * `existing`: whether it's in the list already.
  * The list first, so a read-only site leaves the saved sign-in as it was; the sign-in next, and
  * the list back as it was if that fails.
+ *
+ * The list is read again once the sign-in is known, and checked and written with nothing awaited
+ * between (#2522): a save that ran meanwhile (a second Save, another window) keeps its row. A new
+ * destination the same as one listed in all but its id is refused as `duplicate`, before anything
+ * is written or its sign-in stored.
  */
 export async function saveDestination(
   store: DestinationsStore,
@@ -224,10 +230,21 @@ export async function saveDestination(
   const destination = make(existing?.id ?? randomUUID());
   const signIn = await signInFor(destination, existing !== undefined);
   if ("status" in signIn) return signIn;
+  // From here to the write, nothing is awaited: the list checked is the list written.
+  const now = store.readMeta("publishDestinations");
+  if (existing !== undefined && !now.some((each) => each.id === destination.id)) {
+    return { status: "failed", reason: "unknown" };
+  }
+  if (existing === undefined) {
+    if (now.length >= PUBLISH_DESTINATIONS_MAX) return { status: "failed", reason: "full" };
+    if (now.some((each) => sameJson({ ...each, id: destination.id }, destination))) {
+      return { status: "failed", reason: "duplicate" };
+    }
+  }
   const after =
     existing === undefined
-      ? [...before, destination]
-      : before.map((each) => (each.id === destination.id ? destination : each));
+      ? [...now, destination]
+      : now.map((each) => (each.id === destination.id ? destination : each));
   try {
     store.writeMeta("publishDestinations", after);
   } catch (error) {
@@ -236,8 +253,17 @@ export async function saveDestination(
   try {
     await secrets.save(store.info.projectId, destination, signIn, trust);
   } catch (error) {
+    // Only this save's row put back as it was, read afresh: another save's made meanwhile stays.
+    const was = now.find((each) => each.id === destination.id);
     try {
-      store.writeMeta("publishDestinations", before);
+      store.writeMeta(
+        "publishDestinations",
+        store
+          .readMeta("publishDestinations")
+          .flatMap((each) =>
+            each.id !== destination.id ? [each] : was === undefined ? [] : [was],
+          ),
+      );
     } catch (undo) {
       logFailure("Webforge could not put the publish destinations back", undo);
     }
