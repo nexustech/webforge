@@ -1,6 +1,5 @@
 import { DEFAULT_THEME, type SitePage, type SiteSnapshot } from "@webforge/model";
-// biome-ignore lint/plugin/no-whole-package-import: the test spies on renderPage through the module, which knip follows.
-import * as components from "@webforge/site-components";
+import { renderPage as renderPageMock, siteLibrary } from "@webforge/site-components";
 import { sampleSite } from "@webforge/test-utils";
 import { scaledTestTimeout } from "@webforge/test-utils/vitest";
 import * as tailwind from "tailwindcss";
@@ -19,10 +18,10 @@ import { headerOf } from "./built-header.js";
 
 // Counts the pages rendered, to tell a cached page from a rendered one.
 vi.mock("@webforge/site-components", async (original) => {
-  const actual = await original<typeof components>();
+  const actual = await original<typeof import("@webforge/site-components")>();
   return { ...actual, renderPage: vi.fn(actual.renderPage) };
 });
-const renderPage = vi.mocked(components.renderPage);
+const renderPage = vi.mocked(renderPageMock);
 
 // Counts Tailwind's compiles, to tell a kept stylesheet compiler from a new one (3.2).
 vi.mock("tailwindcss", async (original) => {
@@ -121,7 +120,7 @@ describe("createPipeline (3.1)", () => {
   it(
     "builds exactly what buildSite builds, through a series of edits",
     async () => {
-      const pipeline = createPipeline(components.siteLibrary);
+      const pipeline = createPipeline(siteLibrary);
       // One image cache for both, so each image is encoded once: the pages and stylesheets are
       // what's compared.
       const fresh = { ...resources, imageCache: createMemoryImageCache(64 * 1024 * 1024) };
@@ -150,7 +149,7 @@ describe("createPipeline (3.1)", () => {
 
       for (const [edit, snapshot] of edits) {
         const { site } = await build(pipeline, snapshot, "export", undefined, fresh);
-        const direct = await buildSite(snapshot, components.siteLibrary, fresh, {
+        const direct = await buildSite(snapshot, siteLibrary, fresh, {
           signal: testSignal(),
         });
         sameFiles(site, direct, edit);
@@ -162,7 +161,7 @@ describe("createPipeline (3.1)", () => {
   it(
     "renders again only the pages a change reaches",
     async () => {
-      const pipeline = createPipeline(components.siteLibrary);
+      const pipeline = createPipeline(siteLibrary);
       const base = sampleSite();
       await build(pipeline, base);
 
@@ -184,7 +183,7 @@ describe("createPipeline (3.1)", () => {
   it(
     "keeps an export's pages and stylesheet compiler through a preview, and a preview's through an export (#671)",
     async () => {
-      const pipeline = createPipeline(components.siteLibrary);
+      const pipeline = createPipeline(siteLibrary);
       // A site whose preview and export differ, as a real one's do: its own colours, which a
       // preview's stylesheet compiles as custom properties, and analytics, which a preview leaves
       // out of its pages.
@@ -215,7 +214,7 @@ describe("createPipeline (3.1)", () => {
   it(
     "takes the site's own CSS into a preview with no page rendered and no new compile (3.9)",
     async () => {
-      const pipeline = createPipeline(components.siteLibrary);
+      const pipeline = createPipeline(siteLibrary);
       const code = { css: ".sale { color: red; }", js: "", head: "", bodyEnd: "" };
       const base = { ...sampleSite(), code };
       await build(pipeline, base, "preview");
@@ -240,7 +239,7 @@ describe("createPipeline (3.1)", () => {
   it(
     "takes a colour or a size of the theme into a preview with no new compile and no page rendered (3.2)",
     async () => {
-      const pipeline = createPipeline(components.siteLibrary);
+      const pipeline = createPipeline(siteLibrary);
       const base = sampleSite();
       const css = (site: BuiltSite) => new TextDecoder().decode(site.files.get(PREVIEW_STYLESHEET));
       await build(pipeline, base, "preview");
@@ -285,7 +284,7 @@ describe("createPipeline (3.1)", () => {
   it(
     "keys a page by what its render reads, and by nothing else (#1996)",
     async () => {
-      const pipeline = createPipeline(components.siteLibrary);
+      const pipeline = createPipeline(siteLibrary);
       // A picture in Media that no page places.
       const base = withSparePicture({ id: "unplaced", alt: "One" });
       const renders = (site: SiteSnapshot) => rendersAfter(pipeline, base, site);
@@ -340,7 +339,7 @@ describe("createPipeline (3.1)", () => {
   it(
     "renders the pages again when a colour turns dark under a logo for dark backgrounds (#2513)",
     async () => {
-      const pipeline = createPipeline(components.siteLibrary);
+      const pipeline = createPipeline(siteLibrary);
       // A logo and a logo for dark backgrounds (HH-2): the Header shows the second on a dark colour.
       const base = {
         ...withSparePicture({ id: "logo-dark" }),
@@ -363,7 +362,7 @@ describe("createPipeline (3.1)", () => {
   it(
     "tells each stage as it starts, and gives the site last",
     async () => {
-      const pipeline = createPipeline(components.siteLibrary);
+      const pipeline = createPipeline(siteLibrary);
 
       const { events } = await build(pipeline, sampleSite());
 
@@ -381,7 +380,7 @@ describe("createPipeline (3.1)", () => {
   it(
     "keeps what an earlier build left when one is cancelled",
     async () => {
-      const pipeline = createPipeline(components.siteLibrary);
+      const pipeline = createPipeline(siteLibrary);
       await build(pipeline, sampleSite());
       const controller = new AbortController();
       controller.abort();
@@ -404,7 +403,7 @@ describe("createPipeline (3.1)", () => {
     let leftover: Promise<unknown> | undefined;
 
     it("is left behind when its test ends, as a test that times out leaves one", () => {
-      leftover = build(createPipeline(components.siteLibrary), sampleSite());
+      leftover = build(createPipeline(siteLibrary), sampleSite());
       // Handled here: its rejection, once cancelled, is the next test's to check.
       leftover.catch(() => undefined);
     });
@@ -420,7 +419,7 @@ describe("createPipeline (3.1)", () => {
   it(
     "keeps the stylesheet's classes between previews, never between exports",
     async () => {
-      const pipeline = createPipeline(components.siteLibrary);
+      const pipeline = createPipeline(siteLibrary);
       const base = sampleSite();
       // A class of its own on the home page's heading (F-ED-11).
       const styled = withText(
@@ -444,7 +443,7 @@ describe("createPipeline (3.1)", () => {
   it(
     "names a preview's stylesheet the same whatever it holds, so its pages don't change (3.2)",
     async () => {
-      const pipeline = createPipeline(components.siteLibrary);
+      const pipeline = createPipeline(siteLibrary);
       const base = sampleSite();
       const first = (await build(pipeline, base, "preview")).site;
       const dark = (

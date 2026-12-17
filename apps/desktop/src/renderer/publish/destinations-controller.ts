@@ -141,14 +141,17 @@ export type DestinationsController = {
     settings: FileTransferDestination,
     trust: FileTransferTrust,
   ): Promise<ConnectionResult>;
-  /** Saves the web host destination being added or edited. */
-  save(saved: FileTransferSaved): void;
+  /**
+   * Saves the web host destination being added or edited: one save at a time in each form
+   * (#2522). Settles once it's done, either way, for the form to hold Save until then.
+   */
+  save(saved: FileTransferSaved): Promise<void>;
   /**
    * Saves the Netlify destination being added or edited, making its new site first when it asks
    * for one: one save at a time in each form, and a site made once for an account and name, though
-   * its save fails or its form is left and it's tried again (#2474).
+   * its save fails or its form is left and it's tried again (#2474). Settles as `save` does.
    */
-  saveNetlify(saved: NetlifySaved): void;
+  saveNetlify(saved: NetlifySaved): Promise<void>;
   /** Asks whether to remove `listed`. */
   askRemove(listed: ListedDestination): void;
   /** Asks no more: the question was cancelled. */
@@ -254,13 +257,19 @@ export function createDestinationsController(
   const refuseSave = (
     set: FormSetter,
     result: Exclude<SaveDestinationResult, { status: "saved" }>,
-  ) =>
+  ) => {
     refuse(
       set,
       result.status === "sign-in-needed"
         ? t("publish.destinations.signInNeeded")
         : failureMessage(result.reason),
     );
+    // Refused for what the list holds now, changed in another window: read it again, so Back
+    // shows the destination the message names, or the one that filled it (#2522).
+    if (result.status === "failed" && (result.reason === "duplicate" || result.reason === "full")) {
+      reload();
+    }
+  };
 
   const testSaved = async (
     id: string,
@@ -287,8 +296,8 @@ export function createDestinationsController(
     refuseSave(set, result);
   };
 
-  // Whether the form a Netlify save is under way in is still shown: a second Save there leaves it
-  // be, and a form shown after it can save at once (#2474). And the sites being made, and made and
+  // Whether the form a save is under way in is still shown: a second Save there leaves it be, and a
+  // form shown after it can save at once (#2474, #2522). And the Netlify sites being made, and made and
   // not yet saved to, by account and name asked for, which a later save to the same ones waits for
   // or uses rather than making another, for as long as the dialog lasts. A new destination's
   // account is the sign-in made in its form, so only a saved one's is asked for again: a site made
@@ -296,6 +305,21 @@ export function createDestinationsController(
   let savingIn: (() => boolean) | undefined;
   const makingSites = new Map<string, ReturnType<NetlifySaveCalls["createSite"]>>();
   const madeSites = new Map<string, NetlifySite>();
+
+  /** Runs a form's save, `context` naming its failure, unless one is under way in that form. */
+  const saveOnce = async (context: string, run: (set: FormSetter) => Promise<void>) => {
+    if (savingIn?.() === true) return;
+    const set = forms.setter();
+    savingIn = set.live;
+    try {
+      await run(set);
+    } catch (error) {
+      reportFailure(context, error);
+      refuse(set, failureMessage("unknown"));
+    } finally {
+      if (savingIn === set.live) savingIn = undefined;
+    }
+  };
 
   /** The site made for `key`, by `making` (shared by every save to `key` while it's under way). */
   const madeFor = async (key: string, making: () => ReturnType<NetlifySaveCalls["createSite"]>) => {
@@ -404,26 +428,9 @@ export function createDestinationsController(
       });
     },
     testSaved,
-    save(saved) {
-      const set = forms.setter();
-      saveFileTransfer(set, saved).catch((error: unknown) => {
-        reportFailure("publish.save", error);
-        refuse(set, failureMessage("unknown"));
-      });
-    },
-    saveNetlify(saved) {
-      if (savingIn?.() === true) return;
-      const set = forms.setter();
-      savingIn = set.live;
-      saveNetlifyNow(set, netlify, saved)
-        .catch((error: unknown) => {
-          reportFailure("publish.netlify.save", error);
-          refuse(set, failureMessage("unknown"));
-        })
-        .finally(() => {
-          if (savingIn === set.live) savingIn = undefined;
-        });
-    },
+    save: (saved) => saveOnce("publish.save", (set) => saveFileTransfer(set, saved)),
+    saveNetlify: (saved) =>
+      saveOnce("publish.netlify.save", (set) => saveNetlifyNow(set, netlify, saved)),
     askRemove(listed) {
       state.setState({ removing: listed });
     },

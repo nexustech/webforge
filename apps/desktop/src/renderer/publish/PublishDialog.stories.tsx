@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { screen, userEvent } from "storybook/test";
+import { LOADING_DELAY_MS } from "@webforge/editor-ui";
+import { screen, userEvent, waitFor, within } from "storybook/test";
 import type { ListedDestination } from "../../shared/ipc/publish.js";
 import { HelpProvider } from "../help/index.js";
 import { type NetlifyPublishApi, PublishDialog, type PublishDialogApi } from "./PublishDialog.js";
@@ -155,5 +156,31 @@ export const RemoveDestination: Story = {
   play: async () => {
     await userEvent.click(await screen.findByRole("button", { name: "Remove “Old host”…" }));
     await screen.findByRole("alertdialog", { name: "Remove “Old host”?" });
+  },
+};
+
+/**
+ * A web host's Save that main hasn't answered after the one delay (#2522): Save shows it's busy,
+ * the spinner over its words, Back beside it as it was; another press saves nothing more.
+ */
+export const SavingAWebHost: Story = {
+  args: {
+    publish: { ...publishWith([]), saveDestination: () => new Promise(() => undefined) },
+  },
+  play: async () => {
+    await userEvent.click(await screen.findByRole("button", { name: "Next" }));
+    const form = within(await screen.findByRole("dialog", { name: "Publish to Your Web Host" }));
+    await userEvent.type(form.getByLabelText("Host", { exact: true }), "ftp.rosasbakery.co.uk");
+    await userEvent.type(form.getByLabelText("User name", { exact: true }), "rosa");
+    await userEvent.type(form.getByLabelText("Password", { exact: true }), "test-only-password");
+    await userEvent.click(form.getByRole("button", { name: "Save" }));
+    await waitFor(
+      () => {
+        if (form.getByRole("button", { name: "Save" }).getAttribute("aria-busy") !== "true") {
+          throw new Error("Save isn't busy yet");
+        }
+      },
+      { timeout: LOADING_DELAY_MS * 3 },
+    );
   },
 };

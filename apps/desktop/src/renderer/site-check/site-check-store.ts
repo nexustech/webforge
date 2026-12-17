@@ -160,7 +160,9 @@ export function createSiteCheck(
     state.setState({ report: report(ignored), ignored, site: checked });
 
   // The rechecks' passes (#2499): one that a change or `dispose` has overtaken stops, so its
-  // findings never reach `found` or the store.
+  // findings never reach `found` or the store. Only a setter's `live()` is used: a pass ends by
+  // setting `found` and `checked` as well as the store, through `show`, so it never sets through
+  // the setter itself.
   const passes = createGenerations(state);
   const recheck = () => {
     passes.end();

@@ -7,7 +7,7 @@ import { PUBLISH_DESTINATIONS_MAX, type PublishDestination } from "@webforge/mod
 import { describedText } from "@webforge/test-utils";
 import { type ComponentProps, type ReactNode, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ListedDestination } from "../../shared/ipc/publish.js";
+import type { ListedDestination, SaveDestinationResult } from "../../shared/ipc/publish.js";
 import { HelpProvider } from "../help/index.js";
 import { fakeNetlifySaves, fakePublish, HOST_KEY, SESSION } from "./destinations.test-helper.js";
 import { type NetlifyPublishApi, PublishDialog, type PublishDialogApi } from "./PublishDialog.js";
@@ -444,6 +444,30 @@ describe("the Publish dialog's destinations (4.4a, F-PB-1)", () => {
     expect(
       await screen.findByRole("group", { name: "Where is your website hosted?" }),
     ).toBeTruthy();
+  });
+
+  it("adds one destination for a double-click on Save, or Enter pressed twice (#2522)", async () => {
+    for (const press of ["double-click", "Enter twice"] as const) {
+      const publish = fakePublish([]);
+      const saving = Promise.withResolvers<SaveDestinationResult>();
+      publish.saveDestination.mockReturnValueOnce(saving.promise);
+      const { user } = setUp([], publish);
+      await user.click(await screen.findByRole("button", { name: "Next" }));
+      const form = within(await screen.findByRole("dialog", { name: "Publish to Your Web Host" }));
+      await user.type(form.getByLabelText("Host", { exact: true }), "ftp.rosasbakery.co.uk");
+      await user.type(form.getByLabelText("User name", { exact: true }), "rosa");
+      await user.type(form.getByLabelText("Password", { exact: true }), "test-only-password");
+      if (press === "double-click") await user.dblClick(form.getByRole("button", { name: "Save" }));
+      else await user.type(form.getByLabelText("Host", { exact: true }), "{Enter}{Enter}");
+
+      expect(publish.saveDestination).toHaveBeenCalledOnce();
+      saving.resolve({ status: "failed", reason: "unknown" });
+      // Answered, refused: Save sends again.
+      await form.findByRole("alert");
+      await user.click(form.getByRole("button", { name: "Save" }));
+      expect(publish.saveDestination).toHaveBeenCalledTimes(2);
+      cleanup();
+    }
   });
 
   it("says why a Save was refused in the form, by its buttons, until a value changes (#1737)", async () => {
