@@ -8,6 +8,7 @@ import {
   applyListChange,
   changedGroups,
   checkForm,
+  heldTooLong,
   issueOf,
   itemIssuesOf,
   unplacedIssues,
@@ -70,6 +71,62 @@ describe("checkForm (2.21)", () => {
     expect(checkForm(taken, values({ name: "Home" })).issues).toEqual([
       { path: ["name"], message: "A page is called that" },
     ]);
+  });
+});
+
+describe("a text too long (#2231)", () => {
+  type Long = { readonly name: string; readonly tags: readonly string[]; readonly size: string };
+  const longSchema = z.object({
+    name: z.string().trim().max(5),
+    tags: z.array(z.string()).max(1),
+    size: z.number().max(10),
+  });
+  const long: FormSpec<Long, z.infer<typeof longSchema>> = {
+    fields: [
+      { kind: "text", name: "name", label: "Name" },
+      { kind: "text", name: "size", label: "Size" },
+    ],
+    schema: longSchema,
+    toModel: (each) => ({ name: each.name, tags: [...each.tags], size: Number(each.size) }),
+  };
+  const issues = (change: Partial<Long>) =>
+    checkForm(long, { name: "Rosa", tags: [], size: "1", ...change }).issues;
+
+  it("says a text's limit, as the schema counts it: trimmed", () => {
+    expect(issues({ name: "Rosalind" })).toEqual([
+      expect.objectContaining({ path: ["name"], maxLength: 5 }),
+    ]);
+    expect(issues({ name: "  Rosie  " })).toEqual([]);
+  });
+
+  it("never takes a list's most items or a number's largest for a text too long", () => {
+    const [tags] = issues({ tags: ["a", "b"] });
+    const [size] = issues({ size: "11" });
+    expect(tags?.path).toEqual(["tags"]);
+    expect(tags).not.toHaveProperty("maxLength");
+    expect(size?.path).toEqual(["size"]);
+    expect(size).not.toHaveProperty("maxLength");
+  });
+
+  it("holds Save saying so, with the field's label, when the first problem is a text too long", () => {
+    const values = { name: "Rosalind", tags: [], size: "1" };
+    expect(heldTooLong(long, values, checkForm(long, values).issues)).toBe(
+      "“Name” is too long: shorten it to 5 characters or fewer.",
+    );
+  });
+
+  it("leaves Save's reason to the form for any other first problem", () => {
+    const tooMany = { name: "Rosalind", tags: ["a", "b"], size: "1" };
+    const own = [{ path: ["name"], message: "A page is called that" }];
+    expect(
+      heldTooLong(long, tooMany, [...own, ...checkForm(long, tooMany).issues]),
+    ).toBeUndefined();
+    expect(heldTooLong(long, tooMany, issues({ tags: ["a", "b"] }))).toBeUndefined();
+    expect(heldTooLong(long, tooMany, [])).toBeUndefined();
+    // About no field the form shows: nothing to name.
+    expect(
+      heldTooLong(long, tooMany, [{ path: ["other"], message: "", maxLength: 3 }]),
+    ).toBeUndefined();
   });
 });
 

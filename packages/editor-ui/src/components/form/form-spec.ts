@@ -36,8 +36,16 @@ export type FormField = FieldSpec &
     readonly newItem?: () => FormValues;
   };
 
-/** Why a value isn't acceptable: the schema path it is about, and a translated message. */
-export type FormIssue = { readonly path: readonly PropertyKey[]; readonly message: string };
+/**
+ * Why a value isn't acceptable: the schema path it is about, and a translated message. A text
+ * longer than the schema allows also says its limit (`maxLength`), so a held Save can say "too
+ * long" from the schema's own number (#2231).
+ */
+export type FormIssue = {
+  readonly path: readonly PropertyKey[];
+  readonly message: string;
+  readonly maxLength?: number;
+};
 
 /** What a schema's check gives: the checked value, or what is wrong with it. */
 export type FormSchemaResult<Out> =
