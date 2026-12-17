@@ -45,7 +45,7 @@
     "babel-plugin-react-compiler": "catalog:",
     "happy-dom": "21.0.4",
     "storybook": "10.6.6",
-    "vite": "8.3.6",
+    "vite": "catalog:",
     "vitest": "catalog:",
     "zod": "catalog:"
   }
