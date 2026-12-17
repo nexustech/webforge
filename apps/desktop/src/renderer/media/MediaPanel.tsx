@@ -12,7 +12,7 @@ import {
   toast,
   WithTooltip,
 } from "@webforge/editor-ui";
-import { formatFileSize, t } from "@webforge/i18n";
+import { formatFileSize, plural, t } from "@webforge/i18n";
 import type { FileMeta, ImageMeta, MediaId, MediaMeta } from "@webforge/model";
 import { ImageIcon, ImagePlusIcon } from "lucide-react";
 import { type DragEvent, type KeyboardEvent, type PointerEvent, useId, useState } from "react";
@@ -74,8 +74,9 @@ const ARROWS: Readonly<Record<string, { readonly x: number; readonly y: number }
  */
 const USAGE_KEYS = {
   image: {
-    one: ["site.media.deleteDialog.usedOnOne", "site.media.deleteDialog.usedOnOne.done"],
-    many: ["site.media.deleteDialog.usedOnMany", "site.media.deleteDialog.usedOnMany.done"],
+    one: "site.media.deleteDialog.usedOnOne",
+    many: "site.media.deleteDialog.usedOnMany",
+    done: "site.media.deleteDialog.usedOn.done",
     sharedOne: [
       "site.media.deleteDialog.usedInShared",
       "site.media.deleteDialog.usedInShared.done",
@@ -86,8 +87,9 @@ const USAGE_KEYS = {
     ],
   },
   file: {
-    one: ["site.media.deleteDialog.linkedFromOne", "site.media.deleteDialog.linkedFromOne.done"],
-    many: ["site.media.deleteDialog.linkedFromMany", "site.media.deleteDialog.linkedFromMany.done"],
+    one: "site.media.deleteDialog.linkedFromOne",
+    many: "site.media.deleteDialog.linkedFromMany",
+    done: "site.media.deleteDialog.linkedFrom.done",
     sharedOne: [
       "site.media.deleteDialog.linkedFromShared",
       "site.media.deleteDialog.linkedFromShared.done",
@@ -111,8 +113,10 @@ function usageLines(
 ): { readonly asked: string; readonly done: string } {
   const keys = USAGE_KEYS[item.kind === "file" ? "file" : "image"];
   if (pages > 0) {
-    const [asked, done] = pages === 1 ? keys.one : keys.many;
-    return { asked: t(asked, { count: pages }), done: t(done, { count: pages }) };
+    return {
+      asked: t(pages === 1 ? keys.one : keys.many, { count: pages }),
+      done: plural(keys.done, pages),
+    };
   }
   const name = shared[0] ?? "";
   const names = shared.map((each) => t("history.namedItem", { name: each })).join(", ");

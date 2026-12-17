@@ -99,6 +99,9 @@ export function installUndoToasts(
         label: t("editor.undo"),
         onClick: () => {
           flush();
+          // Text held on the canvas, ended by the click, is a step after the notice's own: its Undo
+          // would take that too, so it does nothing. The notice has closed by then.
+          if (unasked && !isCurrent(session.history, entry.id)) return;
           undoEntry(session.history, entry.id);
         },
       },

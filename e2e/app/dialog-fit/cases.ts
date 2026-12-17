@@ -937,6 +937,25 @@ export const CASES: readonly FitCase[] = [
     },
     changes: pageSettingsTabs,
   },
+  // Delete Blog's question (#2543), which offers Don't ask me again: only a blog with no posts can
+  // be deleted, so the post the case before added goes first, once its own question is answered.
+  // Home stays shown, as the cases after expect.
+  {
+    name: "Confirm: delete a blog",
+    kind: "dialog",
+    open: async ({ page }) => {
+      await pageActions(page, "Our first post");
+      await page.getByRole("menuitem", { name: "Delete…" }).click();
+      const post = page.getByRole("alertdialog");
+      await post.getByRole("button", { name: "Delete Page" }).click();
+      await expect(post).toHaveCount(0);
+      const pages = (await sideTab(page, "Right", "Site")).getByRole("list", { name: "Pages" });
+      await expect(pages.getByRole("button", { name: /^Our first post/ })).toHaveCount(0);
+      await pageActions(page, "Blog");
+      await page.getByRole("menuitem", { name: "Delete…" }).click();
+      return shown(page.getByRole("alertdialog", { name: "Delete Blog “Blog”?" }));
+    },
+  },
   // The Columns toolbar, at the breadcrumb line's end (UI5b, #1458): one line, its words never
   // wrapping up over the canvas toolbar (#1577). Near the end, as it adds to the Home page: a
   // Section, as the seeded page has none an element can go in, then Columns in it. The Add panel

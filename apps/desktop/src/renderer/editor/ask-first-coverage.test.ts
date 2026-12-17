@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 // and what its notice says after its step's label: the pages it reached ("pages", the site-wide
 // question's own line in the past), a line of its own in the past ("line"), or nothing, chosen on
 // purpose ("label only", `LABEL_ONLY`). A question made skippable, or skipped, that isn't listed
-// here fails, so each new one decides what its notice says.
+// here fails, so each new one decides what its notice says. So does a `ConfirmDialog` not listed in
+// `DIALOGS`, as covered or always asking.
 
 type Reach = "pages" | "line" | "label only";
 
@@ -46,6 +47,57 @@ const COVERED: readonly {
   },
   { question: "Delete Blog", in: "site/PagesPanel.tsx", reach: "line" },
   { question: "Restore Version", in: "versions/version-actions.ts", reach: "label only" },
+];
+
+/**
+ * Every `ConfirmDialog` the renderer draws, by its file, and what it decided: a question the
+ * preference covers, listed above, or one that always asks, and why. A new one fails until it's
+ * listed here, so a change Undo reverses can't be asked about without deciding either way.
+ */
+const DIALOGS: readonly {
+  readonly in: string;
+  readonly decided: `covered: ${string}` | `always asks: ${string}`;
+  /** How many that file draws, when more than one. */
+  readonly count?: number;
+}[] = [
+  {
+    in: "shell/confirm-site-wide.tsx",
+    decided: "covered: each site-wide action says if it's skippable",
+  },
+  { in: "media/MediaPanel.tsx", decided: "covered: Media's Delete for an image or file in use" },
+  { in: "site/PagesPanel.tsx", decided: "covered: Delete Blog" },
+  {
+    in: "versions/VersionHistoryPanel.tsx",
+    decided: "covered: Restore Version; its Delete always asks, as Undo can't bring a version back",
+  },
+  { in: "ai/MediaRequestDialog.tsx", decided: "always asks: an AI app's question (UA-2)" },
+  {
+    in: "ai-apps/AiAppsDialog.tsx",
+    decided: "always asks: removing an AI app isn't a change to the site",
+  },
+  {
+    in: "assistant/ModelSection.tsx",
+    decided: "always asks: a model's price and what it keeps are the person's to agree to",
+    count: 2,
+  },
+  { in: "publish/PublishDialog.tsx", decided: "always asks: a destination removed isn't undone" },
+  {
+    in: "publish/PublishOutcomeDialogs.tsx",
+    decided: "always asks: what's on the web host is replaced, which Undo can't bring back",
+  },
+  { in: "shell/Diagnostics.tsx", decided: "always asks: cleared reports aren't undone" },
+  {
+    in: "site-check/bundle.tsx",
+    decided: "always asks: the file's licence is the person's to check before it's downloaded",
+  },
+  {
+    in: "start/register-open-recent.tsx",
+    decided: "always asks: a cleared recent list isn't undone",
+  },
+  {
+    in: "theme/OwnThemeDialogs.tsx",
+    decided: "always asks: a deleted theme of your own isn't undone",
+  },
 ];
 
 /** The renderer's own sources, as text: not its tests, stories or test helpers. */
@@ -105,5 +157,11 @@ describe("the questions Ask before changes… covers (#2543)", () => {
     };
     expect(counted("line")).toEqual(listed(["line"]));
     expect(counted("label only")).toEqual(listed(["label only"]));
+  });
+
+  it("lists every ConfirmDialog, each covered or always asking, and why", () => {
+    const decided: Record<string, number> = {};
+    for (const each of DIALOGS) decided[each.in] = each.count ?? 1;
+    expect(countsOf(/<ConfirmDialog[\s>]/g)).toEqual(decided);
   });
 });

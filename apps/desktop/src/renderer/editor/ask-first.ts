@@ -1,9 +1,17 @@
 import { type ConfirmDialogProps, toast } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { plural, t } from "@webforge/i18n";
 import { useSyncExternalStore } from "react";
 import type { SiteWideConfirm } from "../shell/confirm-site-wide.js";
 import type { PreferencesStore } from "../shell/preferences-store.js";
 import type { Announcement, EditorSession } from "./editor-session.js";
+import { UNASKED_TOAST_DURATION_MS, UNDO_TOAST_DURATION_MS } from "./undo-toasts.js";
+
+/**
+ * How long *{appName} won't ask…* stays: it's shown before the notice of the change its question
+ * asked about, which stacks in front of it, so it outlasts the longest such notice by a delete's
+ * notice, and is read in front once that one has gone (#2543).
+ */
+export const ASK_FIRST_OFF_DURATION_MS = UNASKED_TOAST_DURATION_MS + UNDO_TOAST_DURATION_MS;
 
 /** The id of a skipped question's notice: a second one replaces the first (#2543). */
 const SKIPPED_NOTICE_ID = "skipped-question";
@@ -22,9 +30,7 @@ export type Reach = string | typeof LABEL_ONLY;
 
 /** A site-wide question's reach, from the pages it said would change. */
 function pagesChanged(pages: number): string {
-  return pages === 1
-    ? t("confirm.siteWide.changedOne")
-    : t("confirm.siteWide.changedMany", { count: pages });
+  return plural("confirm.siteWide.changed", pages);
 }
 
 /**
@@ -66,8 +72,8 @@ export type AskFirst = {
 export function askFirstFor(
   preferences: Pick<PreferencesStore, "getState" | "change" | "subscribe">,
   session: Pick<EditorSession, "announceNext">,
-  notify: (message: string) => void = (message) => {
-    toast(message);
+  notify: (message: string, duration: number) => void = (message, duration) => {
+    toast(message, { duration });
   },
 ): AskFirst {
   return {
@@ -81,7 +87,7 @@ export function askFirstFor(
       onConfirmed() {
         preferences.change({ askFirst: false });
         // Where it's turned back on: the change this question asked about has its own notice.
-        notify(t("confirm.askFirstOff"));
+        notify(t("confirm.askFirstOff"), ASK_FIRST_OFF_DURATION_MS);
       },
     },
   };

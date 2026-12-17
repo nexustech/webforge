@@ -213,7 +213,7 @@ describe("Version History's actions (4.6)", () => {
 
     expect(announced).toEqual([
       expect.objectContaining({
-        message: t("versionHistory.restored", { name: "Before the menu" }),
+        message: t("versionHistory.history.restored", { name: "Before the menu" }),
         unasked: true,
       }),
     ]);

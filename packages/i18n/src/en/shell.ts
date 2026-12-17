@@ -546,10 +546,10 @@ export const shell = {
   // Site-wide confirmations (D7, F-ED-14): actions that change more than the page shown.
   // Each with the line its notice says once made without asking (#2543), from the same numbers.
   "confirm.siteWide.affectsOne": "1 page of your site will change. You can undo it afterwards.",
-  "confirm.siteWide.changedOne": "1 page of your site changed",
   "confirm.siteWide.affectsMany":
     "{count} pages of your site will change. You can undo it afterwards.",
-  "confirm.siteWide.changedMany": "{count} pages of your site changed",
+  "confirm.siteWide.changed.one": "1 page of your site changed",
+  "confirm.siteWide.changed.other": "{count} pages of your site changed",
   "confirm.siteWide.cancel": "Cancel",
   // An AI app's question (5.35, UA-2): allows this change, and lets the app work without asking.
   "confirm.siteWide.allowAlways": "Allow, and Don't Ask Again for an Hour",

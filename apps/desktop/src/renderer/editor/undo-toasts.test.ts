@@ -239,6 +239,29 @@ describe("installUndoToasts", () => {
     expect(ids[1]).not.toBe(ids[0]);
   });
 
+  it("undoes nothing from an unasked notice once the click's flush has made a later step", () => {
+    const { entry, history, items, listener, show, flush } = setUp();
+    const said = {
+      message: "Deleted Heading \u00b7 6 pages changed",
+      id: "unasked",
+      unasked: true,
+    } as const;
+    listener()?.(entry, "remove", said);
+    // The canvas's held text, ended by the click, is a step of its own.
+    flush.mockImplementation(() => {
+      history.run("Edited Text", (draft) => {
+        draft.items.push("Edited Text");
+      });
+    });
+
+    (
+      show.mock.calls[0] as unknown as [string, { action: { onClick(): void } }]
+    )[1].action.onClick();
+
+    expect(flush).toHaveBeenCalledOnce();
+    expect(items()).toEqual(["Added Hero", "Deleted Heading", "Edited Text"]);
+  });
+
   it("stops watching a toast that closed on its own", () => {
     const { entry, history, listener, show, dismiss } = setUp();
     listener()?.(entry, "remove", false);
