@@ -1,4 +1,4 @@
-import { t } from "@webforge/i18n/components";
+import { optionsOf, t } from "@webforge/i18n/components";
 import { INVERSE_THEME, PADDED_COLUMN_CLASS } from "@webforge/model";
 import { createContext, type ReactNode } from "react";
 import {
@@ -29,7 +29,6 @@ import {
   SECTION_ENTRANCE_FIELDS,
   sectionEntrance,
 } from "./motion.js";
-import { optionsOf } from "./options.js";
 import type { DefaultsOf, FieldDef, RenderContext, RenderPropsOf, ValuesOf } from "./schema.js";
 import {
   PageHeadingHere,

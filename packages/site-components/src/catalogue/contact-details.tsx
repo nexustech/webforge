@@ -1,11 +1,10 @@
-import { t } from "@webforge/i18n/components";
+import { optionsOf, t } from "@webforge/i18n/components";
 import type { BindableSetting } from "@webforge/model";
 import type { ReactNode } from "react";
 import { FooterColumnTitle } from "../footer-column.js";
 import { contentWidthClass, defineSection, TEXT_FIELD, TITLE_FIELD } from "../frame.js";
 import type { ComponentDef } from "../library.js";
 import { openingHoursLines } from "../opening-hours.js";
-import { optionsOf } from "../options.js";
 import type { RenderContext } from "../schema.js";
 import { SectionHeader, SectionIntro, SectionTitle } from "../typography.js";
 

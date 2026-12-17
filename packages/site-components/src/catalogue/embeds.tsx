@@ -1,4 +1,4 @@
-import { t } from "@webforge/i18n/components";
+import { optionsOf, t } from "@webforge/i18n/components";
 import type { SiteText } from "@webforge/i18n/site-text";
 import { bindingOf } from "@webforge/model";
 import type { ReactNode } from "react";
@@ -22,7 +22,6 @@ import {
   entranceBehaviours,
   entranceClasses,
 } from "../motion.js";
-import { optionsOf } from "../options.js";
 import type { ElementHint, RenderContext } from "../schema.js";
 import { SectionHeader } from "../typography.js";
 

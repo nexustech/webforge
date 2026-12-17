@@ -1,11 +1,10 @@
-import { t } from "@webforge/i18n/components";
+import { optionsOf, t } from "@webforge/i18n/components";
 import { isRecord } from "@webforge/model";
 import { createContext, type ReactNode, useContext } from "react";
 import { defineComponent } from "../define.js";
 import { contentWidthClass, defineSection, TITLE_FIELD } from "../frame.js";
 import type { ComponentDef } from "../library.js";
 import { Lightbox } from "../lightbox.js";
-import { optionsOf } from "../options.js";
 import { Picture, pictureField, placedImage, placedPicture } from "../picture.js";
 import { opensLarger, PICTURE_LINK_FIELD, pictureLinkAttributes } from "../picture-link.js";
 import type { RenderContext } from "../schema.js";

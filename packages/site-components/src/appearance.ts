@@ -1,4 +1,4 @@
-import { t } from "@webforge/i18n/components";
+import { optionsOf, t } from "@webforge/i18n/components";
 import {
   type Breakpoint,
   GRADIENT_END_DEFAULTS,
@@ -7,7 +7,6 @@ import {
   resolveResponsive,
 } from "@webforge/model";
 import { colorClass, onAnyDevice } from "./library.js";
-import { optionsOf } from "./options.js";
 import { DEVICES, rangeClasses } from "./responsive-classes.js";
 import type { FieldDef } from "./schema.js";
 

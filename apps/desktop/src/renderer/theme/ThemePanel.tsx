@@ -6,7 +6,7 @@ import {
   type OptionGroup,
   toast,
 } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n/components";
+import { optionsOf, t } from "@webforge/i18n/components";
 import {
   type ColorRole,
   fontRefSchema,
@@ -16,7 +16,6 @@ import {
   TEXT_STYLES,
   type ThemeTokens,
 } from "@webforge/model";
-import { optionsOf } from "@webforge/site-components";
 import {
   catalogueFont,
   contrastIssues,

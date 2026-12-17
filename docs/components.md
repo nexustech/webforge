@@ -48,9 +48,8 @@ Wrap an element's definition in `defineComponent`, and a section's in `defineSec
 - **Checked as the module loads:** `defineComponent` checks the conventions as the module loads, so a mistake fails every test that uses the library instead of reaching a site.
 
 ```tsx
-import { t } from "@webforge/i18n/components";
+import { optionsOf, t } from "@webforge/i18n/components";
 import { contentWidthClass, defineSection, TITLE_FIELD } from "../frame.js";
-import { optionsOf } from "../options.js";
 import { SectionTitle } from "../typography.js";
 
 const COLUMNS = ["two", "three"] as const;
@@ -205,7 +204,7 @@ As the module loads:
     - **A component that lays out the rest by whether there is a picture** (the Hero's gradient, Image & text's grid, the Buy button's link description): `const picture = pictureToDraw(values.image, context)` gives the picture and its alt text, or none, and `<Picture {...picture} sizes="…" />` draws it. Ask once: in the export, each ask for a picture that has gone from Media adds a warning to the report.
     - **A component that draws more round it** (a space on the canvas until a picture is placed, alt text from a caption or a name, a link round it, as Image, Gallery and Logos do): `placedPicture(values.image, context)` finds its picture, or none, and `Picture` draws it.
   - **`link`** is rendered with `linkAttributes`.
-- **Options labelled by key:** `optionsOf("field.columns.", COLUMNS)` gives a select's options, a slider's steps or a section's layouts, each labelled by its key in the catalogue. The prefix ends in a dot, and a key the catalogue lacks doesn't compile.
+- **Options labelled by key:** `optionsOf("field.columns.", COLUMNS)` (from `@webforge/i18n/components`, #2578) gives a select's options, a slider's steps or a section's layouts, each labelled by its key in the catalogue. The prefix ends in a dot, and a key the catalogue lacks doesn't compile. The editor's own option lists use it too.
 - **Icons and code:** `icon` (one of Lucide's icons by name, chosen in the icon picker and drawn as inline SVG) and `code` (code the person writes themselves, Custom code's HTML, edited in a monospace box, never on the canvas).
 - **Repeating content:** `list`, for repeating plain values.
 - **Bound to a value elsewhere:** a field's binding is stored in the element's `props.bindings`, not in the field. A `bindable` text field shows a Site Settings value (1.17); in a collection's design, a text field, or a `richtext` or `media` field marked `itemBindable`, shows a field of the item the page is (6.10a, ADR 0025). Render such a field with `boundText` or `boundImage` (`src/library.ts`), never by reading its value directly.

@@ -1,4 +1,4 @@
-import { t } from "@webforge/i18n/components";
+import { optionsOf, t } from "@webforge/i18n/components";
 import type { SiteText } from "@webforge/i18n/site-text";
 import { hasLink, INVERSE_THEME, isChildList, type NodeDoc } from "@webforge/model";
 import type { ReactNode } from "react";
@@ -10,7 +10,6 @@ import { FOOTER_COLUMN } from "../hidden-fields.js";
 import { onDarkGround } from "../joined-header.js";
 import { boundString, boundText, type ComponentDef } from "../library.js";
 import { LOGO_HEIGHTS, LOGO_SIZES } from "../logo-sizes.js";
-import { optionsOf } from "../options.js";
 import { Picture } from "../picture.js";
 import { PREVIEW_ATTRIBUTE } from "../previews.js";
 import type { JoinedHeader, NavItem, NavLink, RenderContext, ResolvedImage } from "../schema.js";

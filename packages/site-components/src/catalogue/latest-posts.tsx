@@ -1,10 +1,9 @@
-import { t } from "@webforge/i18n/components";
+import { optionsOf, t } from "@webforge/i18n/components";
 import { listPath, type SiteCollectionItem } from "@webforge/model";
 import { use } from "react";
 import { CARD_ROWS } from "../card-rows.js";
 import { contentWidthClass, defineSection, TITLE_FIELD } from "../frame.js";
 import { type ComponentDef, dateText, stringValue } from "../library.js";
-import { optionsOf } from "../options.js";
 import type { RenderContext } from "../schema.js";
 import { PageHeadingHere, SectionTitle } from "../typography.js";
 
