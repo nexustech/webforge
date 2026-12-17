@@ -1,6 +1,7 @@
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import type { Locator } from "@playwright/test";
 
 /**
  * Where the setup project exports the fixture site for the browser projects to open. CI sets
@@ -105,3 +106,37 @@ export const TEMPLATES_DIR = join(EXPORTED_SITE_DIR, "templates");
  * made from can have changed (`WEBFORGE_EXPORT_TEMPLATES=0` otherwise, from `changes`' output).
  */
 export const CHECK_TEMPLATES = process.env.WEBFORGE_EXPORT_TEMPLATES !== "0";
+
+/** What {@link ended} reads: the transitions it found running, and the style they ended in. */
+export type Ended = {
+  /** The property of each transition still running on the element when it was read. */
+  readonly transitions: readonly string[];
+  /** Each property asked for, as `getComputedStyle` gives it once they ended. */
+  readonly style: Readonly<Record<string, string>>;
+};
+
+/**
+ * `target`'s style once whatever moves it has ended: every animation and transition on it finished
+ * at once, so no frame is waited for (#2537). A page drawing no frames, as Windows CI's windows
+ * sometimes don't (#1671), leaves a transition where it stands, and a poll for its end then waits
+ * for good. One that never ends is left running. `properties` are CSS names (`box-shadow`).
+ */
+export function ended(target: Locator, properties: readonly string[]): Promise<Ended> {
+  return target.evaluate((element, names) => {
+    const animations = element.getAnimations();
+    const transitions = animations
+      .filter((animation) => animation instanceof CSSTransition)
+      .map((transition) => transition.transitionProperty);
+    // An endless one can't be finished (it throws), and has no end to read.
+    for (const animation of animations) {
+      if (animation.effect?.getComputedTiming().endTime !== Number.POSITIVE_INFINITY) {
+        animation.finish();
+      }
+    }
+    const style = getComputedStyle(element);
+    return {
+      transitions,
+      style: Object.fromEntries(names.map((name) => [name, style.getPropertyValue(name)])),
+    };
+  }, properties);
+}

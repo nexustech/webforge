@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import type { BrowserContext, Page } from "@playwright/test";
 import { priceList } from "@webforge/test-utils";
-import { EXPORTED_SITE_DIR, exportedPageUrl } from "./exported-site.js";
+import { EXPORTED_SITE_DIR, ended, exportedPageUrl } from "./exported-site.js";
 import { expect, test } from "./test.js";
 
 // The exported fixture site, opened from disk (file://) in Chromium, Firefox and WebKit with the
@@ -594,20 +594,23 @@ test.describe("exported site from disk", () => {
     test.use({ motion: true, reducedMotion: "no-preference" });
 
     /** The fixture's Button that lifts with a shadow when hovered, slowly and springily. */
+    const button = (page: Page) =>
+      page.getByRole("main").getByRole("link", { name: "Order online" });
+    /** How it looks now, part-way through a transition included. */
     const looks = (page: Page) =>
-      page
-        .getByRole("main")
-        .getByRole("link", { name: "Order online" })
-        .evaluate((element) => {
-          const style = getComputedStyle(element);
-          return {
-            transitions: style.transitionProperty,
-            duration: style.transitionDuration,
-            easing: style.transitionTimingFunction,
-            translate: style.translate,
-            shadow: style.boxShadow,
-          };
-        });
+      button(page).evaluate((element) => {
+        const style = getComputedStyle(element);
+        return {
+          transitions: style.transitionProperty,
+          duration: style.transitionDuration,
+          easing: style.transitionTimingFunction,
+          translate: style.translate,
+          shadow: style.boxShadow,
+        };
+      });
+    /** Where a lift has to end up, and how long it takes to get there. */
+    const LIFTED = "0px -4px";
+    const LIFT_MS = 500;
 
     test("lifts a button with a shadow, at its speed and movement, with CSS only", async ({
       page,
@@ -619,10 +622,44 @@ test.describe("exported site from disk", () => {
       expect(before.easing).toBe("cubic-bezier(0.34, 1.56, 0.64, 1)");
       expect(before.translate).toBe("none");
 
-      await page.getByRole("main").getByRole("link", { name: "Order online" }).hover();
+      const hovered = performance.now();
+      await button(page).hover();
+      // Its end read at once, not polled for: in a page drawing no frames the lift stands still
+      // part-way, and a poll for its end fails (#2537).
+      const after = await ended(button(page), ["translate", "box-shadow"]);
+      // It moves there rather than jumping: read before the lift could have ended, its transition
+      // is still running, whether or not frames are drawn. Later, it may have ended, as it can by
+      // the time Firefox's hover returns, and the time it takes is the style's, checked above.
+      if (performance.now() - hovered < LIFT_MS * 0.8) {
+        expect(after.transitions).toContain("translate");
+      }
+      expect(after.style.translate).toBe(LIFTED);
+      expect(after.style["box-shadow"]).not.toBe(before.shadow);
+    });
 
-      await expect.poll(async () => (await looks(page)).translate).toBe("0px -4px");
-      expect((await looks(page)).shadow).not.toBe(before.shadow);
+    test("ends its lift where it should with no frame drawn (#2537)", async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await open(page, "index.html");
+      // A lift too slow to end in the test's time, as one is in a page drawing no frames.
+      await button(page).evaluate((element) => {
+        (element as HTMLElement).style.transitionDuration = "600s";
+      });
+
+      await button(page).hover();
+
+      const after = await ended(button(page), ["translate"]);
+      expect(after.transitions).toContain("translate");
+      expect(after.style.translate).toBe(LIFTED);
+    });
+
+    test("doesn't lift a button that isn't hovered", async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await open(page, "index.html");
+
+      expect(await ended(button(page), ["translate"])).toEqual({
+        transitions: [],
+        style: { translate: "none" },
+      });
     });
 
     test("neither moves nor transitions for a visitor who prefers reduced motion", async ({
@@ -635,7 +672,7 @@ test.describe("exported site from disk", () => {
       // No transition at all, the button's own neither.
       expect(before.transitions).toBe("none");
 
-      await page.getByRole("main").getByRole("link", { name: "Order online" }).hover();
+      await button(page).hover();
 
       // The shadow still shows, at once; nothing moves.
       await expect.poll(async () => (await looks(page)).shadow).not.toBe(before.shadow);
