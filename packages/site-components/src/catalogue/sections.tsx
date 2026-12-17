@@ -13,7 +13,7 @@ import {
 } from "../frame.js";
 import type { ComponentDef } from "../library.js";
 import { optionsOf } from "../options.js";
-import { Picture, placedPicture } from "../picture.js";
+import { Picture, pictureField, pictureToDraw } from "../picture.js";
 import { BodyText, ButtonLink, SectionIntro, SectionLead, SectionTitle } from "../typography.js";
 
 /** Where a Hero's text sits: centred, or on the left. */
@@ -174,7 +174,7 @@ const hero = defineSection({
       label: t("field.alignment"),
       options: optionsOf("field.alignment.", HERO_ALIGNMENTS),
     },
-    image: { kind: "media", label: t("field.image") },
+    image: pictureField(t("field.image")),
     height: {
       kind: "select",
       label: t("field.heroHeight"),
@@ -245,8 +245,9 @@ const hero = defineSection({
     const width = contentWidthClass(values.contentWidth);
     const heroWidth = HERO_CONTENT_WIDTH_CLASS[values.contentWidth];
     const placed = layout === "minimal" ? undefined : values.image;
-    const image = placedPicture(placed, context);
-    const alt = placed?.alt ?? image?.alt ?? "";
+    const picture = pictureToDraw(placed, context);
+    const image = picture?.image ?? null;
+    const alt = picture?.alt ?? "";
     // A button's text of spaces only is no text: no empty box drawn for it.
     const firstLabel = values.buttonLabel.trim() === "" ? "" : values.buttonLabel;
     const secondLabel = values.secondButtonLabel.trim() === "" ? "" : values.secondButtonLabel;
@@ -403,7 +404,7 @@ const textImage = defineSection({
   fields: {
     title: { kind: "text", label: t("field.title"), inline: true },
     text: { kind: "richtext", label: t("field.text"), inline: true },
-    image: { kind: "media", label: t("field.image") },
+    image: pictureField(t("field.image")),
   },
   defaults: {
     title: t("starter.textImageTitle"),
@@ -412,13 +413,12 @@ const textImage = defineSection({
   },
   frame: () => "bg-base-100",
   render: ({ values, context }) => {
-    const placed = values.image;
-    const image = placedPicture(placed, context);
+    const picture = pictureToDraw(values.image, context);
     return (
       // Without an image yet, the text alone, in the Text section's readable measure at most.
       <div
         className={
-          image === null
+          picture === null
             ? `mx-auto ${contentWidthClass(narrowerWidth(values.contentWidth, "narrow"))}`
             : `mx-auto grid ${contentWidthClass(values.contentWidth)} items-center gap-10 md:grid-cols-2`
         }
@@ -428,11 +428,10 @@ const textImage = defineSection({
           <SectionTitle>{values.title}</SectionTitle>
           <SectionIntro className="mt-4">{values.text}</SectionIntro>
         </div>
-        {image !== null && (
+        {picture !== null && (
           <div className={values.variant === "imageLeft" ? "md:order-first" : undefined}>
             <Picture
-              image={image}
-              alt={placed?.alt ?? image.alt}
+              {...picture}
               sizes="(min-width: 768px) 50vw, 100vw"
               className="h-auto w-full rounded-box shadow-lg"
             />

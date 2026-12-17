@@ -1,4 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { t } from "@webforge/i18n";
+import { screen, userEvent } from "storybook/test";
 import type { ListVersionsResult } from "../../shared/ipc/versions.js";
 import { type PanelStoryFixture, panelStory } from "../testing/stories.js";
 import { registerVersionHistoryPanel } from "./register-version-history-panel.js";
@@ -172,3 +174,31 @@ export const RenamedAndKept: Story = storyOf({
     },
   ],
 });
+
+/** Opens version `name`'s menu, chooses `item` and waits for its question. */
+const asking = (name: string, item: string) => async () => {
+  await userEvent.click(
+    await screen.findByRole("button", { name: t("versionHistory.actions", { name }) }),
+  );
+  await userEvent.click(await screen.findByRole("menuitem", { name: item }));
+  await screen.findByRole("alertdialog");
+};
+
+/**
+ * A question's stories are drawn in a box that, with the story's own padding, fills the screenshot
+ * (480 px) exactly, so the picture shows the whole overlay behind the question, not the top of a
+ * taller one.
+ */
+const ASKED_HEIGHT = 452;
+
+/** Restore… asks first, in the ordinary colour: Undo brings the site back (D7, #1445). */
+export const RestoreAsked: Story = {
+  ...storyOf(LISTED, { height: ASKED_HEIGHT }),
+  play: asking("Before the new menu", t("versionHistory.restore")),
+};
+
+/** Delete… asks first, in red: a deleted version can't be brought back (T6, #1445). */
+export const DeleteAsked: Story = {
+  ...storyOf(LISTED, { height: ASKED_HEIGHT }),
+  play: asking("Before the new menu", t("versionHistory.delete")),
+};

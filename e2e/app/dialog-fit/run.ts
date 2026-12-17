@@ -34,10 +34,13 @@ import { folders, sectionFaults } from "./state.js";
 // opened, held to its round's rules and closed, and the faults reported. Split out of
 // dialog-fit.spec.ts (#1984).
 
+/** The seeded destination's id: a fixed one, so each round's site has the same. */
+const FIT_DESTINATION_ID = "6f1c2a7e-3b4d-4e5f-8a9b-0c1d2e3f4a5b";
+
 /**
  * A site with what the cases need: a Hero with a picture from Media placed on it, a heading set to
  * Don't Publish (Publish's line, #1512), a second page to delete, a web address (so Export doesn't
- * ask for one first), and a version.
+ * ask for one first), a version, and a destination to publish to, whose Remove asks (#2009).
  */
 export function seedSite(folder: string): string {
   const path = join(folder, "Rosa's Bakery.wforge");
@@ -91,6 +94,21 @@ export function seedSite(folder: string): string {
     // midnight saves a second "Start of the day" itself, so the case is seeded with it (#2079).
     store.saveVersion("", "daily");
     store.saveVersion("", "daily");
+    // A web host with no password saved on this computer: removing it touches no keychain entry,
+    // and its question's Esc removes nothing.
+    store.writeMeta("publishDestinations", [
+      {
+        id: FIT_DESTINATION_ID,
+        name: "Rosa's web host",
+        kind: "file-transfer",
+        settings: {
+          protocol: "ftps",
+          host: "ftp.rosas.example",
+          user: "rosa",
+          folder: "/public_html",
+        },
+      },
+    ]);
   } finally {
     store.close();
   }

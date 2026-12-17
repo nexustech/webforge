@@ -1,14 +1,7 @@
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
   Button,
   Check,
+  ConfirmDialog,
   Loading,
   PasswordInput,
   Select,
@@ -181,52 +174,33 @@ export function ModelSection({ status, api, onStatus }: ModelSectionProps) {
           )}
         </div>
       </details>
-      <AlertDialog
+      <ConfirmDialog
         open={pricey !== undefined}
-        onOpenChange={(open) => open || setPricey(undefined)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("assistant.model.priceyTitle")}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t("assistant.model.priceyBody", {
-                model: pricey?.name ?? "",
-                cost: money(pricey?.perReplyUsd ?? 0),
-              })}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("assistant.model.cancel")}</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                if (pricey !== undefined) change({ modelId: pricey.id });
-                setPricey(undefined);
-              }}
-            >
-              {t("assistant.model.usePricey")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-      <AlertDialog open={warning} onOpenChange={setWarning}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("assistant.model.retainingTitle")}</AlertDialogTitle>
-            <AlertDialogDescription>{t("assistant.model.retainingBody")}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("assistant.model.cancel")}</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                change({ allowRetainingModels: true });
-                setWarning(false);
-              }}
-            >
-              {t("assistant.model.allowRetainingConfirm")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={t("assistant.model.priceyTitle")}
+        description={t("assistant.model.priceyBody", {
+          model: pricey?.name ?? "",
+          cost: money(pricey?.perReplyUsd ?? 0),
+        })}
+        confirm={t("assistant.model.usePricey")}
+        cancel={t("assistant.model.cancel")}
+        onConfirm={() => {
+          if (pricey !== undefined) change({ modelId: pricey.id });
+          setPricey(undefined);
+        }}
+        onCancel={() => setPricey(undefined)}
+      />
+      <ConfirmDialog
+        open={warning}
+        title={t("assistant.model.retainingTitle")}
+        description={t("assistant.model.retainingBody")}
+        confirm={t("assistant.model.allowRetainingConfirm")}
+        cancel={t("assistant.model.cancel")}
+        onConfirm={() => {
+          change({ allowRetainingModels: true });
+          setWarning(false);
+        }}
+        onCancel={() => setWarning(false)}
+      />
     </section>
   );
 }

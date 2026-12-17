@@ -1,9 +1,9 @@
 import type { SiteDoc } from "@webforge/model";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { z } from "zod";
-import { setup } from "./api.test-helper.js";
+import { setup, UNPUBLISHED } from "./api.test-helper.js";
 import { defineCommand, defineQuery } from "./define.js";
-import { failed, invalid, type Plan, type PlanSummary, UNPUBLISHED } from "./plan.js";
+import { failed, invalid, type Plan, type PlanSummary } from "./plan.js";
 import { planCommand } from "./plan-command.js";
 
 /** A plan that changes nothing, for a command made only to be typed. */

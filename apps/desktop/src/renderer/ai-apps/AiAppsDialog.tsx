@@ -1,14 +1,7 @@
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
   Button,
   Check,
+  ConfirmDialog,
   Dialog,
   DialogCancel,
   DialogCloseButton,
@@ -544,28 +537,17 @@ export function AiAppsDialog({
           <DialogCloseButton />
         </DialogFooter>
       </DialogContent>
-      <AlertDialog
+      <ConfirmDialog
         open={removing !== null}
-        onOpenChange={(next) => (next ? undefined : pairing.cancelRemove())}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {t("aiApps.removeTitle", { name: removing?.name ?? "" })}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {t("aiApps.removeDescription", { name: removing?.name ?? "" })}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("aiApps.cancel")}</AlertDialogCancel>
-            {/* Outside Undo: the app is cut off, and its key gone for good. Red (#1445). */}
-            <AlertDialogAction variant="destructive" onClick={pairing.remove}>
-              {t("aiApps.removeConfirm")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={t("aiApps.removeTitle", { name: removing?.name ?? "" })}
+        description={t("aiApps.removeDescription", { name: removing?.name ?? "" })}
+        confirm={t("aiApps.removeConfirm")}
+        cancel={t("aiApps.cancel")}
+        // Outside Undo: the app is cut off, and its key gone for good. Red (#1445).
+        destructive
+        onConfirm={pairing.remove}
+        onCancel={pairing.cancelRemove}
+      />
     </Dialog>
   );
 }

@@ -304,12 +304,21 @@ describe("the MCP server (4.9)", () => {
     const [content] = (await client.readResource({ uri: "webforge://catalogue" })).contents;
     const resource = JSON.parse((content as { text: string }).text) as {
       styleFields: Record<string, { kind: string }>;
-      components: Record<string, { place: string; fields: Record<string, { kind: string }> }>;
+      valueSchemas: Record<string, unknown>;
+      components: Record<
+        string,
+        { place: string; fields: Record<string, { kind: string; schema?: unknown }> }
+      >;
     };
     const catalogue = resource.components;
     expect(catalogue.Hero).toMatchObject({ place: "section" });
     // The styling fields types share, once (#1250).
     expect(resource.styleFields.lookFont).toMatchObject({ kind: expect.any(String) });
+    // A link's value schema, once, where its fields' $ref points (#1480).
+    expect(resource.valueSchemas.link).toMatchObject({ oneOf: expect.any(Array) });
+    expect(catalogue.Hero?.fields.buttonLink?.schema).toMatchObject({
+      $ref: "webforge://catalogue#/valueSchemas/link",
+    });
     // Not what AI apps can't add: the Header, the Footer and Custom Code.
     expect(catalogue.Header).toBeUndefined();
     expect(

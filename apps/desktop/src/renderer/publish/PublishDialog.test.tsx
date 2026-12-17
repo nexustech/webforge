@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { TooltipProvider } from "@webforge/editor-ui";
+import { LOADING_DELAY_MS, TooltipProvider } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { PUBLISH_DESTINATIONS_MAX, type PublishDestination } from "@webforge/model";
 import { describedText } from "@webforge/test-utils";
@@ -12,7 +12,10 @@ import { HelpProvider } from "../help/index.js";
 import { fakeNetlifySaves, fakePublish, HOST_KEY, SESSION } from "./destinations.test-helper.js";
 import { type NetlifyPublishApi, PublishDialog, type PublishDialogApi } from "./PublishDialog.js";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 const live: PublishDestination = {
   id: "6f1c1b6e-8a3e-4c1e-9d55-2f5c1e0a7b10",
@@ -243,11 +246,11 @@ describe("the Publish dialog's destinations (4.4a, F-PB-1)", () => {
   it("says it's reading the destinations once that has taken a second (#2009)", async () => {
     const publish = fakePublish([]);
     publish.destinations.mockReturnValue(new Promise(() => undefined));
+    vi.useFakeTimers();
     setUp([], publish);
     expect(screen.queryByText("Reading the destinations…")).toBeNull();
-    expect(
-      await screen.findByText("Reading the destinations…", undefined, { timeout: 2000 }),
-    ).toBeTruthy();
+    await act(async () => vi.advanceTimersByTime(LOADING_DELAY_MS));
+    expect(screen.getByText("Reading the destinations…")).toBeTruthy();
   });
 
   it("asks where the website is hosted when there are none yet, the usual answer chosen, with Close and Next (#1014, #1750)", async () => {

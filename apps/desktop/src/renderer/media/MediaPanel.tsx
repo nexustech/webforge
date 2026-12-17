@@ -1,13 +1,6 @@
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
   Button,
+  ConfirmDialog,
   cn,
   EmptyState,
   FileName,
@@ -267,46 +260,33 @@ export function MediaPanel({
           />
         )}
       </ScrollArea>
-      <AlertDialog
+      <ConfirmDialog
         open={confirming !== undefined}
-        onOpenChange={(open) => {
-          if (!open) setConfirming(undefined);
+        title={t("site.media.deleteDialog.title", { name: confirming?.item.fileName ?? "" })}
+        description={
+          confirming !== undefined && confirming.pages === 0
+            ? sharedUsageText(confirming.item, confirming.shared)
+            : confirming?.item.kind === "file"
+              ? confirming.pages === 1
+                ? t("site.media.deleteDialog.linkedFromOne")
+                : t("site.media.deleteDialog.linkedFromMany", { count: confirming.pages })
+              : confirming?.pages === 1
+                ? t("site.media.deleteDialog.usedOnOne")
+                : t("site.media.deleteDialog.usedOnMany", { count: confirming?.pages ?? 0 })
+        }
+        confirm={t("site.media.deleteDialog.confirm")}
+        cancel={t("site.media.deleteDialog.cancel")}
+        // Undo brings it back: the ordinary button, not red (#1445).
+        onConfirm={() => {
+          if (confirming !== undefined) {
+            // Placements keep pointing at the image, so Undo brings every one of them back.
+            deleteMedia(session, confirming.item.id);
+            setSelectedId(undefined);
+          }
+          setConfirming(undefined);
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {t("site.media.deleteDialog.title", { name: confirming?.item.fileName ?? "" })}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {confirming !== undefined && confirming.pages === 0
-                ? sharedUsageText(confirming.item, confirming.shared)
-                : confirming?.item.kind === "file"
-                  ? confirming.pages === 1
-                    ? t("site.media.deleteDialog.linkedFromOne")
-                    : t("site.media.deleteDialog.linkedFromMany", { count: confirming.pages })
-                  : confirming?.pages === 1
-                    ? t("site.media.deleteDialog.usedOnOne")
-                    : t("site.media.deleteDialog.usedOnMany", { count: confirming?.pages ?? 0 })}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("site.media.deleteDialog.cancel")}</AlertDialogCancel>
-            {/* Undo brings it back: the ordinary button, not red (#1445). */}
-            <AlertDialogAction
-              onClick={() => {
-                if (confirming !== undefined) {
-                  // Placements keep pointing at the image, so Undo brings every one of them back.
-                  deleteMedia(session, confirming.item.id);
-                  setSelectedId(undefined);
-                }
-              }}
-            >
-              {t("site.media.deleteDialog.confirm")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        onCancel={() => setConfirming(undefined)}
+      />
     </section>
   );
 }

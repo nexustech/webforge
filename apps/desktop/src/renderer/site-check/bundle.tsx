@@ -1,13 +1,4 @@
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@webforge/editor-ui";
+import { ConfirmDialog } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import type { Finding } from "@webforge/site-check";
 import { useStore } from "zustand";
@@ -124,27 +115,19 @@ export function BundleDialog({
 }) {
   const question = useStore(state, (current) => current.question);
   return (
-    <AlertDialog
+    <ConfirmDialog
       open={question !== null}
-      onOpenChange={(open) => {
-        if (!open) question?.answer(false);
-      }}
-    >
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{t("siteCheck.bundle.title")}</AlertDialogTitle>
-          <AlertDialogDescription className="[overflow-wrap:anywhere]">
-            {t("siteCheck.bundle.description", { url: question?.url ?? "" })}
-          </AlertDialogDescription>
-          <AlertDialogDescription>{t("siteCheck.bundle.licence")}</AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>{t("siteCheck.bundle.cancel")}</AlertDialogCancel>
-          <AlertDialogAction onClick={() => question?.answer(true)}>
-            {t("siteCheck.bundle.confirm")}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+      title={t("siteCheck.bundle.title")}
+      description={
+        <>
+          <p>{t("siteCheck.bundle.description", { url: question?.url ?? "" })}</p>
+          <p>{t("siteCheck.bundle.licence")}</p>
+        </>
+      }
+      confirm={t("siteCheck.bundle.confirm")}
+      cancel={t("siteCheck.bundle.cancel")}
+      onConfirm={() => question?.answer(true)}
+      onCancel={() => question?.answer(false)}
+    />
   );
 }

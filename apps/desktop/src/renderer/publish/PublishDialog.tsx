@@ -1,13 +1,6 @@
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
   Button,
+  ConfirmDialog,
   Dialog,
   DialogCancel,
   DialogContent,
@@ -509,30 +502,18 @@ export function PublishDialog({
           <HelpButton topic="publish" className="absolute top-2.5 right-9" />
         </DialogContent>
       </Dialog>
-      <AlertDialog
+      <ConfirmDialog
         open={removing !== undefined}
-        onOpenChange={(next) => (next ? undefined : destinations.cancelRemove())}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {t("publish.destinations.removeTitle", { name: removing?.destination.name ?? "" })}
-            </AlertDialogTitle>
-            <AlertDialogDescription>{t("publish.destinations.removeBody")}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("publish.destinations.removeCancel")}</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              onClick={() => {
-                if (removing !== undefined) destinations.remove(removing);
-              }}
-            >
-              {t("publish.destinations.removeConfirm")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={t("publish.destinations.removeTitle", { name: removing?.destination.name ?? "" })}
+        description={t("publish.destinations.removeBody")}
+        confirm={t("publish.destinations.removeConfirm")}
+        cancel={t("publish.destinations.removeCancel")}
+        destructive
+        onConfirm={() => {
+          if (removing !== undefined) destinations.remove(removing);
+        }}
+        onCancel={destinations.cancelRemove}
+      />
     </>
   );
 }
