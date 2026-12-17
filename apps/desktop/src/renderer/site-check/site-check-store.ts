@@ -69,8 +69,16 @@ export type SiteCheck = {
 type SiteCheckOptions = {
   /** What the person ignored for the open site, as main loaded it. */
   readonly ignored: readonly string[];
-  /** Remembers what is ignored with the open site. */
-  readonly saveIgnored: (ignored: readonly string[]) => void;
+  /**
+   * Remembers what is ignored with the open site; answers whether the change stands: `false` when
+   * it wasn't remembered, and the site would open without it. Called with one save at a time.
+   */
+  readonly saveIgnored: (ignored: readonly string[]) => Promise<boolean>;
+  /**
+   * Called when a change wasn't remembered and the list is put back as the site will open with it
+   * (#2077): the person is told. Not called when a later change, which holds it, is saved instead.
+   */
+  readonly onPutBack?: () => void;
   /**
    * Whether the owner has confirmed the addresses Settings' Custom Code allows (#649): until then
    * they allow nothing. Left out, they never do.
@@ -109,6 +117,7 @@ export function createSiteCheck(
   {
     ignored: initial,
     saveIgnored,
+    onPutBack,
     allowListConfirmed,
     publishedYear,
     onNetlify,
@@ -156,6 +165,8 @@ export function createSiteCheck(
     ignored: firstIgnored,
     site: checked,
   }));
+  // What the site opens with: as main loaded it, then as each save that stands sent it (#2077).
+  let remembered: ReadonlySet<string> = firstIgnored;
   const show = (ignored = state.getState().ignored) =>
     state.setState({ report: report(ignored), ignored, site: checked });
 
@@ -210,13 +221,39 @@ export function createSiteCheck(
     stopPublished?.();
     stopNetlify?.();
   };
-  const changeIgnored = (ignored: ReadonlySet<string>) => {
-    show(ignored);
+  // One save at a time (#2077), so no answer can overtake another: a change made while one is out
+  // waits, the newest only, as it holds every change before it.
+  let saving = false;
+  let waiting: ReadonlySet<string> | null = null;
+  let disposed = false;
+  const save = (ignored: ReadonlySet<string>) => {
+    saving = true;
     // The latest ignored, as many as a site remembers; one-time tips marked *Done* first, so they
     // never come back.
     const done = [...ignored].filter(isDone);
     const others = [...ignored].filter((key) => !isDone(key));
-    saveIgnored([...done, ...others.slice(-(SITE_CHECK_IGNORED_MAX - done.length))]);
+    const sent = [...done, ...others.slice(-(SITE_CHECK_IGNORED_MAX - done.length))];
+    const answered = (stands: boolean) => {
+      saving = false;
+      if (disposed) return;
+      if (stands) remembered = new Set(sent);
+      const next = waiting;
+      waiting = null;
+      if (next !== null) {
+        // Saved with the change that waited, which holds this one: its answer settles it.
+        save(next);
+      } else if (!stands) {
+        // Not remembered: the list last remembered comes back, as the site will open with it.
+        show(remembered);
+        onPutBack?.();
+      }
+    };
+    void saveIgnored(sent).then(answered, () => answered(false));
+  };
+  const changeIgnored = (ignored: ReadonlySet<string>) => {
+    show(ignored);
+    if (saving) waiting = ignored;
+    else save(ignored);
   };
 
   return {
@@ -232,6 +269,7 @@ export function createSiteCheck(
       if (kept.length < ignored.size) changeIgnored(new Set(kept));
     },
     dispose() {
+      disposed = true;
       passes.end();
       clearTimeout(timer);
       stop();

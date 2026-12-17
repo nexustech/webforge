@@ -15,6 +15,7 @@ import type { OwnThemes as OwnThemeList } from "./own-themes.js";
 import type { PublishRequests } from "./publish-requests.js";
 import { defineService, type ServiceNeeds } from "./services.js";
 import type { SharedSectionNaming as Naming } from "./shared-sections.js";
+import type { SiteCssStatus } from "./site-css.js";
 import type { VersionActions, VersionList } from "./version-history.js";
 
 // The services the window's and the editor's areas share (#984, #2006): each provided by one area,
@@ -96,7 +97,13 @@ export const SiteCheckToFix = defineService<StoreApi<number>>("siteCheckToFix");
  */
 export const SiteCheckIgnored = defineService<{
   readonly initial: readonly string[];
-  readonly save: (ignored: readonly string[]) => void;
+  /**
+   * Remembers `ignored` with the site; answers whether the change stands: `false` when it wasn't
+   * remembered, so the site would open without it.
+   */
+  readonly save: (ignored: readonly string[]) => Promise<boolean>;
+  /** Says a change wasn't remembered, once Site Check has put the list back as it was (#2077). */
+  readonly putBack: () => void;
 }>("siteCheckIgnored");
 
 /**
@@ -116,6 +123,12 @@ export const AskingFirst = defineService<AskFirst>("askingFirst");
  * colour field both change (TC-3). Theme provides it.
  */
 export const OwnThemes = defineService<OwnThemeList>("ownThemes");
+
+/**
+ * Whether the canvas's styles have failed for good, and its Try again (#2595), for the cover over
+ * the canvas. The site CSS area provides it.
+ */
+export const CanvasStylesStatus = defineService<SiteCssStatus>("canvasStylesStatus");
 
 /** The canvas toolbar's zoom and size readout (1.15). The shell's view commands provide it. */
 export const CanvasView = defineService<CanvasViewStore>("canvasView");
@@ -141,7 +154,7 @@ export const SectionPreviews = defineService<(item: AddItem) => ReactNode>("sect
  */
 export const EDITOR_SERVICES: ServiceNeeds<WindowContext> = {
   id: "editor",
-  uses: [SiteWide, CanvasView],
+  uses: [SiteWide, CanvasView, CanvasStylesStatus],
 };
 
 /**

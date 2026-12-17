@@ -1,8 +1,7 @@
-import { toast } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
+import { openThroughMain } from "../call-main.js";
 import type { Area, EditorContext, WindowContext } from "../editor/areas.js";
 import { disposers } from "../editor/disposers.js";
-import { reportFailure } from "../log.js";
 import { siteSession } from "../storage/index.js";
 import { businessDraftOverlay, rewriteOverlay } from "./assistant-overlays.js";
 import { registerAssistantExamples } from "./register-assistant-examples.js";
@@ -27,12 +26,11 @@ export const assistantPanelArea: Area<WindowContext> = {
       openSettings: assistantSettings.open,
       // OpenRouter's page for credit (5.20), by its name: main knows the address.
       openCredits: () => {
-        api.app
-          .openGuide("openRouterCredits")
-          .then((opened) => {
-            if (!opened) toast.error(t("assistant.error.action.creditsFailed"));
-          })
-          .catch((error: unknown) => reportFailure("assistant.credits", error));
+        // Told whether it answers that it didn't open or fails: the person asked for it (#2077).
+        void openThroughMain(() => api.app.openGuide("openRouterCredits"), {
+          context: "assistant.credits",
+          failed: t("assistant.error.action.creditsFailed"),
+        });
       },
       openExamples: () => examples.open(),
     });

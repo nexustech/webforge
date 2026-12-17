@@ -1,5 +1,6 @@
 import { toast } from "@webforge/editor-ui";
 import { describe, expect, it, vi } from "vitest";
+import { reportFailure } from "../log.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { createCommandRegistry } from "../shell/commands.js";
 import { registerCloseSiteCommand } from "./close-site.js";
@@ -28,7 +29,7 @@ describe("File › Close Site (#1016)", () => {
       menu: "file",
     });
     await registry.run(COMMAND_IDS.closeSite);
-    expect(order).toEqual(["closed", "restarted"]);
+    await vi.waitFor(() => expect(order).toEqual(["closed", "restarted"]));
   });
 
   it("says so when the site can't be closed, and leaves it open with the command on", async () => {
@@ -43,8 +44,11 @@ describe("File › Close Site (#1016)", () => {
     );
 
     await registry.run(COMMAND_IDS.closeSite);
+    await vi.waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith("The site couldn't be closed. Try again."),
+    );
+    expect(reportFailure).toHaveBeenCalledExactlyOnceWith("site.close", expect.any(Error));
     expect(restart).not.toHaveBeenCalled();
-    expect(toast.error).toHaveBeenCalledWith("The site couldn't be closed. Try again.");
     expect(registry.get(COMMAND_IDS.closeSite)?.enabled).not.toBe(false);
   });
 });

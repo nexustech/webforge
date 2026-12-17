@@ -50,7 +50,8 @@ export type FormDialogProps<V extends FormValues, Out> = {
    * Saving: the checked value, and the groups whose fields changed, for the one undo step the
    * app records ("Changed Site Settings: Contact & hours"). The dialog doesn't close by itself.
    * A save that waits on something (main, a web host) returns its promise: until it settles,
-   * either way, another Save does nothing, and after a second Save shows it's busy (#2522).
+   * either way, another Save does nothing, and after a second Save shows it's busy (#2522). A
+   * rejection only frees Save: it's said and logged by whoever returned the promise, never here.
    */
   readonly onSave: (
     output: Out,

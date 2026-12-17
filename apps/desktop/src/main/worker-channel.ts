@@ -10,7 +10,7 @@ import { fromWorkerSchema, type ToWorker } from "../shared/worker-channel-protoc
 import type { WorkerProcess } from "./worker-process.js";
 
 /** Why a job gave no outcome: the channel's own reasons, or the worker's (`invalid-job`, `unexpected`). */
-type JobFailure =
+export type JobFailure =
   | "worker-start-failed"
   | "worker-unreachable"
   | "timeout"
@@ -21,7 +21,7 @@ type JobFailure =
   | `worker-exit-${number}`;
 
 /** What came of a job: its outcome, checked against its kind's schema, or why there is none. */
-type JobResult<O> =
+export type JobResult<O> =
   | { readonly ok: true; readonly outcome: O }
   | { readonly ok: false; readonly reason: JobFailure };
 

@@ -1,7 +1,7 @@
 import { ActionBar, createUsePuck, useGetPuck } from "@puckeditor/core";
 import { t } from "@webforge/i18n";
 import type { Breakpoint } from "@webforge/model";
-import { HIDDEN_ATTRIBUTE } from "@webforge/model";
+import { HIDDEN_ATTRIBUTE, UNPUBLISHED_BADGE_CLASS } from "@webforge/model";
 import { PREVIEW_ATTRIBUTE } from "@webforge/site-components";
 import {
   ArrowDownIcon,
@@ -54,7 +54,6 @@ import {
 } from "./spacing-handles.js";
 import { ensureStyle } from "./styles.js";
 import { ROOT_ZONE } from "./tree.js";
-import { UNPUBLISHED_BADGE_CLASS } from "./unpublished-badge.js";
 import { OPTION_ATTRIBUTES } from "./view-attributes.js";
 import {
   WIDTH_HANDLES_CSS,

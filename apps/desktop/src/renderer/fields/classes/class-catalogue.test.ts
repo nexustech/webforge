@@ -21,7 +21,7 @@ function canvasAnswering(...answers: ("loaded" | "failed")[]): CanvasApi {
   return {
     classCatalogue,
     classCss: () => Promise.resolve({ status: "failed" }),
-    compileCss: () => Promise.resolve({ status: "failed" }),
+    compileCss: () => Promise.resolve({ status: "failed", retry: false }),
     itemHtml: () => Promise.resolve({ status: "failed" }),
   };
 }

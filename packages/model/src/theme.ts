@@ -194,6 +194,12 @@ export const INVERSE_THEME = "wf_inverse";
 export const HIDDEN_ATTRIBUTE = "data-webforge-hidden";
 
 /**
+ * The class of a *Not published* element's badge on the canvas (#1512). Canvas chrome only: the
+ * pipeline's tests check no page it builds, an export or a picture, ever has it (#2592).
+ */
+export const UNPUBLISHED_BADGE_CLASS = "wf-unpublished";
+
+/**
  * How much the site moves (MO-1, 5.44): its sections move in as visitors scroll to them, Subtle
  * fading and Lively sliding up, unless a section says otherwise. Off moves nothing.
  */

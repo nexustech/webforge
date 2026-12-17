@@ -2,6 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import { editor } from "./editor.js";
 import type { WebforgeApp } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
+import { answerQuestion } from "./questions.js";
 import { expect, test } from "./test.js";
 
 // A dialog with changes (#1439, MVP §7 item 66): a click outside leaves it open; Esc and its X
@@ -105,14 +106,11 @@ for (const each of CASES) {
       await page.keyboard.press("Escape");
       await expect(question(page)).toBeVisible();
       await expect(question(page).getByRole("button", { name: "Keep Editing" })).toBeFocused();
-      await question(page).getByRole("button", { name: "Keep Editing" }).click();
-      await expect(question(page)).toHaveCount(0);
+      await answerQuestion(question(page), "Keep Editing", "The question to discard the changes");
       await expect(dialog).toBeVisible();
 
       await dialog.getByRole("button", { name: "Close", exact: true }).click();
-      await expect(question(page)).toBeVisible();
-      await question(page).getByRole("button", { name: "Discard" }).click();
-      await expect(question(page)).toHaveCount(0);
+      await answerQuestion(question(page), "Discard", "The question to discard the changes");
       await expect(dialog).toHaveCount(0);
     });
   });

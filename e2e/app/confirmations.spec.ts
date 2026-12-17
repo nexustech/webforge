@@ -6,6 +6,7 @@ import { clickOnCanvas } from "./canvas-click.js";
 import { placeCaret } from "./caret.js";
 import { editor } from "./editor.js";
 import { expectGone } from "./gone.js";
+import { answerQuestion, questionReady } from "./questions.js";
 import { CANVAS_AREA } from "./selectors.js";
 import { expect, test } from "./test.js";
 
@@ -80,11 +81,9 @@ test("deleting a page says how many pages change, and undo brings it back", asyn
   await expect(confirmation()).toContainText(
     "3 pages of your site will change. You can undo it afterwards.",
   );
-  await confirmation().getByRole("button", { name: "Delete Page" }).click();
-  // Closed first: while it's open, the window behind it is hidden from the accessibility tree, so
-  // About's button would count as gone whether or not it is (#2216). Undo is for the editor, too,
+  // Gone before About's button is counted (answerQuestion, #2216). Undo is for the editor, too,
   // once the question has gone.
-  await expectGone(confirmation(), "The confirmation “Delete Page “About”?”");
+  await answerQuestion(confirmation(), "Delete Page", "The confirmation “Delete Page “About”?”");
   // Deleted once Version History's version is saved (4.6).
   const about = page.getByRole("list", { name: "Pages" }).getByRole("button", { name: /^About/ });
   await expect(about).toHaveCount(0, UNTIL_SAVED);
@@ -121,7 +120,7 @@ test("deleting an element of the shared Footer asks first; undo waits for the an
   await expect(open).toHaveText("Open daily 8-6");
   await expect(steps().first()).toHaveText("Edited shared Heading text");
 
-  await confirmation().getByRole("button", { name: "Delete" }).click();
+  await answerQuestion(confirmation(), "Delete", "The confirmation to delete the shared Heading");
   await expect(hours).toHaveCount(0);
   await expect(open).toHaveText("Open daily 8-6");
   await expect(steps()).toHaveText(
@@ -172,9 +171,9 @@ test("Don't ask me again stops the question; the notice offers Undo; Settings as
   await right().getByRole("tab", { name: "Site" }).click();
   await aboutMenu().click();
   await page.getByRole("menuitem", { name: "Delete…" }).click();
+  await questionReady(confirmation(), "The confirmation “Delete Page “About”?”");
   await confirmation().getByRole("checkbox", { name: "Don't ask me again" }).check();
-  await confirmation().getByRole("button", { name: "Delete Page" }).click();
-  await expectGone(confirmation(), "The confirmation “Delete Page “About”?”");
+  await answerQuestion(confirmation(), "Delete Page", "The confirmation “Delete Page “About”?”");
   await expect(aboutRow()).toHaveCount(0, UNTIL_SAVED);
   // Where it's turned back on.
   const toasts = page.locator("[data-sonner-toast]");
