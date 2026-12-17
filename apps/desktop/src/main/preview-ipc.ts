@@ -10,10 +10,10 @@ import {
 import type { SiteContent } from "../shared/ipc/site.js";
 import type { AppFeature } from "./app-feature.js";
 import { registerDomain } from "./ipc.js";
-import { log } from "./log.js";
+import { log, logFailure } from "./log.js";
 import type { CaptureKind, PageCapture } from "./page-capture.js";
-import { codeOf, type PreviewDeps, pageUrl } from "./preview-deps.js";
-import { createDrawing } from "./preview-drawing.js";
+import { isCurrent, type PreviewDeps, pageUrl } from "./preview-deps.js";
+import { buildOnce, createDrawing } from "./preview-drawing.js";
 import { createOpening } from "./preview-opening.js";
 import { createAddressWatch } from "./preview-phone.js";
 import { VERSION_PATH } from "./preview-server.js";
@@ -85,16 +85,14 @@ export function createPreview(deps: PreviewDeps): Preview {
   const address = createAddressWatch(deps);
   const opening = createOpening(deps, {
     // The phone's check stops first, before the builder and the server.
-    stopping: () => address.stop(),
+    stopping: address.stop,
     phoneStopped: () => {
       address.stop();
       deps.phoneStopped();
     },
   });
-  /** Whether opening `sessionId` is still the open site's: else the call changes nothing. */
-  const current = (sessionId: string) => deps.site(sessionId).staleReason() === undefined;
+  const current = (sessionId: string) => isCurrent(deps, sessionId);
   const drawing = createDrawing(deps, {
-    current,
     running: opening.running,
     start: opening.start,
     stop: opening.stop,
@@ -110,7 +108,7 @@ export function createPreview(deps: PreviewDeps): Preview {
         const url = pageUrl("127.0.0.1", port, base, page);
         return waiters.opened(sessionId, (await deps.openInBrowser(url)) ? url : null);
       } catch (error) {
-        log.error("Webforge could not start the preview", { code: codeOf(error) });
+        logFailure("Webforge could not start the preview", error);
         return waiters.opened(sessionId, null);
       }
     },
@@ -127,7 +125,7 @@ export function createPreview(deps: PreviewDeps): Preview {
         const started = await opening.start(sessionId);
         started.shown = true;
         const { server } = started;
-        const built = await drawing.buildOnce(sessionId, site);
+        const built = await buildOnce(deps, sessionId, site);
         if (built?.type !== "previewed") {
           log.error("Webforge could not build a version's preview", {
             detail: built?.detail ?? "stopped",
@@ -141,7 +139,7 @@ export function createPreview(deps: PreviewDeps): Preview {
         const url = pageUrl("127.0.0.1", port, `${server.base}${VERSION_PATH}`, page);
         return (await deps.openInBrowser(url)) ? "opened" : "failed";
       } catch (error) {
-        log.error("Webforge could not preview a version", { code: codeOf(error) });
+        logFailure("Webforge could not preview a version", error);
         return "failed";
       }
     },
@@ -171,7 +169,7 @@ export function createPreview(deps: PreviewDeps): Preview {
       address.stop();
       await opening.running()?.server.stop("network");
     },
-    render: (sessionId, site, page, draw) => drawing.render(sessionId, site, page, draw),
+    render: drawing.render,
     close: opening.stop,
   };
 }

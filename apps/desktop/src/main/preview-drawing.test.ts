@@ -1,65 +1,44 @@
 import { describe, expect, it, vi } from "vitest";
 import type { PreviewOutcome } from "../shared/export-worker-protocol.js";
-import type { PreviewBuilder } from "./preview-builder.js";
+import { fakePreview, fakePreviewServer, SITE_A } from "./preview.test-helper.js";
 import type { PreviewDeps } from "./preview-deps.js";
 import { createDrawing, type DrawingHooks } from "./preview-drawing.js";
 import { siteContent } from "./site-content.test-helper.js";
 
-const SITE_A = "11111111-1111-4111-8111-111111111111";
 const BUILT: PreviewOutcome = { type: "previewed", full: true, changed: [], removed: [] };
 
 /** Drawing over a fake opening, whose running preview the test can stop or replace. */
-function drawingOf() {
-  const serverOf = () => ({
-    base: "/b/",
-    listen: vi.fn(async () => 5001),
-    showCapture: vi.fn(),
-  });
-  type Running = { server: ReturnType<typeof serverOf>; sessionId: string; shown: boolean };
+function drawingOf(overrides: Partial<PreviewDeps> = {}) {
+  const fake = fakePreview(overrides);
+  type Running = {
+    server: ReturnType<typeof fakePreviewServer>["server"];
+    sessionId: string;
+    shown: boolean;
+  };
   const state: { running: Running | undefined } = { running: undefined };
   const hooks: DrawingHooks = {
-    current: () => true,
     running: () => state.running,
     start: async (sessionId) => {
-      state.running ??= { server: serverOf(), sessionId, shown: false };
+      state.running ??= { server: fakePreviewServer().server, sessionId, shown: false };
       return state.running;
     },
     stop: async () => {
       state.running = undefined;
     },
   };
-  let onBuilt: (outcome: PreviewOutcome) => void = () => undefined;
-  const builder = {
-    request: vi.fn(),
-    close: vi.fn(),
-  } satisfies PreviewBuilder;
-  const deps: Pick<PreviewDeps, "startBuilder" | "site" | "jobFor"> = {
-    startBuilder: (built) => {
-      onBuilt = built;
-      return builder;
-    },
-    site: () => ({ staleReason: () => undefined, readMedia: async () => undefined }),
-    jobFor: async (snapshot) => ({ type: "preview", snapshot, fonts: [], families: [] }),
-  };
-  return {
-    drawing: createDrawing(deps, hooks),
-    state,
-    serverOf,
-    builder,
-    finish: (outcome: PreviewOutcome) => onBuilt(outcome),
-  };
+  return { drawing: createDrawing(fake.deps, hooks), state, ...fake };
 }
 
 describe("createDrawing (5.22, #2511)", () => {
   it("sees a stop made while its build runs: it reads the running preview, never a copy", async () => {
-    const { drawing, state, serverOf, builder, finish } = drawingOf();
+    const { drawing, state, builder, finish } = drawingOf();
     const draw = vi.fn(async () => "drawn");
     const drawn = drawing.render(SITE_A, siteContent("Now"), "index.html", draw);
     await vi.waitFor(() => expect(builder.request).toHaveBeenCalledOnce());
     const started = state.running;
 
     // While it builds, the site closes and opens again: a new server, not the one it started.
-    state.running = { server: serverOf(), sessionId: SITE_A, shown: true };
+    state.running = { server: fakePreviewServer().server, sessionId: SITE_A, shown: true };
     finish(BUILT);
 
     expect(await drawn).toBeUndefined();
@@ -85,5 +64,31 @@ describe("createDrawing (5.22, #2511)", () => {
     finish(BUILT);
     expect(await second).toBe("drawn");
     expect(state.running?.shown).toBe(true);
+  });
+
+  it("draws one page at a time, and gives up on one that takes too long, closing its builder", async () => {
+    const { drawing, builder, finish } = drawingOf({ renderMs: 1_000 });
+    vi.useFakeTimers();
+    try {
+      const draw = vi.fn(async (url: string) => url);
+      const late = drawing.render(SITE_A, siteContent("Late"), "index.html", draw);
+      const next = drawing.render(SITE_A, siteContent("Next"), "index.html", draw);
+      await vi.advanceTimersByTimeAsync(0);
+      // The second waits for the first: one build asked for so far.
+      expect(builder.request).toHaveBeenCalledOnce();
+
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(await late).toBeUndefined();
+      expect(builder.close).toHaveBeenCalledOnce();
+
+      // Then the next is built and drawn.
+      await vi.advanceTimersByTimeAsync(0);
+      expect(builder.request).toHaveBeenCalledTimes(2);
+      finish(BUILT);
+      expect(await next).toMatch(/^http:\/\/127\.0\.0\.1:5001\/.*\/index\.html$/);
+      expect(draw).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
