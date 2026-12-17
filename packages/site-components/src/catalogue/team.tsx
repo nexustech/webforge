@@ -7,7 +7,7 @@ import { contentWidthClass, defineSection } from "../frame.js";
 import type { ComponentDef } from "../library.js";
 import { CARD_HOVER_FIELDS, hoverClasses } from "../motion.js";
 import { optionsOf } from "../options.js";
-import { Picture } from "../picture.js";
+import { PlacedPicture, pictureField } from "../picture.js";
 import type { RenderContext } from "../schema.js";
 import { BodyText, SectionIntro, SectionTitle } from "../typography.js";
 
@@ -92,17 +92,14 @@ function TeamMemberView({
   readonly context: RenderContext;
 }) {
   const { layout, hover } = useContext(TeamContext);
-  const image = photo === undefined ? null : context.image(photo.mediaId);
-  const picture = (className: string, sizes: string) =>
-    photo === undefined || image === null ? null : (
-      <Picture
-        image={image}
-        // Its alt text here, else Media's own (G15).
-        alt={photo.alt ?? image.alt}
-        sizes={sizes}
-        className={`${className} object-cover`}
-      />
-    );
+  const picture = (className: string, sizes: string) => (
+    <PlacedPicture
+      placed={photo}
+      context={context}
+      sizes={sizes}
+      className={`${className} object-cover`}
+    />
+  );
   const words = (
     <>
       <SectionTitle size="small">{name}</SectionTitle>
@@ -141,7 +138,7 @@ const teamMember = defineComponent({
   label: t("element.teamMember"),
   place: "child",
   fields: {
-    photo: { kind: "media", label: t("field.photo") },
+    photo: pictureField(t("field.photo")),
     name: { kind: "text", label: t("field.teamMemberName"), inline: true },
     role: { kind: "text", label: t("field.teamMemberRole"), inline: true },
     text: { kind: "richtext", label: t("field.text"), inline: true },
