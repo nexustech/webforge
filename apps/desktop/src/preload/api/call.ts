@@ -2,6 +2,7 @@ import { mapEntriesOf } from "@webforge/model";
 import type { z } from "zod";
 import { appChannels } from "../../shared/ipc/app.js";
 import type { ApiOf, ArgsOf, IpcChannels, IpcEntry, ResponseOf } from "../../shared/ipc-api.js";
+import { createPerMinute } from "../../shared/per-minute.js";
 
 /** Sends one IPC request to the main process (`ipcRenderer.invoke` in the preload script). */
 export type Invoke = (channel: string, ...args: unknown[]) => Promise<unknown>;
@@ -38,13 +39,16 @@ export function createListen(subscribe: Subscribe, dropped: (channel: string) =>
 
 /**
  * Logs a dropped event through the editor's failure log (`app:log-failure`, R12), by its channel
- * only. Main caps that log at ten lines a minute, so a sender gone wrong can't flood it.
+ * only, and each channel at most once a minute (#2314): main keeps ten lines a minute of that log,
+ * so a flood on one channel would hide the others. `now` is `Date.now` unless a test sets it.
  */
-export const logDroppedEvent =
-  (call: CallEntry) =>
-  (channel: string): void => {
+export const logDroppedEvent = (call: CallEntry, now?: () => number) => {
+  const logged = createPerMinute(1, now);
+  return (channel: string): void => {
+    if (!logged.take(channel)) return;
     call(appChannels.logFailure, "ipc.event", `dropped ${channel}`).catch(() => undefined);
   };
+};
 
 /** The part of Electron's `ipcRenderer` a {@link Subscribe} listens with. */
 export interface Listening {

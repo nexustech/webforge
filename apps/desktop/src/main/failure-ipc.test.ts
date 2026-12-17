@@ -1,14 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { aiEvents } from "../shared/ipc/ai.js";
-import { type AppApi, appChannels, appEvents } from "../shared/ipc/app.js";
-import { assistantEvents } from "../shared/ipc/assistant.js";
-import { helpEvents } from "../shared/ipc/help.js";
-import { previewEvents } from "../shared/ipc/preview.js";
-import { projectEvents } from "../shared/ipc/project.js";
-import { publishEvents } from "../shared/ipc/publish.js";
-import { siteEvents } from "../shared/ipc/site.js";
-import { updatesEvents } from "../shared/ipc/updates.js";
-import { versionsEvents } from "../shared/ipc/versions.js";
+import { type AppApi, appChannels } from "../shared/ipc/app.js";
+import { ipcEvents } from "../shared/ipc-contract.js";
 import { failureLogFeature } from "./failure-ipc.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { IPC_FAILED } from "./ipc.js";
@@ -121,18 +113,9 @@ describe("failureLogFeature (R12)", () => {
     setLogSink((_level, line) => lines.push(line));
     let time = 0;
     const invoke = invoker(() => time);
-    const channels = [
-      aiEvents,
-      appEvents,
-      assistantEvents,
-      helpEvents,
-      previewEvents,
-      projectEvents,
-      publishEvents,
-      siteEvents,
-      updatesEvents,
-      versionsEvents,
-    ].flatMap((events) => Object.values(events).map(({ channel }) => channel));
+    const channels = Object.values(ipcEvents).flatMap((events) =>
+      Object.values(events).map(({ channel }) => channel),
+    );
 
     // Each event's channel, as `logDroppedEvent` sends it: one the contract refused would throw.
     for (const channel of channels) {
