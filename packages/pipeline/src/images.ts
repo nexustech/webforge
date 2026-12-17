@@ -353,6 +353,41 @@ export async function processImage(
   return { files, image: resolvedImage(item, plan, encoded, assetsUrl) };
 }
 
+/**
+ * `item` for a picture of a page only (#2129, `PictureOnly`): its original's bytes as they are,
+ * at their own size, read from their header, with nothing decoded or encoded, so a picture's build
+ * takes a moment. A cropped image, whose crop needs its pixels, is encoded as an export's is.
+ * `undefined` if the original can't be read.
+ */
+export async function pictureImage(
+  item: MediaItem,
+  original: ImageOriginal,
+  codecs: CodecModules,
+  options: { readonly cache?: ImageCache | undefined } = {},
+): Promise<ProcessedImage | undefined> {
+  if (item.crop !== undefined) return processImage(item, original, codecs, options);
+  const data = await original.read();
+  if (data === undefined) return undefined;
+  const size = decodableImage(data, item.mimeType);
+  if (size === undefined) {
+    throw new UndecodableImageError("The image is too large to decode, or not what it says it is");
+  }
+  const path = fileNameOf(item, size.width, item.mimeType === "image/png" ? "png" : "jpg");
+  const objectPosition = objectPositionOf(item);
+  return {
+    files: [{ path, data }],
+    image: {
+      sources: [],
+      src: `assets/img/${path}`,
+      fallback: { type: item.mimeType, srcset: `assets/img/${path} ${size.width}w` },
+      width: size.width,
+      height: size.height,
+      alt: item.alt ?? "",
+      ...(objectPosition === undefined ? {} : { objectPosition }),
+    },
+  };
+}
+
 /** An exported image file's name: `cakes-800.webp`. */
 const fileNameOf = (item: MediaItem, width: number, extension: string) =>
   `${item.name}-${width}.${extension}`;

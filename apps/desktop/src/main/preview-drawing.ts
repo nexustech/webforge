@@ -29,8 +29,14 @@ export type Drawing = {
     site: SiteContent,
     page: PreviewPage,
     draw: (url: string) => Promise<T>,
-    signal?: AbortSignal,
+    options?: RenderOptions,
   ): Promise<T | undefined>;
+};
+
+/** How `Preview.render` draws a page: see there. */
+export type RenderOptions = {
+  readonly signal?: AbortSignal | undefined;
+  readonly forPicture?: boolean | undefined;
 };
 
 /**
@@ -42,8 +48,15 @@ export async function buildOnce(
   sessionId: string,
   site: SiteContent,
   stopped?: AbortSignal,
+  /** Only this page, for a picture of it (#2129): its file in the preview, `about/team.html`. */
+  pictureOf?: PreviewPage,
 ): Promise<PreviewOutcome | undefined> {
-  const job = await deps.jobFor(snapshotOf(site));
+  const job = {
+    ...(await deps.jobFor(snapshotOf(site))),
+    ...(pictureOf === undefined
+      ? {}
+      : { pictureOnly: { page: pictureOf.slice(0, -".html".length) } }),
+  };
   const media = deps.site(sessionId);
   return new Promise<PreviewOutcome | undefined>((resolve) => {
     const builder = deps.startBuilder(
@@ -80,6 +93,7 @@ export function createDrawing(
     page: PreviewPage,
     draw: (url: string) => Promise<T>,
     stopped: AbortSignal,
+    forPicture: boolean,
   ): Promise<T | undefined> {
     if (!isCurrent(deps, sessionId)) return undefined;
     try {
@@ -87,7 +101,13 @@ export function createDrawing(
       const started = await hooks.start(sessionId);
       const { server } = started;
       try {
-        const built = await buildOnce(deps, sessionId, site, stopped);
+        const built = await buildOnce(
+          deps,
+          sessionId,
+          site,
+          stopped,
+          forPicture ? page : undefined,
+        );
         if (built?.type !== "previewed") {
           if (built !== undefined) {
             log.error("Webforge could not build a page to draw", { detail: built.detail });
@@ -117,7 +137,7 @@ export function createDrawing(
   let drawing: Promise<unknown> = Promise.resolve();
 
   return {
-    render(sessionId, site, page, draw, signal) {
+    render(sessionId, site, page, draw, { signal, forPicture = false } = {}) {
       const turn = drawing.then(() => {
         // Given up on before its turn (#2129): nothing built, and the next goes at once.
         if (signal?.aborted) return undefined;
@@ -136,12 +156,13 @@ export function createDrawing(
             resolve(undefined);
           }, deps.renderMs ?? RENDER_MS);
         });
-        return Promise.race([drawOnce(sessionId, site, page, draw, stopped.signal), late]).finally(
-          () => {
-            clearTimeout(timer);
-            signal?.removeEventListener("abort", giveUp);
-          },
-        );
+        return Promise.race([
+          drawOnce(sessionId, site, page, draw, stopped.signal, forPicture),
+          late,
+        ]).finally(() => {
+          clearTimeout(timer);
+          signal?.removeEventListener("abort", giveUp);
+        });
       });
       // Waited on, not kept: a drawing's result can be a whole picture or PDF.
       drawing = turn.then(

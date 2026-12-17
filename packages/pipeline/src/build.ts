@@ -43,7 +43,7 @@ import {
   renderSiteOf,
 } from "./export-context.js";
 import { BODY_CLASS, iconLinks, pageDocument, type SiteIcon } from "./html.js";
-import { processImage, UndecodableImageError } from "./images.js";
+import { pictureImage, processImage, UndecodableImageError } from "./images.js";
 import { htmlToMarkdown } from "./markdown.js";
 import { minifiedCss, minifiedHtml, minifiedJs } from "./minify.js";
 import { netlifyFormNames } from "./netlify-forms.js";
@@ -242,7 +242,17 @@ type BuildRun = {
   /** Which of the site's own code goes in (#649): none in a preview and all otherwise, when left out. */
   readonly runsCode?: RunsCode | undefined;
   readonly host?: "netlify" | undefined;
+  /** A build for a picture of one page only, in a preview (#2129): see {@link PictureOnly}. */
+  readonly pictureOnly?: PictureOnly | undefined;
 };
+
+/**
+ * A preview's build for a picture of one page (#2129): a site's in the Recent list, a version's
+ * (#1561). Only `page` is written, with the Header, Footer and stylesheet it needs; its images go
+ * in as Media keeps them, not made into WebP and their sizes (`pictureImage`); no favicon or share
+ * picture. Never an export's or a publish's: {@link buildEvents} refuses it there.
+ */
+export type PictureOnly = { readonly page: string };
 
 const sha256 = (data: string | Uint8Array) => createHash("sha256").update(data).digest("hex");
 
@@ -386,6 +396,8 @@ async function* imageStage(
   site: SiteSnapshot,
   mediaIds: ReadonlySet<string>,
   resources: PipelineResources,
+  /** A picture's build (#2129): images as they are, and no favicon or share pictures. */
+  forPicture = false,
 ): AsyncGenerator<BuildEvent, ImagesMade> {
   const { files, warnings, signal } = state;
   const images = new Map<string, ResolvedImage>();
@@ -397,12 +409,15 @@ async function* imageStage(
     read: () => bytesOf(item, resources),
   });
   // The stage counts the favicon set and each share picture too (3.4), made after the images.
-  const shareIds = [
-    ...new Set(
-      site.pages.flatMap((page) => (page.shareImage === undefined ? [] : [page.shareImage])),
-    ),
-  ];
-  const imagesTotal = imageIds.length + (site.icon === undefined ? 0 : 1) + shareIds.length;
+  const shareIds = forPicture
+    ? []
+    : [
+        ...new Set(
+          site.pages.flatMap((page) => (page.shareImage === undefined ? [] : [page.shareImage])),
+        ),
+      ];
+  const icon = forPicture ? undefined : site.icon;
+  const imagesTotal = imageIds.length + (icon === undefined ? 0 : 1) + shareIds.length;
   let imagesDone = 0;
   /**
    * One step of the stage: stops if cancelled, tells its progress, then makes `item`'s files with
@@ -421,7 +436,9 @@ async function* imageStage(
     const processed = yield* step(
       site.media.find((media) => media.id === id),
       (item) =>
-        processImage(item, originalOf(item), resources.codecs, { cache: resources.imageCache }),
+        (forPicture ? pictureImage : processImage)(item, originalOf(item), resources.codecs, {
+          cache: resources.imageCache,
+        }),
     );
     if (processed === undefined) {
       missing.add(id);
@@ -444,17 +461,17 @@ async function* imageStage(
 
   // The favicon set from Site Settings' icon, and each page's share picture (3.4).
   let icons: readonly SiteIcon[] = [];
-  if (site.icon !== undefined) {
-    const made = yield* step(mediaById.get(site.icon), (icon) =>
-      iconFiles(icon, originalOf(icon), resources.codecs, resources.imageCache),
+  if (icon !== undefined) {
+    const made = yield* step(mediaById.get(icon), (item) =>
+      iconFiles(item, originalOf(item), resources.codecs, resources.imageCache),
     );
     for (const file of made?.files ?? []) files.set(file.path, file.data);
     icons = made?.icons ?? [];
     // Deleted from Media since, or too small for the smallest icon: the site has no favicon.
     if (made === undefined) {
-      warnings.push({ code: "missing-icon", page: "", detail: site.icon });
+      warnings.push({ code: "missing-icon", page: "", detail: icon });
     } else if (made.files.length === 0) {
-      warnings.push({ code: "small-icon", page: "", detail: site.icon });
+      warnings.push({ code: "small-icon", page: "", detail: icon });
     }
   }
   const shareFiles = new Map<string, string | undefined>();
@@ -466,7 +483,7 @@ async function* imageStage(
     shareFiles.set(id, made?.path);
   }
   const shareImages = new Map<string, string>();
-  for (const page of site.pages) {
+  for (const page of forPicture ? [] : site.pages) {
     if (page.shareImage === undefined) continue;
     const path = shareFiles.get(page.shareImage);
     if (path === undefined) {
@@ -603,6 +620,8 @@ type RenderInputs = {
   /** The page cache of this kind of build, if it keeps one. */
   readonly pageCache: Map<string, RenderedRegions> | undefined;
   readonly preview: boolean;
+  /** The pages to render: the site's all, or a picture's one (#2129). */
+  readonly pages: readonly SitePage[];
 };
 
 /**
@@ -619,7 +638,7 @@ async function* renderStage(
   { readonly rendered: DrawnPage[]; readonly keptPages: Map<string, RenderedRegions> }
 > {
   const { warnings, signal } = state;
-  const { caches, pageCache, preview, files } = inputs;
+  const { caches, pageCache, preview, files, pages } = inputs;
   // What every page's render reads besides the page itself, once for the build (#1996).
   const renderSite = renderSiteOf(site);
   /** Renders `page`'s regions: its Header, content and Footer, as `pageRender` sets them up. */
@@ -638,9 +657,9 @@ async function* renderStage(
   const prefixOf = (page: SitePage) => pagePrefix(page, rootPrefix);
   const keptPages = new Map<string, RenderedRegions>();
   const rendered: DrawnPage[] = [];
-  for (const [done, page] of site.pages.entries()) {
+  for (const [done, page] of pages.entries()) {
     stopIfCancelled(signal);
-    yield { stage: "pages", done, total: site.pages.length };
+    yield { stage: "pages", done, total: pages.length };
     const prefix = prefixOf(page);
     const key =
       caches === undefined ? undefined : sha256(`${sharedKey}\n${prefix}\n${JSON.stringify(page)}`);
@@ -974,6 +993,10 @@ export async function* buildEvents(
     throw new BuildError("invalid-site", parsed.error.message);
   }
   const preview = run.mode === "preview";
+  const picture = run.pictureOnly;
+  if (picture !== undefined && !preview) {
+    throw new BuildError("invalid-site", "Only a preview builds a picture's page alone");
+  }
   // The site's own code that may run (#649, S1 and S6): a preview runs none of it unless its caller
   // says, as the editor doesn't, so a site file can't run a script in the person's browser unasked.
   const runsCode = run.runsCode ?? (preview ? RUNS_NO_CODE : RUNS_ALL_CODE);
@@ -1005,12 +1028,20 @@ export async function* buildEvents(
   // Google Analytics and its consent banner (3.8, B4), never in a preview: it would count the
   // person's own visits.
   const analytics = preview ? undefined : site.analytics;
-  const { behaviours, mediaIds, documentIds } = collectUsed(site, library, analytics);
+  // A picture's build (#2129): the one page drawn, and what it uses.
+  const pages =
+    picture === undefined ? site.pages : site.pages.filter((page) => page.path === picture.page);
+  const { behaviours, mediaIds, documentIds } = collectUsed(
+    picture === undefined ? site : { ...site, pages },
+    library,
+    analytics,
+  );
   const { images, missing, icons, shareImages } = yield* imageStage(
     state,
     site,
     mediaIds,
     resources,
+    picture !== undefined,
   );
   const documentPaths = await documentStage(state, site, documentIds, resources);
   const {
@@ -1025,7 +1056,9 @@ export async function* buildEvents(
   } = await codeStage(state, site, behaviours, minify, resources);
 
   // The page cache of this kind of build, which this build's pages replace once it's done.
-  const pageCache = caches?.pages[preview ? "preview" : "export"];
+  // Not a picture's, which renders one page: the preview's pages would go from it.
+  const pageCache =
+    picture === undefined ? caches?.pages[preview ? "preview" : "export"] : undefined;
   // Render every page, then compile one stylesheet from all the classes they use.
   const { rendered, keptPages } = yield* renderStage(state, site, library, {
     files: {
@@ -1040,6 +1073,7 @@ export async function* buildEvents(
     caches,
     pageCache,
     preview,
+    pages,
   });
   const { cssOptions, cssPath, extras } = yield* styleStage(state, site, rendered, {
     analytics,

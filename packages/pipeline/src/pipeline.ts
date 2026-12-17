@@ -7,6 +7,7 @@ import {
   type BuiltSite,
   buildEvents,
   type OutputOptions,
+  type PictureOnly,
 } from "./build.js";
 import { createStyleCompiler } from "./css.js";
 import { createMemoryImageCache } from "./memory-image-cache.js";
@@ -32,6 +33,8 @@ export type PipelineBuildOptions = {
    * context's `onNetlify`). Any other build leaves them unable to send.
    */
   readonly host?: "netlify" | undefined;
+  /** A preview's build for a picture of one page only (#2129): see `PictureOnly`. */
+  readonly pictureOnly?: PictureOnly | undefined;
 };
 
 /** Builds one open site, as often as asked, keeping between builds what it can (3.1). */
@@ -69,7 +72,7 @@ export function createPipeline(library: ComponentLibrary, options: PipelineOptio
   const images = createMemoryImageCache(options.imageCacheBytes ?? IMAGE_CACHE_BYTES);
   let caches: BuildCaches | undefined;
   return {
-    async *build(snapshot, resources, { mode, signal, output, year, runsCode, host }) {
+    async *build(snapshot, resources, { mode, signal, output, year, runsCode, host, pictureOnly }) {
       caches ??= {
         styles: createStyleCompiler(resources),
         pages: { preview: new Map(), export: new Map() },
@@ -79,7 +82,7 @@ export function createPipeline(library: ComponentLibrary, options: PipelineOptio
         snapshot,
         library,
         { ...resources, imageCache: resources.imageCache ?? images },
-        { mode, signal, output, caches, year, runsCode, host },
+        { mode, signal, output, caches, year, runsCode, host, pictureOnly },
       );
       yield { stage: "done", site };
     },

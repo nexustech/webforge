@@ -98,13 +98,9 @@ describe("createDrawing (5.22, #2511)", () => {
     const givenUp = new AbortController();
 
     const first = drawing.render(SITE_A, siteContent("First"), "index.html", draw);
-    const dropped = drawing.render(
-      SITE_A,
-      siteContent("Dropped"),
-      "index.html",
-      draw,
-      givenUp.signal,
-    );
+    const dropped = drawing.render(SITE_A, siteContent("Dropped"), "index.html", draw, {
+      signal: givenUp.signal,
+    });
     const next = drawing.render(SITE_A, siteContent("Next"), "index.html", draw);
     await vi.waitFor(() => expect(builder.request).toHaveBeenCalledOnce());
     givenUp.abort();
@@ -124,13 +120,9 @@ describe("createDrawing (5.22, #2511)", () => {
     const draw = vi.fn(async (url: string) => url);
     const givenUp = new AbortController();
 
-    const dropped = drawing.render(
-      SITE_A,
-      siteContent("Dropped"),
-      "index.html",
-      draw,
-      givenUp.signal,
-    );
+    const dropped = drawing.render(SITE_A, siteContent("Dropped"), "index.html", draw, {
+      signal: givenUp.signal,
+    });
     const next = drawing.render(SITE_A, siteContent("Next"), "index.html", draw);
     await vi.waitFor(() => expect(builder.request).toHaveBeenCalledOnce());
     const started = state.running;

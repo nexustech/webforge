@@ -136,7 +136,7 @@ export function siteOutput(deps: SiteOutputDeps) {
           site,
           page,
           (url) => drawPage(url, SITE_PICTURE.width, "thumbnail"),
-          signal,
+          { signal, forPicture: true },
         )
       )?.data,
     // The open site's publish destinations (4.4a): the list in its file, sign-ins in the keychain.

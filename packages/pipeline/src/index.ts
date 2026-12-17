@@ -7,7 +7,7 @@ export type {
   BuiltSite,
   OutputOptions,
 } from "./build.js";
-export { BuildError, buildSite, renderKeyOf } from "./build.js";
+export { BuildError, buildSite, type PictureOnly, renderKeyOf } from "./build.js";
 export { type ClassCatalogue, loadClassCatalogue } from "./class-catalogue.js";
 export type { SiteCssOptions, StyleCompiler, StyleResources } from "./css.js";
 export { buildSiteCss, classCandidates, createStyleCompiler } from "./css.js";
