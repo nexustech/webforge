@@ -29,7 +29,13 @@ describe("new-component's files", () => {
     expect(module).toContain("const priceList = defineSection({");
     expect(module).toContain('name: "price-list",');
     expect(module).toContain('label: t("section.priceList"),');
-    expect(module).toContain("<SectionTitle>{values.title}</SectionTitle>");
+    // Its header and fields are the shared ones (#1997): no header markup of its own.
+    expect(module).toContain("<SectionHeader title={values.title} text={values.text} bare />");
+    expect(module).toContain("title: TITLE_FIELD,");
+    expect(module).toContain("text: TEXT_FIELD,");
+    expect(module).not.toMatch(/SectionTitle|SectionIntro|BodyText|kind: "/);
+    // Its background written out, so the choice is seen.
+    expect(module).toContain('frame: () => "bg-base-100",');
     expect(module).toContain("PriceList: priceList,");
     expect(module).not.toContain("padding");
     // Its content width (3.21), Narrow as a section of text is.

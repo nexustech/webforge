@@ -233,6 +233,76 @@ As the module loads:
   - The Edit panel still edits them as a list, and each one gets a row in Layers.
   - **What the section tells them:** `createItemsContext<Layout>(fallback)` (`src/section-items.tsx`, #1997) gives the provider the section wraps its items in, with its layout and its cards' hover effect (`hoverClasses(values)`), and the hook each item reads them with: `const [CardsItems, useCardsItems] = createItemsContext<CardsLayout>("grid");`.
   - **What it's placed with:** `starterItems(type, idPrefix, props)` gives the starter items in its `defaults`, each with the id `<idPrefix>-<n>`, so a new section is edited rather than built. A stored site keeps those ids until the section is placed, so a list's prefix and count never change (a test pins every component's defaults).
+- **A section with items, end to end:** a Cards section whose cards are laid out as a grid or a list, with a hover effect, placed with two cards. `src/section-items.example.test.tsx` compiles and draws these lines, and fails when this page's copy differs. `pnpm new-component --place section` leaves items out on purpose: most sections start from a header, and add items like this when they need them.
+
+```tsx
+// Labels are plain here to keep it short; a family's go through t(), as above.
+type CardsLayout = "grid" | "list";
+
+// What the section tells each card: its layout, and its cards' hover effect.
+const [CardsItems, useCardsItems] = createItemsContext<CardsLayout>("grid");
+
+/** A card, as its section's layout draws it. */
+function CardView({ title, text }: { readonly title: ReactNode; readonly text: ReactNode }) {
+  const { layout, hover } = useCardsItems();
+  return (
+    <div
+      className={`site-card rounded-box bg-base-200 p-6${layout === "list" ? " md:flex" : ""}${hover}`}
+    >
+      <SectionTitle size="small">{title}</SectionTitle>
+      <BodyText className="mt-2">{text}</BodyText>
+    </div>
+  );
+}
+
+const card = defineComponent({
+  label: "Card",
+  place: "child",
+  fields: { title: TITLE_FIELD, text: TEXT_FIELD },
+  defaults: { title: "A card", text: "<p>A few words.</p>" },
+  render: ({ values }) => <CardView title={values.title} text={values.text} />,
+});
+
+const cards = defineSection({
+  label: "Cards",
+  name: "cards",
+  variants: [
+    { label: "Grid", value: "grid" },
+    { label: "List", value: "list" },
+  ],
+  fields: {
+    title: TITLE_FIELD,
+    text: TEXT_FIELD,
+    items: { kind: "slot", label: "Cards", allow: ["Card"] },
+    // Every card alike under the pointer.
+    ...CARD_HOVER_FIELDS,
+  },
+  defaults: {
+    contentWidth: "wide",
+    title: "Our cakes",
+    text: "<p>Baked each morning.</p>",
+    // Placed with two cards, ids card-0 and card-1.
+    items: starterItems("Card", "card", [
+      { title: "Sponge", text: "<p>Light, with jam.</p>" },
+      { title: "Fruit", text: "<p>Rich, with brandy.</p>" },
+    ]),
+  },
+  render: ({ values, slots }) => {
+    const Items = slots.items;
+    return (
+      <div className={`mx-auto ${contentWidthClass(values.contentWidth)} space-y-10`}>
+        <SectionHeader title={values.title} text={values.text} align="narrow" />
+        <CardsItems layout={values.variant} hover={hoverClasses(values)}>
+          <Items
+            className={values.variant === "list" ? "grid gap-4" : "grid gap-6 md:grid-cols-3"}
+          />
+        </CardsItems>
+      </div>
+    );
+  },
+});
+```
+
 - **A `list` field:** use this for short plain values, such as opening hours or a price list's lines.
   - Its items can only hold `text`, `select`, `toggle`, `slider`, `color` and `spacing` values (`ListItemFieldDef`), edited in the Edit panel's rows, not on the canvas.
 
