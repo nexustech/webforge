@@ -1,6 +1,6 @@
 import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { ProjectStore } from "@webforge/storage";
 import { isRunning, REMOVE_POLL_MS, userDataOf } from "./launch.js";
 import { expect, removeOnceGone, test, writeSite } from "./test.js";
@@ -190,7 +190,6 @@ test("the launch override's file goes with the test's folder after the test", as
     .toBe(false);
 });
 
-// A test that launches no app: the folder's own teardown removes it, as no session took it.
 /** Windows' E2E jobs in CI, which keep tests' temporary files on the work disk (`ci.yml`). */
 const windowsCi = process.env.CI === "true" && process.env.RUNNER_OS === "Windows";
 
@@ -198,12 +197,17 @@ test("on Windows CI, a test's folder is on the work disk, not the OS disk (#2605
   folder,
 }) => {
   test.skip(!windowsCi, "Windows CI only");
-  // ci.yml points TEMP under RUNNER_TEMP: on C:, one job's writes stalled for 28.9 s (#2605).
+  // ci.yml points TEMP under RUNNER_TEMP (D:\a\_temp): on C:, one job's writes stalled for 28.9 s
+  // (#2605). If the runner's work folder ever moves to the OS disk, the step no longer helps.
   const runnerTemp = process.env.RUNNER_TEMP ?? "";
   expect(runnerTemp).not.toBe("");
-  expect(folder.toLowerCase().startsWith(runnerTemp.toLowerCase())).toBe(true);
+  const inside = relative(resolve(runnerTemp), resolve(folder));
+  expect(inside !== "" && !inside.startsWith("..") && !isAbsolute(inside)).toBe(true);
+  const systemDrive = (process.env.SystemDrive ?? "C:").toLowerCase();
+  expect(resolve(folder).slice(0, 2).toLowerCase()).not.toBe(systemDrive);
 });
 
+// A test that launches no app: the folder's own teardown removes it, as no session took it.
 test("a test with no app has a folder of its own too", ({ folder }) => {
   writeFileSync(join(folder, "made.txt"), "");
   left.noAppFolder = folder;
