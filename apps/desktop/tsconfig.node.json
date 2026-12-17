@@ -4,7 +4,14 @@
     "types": ["node"],
     "outDir": "${configDir}/dist/types/node"
   },
-  "include": ["src/main", "src/preload", "src/shared", "src/worker", "electron.vite.config.ts"],
+  "include": [
+    "src/main",
+    "src/preload",
+    "src/scripts",
+    "src/shared",
+    "src/worker",
+    "electron.vite.config.ts"
+  ],
   "references": [
     {
       "path": "../../packages/commands"

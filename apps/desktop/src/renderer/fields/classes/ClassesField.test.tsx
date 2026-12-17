@@ -35,7 +35,7 @@ function fakeCanvas(): CanvasApi {
     classCss: vi.fn((_theme, classes: readonly string[]) =>
       Promise.resolve({ status: "css" as const, css: classes.map((name) => KNOWN[name] ?? null) }),
     ),
-    compileCss: () => Promise.resolve({ status: "failed" as const }),
+    compileCss: () => Promise.resolve({ status: "failed" as const, retry: false }),
     itemHtml: () => Promise.resolve({ status: "failed" as const }),
   };
 }

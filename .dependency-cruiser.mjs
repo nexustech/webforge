@@ -95,6 +95,14 @@ export default {
       to: { path: "^apps/desktop/src/main/" },
     },
     {
+      name: "app-not-to-scripts",
+      severity: "error",
+      comment:
+        "src/scripts/ holds developer tools the root's scripts run, such as `pnpm report-totals` (#2005): never part of the app, so nothing the app builds imports them.",
+      from: { path: "^apps/desktop/src/(main|preload|renderer|shared|worker)/" },
+      to: { path: "^apps/desktop/src/scripts/" },
+    },
+    {
       name: "no-electron-remote",
       severity: "error",
       comment: "@electron/remote is banned; use the typed preload API.",

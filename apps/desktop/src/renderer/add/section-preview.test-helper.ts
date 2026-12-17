@@ -20,7 +20,7 @@ export function setUp(status: "compiled" | "failed" = "compiled") {
           css: '@font-face {\n  font-family: "Inter";\n  src: url("webforge-font:inter-latin-400-normal.woff2");\n}\n.wf-hero{color:red}',
           bodyClass: "flex min-h-screen flex-col bg-base-100 font-sans text-base-content",
         }
-      : { status },
+      : { status, retry: false },
   );
   const previews = createSectionPreviews({
     library: siteLibrary,

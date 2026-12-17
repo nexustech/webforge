@@ -30,7 +30,7 @@ const CANVAS: CanvasApi = {
     }),
   classCss: (_theme, classes) =>
     Promise.resolve({ status: "css", css: classes.map((name) => CLASSES[name] ?? null) }),
-  compileCss: () => Promise.resolve({ status: "failed" }),
+  compileCss: () => Promise.resolve({ status: "failed", retry: false }),
   itemHtml: () => Promise.resolve({ status: "failed" }),
 };
 

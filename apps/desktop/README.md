@@ -4,12 +4,14 @@ The Webforge Electron app: main process, preload script and renderer, built with
 
 ## Layout
 
-| Folder          | Process              | Notes                                                                                             |
-| --------------- | -------------------- | ------------------------------------------------------------------------------------------------- |
-| `src/main/`     | Main (Node)          | Window, security hardening, IPC handlers, the open site (`ProjectSession` on `@webforge/storage`) |
-| `src/preload/`  | Preload (sandboxed)  | Exposes the typed `window.webforge` API via `contextBridge`; built as CommonJS                    |
-| `src/renderer/` | Renderer (sandboxed) | React 19 editor UI; no Node or Electron imports                                                   |
-| `src/shared/`   | Main + renderer      | IPC contract (zod), `WebforgeApi` type, Content Security Policy                                   |
+| Folder          | Process              | Notes                                                                                                                           |
+| --------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `src/main/`     | Main (Node)          | Window, security hardening, IPC handlers, the open site (`ProjectSession` on `@webforge/storage`)                               |
+| `src/preload/`  | Preload (sandboxed)  | Exposes the typed `window.webforge` API via `contextBridge`; built as CommonJS                                                  |
+| `src/renderer/` | Renderer (sandboxed) | React 19 editor UI; no Node or Electron imports                                                                                 |
+| `src/shared/`   | Main + renderer      | IPC contract (zod), `WebforgeApi` type, Content Security Policy                                                                 |
+| `src/worker/`   | Utility processes    | The export worker and the storage writer's thread; never imports `src/main/` (A14)                                              |
+| `src/scripts/`  | None (developer)     | `pnpm report-totals`: typechecked with main, never imported (`main-strings-cli.ts` reads main's own files, so it stays in main) |
 
 ## Security
 
