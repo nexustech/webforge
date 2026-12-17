@@ -1,4 +1,4 @@
-import type { PreviewOutcome } from "../shared/export-worker-protocol.js";
+import type { PreviewJob, PreviewOutcome } from "../shared/export-worker-protocol.js";
 import type { PreviewPage } from "../shared/ipc/preview.js";
 import type { SiteContent } from "../shared/ipc/site.js";
 import { snapshotOf } from "./export-ipc.js";
@@ -48,14 +48,12 @@ export async function buildOnce(
   sessionId: string,
   site: SiteContent,
   stopped?: AbortSignal,
-  /** Only this page, for a picture of it (#2129): its file in the preview, `about/team.html`. */
-  pictureOf?: PreviewPage,
+  /** A build for a picture of one page alone (#2129). */
+  pictureOnly?: PreviewJob["pictureOnly"],
 ): Promise<PreviewOutcome | undefined> {
   const job = {
     ...(await deps.jobFor(snapshotOf(site))),
-    ...(pictureOf === undefined
-      ? {}
-      : { pictureOnly: { page: pictureOf.slice(0, -".html".length) } }),
+    ...(pictureOnly === undefined ? {} : { pictureOnly }),
   };
   const media = deps.site(sessionId);
   return new Promise<PreviewOutcome | undefined>((resolve) => {
@@ -93,7 +91,7 @@ export function createDrawing(
     page: PreviewPage,
     draw: (url: string) => Promise<T>,
     stopped: AbortSignal,
-    forPicture: boolean,
+    pictureOnly: PreviewJob["pictureOnly"],
   ): Promise<T | undefined> {
     if (!isCurrent(deps, sessionId)) return undefined;
     try {
@@ -101,13 +99,7 @@ export function createDrawing(
       const started = await hooks.start(sessionId);
       const { server } = started;
       try {
-        const built = await buildOnce(
-          deps,
-          sessionId,
-          site,
-          stopped,
-          forPicture ? page : undefined,
-        );
+        const built = await buildOnce(deps, sessionId, site, stopped, pictureOnly);
         if (built?.type !== "previewed") {
           if (built !== undefined) {
             log.error("Webforge could not build a page to draw", { detail: built.detail });
@@ -146,8 +138,10 @@ export function createDrawing(
         // when whoever asked gives up on it (#2129): the build ends, its capture files are taken
         // away in its own `finally`, and then the next drawing has its turn.
         const stopped = new AbortController();
-        const giveUp = () => stopped.abort();
-        signal?.addEventListener("abort", giveUp, { once: true });
+        const ended =
+          signal === undefined ? stopped.signal : AbortSignal.any([signal, stopped.signal]);
+        // The page alone, by its path in the build (`about/team` for `about/team.html`).
+        const pictureOnly = forPicture ? { page: page.slice(0, -".html".length) } : undefined;
         let timer: ReturnType<typeof setTimeout> | undefined;
         const late = new Promise<undefined>((resolve) => {
           timer = setTimeout(() => {
@@ -157,12 +151,9 @@ export function createDrawing(
           }, deps.renderMs ?? RENDER_MS);
         });
         return Promise.race([
-          drawOnce(sessionId, site, page, draw, stopped.signal, forPicture),
+          drawOnce(sessionId, site, page, draw, ended, pictureOnly),
           late,
-        ]).finally(() => {
-          clearTimeout(timer);
-          signal?.removeEventListener("abort", giveUp);
-        });
+        ]).finally(() => clearTimeout(timer));
       });
       // Waited on, not kept: a drawing's result can be a whole picture or PDF.
       drawing = turn.then(

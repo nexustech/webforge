@@ -45,15 +45,22 @@ export function createSitePicture(deps: SitePictureDeps) {
   const waiting = new Map<number, (answer: SitePictureContent | null) => void>();
   let nextId = 1;
 
-  /** Asks the renderer for its home page; none if it gives none in time. */
-  const ask = (window: PicturedWindow, id: number): Promise<SitePictureContent | null> =>
+  /** Asks the renderer for its home page; none if it gives none in time, or `signal` aborts. */
+  const ask = (
+    window: PicturedWindow,
+    id: number,
+    signal: AbortSignal | undefined,
+  ): Promise<SitePictureContent | null> =>
     new Promise((resolve) => {
+      const giveUp = () => answer(null);
       const answer = (given: SitePictureContent | null) => {
         clearTimeout(timer);
+        signal?.removeEventListener("abort", giveUp);
         waiting.delete(id);
         resolve(given);
       };
-      const timer = setTimeout(() => answer(null), timeoutMs);
+      const timer = setTimeout(giveUp, timeoutMs);
+      signal?.addEventListener("abort", giveUp, { once: true });
       waiting.set(id, answer);
       sendEvent(window, previewEvents.sitePicture, id);
     });
@@ -87,7 +94,8 @@ export function createSitePicture(deps: SitePictureDeps) {
       if (window === undefined || window.isDestroyed() || window.webContents.isCrashed()) {
         return undefined;
       }
-      const given = await ask(window, nextId++);
+      if (signal?.aborted) return undefined;
+      const given = await ask(window, nextId++, signal);
       if (given === null || signal?.aborted || !deps.isCurrent(given.sessionId)) return undefined;
       return deps.pictureOf(given.sessionId, given.content, given.page, signal);
     },

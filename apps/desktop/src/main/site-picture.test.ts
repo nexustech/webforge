@@ -123,6 +123,15 @@ describe("createSitePicture (#1175, #2129)", () => {
     expect(pictureOf).not.toHaveBeenCalled();
   });
 
+  it("stops waiting for the renderer once given up on, and draws nothing", async () => {
+    const stop = new AbortController();
+    const { pictures, window, pictureOf } = setUp(() => stop.abort());
+
+    // No time passes: given up, it doesn't wait out its 2 s for an answer that never comes.
+    expect(await pictures.capture(window, stop.signal)).toBeUndefined();
+    expect(pictureOf).not.toHaveBeenCalled();
+  });
+
   it("asks nothing of a window that's gone or has crashed", async () => {
     for (const state of [{ destroyed: true }, { crashed: true }]) {
       const { pictures, window, sent } = setUp((id, answer) => void answer(id, HOME), state);

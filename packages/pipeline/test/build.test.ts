@@ -262,6 +262,35 @@ describe("buildEvents: a picture's build (#2129)", () => {
   );
 
   it(
+    "cuts a cropped image once, at its cropped size, and pictures no page the site lacks",
+    async () => {
+      const site = sampleSite();
+      const cropped: SiteSnapshot = {
+        ...site,
+        media: site.media.map((item) =>
+          item.id === "hero-photo"
+            ? { ...item, crop: { x: 0, y: 0, width: 0.5, height: 0.5 } }
+            : item,
+        ),
+      };
+      const picture = await pictureOf(cropped, "index");
+      const images = [...picture.files.keys()].filter((path) => path.startsWith("assets/img/"));
+
+      expect(images).toEqual(["assets/img/hero-800.jpg"]);
+      // A JPEG of its own, not the original's bytes.
+      expect(picture.files.get("assets/img/hero-800.jpg")?.subarray(0, 2)).toEqual(
+        new Uint8Array([0xff, 0xd8]),
+      );
+      expect(text(picture, "index.html")).toContain('width="800" height="500"');
+      // A page the site doesn't have, such as a draft left out: no picture of nothing.
+      await expect(pictureOf(site, "drafts/unseen")).rejects.toMatchObject({
+        code: "invalid-site",
+      });
+    },
+    scaledTestTimeout(60_000),
+  );
+
+  it(
     "is never an export's or a publish's, which make each image WebP and a fallback",
     async () => {
       for (const mode of ["export", "publish"] as const) {

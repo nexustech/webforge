@@ -43,7 +43,7 @@ import {
   renderSiteOf,
 } from "./export-context.js";
 import { BODY_CLASS, iconLinks, pageDocument, type SiteIcon } from "./html.js";
-import { pictureImage, processImage, UndecodableImageError } from "./images.js";
+import { type ImageOriginal, pictureImage, processImage, UndecodableImageError } from "./images.js";
 import { htmlToMarkdown } from "./markdown.js";
 import { minifiedCss, minifiedHtml, minifiedJs } from "./minify.js";
 import { netlifyFormNames } from "./netlify-forms.js";
@@ -375,6 +375,12 @@ function collectUsed(
   return { behaviours, mediaIds, documentIds };
 }
 
+/** Makes an image's files and how pages place it; none if its original can't be read. */
+type MakeImage = (
+  item: MediaItem,
+  original: ImageOriginal,
+) => Promise<Awaited<ReturnType<typeof processImage>>>;
+
 /** The images a site's pages show, as the image stage made them. */
 type ImagesMade = {
   readonly images: Map<string, ResolvedImage>;
@@ -396,8 +402,9 @@ async function* imageStage(
   site: SiteSnapshot,
   mediaIds: ReadonlySet<string>,
   resources: PipelineResources,
-  /** A picture's build (#2129): images as they are, and no favicon or share pictures. */
-  forPicture = false,
+  /** Makes each image's files: an export's sizes and WebP, or a picture's one file (#2129). */
+  makeImage: MakeImage = (item, original) =>
+    processImage(item, original, resources.codecs, { cache: resources.imageCache }),
 ): AsyncGenerator<BuildEvent, ImagesMade> {
   const { files, warnings, signal } = state;
   const images = new Map<string, ResolvedImage>();
@@ -409,15 +416,12 @@ async function* imageStage(
     read: () => bytesOf(item, resources),
   });
   // The stage counts the favicon set and each share picture too (3.4), made after the images.
-  const shareIds = forPicture
-    ? []
-    : [
-        ...new Set(
-          site.pages.flatMap((page) => (page.shareImage === undefined ? [] : [page.shareImage])),
-        ),
-      ];
-  const icon = forPicture ? undefined : site.icon;
-  const imagesTotal = imageIds.length + (icon === undefined ? 0 : 1) + shareIds.length;
+  const shareIds = [
+    ...new Set(
+      site.pages.flatMap((page) => (page.shareImage === undefined ? [] : [page.shareImage])),
+    ),
+  ];
+  const imagesTotal = imageIds.length + (site.icon === undefined ? 0 : 1) + shareIds.length;
   let imagesDone = 0;
   /**
    * One step of the stage: stops if cancelled, tells its progress, then makes `item`'s files with
@@ -435,10 +439,7 @@ async function* imageStage(
   for (const id of imageIds) {
     const processed = yield* step(
       site.media.find((media) => media.id === id),
-      (item) =>
-        (forPicture ? pictureImage : processImage)(item, originalOf(item), resources.codecs, {
-          cache: resources.imageCache,
-        }),
+      (item) => makeImage(item, originalOf(item)),
     );
     if (processed === undefined) {
       missing.add(id);
@@ -461,17 +462,17 @@ async function* imageStage(
 
   // The favicon set from Site Settings' icon, and each page's share picture (3.4).
   let icons: readonly SiteIcon[] = [];
-  if (icon !== undefined) {
-    const made = yield* step(mediaById.get(icon), (item) =>
-      iconFiles(item, originalOf(item), resources.codecs, resources.imageCache),
+  if (site.icon !== undefined) {
+    const made = yield* step(mediaById.get(site.icon), (icon) =>
+      iconFiles(icon, originalOf(icon), resources.codecs, resources.imageCache),
     );
     for (const file of made?.files ?? []) files.set(file.path, file.data);
     icons = made?.icons ?? [];
     // Deleted from Media since, or too small for the smallest icon: the site has no favicon.
     if (made === undefined) {
-      warnings.push({ code: "missing-icon", page: "", detail: icon });
+      warnings.push({ code: "missing-icon", page: "", detail: site.icon });
     } else if (made.files.length === 0) {
-      warnings.push({ code: "small-icon", page: "", detail: icon });
+      warnings.push({ code: "small-icon", page: "", detail: site.icon });
     }
   }
   const shareFiles = new Map<string, string | undefined>();
@@ -483,7 +484,7 @@ async function* imageStage(
     shareFiles.set(id, made?.path);
   }
   const shareImages = new Map<string, string>();
-  for (const page of forPicture ? [] : site.pages) {
+  for (const page of site.pages) {
     if (page.shareImage === undefined) continue;
     const path = shareFiles.get(page.shareImage);
     if (path === undefined) {
@@ -616,7 +617,6 @@ export function renderKeyOf(site: RenderSite, files: PageRenderFiles): string {
 /** What the render stage draws pages with, beyond the site and its components. */
 type RenderInputs = {
   readonly files: PageRenderFiles;
-  readonly caches: BuildRun["caches"];
   /** The page cache of this kind of build, if it keeps one. */
   readonly pageCache: Map<string, RenderedRegions> | undefined;
   readonly preview: boolean;
@@ -638,7 +638,7 @@ async function* renderStage(
   { readonly rendered: DrawnPage[]; readonly keptPages: Map<string, RenderedRegions> }
 > {
   const { warnings, signal } = state;
-  const { caches, pageCache, preview, files, pages } = inputs;
+  const { pageCache, preview, files, pages } = inputs;
   // What every page's render reads besides the page itself, once for the build (#1996).
   const renderSite = renderSiteOf(site);
   /** Renders `page`'s regions: its Header, content and Footer, as `pageRender` sets them up. */
@@ -647,7 +647,8 @@ async function* renderStage(
     // The one static renderer (ADR 0005), whose render functions the canvas draws with too.
     return { ...renderPage(regions, library, context), warnings: found };
   };
-  const sharedKey = caches === undefined ? "" : renderKeyOf(renderSite, files);
+  // No page cache (a picture's build, #2129): no keys to work out.
+  const sharedKey = pageCache === undefined ? "" : renderKeyOf(renderSite, files);
   // A page links to the others and its files `../` per folder up. The "Page not found" page is
   // served at any missing address, folders deep too, so its links start at the site's root, `/`
   // (F-ED-20): never the web address, so it works on whatever host serves it (a host's own
@@ -662,7 +663,9 @@ async function* renderStage(
     yield { stage: "pages", done, total: pages.length };
     const prefix = prefixOf(page);
     const key =
-      caches === undefined ? undefined : sha256(`${sharedKey}\n${prefix}\n${JSON.stringify(page)}`);
+      pageCache === undefined
+        ? undefined
+        : sha256(`${sharedKey}\n${prefix}\n${JSON.stringify(page)}`);
     const regions = (key === undefined ? undefined : pageCache?.get(key)) ?? render(page, prefix);
     if (key !== undefined) keptPages.set(key, regions);
     warnings.push(...regions.warnings);
@@ -1031,17 +1034,20 @@ export async function* buildEvents(
   // A picture's build (#2129): the one page drawn, and what it uses.
   const pages =
     picture === undefined ? site.pages : site.pages.filter((page) => page.path === picture.page);
-  const { behaviours, mediaIds, documentIds } = collectUsed(
-    picture === undefined ? site : { ...site, pages },
-    library,
-    analytics,
-  );
+  // A page the site doesn't have (a draft, left out): no picture, rather than one of nothing.
+  if (pages.length === 0) {
+    throw new BuildError("invalid-site", "The page to picture isn't one the site has");
+  }
+  const { behaviours, mediaIds, documentIds } = collectUsed({ ...site, pages }, library, analytics);
+  // A picture's images as Media keeps them, and no favicon or share picture, which it doesn't show.
   const { images, missing, icons, shareImages } = yield* imageStage(
     state,
-    site,
+    picture === undefined ? site : { ...site, icon: undefined, pages: [] },
     mediaIds,
     resources,
-    picture !== undefined,
+    picture === undefined
+      ? undefined
+      : (item, original) => pictureImage(item, original, resources.codecs),
   );
   const documentPaths = await documentStage(state, site, documentIds, resources);
   const {
@@ -1070,7 +1076,6 @@ export async function* buildEvents(
       cookieSettings: analytics?.consentBanner === true,
       netlifyForms,
     },
-    caches,
     pageCache,
     preview,
     pages,

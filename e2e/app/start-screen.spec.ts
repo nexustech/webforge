@@ -172,7 +172,8 @@ for (const template of SLOWEST_PICTURES) {
     });
     const ms = Date.now() - started;
     // Saved, then its home page built alone and drawn off screen: the site switch waits 5 s for the
-    // picture, and goes on without one after that (`site-switch.ts`).
+    // picture, and goes on without one after that (`site-switch.ts`). The time is reported, not
+    // judged (a shared machine's isn't a measure): the picture below shows it came within the 5 s.
     const line = `File › Close Site with the ${template.title} site's picture: ${ms} ms`;
     test.info().annotations.push({ type: "timing", description: line });
     console.log(`[timing] ${line}`);

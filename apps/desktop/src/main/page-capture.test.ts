@@ -131,6 +131,10 @@ describe("createPageCapture (5.22)", () => {
       width: SITE_PICTURE.width,
       height: SITE_PICTURE.height,
     });
+    // It waits only for the images that start in that view, not a gallery's further down.
+    expect(tall.params.get("Runtime.evaluate")).toMatchObject({
+      expression: expect.stringContaining(`getBoundingClientRect().top < ${SITE_PICTURE.height}`),
+    });
     expect(tall.params.get("Page.captureScreenshot")).toEqual({
       format: "jpeg",
       quality: SITE_PICTURE.quality,
