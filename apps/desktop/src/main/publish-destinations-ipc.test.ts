@@ -227,6 +227,58 @@ describe("the destinations' calls (4.4a, ADR 0018 §2)", () => {
     });
   });
 
+  describe("two saves under way at once (#2522)", () => {
+    it("keeps both rows: the list is read again once each sign-in is known", async () => {
+      const { save, list } = handlers();
+      const [first, second] = await Promise.all([
+        save({ name: "My host", settings: sftp }, { password: PASSWORD }),
+        save({ name: "Backup", settings: { ...sftp, folder: "/backup" } }, { password: PASSWORD }),
+      ]);
+
+      const listed = await list();
+      if (listed.status !== "listed") throw new Error(listed.status);
+      expect(listed.destinations.map(({ destination }) => destination.id).sort()).toEqual(
+        [savedId(first), savedId(second)].sort(),
+      );
+      expect(listed.destinations.every(({ signIn }) => signIn === "saved")).toBe(true);
+    });
+
+    it("refuses the second of two the same, its sign-in never stored", async () => {
+      const { save, list, secrets } = handlers();
+      const stored = vi.spyOn(secrets, "save");
+      const results = await Promise.all([
+        save({ name: "My host", settings: sftp }, { password: PASSWORD }),
+        save({ name: "My host", settings: sftp }, { password: PASSWORD }),
+      ]);
+
+      expect(results.map(({ status }) => status)).toEqual(["saved", "failed"]);
+      expect(results[1]).toEqual({ status: "failed", reason: "duplicate" });
+      const listed = await list();
+      expect(listed.status === "listed" ? listed.destinations.length : 0).toBe(1);
+      expect(stored).toHaveBeenCalledOnce();
+    });
+
+    it("adds one that differs only in its name: not a duplicate", async () => {
+      const { save } = handlers();
+      await save({ name: "My host", settings: sftp }, { password: PASSWORD });
+      expect(
+        (await save({ name: "Same host", settings: sftp }, { password: PASSWORD })).status,
+      ).toBe("saved");
+    });
+
+    it("puts back only its own row when its sign-in can't be stored", async () => {
+      const { save, store, secrets } = handlers();
+      vi.spyOn(secrets, "save").mockRejectedValueOnce(new Error("keychain locked"));
+      const [failed, saved] = await Promise.all([
+        save({ name: "My host", settings: sftp }, { password: PASSWORD }),
+        save({ name: "Backup", settings: { ...sftp, folder: "/backup" } }, { password: PASSWORD }),
+      ]);
+
+      expect(failed.status).toBe("failed");
+      expect(store.readMeta("publishDestinations").map(({ id }) => id)).toEqual([savedId(saved)]);
+    });
+  });
+
   it("saves nothing without a keychain, nor to a read-only site, nor for a site gone", async () => {
     const noKeychain = handlers({ keychain: false });
     expect(

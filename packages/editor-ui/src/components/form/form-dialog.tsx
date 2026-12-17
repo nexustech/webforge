@@ -14,6 +14,7 @@ import {
   useAskBeforeDiscarding,
   useUnsavedChanges,
 } from "../ui/dialog.js";
+import { LoadingSpinner, useShownAfterDelay } from "../ui/loading.js";
 import { Form } from "./form-engine.js";
 import type { FormSpec, FormValues } from "./form-spec.js";
 import { useForm } from "./use-form.js";
@@ -48,8 +49,13 @@ export type FormDialogProps<V extends FormValues, Out> = {
   /**
    * Saving: the checked value, and the groups whose fields changed, for the one undo step the
    * app records ("Changed Site Settings: Contact & hours"). The dialog doesn't close by itself.
+   * A save that waits on something (main, a web host) returns its promise: until it settles,
+   * either way, another Save does nothing, and after a second Save shows it's busy (#2522).
    */
-  readonly onSave: (output: Out, changed: { readonly groups: readonly string[] }) => void;
+  readonly onSave: (
+    output: Out,
+    changed: { readonly groups: readonly string[] },
+  ) => void | Promise<unknown>;
   readonly onCancel: () => void;
   /**
    * Why the last Save was refused by what it went to (#1737), such as the publish destinations a
@@ -248,6 +254,11 @@ function FormDialogBody<V extends FormValues, Out>({
   if (refused !== undefined && refusedFor?.refusal !== refused) {
     setRefusedFor({ refusal: refused, values: form.values, count: (refusedFor?.count ?? 0) + 1 });
   }
+  // A save under way (#2522): the ref holds a second submit at once, before a render could; the
+  // state draws Save busy once it has taken a while.
+  const saving = useRef(false);
+  const [underWay, setUnderWay] = useState(false);
+  const busy = useShownAfterDelay(underWay);
   // Why Save is held, if the form holds it: `false` while it can save.
   const held = spec.holdSave?.(form.values, form.problems);
   const refusal =
@@ -262,9 +273,19 @@ function FormDialogBody<V extends FormValues, Out>({
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
+        if (saving.current) return;
         setSaveTried(true);
         const saved = form.submit();
-        if (saved.ok) onSave(saved.output, { groups: saved.changedGroups });
+        if (!saved.ok) return;
+        const result = onSave(saved.output, { groups: saved.changedGroups });
+        if (!(result instanceof Promise)) return;
+        saving.current = true;
+        setUnderWay(true);
+        const done = () => {
+          saving.current = false;
+          setUnderWay(false);
+        };
+        result.then(done, done);
       }}
     >
       <DialogHeader>
@@ -333,6 +354,10 @@ function FormDialogBody<V extends FormValues, Out>({
             tooltip's wrapper. */}
         <Button
           type="submit"
+          // Busy, not off: nothing for the person to fix, so it keeps its look and its width, the
+          // spinner drawn over its words (UI rules 9.2).
+          className="relative"
+          aria-busy={busy}
           {...(held === undefined
             ? {}
             : {
@@ -344,7 +369,12 @@ function FormDialogBody<V extends FormValues, Out>({
                 },
               })}
         >
-          {confirm}
+          <span className={busy ? "opacity-0" : undefined}>{confirm}</span>
+          {busy ? (
+            <span className="absolute inset-0 flex items-center justify-center">
+              <LoadingSpinner />
+            </span>
+          ) : null}
         </Button>
       </DialogFooter>
     </form>

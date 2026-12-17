@@ -199,7 +199,7 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
       publish.saveDestination.mockResolvedValueOnce({ status: "failed", reason: "unknown" });
       controller.edit({ kind: "file-transfer", listed: LISTED });
       expect(state().editing).toEqual({ kind: "file-transfer", listed: LISTED });
-      controller.save(LIVE_SAVED);
+      void controller.save(LIVE_SAVED);
       await settle();
       expect(state().refused).toEqual({ message: t("publish.destinations.failed.unknown") });
 
@@ -212,7 +212,7 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
       const { controller, publish, state } = await setUp();
       publish.saveDestination.mockResolvedValueOnce({ status: "failed", reason: "unknown" });
       controller.edit({ kind: "file-transfer", listed: LISTED });
-      controller.save(LIVE_SAVED);
+      void controller.save(LIVE_SAVED);
       await settle();
       expect(state().refused).toBeDefined();
 
@@ -227,7 +227,7 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
         const saving = Promise.withResolvers<SaveDestinationResult>();
         publish.saveDestination.mockReturnValueOnce(saving.promise);
         controller.edit({ kind: "file-transfer", listed: LISTED });
-        controller.save(LIVE_SAVED);
+        void controller.save(LIVE_SAVED);
         controller[leaving]();
 
         saving.resolve({ status: "saved", destination: LIVE });
@@ -240,27 +240,40 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
       }
     });
 
-    it("says nothing in a new form of a second Save's refusal, the first having saved (#2474)", async () => {
-      // The second answers after the next form opens, or before it, while the list shows.
-      for (const answersFirst of [false, true]) {
-        const { controller, publish, state } = await setUp();
-        const second = Promise.withResolvers<SaveDestinationResult>();
-        publish.saveDestination
-          .mockResolvedValueOnce({ status: "saved", destination: LIVE })
-          .mockReturnValueOnce(second.promise);
-        controller.edit({ kind: "file-transfer", listed: LISTED });
-        controller.save(LIVE_SAVED);
-        controller.save(LIVE_SAVED);
-        await settle();
-        expect(state().editing).toBeUndefined();
+    it("sends one save for two Saves in one form, and a form shown after it saves at once (#2522)", async () => {
+      const { controller, publish, state } = await setUp();
+      const first = Promise.withResolvers<SaveDestinationResult>();
+      publish.saveDestination.mockReturnValueOnce(first.promise);
+      controller.edit({ kind: "file-transfer", listed: undefined });
+      const saving = controller.save(LIVE_SAVED);
+      await controller.save(LIVE_SAVED);
+      expect(publish.saveDestination).toHaveBeenCalledOnce();
 
-        if (answersFirst) second.resolve({ status: "failed", reason: "full" });
-        await settle();
-        controller.edit({ kind: "file-transfer", listed: undefined });
-        second.resolve({ status: "failed", reason: "full" });
-        await settle();
-        expect(state().refused).toBeUndefined();
-      }
+      // Back, and a new form: its Save goes at once, the first's still under way.
+      controller.leave();
+      controller.edit({ kind: "file-transfer", listed: undefined });
+      publish.saveDestination.mockResolvedValueOnce({ status: "saved", destination: LIVE });
+      await controller.save(LIVE_SAVED);
+      expect(publish.saveDestination).toHaveBeenCalledTimes(2);
+      expect(state().editing).toBeUndefined();
+
+      // The first answers late: it sets nothing in the list now shown.
+      first.resolve({ status: "failed", reason: "duplicate" });
+      await saving;
+      expect(state().refused).toBeUndefined();
+    });
+
+    it("lets a form save again once its save is refused (#2522)", async () => {
+      const { controller, publish, state } = await setUp();
+      publish.saveDestination
+        .mockResolvedValueOnce({ status: "failed", reason: "duplicate" })
+        .mockResolvedValueOnce({ status: "saved", destination: LIVE });
+      controller.edit({ kind: "file-transfer", listed: undefined });
+      await controller.save(LIVE_SAVED);
+      expect(state().refused).toEqual({ message: t("publish.destinations.failed.duplicate") });
+      await controller.save(LIVE_SAVED);
+      expect(publish.saveDestination).toHaveBeenCalledTimes(2);
+      expect(state().editing).toBeUndefined();
     });
 
     it("says a refusal for a form that has gone in a toast, not in the next form (#2474)", async () => {
@@ -269,7 +282,7 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
         const saving = Promise.withResolvers<SaveDestinationResult>();
         publish.saveDestination.mockReturnValueOnce(saving.promise);
         controller.edit({ kind: "file-transfer", listed: LISTED });
-        controller.save(LIVE_SAVED);
+        void controller.save(LIVE_SAVED);
         controller[leaving]();
 
         saving.resolve({ status: "failed", reason: "no-keychain" });
@@ -289,7 +302,7 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
       const saving = Promise.withResolvers<SaveDestinationResult>();
       publish.saveDestination.mockReturnValueOnce(saving.promise);
       controller.edit({ kind: "file-transfer", listed: LISTED });
-      controller.save(LIVE_SAVED);
+      void controller.save(LIVE_SAVED);
       controller.close();
       controller.reset();
 
@@ -304,7 +317,7 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
       const saving = Promise.withResolvers<SaveDestinationResult>();
       publish.saveDestination.mockReturnValueOnce(saving.promise);
       controller.edit({ kind: "file-transfer", listed: LISTED });
-      controller.save(LIVE_SAVED);
+      void controller.save(LIVE_SAVED);
       controller.leave();
       controller.edit({ kind: "file-transfer", listed: undefined });
 
@@ -319,7 +332,7 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
     it("saves the destination being edited by its id, back to the list read again, and tells the window", async () => {
       const { controller, publish, onSaved, state } = await setUp();
       controller.edit({ kind: "file-transfer", listed: LISTED });
-      controller.save({
+      void controller.save({
         name: "Live",
         destination: LIVE_SETTINGS,
         signIn: { keep: true },
@@ -345,7 +358,7 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
     it("adds one with no id", async () => {
       const { controller, publish } = await setUp([]);
       controller.edit({ kind: "file-transfer", listed: undefined });
-      controller.save({
+      void controller.save({
         name: "New",
         destination: LIVE_SETTINGS,
         signIn: { password: "test-only-password" },
@@ -362,11 +375,11 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
       const { controller, publish, state } = await setUp();
       controller.edit({ kind: "file-transfer", listed: LISTED });
       publish.saveDestination.mockResolvedValueOnce({ status: "failed", reason: "no-keychain" });
-      controller.save(LIVE_SAVED);
+      void controller.save(LIVE_SAVED);
       await settle();
       expect(state().refused).toBeDefined();
 
-      controller.save(LIVE_SAVED);
+      void controller.save(LIVE_SAVED);
       await settle();
       expect(state().refused).toBeUndefined();
     });
@@ -375,7 +388,7 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
       const { controller, publish, state } = await setUp();
       controller.edit({ kind: "file-transfer", listed: LISTED });
       publish.destinations.mockRejectedValueOnce(new Error("offline"));
-      controller.save(LIVE_SAVED);
+      void controller.save(LIVE_SAVED);
       await settle();
       const saved = state().saved;
       expect(saved).toBeDefined();
@@ -388,12 +401,12 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
       controller.edit({ kind: "file-transfer", listed: LISTED });
       const saved = LIVE_SAVED;
       publish.saveDestination.mockResolvedValueOnce({ status: "failed", reason: "no-keychain" });
-      controller.save(saved);
+      void controller.save(saved);
       await settle();
       expect(state().refused).toEqual({ message: t("publish.destinations.failed.no-keychain") });
 
       publish.saveDestination.mockResolvedValueOnce({ status: "sign-in-needed" });
-      controller.save(saved);
+      void controller.save(saved);
       await settle();
       expect(state().refused).toEqual({ message: t("publish.destinations.signInNeeded") });
       expect(state().editing).toEqual({ kind: "file-transfer", listed: LISTED });
@@ -412,7 +425,7 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
 
       publish.saveDestination.mockRejectedValueOnce(new Error("test-only-password"));
       controller.edit({ kind: "file-transfer", listed: undefined });
-      controller.save({
+      void controller.save({
         name: "New",
         destination: LIVE_SETTINGS,
         signIn: { password: "test-only-password" },
@@ -501,7 +514,7 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
     it("makes a new site Netlify names, then saves it by that name", async () => {
       const { controller, netlify, onSaved } = await setUp([]);
       controller.edit({ kind: "netlify", listed: undefined });
-      controller.saveNetlify({ ...NEW_SITE, name: t("publish.netlify.defaultName") });
+      void controller.saveNetlify({ ...NEW_SITE, name: t("publish.netlify.defaultName") });
       await settle();
       expect(netlify.createSite).toHaveBeenCalledWith({ handle: HANDLE }, undefined);
       expect(netlify.save).toHaveBeenCalledWith(
@@ -518,8 +531,8 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
       controller.edit({ kind: "netlify", listed: undefined });
 
       // Twice at once: one save. It fails, keeping the site it made.
-      controller.saveNetlify(NEW_SITE);
-      controller.saveNetlify(NEW_SITE);
+      void controller.saveNetlify(NEW_SITE);
+      void controller.saveNetlify(NEW_SITE);
       await settle();
       expect(netlify.createSite).toHaveBeenCalledOnce();
       expect(netlify.save).toHaveBeenCalledOnce();
@@ -527,7 +540,7 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
       expect(onSaved).not.toHaveBeenCalled();
 
       // Save again: the site made is used, and no other is made.
-      controller.saveNetlify(NEW_SITE);
+      void controller.saveNetlify(NEW_SITE);
       await settle();
       expect(netlify.createSite).toHaveBeenCalledOnce();
       expect(netlify.save).toHaveBeenCalledTimes(2);
@@ -539,7 +552,7 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
 
       // Saved: the next new site is made afresh.
       controller.edit({ kind: "netlify", listed: undefined });
-      controller.saveNetlify(NEW_SITE);
+      void controller.saveNetlify(NEW_SITE);
       await settle();
       expect(netlify.createSite).toHaveBeenCalledTimes(2);
     });
@@ -549,14 +562,14 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
       netlify.save.mockResolvedValue({ status: "failed", reason: "unknown" });
       const { controller } = await setUp([], { netlify });
       controller.edit({ kind: "netlify", listed: undefined });
-      controller.saveNetlify(NEW_SITE);
+      void controller.saveNetlify(NEW_SITE);
       await settle();
-      controller.saveNetlify({ ...NEW_SITE, site: { create: "rosas-bakery" } });
+      void controller.saveNetlify({ ...NEW_SITE, site: { create: "rosas-bakery" } });
       await settle();
       expect(netlify.createSite).toHaveBeenCalledTimes(2);
       expect(netlify.createSite).toHaveBeenLastCalledWith({ handle: HANDLE }, "rosas-bakery");
 
-      controller.saveNetlify({ ...NEW_SITE, signIn: { handle: OTHER_HANDLE } });
+      void controller.saveNetlify({ ...NEW_SITE, signIn: { handle: OTHER_HANDLE } });
       await settle();
       expect(netlify.createSite).toHaveBeenCalledTimes(3);
       expect(netlify.createSite).toHaveBeenLastCalledWith({ handle: OTHER_HANDLE }, undefined);
@@ -573,7 +586,7 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
         netlify.createSite.mockReturnValueOnce(creating.promise);
         const { controller } = await setUp([LISTED_NETLIFY], { netlify });
         controller.edit({ kind: "netlify", listed: LISTED_NETLIFY });
-        controller.saveNetlify(TO_NEW_SITE);
+        void controller.saveNetlify(TO_NEW_SITE);
         controller[leaving]();
         creating.resolve({ status: "created", site: MADE });
         await settle();
@@ -585,7 +598,7 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
         controller.edit({ kind: "netlify", listed: LISTED_NETLIFY });
         controller[leaving]();
         controller.edit({ kind: "netlify", listed: LISTED_NETLIFY });
-        controller.saveNetlify(TO_NEW_SITE);
+        void controller.saveNetlify(TO_NEW_SITE);
         await settle();
         expect(netlify.createSite).toHaveBeenCalledOnce();
         expect(netlify.save).toHaveBeenCalledExactlyOnceWith(
@@ -601,11 +614,11 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
       netlify.createSite.mockReturnValueOnce(creating.promise);
       const { controller, state } = await setUp([LISTED_NETLIFY], { netlify });
       controller.edit({ kind: "netlify", listed: LISTED_NETLIFY });
-      controller.saveNetlify(TO_NEW_SITE);
+      void controller.saveNetlify(TO_NEW_SITE);
       controller.leave();
       controller.edit({ kind: "netlify", listed: LISTED_NETLIFY });
       // Saved again while the site is still being made: it waits for that one.
-      controller.saveNetlify({ ...TO_NEW_SITE, name: "Shop" });
+      void controller.saveNetlify({ ...TO_NEW_SITE, name: "Shop" });
       creating.resolve({ status: "created", site: MADE });
       await settle();
 
@@ -624,7 +637,7 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
       netlify.createSite.mockReturnValueOnce(creating.promise);
       const { controller, notify, state } = await setUp([], { netlify });
       controller.edit({ kind: "netlify", listed: undefined });
-      controller.saveNetlify(NEW_SITE);
+      void controller.saveNetlify(NEW_SITE);
       controller.leave();
       creating.resolve({ status: "failed", reason: "network" });
       await settle();
@@ -637,15 +650,15 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
       netlify.save.mockResolvedValueOnce({ status: "failed", reason: "unknown" });
       const { controller } = await setUp([LISTED_NETLIFY], { netlify });
       controller.edit({ kind: "netlify", listed: LISTED_NETLIFY });
-      controller.saveNetlify(TO_NEW_SITE);
+      void controller.saveNetlify(TO_NEW_SITE);
       await settle();
       // Saved to a site asked for by name: the unnamed one made before is still kept.
-      controller.saveNetlify({ ...TO_NEW_SITE, site: { create: "rosas-bakery" } });
+      void controller.saveNetlify({ ...TO_NEW_SITE, site: { create: "rosas-bakery" } });
       await settle();
       expect(netlify.createSite).toHaveBeenCalledTimes(2);
 
       controller.edit({ kind: "netlify", listed: LISTED_NETLIFY });
-      controller.saveNetlify(TO_NEW_SITE);
+      void controller.saveNetlify(TO_NEW_SITE);
       await settle();
       expect(netlify.createSite).toHaveBeenCalledTimes(2);
     });
@@ -658,7 +671,7 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
         netlify.createSite.mockReturnValueOnce(creating.promise);
         const { controller } = await setUp([], { netlify });
         controller.edit({ kind: "netlify", listed: undefined });
-        controller.saveNetlify(NEW_SITE);
+        void controller.saveNetlify(NEW_SITE);
         if (madeBefore) {
           creating.resolve({ status: "created", site: MADE });
           await settle();
@@ -670,7 +683,7 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
         // Drawn again, as React's Strict Mode does: a site of its own.
         controller.open();
         controller.edit({ kind: "netlify", listed: undefined });
-        controller.saveNetlify(NEW_SITE);
+        void controller.saveNetlify(NEW_SITE);
         await settle();
         expect(netlify.createSite).toHaveBeenCalledTimes(2);
       }
@@ -682,13 +695,13 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
       netlify.save.mockReturnValueOnce(saving.promise);
       const { controller } = await setUp([], { netlify });
       controller.edit({ kind: "netlify", listed: undefined });
-      controller.saveNetlify(NEW_SITE);
+      void controller.saveNetlify(NEW_SITE);
       await settle();
       expect(netlify.save).toHaveBeenCalledOnce();
 
       controller.reset();
       controller.edit({ kind: "netlify", listed: undefined });
-      controller.saveNetlify(NEW_SITE);
+      void controller.saveNetlify(NEW_SITE);
       await settle();
       expect(netlify.save).toHaveBeenCalledTimes(2);
       saving.resolve({ status: "failed", reason: "unknown" });
@@ -699,7 +712,7 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
       netlify.createSite.mockResolvedValueOnce({ status: "failed", reason: "network" });
       const { controller, state } = await setUp([], { netlify });
       controller.edit({ kind: "netlify", listed: undefined });
-      controller.saveNetlify(NEW_SITE);
+      void controller.saveNetlify(NEW_SITE);
       await settle();
       expect(state().refused).toEqual({ message: t("publish.netlify.failed.network") });
       expect(netlify.save).not.toHaveBeenCalled();
@@ -709,7 +722,7 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
       const { controller, netlify, state } = await setUp([LISTED_NETLIFY]);
       controller.edit({ kind: "netlify", listed: LISTED_NETLIFY });
       const site = { id: "3d3f0a5e-1111-4222-8333-444455556666", name: "rosas-bakery" };
-      controller.saveNetlify({ name: "On Netlify", site, signIn: { keep: true } });
+      void controller.saveNetlify({ name: "On Netlify", site, signIn: { keep: true } });
       await settle();
       expect(netlify.createSite).not.toHaveBeenCalled();
       expect(netlify.save).toHaveBeenCalledWith(
@@ -728,12 +741,12 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
       netlify.save.mockRejectedValueOnce(new Error("offline"));
       const { controller, state } = await setUp([], { netlify });
       controller.edit({ kind: "netlify", listed: undefined });
-      controller.saveNetlify(NEW_SITE);
+      void controller.saveNetlify(NEW_SITE);
       await settle();
       expect(failures).toContain("publish.netlify.save");
       expect(state().refused).toEqual({ message: t("publish.destinations.failed.unknown") });
       // One save at a time, not none: the next goes ahead.
-      controller.saveNetlify(NEW_SITE);
+      void controller.saveNetlify(NEW_SITE);
       await settle();
       expect(netlify.save).toHaveBeenCalledTimes(2);
     });
@@ -751,7 +764,7 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
       const save = Promise.withResolvers<SaveDestinationResult>();
       publish.saveDestination.mockReturnValueOnce(save.promise);
       controller.edit({ kind: "file-transfer", listed: LISTED });
-      controller.save(LIVE_SAVED);
+      void controller.save(LIVE_SAVED);
       const before = state();
 
       controller.dispose();

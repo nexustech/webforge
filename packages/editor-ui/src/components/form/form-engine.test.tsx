@@ -3,6 +3,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { reason, t } from "@webforge/i18n";
+import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { Dialog, DialogContent } from "../ui/dialog.js";
@@ -1140,6 +1141,109 @@ describe("FormPane (#1456)", () => {
     await user.click(screen.getByRole("button", { name: "Discard" }));
     expect(onClose).toHaveBeenCalledOnce();
     expect(onBack).not.toHaveBeenCalled();
+  });
+});
+
+describe("a save under way (#2522)", () => {
+  /** A form dialog whose saves wait on `onSave`'s answer. */
+  const saving = (onSave: () => void | Promise<unknown>) => {
+    render(
+      <FormDialog
+        open
+        title="Site Settings"
+        confirm="Save"
+        spec={spec}
+        initial={initial}
+        onSave={onSave}
+        onCancel={vi.fn()}
+      />,
+    );
+    return userEvent.setup({ delay: null });
+  };
+  const save = () => screen.getByRole("button", { name: "Save" });
+
+  it("sends one save for a double-click, or Enter pressed twice, until it's answered", async () => {
+    let answer = () => {};
+    const onSave = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          answer = resolve;
+        }),
+    );
+    const user = saving(onSave);
+
+    await user.dblClick(save());
+    await user.type(screen.getByRole("textbox", { name: "Site name" }), "{Enter}{Enter}");
+    expect(onSave).toHaveBeenCalledOnce();
+
+    await act(async () => answer());
+    await user.click(save());
+    expect(onSave).toHaveBeenCalledTimes(2);
+  });
+
+  it("lets Save be pressed again once a save fails", async () => {
+    let fail = () => {};
+    const onSave = vi.fn(
+      () =>
+        new Promise<void>((_, reject) => {
+          fail = () => reject(new Error("refused"));
+        }),
+    );
+    const user = saving(onSave);
+
+    await user.click(save());
+    await act(async () => fail());
+    await user.click(save());
+    expect(onSave).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows Save busy after a second, never off, its name kept", async () => {
+    vi.useFakeTimers();
+    try {
+      saving(() => new Promise<void>(() => {}));
+      fireEvent.click(save());
+      expect(save().getAttribute("aria-busy")).toBe("false");
+      act(() => vi.advanceTimersByTime(1_000));
+      expect(save().getAttribute("aria-busy")).toBe("true");
+      expect(save().getAttribute("aria-disabled")).toBeNull();
+      expect(save().querySelector("svg")).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("closes at once for a save that waits on nothing, and saves each time", async () => {
+    const onSave = vi.fn();
+    function Host() {
+      const [open, setOpen] = useState(true);
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>
+            Open
+          </button>
+          <FormDialog
+            open={open}
+            title="Site Settings"
+            confirm="Save"
+            spec={spec}
+            initial={initial}
+            onSave={() => {
+              onSave();
+              setOpen(false);
+            }}
+            onCancel={() => setOpen(false)}
+          />
+        </>
+      );
+    }
+    render(<Host />);
+    const user = userEvent.setup({ delay: null });
+
+    await user.click(save());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await user.click(screen.getByRole("button", { name: "Open" }));
+    await user.click(save());
+    expect(onSave).toHaveBeenCalledTimes(2);
   });
 });
 
