@@ -1,3 +1,4 @@
+import type { SiteSnapshot } from "@webforge/model";
 import { describe, expect, it, vi } from "vitest";
 import type { PreviewOutcome } from "../shared/export-worker-protocol.js";
 import { fakePreview, fakePreviewServer, SITE_A } from "./preview.test-helper.js";
@@ -133,6 +134,67 @@ describe("createDrawing (5.22, #2511)", () => {
     expect(await dropped).toBeUndefined();
     finish(BUILT);
     expect(await next).toMatch(/index\.html$/);
+  });
+
+  it("starts no builder for a drawing given up while its job is made (#2129)", async () => {
+    let jobMade: (() => void) | undefined;
+    const { drawing, deps, builder } = drawingOf({
+      jobFor: (snapshot) =>
+        new Promise((resolve) => {
+          jobMade = () => resolve({ type: "preview", snapshot, fonts: [], families: [] });
+        }),
+    });
+    const givenUp = new AbortController();
+
+    const dropped = drawing.render(SITE_A, siteContent("Dropped"), "index.html", vi.fn(), {
+      signal: givenUp.signal,
+    });
+    await vi.waitFor(() => expect(jobMade).toBeDefined());
+    givenUp.abort();
+    jobMade?.();
+
+    expect(await dropped).toBeUndefined();
+    expect(deps.startBuilder).not.toHaveBeenCalled();
+    expect(builder.request).not.toHaveBeenCalled();
+  });
+
+  it("builds nothing for a drawing given up while its preview starts (#2129)", async () => {
+    const jobFor = vi.fn(async (snapshot: SiteSnapshot) => ({
+      type: "preview" as const,
+      snapshot,
+      fonts: [],
+      families: [],
+    }));
+    const { deps, state } = drawingOf({ jobFor });
+    let started: (() => void) | undefined;
+    const hooks: DrawingHooks = {
+      running: () => state.running,
+      start: (sessionId) =>
+        new Promise((resolve) => {
+          started = () => {
+            state.running = { server: fakePreviewServer().server, sessionId, shown: false };
+            resolve(state.running);
+          };
+        }),
+      stop: async () => {
+        state.running = undefined;
+      },
+    };
+    const slow = createDrawing(deps, hooks);
+    const givenUp = new AbortController();
+
+    const dropped = slow.render(SITE_A, siteContent("Dropped"), "index.html", vi.fn(), {
+      signal: givenUp.signal,
+    });
+    await vi.waitFor(() => expect(started).toBeDefined());
+    givenUp.abort();
+    started?.();
+
+    expect(await dropped).toBeUndefined();
+    expect(jobFor).not.toHaveBeenCalled();
+    expect(deps.startBuilder).not.toHaveBeenCalled();
+    // The preview it started, shown to nobody, is stopped again.
+    await vi.waitFor(() => expect(state.running).toBeUndefined());
   });
 
   it("closes the builder of a drawing given up while it builds, shows no capture, and draws the next (#2129)", async () => {

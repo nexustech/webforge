@@ -41,7 +41,7 @@ export type RenderOptions = {
 
 /**
  * `site` built once, by a builder of its own so the editor's builds never drop it; none once
- * `stopped`, whose builder then closes (4.6, 5.22).
+ * `stopped`, whose builder then closes (4.6, 5.22), or never starts if it already was (#2129).
  */
 export async function buildOnce(
   deps: Pick<PreviewDeps, "startBuilder" | "site" | "jobFor">,
@@ -55,6 +55,8 @@ export async function buildOnce(
     ...(await deps.jobFor(snapshotOf(site))),
     ...(pictureOnly === undefined ? {} : { pictureOnly }),
   };
+  // Stopped while the job was made: an abort's listener added from here on would never be called.
+  if (stopped?.aborted) return undefined;
   const media = deps.site(sessionId);
   return new Promise<PreviewOutcome | undefined>((resolve) => {
     const builder = deps.startBuilder(
@@ -99,6 +101,8 @@ export function createDrawing(
       const started = await hooks.start(sessionId);
       const { server } = started;
       try {
+        // Given up on while the preview started (#2129): nothing built.
+        if (stopped.aborted) return undefined;
         const built = await buildOnce(deps, sessionId, site, stopped, pictureOnly);
         if (built?.type !== "previewed") {
           if (built !== undefined) {

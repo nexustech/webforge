@@ -23,6 +23,7 @@ import {
   ENLARGE_ATTRIBUTE,
   highlightsSectionInView,
   mediaUsedBy,
+  postPicturesShownBy,
   type RenderedPage,
   type ResolvedImage,
   renderPage,
@@ -39,6 +40,7 @@ import {
   type PageRenderFiles,
   pagePrefix,
   pageRender,
+  postsOf,
   type RenderSite,
   renderSiteOf,
 } from "./export-context.js";
@@ -325,6 +327,8 @@ function collectUsed(
   site: SiteSnapshot,
   library: ComponentLibrary,
   analytics: SiteSnapshot["analytics"],
+  /** A picture's build (#2129): only the posts its page shows, not every post's picture. */
+  forPicture: boolean,
 ) {
   let behaviours: ReturnType<typeof behavioursUsedBy>;
   let mediaIds: Set<string>;
@@ -353,8 +357,11 @@ function collectUsed(
     // The pictures of posts their Blog's design shows (6.10a).
     for (const id of site.pages.flatMap(itemPicturesShown)) mediaIds.add(id);
     // And every published post's picture, which Latest posts' cards and the Blog's own pages
-    // show whether or not its design does (6.10b).
-    for (const id of collectionPictures(site.collections)) mediaIds.add(id);
+    // show whether or not its design does (6.10b); for a picture, the posts its page lists.
+    const postPictures = forPicture
+      ? postPicturesShownBy(allNodes(site), library, postsOf(site.collections ?? []))
+      : collectionPictures(site.collections);
+    for (const id of postPictures) mediaIds.add(id);
     documentIds = documentsLinkedBy(allNodes(site), library);
     // Documents the navigation menu links to are exported too.
     for (const item of site.menu?.items.flatMap((entry) =>
@@ -1036,7 +1043,12 @@ export async function* buildEvents(
   if (pages.length === 0) {
     throw new BuildError("invalid-site", "The page to picture isn't one the site has");
   }
-  const { behaviours, mediaIds, documentIds } = collectUsed({ ...site, pages }, library, analytics);
+  const { behaviours, mediaIds, documentIds } = collectUsed(
+    { ...site, pages },
+    library,
+    analytics,
+    picture !== undefined,
+  );
   // A picture's images as Media keeps them, and no favicon or share picture, which it doesn't show.
   const { images, missing, icons, shareImages } = yield* imageStage(
     state,

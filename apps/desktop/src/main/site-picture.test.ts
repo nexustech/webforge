@@ -20,7 +20,11 @@ const HOME: SitePictureContent = {
  * drawing that gives {@link JPEG}; `SITE_A` is the opening of the site open now.
  */
 function setUp(
-  renderer: (id: number, answer: (...args: unknown[]) => Promise<unknown>) => void,
+  renderer: (
+    id: number,
+    answer: (id: number, content: SitePictureContent | null) => Promise<unknown>,
+    answerRaw: (...args: unknown[]) => Promise<unknown>,
+  ) => void,
   window: { destroyed?: boolean; crashed?: boolean } = {},
 ) {
   const fake = fakeIpc();
@@ -30,8 +34,10 @@ function setUp(
   const pictures = createSitePicture({ pictureOf, isCurrent: (id) => id === SITE_A });
   pictures.register(fake.ipc, fake.trustedSender);
   const sent: unknown[][] = [];
-  // The preload's answer, as it sends it: refused here when it's outside the contract.
-  const answer = (...args: unknown[]) => fake.invokeRaw(entry, ...args);
+  // The preload's answer, as the contract types it; and one outside it, which is refused.
+  const answer = (id: number, content: SitePictureContent | null) =>
+    fake.invoke(entry, id, content);
+  const answerRaw = (...args: unknown[]) => fake.invokeRaw(entry, ...args);
   const shown: PicturedWindow = {
     isDestroyed: () => window.destroyed === true,
     webContents: {
@@ -39,7 +45,7 @@ function setUp(
       send: (...args: unknown[]) => {
         sent.push(args);
         const [, id] = args;
-        if (typeof id === "number") renderer(id, answer);
+        if (typeof id === "number") renderer(id, answer, answerRaw);
       },
     },
   };
@@ -95,12 +101,12 @@ describe("createSitePicture (#1175, #2129)", () => {
 
   it("refuses an answer outside the contract, which then gives no picture", async () => {
     const refused: unknown[] = [];
-    const { pictures, window, pictureOf } = setUp((id, answer) => {
+    const { pictures, window, pictureOf } = setUp((id, _answer, answerRaw) => {
       // A page that isn't one of the preview's, and a site without its snapshot.
-      answer(id, { ...HOME, page: "../secret.html" }).catch((error: unknown) =>
+      answerRaw(id, { ...HOME, page: "../secret.html" }).catch((error: unknown) =>
         refused.push(error),
       );
-      answer(id, { sessionId: SITE_A, page: "index.html" }).catch((error: unknown) =>
+      answerRaw(id, { sessionId: SITE_A, page: "index.html" }).catch((error: unknown) =>
         refused.push(error),
       );
     });

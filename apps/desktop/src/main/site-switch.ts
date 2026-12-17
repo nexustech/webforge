@@ -5,7 +5,9 @@ import type { RecentSites } from "./recent-sites.js";
 /**
  * How long the site's picture may take: the renderer's answer (`ANSWER_TIMEOUT_MS`, 2 s), then the
  * home page's build and drawing off screen (#2129). A hung renderer never answers, and the switch
- * goes on; a picture still drawing then is given up, so it holds no later drawing behind it.
+ * goes on; a picture still drawing then is given up. Its build stops, so it holds no later
+ * drawing behind it, but one already being drawn in its window finishes first, within page
+ * capture's own time limits.
  */
 const CAPTURE_TIMEOUT_MS = 5_000;
 

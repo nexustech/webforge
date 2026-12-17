@@ -79,8 +79,9 @@ export const ipcDomains = {
  * Calls a domain's hand-written methods make (#1987), keyed by domain as {@link ipcDomains} is:
  * registered and checked like the rest, but not methods of the API themselves: media's file paths,
  * which its `importFiles` reads in the preload first; all of `ai`'s, whose API is only
- * hand-written methods answering main's requests and briefs; and `project`'s two answers to `app`'s
- * events, which `app`'s `onFlushRequest` and `onSitePicture` make.
+ * hand-written methods answering main's requests and briefs; `project`'s answer to `app`'s flush,
+ * which `app`'s `onFlushRequest` makes; and `preview`'s answer to its own `site-picture` event,
+ * which `preview`'s `onSitePicture` makes (#2129).
  */
 export const internalChannels = {
   ai: aiInternalChannels,
