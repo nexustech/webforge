@@ -75,7 +75,7 @@ export const fontAxesSchema = z.object({
 });
 
 /** One file of a family, before its size and hash are known. */
-export type PlannedFile = {
+type PlannedFile = {
   readonly file: string;
   readonly subset: (typeof FONT_SUBSETS)[number];
   readonly style: "normal" | "italic";

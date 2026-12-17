@@ -15,9 +15,6 @@ const SOURCES = [join(import.meta.dirname, "."), join(import.meta.dirname, "../s
 /** A string that could be a key: words joined by dots. */
 const KEY_LIKE = /"((?:[A-Za-z0-9_-]+\.)+[A-Za-z0-9_-]+)"/g;
 
-/** The plural forms a base key can have, as `plural()` reads them. */
-const FORMS = ["zero", "one", "two", "few", "many", "other"] as const;
-
 /** Every source file of main's and the shared code that reads main's catalogue. */
 function readers(): string[] {
   return SOURCES.flatMap((dir) =>
@@ -29,8 +26,8 @@ function readers(): string[] {
 }
 
 /**
- * The messages main's catalogue holds, by key in order: each key named, a plural's forms, and
- * those built at run time.
+ * The messages main's catalogue holds, by key in order: each key named and those built at run
+ * time. Main counts nothing, so it holds no plural's forms (#1994).
  */
 export function mainMessages(): Record<string, string> {
   const isKey = (key: string): key is keyof typeof english => Object.hasOwn(english, key);
@@ -38,7 +35,6 @@ export function mainMessages(): Record<string, string> {
   for (const code of readers()) {
     for (const [, key = ""] of code.matchAll(KEY_LIKE)) {
       keys.add(key);
-      for (const form of FORMS) keys.add(`${key}.${form}`);
     }
   }
   return Object.fromEntries(

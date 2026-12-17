@@ -20,7 +20,7 @@ import { sleep } from "./sleep.js";
 // every network boundary). See https://docs.netlify.com/api/get-started/.
 
 /** Netlify's API. */
-export const NETLIFY_API = "https://api.netlify.com/api/v1";
+const NETLIFY_API = "https://api.netlify.com/api/v1";
 
 /** A Netlify publish profile's settings, stored in the `.wforge` file (no secrets). */
 export type NetlifyDestination = {
@@ -77,18 +77,12 @@ const deploySchema = z.object({
   error_message: z.string().nullish(),
 });
 
-/** A Netlify deploy. */
-export type NetlifyDeploy = z.infer<typeof deploySchema>;
-
 const formSchema = z.object({
   id: z.string(),
   name: z.string(),
   paths: z.array(z.string()).nullish(),
   fields: z.array(z.object({ name: z.string() })).nullish(),
 });
-
-/** A form Netlify detected in a deploy. */
-export type NetlifyForm = z.infer<typeof formSchema>;
 
 const userSchema = z.object({ id: z.string() });
 

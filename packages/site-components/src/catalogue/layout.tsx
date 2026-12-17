@@ -565,7 +565,7 @@ export const MAX_FOOTER_COLUMNS = 3;
  * picture, the menu's links, and the business's contact details or a newsletter signup in their
  * column forms.
  */
-export const FOOTER_COLUMN_TYPES = [
+const FOOTER_COLUMN_TYPES = [
   "Heading",
   "Text",
   "List",

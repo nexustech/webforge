@@ -18,14 +18,12 @@ import { BUSINESS_FACTS } from "./component-facts.js";
 
 export { type Collects, collectsOf } from "./collects.js";
 export {
-  BUSINESS_FACTS,
   type BusinessFact,
   businessShownBy,
   fieldValue,
   kindIn,
   lastDayOf,
   ownCodeOf,
-  type ShowsBusiness,
   soldLinkOf,
 } from "./component-facts.js";
 // What a field may hold (#667), the rule the editor uses too, and the icon names it takes (#1251).
@@ -33,12 +31,11 @@ export { fieldValueSchema, ICON_NAMES_TAKEN } from "./field-values.js";
 // The fields a component's layout or values leave unused, as the Edit panel hides them (#670).
 export { secondOfOne } from "./held-once.js";
 export {
-  FOOTER_COLUMN,
   type HidingParent,
   hiddenFieldsOf,
   hideableFieldsOf,
 } from "./hidden-fields.js";
-export { mainHeadingsOf, pageHeadings } from "./main-heading.js";
+export { pageHeadings } from "./main-heading.js";
 export { drawsPictureBehind } from "./picture-behind.js";
 // Rich text from outside the editor is cleaned as the editor's is (4.8).
 export { sanitizeStoredRichText } from "./rich-text-html.js";
@@ -78,7 +75,7 @@ const listItemFieldSchema = z.discriminatedUnion("kind", [
 ]);
 
 /** A component's field as data: its kind and what the kind needs (a select's options…). */
-export const catalogueFieldSchema = z.discriminatedUnion("kind", [
+const catalogueFieldSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     ...common,
     kind: z.literal("text"),
@@ -292,14 +289,14 @@ export const catalogueFileSchema = z.strictObject({
 });
 
 /** See {@link catalogueFileSchema}. */
-export type CatalogueFile = z.infer<typeof catalogueFileSchema>;
+type CatalogueFile = z.infer<typeof catalogueFileSchema>;
 
 /**
  * The catalogue `file` holds, with each component's Appearance fields where the library has them:
  * first on an element; on a section after its own options, colours and overlay, its background and
  * box before its text (F23, #1180).
  */
-export function expandCatalogue(file: CatalogueFile): Catalogue {
+function expandCatalogue(file: CatalogueFile): Catalogue {
   const text: readonly string[] = APPEARANCE_TEXT_FIELDS;
   return Object.fromEntries(
     Object.entries(file.components).map(([type, { appearance, deeper, ...component }]) => {

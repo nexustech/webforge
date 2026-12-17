@@ -19,7 +19,7 @@ export { CURATED_THEMES_A, CURATED_THEMES_B, CURATED_THEMES_C };
 
 /**
  * The batches, each the product owner's unit of review (PH2-15): no two themes in one share a
- * heading font style or a colour character, and the themes gallery shows each side by side.
+ * heading font style or a colour character, which `themes.test.ts` holds each batch to.
  */
 export const CURATED_BATCHES: readonly (readonly ThemeTokens[])[] = [
   CURATED_THEMES_A,
