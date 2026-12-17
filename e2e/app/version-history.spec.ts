@@ -4,8 +4,8 @@ import type { PageId } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { UNTIL_SAVED } from "./budget.js";
 import { editor } from "./editor.js";
-import { expectGone } from "./gone.js";
 import { chooseFromMenu } from "./menus.js";
+import { answerQuestion } from "./questions.js";
 import { CANVAS_AREA, CANVAS_FRAME } from "./selectors.js";
 import { expect, test as fixture, writeSite } from "./test.js";
 
@@ -66,7 +66,11 @@ test("a version saved before a page is deleted brings it back, as one undo step"
     .getByRole("button", { name: "Actions for “About”" })
     .click();
   await page.getByRole("menuitem", { name: "Delete…" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Delete Page" }).click();
+  await answerQuestion(
+    page.getByRole("alertdialog"),
+    "Delete Page",
+    "The confirmation “Delete Page “About”?”",
+  );
   await expect(aboutPage()).toHaveCount(0, UNTIL_SAVED);
 
   // Newest first; the day's first saved change took the daily version too, in between.
@@ -76,7 +80,11 @@ test("a version saved before a page is deleted brings it back, as one undo step"
 
   await versions().getByRole("button", { name: "More for “Before: Delete Page”" }).click();
   await page.getByRole("menuitem", { name: "Restore…" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Restore Version" }).click();
+  await answerQuestion(
+    page.getByRole("alertdialog"),
+    "Restore Version",
+    "The question to restore the version",
+  );
   await expect(aboutPage()).toHaveCount(1);
   // The site as it was before the restore is a version too.
   await expect(versions().getByRole("listitem").first()).toContainText("Before a restore");
@@ -252,10 +260,12 @@ test("Clean Up gives free space back, and Undo still brings back what it changed
     .getByRole("button", { name: "Actions for “About”" })
     .click();
   await page.getByRole("menuitem", { name: "Delete…" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Delete Page" }).click();
+  await answerQuestion(
+    page.getByRole("alertdialog"),
+    "Delete Page",
+    "The confirmation “Delete Page “About”?”",
+  );
   await expect(aboutPage()).toHaveCount(0, UNTIL_SAVED);
-  // Says what kept it, if it stays: never closed, still animating out, or no drawing (#1777).
-  await expectGone(page.getByRole("alertdialog"), "The Delete Page confirmation");
 
   await left().getByRole("tab", { name: "Version History" }).click();
   await left().getByRole("button", { name: "Clean Up" }).click();
@@ -291,7 +301,11 @@ test("previews a version in the browser as it was, the site as it is untouched (
     .getByRole("button", { name: "Actions for “About”" })
     .click();
   await page.getByRole("menuitem", { name: "Delete…" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Delete Page" }).click();
+  await answerQuestion(
+    page.getByRole("alertdialog"),
+    "Delete Page",
+    "The confirmation “Delete Page “About”?”",
+  );
   await expect(aboutPage()).toHaveCount(0, UNTIL_SAVED);
 
   await left().getByRole("tab", { name: "Version History" }).click();

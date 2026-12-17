@@ -66,7 +66,7 @@ import { canvasLayout } from "./shared-layout.js";
 import type { CompileCanvasCss } from "./site-css.js";
 import { installUndoToasts } from "./undo-toasts.js";
 import { useUi } from "./use-document.js";
-import { CanvasView, EDITOR_SERVICES, SiteWide } from "./window-services.js";
+import { CanvasStylesStatus, CanvasView, EDITOR_SERVICES, SiteWide } from "./window-services.js";
 
 /** Props of {@link Editor}. */
 export type EditorProps = {
@@ -167,6 +167,7 @@ export function Editor({
   const use = services.forArea(EDITOR_SERVICES);
   const siteWide = use(SiteWide);
   const canvasView = use(CanvasView);
+  const stylesStatus = use(CanvasStylesStatus);
   const canvasRef = useRef<HTMLDivElement>(null);
   const compileCss = useMemo<CompileCanvasCss>(
     // One way to compile the site's CSS, `api`'s, for the canvas, its areas and the Add panel's
@@ -404,7 +405,7 @@ export function Editor({
           {...{ [REGION_ATTRIBUTE]: "" }}
           ref={canvasRef}
         />
-        <CanvasCover engine={engine} />
+        <CanvasCover engine={engine} status={stylesStatus} />
         <CanvasEdges session={session} view={canvasView} container={canvasRef} devices={devices} />
       </div>
     </div>

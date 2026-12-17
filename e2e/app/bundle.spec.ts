@@ -3,6 +3,7 @@ import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { editor } from "./editor.js";
 import type { WebforgeApp } from "./launch.js";
+import { answerQuestion } from "./questions.js";
 import { exportFromEditor, stubFileDialogs } from "./sites.js";
 import { expect, test } from "./test.js";
 
@@ -71,7 +72,7 @@ test("keeps a copy of a file from another website with the site, once the person
   });
   await expect(question).toContainText("Make sure its licence lets you share it with your site.");
   expect(await asked(app)).toEqual([]);
-  await question.getByRole("button", { name: "Download and Bundle" }).click();
+  await answerQuestion(question, "Download and Bundle", "The question to keep a copy");
 
   await expect(rule(page)).toHaveAttribute("data-status", "pass");
   expect(await asked(app)).toEqual([KIT, "https://cdn.example.com/fonts/kit.woff2"]);
