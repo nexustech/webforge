@@ -5,7 +5,7 @@ import { z } from "zod";
 // (dependency-cruiser's renderer-no-node-packages), check them with these same schemas.
 
 /** Who saved a version: the person (`manual`) or Webforge (`auto`). */
-export const VERSION_KINDS = ["manual", "auto"] as const;
+const VERSION_KINDS = ["manual", "auto"] as const;
 
 /** See {@link VERSION_KINDS}. */
 export const versionKindSchema = z.enum(VERSION_KINDS);
@@ -38,9 +38,6 @@ export type VersionReason = (typeof VERSION_REASONS)[number];
  * answer's own details).
  */
 export const publishCheckSchema = z.enum(["live", "different", "unreachable", "unchecked"]);
-
-/** See {@link publishCheckSchema}. */
-export type PublishCheck = z.infer<typeof publishCheckSchema>;
 
 /**
  * Where a version was published, and what the live check found then (ADR 0018 §3): the last time,

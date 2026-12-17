@@ -121,9 +121,6 @@ export const componentLookSchema = z
     { message: "A look holds the theme's colours only" },
   );
 
-/** A kind's look; see {@link componentLookSchema}. */
-export type ComponentLook = z.infer<typeof componentLookSchema>;
-
 /** The theme's looks by kind: a component type, such as `Button` or `CallToAction`. */
 export const looksSchema = z.record(
   z.string().regex(/^[A-Z][A-Za-z0-9]{0,63}$/),
