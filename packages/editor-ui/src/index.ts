@@ -18,7 +18,7 @@ export {
 } from "./components/edit/editor-level.js";
 export { FieldRenderersProvider } from "./components/edit/field-context.js";
 export type {
-  /** @public `docs/ui-rules.md` UR-11 names it as a field's reason (#2187). */
+  /** @public: docs/ui-rules.md, "Every control can be found, reached and understood" */
   FieldAvailability,
   FieldKind,
   FieldRenderer,
@@ -46,7 +46,7 @@ export {
 export {
   Check,
   ErrorText,
-  /** @public The one labelled field a dialog uses, never its own (#1757, anti-pattern 18). */
+  /** @public: docs/anti-patterns.md, "Hand-building a piece of interface that has a shared component" */
   Field,
   optionalLabel,
   TextInput,
@@ -105,12 +105,12 @@ export {
   DialogHeader,
   DialogTitle,
   UnsavedChanges,
-  /** @public `docs/ui-rules.md` and `docs/extending.md` teach it for a step's Back (#1456). */
+  /** @public: docs/extending.md, "A dialog's buttons" */
   useAskBeforeDiscarding,
   useUnsavedChanges,
 } from "./components/ui/dialog.js";
 export {
-  /** @public The one way a greyed-out item says why, `docs/ui-rules.md` UR-11 (#1773). */
+  /** @public: docs/ui-rules.md, "Every control can be found, reached and understood" */
   DisabledReason,
   LabelWithReason,
   type MenuItemAvailability,
@@ -148,7 +148,7 @@ export { Input } from "./components/ui/input.js";
 export {
   LOADING_DELAY_MS,
   Loading,
-  /** @public `docs/extending.md` teaches it for a busy state `Loading` doesn't draw (#1745). */
+  /** @public: docs/extending.md, "Work under way" */
   useShownAfterDelay,
 } from "./components/ui/loading.js";
 export { MenuClearance, useMenuClearance } from "./components/ui/menu-clearance.js";
