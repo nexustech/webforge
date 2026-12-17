@@ -20,6 +20,8 @@ import {
   defineSection,
   MARGIN_FIELD,
   marginClasses,
+  TEXT_FIELD,
+  TITLE_FIELD,
 } from "../frame.js";
 import type { ComponentDef } from "../library.js";
 import {
@@ -30,7 +32,7 @@ import {
 } from "../motion.js";
 import { optionsOf } from "../options.js";
 import type { FormUnset, RenderContext } from "../schema.js";
-import { SectionIntro, SectionTitle } from "../typography.js";
+import { SectionHeader, SectionIntro } from "../typography.js";
 
 const FORM_LAYOUTS = ["stacked", "split"] as const;
 const layoutVariants = FORM_LAYOUTS.map((value) => ({
@@ -85,20 +87,14 @@ function FormSection({
   if (layout === "split") {
     return (
       <div className={`mx-auto grid ${contentWidthClass(width)} items-start gap-10 md:grid-cols-2`}>
-        <div>
-          <SectionTitle>{title}</SectionTitle>
-          <SectionIntro className="mt-4">{text}</SectionIntro>
-        </div>
+        <SectionHeader title={title} text={text} />
         {form}
       </div>
     );
   }
   return (
     <div className="mx-auto max-w-xl space-y-8">
-      <div className="text-center">
-        <SectionTitle>{title}</SectionTitle>
-        <SectionIntro className="mt-4">{text}</SectionIntro>
-      </div>
+      <SectionHeader title={title} text={text} align="centre" />
       {form}
     </div>
   );
@@ -131,8 +127,8 @@ const contactForm = defineSection({
   category: t("category.contact"),
   variants: layoutVariants,
   fields: {
-    title: { kind: "text", label: t("field.title"), inline: true },
-    text: { kind: "richtext", label: t("field.text"), inline: true },
+    title: TITLE_FIELD,
+    text: TEXT_FIELD,
     askPhone: { kind: "toggle", label: t("field.askPhone") },
     buttonLabel: { kind: "text", label: t("field.buttonLabel") },
   },
@@ -143,7 +139,6 @@ const contactForm = defineSection({
     buttonLabel: t("starter.contactFormButton"),
     contentWidth: "wide",
   },
-  frame: () => "bg-base-100",
   render: ({ id, values, context }) => (
     <FormSection
       layout={values.variant}
@@ -263,8 +258,8 @@ const newsletter = defineSection({
   category: t("category.contact"),
   variants: layoutVariants,
   fields: {
-    title: { kind: "text", label: t("field.title"), inline: true },
-    text: { kind: "richtext", label: t("field.text"), inline: true },
+    title: TITLE_FIELD,
+    text: TEXT_FIELD,
     askName: { kind: "toggle", label: t("field.askName") },
     buttonLabel: { kind: "text", label: t("field.buttonLabel") },
     action: {

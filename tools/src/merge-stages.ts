@@ -28,6 +28,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { BudgetSpent, counted, wouldPass } from "@webforge/tools/lib/ci-runs";
+import { isDocsOnly } from "@webforge/tools/lib/docs-only";
 import { type GhAsync, ghAsync } from "@webforge/tools/lib/gh";
 import { messageOf } from "@webforge/tools/lib/run";
 import { spread } from "@webforge/tools/lib/stats";
@@ -38,9 +39,6 @@ export const MAX_CALLS = 300;
 
 /** The most PRs a window may hold: `gh pr list`'s search gives at most 1,000. */
 export const PR_LIMIT = 500;
-
-/** A docs-only PR's files, by the rule of ci.yml's `changes` job (and merge-queue.ts's). */
-const DOCS_FILE = /^(docs|spec|research)\/|\.md$/;
 
 /**
  * What {@link QUERY} costs of the hour's 5,000 GraphQL points, shared by every session here (`gh
@@ -193,11 +191,11 @@ function lastBy(times: readonly string[], limit: string): string | undefined {
     .at(-1);
 }
 
-/** Whether a PR changes docs only ({@link DOCS_FILE}): one with over 100 files never does. */
+/** Whether a PR changes docs only ({@link isDocsOnly}): one with over 100 files never does. */
 export function docsOnly(pull: Pull): boolean {
   return (
     pull.files.totalCount <= pull.files.nodes.length &&
-    pull.files.nodes.every((file) => DOCS_FILE.test(file.path))
+    isDocsOnly(pull.files.nodes.map((file) => file.path))
   );
 }
 

@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { t } from "@webforge/i18n";
 import { screen, userEvent } from "storybook/test";
 import type { ListVersionsResult } from "../../shared/ipc/versions.js";
+import { askFirstForTest } from "../testing/fixtures.js";
 import { type PanelStoryFixture, panelStory } from "../testing/stories.js";
 import { registerVersionHistoryPanel } from "./register-version-history-panel.js";
 import { createVersionList } from "./version-list.js";
@@ -31,6 +32,7 @@ const storyOf = (listed: ListVersionsResult, fixture: PanelStoryFixture = {}) =>
         list: createVersionList(async () => listed),
         actions,
         onSave: () => undefined,
+        askFirst: askFirstForTest(),
       }),
     fixture,
   );

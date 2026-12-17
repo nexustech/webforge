@@ -5,7 +5,7 @@ import { createElement } from "react";
 import type { Area, WindowContext } from "../editor/areas.js";
 import { disposers } from "../editor/disposers.js";
 import { provide } from "../editor/services.js";
-import { Publishing, SiteWide, VersionHistory } from "../editor/window-services.js";
+import { AskingFirst, Publishing, SiteWide, VersionHistory } from "../editor/window-services.js";
 import { registerCommandDialog } from "../shell/command-dialog.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { createDialogRequest } from "../shell/dialog-request.js";
@@ -31,7 +31,7 @@ import { workingNotice } from "./working-notice.js";
  */
 export const versionHistoryArea: Area<WindowContext> = {
   id: "versionHistory",
-  uses: [Publishing, SiteWide],
+  uses: [Publishing, SiteWide, AskingFirst],
   // Its list and actions, which AI apps' While you were away restores with (5.36).
   provides: [
     provide(VersionHistory, ({ api, session, commands, use }: WindowContext) => {
@@ -91,7 +91,12 @@ export const versionHistoryArea: Area<WindowContext> = {
             }),
         },
       ),
-      registerVersionHistoryPanel(panels, { list, actions, onSave: askName }),
+      registerVersionHistoryPanel(panels, {
+        list,
+        actions,
+        onSave: askName,
+        askFirst: use(AskingFirst),
+      }),
       // Site › Version History, and the command box (#1165): its panel was only a tab's icon.
       commands.register({
         id: COMMAND_IDS.versionHistory,

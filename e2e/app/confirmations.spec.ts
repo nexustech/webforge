@@ -152,3 +152,71 @@ test("deleting an element of the shared Footer asks first; undo waits for the an
   await expect(open).toHaveText("Open daily 8-6");
   await expect(steps().first()).toHaveText("Deleted shared Heading");
 });
+
+// Ask before changes that reach beyond this page (#2543): off, a change Undo brings back is made
+// at once, with a notice that says what changed and offers Undo.
+const pagesList = () => page.getByRole("list", { name: "Pages" });
+const aboutRow = () => pagesList().getByRole("button", { name: /^About/ });
+const aboutMenu = () => pagesList().getByRole("button", { name: "Actions for “About”" });
+const settings = () => page.getByRole("dialog", { name: "Settings", exact: true });
+const askFirstSetting = () =>
+  settings().getByRole("checkbox", { name: "Ask before changes that reach beyond this page" });
+
+/** Opens Settings › Interface. */
+async function interfaceSettings(): Promise<void> {
+  await page.keyboard.press("ControlOrMeta+Comma");
+  await settings().getByRole("tab", { name: "Interface", exact: true }).click();
+}
+
+test("Don't ask me again stops the question; the notice offers Undo; Settings asks again (#2543)", async () => {
+  await right().getByRole("tab", { name: "Site" }).click();
+  await aboutMenu().click();
+  await page.getByRole("menuitem", { name: "Delete…" }).click();
+  await confirmation().getByRole("checkbox", { name: "Don't ask me again" }).check();
+  await confirmation().getByRole("button", { name: "Delete Page" }).click();
+  await expectGone(confirmation(), "The confirmation “Delete Page “About”?”");
+  await expect(aboutRow()).toHaveCount(0, UNTIL_SAVED);
+  // Where it's turned back on.
+  const toasts = page.locator("[data-sonner-toast]");
+  await expect(toasts.filter({ hasText: /won't ask before changes like this/ })).toBeVisible();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(aboutRow()).toHaveCount(1);
+
+  // Asked no more: Delete has no "…" (T8), and the page goes at once, said with Undo.
+  await aboutMenu().click();
+  await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
+  await expect(aboutRow()).toHaveCount(0, UNTIL_SAVED);
+  await expect(confirmation()).toHaveCount(0);
+  const notice = toasts.filter({ hasText: "Deleted page “About” · 3 pages of your site changed" });
+  await notice.getByRole("button", { name: "Undo" }).click();
+  await expect(aboutRow()).toHaveCount(1);
+
+  // Settings › Interface turns it back on, and Delete asks again.
+  await interfaceSettings();
+  await expect(askFirstSetting()).not.toBeChecked();
+  await askFirstSetting().check();
+  await settings().getByRole("button", { name: "Save" }).click();
+  await expectGone(settings(), "Settings");
+  await aboutMenu().click();
+  await page.getByRole("menuitem", { name: "Delete…" }).click();
+  await expect(confirmation()).toHaveAccessibleName("Delete Page “About”?");
+});
+
+test("keeps Ask before changes… off after a restart (#2543)", async ({ relaunch }) => {
+  await interfaceSettings();
+  await expect(askFirstSetting()).toBeChecked();
+  await askFirstSetting().uncheck();
+  await settings().getByRole("button", { name: "Save" }).click();
+  await expectGone(settings(), "Settings");
+
+  // Started again on the same user data (test.ts).
+  ({ page } = await relaunch());
+  await interfaceSettings();
+  await expect(askFirstSetting()).not.toBeChecked();
+  await settings().getByRole("button", { name: "Cancel" }).click();
+  await expectGone(settings(), "Settings");
+  // And Delete Page doesn't ask, so its item has no "…" (T8).
+  await right().getByRole("tab", { name: "Site" }).click();
+  await aboutMenu().click();
+  await expect(page.getByRole("menuitem", { name: "Delete", exact: true })).toBeVisible();
+});

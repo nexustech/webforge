@@ -192,6 +192,13 @@ export const preferencesSchema = z.strictObject({
    * survives the dialog closing and the app restarting. Their own words, never the site's.
    */
   reportDraft: z.string().max(REPORT_TEXT_MAX),
+  /**
+   * Settings › Interface › *Ask before changes that reach beyond this page* (D7, #2543): on, the
+   * questions D7 asks before a change Undo reverses are asked; off, each such change is made at once
+   * with a notice that offers Undo. Never the questions for what Undo can't bring back, nor an AI
+   * app's (UA-2, S18). The person's own, whatever site is open.
+   */
+  askFirst: z.boolean(),
 });
 
 /** One person's editor preferences. */
@@ -219,6 +226,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   onboarding: { tour: "new", tipsSeen: [], showTips: true },
   interfaceZoom: 1,
   reportDraft: "",
+  askFirst: true,
 };
 
 /** A change to some preferences; the rest stay as they are. */
@@ -245,6 +253,7 @@ export function applyPreferencesChange(
     onboarding: change.onboarding ?? preferences.onboarding,
     interfaceZoom: change.interfaceZoom ?? preferences.interfaceZoom,
     reportDraft: change.reportDraft ?? preferences.reportDraft,
+    askFirst: change.askFirst ?? preferences.askFirst,
     ...(updateChannel === undefined ? {} : { updateChannel }),
   };
 }

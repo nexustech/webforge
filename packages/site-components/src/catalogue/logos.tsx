@@ -1,19 +1,19 @@
 import { t } from "@webforge/i18n/components";
 import type { ImageValue, LinkValue } from "@webforge/model";
-import { createContext, useContext } from "react";
 import { defineComponent } from "../define.js";
-import { contentWidthClass, defineSection } from "../frame.js";
+import { contentWidthClass, defineSection, TITLE_FIELD } from "../frame.js";
 import { type ComponentDef, linkAttributes, linkValue } from "../library.js";
 import { optionsOf } from "../options.js";
 import { Picture, pictureField, placedPicture } from "../picture.js";
 import type { RenderContext } from "../schema.js";
+import { createItemsContext, starterItems } from "../section-items.js";
 import { SectionTitle } from "../typography.js";
 
 const LOGOS_LAYOUTS = ["row", "grid"] as const;
 type LogosLayout = (typeof LOGOS_LAYOUTS)[number];
 
 /** The layout of the Logos section a logo is in, which draws it. */
-const LogosLayoutContext = createContext<LogosLayout>("row");
+const [LogosItems, useLogosItems] = createItemsContext<LogosLayout>("row");
 
 /**
  * Logos of customers, partners or where the business has been featured (the spec's Logos / "As
@@ -28,25 +28,20 @@ const logos = defineSection({
   category: t("category.logos"),
   variants: optionsOf("field.logosLayout.", LOGOS_LAYOUTS),
   fields: {
-    title: { kind: "text", label: t("field.title"), inline: true },
+    title: TITLE_FIELD,
     items: { kind: "slot", label: t("field.logos"), allow: ["Logo"] },
   },
   defaults: {
     contentWidth: "wide",
     title: t("starter.logosTitle"),
-    items: [0, 1, 2, 3].map((index) => ({
-      type: "Logo",
-      // Placing the section gives every logo an id of its own.
-      props: { id: `logo-${index}` },
-    })),
+    items: starterItems("Logo", "logo", [{}, {}, {}, {}]),
   },
-  frame: () => "bg-base-100",
   render: ({ values, slots }) => {
     const Items = slots.items;
     return (
       <div className={`mx-auto ${contentWidthClass(values.contentWidth)} space-y-8 text-center`}>
         <SectionTitle>{values.title}</SectionTitle>
-        <LogosLayoutContext value={values.variant}>
+        <LogosItems layout={values.variant}>
           <Items
             className={
               values.variant === "grid"
@@ -54,7 +49,7 @@ const logos = defineSection({
                 : "flex flex-wrap items-center justify-center gap-x-12 gap-y-8"
             }
           />
-        </LogosLayoutContext>
+        </LogosItems>
       </div>
     );
   },
@@ -94,7 +89,7 @@ function LogoView({
   readonly link: unknown;
   readonly context: RenderContext;
 }) {
-  const layout = useContext(LogosLayoutContext);
+  const { layout } = useLogosItems();
   const image = placedPicture(placed, context);
   // Until an image is chosen: a space to see and select on the canvas, and nothing in the export.
   if (image === null && context.emptyImage === undefined) return null;

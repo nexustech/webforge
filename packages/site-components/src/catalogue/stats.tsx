@@ -1,17 +1,18 @@
 import { t } from "@webforge/i18n/components";
-import { createContext, type ReactNode, useContext } from "react";
+import type { ReactNode } from "react";
 import { CARD_ROWS } from "../card-rows.js";
 import { defineComponent } from "../define.js";
-import { contentWidthClass, defineSection } from "../frame.js";
+import { contentWidthClass, defineSection, TEXT_FIELD, TITLE_FIELD } from "../frame.js";
 import type { ComponentDef } from "../library.js";
 import { optionsOf } from "../options.js";
-import { SectionIntro, SectionTitle } from "../typography.js";
+import { createItemsContext, starterItems } from "../section-items.js";
+import { SectionHeader } from "../typography.js";
 
 const STATS_LAYOUTS = ["row", "cards", "split"] as const;
 type StatsLayout = (typeof STATS_LAYOUTS)[number];
 
 /** The layout of the Stats section a stat is in, which draws it. */
-const StatsLayoutContext = createContext<StatsLayout>("row");
+const [StatsItems, useStatsItems] = createItemsContext<StatsLayout>("row");
 
 /** The starter stats: what a small business can usually say in numbers. */
 const STARTER_STATS = [
@@ -32,55 +33,48 @@ const stats = defineSection({
   category: t("category.stats"),
   variants: optionsOf("field.statsLayout.", STATS_LAYOUTS),
   fields: {
-    title: { kind: "text", label: t("field.title"), inline: true },
-    text: { kind: "richtext", label: t("field.text"), inline: true },
+    title: TITLE_FIELD,
+    text: TEXT_FIELD,
     items: { kind: "slot", label: t("field.stats"), allow: ["Stat"] },
   },
   defaults: {
     contentWidth: "wide",
     title: t("starter.statsTitle"),
     text: `<p>${t("starter.statsText")}</p>`,
-    items: STARTER_STATS.map((stat, index) => ({
-      type: "Stat",
-      // Placing the section gives every stat an id of its own.
-      props: { id: `stat-${index}`, number: t(stat.number), label: t(stat.label) },
-    })),
+    items: starterItems(
+      "Stat",
+      "stat",
+      STARTER_STATS.map((stat) => ({ number: t(stat.number), label: t(stat.label) })),
+    ),
   },
-  frame: () => "bg-base-100",
   render: ({ values, slots }) => {
     const Items = slots.items;
     const layout = values.variant;
-    const intro = (
-      <>
-        <SectionTitle>{values.title}</SectionTitle>
-        <SectionIntro className="mt-4">{values.text}</SectionIntro>
-      </>
-    );
     return (
-      <StatsLayoutContext value={layout}>
+      <StatsItems layout={layout}>
         {layout === "split" ? (
           <div
             className={`mx-auto grid ${contentWidthClass(values.contentWidth)} items-center gap-10 md:grid-cols-2`}
           >
-            <div>{intro}</div>
+            <SectionHeader title={values.title} text={values.text} />
             <Items className="grid grid-cols-2 gap-6" />
           </div>
         ) : (
           <div className={`mx-auto ${contentWidthClass(values.contentWidth)} space-y-10`}>
-            <div className="mx-auto max-w-3xl text-center">{intro}</div>
+            <SectionHeader title={values.title} text={values.text} align="narrow" />
             <Items
               className={layout === "cards" ? CARD_ROWS.twoThreeGap6 : CARD_ROWS.twoThreeGap8}
             />
           </div>
         )}
-      </StatsLayoutContext>
+      </StatsItems>
     );
   },
 });
 
 /** A stat as its section's layout draws it: the number large, what it counts below. */
 function StatView({ number, label }: { readonly number: ReactNode; readonly label: ReactNode }) {
-  const layout = useContext(StatsLayoutContext);
+  const { layout } = useStatsItems();
   // A <div>, not a <p>: on the canvas each text holds its editor.
   return (
     <div

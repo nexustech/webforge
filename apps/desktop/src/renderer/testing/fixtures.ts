@@ -9,6 +9,7 @@ import { siteLibrary } from "@webforge/site-components";
 import { DEFAULT_PREFERENCES } from "../../shared/ipc/prefs.js";
 import type { Preferences, PreferencesChange } from "../../shared/ipc-contract.js";
 import { starterSite } from "../../shared/starter-site.js";
+import { type AskFirst, announceSkipped, askFirstFor } from "../editor/ask-first.js";
 import type { CanvasPointer } from "../editor/canvas-pointer.js";
 import { createEditorSession, type EditorSession } from "../editor/editor-session.js";
 import type { AppSettingsDeps } from "../settings/app-settings.js";
@@ -161,6 +162,8 @@ export type SiteWideForTest = SiteWideConfirm & {
   readonly asked: readonly SiteWideAction[];
   /** The answer to the next question: a test sets it to answer no, then yes. */
   agree: boolean;
+  /** The person's *Ask before changes…* (#2543): off, a skippable question is skipped. */
+  askFirst: boolean;
 };
 
 /**
@@ -171,23 +174,63 @@ export type SiteWideForTest = SiteWideConfirm & {
  */
 export function siteWideForTest({
   agree = true,
+  askFirst = true,
 }: {
   readonly agree?: boolean;
+  readonly askFirst?: boolean;
 } = {}): SiteWideForTest {
-  const confirm = createSiteWideConfirm();
+  const confirm = createSiteWideConfirm({ askFirst: () => fixture.askFirst });
   const asked: SiteWideAction[] = [];
   const fixture: SiteWideForTest = {
     ...confirm,
     asked,
     agree,
+    askFirst,
     confirmSiteWide(action) {
-      asked.push(action);
       const answered = confirm.confirmSiteWide(action);
-      confirm.answer(fixture.agree);
+      // Skipped, it's never open: only an asked question is recorded and answered.
+      if (confirm.current() !== null) {
+        asked.push(action);
+        confirm.answer(fixture.agree);
+      }
       return answered;
     },
   };
   return fixture;
+}
+
+/**
+ * The window's {@link AskFirst} for a test or a story (#2543): the person's *Ask before changes…*
+ * as `askFirst` says (on unless told), announcing on `session` (nowhere unless given), and their
+ * *Don't ask me again* changing `preferences`.
+ */
+export function askFirstForTest({
+  askFirst = true,
+  session = { announceNext: () => undefined },
+  preferences = preferencesForTest({ preferences: { askFirst } }),
+}: {
+  readonly askFirst?: boolean;
+  readonly session?: Pick<EditorSession, "announceNext">;
+  readonly preferences?: PreferencesStore;
+} = {}): AskFirst {
+  return askFirstFor(preferences, session, () => undefined);
+}
+
+/**
+ * What each step made through a question `siteWide` skipped was announced as (#2543), wired as the
+ * window wires it (`announceSkipped`): each notice's words, in order.
+ */
+export function skippedNoticesForTest(
+  siteWide: Pick<SiteWideConfirm, "onSkipped">,
+  session: Pick<EditorSession, "announceNext" | "onEntryAdded">,
+): readonly string[] {
+  const notices: string[] = [];
+  announceSkipped(siteWide, askFirstForTest({ session }));
+  session.onEntryAdded((_entry, _kind, announced) => {
+    if (typeof announced === "object" && announced.unasked === true)
+      notices.push(announced.message);
+  });
+  return notices;
 }
 
 /**

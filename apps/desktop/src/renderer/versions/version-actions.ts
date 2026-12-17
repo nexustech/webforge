@@ -10,6 +10,7 @@ import type {
   VersionsApi,
   VersionUpdate,
 } from "../../shared/ipc/versions.js";
+import { LABEL_ONLY, skippedAnnouncement } from "../editor/ask-first.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import type { VersionToRepublish } from "../editor/publish-requests.js";
 import type { EditorSelection } from "../editor/selection.js";
@@ -217,7 +218,7 @@ export function createVersionActions(deps: VersionActionsDeps): VersionActions {
       return false;
     },
 
-    async restore(version) {
+    async restore(version, { unasked = false } = {}) {
       const name = versionName(version);
       session.flush();
       // Said once it takes over a second (#1745). It can't be stopped: it reads the version, saves
@@ -233,18 +234,20 @@ export function createVersionActions(deps: VersionActionsDeps): VersionActions {
           notify.error(t("versionHistory.restore.notSaved"));
           return false;
         }
-        session.edit(
-          "root",
-          t("versionHistory.history.restored", { name }),
-          (draft) => restoreSite(draft, read),
-          { selectionAfter: selectionIn(read), apply: true },
-        );
+        const label = t("versionHistory.history.restored", { name });
+        session.edit("root", label, (draft) => restoreSite(draft, read), {
+          selectionAfter: selectionIn(read),
+          apply: true,
+          // Not asked (#2543): its notice is the step's own label, with Undo, which says what the
+          // success's "Undo puts the site back" would have.
+          ...(unasked ? { announce: skippedAnnouncement(label, LABEL_ONLY) } : {}),
+        });
         // Once the site is swapped and its page drawn, the notice gives way to the result.
         await nextFrame();
       } finally {
         done();
       }
-      notify.success(t("versionHistory.restored", { name }));
+      if (!unasked) notify.success(t("versionHistory.restored", { name }));
       return true;
     },
 

@@ -73,6 +73,7 @@ export function parsePreferences(raw: unknown): Preferences {
     onboarding: field("onboarding"),
     interfaceZoom: field("interfaceZoom"),
     reportDraft: field("reportDraft"),
+    askFirst: field("askFirst"),
     ...(updateChannel === undefined ? {} : { updateChannel }),
   };
 }
