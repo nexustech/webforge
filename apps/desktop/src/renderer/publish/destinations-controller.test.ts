@@ -263,6 +263,22 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
       expect(state().refused).toBeUndefined();
     });
 
+    it("reads the list again after a refusal for what it holds, so Back shows it (#2522)", async () => {
+      for (const reason of ["duplicate", "full", "no-keychain"] as const) {
+        const { controller, publish, state } = await setUp();
+        publish.saveDestination.mockResolvedValueOnce({ status: "failed", reason });
+        controller.edit({ kind: "file-transfer", listed: undefined });
+        const before = publish.destinations.mock.calls.length;
+        await controller.save(LIVE_SAVED);
+        await settle();
+        // Another window's save is in the list now: one read for those, none for the rest.
+        expect(publish.destinations.mock.calls.length - before).toBe(
+          reason === "no-keychain" ? 0 : 1,
+        );
+        expect(state().refused).toBeDefined();
+      }
+    });
+
     it("lets a form save again once its save is refused (#2522)", async () => {
       const { controller, publish, state } = await setUp();
       publish.saveDestination

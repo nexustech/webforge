@@ -266,6 +266,46 @@ describe("the destinations' calls (4.4a, ADR 0018 §2)", () => {
       ).toBe("saved");
     });
 
+    it("refuses the one that would pass the limit, counted from the list as it is now", async () => {
+      const { save, store } = handlers();
+      store.writeMeta(
+        "publishDestinations",
+        Array.from({ length: PUBLISH_DESTINATIONS_MAX - 1 }, (_, n) => ({
+          id: `6f1c1b6e-8a3e-4c1e-9d55-${n.toString(16).padStart(12, "0")}`,
+          name: `Host ${n}`,
+          kind: "file-transfer" as const,
+          settings: { ...sftp, folder: `/site-${n}` },
+        })),
+      );
+      const results = await Promise.all([
+        save({ name: "One more", settings: { ...sftp, folder: "/one" } }, { password: PASSWORD }),
+        save({ name: "Two more", settings: { ...sftp, folder: "/two" } }, { password: PASSWORD }),
+      ]);
+
+      expect(results.map((result) => result.status).sort()).toEqual(["failed", "saved"]);
+      expect(results).toContainEqual({ status: "failed", reason: "full" });
+      expect(store.readMeta("publishDestinations")).toHaveLength(PUBLISH_DESTINATIONS_MAX);
+    });
+
+    it("refuses an edit whose destination was removed while its sign-in was found", async () => {
+      const { save, invoke, store, secrets } = handlers();
+      const id = savedId(await save({ name: "My host", settings: sftp }, { password: PASSWORD }));
+      const found = Promise.withResolvers<Awaited<ReturnType<typeof secrets.signInFor>>>();
+      const held = vi.spyOn(secrets, "signInFor").mockReturnValueOnce(found.promise);
+      const stored = vi.spyOn(secrets, "save");
+
+      const editing = save({ id, name: "Shop", settings: sftp }, { keep: true });
+      await vi.waitFor(() => expect(held).toHaveBeenCalled());
+      expect(await invoke(publishChannels.removeDestination, SESSION, id)).toEqual({
+        status: "removed",
+      });
+      found.resolve({ signIn: { password: PASSWORD }, trust: { hostKey: HOST_KEY } });
+
+      expect(await editing).toEqual({ status: "failed", reason: "unknown" });
+      expect(stored).not.toHaveBeenCalled();
+      expect(store.readMeta("publishDestinations")).toEqual([]);
+    });
+
     it("puts back only its own row when its sign-in can't be stored", async () => {
       const { save, store, secrets } = handlers();
       vi.spyOn(secrets, "save").mockRejectedValueOnce(new Error("keychain locked"));

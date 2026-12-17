@@ -257,13 +257,19 @@ export function createDestinationsController(
   const refuseSave = (
     set: FormSetter,
     result: Exclude<SaveDestinationResult, { status: "saved" }>,
-  ) =>
+  ) => {
     refuse(
       set,
       result.status === "sign-in-needed"
         ? t("publish.destinations.signInNeeded")
         : failureMessage(result.reason),
     );
+    // Refused for what the list holds now, changed in another window: read it again, so Back
+    // shows the destination the message names, or the one that filled it (#2522).
+    if (result.status === "failed" && (result.reason === "duplicate" || result.reason === "full")) {
+      reload();
+    }
+  };
 
   const testSaved = async (
     id: string,
