@@ -3,6 +3,7 @@ import { CONSENT_MESSAGE_LABEL, defaultSiteSettings } from "@webforge/model";
 import { describe, expect, it } from "vitest";
 import { type SettingsForm, toSettingsForm } from "./settings-form.js";
 import {
+  contactDetailFields,
   keptAddressClashes,
   labelIssues,
   type SettingsPage,
@@ -36,6 +37,24 @@ describe("Site Settings' form services (4.2)", () => {
 
   it("keeps Netlify Forms listed while it's the service chosen, destination or not", () => {
     expect(serviceChoices(false, "netlify")).toContain("netlify");
+  });
+});
+
+describe("Site Settings' opening hours (#2578)", () => {
+  it("offers the days of the week in order, each labelled by its short name", () => {
+    const list = contactDetailFields().find((each) => each.name === "openingHours");
+    if (list?.kind !== "list") throw new Error("no opening hours");
+    const days = list.itemFields.find((each) => each.name === "days");
+
+    expect(days?.kind === "multiChoice" && days.options).toEqual([
+      { label: "Mon", value: "mon" },
+      { label: "Tue", value: "tue" },
+      { label: "Wed", value: "wed" },
+      { label: "Thu", value: "thu" },
+      { label: "Fri", value: "fri" },
+      { label: "Sat", value: "sat" },
+      { label: "Sun", value: "sun" },
+    ]);
   });
 });
 

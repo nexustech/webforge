@@ -5,7 +5,7 @@ import {
   type OptionGroup,
   type PlainFieldKind,
 } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n/components";
+import { optionsOf, t } from "@webforge/i18n/components";
 import {
   BOX_PX_MAX,
   BOX_SIDES,
@@ -25,7 +25,6 @@ import {
   type FieldSite,
   fieldsHiddenBy,
   MAX_TEXT_LENGTH,
-  optionsOf,
   shownValueOf,
   textStylesOf,
   withLook,

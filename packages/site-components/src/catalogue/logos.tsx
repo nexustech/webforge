@@ -1,9 +1,8 @@
-import { t } from "@webforge/i18n/components";
+import { optionsOf, t } from "@webforge/i18n/components";
 import type { ImageValue, LinkValue } from "@webforge/model";
 import { defineComponent } from "../define.js";
 import { contentWidthClass, defineSection, TITLE_FIELD } from "../frame.js";
 import { type ComponentDef, linkAttributes, linkValue } from "../library.js";
-import { optionsOf } from "../options.js";
 import { Picture, pictureField, placedPicture } from "../picture.js";
 import type { RenderContext } from "../schema.js";
 import { createItemsContext, starterItems } from "../section-items.js";

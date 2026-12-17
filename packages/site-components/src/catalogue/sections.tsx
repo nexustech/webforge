@@ -1,4 +1,4 @@
-import { t } from "@webforge/i18n/components";
+import { optionsOf, t } from "@webforge/i18n/components";
 import type { ReactNode } from "react";
 import { gradientLayerClasses } from "../appearance.js";
 import { overlayLayer } from "../background.js";
@@ -15,7 +15,6 @@ import {
   TITLE_FIELD,
 } from "../frame.js";
 import type { ComponentDef } from "../library.js";
-import { optionsOf } from "../options.js";
 import { Picture, pictureField, pictureToDraw } from "../picture.js";
 import { createItemsContext, starterItems } from "../section-items.js";
 import { BodyText, ButtonLink, SectionHeader, SectionLead, SectionTitle } from "../typography.js";

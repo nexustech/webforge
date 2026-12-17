@@ -1,5 +1,6 @@
 import { type FormField, type FormIssue, type FormSpec, fieldOff } from "@webforge/editor-ui";
 import { reason, t } from "@webforge/i18n";
+import { optionsOf } from "@webforge/i18n/components";
 import {
   BUSINESS_KINDS,
   BUSINESS_NAME_MAX,
@@ -63,7 +64,7 @@ export function contactDetailFields(): FormField[] {
           kind: "multiChoice",
           name: "days",
           label: t("site.settings.days"),
-          options: DAYS.map((day) => ({ label: t(`site.settings.day.${day}`), value: day })),
+          options: optionsOf("site.settings.day.", DAYS),
         },
         { kind: "time", name: "opens", label: t("site.settings.opens") },
         { kind: "time", name: "closes", label: t("site.settings.closes") },
