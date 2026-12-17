@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { LOADING_DELAY_MS, toast } from "@webforge/editor-ui";
+import { LOADING_DELAY_MS } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { useState } from "react";
 import { DEFAULT_PREFERENCES } from "../../shared/ipc/prefs.js";
@@ -292,10 +292,6 @@ export const Help: Story = {
  */
 export const RecentListUnreadable: Story = {
   tags: ["short-window"],
-  // Toasts are the page's: none stays for the next story.
-  beforeEach: () => () => {
-    toast.dismiss();
-  },
   args: {
     project: { ...project([]), listRecent: () => Promise.reject(new Error("Unreadable")) },
   },
@@ -326,10 +322,6 @@ export const RecentListUnreadable: Story = {
 export const Toast: Story = {
   // In the app's smallest window, where the PR's before and after are shown.
   tags: ["short-window"],
-  // Toasts are the page's: none stays for the next story.
-  beforeEach: () => () => {
-    toast.dismiss();
-  },
   args: {
     project: project([recent("a", "Rosa's Bakery"), recent("b", "Hightown Plumbing")]),
   },

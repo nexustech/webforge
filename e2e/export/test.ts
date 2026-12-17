@@ -1,6 +1,12 @@
 import { test as base, expect } from "@playwright/test";
 import { addNoMotionSheet, NO_MOTION_SITE_SHEET } from "../no-motion.js";
-import { browserProcesses, closeWithin, listProcesses } from "../processes.js";
+import {
+  browserProcesses,
+  closeWithin,
+  listProcesses,
+  systemTools,
+  watchForStop,
+} from "../processes.js";
 import {
   bufferSpaceFailure,
   NO_BUFFER_SPACE,
@@ -27,8 +33,24 @@ type MotionOptions = {
   readonly motion: boolean;
 };
 
-/** How long a worker's browser may take to close before it's killed (#2043). */
-const BROWSER_CLOSE_LIMIT_MS = 30_000;
+/**
+ * How long a worker's browser may take to close before its processes are ended (#2043): past
+ * Playwright's own kill of its process tree, at 30 s, so a close that kill ends says so (#2563).
+ */
+const BROWSER_CLOSE_LIMIT_MS = 35_000;
+
+/** When Playwright kills a browser's process tree itself, from its close's start (#2563). */
+const PLAYWRIGHT_KILL_MS = 30_000;
+
+/** Whether a test is running: Playwright's `test.info()` answers only inside one (#2563). */
+function inTest(): boolean {
+  try {
+    base.info();
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Playwright's `test`, with motion off unless a test turns it on (#1493). The exported site's specs
@@ -45,21 +67,29 @@ export const test = base.extend<
   // close, which then finds it closed. Its processes are recorded before it closes: once, WebKit's
   // first process (Playwright.exe) was gone by the limit while its close never ended, likely as
   // processes it had started (its GPU process, say), no longer under the worker, held its pipes
-  // (#2329). Playwright's own close comes after this, with no limit, so the stall watch is still
-  // what ends a close that ending these didn't.
+  // (#2329). Playwright's close waits for every copy of the browser's stdio pipes to close, with no
+  // limit: once, WebKit's close outlived all of this, as an orphan no tree walk finds likely held
+  // one (#2563). So on Windows CI its orphans are ended too, and a close that outlives that ends the
+  // worker, once the runner has stopped it with no test running, with a warning on the job. Each
+  // step that ends a close says so.
   browserClosesInTime: [
     async ({ browser }, use, workerInfo) => {
+      const stopping = watchForStop();
       await use(undefined);
       const recorded = browserProcesses(await listProcesses(), process.pid);
       await closeWithin(browser.close({ reason: "Test ended." }), recorded, {
         name: workerInfo.project.name,
         limitMs: BROWSER_CLOSE_LIMIT_MS,
         afterMs: 15_000,
+        playwrightKillMs: PLAYWRIGHT_KILL_MS,
+        tools: systemTools(stopping, inTest),
       });
     },
-    // Its own limit, since Playwright's for a worker's fixtures is the test's: listing (up to 30 s),
-    // closing (30 s), listing again (30 s), ending what's left (30 s each, a few at most) and
-    // waiting for the close (15 s), on a runner slow enough to need it.
+    // Its own limit, since Playwright's for a worker's fixtures is the test's: listing, closing
+    // (35 s), listing again and ending what's left, waiting (15 s), listing, ending the orphans and
+    // waiting (15 s), listing once more and ending the worker. About 90 s on a usual runner. Each
+    // listing or ending may take up to 30 s, so a very slow one can pass this limit: Playwright then
+    // goes on to its own close, which waits, while this goes on and still ends the worker.
     { scope: "worker", auto: true, timeout: 240_000 },
   ],
   motion: [false, { option: true }],
