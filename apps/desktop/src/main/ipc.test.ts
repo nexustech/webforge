@@ -113,6 +113,12 @@ describe("a failed call (R4, #237)", () => {
     };
     // Each call alone, as a domain of one.
     registerDomain(ipc, isTrusted, { read: clipboardChannels.read }, { read: fail });
+    registerDomain(
+      ipc,
+      isTrusted,
+      { classCatalogue: canvasChannels.classCatalogue },
+      { classCatalogue: fail },
+    );
     registerDomain(ipc, isTrusted, { compileCss: canvasChannels.compileCss }, { compileCss: fail });
 
     await expect(
@@ -122,9 +128,14 @@ describe("a failed call (R4, #237)", () => {
       reason: "unknown",
     });
     // A contract whose failed answer has no reason.
+    await expect(invoke(canvasChannels.classCatalogue, DEFAULT_THEME)).resolves.toEqual({
+      status: "failed",
+    });
+    // One that says whether to try again (#2595): a handler that threw would throw again.
     const request = { theme: DEFAULT_THEME, candidates: [] };
     await expect(invoke(canvasChannels.compileCss, request)).resolves.toEqual({
       status: "failed",
+      retry: false,
     });
     expect(JSON.stringify(log.mock.calls)).not.toContain(PATH);
     log.mockRestore();
