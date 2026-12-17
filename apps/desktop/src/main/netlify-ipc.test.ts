@@ -274,6 +274,37 @@ describe("netlifyFeature (4.2, ADR 0006 decision 4)", () => {
     });
   });
 
+  it("refuses a destination the same as one listed, by its name, site and address (#2522)", async () => {
+    const { invoke, store } = handlers();
+    const save = async (site: { id: string; name: string; url?: string }) => {
+      const handle = handleOf(await invoke(netlifyChannels.signInWithToken, TOKEN));
+      const result = await invoke(
+        netlifyChannels.saveDestination,
+        SESSION,
+        { name: "Live", site },
+        { handle },
+      );
+      return { handle, result };
+    };
+    expect((await save(rosas)).result).toMatchObject({ status: "saved" });
+
+    // The same name, site and address: refused, with nothing added, and its sign-in kept to try
+    // again with.
+    const again = await save(rosas);
+    expect(again.result).toEqual({ status: "failed", reason: "duplicate" });
+    expect(store.readMeta("publishDestinations")).toHaveLength(1);
+    expect(await invoke(netlifyChannels.sites, SESSION, { handle: again.handle })).toMatchObject({
+      status: "listed",
+    });
+
+    // Another address for the same site, or another site: not the same destination.
+    expect((await save({ ...rosas, url: "https://www.rosasbakery.co.uk" })).result).toMatchObject({
+      status: "saved",
+    });
+    expect((await save({ id: OTHER, name: "other" })).result).toMatchObject({ status: "saved" });
+    expect(store.readMeta("publishDestinations")).toHaveLength(3);
+  });
+
   it("says why a sign-in failed, and keeps one whose save failed, to try again", async () => {
     const unset = handlers({ setUp: false });
     expect(await unset.invoke(netlifyChannels.status)).toEqual({ canSignIn: false });

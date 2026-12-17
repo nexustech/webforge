@@ -2,6 +2,7 @@ import { toast } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { createElement } from "react";
 import { createStore } from "zustand/vanilla";
+import { AnsweredFalse, callMain, openThroughMain } from "../call-main.js";
 import type { Area, WindowContext } from "../editor/areas.js";
 import { disposers } from "../editor/disposers.js";
 import { provide } from "../editor/services.js";
@@ -14,7 +15,6 @@ import {
   TipPlaces,
   TrustedCode,
 } from "../editor/window-services.js";
-import { reportFailure } from "../log.js";
 import { siteSession } from "../storage/index.js";
 import { BundleDialog, createBundleConfirm } from "./bundle.js";
 import { registerSiteCheckPanel } from "./register-site-check-panel.js";
@@ -27,16 +27,40 @@ export const siteCheckArea: Area<WindowContext> = {
   id: "siteCheck",
   // What the person ignored, as the site's UI state kept it when the window opened (R9).
   provides: [
-    provide(SiteCheckIgnored, ({ api, siteUiState }: WindowContext) => ({
-      initial: siteUiState?.siteCheckIgnored ?? [],
-      save: (ignored: readonly string[]) => {
-        api.project
-          .setUiState(siteSession(), { siteCheckIgnored: [...ignored] })
-          .catch((error: unknown) => {
-            reportFailure("siteCheck.ignored", error);
-          });
-      },
-    })),
+    provide(SiteCheckIgnored, ({ api, siteUiState }: WindowContext) => {
+      // Whether the person has been told this site is read-only: once a window (#2077).
+      let toldReadOnly = false;
+      return {
+        initial: siteUiState?.siteCheckIgnored ?? [],
+        // Not remembered, the change is logged, and Site Check puts the list back and says so
+        // (`putBack`), unless a later change holding it is saved instead (#2077).
+        save: async (ignored: readonly string[]) => {
+          const result = await callMain(
+            async () => {
+              const answer = await api.project.setUiState(siteSession(), {
+                siteCheckIgnored: [...ignored],
+              });
+              if (answer.status === "failed" && answer.reason === "unknown") {
+                throw new AnsweredFalse(answer.reason);
+              }
+              return answer;
+            },
+            { context: "siteCheck.ignored" },
+          );
+          if (result === undefined) return false;
+          // A read-only site can't remember anything, which isn't a failure: what the person
+          // ignored stands while it's open, and they're told once how to keep it.
+          if (result.status === "failed" && result.reason === "read-only" && !toldReadOnly) {
+            toldReadOnly = true;
+            toast.error(t("siteCheck.ignore.readOnly"));
+          }
+          // Saved, read-only, or the window's site closed or replaced (`no-site`,
+          // `stale-session`), where there's nothing to remember it with and nothing to put back.
+          return true;
+        },
+        putBack: () => toast.error(t("siteCheck.ignore.failed")),
+      };
+    }),
     // What the latest check lists to fix, for the export's and Publish's reports (#1171).
     provide(SiteCheckToFix, () => createStore<number>()(() => 0)),
   ],
@@ -62,15 +86,15 @@ export const siteCheckArea: Area<WindowContext> = {
       titleBar: commands,
       // A guide's page (3.17), by its name: main knows the address.
       openGuide: (guide) => {
-        api.app
-          .openGuide(guide)
-          .then((opened) => {
-            if (!opened) toast.error(t("siteCheck.guide.failed"));
-          })
-          .catch((error: unknown) => reportFailure("siteCheck.guide", error));
+        // Told whether it answers that it didn't open or fails: the person asked for it (#2077).
+        void openThroughMain(() => api.app.openGuide(guide), {
+          context: "siteCheck.guide",
+          failed: t("siteCheck.guide.failed"),
+        });
       },
       ignored: siteCheckIgnored.initial,
       saveIgnored: siteCheckIgnored.save,
+      onIgnoredPutBack: siteCheckIgnored.putBack,
       allowListConfirmed: codeTrust.allowListConfirmed,
       publishedYear,
       onNetlify,

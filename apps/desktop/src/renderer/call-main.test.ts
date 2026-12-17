@@ -1,6 +1,6 @@
 import { toast } from "@webforge/editor-ui";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { callMain } from "./call-main.js";
+import { callMain, openThroughMain } from "./call-main.js";
 import { setFailureLog } from "./log.js";
 
 afterEach(() => {
@@ -127,5 +127,49 @@ describe("a failure dropped without a word says why (#1971)", () => {
       ),
     );
     expect(unexplained).toEqual([]);
+  });
+});
+
+describe("a message read at the failure (#2077)", () => {
+  it("reads a function given as `failed` only when the call fails", async () => {
+    const { shown } = watch();
+    let started = false;
+    const failed = vi.fn(() => (started ? "It stopped partway." : "It didn't start."));
+    await callMain(async () => "done", { context: "publish", failed });
+    expect(failed).not.toHaveBeenCalled();
+    await callMain(
+      async () => {
+        started = true;
+        throw new Error("lost");
+      },
+      { context: "publish", failed },
+    );
+    expect(shown).toHaveBeenCalledExactlyOnceWith("It stopped partway.");
+  });
+});
+
+describe("openThroughMain (#2077)", () => {
+  const options = { context: "help.open", failed: "The help page couldn't be opened." };
+
+  it("says nothing when it opened", async () => {
+    const { log, shown } = watch();
+    await expect(openThroughMain(async () => true, options)).resolves.toBe(true);
+    expect(log).not.toHaveBeenCalled();
+    expect(shown).not.toHaveBeenCalled();
+  });
+
+  it("logs a false as answered false, and says so", async () => {
+    const { log, shown } = watch();
+    await expect(openThroughMain(async () => false, options)).resolves.toBe(false);
+    expect(log).toHaveBeenCalledExactlyOnceWith("help.open", "AnsweredFalse not-opened");
+    expect(shown).toHaveBeenCalledExactlyOnceWith(options.failed);
+  });
+
+  it("logs a failure by its code, and says so", async () => {
+    const { log, shown } = watch();
+    const failure = Object.assign(new Error("x"), { code: "EPERM" });
+    await expect(openThroughMain(() => Promise.reject(failure), options)).resolves.toBe(false);
+    expect(log).toHaveBeenCalledExactlyOnceWith("help.open", "Error EPERM");
+    expect(shown).toHaveBeenCalledExactlyOnceWith(options.failed);
   });
 });

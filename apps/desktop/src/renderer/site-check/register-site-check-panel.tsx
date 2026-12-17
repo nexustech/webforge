@@ -41,8 +41,10 @@ type SiteCheckPanelOptions = {
   readonly openGuide: (guide: SearchGuide) => void;
   /** What the person ignored for the open site, as main loaded it. */
   readonly ignored: readonly string[];
-  /** Remembers what is ignored with the open site. */
-  readonly saveIgnored: (ignored: readonly string[]) => void;
+  /** Remembers what is ignored with the open site; answers whether the change stands. */
+  readonly saveIgnored: (ignored: readonly string[]) => Promise<boolean>;
+  /** Says a change wasn't remembered, once the list is put back as it was (#2077). */
+  readonly onIgnoredPutBack?: () => void;
   /** Download and bundle (3.9): its *Fix* for a file from another website. */
   readonly bundle?: BundleActions;
   /** Whether the owner has confirmed the addresses Settings allow (#649). */
@@ -78,6 +80,7 @@ export function registerSiteCheckPanel(
     openGuide,
     ignored,
     saveIgnored,
+    onIgnoredPutBack,
     bundle,
     allowListConfirmed,
     publishedYear,
@@ -90,6 +93,7 @@ export function registerSiteCheckPanel(
   const siteCheck = createSiteCheck(session.history.document, {
     ignored,
     saveIgnored,
+    ...(onIgnoredPutBack === undefined ? {} : { onPutBack: onIgnoredPutBack }),
     ...(allowListConfirmed === undefined ? {} : { allowListConfirmed }),
     ...(publishedYear === undefined ? {} : { publishedYear }),
     ...(onNetlify === undefined ? {} : { onNetlify }),

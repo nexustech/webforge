@@ -1,7 +1,6 @@
-import { toast } from "@webforge/editor-ui";
 import { reason, t } from "@webforge/i18n";
+import { callMain } from "../call-main.js";
 import type { Area, WindowContext } from "../editor/areas.js";
-import { reportFailure } from "../log.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { availability, type CommandRegistry } from "../shell/commands.js";
 import { siteSession } from "../storage/index.js";
@@ -18,11 +17,15 @@ export function registerCloseSiteCommand(
 ): () => void {
   const run = async () => {
     registry.update(COMMAND_IDS.closeSite, availability(reason("site.close.closing")));
-    try {
-      await close();
-    } catch (error) {
-      reportFailure("site.close", error);
-      toast.error(t("site.closeFailed"));
+    // `true` once closed: `close` answers nothing, and the window starts over only if it closed.
+    const closed = await callMain(
+      async () => {
+        await close();
+        return true;
+      },
+      { context: "site.close", failed: t("site.closeFailed") },
+    );
+    if (closed === undefined) {
       registry.update(COMMAND_IDS.closeSite, { enabled: true });
       return;
     }
