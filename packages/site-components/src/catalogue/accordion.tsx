@@ -10,6 +10,7 @@ import {
   entranceBehaviours,
   entranceClasses,
 } from "../motion.js";
+import { starterItems } from "../section-items.js";
 
 /** The `<details name>` its items share while only one may be open at a time, else none. */
 const AccordionGroupContext = createContext<string | undefined>(undefined);
@@ -37,15 +38,15 @@ const accordion = defineComponent({
   // Three sample items, so a new Accordion is edited rather than built (as the FAQ's, #1012).
   defaults: {
     oneOpen: false,
-    items: [1, 2, 3].map((number) => ({
-      type: "AccordionItem",
-      props: {
-        // Placing the element gives every item an id of its own.
-        id: `accordion-item-${number}`,
+    items: starterItems(
+      "AccordionItem",
+      "accordion-item",
+      [1, 2, 3].map((number) => ({
         title: t("starter.accordionItemTitle", { number }),
         text: `<p>${t("starter.accordionItemText")}</p>`,
-      },
-    })),
+      })),
+      1,
+    ),
   },
   behaviours: (values) => entranceBehaviours(values),
   render: ({ id, values, slots }) => {

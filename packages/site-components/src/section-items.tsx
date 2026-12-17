@@ -1,3 +1,4 @@
+import type { NodeDoc } from "@webforge/model";
 import { createContext, type ReactNode, useContext } from "react";
 
 // What a section with items tells each of them, and the items it is placed with (#1997): every
@@ -38,4 +39,22 @@ export function createItemsContext<Layout extends string>(fallback: Layout) {
   }
   const useItems = (): SectionItems<Layout> => useContext(Context);
   return [ItemsLayout, useItems] as const;
+}
+
+/**
+ * The items a section, or an element with items, is placed with (#1997): one `type` for each of
+ * `props`, with the id `<idPrefix>-<n>`, counted from `first` (0 unless said). Placing it gives
+ * each one an id of its own; these are the ids a stored site keeps until then, so a list's prefix
+ * and count never change.
+ */
+export function starterItems(
+  type: string,
+  idPrefix: string,
+  props: readonly Readonly<Record<string, unknown>>[],
+  first = 0,
+): readonly NodeDoc[] {
+  return props.map((own, index) => ({
+    type,
+    props: { id: `${idPrefix}-${first + index}`, ...own },
+  }));
 }

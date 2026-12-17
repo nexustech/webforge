@@ -7,7 +7,7 @@ import type { ComponentDef } from "../library.js";
 import { CARD_HOVER_FIELDS, hoverClasses } from "../motion.js";
 import { optionsOf } from "../options.js";
 import type { RenderContext } from "../schema.js";
-import { createItemsContext } from "../section-items.js";
+import { createItemsContext, starterItems } from "../section-items.js";
 import { BodyText, ButtonLink, SectionHeader, SectionTitle } from "../typography.js";
 
 const PRICING_LAYOUTS = ["cards", "list"] as const;
@@ -54,11 +54,10 @@ const pricing = defineSection({
     contentWidth: "wide",
     title: t("starter.pricingTitle"),
     text: `<p>${t("starter.pricingText")}</p>`,
-    items: STARTER_PLANS.map((plan, index) => ({
-      type: "PricingPlan",
-      props: {
-        // Placing the section gives every plan an id of its own.
-        id: `pricing-plan-${index}`,
+    items: starterItems(
+      "PricingPlan",
+      "pricing-plan",
+      STARTER_PLANS.map((plan) => ({
         name: t(plan.name),
         price: t(plan.price),
         period: t("starter.planPeriod"),
@@ -66,8 +65,8 @@ const pricing = defineSection({
         buttonLabel: t("starter.planButton"),
         featured: plan.featured,
         badge: t("starter.planBadge"),
-      },
-    })),
+      })),
+    ),
   },
   frame: () => "bg-base-100",
   render: ({ values, slots }) => {

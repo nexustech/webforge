@@ -9,7 +9,7 @@ import { CARD_HOVER_FIELDS, hoverClasses } from "../motion.js";
 import { optionsOf } from "../options.js";
 import { PlacedPicture, pictureField } from "../picture.js";
 import type { RenderContext } from "../schema.js";
-import { createItemsContext } from "../section-items.js";
+import { createItemsContext, starterItems } from "../section-items.js";
 import { BodyText, SectionHeader, SectionTitle } from "../typography.js";
 
 const TEAM_LAYOUTS = ["cards", "round", "list"] as const;
@@ -47,16 +47,15 @@ const team = defineSection({
     contentWidth: "wide",
     title: t("starter.teamTitle"),
     text: `<p>${t("starter.teamText")}</p>`,
-    items: [0, 1, 2].map((index) => ({
-      type: "TeamMember",
-      props: {
-        // Placing the section gives every person an id of its own.
-        id: `team-member-${index}`,
+    items: starterItems(
+      "TeamMember",
+      "team-member",
+      [0, 1, 2].map(() => ({
         name: t("starter.teamMemberName"),
         role: t("starter.teamMemberRole"),
         text: `<p>${t("starter.teamMemberText")}</p>`,
-      },
-    })),
+      })),
+    ),
   },
   frame: () => "bg-base-100",
   render: ({ values, slots }) => {

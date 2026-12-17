@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { defineComponent } from "../define.js";
 import { contentWidthClass, defineSection, TEXT_FIELD, TITLE_FIELD } from "../frame.js";
 import type { ComponentDef } from "../library.js";
+import { starterItems } from "../section-items.js";
 import { BodyText, LEAD_TEXT_CLASSES, SectionHeader, SectionTitle } from "../typography.js";
 
 /** The starter menu: two groups of a café's dishes and drinks, each a key for its words. */
@@ -55,17 +56,16 @@ const menu = defineSection({
     contentWidth: "narrow",
     title: t("starter.menuTitle"),
     text: `<p>${t("starter.menuText")}</p>`,
-    items: STARTER_ITEMS.map((item, index) => ({
-      type: "MenuItem",
-      // Placing the section gives every item an id of its own.
-      props: {
-        id: `menu-item-${index}`,
+    items: starterItems(
+      "MenuItem",
+      "menu-item",
+      STARTER_ITEMS.map((item) => ({
         heading: item.heading === undefined ? "" : t(item.heading),
         name: t(item.name),
         price: t(item.price),
         description: `<p>${t(item.description)}</p>`,
-      },
-    })),
+      })),
+    ),
   },
   frame: () => "bg-base-100",
   render: ({ values, slots }) => {

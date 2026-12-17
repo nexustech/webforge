@@ -10,7 +10,7 @@ import { CARD_HOVER_FIELDS, hoverClasses } from "../motion.js";
 import { optionsOf } from "../options.js";
 import { PlacedPicture, pictureField } from "../picture.js";
 import type { RenderContext } from "../schema.js";
-import { createItemsContext } from "../section-items.js";
+import { createItemsContext, starterItems } from "../section-items.js";
 import { BODY_TEXT_CLASSES, SectionHeader } from "../typography.js";
 
 const TESTIMONIALS_LAYOUTS = ["cards", "large", "photos"] as const;
@@ -46,16 +46,15 @@ const testimonials = defineSection({
   defaults: {
     contentWidth: "wide",
     title: t("starter.testimonialsTitle"),
-    items: [0, 1, 2].map((index) => ({
-      type: "Testimonial",
-      props: {
-        // Placing the section gives every testimonial an id of its own.
-        id: `testimonial-${index}`,
+    items: starterItems(
+      "Testimonial",
+      "testimonial",
+      [0, 1, 2].map(() => ({
         quote: t("starter.testimonialQuote"),
         name: t("starter.testimonialName"),
         role: t("starter.testimonialRole"),
-      },
-    })),
+      })),
+    ),
   },
   frame: () => "bg-base-100",
   render: ({ values, slots }) => {

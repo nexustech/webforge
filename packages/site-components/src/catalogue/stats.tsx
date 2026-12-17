@@ -5,7 +5,7 @@ import { defineComponent } from "../define.js";
 import { contentWidthClass, defineSection, TEXT_FIELD, TITLE_FIELD } from "../frame.js";
 import type { ComponentDef } from "../library.js";
 import { optionsOf } from "../options.js";
-import { createItemsContext } from "../section-items.js";
+import { createItemsContext, starterItems } from "../section-items.js";
 import { SectionHeader } from "../typography.js";
 
 const STATS_LAYOUTS = ["row", "cards", "split"] as const;
@@ -41,11 +41,11 @@ const stats = defineSection({
     contentWidth: "wide",
     title: t("starter.statsTitle"),
     text: `<p>${t("starter.statsText")}</p>`,
-    items: STARTER_STATS.map((stat, index) => ({
-      type: "Stat",
-      // Placing the section gives every stat an id of its own.
-      props: { id: `stat-${index}`, number: t(stat.number), label: t(stat.label) },
-    })),
+    items: starterItems(
+      "Stat",
+      "stat",
+      STARTER_STATS.map((stat) => ({ number: t(stat.number), label: t(stat.label) })),
+    ),
   },
   frame: () => "bg-base-100",
   render: ({ values, slots }) => {

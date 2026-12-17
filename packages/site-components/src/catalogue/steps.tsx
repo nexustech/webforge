@@ -4,7 +4,7 @@ import { defineComponent } from "../define.js";
 import { contentWidthClass, defineSection, TEXT_FIELD, TITLE_FIELD } from "../frame.js";
 import type { ComponentDef } from "../library.js";
 import { optionsOf } from "../options.js";
-import { createItemsContext } from "../section-items.js";
+import { createItemsContext, starterItems } from "../section-items.js";
 import { BodyText, SectionHeader, SectionTitle } from "../typography.js";
 
 const STEPS_LAYOUTS = ["steps", "timeline"] as const;
@@ -52,11 +52,11 @@ const steps = defineSection({
     contentWidth: "wide",
     title: t("starter.stepsTitle"),
     text: `<p>${t("starter.stepsText")}</p>`,
-    items: STARTER_STEPS.map((step, index) => ({
-      type: "Step",
-      // Placing the section gives every step an id of its own.
-      props: { id: `step-${index}`, title: t(step.title), text: `<p>${t(step.text)}</p>` },
-    })),
+    items: starterItems(
+      "Step",
+      "step",
+      STARTER_STEPS.map((step) => ({ title: t(step.title), text: `<p>${t(step.text)}</p>` })),
+    ),
   },
   frame: () => "bg-base-100",
   render: ({ values, slots }) => {

@@ -33,6 +33,7 @@ import { Picture, pictureRatio, placedPicture } from "../picture.js";
 import { opensLarger, PICTURE_LINK_FIELD, pictureLinkAttributes } from "../picture-link.js";
 import { PREVIEW_ATTRIBUTE } from "../previews.js";
 import type { FieldDef, ResolvedImage } from "../schema.js";
+import { starterItems } from "../section-items.js";
 import { SocialLogo, socialName } from "../social-icons.js";
 import { BODY_TEXT_CLASSES, BUTTON_CLASSES } from "../typography.js";
 import {
@@ -547,19 +548,19 @@ const columns = defineComponent({
   },
   behaviours: entranceBehaviours,
   defaults: {
-    columns: [0, 1].map((index) => ({
-      type: "Column",
-      props: {
-        // Placing a Columns gives every element in it an id of its own.
-        id: `column-${index}`,
+    columns: starterItems(
+      "Column",
+      "column",
+      [0, 1].map((index) => ({
+        // Its Text's id is the column's with `-text`.
         content: [
           {
             type: "Text",
             props: { id: `column-${index}-text`, text: `<p>${t("starter.columnText")}</p>` },
           },
         ],
-      },
-    })),
+      })),
+    ),
     layout: { $responsive: { desktop: "equal", mobile: "stacked" } },
     gap: "medium",
   },

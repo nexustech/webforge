@@ -6,7 +6,7 @@ import { type ComponentDef, linkAttributes, linkValue } from "../library.js";
 import { optionsOf } from "../options.js";
 import { Picture, pictureField, placedPicture } from "../picture.js";
 import type { RenderContext } from "../schema.js";
-import { createItemsContext } from "../section-items.js";
+import { createItemsContext, starterItems } from "../section-items.js";
 import { SectionTitle } from "../typography.js";
 
 const LOGOS_LAYOUTS = ["row", "grid"] as const;
@@ -34,11 +34,7 @@ const logos = defineSection({
   defaults: {
     contentWidth: "wide",
     title: t("starter.logosTitle"),
-    items: [0, 1, 2, 3].map((index) => ({
-      type: "Logo",
-      // Placing the section gives every logo an id of its own.
-      props: { id: `logo-${index}` },
-    })),
+    items: starterItems("Logo", "logo", [{}, {}, {}, {}]),
   },
   frame: () => "bg-base-100",
   render: ({ values, slots }) => {

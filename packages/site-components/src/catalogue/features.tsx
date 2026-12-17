@@ -7,7 +7,7 @@ import { LucideIcon } from "../icons.js";
 import type { ComponentDef } from "../library.js";
 import { CARD_HOVER_FIELDS, hoverClasses } from "../motion.js";
 import { optionsOf } from "../options.js";
-import { createItemsContext } from "../section-items.js";
+import { createItemsContext, starterItems } from "../section-items.js";
 import { BodyText, SectionHeader, SectionTitle } from "../typography.js";
 
 const FEATURES_LAYOUTS = ["cards", "centred", "list"] as const;
@@ -67,16 +67,15 @@ const features = defineSection({
     contentWidth: "wide",
     title: t("starter.featuresTitle"),
     text: `<p>${t("starter.featuresText")}</p>`,
-    items: STARTER_ICONS.map((icon, index) => ({
-      type: "Feature",
-      props: {
-        // Placing the section gives every feature an id of its own.
-        id: `feature-${index}`,
+    items: starterItems(
+      "Feature",
+      "feature",
+      STARTER_ICONS.map((icon) => ({
         icon,
         title: t("starter.featureTitle"),
         text: `<p>${t("starter.featureText")}</p>`,
-      },
-    })),
+      })),
+    ),
   },
   frame: () => "bg-base-100",
   render: ({ values, slots }) => {

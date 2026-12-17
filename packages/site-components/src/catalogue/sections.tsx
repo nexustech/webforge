@@ -16,7 +16,7 @@ import {
 import type { ComponentDef } from "../library.js";
 import { optionsOf } from "../options.js";
 import { Picture, pictureField, pictureToDraw } from "../picture.js";
-import { createItemsContext } from "../section-items.js";
+import { createItemsContext, starterItems } from "../section-items.js";
 import { BodyText, ButtonLink, SectionHeader, SectionLead, SectionTitle } from "../typography.js";
 
 /** Where a Hero's text sits: centred, or on the left. */
@@ -519,21 +519,20 @@ const faq = defineSection({
   defaults: {
     title: t("starter.faqTitle"),
     contentWidth: "narrow",
-    items: (
-      [
-        ["starter.faqQuestion", "starter.faqAnswer"],
-        ["starter.faqQuestion2", "starter.faqAnswer2"],
-        ["starter.faqQuestion3", "starter.faqAnswer3"],
-      ] as const
-    ).map(([question, answer], index) => ({
-      type: "FaqItem",
-      props: {
-        // Placing the section gives every question an id of its own.
-        id: `faq-item-${index}`,
+    items: starterItems(
+      "FaqItem",
+      "faq-item",
+      (
+        [
+          ["starter.faqQuestion", "starter.faqAnswer"],
+          ["starter.faqQuestion2", "starter.faqAnswer2"],
+          ["starter.faqQuestion3", "starter.faqAnswer3"],
+        ] as const
+      ).map(([question, answer]) => ({
         question: t(question),
         answer: `<p>${t(answer)}</p>`,
-      },
-    })),
+      })),
+    ),
   },
   frame: () => "bg-base-100",
   render: ({ values, slots }) => {
