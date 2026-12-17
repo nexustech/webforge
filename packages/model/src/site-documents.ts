@@ -29,8 +29,8 @@ const SITE_FIELDS = keysOf(SITE_FIELD_SCHEMAS);
 type SiteField = (typeof SITE_FIELDS)[number];
 
 /**
- * What a {@link SiteDocument} can hold: the one list of document kinds, shared by storage and the
- * IPC layer.
+ * What a {@link SiteDocument} can hold: the one list of document kinds, which a change's `put`
+ * names ({@link siteDocumentChangeSchema}).
  */
 const SITE_DOCUMENT_KINDS = ["site", ...PARTS, "page"] as const;
 

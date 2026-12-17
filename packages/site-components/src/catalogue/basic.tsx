@@ -113,7 +113,7 @@ const heading = defineComponent({
     size: {
       kind: "select",
       label: t("field.size"),
-      options: SIZES.map((size) => ({ label: t(`field.size.${size}`), value: size })),
+      options: optionsOf("field.size.", SIZES),
     },
     color: {
       kind: "color",

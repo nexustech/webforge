@@ -48,11 +48,12 @@ export function t<K extends ComponentMessageKey>(
 
 /**
  * A field's or a list's options from its values, each labelled by the key `prefix` + value (#1975,
- * #2578): `optionsOf("field.look.size.", SIZES)`. The prefix ends in a dot, which is how
+ * #2578): `optionsOf("field.look.size.", SIZES)`. A value may be a number, as a font weight is
+ * (#2586). The prefix ends in a dot, which is how
  * `pnpm ui-strings` counts the keys it starts as read (#1976), and every key it makes must be in
  * the catalogue, the editor's words or the site components', or the call doesn't compile.
  */
-export function optionsOf<const Prefix extends `${string}.`, const Value extends string>(
+export function optionsOf<const Prefix extends `${string}.`, const Value extends string | number>(
   prefix: Prefix,
   values: readonly Value[] & (`${Prefix}${Value}` extends ComponentMessageKey ? unknown : never),
 ): { label: string; value: Value }[] {
@@ -60,7 +61,7 @@ export function optionsOf<const Prefix extends `${string}.`, const Value extends
 }
 
 /** `prefix` + `value` as the catalogue's key, which {@link optionsOf}'s type has checked. */
-function labelKey(prefix: string, value: string): ComponentMessageKey {
+function labelKey(prefix: string, value: string | number): ComponentMessageKey {
   return `${prefix}${value}` as ComponentMessageKey;
 }
 
