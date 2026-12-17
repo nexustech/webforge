@@ -4,7 +4,7 @@ id: find-and-replace
 title: Find and Replace
 summary: Find text anywhere on your site and change it everywhere at once, or one place at a time.
 related: [editing-on-the-page, header-and-footer, pages, blog, site-settings, undo-and-history]
-updated: 2026-11-29
+updated: 2026-12-16
 ---
 
 # Find and Replace
@@ -45,7 +45,7 @@ Type the new text in **Replace with**, then:
 - **Replace**, beside a match, changes that one match only;
 - **Replace All** changes every match on the list. With nothing found it's greyed out, and says why when you point at it or reach it with Tab.
 
-When **Replace All** changes more than one page, {appName} asks first, says how many pages will change, and saves a version of your site before it does.
+When **Replace All** changes more than one page, {appName} asks first, says how many pages will change, and saves a version of your site before it does. With **Ask before changes that reach beyond this page** in [Settings](settings.md#interface) off, it doesn't ask; a message says how many pages changed, with **Undo**.
 
 Either way, it's one step in [Undo History](undo-and-history.md), named after the change ("Replaced 'Smith' with 'Smyth' in 4 places"), so **Undo** puts everything back at once.
 

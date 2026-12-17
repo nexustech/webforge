@@ -80,6 +80,33 @@ describe("Settings › App › Interface › Text size (#1015)", () => {
   });
 });
 
+describe("Settings › App › Interface › Ask before changes that reach beyond this page (#2543)", () => {
+  it("shows the person's choice, saves a change to it at once, and nothing when it's kept", () => {
+    const preferences = preferencesForTest();
+    const { part } = appPart("interface", "1.0.0", preferences);
+    expect(part.form.initial).toMatchObject({ askFirst: true });
+    expect(fieldsOf(part).find((each) => each.name === "askFirst")).toMatchObject({
+      kind: "toggle",
+      label: "Ask before changes that reach beyond this page",
+    });
+    let changes = 0;
+    preferences.subscribe(() => {
+      changes += 1;
+    });
+
+    part.save({ ...part.form.initial, textSize: 1 });
+    expect(changes).toBe(0);
+    part.save({ ...part.form.initial, textSize: 1, askFirst: false });
+    expect(preferences.getState().preferences.askFirst).toBe(false);
+    expect(preferences.saved).toContainEqual({ askFirst: false });
+
+    // Opened again, it shows the choice as it is now.
+    expect(appPart("interface", "1.0.0", preferences).part.form.initial).toMatchObject({
+      askFirst: false,
+    });
+  });
+});
+
 describe("Settings › App › Updates says whether it looks for them itself (#1746)", () => {
   /** The channel's help, in a build that looks for updates by itself or not, or not said yet. */
   const help = (automatic: boolean | undefined) => {

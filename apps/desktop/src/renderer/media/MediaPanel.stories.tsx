@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { ImageMeta, MediaId, MediaMeta } from "@webforge/model";
 import { userEvent, within } from "storybook/test";
-import { sessionWith } from "../testing/fixtures.js";
+import { askFirstForTest, sessionWith } from "../testing/fixtures.js";
 import { MediaPanel } from "./MediaPanel.js";
 import { addMedia } from "./media-commands.js";
 
@@ -60,6 +60,7 @@ const meta = {
   component: MediaPanel,
   args: {
     session: sessionWithMedia(ITEMS),
+    askFirst: askFirstForTest(),
     media: {
       import: noImport,
       importFiles: async () => ({ result: { status: "canceled" }, withoutPath: [] }),

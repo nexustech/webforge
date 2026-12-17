@@ -42,8 +42,15 @@ export type EditKind = EngineEditKind;
  * How a step asks for its Undo toast (`EditOptions.announce`): not at all, with its label (`true`),
  * in its own words, or in its own words in place of the toast with the same `id`, still showing or
  * not: one notice for a run of changes to one thing (Theme Studio's look for Button, M1).
+ *
+ * `unasked`: a change made without the question D7 would have asked, as the person chose (#2543).
+ * Its notice stays longer, and closes as soon as another step comes after it, so its Undo never
+ * undoes a later change too.
  */
-export type Announcement = boolean | string | { readonly message: string; readonly id: string };
+export type Announcement =
+  | boolean
+  | string
+  | { readonly message: string; readonly id: string; readonly unasked?: true };
 
 /** Called for each new history entry (not for edits that merge into the current one). */
 type EntryListener = (
@@ -104,6 +111,13 @@ export type EditorSession = {
   /** Cancels the gesture in progress; false if there is none. */
   cancelGesture(): boolean;
   onEntryAdded(listener: EntryListener): Unsubscribe;
+  /**
+   * Announces the next step made in this task as `announce` says, given its label, in place of its
+   * own: for a change whose question was skipped (#2543), which its caller makes as the question
+   * would have let it. Dropped at the end of the task if no step came, so it never names a later,
+   * unrelated change.
+   */
+  announceNext(announce: (label: string) => Announcement): void;
   /**
    * Says the owner wrote `after` in place of `before` in a piece of the site's code (#649): a
    * Custom Code element's code, a part of Settings' Custom Code or its allowed addresses, each
@@ -203,13 +217,26 @@ export function createEditorSession(
     const { entries, cursor } = history.state.getState();
     return entries[cursor - 1];
   };
-  /** Runs `change` and reports the entry it added, if any. */
-  const reporting = (kind: EditKind, change: () => void, announced: Announcement = false) => {
+  /** What announces the next step instead of its own words ({@link EditorSession.announceNext}). */
+  let next: { readonly announce: (label: string) => Announcement } | undefined;
+  /**
+   * Runs `change` and reports the entry it added, if any. Only an edit takes what `next` announces:
+   * a gesture it ends first is a step of its own (#2543).
+   */
+  const reporting = (
+    kind: EditKind,
+    change: () => void,
+    announced: Announcement = false,
+    takesNext = false,
+  ) => {
     const before = currentEntry();
     change();
     const entry = currentEntry();
     if (entry !== undefined && entry.id !== before?.id) {
-      for (const listener of listeners) listener(entry, kind, announced);
+      const taken = takesNext ? next : undefined;
+      if (taken !== undefined) next = undefined;
+      const announcement = taken === undefined ? announced : taken.announce(entry.label);
+      for (const listener of listeners) listener(entry, kind, announcement);
     }
   };
   /**
@@ -244,7 +271,7 @@ export function createEditorSession(
     edit(kind, label, recipe, options) {
       commitGesture();
       const { apply, announce, ...runOptions } = options ?? {};
-      reporting(kind, () => history.run(label, recipe, runOptions), announce ?? false);
+      reporting(kind, () => history.run(label, recipe, runOptions), announce ?? false, true);
       if (apply === true && runOptions.selectionAfter !== undefined) {
         setSelection(runOptions.selectionAfter);
       }
@@ -275,6 +302,13 @@ export function createEditorSession(
       return () => {
         listeners.delete(listener);
       };
+    },
+    announceNext(announce) {
+      const armed = { announce };
+      next = armed;
+      setTimeout(() => {
+        if (next === armed) next = undefined;
+      }, 0);
     },
     codeWritten(before, after) {
       if (before === after) return;

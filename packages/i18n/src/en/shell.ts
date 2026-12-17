@@ -222,6 +222,10 @@ export const shell = {
   "settings.interface.dark": "Dark",
   "settings.interface.light": "Light",
   "settings.interface.level": "Editing",
+  // D7's questions, on by default (#2543): off, each change is made at once with Undo in its notice.
+  "settings.interface.askFirst": "Ask before changes that reach beyond this page",
+  "settings.interface.askFirstHelp":
+    "Such as deleting a page, switching the theme or replacing text everywhere. Off, each is made at once, and its notice offers Undo. A change Undo can't bring back always asks.",
   "settings.interface.simple": "Simple mode",
   "settings.interface.advanced": "Advanced mode",
   "settings.interface.levelHelp":
@@ -540,10 +544,21 @@ export const shell = {
   "shell.mode.design": "Design",
   "shell.mode.content": "Content",
   // Site-wide confirmations (D7, F-ED-14): actions that change more than the page shown.
+  // Each with the line its notice says once made without asking (#2543), from the same numbers.
   "confirm.siteWide.affectsOne": "1 page of your site will change. You can undo it afterwards.",
   "confirm.siteWide.affectsMany":
     "{count} pages of your site will change. You can undo it afterwards.",
+  "confirm.siteWide.changed.one": "1 page of your site changed",
+  "confirm.siteWide.changed.other": "{count} pages of your site changed",
   "confirm.siteWide.cancel": "Cancel",
   // An AI app's question (5.35, UA-2): allows this change, and lets the app work without asking.
   "confirm.siteWide.allowAlways": "Allow, and Don't Ask Again for an Hour",
+  // Ask before changes that reach beyond this page, off (#2543): the change made at once, with
+  // its notice: its step's label, then how far it reached, the question's own line in the past
+  // (each beside its question's), then Undo.
+  "confirm.siteWide.done": "{label} · {reach}",
+  // A question's tick, ticked and confirmed: the person's Ask before changes… goes off (#2543).
+  "confirm.dontAskAgain": "Don't ask me again",
+  "confirm.askFirstOff":
+    "{appName} won't ask before changes like this. Turn it back on in Settings › Interface.",
 } as const;

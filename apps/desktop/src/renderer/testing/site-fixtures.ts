@@ -1,6 +1,6 @@
 import { createStore } from "zustand/vanilla";
 import type { PagesPanelDeps, PostImports, SitePanelDeps } from "../site/register-site-panel.js";
-import { siteWideForTest } from "./fixtures.js";
+import { askFirstForTest, siteWideForTest } from "./fixtures.js";
 
 /** *Import Posts…* for a test or a story (6.10b): the system's dialog cancelled, nothing said. */
 function postImportsForTest(): PostImports {
@@ -17,6 +17,7 @@ export function sitePanelDepsForTest(deps: Partial<SitePanelDeps> = {}): SitePan
     siteWide: siteWideForTest(),
     publishedYear: createStore<number | undefined>(() => undefined),
     imports: postImportsForTest(),
+    askFirst: askFirstForTest(),
     ...deps,
   };
 }

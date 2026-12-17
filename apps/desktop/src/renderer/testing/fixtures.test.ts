@@ -22,6 +22,7 @@ describe("siteWideForTest (#2011)", () => {
     confirm: "Delete",
     destructive: true,
     affectedPages: 2,
+    skippable: false,
   };
 
   it("answers with agree, which a test can change between questions, and keeps what it asked", async () => {
@@ -93,6 +94,7 @@ describe("registriesForTest (#2011)", () => {
         confirm: "Delete",
         destructive: true,
         affectedPages: 2,
+        skippable: false,
       }),
     ).toBe(true);
     canvas.outline("a");

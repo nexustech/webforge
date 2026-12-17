@@ -4,7 +4,7 @@ id: version-history
 title: Version History
 summary: Save a version of your whole site, and go back to it, preview it, publish it again or open it as a new site.
 related: [undo-and-history, saving-and-backups, publish, settings, what-you-get]
-updated: 2026-12-09
+updated: 2026-12-17
 ---
 
 # Version History
@@ -41,12 +41,12 @@ Versions you save yourself are always kept, until you delete them.
 Click **…** beside a version, or right-click the version:
 
 - **Preview:** opens the version in your browser, as it was. You can look but not change it, and the site you're editing doesn't change.
-- **Restore…:** every page goes back to how it was then. {appName} asks first, and saves a version of the site as it is now before it restores. If it takes more than a second, a notice says _Restoring “name”…_ until it's done. The restore is one step you can [undo](undo-and-history.md).
+- **Restore…:** every page goes back to how it was then. {appName} asks first, and saves a version of the site as it is now before it restores. With **Ask before changes that reach beyond this page** in [Settings](settings.md#interface) off, it's **Restore**, and a message after it offers **Undo**. If it takes more than a second, a notice says _Restoring “name”…_ until it's done. The restore is one step you can [undo](undo-and-history.md).
 - **Republish…:** puts the version on your web host again, in place of what's there, without changing the site you're editing. See [Publishing an earlier version](#publishing-an-earlier-version).
 - **Open as New Site…:** saves the version as a separate site, with its own file, and opens it. Its publish destinations aren't copied.
 - **Rename…:** gives the version a name of your own. See [Renaming a version](#renaming-a-version).
 - **Keep This Version:** for a version {appName} saved, so it's never deleted with the oldest. See [Keeping a version saved for you](#keeping-a-version-saved-for-you).
-- **Delete…:** deletes the version, after asking. This can't be undone, but your site itself doesn't change.
+- **Delete…:** deletes the version, after asking. This can't be undone, so it always asks, even with **Ask before changes that reach beyond this page** off. Your site itself doesn't change.
 
 ## Renaming a version
 

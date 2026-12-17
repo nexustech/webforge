@@ -7,7 +7,7 @@ import {
   type AssistantEvent,
   type DraftRequest,
 } from "../../shared/ipc/assistant.js";
-import type { ToolClient } from "./assistant-loop.js";
+import type { ToolClient } from "./assistant-calls.js";
 import { createAssistantService } from "./assistant-service.js";
 
 const SESSION = "1c2d3e4f-5a6b-4c7d-8e9f-a0b1c2d3e4f5";

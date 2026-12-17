@@ -22,6 +22,7 @@ import {
   parseWindowsProcesses,
   pathsIn,
   scanMachine,
+  WINDOWS_LIST,
   workingDirectory,
 } from "./heavy-run-scan.js";
 
@@ -574,6 +575,21 @@ describe("parsing the process lists", () => {
     ]);
   });
 
+  it("asks PowerShell for UTF-8, as the console's code page breaks the JSON (#2568)", () => {
+    // The guard: the list's command sets UTF-8 output before anything else runs.
+    expect(
+      WINDOWS_LIST.startsWith("[Console]::OutputEncoding = [System.Text.Encoding]::UTF8;"),
+    ).toBe(true);
+    // Recorded on the shared machine: in the code page, a command line's curly quotes came back
+    // straight and unescaped, so the list didn't parse. In UTF-8 they come through as they are.
+    const codePage = `[{"ProcessId":6,"ParentProcessId":4,"CommandLine":"bash -c 'echo "About us"'","Started":null}]`;
+    expect(() => parseWindowsProcesses(codePage)).toThrow();
+    const utf8 = `[{"ProcessId":6,"ParentProcessId":4,"CommandLine":"bash -c 'echo \u201cAbout us\u201d'","Started":null}]`;
+    expect(parseWindowsProcesses(utf8)).toEqual([
+      { pid: 6, ppid: 4, command: "bash -c 'echo \u201cAbout us\u201d'", started: undefined },
+    ]);
+  });
+
   it("reads ps's lines, dating each from its elapsed time", () => {
     const now = new Date("2026-11-30T12:00:00Z");
     const text = [
@@ -621,7 +637,7 @@ describe("gathering", () => {
       7,
     );
     expect(calls.at(-1)).toMatch(
-      /^powershell\.exe -NoProfile -NonInteractive -Command Get-CimInstance/,
+      /^powershell\.exe -NoProfile -NonInteractive -Command \[Console\]::OutputEncoding = .*; Get-CimInstance/,
     );
     expect(
       await listProcesses("linux", fake({ ps: "  5  1 00:01 pnpm bench\n" }), new Date()),

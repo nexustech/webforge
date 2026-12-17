@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 import { createPanelRegistry } from "../shell/panels.js";
-import { sessionWith, siteWideForTest } from "../testing/fixtures.js";
+import { sessionWith, siteWideForTest, skippedNoticesForTest } from "../testing/fixtures.js";
 import { pagesPanelDepsForTest, sitePanelDepsForTest } from "../testing/site-fixtures.js";
 import { pagesPanelActions, registerSitePanel } from "./register-site-panel.js";
 
@@ -126,9 +126,30 @@ describe("Site panel", () => {
       description: "This deletes the page and its content.",
       confirm: "Delete Page",
       destructive: false,
+      skippable: true,
       affectedPages: 3,
     });
     expect(session.history.entries().at(-1)?.label).toBe("Deleted page “About”");
+  });
+
+  it("deletes a page at once with Ask before changes… off, saying so, and Undo brings it back (#2543)", async () => {
+    const session = sessionWith();
+    const siteWide = siteWideForTest({ askFirst: false });
+    const notices = skippedNoticesForTest(siteWide, session);
+    const actions = pagesPanelActions(session, pagesPanelDepsForTest({ siteWide }));
+    actions.add("About");
+    const about = session.ui.getState().pageId;
+    const before = session.history.document.getState();
+
+    actions.remove(about);
+    await vi.waitFor(() =>
+      expect(session.history.document.getState().pages[about]).toBeUndefined(),
+    );
+
+    expect(siteWide.asked).toEqual([]);
+    expect(notices).toEqual(["Deleted page “About” · 3 pages of your site changed"]);
+    expect(session.history.undo()).toBe(true);
+    expect(session.history.document.getState()).toEqual(before);
   });
 
   it("binds every action to the session as one undo step", async () => {

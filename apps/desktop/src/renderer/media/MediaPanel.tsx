@@ -12,11 +12,12 @@ import {
   toast,
   WithTooltip,
 } from "@webforge/editor-ui";
-import { formatFileSize, t } from "@webforge/i18n";
+import { formatFileSize, plural, t } from "@webforge/i18n";
 import type { FileMeta, ImageMeta, MediaId, MediaMeta } from "@webforge/model";
 import { ImageIcon, ImagePlusIcon } from "lucide-react";
 import { type DragEvent, type KeyboardEvent, type PointerEvent, useId, useState } from "react";
 import { type MediaApi, mediaImageUrl } from "../../shared/ipc/media.js";
+import type { AskFirst } from "../editor/ask-first.js";
 import { runWithProgress } from "../editor/build-flow.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { useDocument } from "../editor/use-document.js";
@@ -44,6 +45,11 @@ import { mediaUsage, unplacedSharedUsage } from "./media-usage.js";
 /** Props of {@link MediaPanel}. */
 export type MediaPanelProps = {
   readonly session: EditorSession;
+  /**
+   * The person's *Ask before changes…* (#2543): off, deleting an image the site uses is made at
+   * once, with a notice that offers Undo. The window's (`AskingFirst`), `askFirstForTest()` in tests.
+   */
+  readonly askFirst: AskFirst;
   /** The preload API's Media calls (`ctx.api.media`), or a stand-in in tests and stories. */
   readonly media: Pick<MediaApi, "import" | "importFiles" | "choose">;
   /** Shows a message, e.g. why a file wasn't added; a toast by default. */
@@ -62,19 +68,60 @@ const ARROWS: Readonly<Record<string, { readonly x: number; readonly y: number }
   ArrowDown: { x: 0, y: FOCAL_STEP },
 };
 
-/** Why deleting `item` warns when only shared sections no page shows yet use it (F-ED-23). */
-function sharedUsageText(item: MediaMeta, shared: readonly string[]): string {
-  const [first] = shared;
-  const name = first ?? "";
-  const names = shared.map((each) => t("history.namedItem", { name: each })).join(", ");
-  if (item.kind === "file") {
-    return shared.length === 1
-      ? t("site.media.deleteDialog.linkedFromShared", { name })
-      : t("site.media.deleteDialog.linkedFromSharedMany", { names });
+/**
+ * Each question's line and its reach once done, by what's deleted (an image, or a file pages link
+ * to) and where it's used: whole keys, so the strings check sees each one read.
+ */
+const USAGE_KEYS = {
+  image: {
+    one: "site.media.deleteDialog.usedOnOne",
+    many: "site.media.deleteDialog.usedOnMany",
+    done: "site.media.deleteDialog.usedOn.done",
+    sharedOne: [
+      "site.media.deleteDialog.usedInShared",
+      "site.media.deleteDialog.usedInShared.done",
+    ],
+    sharedMany: [
+      "site.media.deleteDialog.usedInSharedMany",
+      "site.media.deleteDialog.usedInSharedMany.done",
+    ],
+  },
+  file: {
+    one: "site.media.deleteDialog.linkedFromOne",
+    many: "site.media.deleteDialog.linkedFromMany",
+    done: "site.media.deleteDialog.linkedFrom.done",
+    sharedOne: [
+      "site.media.deleteDialog.linkedFromShared",
+      "site.media.deleteDialog.linkedFromShared.done",
+    ],
+    sharedMany: [
+      "site.media.deleteDialog.linkedFromSharedMany",
+      "site.media.deleteDialog.linkedFromSharedMany.done",
+    ],
+  },
+} as const;
+
+/**
+ * Why deleting `item` warns: the question's line, and its notice's line once deleted without asking
+ * (#2543), from the same numbers. By the `pages` that use it, or else the shared sections no page
+ * shows yet that do (F-ED-23).
+ */
+function usageLines(
+  item: MediaMeta,
+  pages: number,
+  shared: readonly string[],
+): { readonly asked: string; readonly done: string } {
+  const keys = USAGE_KEYS[item.kind === "file" ? "file" : "image"];
+  if (pages > 0) {
+    return {
+      asked: t(pages === 1 ? keys.one : keys.many, { count: pages }),
+      done: plural(keys.done, pages),
+    };
   }
-  return shared.length === 1
-    ? t("site.media.deleteDialog.usedInShared", { name })
-    : t("site.media.deleteDialog.usedInSharedMany", { names });
+  const name = shared[0] ?? "";
+  const names = shared.map((each) => t("history.namedItem", { name: each })).join(", ");
+  const [asked, done] = shared.length === 1 ? keys.sharedOne : keys.sharedMany;
+  return { asked: t(asked, { name, names }), done: t(done, { name, names }) };
 }
 
 /**
@@ -85,6 +132,7 @@ function sharedUsageText(item: MediaMeta, shared: readonly string[]): string {
  */
 export function MediaPanel({
   session,
+  askFirst,
   media,
   notify = toast,
   imageUrl = mediaImageUrl,
@@ -253,6 +301,11 @@ export function MediaPanel({
               if (pages === 0 && shared.length === 0) {
                 deleteMedia(session, selected.id);
                 setSelectedId(undefined);
+              } else if (!askFirst.asks()) {
+                // Not asked, as the person chose: its notice says what used it, with Undo.
+                askFirst.skip(usageLines(selected, pages, shared).done);
+                deleteMedia(session, selected.id);
+                setSelectedId(undefined);
               } else {
                 setConfirming({ item: selected, pages, shared });
               }
@@ -264,15 +317,9 @@ export function MediaPanel({
         open={confirming !== undefined}
         title={t("site.media.deleteDialog.title", { name: confirming?.item.fileName ?? "" })}
         description={
-          confirming !== undefined && confirming.pages === 0
-            ? sharedUsageText(confirming.item, confirming.shared)
-            : confirming?.item.kind === "file"
-              ? confirming.pages === 1
-                ? t("site.media.deleteDialog.linkedFromOne")
-                : t("site.media.deleteDialog.linkedFromMany", { count: confirming.pages })
-              : confirming?.pages === 1
-                ? t("site.media.deleteDialog.usedOnOne")
-                : t("site.media.deleteDialog.usedOnMany", { count: confirming?.pages ?? 0 })
+          confirming === undefined
+            ? ""
+            : usageLines(confirming.item, confirming.pages, confirming.shared).asked
         }
         confirm={t("site.media.deleteDialog.confirm")}
         cancel={t("site.media.deleteDialog.cancel")}
@@ -286,6 +333,7 @@ export function MediaPanel({
           setConfirming(undefined);
         }}
         onCancel={() => setConfirming(undefined)}
+        dontAskAgain={askFirst.dontAskAgain}
       />
     </section>
   );

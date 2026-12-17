@@ -1,6 +1,7 @@
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import type { Locator } from "@playwright/test";
 
 /**
  * Where the setup project exports the fixture site for the browser projects to open. CI sets
@@ -105,3 +106,45 @@ export const TEMPLATES_DIR = join(EXPORTED_SITE_DIR, "templates");
  * made from can have changed (`WEBFORGE_EXPORT_TEMPLATES=0` otherwise, from `changes`' output).
  */
 export const CHECK_TEMPLATES = process.env.WEBFORGE_EXPORT_TEMPLATES !== "0";
+
+/** What {@link ended} reads: what was moving the element, and the style it ended in. */
+export type Ended = {
+  /** The property of each transition still running on the element when it was read. */
+  readonly transitions: readonly string[];
+  /** The name of each CSS animation running on it then (another kind, by its `id`). */
+  readonly animations: readonly string[];
+  /** Each property asked for, as `getComputedStyle` gives it once they ended. */
+  readonly style: Readonly<Record<string, string>>;
+};
+
+/**
+ * `target`'s style once whatever moves it has ended: every animation and transition on it finished
+ * at once, so no frame is waited for (#2537). In a page that draws no frames, as Windows CI's
+ * windows sometimes don't (#1671), a transition stands where it is, and a poll for its end waits
+ * for good. One that never ends, or runs at a playback rate of 0, can't be finished, and is left
+ * running; a paused one is finished. `properties` are CSS names (`box-shadow`).
+ */
+export function ended(target: Locator, properties: readonly string[]): Promise<Ended> {
+  return target.evaluate((element, names) => {
+    const running = element.getAnimations();
+    const transitions = running
+      .filter((animation) => animation instanceof CSSTransition)
+      .map((transition) => transition.transitionProperty);
+    const animations = running
+      .filter((animation) => !(animation instanceof CSSTransition))
+      .map((animation) =>
+        animation instanceof CSSAnimation ? animation.animationName : animation.id,
+      );
+    // `finish()` throws for these two.
+    for (const animation of running) {
+      const endless = animation.effect?.getComputedTiming().endTime === Number.POSITIVE_INFINITY;
+      if (!endless && animation.playbackRate !== 0) animation.finish();
+    }
+    const style = getComputedStyle(element);
+    return {
+      transitions,
+      animations,
+      style: Object.fromEntries(names.map((name) => [name, style.getPropertyValue(name)])),
+    };
+  }, properties);
+}
