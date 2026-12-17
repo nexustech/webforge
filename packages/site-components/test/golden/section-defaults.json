@@ -505,5 +505,220 @@
         }
       }
     ]
+  },
+  "Columns": {
+    "columns": [
+      {
+        "type": "Column",
+        "props": {
+          "id": "column-0",
+          "content": [
+            {
+              "type": "Text",
+              "props": {
+                "id": "column-0-text",
+                "text": "<p>Write something for this column.</p>"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "type": "Column",
+        "props": {
+          "id": "column-1",
+          "content": [
+            {
+              "type": "Text",
+              "props": {
+                "id": "column-1-text",
+                "text": "<p>Write something for this column.</p>"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "layout": {
+      "$responsive": {
+        "desktop": "equal",
+        "mobile": "stacked"
+      }
+    },
+    "gap": "medium"
+  },
+  "List": {
+    "items": [
+      {
+        "type": "ListItem",
+        "props": {
+          "id": "list-item-0",
+          "text": "List item"
+        }
+      },
+      {
+        "type": "ListItem",
+        "props": {
+          "id": "list-item-1",
+          "text": "List item"
+        }
+      },
+      {
+        "type": "ListItem",
+        "props": {
+          "id": "list-item-2",
+          "text": "List item"
+        }
+      }
+    ],
+    "style": "bullets"
+  },
+  "Form": {
+    "fields": [
+      {
+        "type": "FormField",
+        "props": {
+          "id": "form-name",
+          "kind": "text",
+          "label": "Name",
+          "required": true,
+          "options": []
+        }
+      },
+      {
+        "type": "FormField",
+        "props": {
+          "id": "form-email",
+          "kind": "email",
+          "label": "Email address",
+          "required": true,
+          "options": []
+        }
+      },
+      {
+        "type": "FormField",
+        "props": {
+          "id": "form-message",
+          "kind": "message",
+          "label": "Message",
+          "required": true,
+          "options": []
+        }
+      }
+    ],
+    "label": "Enquiry form",
+    "buttonLabel": "Send"
+  },
+  "Tabs": {
+    "tabs": [
+      {
+        "type": "Tab",
+        "props": {
+          "id": "tab-1",
+          "label": "Tab 1",
+          "content": [
+            {
+              "type": "Text",
+              "props": {
+                "id": "tab-1-text",
+                "text": "<p>Say what this tab is about.</p>"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "type": "Tab",
+        "props": {
+          "id": "tab-2",
+          "label": "Tab 2",
+          "content": [
+            {
+              "type": "Text",
+              "props": {
+                "id": "tab-2-text",
+                "text": "<p>Say what this tab is about.</p>"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "Accordion": {
+    "oneOpen": false,
+    "items": [
+      {
+        "type": "AccordionItem",
+        "props": {
+          "id": "accordion-item-1",
+          "title": "Item 1",
+          "text": "<p>What visitors see when they open this item.</p>"
+        }
+      },
+      {
+        "type": "AccordionItem",
+        "props": {
+          "id": "accordion-item-2",
+          "title": "Item 2",
+          "text": "<p>What visitors see when they open this item.</p>"
+        }
+      },
+      {
+        "type": "AccordionItem",
+        "props": {
+          "id": "accordion-item-3",
+          "title": "Item 3",
+          "text": "<p>What visitors see when they open this item.</p>"
+        }
+      }
+    ]
+  },
+  "Table": {
+    "columns": "2",
+    "heading1": "Item",
+    "heading2": "Price",
+    "heading3": "Notes",
+    "heading4": "",
+    "heading5": "",
+    "heading6": "",
+    "rows": [
+      {
+        "type": "TableRow",
+        "props": {
+          "id": "table-row-1",
+          "cell1": "Something you offer",
+          "cell2": "£10",
+          "cell3": "",
+          "cell4": "",
+          "cell5": "",
+          "cell6": ""
+        }
+      },
+      {
+        "type": "TableRow",
+        "props": {
+          "id": "table-row-2",
+          "cell1": "Something you offer",
+          "cell2": "£10",
+          "cell3": "",
+          "cell4": "",
+          "cell5": "",
+          "cell6": ""
+        }
+      },
+      {
+        "type": "TableRow",
+        "props": {
+          "id": "table-row-3",
+          "cell1": "Something you offer",
+          "cell2": "£10",
+          "cell3": "",
+          "cell4": "",
+          "cell5": "",
+          "cell6": ""
+        }
+      }
+    ]
   }
 }

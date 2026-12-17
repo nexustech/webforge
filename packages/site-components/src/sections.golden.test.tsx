@@ -56,8 +56,22 @@ describe("every section as placed (#1997)", () => {
   });
 
   it("is placed with the defaults it had, its starter items' ids included", async () => {
+    // Every section, and every other component placed with starter items (the Accordion's, a
+    // Columns' columns).
+    const withItems = Object.entries(siteLibrary.components)
+      .filter(
+        ([type, def]) =>
+          !SECTIONS.includes(type) &&
+          Object.entries(def.fields).some(
+            ([name, field]) =>
+              field.kind === "slot" &&
+              Array.isArray(def.defaults[name]) &&
+              (def.defaults[name] as unknown[]).length > 0,
+          ),
+      )
+      .map(([type]) => type);
     const defaults = Object.fromEntries(
-      SECTIONS.map((type) => [type, siteLibrary.components[type]?.defaults]),
+      [...SECTIONS, ...withItems].map((type) => [type, siteLibrary.components[type]?.defaults]),
     );
     await expect(`${JSON.stringify(defaults, null, 2)}\n`).toMatchFileSnapshot(
       "../test/golden/section-defaults.json",
