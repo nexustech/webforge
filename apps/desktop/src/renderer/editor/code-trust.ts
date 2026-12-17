@@ -4,6 +4,7 @@ import { createStore, type StoreApi } from "zustand/vanilla";
 import type { TrustApi } from "../../shared/ipc/trust.js";
 import { reportFailure } from "../log.js";
 import type { EditorSession } from "./editor-session.js";
+import { createGenerations } from "./generations.js";
 
 /**
  * The code trust step (#649, S1 and S6): a site's own code runs for its visitors, and in Preview in
@@ -126,12 +127,16 @@ export function createCodeTrust({
   };
 
   /** Asks whether the site's allowed addresses are trusted, for Site Check. */
-  let asked = 0;
+  // The latest check wins (#2499): one a later check overtook, or that answers after the site
+  // closed, sets nothing.
+  const allowListChecks = createGenerations(allowListConfirmed);
   const checkAllowList = async () => {
-    const mine = ++asked;
+    allowListChecks.end();
+    const set = allowListChecks.setter();
     const piece = allowListOf(session.history.document.getState());
     const confirmed = piece === undefined || (await untrustedOf([piece])).length === 0;
-    if (mine === asked) allowListConfirmed.setState(confirmed, true);
+    // The store holds the flag alone, so it's replaced.
+    set.replace(confirmed);
   };
 
   const ask = (pieces: readonly SiteCodePiece[]) => {
@@ -242,7 +247,7 @@ export function createCodeTrust({
         // What was written just before the site closes, or the window, is still the owner's.
         if (writing !== undefined) void trustWritten();
         clearTimeout(timer);
-        asked++;
+        allowListChecks.end();
         stopWatching();
         stopFollowing();
         question.getState().question?.answer("cancel");

@@ -186,6 +186,52 @@ describe("the code trust step (#649)", () => {
     vi.useRealTimers();
     await vi.waitFor(() => expect(codeTrust.allowListConfirmed.getState()).toBe(true));
   });
+
+  /** The allowed addresses changed to `url`'s, and the check that follows started. */
+  async function changeAllowList(session: EditorSession, url: string) {
+    session.edit("insert", "Imported settings", (draft) => {
+      draft.settings.allowedExternalUrls = [url];
+    });
+    await vi.advanceTimersByTimeAsync(400);
+  }
+  type Checked = Awaited<ReturnType<TrustApi["untrusted"]>>;
+
+  it("keeps the latest check's answer: one a later check overtook sets nothing (#2499)", async () => {
+    const { codeTrust, session, api } = setUp(siteWithCode());
+    await Promise.resolve();
+    const first = Promise.withResolvers<Checked>();
+    const second = Promise.withResolvers<Checked>();
+    api.untrusted.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+    vi.useFakeTimers();
+    await changeAllowList(session, "https://one.example.com/");
+    await changeAllowList(session, "https://two.example.com/");
+    vi.useRealTimers();
+    expect(api.untrusted).toHaveBeenCalledTimes(3);
+
+    // The later check says the addresses are confirmed; the earlier, that they aren't.
+    second.resolve({ status: "checked", untrusted: [] });
+    await vi.waitFor(() => expect(codeTrust.allowListConfirmed.getState()).toBe(true));
+    first.resolve({ status: "checked", untrusted: [0] });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(codeTrust.allowListConfirmed.getState()).toBe(true);
+  });
+
+  it("sets nothing from a check that answers after the site closed (#2499)", async () => {
+    const { codeTrust, session, api } = setUp(siteWithCode());
+    await Promise.resolve();
+    const held = Promise.withResolvers<Checked>();
+    api.untrusted.mockReturnValueOnce(held.promise);
+    vi.useFakeTimers();
+    await changeAllowList(session, "https://one.example.com/");
+    vi.useRealTimers();
+    for (const disconnect of connected.splice(0)) disconnect();
+
+    held.resolve({ status: "checked", untrusted: [] });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(codeTrust.allowListConfirmed.getState()).toBe(false);
+  });
 });
 
 describe("what the owner writes (#649)", () => {
