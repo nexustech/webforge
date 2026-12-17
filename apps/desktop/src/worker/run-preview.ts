@@ -40,6 +40,7 @@ export function createPreviewBuilds(
         mode: "preview",
         // What the main process sent: it has left out the code the owner doesn't trust (#649).
         runsCode: RUNS_ALL_CODE,
+        pictureOnly: job.pictureOnly,
       })) {
         if (event.stage !== "done") continue;
         const { files } = event.site;

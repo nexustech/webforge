@@ -1,11 +1,9 @@
-export type { BindableSetting, Binding, Bindings, ItemBinding } from "./bindings.js";
+export type { BindableSetting, Bindings } from "./bindings.js";
 export {
-  BINDABLE_SETTINGS,
   bindableSettingSchema,
   bindingOf,
   isItemBinding,
   itemBindingOf,
-  settingValue,
   settingValues,
   validBindings,
 } from "./bindings.js";
@@ -28,9 +26,8 @@ export {
   SPACING_TOKENS,
   sidesFor,
 } from "./box.js";
-export type { BrokenLink, SiteTarget } from "./broken-links.js";
 export { eachLink, findBrokenLinks } from "./broken-links.js";
-export type { ClipboardPayload, CopiedElements, ReadClipboardPayload } from "./clipboard.js";
+export type { CopiedElements } from "./clipboard.js";
 export {
   clipboardPayload,
   copiedElementsSchema,
@@ -39,50 +36,34 @@ export {
   readClipboardPayload,
 } from "./clipboard.js";
 export {
-  COLLECTION_FIELD_KINDS,
-  COLLECTION_FIELDS_MAX,
   COLLECTION_FORMER_FOLDERS_MAX,
   COLLECTION_NAME_MAX,
-  COLLECTION_PAGE_FOLDERS,
   COLLECTION_PRESETS,
   type Collection,
   type CollectionDesign,
   type CollectionField,
-  type CollectionFieldKind,
-  type CollectionPreset,
-  type CollectionsDoc,
   collectionById,
-  collectionFolderSchema,
   collectionItems,
   collectionOf,
   collectionPictures,
-  collectionSchema,
-  collectionsDocSchema,
   freeCollectionFolder,
-  ITEM_TAGS_MAX,
   ITEM_TITLE_FIELD,
   ITEM_VALUE_MAX,
-  type ItemEntry,
-  type ItemTag,
   type ItemValue,
   isCollectionIn,
-  itemEntrySchema,
   itemPicturesShown,
   itemValue,
   itemValues,
   listPath,
-  type NewCollectionOptions,
   newCollection,
   PICTURE_LINK_TYPES,
-  PRESET_FIELDS,
   tagNames,
   tagPath,
-  tagSlug,
 } from "./collections.js";
 export type { ColorRef } from "./color-ref.js";
 export { colorRefSchema, formatColorRef, OWN_COLOR_PREFIX, parseColorRef } from "./color-ref.js";
 export { cssVariablesUsed } from "./css-variables.js";
-export { csvRecords, parseCsv } from "./csv.js";
+export { csvRecords } from "./csv.js";
 export type {
   BundledFile,
   LayoutDoc,
@@ -95,13 +76,11 @@ export type {
 export {
   anchorsIn,
   attributeNameSchema,
-  BUNDLED_FILE_MAX,
   bundledFileSchema,
   classNamesSchema,
   isNodeDoc,
   isReservedAttributeName,
   LAYER_NAME_MAX,
-  layoutDocSchema,
   NOTE_MAX,
   nodeAdvancedSchema,
   nodeDocSchema,
@@ -115,10 +94,8 @@ export { escapeHtml, escapeHtmlText, escapeRegExp } from "./escape.js";
 export {
   clearEditedExamples,
   clearExample,
-  type ExampleMarks,
   exampleFields,
   exampleKey,
-  exampleMarksSchema,
   isExample,
   markExamples,
   markTestimonial,
@@ -128,13 +105,10 @@ export type { ExportChoices } from "./export-choices.js";
 export { DEFAULT_EXPORT_CHOICES, exportChoicesSchema } from "./export-choices.js";
 export { exportedAddress, exportedSiteAddress, exportedTitle } from "./exported-page.js";
 export {
-  type FactDetail,
-  type FactKind,
   factDetailsIn,
   factKeysIn,
   settingsFactKeys,
   siteFactKeys,
-  unknownFactsIn,
 } from "./facts.js";
 export { safeFileName } from "./file-names.js";
 export type {
@@ -145,7 +119,6 @@ export type {
 } from "./file-transfer.js";
 export {
   DEFAULT_PORTS,
-  FILE_TRANSFER_PROTOCOLS,
   FILE_TRANSFER_USER_MAX,
   FOLDER_MAX,
   fileTransferDestinationSchema,
@@ -167,9 +140,7 @@ export {
 } from "./forms.js";
 export { SHA256_HEX, sha256HexSchema } from "./hashes.js";
 export type {
-  Brand,
   CollectionId,
-  IdKind,
   MediaId,
   MenuItemId,
   PageId,
@@ -183,7 +154,6 @@ export {
   mediaIdSchema,
   menuItemIdSchema,
   newId,
-  nodeIdSchema,
   pageId,
   pageIdSchema,
   sharedSectionIdSchema,
@@ -192,7 +162,6 @@ export {
 export {
   decodableImage,
   MAX_IMAGE_PIXELS,
-  type SniffedImage,
   sniffImage,
 } from "./image-size.js";
 export { isRecord } from "./is-record.js";
@@ -200,7 +169,6 @@ export {
   fileKey,
   keepingOldAddresses,
   keptAddressesOf,
-  keptAddressWorks,
   pageFile,
   tidyKeptAddresses,
 } from "./kept-addresses.js";
@@ -212,20 +180,17 @@ export {
   linkValueSchema,
   webUrlSchema,
 } from "./link.js";
-export type { ComponentLook, LookField, Looks, ValueSource } from "./look.js";
+export type { Looks } from "./look.js";
 export {
   CUSTOM_COLOUR,
   componentLookSchema,
   effectiveValues,
   GRADIENT_END_DEFAULTS,
   LOOK_FIELDS,
-  looksSchema,
   valuesWithLook,
 } from "./look.js";
 export {
-  type FrontMatter,
   frontMatter,
-  inlineMarkdown,
   looksLikeMarkdown,
   markdownHeading,
   markdownToRichText,
@@ -233,7 +198,6 @@ export {
 export type {
   FileMeta,
   FileMimeType,
-  ImageCrop,
   ImageMeta,
   ImageValue,
   MediaMeta,
@@ -256,31 +220,19 @@ export {
   mediaNameSchema,
 } from "./media.js";
 export type { MenuDoc, MenuItem, MenuLeaf } from "./menu.js";
-export { MENU_LABEL_MAX, menuDocSchema, menuFileLinks, menuItemSchema } from "./menu.js";
+export { MENU_LABEL_MAX, menuFileLinks } from "./menu.js";
 export { syncMenuWithPages } from "./menu-sync.js";
-export type {
-  MigrateOptions,
-  RawSite,
-  SiteFormatErrorCode,
-  SiteMigration,
-} from "./migrations.js";
 export {
-  MIGRATIONS,
   migrateSite,
-  migrateSiteWith,
-  SITE_CHAIN,
   SiteFormatError,
 } from "./migrations.js";
 export {
-  type ChildList,
   childListsOf,
   eachNode,
   type FieldKindsOf,
   findNode,
   findParent,
   isChildList,
-  mapNodes,
-  type NodeVisit,
   nodesIn,
   removeNode,
   slotFieldsOf,
@@ -290,10 +242,8 @@ export {
   colorFieldsIn,
   countOneOffUses,
   countOwnColorUses,
-  type FieldKinds,
   type IsColorField,
   newOwnColorId,
-  type OneOffInUse,
   type OneOffUse,
   oneOffUsesIn,
   rewriteOneOffUses,
@@ -317,7 +267,6 @@ export {
   swapPages,
 } from "./pages.js";
 export {
-  type EditDistanceOptions,
   editDistance,
   graphemes,
   plainText,
@@ -339,7 +288,6 @@ export {
   DESKTOP_FROM,
   isResponsiveValue,
   resolveResponsive,
-  responsiveSchema,
 } from "./responsive.js";
 export type { RichTextLink } from "./rich-text-links.js";
 export {
@@ -350,7 +298,6 @@ export {
   richTextFileLinks,
   richTextHref,
   richTextLinkValue,
-  richTextListLinks,
   richTextPageLinks,
 } from "./rich-text-links.js";
 export { sameJson } from "./same-json.js";
@@ -365,7 +312,6 @@ export type {
   BusinessType,
   Day,
   FormService,
-  KeptAddress,
   OpeningHours,
   SiteSettings,
   SocialProfile,
@@ -378,14 +324,9 @@ export {
   CONSENT_MESSAGE_MAX,
   DAYS,
   defaultSiteSettings,
-  formServiceSchema,
-  KEPT_ADDRESSES_MAX,
-  keptAddressFileSchema,
-  keptAddressSchema,
   languageTagSchema,
   MEASUREMENT_ID_MAX,
   OPENING_HOURS_NOTE_MAX,
-  openingHoursSchema,
   POSTAL_ADDRESS_MAX,
   PRICE_RANGE_MAX,
   SITE_DESCRIPTION_MAX,
@@ -394,11 +335,9 @@ export {
   SOCIAL_NETWORKS,
   siteLabelsOf,
   siteSettingsSchema,
-  socialProfileSchema,
   VERIFICATION_TAGS,
   VERSION_NAME_MAX,
   verificationCodeOf,
-  verificationCodeSchema,
   webAddressSchema,
   X_HANDLE_MAX,
 } from "./settings.js";
@@ -414,16 +353,13 @@ export {
   pageAnchors,
   SHARED_COPY_TYPE,
   SHARED_SECTION_NAME_MAX,
-  sameSharedName,
   sharedSectionNamed,
   sharedSectionOf,
-  sharedSectionsDocSchema,
 } from "./shared-sections.js";
 export { SITE_CHECK_IGNORED_MAX, siteCheckIgnoredSchema } from "./site-check-ignored.js";
 export {
   allowListText,
   CODE_PARTS,
-  type CodePart,
   cssNeedsTrust,
   OWN_CODE_FIELDS,
   ownCodeIn,
@@ -431,10 +367,9 @@ export {
   siteCodePieces,
   withKeptCode,
 } from "./site-code-pieces.js";
-export type { CreateSiteOptions, PageEntry, PageSettings, SiteDoc } from "./site-doc.js";
+export type { PageEntry, SiteDoc } from "./site-doc.js";
 export {
   createSite,
-  folderSchema,
   OLDER_SITES_RELEASE,
   OLDEST_SITE_FORMAT,
   PAGE_DESCRIPTION_MAX,
@@ -443,23 +378,15 @@ export {
   PAGE_TITLE_MAX,
   pageEntrySchema,
   pagePath,
-  RESERVED_SLUGS,
   SITE_FORMAT_VERSION,
   siteDocSchema,
   slugSchema,
 } from "./site-doc.js";
-export type {
-  SiteChangesResult,
-  SiteDocument,
-  SiteDocumentChange,
-  SiteDocumentKind,
-} from "./site-documents.js";
+export type { SiteDocumentChange } from "./site-documents.js";
 export {
-  applySiteChanges,
   changedDocuments,
   pageDocumentId,
   restoreSite,
-  SITE_DOCUMENT_KINDS,
   siteDocumentChangeSchema,
   siteDocuments,
   siteFromDocuments,
@@ -472,29 +399,24 @@ export {
   elementAt,
   elementsAt,
   pageWithCopy,
-  type UnpublishedRoot,
   unpublishedRoots,
 } from "./site-elements.js";
 export { isDeviceName, sitePathSchema } from "./site-path.js";
 export type {
-  DocumentItem,
   MediaItem,
   SiteAnalytics,
   SiteCollection,
   SiteCollectionItem,
-  SiteItem,
   SitePage,
   SiteRedirect,
-  SiteSearch,
   SiteSnapshot,
 } from "./site-snapshot.js";
 export { siteSnapshotSchema } from "./site-snapshot.js";
 export { anchorFrom, slugify, uniqueSlug } from "./slugs.js";
-export type { TextMarkRole, UnderlinedText } from "./text-marks.js";
+export type { TextMarkRole } from "./text-marks.js";
 export {
   findUnderlinedText,
   HIGHLIGHT_CLASSES,
-  hasUnderlinedNonLink,
   TEXT_COLOR_CLASSES,
   TEXT_MARK_CLASSES,
   TEXT_MARK_ROLES,
@@ -509,25 +431,17 @@ export type {
   ThemeTokens,
 } from "./theme.js";
 export {
-  CARD_STYLES,
   COLOR_ROLES,
   copyTheme,
   DEFAULT_THEME,
   fontRefSchema,
-  HEADING_CASES,
-  HEADING_TRACKINGS,
   HIDDEN_ATTRIBUTE,
-  IMAGE_CORNERS,
   INVERSE_THEME,
   LINK_UNDERLINES,
   OPACITY_STEPS,
   OWN_COLOR_NAME_MAX,
   OWN_COLORS_MAX,
   oklchSchema,
-  ownColorIdSchema,
-  ownColorSchema,
-  RADIUS_TOKENS,
-  SECTION_RHYTHMS,
   SHADE_STEPS,
   SHADED_ROLES,
   TEXT_SIZES,
@@ -538,10 +452,9 @@ export {
   themeTokensSchema,
 } from "./theme.js";
 export { siteCollectionsOf, siteToSnapshot } from "./to-snapshot.js";
-export type { PublishCheck, VersionKind, VersionPublish, VersionReason } from "./versions.js";
+export type { VersionKind, VersionPublish, VersionReason } from "./versions.js";
 export {
   publishCheckSchema,
-  VERSION_KINDS,
   VERSION_REASONS,
   versionKindSchema,
   versionPublishSchema,

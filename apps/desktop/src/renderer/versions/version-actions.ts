@@ -1,7 +1,7 @@
 import { LOADING_DELAY_MS } from "@webforge/editor-ui";
 import { formatFileSize, t } from "@webforge/i18n";
 import { restoreSite, type SiteDoc, VERSION_NAME_MAX } from "@webforge/model";
-import { siteContentFor, siteWithCleanRichText } from "@webforge/site-components";
+import { siteWithCleanRichText } from "@webforge/site-components";
 import type { PreviewApi } from "../../shared/ipc/preview.js";
 import type { ProjectFailureReason } from "../../shared/ipc/project.js";
 import type {
@@ -16,7 +16,7 @@ import type { VersionToRepublish } from "../editor/publish-requests.js";
 import type { EditorSelection } from "../editor/selection.js";
 import type { VersionActions, VersionList } from "../editor/version-history.js";
 import { reportFailure } from "../log.js";
-import { previewPageOf } from "../preview/index.js";
+import { contentToDraw } from "../preview/index.js";
 import { openSiteWith } from "../start/index.js";
 import { fit, newSiteName, savedName, versionName } from "./version-words.js";
 
@@ -184,13 +184,8 @@ export function createVersionActions(deps: VersionActionsDeps): VersionActions {
       if (read?.status !== "ok") return false;
       try {
         const site = siteWithCleanRichText(read.site, session.library);
-        const page = previewPageOf(site, pageId);
-        const added = await versions.addPicture(
-          sessionId(),
-          id,
-          siteContentFor(site, session.library),
-          page,
-        );
+        const { content, page } = contentToDraw(site, session.library, pageId);
+        const added = await versions.addPicture(sessionId(), id, content, page);
         if (added.status !== "added") return false;
       } catch (error) {
         reportFailure("versions.addPicture", error);
@@ -203,12 +198,9 @@ export function createVersionActions(deps: VersionActionsDeps): VersionActions {
     async preview(version) {
       const site = await siteOf(version);
       if (site === undefined) return false;
-      const page = previewPageOf(site, session.ui.getState().pageId);
+      const { content, page } = contentToDraw(site, session.library, session.ui.getState().pageId);
       try {
-        if (
-          (await preview.openVersion(sessionId(), siteContentFor(site, session.library), page)) ===
-          "opened"
-        ) {
+        if ((await preview.openVersion(sessionId(), content, page)) === "opened") {
           return true;
         }
       } catch (error) {

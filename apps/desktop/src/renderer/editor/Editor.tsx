@@ -64,7 +64,6 @@ import type { Services } from "./services.js";
 import { confirmSharedRemovals } from "./shared-confirmations.js";
 import { canvasLayout } from "./shared-layout.js";
 import type { CompileCanvasCss } from "./site-css.js";
-import { homePageDocument, SitePictureStage } from "./site-picture.js";
 import { installUndoToasts } from "./undo-toasts.js";
 import { useUi } from "./use-document.js";
 import { CanvasView, EDITOR_SERVICES, SiteWide } from "./window-services.js";
@@ -181,14 +180,6 @@ export function Editor({
     [givenReportError, api],
   );
   const [engine, setEngine] = useState<CanvasEngine | null>(null);
-  // The home page as the export draws it, for the site's picture in the Recent list (#1175).
-  const drawHomePage = useMemo(
-    () => async () =>
-      engine === null
-        ? undefined
-        : homePageDocument(session.history.document.getState(), engine, compileCss),
-    [engine, session, compileCss],
-  );
   const mode = usePreferences(preferences, (state) => state.mode);
   const devices = usePreferences(preferences, (state) => state.preferences.canvas.devices);
   const viewOptions = usePreferences(preferences, viewOptionsOf, shallow);
@@ -403,7 +394,6 @@ export function Editor({
     <div className="editor">
       <CanvasBreadcrumbs session={session} engine={engine} end={breadcrumbsEnd} />
       <SharedRegionBanner session={session} />
-      <SitePictureStage app={api.app} draw={drawHomePage} />
       <EditorOverlays registry={overlays} engine={engine} session={session} />
       {/* A spacing grip's sizes, from a click or Enter on it (#1830). */}
       <GripPicker engine={engine} session={session} flush={() => host.flush()} />

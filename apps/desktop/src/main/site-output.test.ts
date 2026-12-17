@@ -5,7 +5,8 @@ import { publishChannels } from "../shared/ipc/publish.js";
 import { siteChannels } from "../shared/ipc/site.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import type { ProjectSession } from "./project-session.js";
-import { type SiteOutputDeps, siteOutput } from "./site-output.js";
+import { siteContent } from "./site-content.test-helper.js";
+import { picturesWith, type SiteOutputDeps, siteOutput } from "./site-output.js";
 
 /** The site's output, with nothing open and no worker that would start. */
 function setUp() {
@@ -33,6 +34,27 @@ function setUp() {
   };
   return { output: siteOutput(deps), forkWorker };
 }
+
+describe("picturesWith (#1561, #2129)", () => {
+  it("draws a picture from a build of its page alone, given up with its signal", async () => {
+    const jpeg = new Uint8Array([0xff, 0xd8]);
+    const render = vi.fn(async (..._args: unknown[]) => ({ data: jpeg, cut: false }));
+    const drawPage = vi.fn(async () => ({ data: jpeg, cut: false }));
+    const given = new AbortController();
+    const site = siteContent("Now");
+
+    const pictureOf = picturesWith(
+      { render } as unknown as Parameters<typeof picturesWith>[0],
+      drawPage,
+    );
+
+    expect(await pictureOf("session", site, "index.html", given.signal)).toBe(jpeg);
+    expect(render).toHaveBeenCalledWith("session", site, "index.html", expect.any(Function), {
+      signal: given.signal,
+      forPicture: true,
+    });
+  });
+});
 
 describe("siteOutput (#985)", () => {
   it("starts no worker until a preview, an export or a publish asks for one", () => {

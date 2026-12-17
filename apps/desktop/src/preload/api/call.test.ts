@@ -59,10 +59,10 @@ describe("createListen (#1986)", () => {
     const { listen, emit, dropped } = listening();
     const listener = vi.fn();
 
-    listen(appEvents.sitePicture, listener);
-    emit("app:site-picture", 7, "draw");
+    listen(appEvents.flushRequest, listener);
+    emit("app:flush", 7);
 
-    expect(listener).toHaveBeenCalledExactlyOnceWith(7, "draw");
+    expect(listener).toHaveBeenCalledExactlyOnceWith(7);
     expect(dropped).not.toHaveBeenCalled();
   });
 
@@ -70,11 +70,11 @@ describe("createListen (#1986)", () => {
     const { listen, emit, dropped } = listening();
     const listener = vi.fn();
 
-    listen(appEvents.sitePicture, listener);
-    emit("app:site-picture", 7, "/home/sam/secret");
+    listen(appEvents.flushRequest, listener);
+    emit("app:flush", 7, "/home/sam/secret");
 
     expect(listener).not.toHaveBeenCalled();
-    expect(dropped.mock.calls).toEqual([["app:site-picture"]]);
+    expect(dropped.mock.calls).toEqual([["app:flush"]]);
   });
 
   it("stops listening with the function it returns", () => {
