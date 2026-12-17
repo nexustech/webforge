@@ -29,9 +29,12 @@ catalog:
   react: 19.3.1
   react-dom: 19.3.1
   # Bundles the benchmarks (bench/build.ts, #2226): the version vite brings, so one copy.
-  rolldown: 1.2.16
+  rolldown: 1.2.18
   tailwindcss: 4.3.5
   typescript: 7.0.2
+  # One version for the three packages that build with it. 8.3.7 fixes GHSA-p4f5-76q4-ffq7
+  # (critical: a dev server reachable over the network runs code it's sent).
+  vite: 8.3.8
   vitest: 5.1.0
   zod: 4.6.7
 
