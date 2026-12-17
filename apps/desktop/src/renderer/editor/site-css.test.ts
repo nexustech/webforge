@@ -11,7 +11,9 @@ import { stubFrames } from "../testing/frames.test-helper.js";
 import {
   classesOfHtml,
   connectSiteCss,
+  createSiteCssStatus,
   SITE_CSS_DEBOUNCE_MS,
+  SITE_CSS_RETRY_DELAYS_MS,
   siteClasses,
   siteSelectors,
 } from "./site-css.js";
@@ -82,7 +84,8 @@ function setup(
         answers.push(resolve);
       }),
   );
-  const stop = connectSiteCss(engine, session, compile);
+  const status = createSiteCssStatus();
+  const stop = connectSiteCss(engine, session, compile, status);
   if (collect) vi.advanceTimersByTime(0);
   /** Answers request `n` (0-based) and lets the promise settle. */
   const reply = async (n: number) => {
@@ -94,8 +97,11 @@ function setup(
     session.history.run(label, recipe);
     vi.advanceTimersByTime(SITE_CSS_DEBOUNCE_MS);
   };
-  return { session, engine, compile, stop, reply, edit };
+  return { session, engine, compile, stop, reply, edit, status };
 }
+
+/** A compile that failed, and whether another try may pass (#2595). */
+const failed = (retry: boolean): CanvasCssResult => ({ status: "failed", retry });
 
 /** The props of the first Heading of the page `pageId`, the home page by default. */
 const firstHeading = (draft: SiteDoc, pageId: PageId = draft.homePageId) => {
@@ -613,7 +619,7 @@ describe("connectSiteCss", () => {
   });
 
   it("keeps the last styles when a compile fails, and tries again after the next change", async () => {
-    const { engine, compile, reply, edit } = setup(() => ({ status: "failed" }));
+    const { engine, compile, reply, edit } = setup(() => failed(false));
 
     await reply(0);
     expect(engine.setSiteCss).not.toHaveBeenCalled();
@@ -628,9 +634,7 @@ describe("connectSiteCss", () => {
 
   it("keeps the styles shown while a later compile fails, as when its worker restarts (#1989)", async () => {
     const { engine, compile, reply, edit } = setup((n) =>
-      n === 0
-        ? { status: "compiled", css: ".css0{}", bodyClass: "bg-base-100" }
-        : { status: "failed" },
+      n === 0 ? { status: "compiled", css: ".css0{}", bodyClass: "bg-base-100" } : failed(false),
     );
     await reply(0);
 
@@ -662,6 +666,154 @@ describe("connectSiteCss", () => {
     vi.advanceTimersByTime(SITE_CSS_DEBOUNCE_MS);
 
     expect(compile).toHaveBeenCalledTimes(2);
+    // No other try mends the call itself (#2595).
+    await Promise.resolve();
+    vi.advanceTimersByTime(60_000);
+    expect(compile).toHaveBeenCalledTimes(2);
+  });
+
+  describe("a compile that may pass on another try (#2595)", () => {
+    /** Each try fails, then the next is answered after its delay. */
+    const failEach = async (
+      { compile, reply }: Pick<ReturnType<typeof setup>, "compile" | "reply">,
+      tries: number,
+    ) => {
+      for (let n = 0; n < tries; n++) {
+        await reply(n);
+        const delay = SITE_CSS_RETRY_DELAYS_MS[n];
+        if (delay === undefined) return;
+        vi.advanceTimersByTime(delay - 1);
+        expect(compile).toHaveBeenCalledTimes(n + 1);
+        vi.advanceTimersByTime(1);
+        expect(compile).toHaveBeenCalledTimes(n + 2);
+      }
+    };
+
+    it("is sent again by itself, with no change, and its styles shown", async () => {
+      const { engine, compile, reply, status } = setup((n) =>
+        n === 0 ? failed(true) : { status: "compiled", css: ".css1{}", bodyClass: "bg-base-100" },
+      );
+
+      await failEach({ compile, reply }, 1);
+      await reply(1);
+
+      expect(compile.mock.calls[1]?.[0]).toEqual(compile.mock.calls[0]?.[0]);
+      expect(engine.setSiteCss).toHaveBeenCalledWith(".css1{}", "bg-base-100");
+      expect(status.failed.getState()).toBe(false);
+    });
+
+    it("is tried five times in all, then says it has failed, with nothing shown", async () => {
+      const { compile, reply, status } = setup(() => failed(true));
+
+      await failEach({ compile, reply }, SITE_CSS_RETRY_DELAYS_MS.length);
+      expect(status.failed.getState()).toBe(false);
+      await reply(SITE_CSS_RETRY_DELAYS_MS.length);
+
+      vi.advanceTimersByTime(60_000);
+      expect(compile).toHaveBeenCalledTimes(SITE_CSS_RETRY_DELAYS_MS.length + 1);
+      expect(status.failed.getState()).toBe(true);
+    });
+
+    it("says nothing once styles are shown: the last stay, as for any later failure", async () => {
+      const { compile, reply, edit, status } = setup((n) =>
+        n === 0 ? { status: "compiled", css: ".css0{}", bodyClass: "" } : failed(true),
+      );
+      await reply(0);
+      edit("Changed theme", (draft) => {
+        draft.theme = { ...DEFAULT_THEME, preset: "dark" };
+      });
+
+      for (let n = 1; n <= SITE_CSS_RETRY_DELAYS_MS.length + 1; n++) {
+        await reply(n);
+        vi.advanceTimersByTime(10_000);
+      }
+
+      expect(compile).toHaveBeenCalledTimes(SITE_CSS_RETRY_DELAYS_MS.length + 2);
+      expect(status.failed.getState()).toBe(false);
+    });
+
+    it("isn't sent again when a newer request is out, before or after it failed", async () => {
+      // The third request fails for good: nothing older may send it again.
+      const { compile, reply, edit } = setup((n) => failed(n !== 2));
+      const changeTheme = (preset: string) =>
+        edit("Changed theme", (draft) => {
+          draft.theme = { ...DEFAULT_THEME, preset };
+        });
+
+      // Overtaken while out: its failure starts no try.
+      changeTheme("dark");
+      expect(compile).toHaveBeenCalledTimes(2);
+      await reply(0);
+      vi.advanceTimersByTime(SITE_CSS_RETRY_DELAYS_MS[0] ?? 0);
+      expect(compile).toHaveBeenCalledTimes(2);
+
+      // Overtaken while its try waits: the try does nothing.
+      await reply(1);
+      changeTheme("cupcake");
+      expect(compile).toHaveBeenCalledTimes(3);
+      expect(compile.mock.calls[2]?.[0].theme.preset).toBe("cupcake");
+      await reply(2);
+      vi.advanceTimersByTime(60_000);
+      expect(compile).toHaveBeenCalledTimes(3);
+    });
+
+    it("is tried from the first again after a change", async () => {
+      const { compile, reply, edit } = setup(() => failed(true));
+      await failEach({ compile, reply }, 3);
+      expect(compile).toHaveBeenCalledTimes(4);
+
+      edit("Changed theme", (draft) => {
+        draft.theme = { ...DEFAULT_THEME, preset: "dark" };
+      });
+      expect(compile).toHaveBeenCalledTimes(5);
+      await reply(4);
+      // The change's compile is the first try: the next waits the first delay, not the fourth.
+      vi.advanceTimersByTime(SITE_CSS_RETRY_DELAYS_MS[0] ?? 0);
+      expect(compile).toHaveBeenCalledTimes(6);
+    });
+
+    it("isn't tried again once stopped", async () => {
+      const { compile, reply, stop } = setup(() => failed(true));
+      await reply(0);
+      stop();
+
+      vi.advanceTimersByTime(60_000);
+      expect(compile).toHaveBeenCalledOnce();
+    });
+  });
+
+  it("doesn't send again a compile that would fail the same way, and says so (#2595)", async () => {
+    const { compile, reply, status } = setup(() => failed(false));
+    await reply(0);
+
+    vi.advanceTimersByTime(60_000);
+    expect(compile).toHaveBeenCalledOnce();
+    expect(status.failed.getState()).toBe(true);
+  });
+
+  it("sends it again at once on Try again, from the first try (#2595)", async () => {
+    const { engine, compile, reply, status } = setup((n) =>
+      n === 0 ? failed(false) : { status: "compiled", css: ".css1{}", bodyClass: "" },
+    );
+    await reply(0);
+    expect(status.failed.getState()).toBe(true);
+
+    status.retry();
+    expect(compile).toHaveBeenCalledTimes(2);
+    await reply(1);
+
+    expect(engine.setSiteCss).toHaveBeenCalledWith(".css1{}", "");
+    expect(status.failed.getState()).toBe(false);
+  });
+
+  it("answers no Try again once stopped, and says no failure", async () => {
+    const { compile, reply, status, stop } = setup(() => failed(false));
+    await reply(0);
+    stop();
+
+    status.retry();
+    expect(compile).toHaveBeenCalledOnce();
+    expect(status.failed.getState()).toBe(false);
   });
 
   it("stops listening and ignores late answers once stopped", async () => {
@@ -683,7 +835,7 @@ describe("connectSiteCss", () => {
     site.layout.header = [{ type: "NoSuchComponent", props: { id: "c" } }];
     const session = sessionWith(site);
     const compile = vi.fn(
-      async (_request: CanvasCssRequest): Promise<CanvasCssResult> => ({ status: "failed" }),
+      async (_request: CanvasCssRequest): Promise<CanvasCssResult> => failed(false),
     );
 
     connectSiteCss(createFakeEngine(), session, compile)();

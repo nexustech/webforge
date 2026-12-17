@@ -14,16 +14,22 @@ import { headerToolbar } from "./HeaderToolbar.js";
 import { headingToolbar } from "./HeadingToolbar.js";
 import { listToolbar } from "./ListToolbar.js";
 import { provide } from "./services.js";
-import { connectSiteCss } from "./site-css.js";
-import { CanvasPointer, CanvasView, LayerRenaming } from "./window-services.js";
+import { connectSiteCss, createSiteCssStatus } from "./site-css.js";
+import { CanvasPointer, CanvasStylesStatus, CanvasView, LayerRenaming } from "./window-services.js";
 
 // The editor's own areas (2.20, B1): what it registers around the canvas besides the other areas'.
 
-/** The site's CSS in the canvas, compiled again as the theme changes. */
+/**
+ * The site's CSS in the canvas, compiled again as the theme changes, and whether it has failed for
+ * good, for the cover over the canvas (#2595).
+ */
 export const siteCssArea: Area<EditorContext> = {
   id: "siteCss",
-  register: ({ engine, session, compileCss }) =>
-    engine.whileMounted(({ engine: canvas }) => connectSiteCss(canvas, session, compileCss)),
+  provides: [provide(CanvasStylesStatus, () => createSiteCssStatus())],
+  register: ({ engine, session, compileCss, use }) =>
+    engine.whileMounted(({ engine: canvas }) =>
+      connectSiteCss(canvas, session, compileCss, use(CanvasStylesStatus)),
+    ),
 };
 
 /** The site's own `custom.css` in the canvas, after its CSS, as it changes (F-ED-15, 6.8). */

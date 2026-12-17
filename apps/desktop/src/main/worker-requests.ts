@@ -1,5 +1,5 @@
 import type { JobOf, OutcomeOf, WorkerJobType } from "../shared/export-worker-protocol.js";
-import { createWorkerChannel, type WorkerChannel } from "./worker-channel.js";
+import { createWorkerChannel, type JobResult, type WorkerChannel } from "./worker-channel.js";
 import type { WorkerProcess } from "./worker-process.js";
 
 /**
@@ -7,18 +7,24 @@ import type { WorkerProcess } from "./worker-process.js";
  * costs no process start (the canvas CSS of 1.12, the Media thumbnails of 1.16). Each answer is
  * validated against its job's outcome (`WORKER_JOBS`). A job resolves `null` on a timeout (the
  * stuck worker is stopped and replaced on the next job), when its worker exits, or when no valid
- * answer comes: nothing unexpected is trusted. `T` names the kinds of job this worker takes, so
- * one it doesn't take fails to compile, and each job's answer is typed as its own kind's outcome.
- * `start` starts the worker before the first job (see {@link WorkerChannel.start}).
+ * answer comes: nothing unexpected is trusted. `run` sends a job the same way and says why one
+ * failed, for a caller that tells a failure worth trying again from one that isn't (#2595). `T`
+ * names the kinds of job this worker takes, so one it doesn't take fails to compile, and each
+ * job's answer is typed as its own kind's outcome. `start` starts the worker before the first job
+ * (see {@link WorkerChannel.start}).
  */
 export function createWorkerRequests<T extends WorkerJobType>(
   startWorker: () => WorkerProcess,
   timeoutMs: number,
-): (<K extends T>(job: JobOf<K>) => Promise<OutcomeOf<K> | null>) & Pick<WorkerChannel, "start"> {
+): (<K extends T>(job: JobOf<K>) => Promise<OutcomeOf<K> | null>) &
+  Pick<WorkerChannel, "start"> & {
+    readonly run: <K extends T>(job: JobOf<K>) => Promise<JobResult<OutcomeOf<K>>>;
+  } {
   const channel = createWorkerChannel(startWorker);
+  const run = <K extends T>(job: JobOf<K>) => channel.run(job, { timeoutMs });
   const request = async <K extends T>(job: JobOf<K>): Promise<OutcomeOf<K> | null> => {
-    const result = await channel.run(job, { timeoutMs });
+    const result = await run(job);
     return result.ok ? result.outcome : null;
   };
-  return Object.assign(request, { start: () => channel.start() });
+  return Object.assign(request, { start: () => channel.start(), run });
 }

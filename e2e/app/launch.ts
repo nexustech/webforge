@@ -14,6 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { StringDecoder } from "node:string_decoder";
 import {
+  type BrowserContext,
   type ElectronApplication,
   _electron as electron,
   errors,
@@ -408,9 +409,9 @@ async function launch(options: LaunchOptions): Promise<WebforgeApp> {
       // Playwright's app has no process once it has closed by itself, as in closingWithin.
     }
     if (child !== undefined) workerApps.track(child);
-    sayingHowFarItGot(app, child === undefined ? () => "" : outputTail(child), () =>
-      launchTiming({ ...start, connectedAfter }),
-    );
+    const output = child === undefined ? () => "" : outputTail(child);
+    mainOutputs.set(app.context(), output);
+    sayingHowFarItGot(app, output, () => launchTiming({ ...start, connectedAfter }));
     if (!(options.motion ?? taggedForMotion())) await stillWindows(app);
     await options.afterStart?.(app);
   });
@@ -519,6 +520,27 @@ export async function startupStages(app: Pick<ElectronApplication, "evaluate">):
 }
 
 /**
+ * `error` with `said` added to its message and stack, so a CI log shows it, and `said` attached to
+ * the running test as `name`.
+ */
+async function sayingInError(error: Error, name: string, said: string): Promise<Error> {
+  // Never in the way of the error: an attach can fail once the test has timed out.
+  await runningTest()
+    ?.attach(name, { body: said, contentType: "text/plain" })
+    .catch(() => undefined);
+  // The stack too: Playwright's reporter prints the message as the stack has it.
+  const before = error.message;
+  error.message = `${before}\n${said}`;
+  // A function, so a `$&` or `$'` in main's output is taken as text, not a pattern.
+  const after = error.message;
+  if (error.stack?.includes(before)) error.stack = error.stack.replace(before, () => after);
+  return error;
+}
+
+/** What main has written, by its window's context, for {@link waitForCanvas} (#2595). */
+const mainOutputs = new WeakMap<BrowserContext, () => string>();
+
+/**
  * Makes `app`'s `firstWindow` say how far the app's start-up got when no window comes in time
  * (#2204): main's start-up stages ({@link startupStages}), how the launch went (`timing`, as
  * {@link launchTiming} says it) and the last of what main wrote (`output`), added to the error,
@@ -541,17 +563,7 @@ export function sayingHowFarItGot<
         `This launch: ${timing()}`,
         `main's output, its last part: ${written === "" ? "(nothing)" : `\n${written}`}`,
       ].join("\n");
-      // Never in the way of the timeout's error: an attach can fail once the test has timed out.
-      await runningTest()
-        ?.attach("start-up", { body: said, contentType: "text/plain" })
-        .catch(() => undefined);
-      // The stack too: Playwright's reporter prints the message as the stack has it.
-      const before = error.message;
-      error.message = `${before}\n${said}`;
-      // A function, so a `$&` or `$'` in main's output is taken as text, not a pattern.
-      const after = error.message;
-      if (error.stack?.includes(before)) error.stack = error.stack.replace(before, () => after);
-      throw error;
+      throw await sayingInError(error, "start-up", said);
     }
   };
   return app;
@@ -816,12 +828,25 @@ export function waitForCanvas(page: Page): Promise<void> {
   return notCountedAgainstTest(() => canvasShown(page));
 }
 
-/** Waits for the canvas, as {@link waitForCanvas} says. */
+/**
+ * Waits for the canvas, as {@link waitForCanvas} says. If its styles never come, the error says
+ * the last of what main wrote, where a failed compile is logged with its reason (#2595).
+ */
 async function canvasShown(page: Page): Promise<void> {
   const canvas = page.frameLocator(CANVAS_FRAME);
-  await expect(canvas.locator("style[data-webforge-site-css]")).toHaveCount(1, {
-    timeout: CANVAS_START_TIMEOUT_MS,
-  });
+  try {
+    await expect(canvas.locator("style[data-webforge-site-css]")).toHaveCount(1, {
+      timeout: CANVAS_START_TIMEOUT_MS,
+    });
+  } catch (error) {
+    if (!(error instanceof Error)) throw error;
+    const written = mainOutputs.get(page.context())?.().trim() ?? "";
+    throw await sayingInError(
+      error,
+      "main's output",
+      `main's output, its last part: ${written === "" ? "(nothing)" : `\n${written}`}`,
+    );
+  }
   // A frame first: the styles have to be applied before the fonts they use start loading, and
   // `fonts.ready` resolves at once while nothing is loading yet.
   await canvas

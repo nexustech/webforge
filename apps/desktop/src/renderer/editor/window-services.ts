@@ -15,6 +15,7 @@ import type { OwnThemes as OwnThemeList } from "./own-themes.js";
 import type { PublishRequests } from "./publish-requests.js";
 import { defineService, type ServiceNeeds } from "./services.js";
 import type { SharedSectionNaming as Naming } from "./shared-sections.js";
+import type { SiteCssStatus } from "./site-css.js";
 import type { VersionActions, VersionList } from "./version-history.js";
 
 // The services the window's and the editor's areas share (#984, #2006): each provided by one area,
@@ -117,6 +118,12 @@ export const AskingFirst = defineService<AskFirst>("askingFirst");
  */
 export const OwnThemes = defineService<OwnThemeList>("ownThemes");
 
+/**
+ * Whether the canvas's styles have failed for good, and its Try again (#2595), for the cover over
+ * the canvas. The site CSS area provides it.
+ */
+export const CanvasStylesStatus = defineService<SiteCssStatus>("canvasStylesStatus");
+
 /** The canvas toolbar's zoom and size readout (1.15). The shell's view commands provide it. */
 export const CanvasView = defineService<CanvasViewStore>("canvasView");
 
@@ -141,7 +148,7 @@ export const SectionPreviews = defineService<(item: AddItem) => ReactNode>("sect
  */
 export const EDITOR_SERVICES: ServiceNeeds<WindowContext> = {
   id: "editor",
-  uses: [SiteWide, CanvasView],
+  uses: [SiteWide, CanvasView, CanvasStylesStatus],
 };
 
 /**

@@ -6,6 +6,7 @@ import { canvasStylesFeature, createCanvasStyles } from "./canvas-css.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { fakeWorker } from "./fake-worker.test-helper.js";
 import { IPC_FAILED } from "./ipc.js";
+import { type LogLevel, setLogSink } from "./log.js";
 import type { WorkerProcess } from "./worker-process.js";
 
 const request = (candidates: string[]) => ({
@@ -60,7 +61,7 @@ describe("createCanvasStyles' compileCss", () => {
     const result = compile(request([]));
     fake.answer({ type: "css-failed", id: fake.jobs[0]?.id });
 
-    expect(await result).toEqual({ status: "failed" });
+    expect(await result).toEqual({ status: "failed", retry: false });
   });
 
   it("fails the request and stops the worker on an unexpected message (A14)", async () => {
@@ -70,7 +71,7 @@ describe("createCanvasStyles' compileCss", () => {
     const result = compile(request([]));
     fake.send({ message: "outcome", id: "not a number", outcome: { type: "css", css: 1 } });
 
-    expect(await result).toEqual({ status: "failed" });
+    expect(await result).toEqual({ status: "failed", retry: false });
     expect(fake.worker.kill).toHaveBeenCalled();
   });
 
@@ -81,7 +82,7 @@ describe("createCanvasStyles' compileCss", () => {
     const result = compile(request([]));
     vi.advanceTimersByTime(1_000);
 
-    expect(await result).toEqual({ status: "failed" });
+    expect(await result).toEqual({ status: "failed", retry: true });
     expect(fake.worker.kill).toHaveBeenCalled();
   });
 
@@ -97,9 +98,101 @@ describe("createCanvasStyles' compileCss", () => {
     const next = compile(request(["btn"]));
     workers[1]?.answer({ type: "css", id: workers[1].jobs[0]?.id, css: ".btn{}", bodyClass: "" });
 
-    expect(await lost).toEqual({ status: "failed" });
+    expect(await lost).toEqual({ status: "failed", retry: true });
     expect(await next).toMatchObject({ status: "compiled" });
     expect(start).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("createCanvasStyles' failed compiles (#2595)", () => {
+  /** The log's lines while a test runs. */
+  let logged: [LogLevel, string][];
+  beforeEach(() => {
+    vi.useFakeTimers();
+    logged = [];
+    setLogSink((level, line) => logged.push([level, line]));
+  });
+
+  afterEach(() => {
+    setLogSink();
+    vi.useRealTimers();
+  });
+
+  it("says a worker's own unexpected failure may pass on another try, and logs its reason", async () => {
+    const fake = fakeWorker();
+    const compile = createCanvasStyles(() => fake.worker).compileCss;
+
+    const result = compile(request(["btn"]));
+    fake.send({ message: "failed", id: fake.jobs[0]?.id, detail: "unexpected" });
+
+    expect(await result).toEqual({ status: "failed", retry: true });
+    expect(logged).toEqual([
+      [
+        "warn",
+        "Webforge could not compile the canvas's styles (job=compile-css, reason=unexpected)",
+      ],
+    ]);
+  });
+
+  it("says an invalid job would fail the same way again", async () => {
+    const fake = fakeWorker();
+    const compile = createCanvasStyles(() => fake.worker).compileCss;
+
+    const result = compile(request([]));
+    fake.send({ message: "failed", id: fake.jobs[0]?.id, detail: "invalid-job" });
+
+    expect(await result).toEqual({ status: "failed", retry: false });
+    expect(logged.map(([, line]) => line)).toEqual([
+      "Webforge could not compile the canvas's styles (job=compile-css, reason=invalid-job)",
+    ]);
+  });
+
+  it("logs a failed compile's reason and nothing of the site", async () => {
+    const fake = fakeWorker();
+    const compile = createCanvasStyles(() => fake.worker).compileCss;
+
+    const result = compile({ ...request(["my-secret-class"]), variables: ["--my-colour"] });
+    fake.answer({ type: "css-failed", id: fake.jobs[0]?.id });
+    await result;
+
+    expect(logged.map(([, line]) => line)).toEqual([
+      "Webforge could not compile the canvas's styles (job=compile-css, reason=css-failed)",
+    ]);
+  });
+
+  it("fails, to be tried again, when the downloaded fonts can't be listed, sending no job", async () => {
+    const fake = fakeWorker();
+    const start = vi.fn(() => fake.worker);
+    const failure = Object.assign(new Error("C:\\Users\\someone\\fonts"), { code: "EBUSY" });
+    const families = vi.fn(() => Promise.reject(failure));
+    const compile = createCanvasStyles(start, 1_000, families).compileCss;
+
+    expect(await compile(request(["btn"]))).toEqual({ status: "failed", retry: true });
+    expect(fake.jobs).toEqual([]);
+    expect(logged).toEqual([
+      [
+        "warn",
+        "Webforge could not compile the canvas's styles (job=compile-css, reason=families-failed, code=Error EBUSY)",
+      ],
+    ]);
+  });
+
+  it("logs a timeout and an exit, each to be tried again", async () => {
+    const fake = fakeWorker();
+    const compile = createCanvasStyles(() => fake.worker, 1_000).compileCss;
+    const stuck = compile(request([]));
+    vi.advanceTimersByTime(1_000);
+    expect(await stuck).toEqual({ status: "failed", retry: true });
+
+    const next = fakeWorker();
+    const lost = createCanvasStyles(() => next.worker).compileCss(request([]));
+    next.exit();
+    expect(await lost).toEqual({ status: "failed", retry: true });
+
+    expect(logged.map(([, line]) => line.replace(/.*reason=([^,)]+).*/, "$1"))).toEqual([
+      "timeout",
+      expect.stringMatching(/^worker-exit-/),
+    ]);
   });
 });
 
@@ -175,7 +268,7 @@ describe("createCanvasStyles' compileCss after a timeout", () => {
     old.answer({ type: "css", id: fresh.jobs[0]?.id, css: ".old{}", bodyClass: "" });
     fresh.answer({ type: "css", id: fresh.jobs[0]?.id, css: ".btn{}", bodyClass: "" });
 
-    expect(await stuck).toEqual({ status: "failed" });
+    expect(await stuck).toEqual({ status: "failed", retry: true });
     expect(await next).toEqual({ status: "compiled", css: ".btn{}", bodyClass: "" });
     expect(old.worker.kill).toHaveBeenCalled();
     vi.useRealTimers();
@@ -196,7 +289,7 @@ describe("createCanvasStyles after another kind's answer (#1989)", () => {
 
     expect(await catalogue).toEqual({ status: "failed" });
     // The canvas's CSS asked meanwhile fails too: the canvas keeps the styles it has (site-css).
-    expect(await css).toEqual({ status: "failed" });
+    expect(await css).toEqual({ status: "failed", retry: false });
     expect(old.worker.kill).toHaveBeenCalledOnce();
 
     const next = styles.compileCss(request(["btn"]));
@@ -299,7 +392,7 @@ describe("createCanvasStyles' item HTML (3.14)", () => {
 describe("canvasStylesFeature", () => {
   it("compiles for the app's own page only", async () => {
     const fake = fakeIpc();
-    const compile = vi.fn(async () => ({ status: "failed" }) as const);
+    const compile = vi.fn(async () => ({ status: "failed", retry: false }) as const);
     canvasStylesFeature({
       styles: {
         compileCss: compile,
@@ -312,6 +405,7 @@ describe("canvasStylesFeature", () => {
     }).register?.(fake.ipc, trustedSender);
     await expect(fake.invoke(canvasChannels.compileCss, request(["btn"]))).resolves.toEqual({
       status: "failed",
+      retry: false,
     });
     await expect(
       fake.invokeFrom("https://evil.example", canvasChannels.compileCss, request([])),

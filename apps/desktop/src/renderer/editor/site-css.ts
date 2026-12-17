@@ -23,7 +23,9 @@ import {
   walkNodes,
 } from "@webforge/site-components";
 import { themeValuesCss } from "@webforge/themes";
+import { createStore, type StoreApi } from "zustand/vanilla";
 import type { CanvasCssRequest, CanvasCssResult } from "../../shared/ipc/canvas.js";
+import { reportFailure } from "../log.js";
 import type { EditorSession } from "./editor-session.js";
 import { themePreviewOf } from "./theme-preview.js";
 
@@ -32,6 +34,44 @@ export type CompileCanvasCss = (request: CanvasCssRequest) => Promise<CanvasCssR
 
 /** How long the document must stay unchanged before its classes are collected again. */
 export const SITE_CSS_DEBOUNCE_MS = 300;
+
+/**
+ * How long the canvas waits before it sends a failed compile again, after each failure in a row
+ * that may pass on another try (#2595): four more tries over 15 s, as `CanvasCover` gives up
+ * waiting. After the last, it waits for the next change or Try again.
+ */
+export const SITE_CSS_RETRY_DELAYS_MS: readonly number[] = [1_000, 2_000, 4_000, 8_000];
+
+/**
+ * Whether the canvas's styles have failed for good before any were shown (#2595), which
+ * `CanvasCover` says, and its Try again. The canvas areas provide one for the window; each canvas
+ * connected to it ({@link connectSiteCss}) sets it and answers its `retry`.
+ */
+export type SiteCssStatus = {
+  /** `true` once the compiles have stopped with nothing shown; `false` once styles are shown. */
+  readonly failed: StoreApi<boolean>;
+  /** Asks the connected canvas for its styles again, from the first try. */
+  readonly retry: () => void;
+  /** Answers `retry` with `again` until the returned function is called. */
+  readonly connect: (again: () => void) => () => void;
+};
+
+/** A {@link SiteCssStatus}, not failed, with no canvas connected. */
+export function createSiteCssStatus(): SiteCssStatus {
+  const failed = createStore<boolean>(() => false);
+  let again: (() => void) | undefined;
+  return {
+    failed,
+    retry: () => again?.(),
+    connect: (next) => {
+      again = next;
+      return () => {
+        if (again === next) again = undefined;
+        failed.setState(false, true);
+      };
+    },
+  };
+}
 
 /**
  * The classes of each list of nodes rendered so far. The document shares unchanged lists between
@@ -337,6 +377,11 @@ function listPxClasses(
  * compiled CSS with no compile; once chosen, they stay until the CSS compiled with the change is
  * shown, so the canvas never flicks back to the colour it had.
  *
+ * A compile that fails in a way another try may mend (the worker exited or ran out of time, #2595)
+ * is sent again after each of {@link SITE_CSS_RETRY_DELAYS_MS}, unless a newer one has been sent
+ * meanwhile; a change sends one at once, as always. If they all fail with nothing shown yet,
+ * `status` says so, for the cover to say what went wrong and offer Try again.
+ *
  * So does a side set in px (C4a, #1944): its class isn't among the spacing classes always compiled,
  * so at each change the rules of the shown px classes the CSS shown lacks are laid over it
  * ({@link boxPxRules}), until the CSS compiled with them is shown. The compile alone, with no wait,
@@ -346,6 +391,7 @@ export function connectSiteCss(
   engine: CanvasEngine,
   session: EditorSession,
   compile: CompileCanvasCss,
+  status: SiteCssStatus = createSiteCssStatus(),
 ): Unsubscribe {
   /**
    * What was last sent to compile: the theme (any token change makes a new one), the classes and
@@ -365,6 +411,14 @@ export function connectSiteCss(
   let sent = 0;
   let shown = 0;
   let stopped = false;
+  /** The failed compiles in a row since the last change, styles shown or Try again (#2595). */
+  let failures = 0;
+  /** The next try of a failed compile, while one is waiting. */
+  let retrying: ReturnType<typeof setTimeout> | null = null;
+  const stopRetrying = () => {
+    if (retrying !== null) clearTimeout(retrying);
+    retrying = null;
+  };
   /** The classes the CSS shown was compiled with (#1944). */
   let compiled: ReadonlySet<string> = new Set();
   /** The rules shown over it for the px classes it lacks (#1944). */
@@ -455,9 +509,23 @@ export function connectSiteCss(
     }
     const key = { theme: site.theme, classes, variables };
     requested = key;
-    const failed = () => {
-      // Try again after the next change, even if the classes stay the same.
-      if (key === requested) requested = null;
+    // A newer request is out: an older one's next try would only ask for less.
+    stopRetrying();
+    /** After a failed compile: maybe another try, else the next change (and Try again) asks. */
+    const failed = (retry: boolean) => {
+      // A newer request is out, or the canvas has gone: this one's failure changes nothing.
+      if (key !== requested || stopped) return;
+      requested = null;
+      const delay = retry ? SITE_CSS_RETRY_DELAYS_MS[failures] : undefined;
+      failures += 1;
+      if (delay !== undefined) {
+        retrying = setTimeout(() => {
+          retrying = null;
+          update();
+        }, delay);
+      } else if (shown === 0) {
+        status.failed.setState(true, true);
+      }
     };
     sent += 1;
     const order = sent;
@@ -465,19 +533,30 @@ export function connectSiteCss(
       theme: site.theme,
       candidates,
       ...(used.length === 0 ? {} : { variables: used }),
-    }).then((result) => {
-      if (result.status === "failed") {
-        failed();
-      } else if (!stopped && order > shown) {
-        // The first styles needn't wait for the whole site's (#895), nor any for the latest edit's.
-        shown = order;
-        engine.setSiteCss(result.css, result.bodyClass);
-        compiled = new Set(candidates);
-        showUncompiled();
-        // The chosen colour is in the site's CSS now: the preview over it can go.
-        if (previews.getState().preview?.chosen === true && key.theme !== previewFrom) endPreview();
-      }
-    }, failed);
+    }).then(
+      (result) => {
+        if (result.status === "failed") {
+          failed(result.retry);
+        } else if (!stopped && order > shown) {
+          // The first styles needn't wait for the whole site's (#895), nor any for the latest edit's.
+          shown = order;
+          failures = 0;
+          status.failed.setState(false, true);
+          engine.setSiteCss(result.css, result.bodyClass);
+          compiled = new Set(candidates);
+          showUncompiled();
+          // The chosen colour is in the site's CSS now: the preview over it can go.
+          if (previews.getState().preview?.chosen === true && key.theme !== previewFrom) {
+            endPreview();
+          }
+        }
+      },
+      (error: unknown) => {
+        // The call itself failed (the window closing, a refused answer): no other try mends it.
+        reportFailure("canvas.styles", error);
+        failed(false);
+      },
+    );
   };
 
   update();
@@ -488,11 +567,21 @@ export function connectSiteCss(
   const unsubscribe = session.history.document.subscribe(() => {
     // At once, in the change's own task: before the canvas draws the change.
     showUncompiled();
+    // A change starts the tries afresh: the one it sends is the first.
+    failures = 0;
     if (timer !== null) clearTimeout(timer);
     timer = setTimeout(update, SITE_CSS_DEBOUNCE_MS);
   });
+  // Try again: the same request is sent at once, from the first try.
+  const disconnect = status.connect(() => {
+    failures = 0;
+    requested = null;
+    update();
+  });
   return () => {
     stopped = true;
+    disconnect();
+    stopRetrying();
     stopPreview();
     if (timer !== null) clearTimeout(timer);
     if (collecting !== null) clearTimeout(collecting);

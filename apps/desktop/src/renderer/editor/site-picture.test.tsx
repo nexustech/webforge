@@ -60,6 +60,7 @@ describe("homePageDocument (#1175)", () => {
     expect(
       await homePageDocument(site, { staticPage: () => drawn }, async () => ({
         status: "failed" as const,
+        retry: false,
       })),
     ).toBeUndefined();
   });

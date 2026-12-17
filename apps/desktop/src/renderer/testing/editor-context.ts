@@ -21,7 +21,7 @@ export function editorContextForTest(given: Partial<EditorContext> = {}): Editor
     api: fakePreloadApi(),
     session: sessionWith(),
     engine: createEngineHost(),
-    compileCss: async () => ({ status: "failed" }),
+    compileCss: async () => ({ status: "failed", retry: false }),
     editPreviews: createPreviewStore(),
     dialogs: { pickImage: vi.fn() },
     overlays: createEditorOverlays(),

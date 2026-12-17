@@ -1,3 +1,4 @@
+import { errorCode } from "@webforge/errors";
 import type { Theme, ThemeTokens } from "@webforge/model";
 import type { CatalogueFont } from "@webforge/themes";
 import type { ItemHtmlRequest } from "../shared/export-worker-protocol.js";
@@ -11,6 +12,8 @@ import type {
 import { canvasChannels } from "../shared/ipc/canvas.js";
 import type { AppFeature } from "./app-feature.js";
 import { registerDomain } from "./ipc.js";
+import { log } from "./log.js";
+import type { JobFailure } from "./worker-channel.js";
 import type { WorkerProcess } from "./worker-process.js";
 import { createWorkerRequests } from "./worker-requests.js";
 
@@ -32,8 +35,44 @@ export type CanvasStyles = {
   readonly start: () => void;
 };
 
-/** How long one job may take before it counts as failed (a cold start loads the pipeline). */
-const COMPILE_TIMEOUT_MS = 60_000;
+/** Why a canvas compile failed: the channel's reason, the worker's answer, or the fonts' list. */
+type CompileFailure = JobFailure | "css-failed" | "families-failed";
+
+/**
+ * Whether a compile that failed as `reason` may pass if sent again (#2595). A worker that exited,
+ * couldn't start or be reached, or ran out of time is replaced by the next job, and the downloaded
+ * fonts are listed again. The worker's own `unexpected` too: the compile catches its own failures
+ * (`css-failed`), so a job that throws past it is the process's fault, not the site's. Not an
+ * invalid message or job, the compile's own failure, or a channel closed as the app quits, which
+ * fail the same way each time.
+ */
+function worthRetrying(reason: CompileFailure): boolean {
+  return (
+    reason.startsWith("worker-exit-") ||
+    reason === "worker-start-failed" ||
+    reason === "worker-unreachable" ||
+    reason === "timeout" ||
+    reason === "unexpected" ||
+    reason === "families-failed"
+  );
+}
+
+/** Logs a failed canvas compile, its reason and no more (standards §4), and says so to the canvas. */
+function compileFailed(reason: CompileFailure, code?: string): CanvasCssResult {
+  log.warn("Webforge could not compile the canvas's styles", { job: "compile-css", reason, code });
+  return { status: "failed", retry: worthRetrying(reason) };
+}
+
+/**
+ * How long one job may take before it counts as failed, and its worker is stopped (#2595). A cold
+ * start loads the pipeline: on Windows CI the slowest of 693 openings, from Create to the canvas
+ * styled with the worker started cold, took 2.2 s (`pnpm ci-openings`, 16–17 Dec 2026), and
+ * openings on a loaded developer's machine up to 8.4 s (`e2e/app/budget.ts`). A timeout replaces
+ * the worker, so the next try starts cold again: this leaves a slow machine's cold start room,
+ * over twice that, while a hung worker is replaced in time for the canvas's next try to show the
+ * page well before a person gives up (it was 60 s).
+ */
+const COMPILE_TIMEOUT_MS = 20_000;
 
 /**
  * The canvas's styles, from one long-lived utility process (see {@link createWorkerRequests}), so
@@ -53,14 +92,18 @@ export function createCanvasStyles(
   return {
     start: request.start,
     compileCss: async (css) => {
-      const outcome = await request({
-        type: "compile-css",
-        ...css,
-        families: families === undefined ? [] : await families(css.theme),
-      });
-      return outcome?.type === "css"
+      let used: CatalogueFont[];
+      try {
+        used = families === undefined ? [] : await families(css.theme);
+      } catch (error) {
+        return compileFailed("families-failed", errorCode(error));
+      }
+      const result = await request.run({ type: "compile-css", ...css, families: used });
+      if (!result.ok) return compileFailed(result.reason);
+      const { outcome } = result;
+      return outcome.type === "css"
         ? { status: "compiled", css: outcome.css, bodyClass: outcome.bodyClass }
-        : { status: "failed" };
+        : compileFailed(outcome.type);
     },
     classCatalogue: async (theme) => {
       const outcome = await request({ type: "class-catalogue", theme });
