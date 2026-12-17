@@ -36,17 +36,25 @@
       // native file from its own path, so bench/dist/ resolves it from here (#2226).
       "ignoreDependencies": ["better-sqlite3"]
     },
-    "packages/*": {},
+    // An export a package's entry (its index or a subpath) offers must be used outside it (#1994):
+    // what nothing else imports stays inside, or goes.
+    "packages/*": { "includeEntryExports": true },
+    // Not yet: #1994's second part trims these two and turns it on for them.
+    "packages/model": {},
+    "packages/editor-ui": {},
     "packages/storage": {
+      "includeEntryExports": true,
       // Run by hand to write a format's .wforge fixture (see the script's header).
       "entry": ["test/support/make-v*-fixture.ts", "test/support/make-settings-fixture.ts"]
     },
     "packages/site-components": {
+      "includeEntryExports": true,
       // The Storybook's stylesheets import them (`@import "tailwindcss"`, `@plugin "daisyui"`):
       // .storybook/theme-gallery.ts writes one per theme preset, ignored by git (2.16).
       "ignoreDependencies": ["daisyui", "tailwindcss"]
     },
     "packages/pipeline": {
+      "includeEntryExports": true,
       // The font catalogue's packages (2.2): their files are read by path, never imported
       // (src/node-resources.ts, and the desktop build's copy into out/fonts).
       "ignoreDependencies": ["@fontsource/.+", "@fontsource-variable/.+"]

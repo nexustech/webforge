@@ -475,11 +475,6 @@ export function linkValue(value: unknown): LinkValue | undefined {
   return link.success ? link.data : undefined;
 }
 
-/** Narrows a select field value to one of `options`, falling back to the first. */
-export function optionValue<T extends string>(value: unknown, options: readonly [T, ...T[]]): T {
-  return options.find((option) => option === value) ?? options[0];
-}
-
 /**
  * The classes for a value that may differ per device (F-ED-4), mobile first: the Mobile value's
  * classes as they are, then Tablet's with `md:` and Desktop's with `lg:` where they differ from the
@@ -820,7 +815,8 @@ export function overfillsSlots(
   return false;
 }
 
-const EmptySlot: SlotComponent = () => null;
+/** A slot with nothing in it: it renders nothing. */
+export const EmptySlot: SlotComponent = () => null;
 
 /** The slot component for `name`, or one that renders nothing. */
 export function slotComponent(props: ComponentRenderProps, name: string): SlotComponent {

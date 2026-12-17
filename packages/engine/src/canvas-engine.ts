@@ -103,7 +103,7 @@ export type ViewOptions = {
 export type Unsubscribe = () => void;
 
 /** A document change from outside the engine (undo, redo, jump) to show on the canvas. */
-export type DocChange = {
+type DocChange = {
   readonly page: PageDoc;
   /** The shared Header and Footer shown around it (F-ED-7); left as they are if left out. */
   readonly layout?: LayoutDoc;
@@ -293,7 +293,7 @@ export type GripPicker = {
 export type InsertPoint = { readonly index: number };
 
 /** Options of {@link CanvasEngine.mount}. */
-export type MountOptions = {
+type MountOptions = {
   readonly library: ComponentLibrary;
   readonly theme: Theme;
   /**

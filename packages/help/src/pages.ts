@@ -17,7 +17,7 @@ export type { Token, Tokens } from "marked";
  * explains, for *Help for this element*; `updated` is the date it was last checked against the app;
  * `status: partial` marks a feature that's only partly there.
  */
-export const helpFrontMatterSchema = z.strictObject({
+const helpFrontMatterSchema = z.strictObject({
   id: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/),
   title: z.string().min(1),
   summary: z.string().min(1),
@@ -28,10 +28,10 @@ export const helpFrontMatterSchema = z.strictObject({
 });
 
 /** See {@link helpFrontMatterSchema}. */
-export type HelpFrontMatter = z.infer<typeof helpFrontMatterSchema>;
+type HelpFrontMatter = z.infer<typeof helpFrontMatterSchema>;
 
 /** A heading of a page, with the anchor a link reaches it by (`pages.md#page-settings`). */
-export type HelpHeading = {
+type HelpHeading = {
   readonly depth: number;
   /** As written, without its Markdown. */
   readonly text: string;
