@@ -470,9 +470,11 @@ export const systemExecSync: ExecSync = (command, args) => {
 };
 
 /**
- * PowerShell's process list, with each start time as an ISO date. Its output is UTF-8: in the
- * console's code page Windows PowerShell turns a command line's curly quotes into straight ones,
- * which ConvertTo-Json left unescaped, and the JSON breaks (#2568).
+ * PowerShell's process list, with each start time as an ISO date. Its output is UTF-8 (#2568):
+ * ConvertTo-Json writes a command line's curly quotes as they are, and the console's code page
+ * then turns them into straight quotes, which break the JSON. Setting the output encoding sets the
+ * code page of the console PowerShell is attached to, so {@link listProcesses} must run it with a
+ * console of its own (as {@link systemExec} does), never with the caller's terminal inherited.
  */
 export const WINDOWS_LIST =
   "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; " +

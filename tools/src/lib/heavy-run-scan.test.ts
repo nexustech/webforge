@@ -575,20 +575,17 @@ describe("parsing the process lists", () => {
     ]);
   });
 
-  it("asks PowerShell for UTF-8, so a command line's curly quotes come through as they are (#2568)", () => {
-    // In the console's code page they came back as straight quotes, unescaped, and broke the JSON.
+  it("asks PowerShell for UTF-8, as the console's code page breaks the JSON (#2568)", () => {
+    // The guard: the list's command sets UTF-8 output before anything else runs.
     expect(
       WINDOWS_LIST.startsWith("[Console]::OutputEncoding = [System.Text.Encoding]::UTF8;"),
     ).toBe(true);
-    const json = JSON.stringify([
-      {
-        ProcessId: 6,
-        ParentProcessId: 4,
-        CommandLine: "bash -c 'echo \u201cAbout us\u201d'",
-        Started: null,
-      },
-    ]);
-    expect(parseWindowsProcesses(json)).toEqual([
+    // Recorded on the shared machine: in the code page, a command line's curly quotes came back
+    // straight and unescaped, so the list didn't parse. In UTF-8 they come through as they are.
+    const codePage = `[{"ProcessId":6,"ParentProcessId":4,"CommandLine":"bash -c 'echo "About us"'","Started":null}]`;
+    expect(() => parseWindowsProcesses(codePage)).toThrow();
+    const utf8 = `[{"ProcessId":6,"ParentProcessId":4,"CommandLine":"bash -c 'echo \u201cAbout us\u201d'","Started":null}]`;
+    expect(parseWindowsProcesses(utf8)).toEqual([
       { pid: 6, ppid: 4, command: "bash -c 'echo \u201cAbout us\u201d'", started: undefined },
     ]);
   });
