@@ -159,14 +159,6 @@ describe("an unpublished element's badge on the canvas (#1512)", { timeout: 15_0
     expect(showOf("own")).not.toBeNull();
   });
 
-  it("is the canvas's only: the page as the export draws it, for the Recent list's picture, has none", () => {
-    const html = engine.staticPage(page, { header: [], footer: [] })?.main;
-
-    expect(html).toContain("Plain");
-    expect(html).not.toContain(UNPUBLISHED_BADGE_CLASS);
-    expect(html).not.toContain("Not published");
-  });
-
   it("says so in Content mode too, without Show, which changes the layout (M3)", async () => {
     await act(async () => engine.setMode("content"));
     await select("own");

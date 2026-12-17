@@ -37,6 +37,12 @@ beforeAll(async () => {
 }, scaledTestTimeout(60_000));
 
 const text = (site: BuiltSite, path: string) => new TextDecoder().decode(site.files.get(path));
+
+/**
+ * The canvas's *Not published* badge (#1512), by its class (`UNPUBLISHED_BADGE_CLASS` in
+ * `@webforge/engine`, which the pipeline can't import) and its words: never in a page built.
+ */
+const UNPUBLISHED_BADGE = ["wf-unpublished", "Not published"] as const;
 const fileNamed = (site: BuiltSite, pattern: RegExp) =>
   [...site.files.keys()].find((path) => pattern.test(path)) ?? "";
 
@@ -239,6 +245,39 @@ async function pictureOf(snapshot: SiteSnapshot, page: string): Promise<BuiltSit
 }
 
 describe("buildEvents: a picture's build (#2129)", () => {
+  it(
+    "leaves out a Don't publish element, with no badge, as the export does (#2592)",
+    async () => {
+      const site = sampleSite();
+      const withSecret: SiteSnapshot = {
+        ...site,
+        pages: site.pages.map((page) =>
+          page.path === "index"
+            ? {
+                ...page,
+                doc: {
+                  ...page.doc,
+                  content: [
+                    ...page.doc.content,
+                    {
+                      type: "Heading",
+                      props: { id: "secret", text: "Not yet announced", hidden: true },
+                    },
+                  ],
+                },
+              }
+            : page,
+        ),
+      };
+
+      const home = text(await pictureOf(withSecret, "index"), "index.html");
+
+      expect(home).not.toContain("Not yet announced");
+      for (const badge of UNPUBLISHED_BADGE) expect(home).not.toContain(badge);
+    },
+    scaledTestTimeout(60_000),
+  );
+
   it(
     "writes the page drawn alone, its images as Media keeps them and none made into WebP",
     async () => {
@@ -2166,9 +2205,11 @@ describe("buildSite: draft pages and elements that aren't published (G37, UX-23,
       // Its menu item and the Button's link go, as a link to a page that isn't there does.
       expect(index).toContain('<a href="about.html">About us</a>');
       expect(index).not.toContain("winter");
-      // Not published: left out. Hidden while editing: on the canvas only, so exported.
+      // Not published: left out, with no badge. Hidden while editing: on the canvas only, so
+      // exported.
       expect(index).toContain("Welcome in");
       expect(index).not.toContain("Not yet announced");
+      for (const badge of UNPUBLISHED_BADGE) expect(index).not.toContain(badge);
       expect(index).toContain("Out of the way");
     },
     scaledTestTimeout(60_000),
