@@ -1,7 +1,9 @@
+import { t } from "@webforge/i18n/components";
 import type { ReactNode } from "react";
 import { defineComponent } from "./define.js";
 import { contentWidthClass, defineSection, TEXT_FIELD, TITLE_FIELD } from "./frame.js";
 import { CARD_HOVER_FIELDS, hoverClasses } from "./motion.js";
+import { optionsOf } from "./options.js";
 import { createItemsContext, starterItems } from "./section-items.js";
 import { BodyText, SectionHeader, SectionTitle } from "./typography.js";
 
@@ -10,11 +12,13 @@ import { BodyText, SectionHeader, SectionTitle } from "./typography.js";
 // markers word for word, so the page can't drift from code that compiles and draws.
 
 // docs:start
-// Labels are plain here to keep it short; a family's go through t(), as above.
-type CardsLayout = "grid" | "list";
+// Its words are the Features family's, to keep it short; a family of its own adds its strings
+// to a file of its own, as above.
+const CARDS_LAYOUTS = ["cards", "list"] as const;
+type CardsLayout = (typeof CARDS_LAYOUTS)[number];
 
 // What the section tells each card: its layout, and its cards' hover effect.
-const [CardsItems, useCardsItems] = createItemsContext<CardsLayout>("grid");
+const [CardsItems, useCardsItems] = createItemsContext<CardsLayout>("cards");
 
 /** A card, as its section's layout draws it. */
 function CardView({ title, text }: { readonly title: ReactNode; readonly text: ReactNode }) {
@@ -30,36 +34,37 @@ function CardView({ title, text }: { readonly title: ReactNode; readonly text: R
 }
 
 const card = defineComponent({
-  label: "Card",
+  label: t("element.feature"),
   place: "child",
   fields: { title: TITLE_FIELD, text: TEXT_FIELD },
-  defaults: { title: "A card", text: "<p>A few words.</p>" },
+  defaults: { title: t("starter.featureTitle"), text: `<p>${t("starter.featureText")}</p>` },
   render: ({ values }) => <CardView title={values.title} text={values.text} />,
 });
 
 const cards = defineSection({
-  label: "Cards",
+  label: t("section.features"),
   name: "cards",
-  variants: [
-    { label: "Grid", value: "grid" },
-    { label: "List", value: "list" },
-  ],
+  variants: optionsOf("field.featuresLayout.", CARDS_LAYOUTS),
   fields: {
     title: TITLE_FIELD,
     text: TEXT_FIELD,
-    items: { kind: "slot", label: "Cards", allow: ["Card"] },
+    items: { kind: "slot", label: t("field.features"), allow: ["Card"] },
     // Every card alike under the pointer.
     ...CARD_HOVER_FIELDS,
   },
   defaults: {
     contentWidth: "wide",
-    title: "Our cakes",
-    text: "<p>Baked each morning.</p>",
-    // Placed with two cards, ids card-0 and card-1.
-    items: starterItems("Card", "card", [
-      { title: "Sponge", text: "<p>Light, with jam.</p>" },
-      { title: "Fruit", text: "<p>Rich, with brandy.</p>" },
-    ]),
+    title: t("starter.featuresTitle"),
+    text: `<p>${t("starter.featuresText")}</p>`,
+    // Placed with two cards alike, ids card-0 and card-1.
+    items: starterItems(
+      "Card",
+      "card",
+      Array.from({ length: 2 }, () => ({
+        title: t("starter.featureTitle"),
+        text: `<p>${t("starter.featureText")}</p>`,
+      })),
+    ),
   },
   render: ({ values, slots }) => {
     const Items = slots.items;

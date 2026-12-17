@@ -1,5 +1,10 @@
+// @vitest-environment happy-dom
+
+import { act, memo, useState } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { pageOf } from "./component-test-kit.test-helper.js";
 import { createItemsContext, starterItems } from "./section-items.js";
 
 const [CardsItems, useCardsItems] = createItemsContext<"cards" | "list">("cards");
@@ -11,6 +16,34 @@ function Item() {
 }
 
 describe("createItemsContext (#1997)", () => {
+  it("keeps its items still when its section draws again with the same layout and hover", () => {
+    // The canvas memoises a slot's items: a new value each time the section draws would draw
+    // every item again with it (anti-pattern 13).
+    let itemDraws = 0;
+    let drawSection = () => {};
+    const Counted = memo(function Counted() {
+      useCardsItems();
+      itemDraws += 1;
+      return null;
+    });
+    function Section() {
+      const [, setDraws] = useState(0);
+      drawSection = () => setDraws((draws) => draws + 1);
+      return (
+        <CardsItems layout="list" hover="hover:shadow">
+          <Counted />
+        </CardsItems>
+      );
+    }
+    Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+    const root = createRoot(pageOf("<div></div>").body);
+    act(() => root.render(<Section />));
+    act(() => drawSection());
+    act(() => drawSection());
+    act(() => root.unmount());
+    expect(itemDraws).toBe(1);
+  });
+
   it("tells each item its section's layout and hover effect", () => {
     expect(
       renderToStaticMarkup(

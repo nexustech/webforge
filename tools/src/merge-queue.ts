@@ -58,6 +58,7 @@
 import { appendFileSync, writeFileSync } from "node:fs";
 import { parseArgs as parseNodeArgs } from "node:util";
 import { type CiState, ciOf, waitForRun } from "@webforge/tools/ci-of";
+import { isDocsOnly } from "@webforge/tools/lib/docs-only";
 import { commitSha, type Gh, ghWith, gh as realGh } from "@webforge/tools/lib/gh";
 import { messageOf, sleepSync } from "@webforge/tools/lib/run";
 import { z } from "zod";
@@ -94,12 +95,6 @@ export const STUCK_ISSUE = "Stuck pull requests";
 
 /** The CI conclusions the queue skips a PR for: its stream fixes it. */
 const FAILED = new Set(["FAILURE", "TIMED_OUT", "STARTUP_FAILURE"]);
-
-/**
- * A docs-only PR's files, by the rule of ci.yml's `changes` job (keep the two in step, and the
- * `report` job's): its CI runs nothing but "CI passed" (and the help pages' check), in minutes.
- */
-const DOCS_FILE = /^(docs|spec|research)\/|\.md$/;
 
 /** release-please's pull request: its branch and its label until released (docs/releasing.md). */
 const RELEASE_BRANCH = /^release-please--/;
@@ -417,13 +412,10 @@ function runEndedAt(id: number, gh: Gh): string {
   return one(z.iso.datetime(), gh(["api", `${REPO}/actions/runs/${id}`, "--jq", ".updated_at"]));
 }
 
-/** Whether PR `number` changes docs only ({@link DOCS_FILE}). */
+/** Whether PR `number` changes docs only ({@link isDocsOnly}): its CI runs in minutes. */
 function docsOnly(number: number, gh: Gh): boolean {
   const out = gh(["api", `${REPO}/pulls/${number}/files`, "--paginate", "--jq", ".[].filename"]);
-  return out
-    .split("\n")
-    .filter((file) => file !== "")
-    .every((file) => DOCS_FILE.test(file));
+  return isDocsOnly(out.split("\n").filter((file) => file !== ""));
 }
 
 /**

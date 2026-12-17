@@ -7,6 +7,7 @@ import source from "./section-items.example.tsx?raw";
 
 const library = { components: cardsComponents };
 const cards = cardsComponents.Cards;
+const card = cardsComponents.Card;
 const drawn = (props: Readonly<Record<string, unknown>> = {}) =>
   renderNodesToHtml(
     [{ type: "Cards", props: { ...cards.defaults, ...props, id: "cards" } }],
@@ -29,8 +30,8 @@ describe("docs/components.md's section with items (#1997)", () => {
     expect(html).toContain('<div class="mx-auto max-w-3xl text-center">');
     expect(html.match(/class="site-card rounded-box bg-base-200 p-6"/g)).toHaveLength(2);
     expect(cards.defaults.items).toEqual([
-      { type: "Card", props: { id: "card-0", title: "Sponge", text: "<p>Light, with jam.</p>" } },
-      { type: "Card", props: { id: "card-1", title: "Fruit", text: "<p>Rich, with brandy.</p>" } },
+      { type: "Card", props: { ...card.defaults, id: "card-0" } },
+      { type: "Card", props: { ...card.defaults, id: "card-1" } },
     ]);
     expect(
       drawn({ variant: "list" }).match(/site-card rounded-box bg-base-200 p-6 md:flex/g),

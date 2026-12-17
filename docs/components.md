@@ -231,7 +231,7 @@ As the module loads:
   - The items are components of their own with `place: "child"` (`pnpm new-component <Name> --place child --help-page <page>`).
   - The parent holds them in a slot that `allow`s just that type.
   - The Edit panel still edits them as a list, and each one gets a row in Layers.
-  - **What the section tells them:** `createItemsContext<Layout>(fallback)` (`src/section-items.tsx`, #1997) gives the provider the section wraps its items in, with its layout and its cards' hover effect (`hoverClasses(values)`), and the hook each item reads them with: `const [CardsItems, useCardsItems] = createItemsContext<CardsLayout>("grid");`.
+  - **What the section tells them:** `createItemsContext<Layout>(fallback)` (`src/section-items.tsx`, #1997) gives the provider the section wraps its items in, with its layout and its cards' hover effect (`hoverClasses(values)`), and the hook each item reads them with: `const [CardsItems, useCardsItems] = createItemsContext<CardsLayout>("cards");`.
   - **What it's placed with:** `starterItems(type, idPrefix, props)` gives the starter items in its `defaults`, each with the id `<idPrefix>-<n>`, so a new section is edited rather than built. A stored site keeps those ids until the section is placed, so a list's prefix and count never change (`sections.golden.test.tsx` pins the defaults of the sections and elements there were when they took it). A preview's `sample` items use it too.
 - **A `list` field:** use this for short plain values, such as opening hours or a price list's lines.
   - Its items can only hold `text`, `select`, `toggle`, `slider`, `color` and `spacing` values (`ListItemFieldDef`), edited in the Edit panel's rows, not on the canvas.
@@ -239,11 +239,13 @@ As the module loads:
 **A section with items, end to end:** a Cards section whose cards are laid out as a grid or a list, with a hover effect, placed with two cards. These lines are `src/section-items.example.tsx`; its test draws them, and fails when this page's copy differs. `pnpm new-component --place section` leaves items out on purpose: most sections start from a header, and add items like this when they need them.
 
 ```tsx
-// Labels are plain here to keep it short; a family's go through t(), as above.
-type CardsLayout = "grid" | "list";
+// Its words are the Features family's, to keep it short; a family of its own adds its strings
+// to a file of its own, as above.
+const CARDS_LAYOUTS = ["cards", "list"] as const;
+type CardsLayout = (typeof CARDS_LAYOUTS)[number];
 
 // What the section tells each card: its layout, and its cards' hover effect.
-const [CardsItems, useCardsItems] = createItemsContext<CardsLayout>("grid");
+const [CardsItems, useCardsItems] = createItemsContext<CardsLayout>("cards");
 
 /** A card, as its section's layout draws it. */
 function CardView({ title, text }: { readonly title: ReactNode; readonly text: ReactNode }) {
@@ -259,36 +261,37 @@ function CardView({ title, text }: { readonly title: ReactNode; readonly text: R
 }
 
 const card = defineComponent({
-  label: "Card",
+  label: t("element.feature"),
   place: "child",
   fields: { title: TITLE_FIELD, text: TEXT_FIELD },
-  defaults: { title: "A card", text: "<p>A few words.</p>" },
+  defaults: { title: t("starter.featureTitle"), text: `<p>${t("starter.featureText")}</p>` },
   render: ({ values }) => <CardView title={values.title} text={values.text} />,
 });
 
 const cards = defineSection({
-  label: "Cards",
+  label: t("section.features"),
   name: "cards",
-  variants: [
-    { label: "Grid", value: "grid" },
-    { label: "List", value: "list" },
-  ],
+  variants: optionsOf("field.featuresLayout.", CARDS_LAYOUTS),
   fields: {
     title: TITLE_FIELD,
     text: TEXT_FIELD,
-    items: { kind: "slot", label: "Cards", allow: ["Card"] },
+    items: { kind: "slot", label: t("field.features"), allow: ["Card"] },
     // Every card alike under the pointer.
     ...CARD_HOVER_FIELDS,
   },
   defaults: {
     contentWidth: "wide",
-    title: "Our cakes",
-    text: "<p>Baked each morning.</p>",
-    // Placed with two cards, ids card-0 and card-1.
-    items: starterItems("Card", "card", [
-      { title: "Sponge", text: "<p>Light, with jam.</p>" },
-      { title: "Fruit", text: "<p>Rich, with brandy.</p>" },
-    ]),
+    title: t("starter.featuresTitle"),
+    text: `<p>${t("starter.featuresText")}</p>`,
+    // Placed with two cards alike, ids card-0 and card-1.
+    items: starterItems(
+      "Card",
+      "card",
+      Array.from({ length: 2 }, () => ({
+        title: t("starter.featureTitle"),
+        text: `<p>${t("starter.featureText")}</p>`,
+      })),
+    ),
   },
   render: ({ values, slots }) => {
     const Items = slots.items;
