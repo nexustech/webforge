@@ -62,11 +62,15 @@ export class CaptureTimeout extends Error {
 }
 
 /**
- * Run in the page once it has loaded (its own scripts never run): every image loaded and decoded
- * (those below the fold are lazy, and wouldn't be), the fonts ready, then the page's height.
+ * Run in the page once it has loaded (its own scripts never run): the images it draws loaded and
+ * decoded (those below the fold are lazy, and wouldn't be), the fonts ready, then the page's
+ * height. A picture of the top of the page (`inView`) waits only for the images that start in it
+ * (#2129), not a gallery's further down.
  */
-const READY = `(async () => {
-  const images = [...document.images];
+const ready = (inView: number | undefined) => `(async () => {
+  const images = [...document.images].filter(
+    (image) => ${inView === undefined ? "true" : `image.getBoundingClientRect().top < ${inView}`},
+  );
   for (const image of images) image.loading = "eager";
   await Promise.all(images.map((image) => image.decode().catch(() => undefined)));
   await document.fonts.ready;
@@ -96,7 +100,11 @@ export function createPageCapture(
 ): PageCapture {
   /** Draws the page once, in a window of its own, each step within {@link STEP_MS}. */
   const drawOnce = async (url: string, width: number, kind: DrawKind): Promise<Capture> => {
-    const window = createWindow(width, WINDOW_HEIGHT, new URL(url).origin);
+    // A site's or a version's picture is laid out in a window as tall as the picture, as a browser
+    // that size shows the page: a short page's Footer at its foot, not under the picture's edge
+    // (#2129). Other kinds load in a taller one.
+    const viewHeight = kind === "thumbnail" ? SITE_PICTURE.height : WINDOW_HEIGHT;
+    const window = createWindow(width, viewHeight, new URL(url).origin);
     const { webContents } = window;
     /** Runs `step`, failing with a {@link CaptureTimeout} once it has taken `stepMs`. */
     const within = async <T>(step: CaptureStep, work: () => Promise<T>): Promise<T> => {
@@ -127,7 +135,7 @@ export function createPageCapture(
         });
         await send("Emulation.setDeviceMetricsOverride", {
           width,
-          height: WINDOW_HEIGHT,
+          height: viewHeight,
           deviceScaleFactor: 1,
           mobile: false,
         });
@@ -139,7 +147,7 @@ export function createPageCapture(
         async () =>
           evaluated.parse(
             await send("Runtime.evaluate", {
-              expression: READY,
+              expression: ready(kind === "thumbnail" ? viewHeight : undefined),
               awaitPromise: true,
               returnByValue: true,
             }),

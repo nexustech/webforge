@@ -165,7 +165,38 @@ export const previewEvents = {
    * or the computer left that network (S9). A phone needs a new address now.
    */
   phoneStopped: { channel: "preview:phone-stopped", args: z.tuple([]) },
+  /**
+   * The site is being left (closed, or another opened): give its home page, which main draws off
+   * screen for its picture in the Recent list (#1175, #2129). Answered with
+   * `preview:site-picture-content` and the request id.
+   */
+  sitePicture: { channel: "preview:site-picture", args: z.tuple([z.int().positive()]) },
 } as const satisfies Record<string, IpcEvent>;
+
+/** The open site's home page to draw off screen for its picture in the Recent list (#2129). */
+const sitePictureContentSchema = z.strictObject({
+  sessionId: sessionIdSchema,
+  content: siteContentSchema,
+  page: pagePathSchema,
+});
+export type SitePictureContent = z.infer<typeof sitePictureContentSchema>;
+
+/**
+ * The call `window.webforge.preview`'s hand-written `onSitePicture` makes (#2129): the window's
+ * answer to main, never a call of the renderer's own, so it's `internalChannels`' and not a method
+ * of the API.
+ */
+export const previewInternalChannels = {
+  /**
+   * The renderer's answer to `preview:site-picture`: the home page to draw, with the opening it's
+   * of; none when it has nothing to draw.
+   */
+  sitePictureContent: {
+    channel: "preview:site-picture-content",
+    request: z.tuple([z.int().positive(), sitePictureContentSchema.nullable()]),
+    response: z.null(),
+  },
+} as const;
 
 /**
  * `window.webforge.preview`: the preview server (3.2, F-PV-1). One method for each of its calls
@@ -179,5 +210,11 @@ export type PreviewApi = DomainApi<
      * function is called.
      */
     readonly onPhoneStopped: (listener: () => void) => () => void;
+    /**
+     * Runs `give` when the site is being left, and sends main the home page it gives, which main
+     * draws off screen for the site's picture in the Recent list (#1175, #2129); none when it gives
+     * none, or fails. Returns a function that stops listening.
+     */
+    readonly onSitePicture: (give: () => Promise<SitePictureContent | null>) => () => void;
   }
 >;

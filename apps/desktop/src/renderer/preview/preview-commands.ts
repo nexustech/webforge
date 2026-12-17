@@ -9,6 +9,7 @@ import type {
   PreviewPage,
   SavePageResult,
 } from "../../shared/ipc/preview.js";
+import type { SiteContent } from "../../shared/ipc/site.js";
 import type { CodeDecision } from "../editor/code-trust.js";
 import { disposers } from "../editor/disposers.js";
 import type { EditorSession } from "../editor/editor-session.js";
@@ -63,6 +64,18 @@ export type PreviewCommandsDeps = {
 export function previewPageOf(site: SiteDoc, pageId: PageId): PreviewPage {
   const page = site.pages[pageId];
   return page === undefined ? "index.html" : `${pagePath(page, site.homePageId)}.html`;
+}
+
+/**
+ * What main builds and draws page `pageId` of `site` from, as it is published (#2129): a version's
+ * picture, a version previewed, and a site's picture in the Recent list.
+ */
+export function contentToDraw(
+  site: SiteDoc,
+  library: ComponentLibrary,
+  pageId: PageId,
+): { readonly content: SiteContent; readonly page: PreviewPage } {
+  return { content: siteContentFor(site, library), page: previewPageOf(site, pageId) };
 }
 
 /**

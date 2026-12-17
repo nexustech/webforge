@@ -112,8 +112,12 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     },
   );
 
-  // Pictures of the open site for the Recent list (#1175).
-  const sitePicture = createSitePicture();
+  // Pictures of the open site for the Recent list (#1175), drawn off screen as a version's are
+  // (#2129): `output` is made below, before any site can be left.
+  const sitePicture = createSitePicture({
+    pictureOf: (sessionId, site, page, signal) => output.pictureOf(sessionId, site, page, signal),
+    isCurrent: (sessionId) => projectSession.site(sessionId).staleReason() === undefined,
+  });
   // Saves the renderer's last changes before its window closes (P2).
   const flushOnClose = createFlushOnClose({
     // The flush has just run; take the site's picture for the Recent list before the window goes.
@@ -131,7 +135,7 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
   const siteSwitch = createSiteSwitch({
     currentPath: () => projectSession.currentPath(),
     requestFlush,
-    capture: async () => sitePicture.capture(lifecycle.mainWindow()),
+    capture: async (signal) => sitePicture.capture(lifecycle.mainWindow(), signal),
     recent: recentSites,
     tellWindow: (event) => sendEvent(lifecycle.mainWindow(), event),
   });

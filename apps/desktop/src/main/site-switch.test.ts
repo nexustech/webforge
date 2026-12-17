@@ -5,7 +5,7 @@ import { createSiteSwitch, type SiteSwitchOptions } from "./site-switch.js";
 
 function setUp(
   path: string | undefined,
-  capture: () => Promise<Uint8Array | undefined>,
+  capture: (signal: AbortSignal) => Promise<Uint8Array | undefined>,
   captureTimeoutMs?: number,
 ) {
   const order: string[] = [];
@@ -62,6 +62,29 @@ describe("createSiteSwitch", () => {
 
     await expect(hung.siteSwitch.leaveSite()).resolves.toBeUndefined();
     expect(hung.saveThumbnail).not.toHaveBeenCalled();
+  });
+
+  it("gives up a picture it stopped waiting for, and no picture taken in time (#2129)", async () => {
+    const signals: AbortSignal[] = [];
+    const late = setUp(
+      "/sites/a.wforge",
+      (signal) => {
+        signals.push(signal);
+        return new Promise(() => undefined);
+      },
+      10,
+    );
+    await late.siteSwitch.leaveSite();
+    expect(signals[0]?.aborted).toBe(true);
+
+    const jpeg = new Uint8Array([0xff, 0xd8]);
+    const inTime = setUp("/sites/a.wforge", async (signal) => {
+      signals.push(signal);
+      return jpeg;
+    });
+    await inTime.siteSwitch.leaveSite();
+    expect(inTime.saveThumbnail).toHaveBeenCalledWith("/sites/a.wforge", jpeg);
+    expect(signals[1]?.aborted).toBe(false);
   });
 
   it("gives every switch of site the same save first and the same queue (#1778)", async () => {

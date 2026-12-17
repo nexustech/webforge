@@ -1,20 +1,24 @@
 import { WebforgeError } from "@webforge/errors";
 import {
+  collectionPictures,
   imageValueSchema,
   linkValueSchema,
   type NodeDoc,
   nodesIn,
   rewriteRichTextLinks,
   richTextFileLinks,
+  type SiteCollection,
 } from "@webforge/model";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { LATEST_POSTS, postsListed } from "./catalogue/latest-posts.js";
 import { FooterColumnContext } from "./column-form.js";
 import { belowHeaderOf, joinedHeaderOf } from "./joined-header.js";
 import {
   type ComponentDef,
   type ComponentLibrary,
   fieldsHiddenBy,
+  stringValue,
   withAdvanced,
   withLook,
 } from "./library.js";
@@ -127,6 +131,29 @@ export function mediaUsedBy(nodes: readonly NodeDoc[], library: ComponentLibrary
       if (placed?.success === true) {
         ids.add(placed.data.mediaId);
       }
+    }
+  });
+  return ids;
+}
+
+/**
+ * The pictures of the posts that `nodes`' Latest posts sections show, each of the collection it
+ * lists by `posts` (the build's `RenderContext.posts`): a picture's build reads these, not every
+ * post's (#2129). Every picture of each post shown, whether or not its card draws it.
+ */
+export function postPicturesShownBy(
+  nodes: readonly NodeDoc[],
+  library: ComponentLibrary,
+  posts: (id?: string) => SiteCollection | undefined,
+): Set<string> {
+  const ids = new Set<string>();
+  walkNodes(nodes, library, (node, def) => {
+    if (node.type !== LATEST_POSTS) return;
+    const values = { ...def.defaults, ...node.props };
+    const collection = posts(stringValue(values.collection) || undefined);
+    if (collection === undefined) return;
+    for (const id of collectionPictures([{ items: postsListed(values, collection).shown }])) {
+      ids.add(id);
     }
   });
   return ids;

@@ -14,15 +14,4 @@ export const appApi = (call: CallEntry, listen: Listen): AppApi => ({
         .catch(() => undefined)
         .then(() => call(projectInternalChannels.flushed, id));
     }),
-  onSitePicture: (draw, done) =>
-    listen(appEvents.sitePicture, (id, step) => {
-      if (step === "done") {
-        done();
-        return;
-      }
-      // Answer even if drawing failed: the main process then takes no picture.
-      void draw()
-        .catch(() => false)
-        .then((drawn) => call(projectInternalChannels.sitePictureDrawn, id, drawn));
-    }),
 });

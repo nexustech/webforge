@@ -1,71 +1,58 @@
-import type { NativeImage } from "electron";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { projectInternalChannels } from "../shared/ipc/project.js";
-import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
-import {
-  createSitePicture,
-  DRAW_TIMEOUT_MS,
-  type PicturedWindow,
-  REFUSE_ONE_COLOUR,
-  SITE_PICTURE_SELECTOR,
-} from "./site-picture.js";
+import { previewInternalChannels, type SitePictureContent } from "../shared/ipc/preview.js";
+import { fakeIpc } from "./fake-ipc.test-helper.js";
+import { SITE_A, SITE_B } from "./preview.test-helper.js";
+import { siteContent } from "./site-content.test-helper.js";
+import { ANSWER_TIMEOUT_MS, createSitePicture, type PicturedWindow } from "./site-picture.js";
 
-/** The renderer's answer to a draw request, as the preload sends it. */
-type Answer = (id: number, drawn: boolean, senderUrl?: string) => void;
+const JPEG = new Uint8Array([0xff, 0xd8]);
+const entry = previewInternalChannels.sitePictureContent;
 
-/** A drawn page's pixels, four bytes each: white and the theme's colour. */
-const DRAWN = new Uint8Array([255, 255, 255, 255, 30, 60, 90, 255]);
+/** The home page as the open site's renderer gives it. */
+const HOME: SitePictureContent = {
+  sessionId: SITE_A,
+  content: siteContent("Bakery"),
+  page: "index.html",
+};
 
-/** The window's pixels at each capture, the last kept: the page drawn, unless a test says not. */
+/**
+ * A site picture over a fake window, whose renderer answers each request with `renderer`, and a
+ * drawing that gives {@link JPEG}; `SITE_A` is the opening of the site open now.
+ */
 function setUp(
-  renderer: (id: number, answer: Answer) => void,
-  crashed = false,
-  bitmaps: readonly Uint8Array[] = [DRAWN],
+  renderer: (
+    id: number,
+    answer: (id: number, content: SitePictureContent | null) => Promise<unknown>,
+    answerRaw: (...args: unknown[]) => Promise<unknown>,
+  ) => void,
+  window: { destroyed?: boolean; crashed?: boolean } = {},
 ) {
-  const shown = [...bitmaps];
-  const bitmap = () => (shown.length > 1 ? shown.shift() : shown[0]);
   const fake = fakeIpc();
-  const pictures = createSitePicture();
-  pictures.register(fake.ipc, trustedSender);
-  // From the app's page, typed; from another frame, refused (the handler rejects), and nothing
-  // is answered (#1981).
-  const entry = projectInternalChannels.sitePictureDrawn;
-  const answer: Answer = (id, drawn, senderUrl) =>
-    void (
-      senderUrl === undefined
-        ? fake.invoke(entry, id, drawn)
-        : fake.invokeFrom(senderUrl, entry, id, drawn)
-    ).catch(() => undefined);
+  const pictureOf = vi.fn(
+    async (_sessionId: string, _site: unknown, _page: string, _signal?: AbortSignal) => JPEG,
+  );
+  const pictures = createSitePicture({ pictureOf, isCurrent: (id) => id === SITE_A });
+  pictures.register(fake.ipc, fake.trustedSender);
   const sent: unknown[][] = [];
-  const jpeg = new Uint8Array([0xff, 0xd8]);
-  const image = {
-    isEmpty: () => false,
-    resize: () => ({ toJPEG: () => jpeg, toBitmap: bitmap }),
-  } as unknown as NativeImage;
-  const executeJavaScript = vi.fn(async (_code: string) => ({
-    x: 0,
-    y: 0,
-    width: 960,
-    height: 600,
-  }));
-  const capturePage = vi.fn(async () => image);
-  const window: PicturedWindow = {
-    isDestroyed: () => false,
+  // The preload's answer, as the contract types it; and one outside it, which is refused.
+  const answer = (id: number, content: SitePictureContent | null) =>
+    fake.invoke(entry, id, content);
+  const answerRaw = (...args: unknown[]) => fake.invokeRaw(entry, ...args);
+  const shown: PicturedWindow = {
+    isDestroyed: () => window.destroyed === true,
     webContents: {
-      isCrashed: () => crashed,
-      executeJavaScript,
-      capturePage,
+      isCrashed: () => window.crashed === true,
       send: (...args: unknown[]) => {
         sent.push(args);
-        const [, id, step] = args;
-        if (step === "draw" && typeof id === "number") renderer(id, answer);
+        const [, id] = args;
+        if (typeof id === "number") renderer(id, answer, answerRaw);
       },
-    } as unknown as PicturedWindow["webContents"],
+    },
   };
-  return { pictures, window, sent, jpeg, capturePage, executeJavaScript };
+  return { pictures, window: shown, sent, pictureOf, fake };
 }
 
-describe("createSitePicture (#1175)", () => {
+describe("createSitePicture (#1175, #2129)", () => {
   beforeEach(() => {
     vi.useFakeTimers();
   });
@@ -73,87 +60,102 @@ describe("createSitePicture (#1175)", () => {
     vi.useRealTimers();
   });
 
-  it("asks the renderer to draw the home page, captures that, then has it taken away", async () => {
-    const { pictures, window, sent, jpeg, capturePage, executeJavaScript } = setUp((id, answer) =>
-      answer(id, true),
-    );
+  it("asks the renderer for its home page, and draws what it gives off screen", async () => {
+    const { pictures, window, sent, pictureOf } = setUp((id, answer) => void answer(id, HOME));
+    const signal = new AbortController().signal;
 
-    expect(await pictures.capture(window)).toBe(jpeg);
-    expect(executeJavaScript.mock.calls[0]?.[0]).toContain(JSON.stringify(SITE_PICTURE_SELECTOR));
-    expect(capturePage).toHaveBeenCalledWith({ x: 0, y: 0, width: 960, height: 600 });
-    expect(sent).toEqual([
-      ["app:site-picture", 1, "draw"],
-      ["app:site-picture", 1, "done"],
-    ]);
+    expect(await pictures.capture(window, signal)).toBe(JPEG);
+    expect(sent).toEqual([["preview:site-picture", 1]]);
+    expect(pictureOf).toHaveBeenCalledExactlyOnceWith(SITE_A, HOME.content, "index.html", signal);
   });
 
-  it("waits for a large home page: its CSS compiled, then its fonts and pictures for 1.5 s", async () => {
-    const { pictures, window, jpeg } = setUp((id, answer) => {
-      setTimeout(() => answer(id, true), 3_500);
-    });
-    const taken = pictures.capture(window);
-    await vi.advanceTimersByTimeAsync(3_500);
-    expect(await taken).toBe(jpeg);
-    // Room to spare: the budget is more than the 1.5 s the renderer waits for what loads.
-    expect(DRAW_TIMEOUT_MS).toBeGreaterThanOrEqual(3_500);
-  });
-
-  it("takes no picture of a page in one colour, nothing drawn, so the Recent list keeps its own (#1300)", async () => {
-    const white = new Uint8Array(480 * 300 * 4).fill(255);
-    const { pictures, window, sent, capturePage } = setUp((id, answer) => answer(id, true), false, [
-      white,
-    ]);
-
-    const taken = pictures.capture(window);
-    await vi.advanceTimersByTimeAsync(REFUSE_ONE_COLOUR.retries * REFUSE_ONE_COLOUR.everyMs);
-    expect(await taken).toBeUndefined();
-    // Taken again for half a second first, well within the 8 s the renderer keeps its drawing for.
-    expect(capturePage).toHaveBeenCalledTimes(REFUSE_ONE_COLOUR.retries + 1);
-    expect(REFUSE_ONE_COLOUR.retries * REFUSE_ONE_COLOUR.everyMs).toBeLessThanOrEqual(500);
-    expect(sent.at(-1)).toEqual(["app:site-picture", 1, "done"]);
-  });
-
-  it("takes the picture again while the window still shows the stage's white box (#1323)", async () => {
-    const white = new Uint8Array(480 * 300 * 4).fill(255);
-    const { pictures, window, sent, jpeg, capturePage } = setUp(
-      (id, answer) => answer(id, true),
-      false,
-      [white, white, DRAWN],
-    );
-
-    const taken = pictures.capture(window);
-    await vi.advanceTimersByTimeAsync(2 * REFUSE_ONE_COLOUR.everyMs);
-    expect(await taken).toBe(jpeg);
-    expect(capturePage).toHaveBeenCalledTimes(3);
-    // The drawing stays until the last picture is taken.
-    expect(sent.at(-1)).toEqual(["app:site-picture", 1, "done"]);
-  });
-
-  it("takes no picture when the renderer can't draw the page, and still has it tidy up", async () => {
-    const { pictures, window, sent, capturePage } = setUp((id, answer) => answer(id, false));
+  it("draws nothing when the renderer gives nothing", async () => {
+    const { pictures, window, pictureOf } = setUp((id, answer) => void answer(id, null));
 
     expect(await pictures.capture(window)).toBeUndefined();
-    expect(capturePage).not.toHaveBeenCalled();
-    expect(sent.at(-1)).toEqual(["app:site-picture", 1, "done"]);
+    expect(pictureOf).not.toHaveBeenCalled();
   });
 
-  it("gives up on a renderer that doesn't answer in time, or answers from elsewhere", async () => {
-    const silent = setUp(() => undefined);
-    const taken = silent.pictures.capture(silent.window);
-    await vi.advanceTimersByTimeAsync(DRAW_TIMEOUT_MS);
-    expect(await taken).toBeUndefined();
-    expect(silent.capturePage).not.toHaveBeenCalled();
+  it("draws nothing for an answer about another opening than the one open", async () => {
+    const { pictures, window, pictureOf } = setUp(
+      (id, answer) => void answer(id, { ...HOME, sessionId: SITE_B }),
+    );
 
-    const stranger = setUp((id, answer) => answer(id, true, "https://example.com/"));
-    const late = stranger.pictures.capture(stranger.window);
-    await vi.advanceTimersByTimeAsync(DRAW_TIMEOUT_MS);
-    expect(await late).toBeUndefined();
+    expect(await pictures.capture(window)).toBeUndefined();
+    expect(pictureOf).not.toHaveBeenCalled();
   });
 
-  it("asks nothing without a window or of a crashed renderer", async () => {
-    const crashed = setUp((id, answer) => answer(id, true), true);
-    expect(await crashed.pictures.capture(crashed.window)).toBeUndefined();
-    expect(await crashed.pictures.capture(undefined)).toBeUndefined();
-    expect(crashed.sent).toEqual([]);
+  it("gives up on a renderer that doesn't answer in time, and drops its late answer", async () => {
+    let late: (() => Promise<unknown>) | undefined;
+    const { pictures, window, pictureOf } = setUp((id, answer) => {
+      late = () => answer(id, HOME);
+    });
+
+    const picture = pictures.capture(window);
+    await vi.advanceTimersByTimeAsync(ANSWER_TIMEOUT_MS);
+    expect(await picture).toBeUndefined();
+
+    await late?.();
+    expect(pictureOf).not.toHaveBeenCalled();
+  });
+
+  it("refuses an answer outside the contract, which then gives no picture", async () => {
+    const refused: unknown[] = [];
+    const { pictures, window, pictureOf } = setUp((id, _answer, answerRaw) => {
+      // A page that isn't one of the preview's, and a site without its snapshot.
+      answerRaw(id, { ...HOME, page: "../secret.html" }).catch((error: unknown) =>
+        refused.push(error),
+      );
+      answerRaw(id, { sessionId: SITE_A, page: "index.html" }).catch((error: unknown) =>
+        refused.push(error),
+      );
+    });
+
+    const picture = pictures.capture(window);
+    await vi.advanceTimersByTimeAsync(ANSWER_TIMEOUT_MS);
+    expect(await picture).toBeUndefined();
+    expect(refused).toHaveLength(2);
+    expect(pictureOf).not.toHaveBeenCalled();
+  });
+
+  it("draws nothing once given up on while the renderer answered", async () => {
+    const stop = new AbortController();
+    const { pictures, window, pictureOf } = setUp((id, answer) => {
+      stop.abort();
+      void answer(id, HOME);
+    });
+
+    expect(await pictures.capture(window, stop.signal)).toBeUndefined();
+    expect(pictureOf).not.toHaveBeenCalled();
+  });
+
+  it("stops waiting for the renderer once given up on, and draws nothing", async () => {
+    const stop = new AbortController();
+    const { pictures, window, pictureOf } = setUp(() => stop.abort());
+
+    // No time passes: given up, it doesn't wait out its 2 s for an answer that never comes.
+    expect(await pictures.capture(window, stop.signal)).toBeUndefined();
+    expect(pictureOf).not.toHaveBeenCalled();
+  });
+
+  it("asks nothing of a window that's gone or has crashed", async () => {
+    for (const state of [{ destroyed: true }, { crashed: true }]) {
+      const { pictures, window, sent } = setUp((id, answer) => void answer(id, HOME), state);
+      expect(await pictures.capture(window)).toBeUndefined();
+      expect(sent).toEqual([]);
+    }
+    const { pictures } = setUp(() => undefined);
+    expect(await pictures.capture(undefined)).toBeUndefined();
+  });
+
+  it("refuses an answer from another frame than the app's (#1981)", async () => {
+    const { pictures, window, pictureOf, fake } = setUp((id) => {
+      void fake.invokeFrom("https://example.com/", entry, id, HOME).catch(() => undefined);
+    });
+
+    const picture = pictures.capture(window);
+    await vi.advanceTimersByTimeAsync(ANSWER_TIMEOUT_MS);
+    expect(await picture).toBeUndefined();
+    expect(pictureOf).not.toHaveBeenCalled();
   });
 });

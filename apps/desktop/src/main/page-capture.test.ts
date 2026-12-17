@@ -121,12 +121,20 @@ describe("createPageCapture (5.22)", () => {
 
   it("draws a version's picture as the top of the page, a JPEG at the saved width (#1561)", async () => {
     const tall = windowOf(3200);
-    const drawn = await createPageCapture(() => tall.window as unknown as CaptureWindow)(
-      "http://x/",
-      SITE_PICTURE.width,
-      "thumbnail",
-    );
+    const create = vi.fn(() => tall.window as unknown as CaptureWindow);
+    const drawn = await createPageCapture(create)("http://x/", SITE_PICTURE.width, "thumbnail");
     expect(drawn.cut).toBe(false);
+    // Laid out in a view as tall as the picture, as a browser that size shows it (#2129): a short
+    // page's Footer at the picture's foot, not under its edge.
+    expect(create).toHaveBeenCalledWith(SITE_PICTURE.width, SITE_PICTURE.height, "http://x");
+    expect(tall.params.get("Emulation.setDeviceMetricsOverride")).toMatchObject({
+      width: SITE_PICTURE.width,
+      height: SITE_PICTURE.height,
+    });
+    // It waits only for the images that start in that view, not a gallery's further down.
+    expect(tall.params.get("Runtime.evaluate")).toMatchObject({
+      expression: expect.stringContaining(`getBoundingClientRect().top < ${SITE_PICTURE.height}`),
+    });
     expect(tall.params.get("Page.captureScreenshot")).toEqual({
       format: "jpeg",
       quality: SITE_PICTURE.quality,

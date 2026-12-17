@@ -4,7 +4,7 @@ import { z } from "zod";
  * A string that the type checker tells apart from other strings, e.g. a page id from a slug. It is
  * zod's brand, so an id schema's `.brand()` parses to the id's type without a cast.
  */
-export type Brand<T, B extends string> = T & z.$brand<B>;
+type Brand<T, B extends string> = T & z.$brand<B>;
 
 /** Identifies a page for its whole life: links and menu items point at it, so a rename is safe. */
 export type PageId = Brand<string, "PageId">;

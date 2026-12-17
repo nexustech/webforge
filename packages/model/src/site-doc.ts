@@ -61,7 +61,7 @@ export const slugSchema = z
   .regex(new RegExp(`^${SEGMENT}$`));
 
 /** A folder for pages, e.g. `services` or `services/cakes`. */
-export const folderSchema = z
+const folderSchema = z
   .string()
   .max(PAGE_FOLDER_MAX)
   .regex(new RegExp(`^${SEGMENT}(?:/${SEGMENT})*$`));
@@ -107,7 +107,7 @@ const pageSettingsSchema = z.strictObject({
 });
 
 /** See {@link pageSettingsSchema}. */
-export type PageSettings = z.infer<typeof pageSettingsSchema>;
+type PageSettings = z.infer<typeof pageSettingsSchema>;
 
 /**
  * One page of the site. `kind: "not-found"` is the special "Page not found" page (F-ED-20): it is

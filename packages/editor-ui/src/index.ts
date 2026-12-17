@@ -2,13 +2,10 @@
 // imported separately as "@webforge/editor-ui/theme.css".
 
 export { BoxPxInput } from "./components/edit/box-px-input.js";
-export { ChoiceField } from "./components/edit/choice-field.js";
-export { ClassesInput, type ClassesInputProps } from "./components/edit/classes-input.js";
+export { ClassesInput } from "./components/edit/classes-input.js";
 export { EditPanel, hasBuiltInRenderer } from "./components/edit/edit-panel.js";
 export type {
   EditPanelField,
-  EditPanelProps,
-  FieldGroup,
   FieldSource,
   GroupAction,
   OptionGroup,
@@ -20,35 +17,24 @@ export {
 } from "./components/edit/editor-level.js";
 export { FieldRenderersProvider } from "./components/edit/field-context.js";
 export type {
+  /** @public: docs/ui-rules.md, "Every control can be found, reached and understood" */
   FieldAvailability,
-  FieldChoice,
   FieldKind,
   FieldRenderer,
   FieldRendererProps,
   FieldRenderers,
   FieldSpec,
-  ImageChoiceOption,
   ListChange,
   ListItem,
-  ListItemFieldSpec,
   PlainFieldKind,
 } from "./components/edit/field-spec.js";
 export { fieldOff } from "./components/edit/field-spec.js";
-export { ListField, moveReasons } from "./components/edit/list-field.js";
-export {
-  PasswordInput,
-  type PasswordInputProps,
-  type SecretKind,
-} from "./components/edit/password-input.js";
-export { SelectField } from "./components/edit/select-field.js";
-export { SliderField } from "./components/edit/slider-field.js";
+export { moveReasons } from "./components/edit/list-field.js";
+export { PasswordInput } from "./components/edit/password-input.js";
 export {
   SwatchField,
-  type SwatchFieldProps,
   type SwatchOption,
 } from "./components/edit/swatch-field.js";
-export { TextField } from "./components/edit/text-field.js";
-export { ToggleField } from "./components/edit/toggle-field.js";
 export {
   combineForms,
   type FormPart,
@@ -57,53 +43,41 @@ export {
 export {
   Check,
   ErrorText,
-  Field,
-  type FieldControlProps,
-  type FieldIds,
-  type FieldProps,
-  ImageChoice,
   optionalLabel,
   TextInput,
-  type TextInputProps,
 } from "./components/form/form.js";
 export {
   FormDialog,
-  type FormDialogProps,
   FormPane,
-  type FormPaneProps,
 } from "./components/form/form-dialog.js";
-export { Form, type FormProps } from "./components/form/form-engine.js";
+export { Form } from "./components/form/form-engine.js";
 export { MultiChoiceField } from "./components/form/form-fields.js";
 export type {
   FormActions,
   FormField,
   FormIssue,
   FormSchema,
-  FormSchemaResult,
   FormSpec,
   FormValues,
 } from "./components/form/form-spec.js";
-export { type FormState, type FormSubmit, useForm } from "./components/form/use-form.js";
+export { type FormState, useForm } from "./components/form/use-form.js";
 export {
-  type MenuDialog,
   type MenuDialogHandlers,
   useMenuDialog,
 } from "./components/form/use-menu-dialog.js";
 export {
   AlertDialog,
-  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "./components/ui/alert-dialog.js";
-export { Button, type ButtonProps, buttonVariants } from "./components/ui/button.js";
-export { Checkbox, type CheckboxProps } from "./components/ui/checkbox.js";
+export { Button, type ButtonProps } from "./components/ui/button.js";
+export { Checkbox } from "./components/ui/checkbox.js";
 export { ChoiceCard, submitOnEnter } from "./components/ui/choice-card.js";
-export { ColourPicker, type ColourPickerProps } from "./components/ui/colour-picker.js";
+export { ColourPicker } from "./components/ui/colour-picker.js";
 export {
   Command,
   CommandEmpty,
@@ -112,28 +86,26 @@ export {
   CommandInput,
   CommandItem,
   CommandList,
-  CommandSeparator,
   CommandShortcut,
-  filterByKeywords,
   filterForgiving,
 } from "./components/ui/command.js";
 export { ConfirmDialog, type ConfirmDialogProps } from "./components/ui/confirm-dialog.js";
 export {
   Dialog,
   DialogCancel,
-  DialogClose,
   DialogCloseButton,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
   UnsavedChanges,
+  /** @public: docs/extending.md, "A dialog's buttons" */
   useAskBeforeDiscarding,
   useUnsavedChanges,
 } from "./components/ui/dialog.js";
 export {
+  /** @public: docs/ui-rules.md, "Every control can be found, reached and understood" */
   DisabledReason,
   LabelWithReason,
   type MenuItemAvailability,
@@ -145,7 +117,6 @@ export {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
-  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
@@ -159,32 +130,26 @@ export {
 } from "./components/ui/dropdown-menu.js";
 export {
   EmptyState,
-  type EmptyStateProps,
   LiveEmptyState,
-  type LiveEmptyStateProps,
 } from "./components/ui/empty-state.js";
 export {
   ErrorBoundary,
-  type ErrorBoundaryProps,
   ErrorFallback,
-  type ErrorFallbackProps,
 } from "./components/ui/error-boundary.js";
 export { describedBy, fieldControlClass } from "./components/ui/field-control.js";
-export { clipFileName, FileName, fileNameParts } from "./components/ui/file-name.js";
+export { clipFileName, FileName } from "./components/ui/file-name.js";
 export { HoverCard, HoverCardContent, HoverCardTrigger } from "./components/ui/hover-card.js";
 export { Input } from "./components/ui/input.js";
 export {
   LOADING_DELAY_MS,
   Loading,
-  type LoadingProps,
-  LoadingSpinner,
+  /** @public: docs/extending.md, "Work under way" */
   useShownAfterDelay,
 } from "./components/ui/loading.js";
 export { MenuClearance, useMenuClearance } from "./components/ui/menu-clearance.js";
 export { focusMovedAway } from "./components/ui/menu-closing.js";
 export {
   Menubar,
-  MenubarCheckboxItem,
   MenubarContent,
   MenubarItem,
   MenubarMenu,
@@ -195,7 +160,7 @@ export {
   MenubarSubTrigger,
   MenubarTrigger,
 } from "./components/ui/menubar.js";
-export { Picker, type PickerItem, type PickerProps } from "./components/ui/picker.js";
+export { Picker, type PickerItem } from "./components/ui/picker.js";
 export type { ScreenBox } from "./components/ui/place-card.js";
 export { POPOVER_EDGE_ROOM, PointPopover } from "./components/ui/point-popover.js";
 export {
@@ -212,23 +177,18 @@ export {
   menuPointOf,
   menuPointWithin,
   PointMenu,
-  type PointMenuProps,
   QUIET_CONTROL_CLASSES,
   RowActions,
-  type RowActionsProps,
   type RowMenu,
-  type RowMenus,
   useRowMenus,
 } from "./components/ui/row-actions.js";
-export { ScrollArea, ScrollBar } from "./components/ui/scroll-area.js";
+export { ScrollArea } from "./components/ui/scroll-area.js";
 export {
   Select,
-  type SelectGroup,
   type SelectOption,
-  type SelectProps,
 } from "./components/ui/select.js";
 export { QUIET_ACTION_TOAST, Toaster, toast } from "./components/ui/sonner.js";
-export { Swatch, type SwatchProps } from "./components/ui/swatch.js";
+export { Swatch } from "./components/ui/swatch.js";
 export { Tabs, TabsContent, TabsList, TabsTrigger } from "./components/ui/tabs.js";
 export { Textarea } from "./components/ui/textarea.js";
 export { ToggleGroup, ToggleGroupItem } from "./components/ui/toggle-group.js";
@@ -239,19 +199,16 @@ export {
   TooltipTrigger,
   WithTooltip,
 } from "./components/ui/tooltip.js";
-export { TourCard, type TourCardProps } from "./components/ui/tour-card.js";
+export { TourCard } from "./components/ui/tour-card.js";
 export { cn } from "./lib/cn.js";
 export { FIELD_SELECT_CHROME_PX } from "./lib/select-chrome.js";
 export {
   isSelectTextCut,
-  type SelectTextFit,
-  useSelectTextCut,
   useSelectTextFit,
 } from "./lib/select-text-fit.js";
 export {
   formatShortcut,
   isMac,
-  type ParsedShortcut,
   parseShortcut,
   withKeys,
 } from "./lib/shortcuts.js";

@@ -1,7 +1,6 @@
 import type { NodeDoc, PageId, SharedSectionId, SiteDoc } from "@webforge/model";
 import { DEFAULT_THEME } from "@webforge/model";
-// biome-ignore lint/plugin/no-whole-package-import: the test spies on renderNodesToHtml through the module, which knip follows.
-import * as siteComponents from "@webforge/site-components";
+import { renderNodesToHtml as renderNodesToHtmlMock } from "@webforge/site-components";
 import { createFakeEngine } from "@webforge/test-utils/renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CanvasCssRequest, CanvasCssResult } from "../../shared/ipc/canvas.js";
@@ -23,7 +22,7 @@ vi.mock("@webforge/site-components", async (original) => {
   const actual = await original<typeof import("@webforge/site-components")>();
   return { ...actual, renderNodesToHtml: vi.fn(actual.renderNodesToHtml) };
 });
-const renderNodesToHtml = vi.mocked(siteComponents.renderNodesToHtml);
+const renderNodesToHtml = vi.mocked(renderNodesToHtmlMock);
 
 /**
  * The starter site with two shared sections, Hours and Map, and on its home page a copy of Hours
