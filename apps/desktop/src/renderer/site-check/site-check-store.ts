@@ -69,8 +69,8 @@ export type SiteCheck = {
 type SiteCheckOptions = {
   /** What the person ignored for the open site, as main loaded it. */
   readonly ignored: readonly string[];
-  /** Remembers what is ignored with the open site. */
-  readonly saveIgnored: (ignored: readonly string[]) => void;
+  /** Remembers what is ignored with the open site; answers whether it did. */
+  readonly saveIgnored: (ignored: readonly string[]) => Promise<boolean>;
   /**
    * Whether the owner has confirmed the addresses Settings' Custom Code allows (#649): until then
    * they allow nothing. Left out, they never do.
@@ -209,12 +209,18 @@ export function createSiteCheck(
     stopNetlify?.();
   };
   const changeIgnored = (ignored: ReadonlySet<string>) => {
+    const before = state.getState().ignored;
     show(ignored);
     // The latest ignored, as many as a site remembers; one-time tips marked *Done* first, so they
     // never come back.
     const done = [...ignored].filter(isDone);
     const others = [...ignored].filter((key) => !isDone(key));
-    saveIgnored([...done, ...others.slice(-(SITE_CHECK_IGNORED_MAX - done.length))]);
+    const saving = saveIgnored([...done, ...others.slice(-(SITE_CHECK_IGNORED_MAX - done.length))]);
+    // Not remembered: what was shown before comes back, as the site will open with it (#2077).
+    // A change since has a save of its own, holding this one's, which settles what's shown.
+    void saving.then((remembered) => {
+      if (!remembered && state.getState().ignored === ignored) show(before);
+    });
   };
 
   return {

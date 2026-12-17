@@ -17,6 +17,6 @@ export const SiteCheck: Story = panelStory((panels, session) =>
     pageSettings: { show: () => undefined },
     openGuide: () => undefined,
     ignored: [],
-    saveIgnored: () => undefined,
+    saveIgnored: async () => true,
   }),
 );

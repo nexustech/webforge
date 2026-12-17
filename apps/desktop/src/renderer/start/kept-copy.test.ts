@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { KeptCopyInfo, SaveKeptCopyResult } from "../../shared/ipc/project.js";
 import type { WindowContext } from "../editor/areas.js";
+import { setFailureLog } from "../log.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { createCommandRegistry } from "../shell/commands.js";
 import { keptCopyArea } from "./kept-copy.js";
@@ -121,6 +122,43 @@ describe("File › Save the Copy from Before the Update… (#1525)", () => {
         "That's this site's own file: save the copy under another name.",
       ),
     );
+  });
+
+  it("says so when the copy can't be saved, logs it, and can save again (#2077)", async () => {
+    const failures = vi.fn(async () => null);
+    setFailureLog(failures);
+    const { api, commands, offered } = registered(KEPT);
+    await vi.waitFor(() => expect(offered()).toBeDefined());
+    api.project.saveKeptCopy.mockRejectedValueOnce(new Error("IPC down"));
+
+    await commands.run(COMMAND_IDS.saveKeptCopy);
+
+    await vi.waitFor(() =>
+      expect(toast.error).toHaveBeenCalledExactlyOnceWith(
+        "The copy couldn't be saved. Try another folder.",
+      ),
+    );
+    setFailureLog(undefined);
+    expect(failures).toHaveBeenCalledExactlyOnceWith("site.saveKeptCopy", "Error");
+    expect(toast.success).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(offered()?.enabled).not.toBe(false));
+  });
+
+  it("only logs it when the copy can't be looked for: nobody is waiting on it (#2077)", async () => {
+    const failures = vi.fn(async () => null);
+    setFailureLog(failures);
+    const { api, copyKept, offered } = registered(KEPT);
+    await vi.waitFor(() => expect(offered()).toBeDefined());
+    api.project.keptCopy.mockRejectedValueOnce(new Error("IPC down"));
+
+    copyKept();
+
+    await vi.waitFor(() =>
+      expect(failures).toHaveBeenCalledExactlyOnceWith("site.keptCopy", "Error"),
+    );
+    setFailureLog(undefined);
+    expect(toast).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
   });
 
   it("leaves the File menu when the area is removed", async () => {

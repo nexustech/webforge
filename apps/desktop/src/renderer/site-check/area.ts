@@ -2,6 +2,7 @@ import { toast } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { createElement } from "react";
 import { createStore } from "zustand/vanilla";
+import { AnsweredFalse, callMain, openThroughMain } from "../call-main.js";
 import type { Area, WindowContext } from "../editor/areas.js";
 import { disposers } from "../editor/disposers.js";
 import { provide } from "../editor/services.js";
@@ -14,7 +15,6 @@ import {
   TipPlaces,
   TrustedCode,
 } from "../editor/window-services.js";
-import { reportFailure } from "../log.js";
 import { siteSession } from "../storage/index.js";
 import { BundleDialog, createBundleConfirm } from "./bundle.js";
 import { registerSiteCheckPanel } from "./register-site-check-panel.js";
@@ -29,12 +29,20 @@ export const siteCheckArea: Area<WindowContext> = {
   provides: [
     provide(SiteCheckIgnored, ({ api, siteUiState }: WindowContext) => ({
       initial: siteUiState?.siteCheckIgnored ?? [],
-      save: (ignored: readonly string[]) => {
-        api.project
-          .setUiState(siteSession(), { siteCheckIgnored: [...ignored] })
-          .catch((error: unknown) => {
-            reportFailure("siteCheck.ignored", error);
-          });
+      // Told when it can't be remembered: the person changed it, and it would come back unsaid
+      // the next time the site opens (#2077).
+      save: async (ignored: readonly string[]) => {
+        const saved = await callMain(
+          async () => {
+            const result = await api.project.setUiState(siteSession(), {
+              siteCheckIgnored: [...ignored],
+            });
+            if (result.status !== "saved") throw new AnsweredFalse(result.reason);
+            return true;
+          },
+          { context: "siteCheck.ignored", failed: t("siteCheck.ignore.failed") },
+        );
+        return saved === true;
       },
     })),
     // What the latest check lists to fix, for the export's and Publish's reports (#1171).
@@ -62,12 +70,11 @@ export const siteCheckArea: Area<WindowContext> = {
       titleBar: commands,
       // A guide's page (3.17), by its name: main knows the address.
       openGuide: (guide) => {
-        api.app
-          .openGuide(guide)
-          .then((opened) => {
-            if (!opened) toast.error(t("siteCheck.guide.failed"));
-          })
-          .catch((error: unknown) => reportFailure("siteCheck.guide", error));
+        // Told whether it answers that it didn't open or fails: the person asked for it (#2077).
+        void openThroughMain(() => api.app.openGuide(guide), {
+          context: "siteCheck.guide",
+          failed: t("siteCheck.guide.failed"),
+        });
       },
       ignored: siteCheckIgnored.initial,
       saveIgnored: siteCheckIgnored.save,

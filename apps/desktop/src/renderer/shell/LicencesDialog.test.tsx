@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { t } from "@webforge/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { LicencesResult } from "../../shared/ipc/app.js";
+import { setFailureLog } from "../log.js";
 import { registerAbout } from "./AboutDialog.js";
 import { CommandRegistryProvider } from "./command-context.js";
 import { COMMAND_IDS } from "./command-ids.js";
@@ -104,6 +105,20 @@ describe("Open-Source Licences (5.3)", () => {
     await userEvent.click(screen.getByRole("button", { name: t("licences.chromium") }));
     expect(licences.openChromiumLicences).toHaveBeenCalledOnce();
     await vi.waitFor(() => expect(toast.error).toHaveBeenCalledWith(t("licences.chromiumFailed")));
+  });
+
+  it("says so when opening Chromium's licences fails, and logs it (#2077)", async () => {
+    const failures = vi.fn(async () => null);
+    setFailureLog(failures);
+    const licences = api();
+    licences.openChromiumLicences.mockRejectedValueOnce(new Error("gone"));
+    render(<LicencesDialog open onOpenChange={vi.fn()} licences={licences} />);
+    await userEvent.click(screen.getByRole("button", { name: t("licences.chromium") }));
+    await vi.waitFor(() =>
+      expect(toast.error).toHaveBeenCalledExactlyOnceWith(t("licences.chromiumFailed")),
+    );
+    setFailureLog(undefined);
+    expect(failures).toHaveBeenCalledExactlyOnceWith("licences.chromium", "Error");
   });
 
   it("is Help → Open-Source Licences, and About opens it too", async () => {

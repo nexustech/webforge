@@ -31,6 +31,8 @@ export const siteCheck = {
   "siteCheck.show.label": "Show {item}",
   "siteCheck.restore.one": "Show 1 ignored item again",
   "siteCheck.restore.other": "Show {count} ignored items again",
+  "siteCheck.ignore.failed":
+    "{appName} couldn't remember what Site Check ignores, so it's shown as it was. Try again.",
   "siteCheck.status.pass": "Passed",
   "siteCheck.passed": "Passed ({count})",
 

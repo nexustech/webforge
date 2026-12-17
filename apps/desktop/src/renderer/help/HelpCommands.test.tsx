@@ -3,6 +3,7 @@ import { cleanup } from "@testing-library/react";
 import { toast } from "@webforge/editor-ui";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { helpTargetSchema } from "../../shared/ipc/help.js";
+import { setFailureLog } from "../log.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { createCommandRegistry } from "../shell/commands.js";
 import { openHelpWith, registerHelpCommands } from "./HelpCommands.js";
@@ -63,6 +64,20 @@ describe("HelpCommands (5.4b)", () => {
     const failing = setUp(vi.fn(async () => Promise.reject(new Error("ipc-failed"))));
     await failing.registry.run(COMMAND_IDS.help);
     await vi.waitFor(() => expect(error).toHaveBeenCalledTimes(2));
+  });
+
+  it("logs a Help window that didn't open, by why (#2077)", async () => {
+    vi.spyOn(toast, "error").mockImplementation(() => "");
+    const failures = vi.fn(async () => null);
+    setFailureLog(failures);
+    await setUp(vi.fn(async () => false)).registry.run(COMMAND_IDS.help);
+    await vi.waitFor(() => expect(failures).toHaveBeenCalledWith("help.open", "AnsweredFalse"));
+    await setUp(vi.fn(() => Promise.reject(new Error("ipc-failed")))).registry.run(
+      COMMAND_IDS.help,
+    );
+    await vi.waitFor(() => expect(failures).toHaveBeenLastCalledWith("help.open", "Error"));
+    setFailureLog(undefined);
+    expect(failures).toHaveBeenCalledTimes(2);
   });
 });
 

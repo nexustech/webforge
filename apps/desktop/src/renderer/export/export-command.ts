@@ -10,9 +10,9 @@ import {
 import type { ComponentLibrary } from "@webforge/site-components";
 import type { ExportChoices, ExportProgress, ExportRequest } from "../../shared/ipc/site.js";
 import type { ExportResult } from "../../shared/ipc-contract.js";
+import { callMain } from "../call-main.js";
 import { gateOnSiteCheck, runWithProgress } from "../editor/build-flow.js";
 import type { CodeDecision } from "../editor/code-trust.js";
-import { reportFailure } from "../log.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { availability, type CommandRegistry } from "../shell/commands.js";
 import type { ExportDialogs, ExportReport } from "./export-dialogs.js";
@@ -197,51 +197,52 @@ export function registerExportCommand(registry: CommandRegistry, flow: ExportFlo
   const run = async () => {
     registry.update(EXPORT_COMMAND_ID, availability(reason("export.running")));
     try {
-      // Code from someone else's file first (#649): what the owner leaves out isn't checked, as
-      // it won't be exported, and the allowed addresses count once they're confirmed.
-      const code = await flow.confirmCode(flow.site());
-      if (!code.go) return;
-      const gate = {
-        blocked: (count: number) => plural("siteCheck.exportBlocked", count),
-        showSiteCheck: flow.showSiteCheck,
-        allowListConfirmed: code.allowListConfirmed,
-      };
-      if (!gateOnSiteCheck(withKeptCode(flow.site(), code.keeps), "export", gate)) return;
-      // A site whose choices can't be read exports from the defaults.
-      let last = await flow.choices().catch((error: unknown) => {
-        reportFailure("export.choices", error);
-        return DEFAULT_EXPORT_CHOICES;
-      });
-      if (last.askWebAddress && !hasWebAddress(flow.site())) {
-        const answer = await flow.dialogs.askWebAddress();
-        if (answer === "cancel") return;
-        if (answer === "skip-always") {
-          // Remembered now: it holds even if the export that follows is cancelled.
-          last = { ...last, askWebAddress: false };
-          await flow.saveChoices(last).catch((error: unknown) => {
-            reportFailure("export.choices", error);
-          });
-        }
-        if (answer === "add" && !(await flow.showSettings("site", "address"))) return;
-      }
-      const chosen = await flow.dialogs.chooseOptions(last, flow.advanced());
-      if (chosen === undefined) return;
-      // As it is now: Site Settings may have just been saved.
-      const site = flow.site();
-      const { result, progress } = await exportWithProgress(flow, site, chosen);
-      if (result.status === "exported") {
-        toast.dismiss(progress);
-        flow.dialogs.showReport(exportReport(result, site, flow.toFix()));
-        return;
-      }
-      const failure = exportFailure(result, site);
-      // A toast updated in place keeps what it isn't given: the outcome drops the progress line
-      // and the Cancel button.
-      if (failure === null) toast.dismiss(progress);
-      else toast.error(failure, { id: progress, description: null, action: null });
-    } catch (error) {
-      reportFailure("export", error);
-      toast.error(t("export.failed.buildFailed"));
+      await callMain(
+        async () => {
+          // Code from someone else's file first (#649): what the owner leaves out isn't checked, as
+          // it won't be exported, and the allowed addresses count once they're confirmed.
+          const code = await flow.confirmCode(flow.site());
+          if (!code.go) return;
+          const gate = {
+            blocked: (count: number) => plural("siteCheck.exportBlocked", count),
+            showSiteCheck: flow.showSiteCheck,
+            allowListConfirmed: code.allowListConfirmed,
+          };
+          if (!gateOnSiteCheck(withKeptCode(flow.site(), code.keeps), "export", gate)) return;
+          // A site whose choices can't be read exports from the defaults.
+          let last =
+            (await callMain(() => flow.choices(), { context: "export.choices" })) ??
+            DEFAULT_EXPORT_CHOICES;
+          if (last.askWebAddress && !hasWebAddress(flow.site())) {
+            const answer = await flow.dialogs.askWebAddress();
+            if (answer === "cancel") return;
+            if (answer === "skip-always") {
+              // Remembered now: it holds even if the export that follows is cancelled. Only logged if
+              // it can't be: this export goes on, and it's asked again next time.
+              last = { ...last, askWebAddress: false };
+              const remembered = last;
+              await callMain(() => flow.saveChoices(remembered), { context: "export.choices" });
+            }
+            if (answer === "add" && !(await flow.showSettings("site", "address"))) return;
+          }
+          const chosen = await flow.dialogs.chooseOptions(last, flow.advanced());
+          if (chosen === undefined) return;
+          // As it is now: Site Settings may have just been saved.
+          const site = flow.site();
+          const { result, progress } = await exportWithProgress(flow, site, chosen);
+          if (result.status === "exported") {
+            toast.dismiss(progress);
+            flow.dialogs.showReport(exportReport(result, site, flow.toFix()));
+            return;
+          }
+          const failure = exportFailure(result, site);
+          // A toast updated in place keeps what it isn't given: the outcome drops the progress line
+          // and the Cancel button.
+          if (failure === null) toast.dismiss(progress);
+          else toast.error(failure, { id: progress, description: null, action: null });
+        },
+        { context: "export", failed: t("export.failed.buildFailed") },
+      );
     } finally {
       registry.update(EXPORT_COMMAND_ID, availability(undefined));
     }
