@@ -24,7 +24,7 @@ import { sftpPublisher } from "./sftp.js";
 export type PublishSignIn = FileTransferSignIn | { readonly token: string };
 
 /** Which site is published, for the remote manifest (A8), and whether to replace another's. */
-export type PublishTarget = {
+type PublishTarget = {
   readonly site: PublishedSite;
   /** The person agreed to replace the site of another project in the folder (4.5). */
   readonly replaceOtherSite?: boolean;

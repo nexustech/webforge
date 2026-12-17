@@ -17,7 +17,7 @@ import type { RunsCode } from "./site-code.js";
 export type PipelineEvent = BuildEvent | { readonly stage: "done"; readonly site: BuiltSite };
 
 /** How one build of a {@link Pipeline} runs. */
-export type PipelineBuildOptions = {
+type PipelineBuildOptions = {
   readonly mode: BuildMode;
   /** Stops the build before its next image or page; it then throws a `cancelled` `BuildError`. */
   readonly signal?: AbortSignal | undefined;

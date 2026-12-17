@@ -42,7 +42,7 @@ export const NEW_SITE_ANIMATIONS: ThemeAnimations = "subtle";
  * The licences a template's image may have (Q6): free to copy into every site made from it and
  * into its export, with no credit owed.
  */
-export const TEMPLATE_IMAGE_LICENCES = ["CC0-1.0", "public-domain"] as const;
+const TEMPLATE_IMAGE_LICENCES = ["CC0-1.0", "public-domain"] as const;
 
 /**
  * One image of a template and where it came from (the image-licence manifest, S5): its file, the

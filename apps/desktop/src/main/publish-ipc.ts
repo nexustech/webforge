@@ -98,11 +98,9 @@ export async function testConnection(
   return testSignIn(destination, signIn, trust, timeoutMs);
 }
 
-/**
- * The FTP and SFTP publishers, with ssh2 and basic-ftp, loaded the first time they're needed rather
- * than with main at start-up (#892): publishing itself runs in the export worker.
- */
-const fileTransfer = () => import("@webforge/publish");
+// `@webforge/publish`, with ssh2 and basic-ftp, is loaded the first time one of these needs it
+// rather than with main at start-up (#892): publishing itself runs in the export worker. Each takes
+// the names it uses from the import, so knip sees what the package's entry is used for (#1994).
 
 /**
  * Test connection with a sign-in main holds: typed for this test, or saved for the destination
@@ -114,7 +112,7 @@ export async function testSignIn(
   trust: FileTransferTrust,
   timeoutMs = TIMEOUT_MS,
 ): Promise<ConnectionResult> {
-  const { publisherFor } = await fileTransfer();
+  const { publisherFor } = await import("@webforge/publish");
   return publisherFor({ kind: "file-transfer", settings: destination }, signIn, trust, {
     timeoutMs,
   }).test();
@@ -127,7 +125,7 @@ export async function readHostKey(
   timeoutMs = TIMEOUT_MS,
 ): Promise<HostKeyResult> {
   try {
-    const { readSftpHostKey } = await fileTransfer();
+    const { readSftpHostKey } = await import("@webforge/publish");
     return { status: "read", hostKey: await readSftpHostKey(host, port, timeoutMs) };
   } catch (error) {
     return { status: "failed", code: error instanceof PublishError ? error.code : "failed" };
@@ -142,7 +140,7 @@ export async function readKeyFile(path: string, keys: KeyFiles): Promise<KeyFile
   try {
     if ((await stat(path)).size > PRIVATE_KEY_MAX) return { status: "failed", reason: "too-large" };
     const privateKey = await readFile(path, "utf8");
-    const { describePrivateKey } = await fileTransfer();
+    const { describePrivateKey } = await import("@webforge/publish");
     const kind = describePrivateKey(privateKey);
     if (kind === "not-a-key" || kind === "unsupported") return { status: "failed", reason: kind };
     return {

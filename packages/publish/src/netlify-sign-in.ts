@@ -9,7 +9,7 @@ import { sleep } from "./sleep.js";
 // no redirect address has to be registered; like it, there is no client secret to keep.
 
 /** Where the user approves a ticket. */
-export const NETLIFY_AUTHORIZE_URL = "https://app.netlify.com/authorize";
+const NETLIFY_AUTHORIZE_URL = "https://app.netlify.com/authorize";
 
 const ticketSchema = z.object({ id: z.string(), authorized: z.boolean() });
 const accessTokenSchema = z.object({ access_token: z.string().min(1) });
