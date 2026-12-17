@@ -2,14 +2,14 @@ import { checkForm, type FormSpec, type FormValues, optionalAsSaid } from "@webf
 import { defaultSiteSettings } from "@webforge/model";
 import { describe, expect, it } from "vitest";
 import { createSettingsRegistry } from "../editor/settings-registry.js";
-import { registerAppSettings } from "../settings/app-settings.js";
+import { registerAppSettings } from "../settings/index.js";
 import { appSettingsDepsForTest, sessionWith } from "../testing/fixtures.js";
 import { codeSpec, toCodeForm } from "./code-part.js";
 import { toSettingsForm } from "./settings-form.js";
 import { siteSettingsSpec } from "./settings-sections.js";
 
-/** A form as it opens: its spec and the values it starts with. */
-type OpenForm = { readonly spec: FormSpec<FormValues, unknown>; readonly values: FormValues };
+/** A list of a form, and its item fields that may be left empty, by their paths in the form. */
+type ListCheck = { readonly list: string; readonly emptiable: readonly string[] };
 
 /** What the guard says when an item field may be left empty: its mark is still to come. */
 const NOT_MARKED =
@@ -21,7 +21,10 @@ const NOT_MARKED =
  * item made as Add makes one (`newItem`). The same rules as a form's own fields' "(optional)"
  * ({@link optionalAsSaid}, UR-4).
  */
-function emptiableItemFields({ spec, values }: OpenForm) {
+function emptiableItemFields<V extends FormValues, Out>(
+  spec: FormSpec<V, Out>,
+  values: V,
+): ListCheck[] {
   const fields = typeof spec.fields === "function" ? spec.fields(values) : spec.fields;
   return fields.flatMap((field) => {
     if (field.kind !== "list") return [];
@@ -30,7 +33,7 @@ function emptiableItemFields({ spec, values }: OpenForm) {
       const at = `${field.path ?? field.name}.0.${sub.name}`;
       const said = optionalAsSaid(sub);
       if (said !== undefined) return said ? [at] : [];
-      const emptied = { ...values, [field.name]: [{ ...item, [sub.name]: "" }] };
+      const emptied = { ...values, [field.name]: [{ ...item, [sub.name]: "" }] } as V;
       const { issues } = checkForm(spec, emptied);
       // At the field, or at the item itself, as Site code's addresses are checked (one string each).
       const needed = issues.some((issue) =>
@@ -42,46 +45,39 @@ function emptiableItemFields({ spec, values }: OpenForm) {
   });
 }
 
-/** Fails, naming #2230, if any of `forms`' lists has an item field that may be left empty. */
-function expectEveryItemFieldNeeded(forms: readonly OpenForm[]) {
-  const emptiable = forms.flatMap((form) =>
-    emptiableItemFields(form).flatMap((list) => list.emptiable),
-  );
+/** Fails, naming #2230, if any of `lists` has an item field that may be left empty. */
+function expectEveryItemFieldNeeded(lists: readonly ListCheck[]) {
+  const emptiable = lists.flatMap((list) => list.emptiable);
   expect(emptiable, NOT_MARKED).toEqual([]);
 }
 
 /** Site Settings as it opens for a new site with a page an old address can go to. */
-function siteSettings(): OpenForm {
+function siteSettings(): ListCheck[] {
   const settings = defaultSiteSettings("Rosa's Bakery", "en");
   const pages = [{ id: "home", title: "Home", file: "index.html", target: true }];
   const spec = siteSettingsSpec(settings, { images: [], imageUrl: () => "", pages });
-  return { spec: spec as FormSpec<FormValues, unknown>, values: toSettingsForm(settings) };
+  return emptiableItemFields(spec, toSettingsForm(settings));
 }
 
 /** Every part of Settings › App, as the window opens it. */
-function appSettings(): OpenForm[] {
+function appSettings(): ListCheck[] {
   const registry = createSettingsRegistry();
   registerAppSettings(registry, appSettingsDepsForTest());
   return registry
     .list()
     .flatMap((entry) => entry.open() ?? [])
-    .map(({ form }) => ({
-      spec: form.spec as FormSpec<FormValues, unknown>,
-      values: form.initial,
-    }));
+    .flatMap(({ form }) => emptiableItemFields(form.spec, form.initial));
 }
 
 /** Site code, as Settings opens it for a new site. */
-const siteCode = (): OpenForm => ({
-  spec: codeSpec() as FormSpec<FormValues, unknown>,
-  values: toCodeForm(sessionWith().history.document.getState()),
-});
+const siteCode = () =>
+  emptiableItemFields(codeSpec(), toCodeForm(sessionWith().history.document.getState()));
 
 describe("a list's item fields are all needed, until a list marks one as optional (#2230)", () => {
-  const forms = () => [siteSettings(), siteCode(), ...appSettings()];
+  const lists = () => [...siteSettings(), ...siteCode(), ...appSettings()];
 
   it("looks at every list of the forms that have one", () => {
-    expect(forms().flatMap((form) => emptiableItemFields(form).map(({ list }) => list))).toEqual([
+    expect(lists().map(({ list }) => list)).toEqual([
       "general.labels",
       "social.profiles",
       "contact.openingHours",
@@ -92,7 +88,7 @@ describe("a list's item fields are all needed, until a list marks one as optiona
   });
 
   it("finds none that may be left empty", () => {
-    expectEveryItemFieldNeeded(forms());
+    expectEveryItemFieldNeeded(lists());
   });
 
   it("fails, naming #2230, when one may be", () => {
@@ -116,8 +112,6 @@ describe("a list's item fields are all needed, until a list marks one as optiona
       // An address is needed; a note may be left empty.
       schema: {
         "~standard": {
-          version: 1,
-          vendor: "test",
           validate: (value) => {
             const { profiles } = value as Profiles;
             const issues = profiles.flatMap((profile, index) =>
@@ -129,10 +123,8 @@ describe("a list's item fields are all needed, until a list marks one as optiona
       },
       toModel: (values) => values,
     };
-    const form = { spec: spec as FormSpec<FormValues, unknown>, values: { profiles: [] } };
-    expect(emptiableItemFields(form)).toEqual([
-      { list: "profiles", emptiable: ["profiles.0.note"] },
-    ]);
-    expect(() => expectEveryItemFieldNeeded([form])).toThrow(/#2230/);
+    const found = emptiableItemFields(spec, { profiles: [] });
+    expect(found).toEqual([{ list: "profiles", emptiable: ["profiles.0.note"] }]);
+    expect(() => expectEveryItemFieldNeeded(found)).toThrow(/#2230/);
   });
 });
