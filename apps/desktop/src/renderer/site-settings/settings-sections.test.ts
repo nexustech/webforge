@@ -3,6 +3,7 @@ import { CONSENT_MESSAGE_LABEL, defaultSiteSettings } from "@webforge/model";
 import { describe, expect, it } from "vitest";
 import { type SettingsForm, toSettingsForm } from "./settings-form.js";
 import {
+  contactDetailFields,
   keptAddressClashes,
   labelIssues,
   type SettingsPage,
@@ -41,11 +42,7 @@ describe("Site Settings' form services (4.2)", () => {
 
 describe("Site Settings' opening hours (#2578)", () => {
   it("offers the days of the week in order, each labelled by its short name", () => {
-    const settings = defaultSiteSettings("Rosa's Bakery", "en");
-    const spec = siteSettingsSpec(settings, { images: [], imageUrl: () => "" });
-    const fields =
-      typeof spec.fields === "function" ? spec.fields(toSettingsForm(settings)) : spec.fields;
-    const list = fields.find((each) => each.name === "openingHours");
+    const list = contactDetailFields().find((each) => each.name === "openingHours");
     if (list?.kind !== "list") throw new Error("no opening hours");
     const days = list.itemFields.find((each) => each.name === "days");
 
