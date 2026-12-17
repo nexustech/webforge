@@ -290,6 +290,18 @@ The examples are the ones the reviews gave; most have been fixed since, and they
 - **Instead:** a new record of calls gets its own `describeChannels` in its domain's contract test, beside the record it came from. `apps/desktop/src/contract-checks.test.ts` checks it: every record listed in `ipcDomains`, `windowChannels` or `internalChannels` must be named in some `describeChannels` block, or it fails, naming the record.
 - **Found by:** merge review of PR 2330 (`help.test.ts`: `helpWindowChannels`), 11 Dec 2026; merge review of PR 2337 (`media.test.ts`: `mediaInternalChannels`), 11 Dec 2026.
 
+### 36. Clicking a question's answer before the question is ready
+
+- **Looks like:** an E2E test opens a question (an alert dialog: Delete Page's, Switch Theme's, an AI app's Allow) and clicks its answer at once. Twice on Windows CI the click reached the button, took about 100 ms and threw nothing, but ran no handler, and the question stayed open:
+  - `pages.spec.ts`'s _Delete Page_ (#2216);
+  - dialog-fit's _Confirm: delete a blog_ (#2598).
+
+  About 40 clicks in e2e did the same. Several also counted what the answer removed while the question was still open. The window behind a question is hidden from the accessibility tree, so that count reads 0 whether or not anything went.
+- **Why it hurts:** the test fails at random on a slow runner, and its failure names the next step, not the lost click. A count made behind an open question passes even if the answer did nothing.
+- **Instead:** answer it with `answerQuestion(question, answer, what)` from `e2e/app/questions.ts`. It waits for the focus to be inside the question, as an alert dialog puts it there on opening, then clicks, then waits for the question to go with `expectGone`, which says what kept it. Anything clicked in the question before the answer (its _Don't ask again_ box) waits for `questionReady` first.
+- **Not yet checked:** a syntax rule can't follow a question kept in a variable or a helper, which is how most are found. #2600 gives `questions.ts` every alert dialog lookup, with `answer()` the only way to click, and a Grit rule refusing `"alertdialog"` anywhere else.
+- **Found by:** #2216's investigation, 9 Dec 2026; #2598's, 17 Dec 2026.
+
 ## Planning
 
 ### 23. A shared piece left to "whichever lands first"

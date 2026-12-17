@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { editor, showUndoHistoryAtStart } from "./editor.js";
 import type { WebforgeApp } from "./launch.js";
+import { answerQuestion } from "./questions.js";
 import { expect, test } from "./test.js";
 
 // AI apps' commands (F-AI-1, 4.8): main forwards a tool call to the window, which runs it through
@@ -65,7 +66,7 @@ test("an AI app adds a section and changes the theme, each one undo step", async
   });
   const question = page.getByRole("alertdialog");
   await expect(question).toHaveAccessibleName("Allow Claude to Change the Theme?");
-  await question.getByRole("button", { name: "Allow" }).click();
+  await answerQuestion(question, "Allow", "The question to allow the theme's change");
   expect(await theme).toMatchObject({
     status: "done",
     label: "AI (Claude): Changed the theme",
@@ -140,7 +141,7 @@ test("an AI app builds a page in one plan: Features, an FAQ and a Table, with th
   });
 
   // One question for the whole page, and one undo step.
-  await page.getByRole("alertdialog").getByRole("button", { name: "Allow" }).click();
+  await answerQuestion(page.getByRole("alertdialog"), "Allow", "The question to allow the page");
   expect(await plan).toMatchObject({ status: "done", label: "AI (Claude): Build the home page" });
   await expect(step(page, "AI (Claude): Build the home page")).toBeVisible();
   for (const text of [
@@ -174,6 +175,6 @@ test("an AI app's request is busy while a question is open, and declined when ca
     app: "Claude",
   });
   expect(busy).toMatchObject({ status: "busy" });
-  await page.getByRole("alertdialog").getByRole("button", { name: "Cancel" }).click();
+  await answerQuestion(page.getByRole("alertdialog"), "Cancel", "The question to allow the theme");
   expect(await theme).toMatchObject({ status: "declined" });
 });

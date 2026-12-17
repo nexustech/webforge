@@ -10,6 +10,7 @@ import { editor } from "./editor.js";
 import { sizeWindow } from "./fits.js";
 import { expectGone } from "./gone.js";
 import { chooseFromMenu } from "./menus.js";
+import { answerQuestion } from "./questions.js";
 import type { RendererWindow } from "./sites.js";
 import { stubFileDialogs } from "./sites.js";
 import { expect, test } from "./test.js";
@@ -53,12 +54,15 @@ test("switching the theme asks first, with the pages it changes, and is one undo
   const ask = page.getByRole("alertdialog", { name: "Switch to the theme “Bistro”?" });
   // Every page: the home page and Page not found.
   await expect(ask).toContainText("2 pages of your site will change.");
-  await ask.getByRole("button", { name: "Cancel" }).click();
-  await expect(ask).toHaveCount(0);
+  await answerQuestion(ask, "Cancel", "The question to switch theme");
   expect((await themeOf(page)).preset).toBe("light");
 
   await page.getByRole("combobox", { name: "Theme", exact: true }).selectOption("bistro");
-  await page.getByRole("alertdialog").getByRole("button", { name: "Switch Theme" }).click();
+  await answerQuestion(
+    page.getByRole("alertdialog"),
+    "Switch Theme",
+    "The question to switch theme",
+  );
   await expect(page.getByRole("heading", { name: "Theme: Bistro" })).toBeVisible(UNTIL_SAVED);
   // The main process has the site once the change reaches it.
   await expect.poll(async () => (await themeOf(page)).preset, UNTIL_SAVED).toBe("bistro");
@@ -119,7 +123,11 @@ test("Theme Studio opens from the View menu, switches theme from a card, and und
   );
 
   await studio.getByRole("button", { name: /Atelier/ }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Switch Theme" }).click();
+  await answerQuestion(
+    page.getByRole("alertdialog"),
+    "Switch Theme",
+    "The question to switch theme",
+  );
   // In use once Version History has saved its version (4.6), which a slow runner takes over 5 s
   // to do (#1694).
   await expect(studio.getByRole("button", { name: /Atelier/ })).toHaveAttribute(
@@ -270,7 +278,11 @@ test("a change to a built-in theme saves the person's own, which another site ca
   const themes = page.getByRole("combobox", { name: "Theme", exact: true });
   await expect(themes.locator("option").first()).toHaveText("Light (yours)");
   await themes.selectOption({ label: "Light (yours)" });
-  await page.getByRole("alertdialog").getByRole("button", { name: "Switch Theme" }).click();
+  await answerQuestion(
+    page.getByRole("alertdialog"),
+    "Switch Theme",
+    "The question to switch theme",
+  );
   await expect(page.getByRole("heading", { name: "Theme: Light (yours)" })).toBeVisible(
     UNTIL_SAVED,
   );
