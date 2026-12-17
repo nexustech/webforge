@@ -15,6 +15,7 @@ import { BrushCleaningIcon, HistoryIcon, InfoIcon, SaveIcon, XIcon } from "lucid
 import { useState } from "react";
 import { mediaImageUrl } from "../../shared/ipc/media.js";
 import type { VersionSummary } from "../../shared/ipc/versions.js";
+import { type AskFirst, useAsksFirst } from "../editor/ask-first.js";
 import type { VersionActions, VersionListState } from "../editor/version-history.js";
 import { reportFailure } from "../log.js";
 import { NameDialog } from "../shell/NameDialog.js";
@@ -31,6 +32,11 @@ export type VersionHistoryPanelProps = {
   readonly onSave: () => void;
   /** Stops suggesting Clean up for this opening (#2247). */
   readonly onDismissCleanUp: () => void;
+  /**
+   * The person's *Ask before changes…* (#2543): off, Restore is made at once, with a notice that
+   * offers Undo. Delete always asks: Undo can't bring a version back.
+   */
+  readonly askFirst: AskFirst;
   /** How dates are written; the computer's way when left out. */
   readonly locale?: string;
 };
@@ -60,8 +66,11 @@ export function VersionHistoryPanel({
   actions,
   onSave,
   onDismissCleanUp,
+  askFirst,
   locale,
 }: VersionHistoryPanelProps) {
+  // Whether Restore asks first (#2543), which its "…" says (T8).
+  const asks = useAsksFirst(askFirst);
   const listing = state.status === "ready" ? state.value : undefined;
   const [asked, setAsked] = useState<Asked | null>(null);
   // The version being renamed, kept while its dialog closes so its lines stay as they were.
@@ -76,15 +85,6 @@ export function VersionHistoryPanel({
   const [busy, setBusy] = useState(false);
   // Why its buttons are off while one works (#2187).
   const off = busy && reason("versionHistory.busy");
-  // A right-click on a version opens its "…" menu's items at the pointer (#1446).
-  const rowMenus = useRowMenus();
-  // Opened once the menu has closed, so the dialog keeps the focus.
-  const menuDialog = useMenuDialog<MenuChoice>((choice) => {
-    if (choice.kind === "republish") actions.republish(choice.version);
-    else if (choice.kind === "rename") setRenaming({ version: choice.version, open: true });
-    else setAsked(choice);
-  });
-
   const run = (work: () => Promise<unknown>) => {
     setBusy(true);
     // Each action says itself what went wrong; the panel only waits for it, and logs a failure
@@ -93,6 +93,17 @@ export function VersionHistoryPanel({
       .catch((error: unknown) => reportFailure("versions.action", error))
       .then(() => setBusy(false));
   };
+  // A right-click on a version opens its "…" menu's items at the pointer (#1446).
+  const rowMenus = useRowMenus();
+  // Opened once the menu has closed, so the dialog keeps the focus.
+  const menuDialog = useMenuDialog<MenuChoice>((choice) => {
+    if (choice.kind === "republish") actions.republish(choice.version);
+    else if (choice.kind === "rename") setRenaming({ version: choice.version, open: true });
+    else if (choice.kind === "restore" && !askFirst.asks()) {
+      // Not asked, as the person chose: its notice offers Undo.
+      run(() => actions.restore(choice.version, { unasked: true }));
+    } else setAsked(choice);
+  });
   const answer = () => {
     const question = asked;
     setAsked(null);
@@ -200,7 +211,7 @@ export function VersionHistoryPanel({
                         <DropdownMenuItem
                           onSelect={() => menuDialog.choose({ kind: "restore", version })}
                         >
-                          {t("versionHistory.restore")}
+                          {t(asks ? "versionHistory.restore" : "versionHistory.restoreAtOnce")}
                         </DropdownMenuItem>
                         <DropdownMenuItem
                           onSelect={() => menuDialog.choose({ kind: "republish", version })}
@@ -315,6 +326,7 @@ export function VersionHistoryPanel({
           destructive={asked.kind === "delete"}
           onConfirm={answer}
           onCancel={() => setAsked(null)}
+          dontAskAgain={asked.kind === "restore" ? askFirst.dontAskAgain : undefined}
         />
       )}
     </div>

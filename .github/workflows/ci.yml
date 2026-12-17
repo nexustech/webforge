@@ -159,9 +159,13 @@ jobs:
           # Here-strings, not pipes: with pipefail, `printf | grep -q` can fail when grep stops early.
           matches() { grep -Eq "$1" <<< "$files"; }
           # Docs-only PRs run nothing else: no code, tests or stories can have changed. The merge
-          # queue (merge-queue.yml's `docs_only`) uses the same rule to update them first.
+          # queue (merge-queue.yml's `docs_only`) uses the same rule to update them first, and
+          # tools/src/lib/docs-only.ts is it in TypeScript (its test keeps the three in step).
           docs='^(docs|spec|research)/|\.md$'
-          if ! grep -Evq "$docs" <<< "$files"; then
+          # Except a docs page a unit test reads: section-items.example.test.tsx checks the worked
+          # example in docs/components.md word for word (#1997), so a PR rewording it runs the tests.
+          tested_docs='^docs/components\.md$'
+          if ! grep -Evq "$docs" <<< "$files" && ! matches "$tested_docs"; then
             echo "Only docs changed."
             echo "run=false" >> "$GITHUB_OUTPUT"
             # The help pages are checked whenever they change (pnpm help-check, HP-5).
@@ -175,7 +179,7 @@ jobs:
           # tooling (tools/) or lint and test configuration; except the tool that splits the app's
           # specs into the E2E parts, which those parts run, and the package.json it's imported
           # through (#2133).
-          unit_only='(\.test\.tsx?|\.test-helper\.ts|\.stories\.tsx|\.snap|vitest\.config\.ts)$|^packages/[^/]+/test/|^e2e/visual/|^tools/|^(biome\.jsonc?|knip\.jsonc|\.dependency-cruiser\.mjs|lefthook\.yml)$'
+          unit_only='(\.test\.tsx?|\.test-helper\.ts|\.stories\.tsx|\.snap|vitest\.config\.ts)$|^docs/components\.md$|^packages/[^/]+/test/|^e2e/visual/|^tools/|^(biome\.jsonc?|knip\.jsonc|\.dependency-cruiser\.mjs|lefthook\.yml)$'
           # What the exported sites are made from: the fixture and every template (3.10), which
           # Firefox and WebKit open in the export tests.
           export_site='^(packages/(site-components|pipeline|model|test-utils|templates)/|e2e/export/|e2e/playwright\.config\.ts$|e2e/package\.json$)'

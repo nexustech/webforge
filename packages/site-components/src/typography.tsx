@@ -151,6 +151,43 @@ export function SectionIntro({
   );
 }
 
+/** Where a {@link SectionHeader} puts its title and intro: the wrapper's classes. */
+const HEADER_CLASSES = {
+  /** Flush with the start of its column, as beside a picture or a form. */
+  start: undefined,
+  /** Centred across its column. */
+  centre: "text-center",
+  /** Centred, and kept to a readable width above a grid of cards. */
+  narrow: "mx-auto max-w-3xl text-center",
+} as const;
+
+/** How a {@link SectionHeader} sits: in a wrapper aligned as said, or bare in its parent's. */
+type SectionHeaderPlace =
+  | { readonly align?: keyof typeof HEADER_CLASSES; readonly bare?: false }
+  | { readonly align?: never; readonly bare: true };
+
+/**
+ * A section's header (#1997): its title and its intro under it, in one wrapper aligned `start`
+ * (the default), `centre` or `narrow`; `bare` draws them without a wrapper, in a column of the
+ * section's own (the Text section's). A section with a title alone draws `SectionTitle`. An intro
+ * whose text is missing (a section stored without one) is still drawn, empty, as the canvas draws
+ * it, so the export and the canvas keep the same space under the title.
+ */
+export function SectionHeader({
+  title,
+  text,
+  ...place
+}: { readonly title: ReactNode; readonly text: ReactNode } & SectionHeaderPlace) {
+  const header = (
+    <>
+      <SectionTitle>{title}</SectionTitle>
+      <SectionIntro className="mt-4">{text}</SectionIntro>
+    </>
+  );
+  if (place.bare === true) return header;
+  return <div className={HEADER_CLASSES[place.align ?? "start"]}>{header}</div>;
+}
+
 /**
  * The catalogue's buttons: the main colour's at three sizes, and icon buttons (round, or square
  * for the Header's menu). Placing classes come after these ("btn btn-primary btn-lg mt-8"). The

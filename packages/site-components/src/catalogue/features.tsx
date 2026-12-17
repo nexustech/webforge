@@ -1,13 +1,14 @@
 import { t } from "@webforge/i18n/components";
-import { createContext, type ReactNode, useContext } from "react";
+import type { ReactNode } from "react";
 import { CARD_ROWS } from "../card-rows.js";
 import { defineComponent } from "../define.js";
-import { contentWidthClass, defineSection } from "../frame.js";
+import { contentWidthClass, defineSection, TEXT_FIELD, TITLE_FIELD } from "../frame.js";
 import { LucideIcon } from "../icons.js";
 import type { ComponentDef } from "../library.js";
 import { CARD_HOVER_FIELDS, hoverClasses } from "../motion.js";
 import { optionsOf } from "../options.js";
-import { BodyText, SectionIntro, SectionTitle } from "../typography.js";
+import { createItemsContext, starterItems } from "../section-items.js";
+import { BodyText, SectionHeader, SectionTitle } from "../typography.js";
 
 const FEATURES_LAYOUTS = ["cards", "centred", "list"] as const;
 type FeaturesLayout = (typeof FEATURES_LAYOUTS)[number];
@@ -28,10 +29,7 @@ function gridClass(layout: FeaturesLayout, cardHeight: unknown): string {
 }
 
 /** The layout of the Features section a feature is in, and its cards' hover effect's classes. */
-const FeaturesContext = createContext<{ readonly layout: FeaturesLayout; readonly hover: string }>({
-  layout: "cards",
-  hover: "",
-});
+const [FeaturesItems, useFeaturesItems] = createItemsContext<FeaturesLayout>("cards");
 
 /** Starter features: what a small business most often says about itself. */
 const STARTER_ICONS = ["sparkles", "heart-handshake", "clock"] as const;
@@ -51,8 +49,8 @@ const features = defineSection({
   category: t("category.features"),
   variants: optionsOf("field.featuresLayout.", FEATURES_LAYOUTS),
   fields: {
-    title: { kind: "text", label: t("field.title"), inline: true },
-    text: { kind: "richtext", label: t("field.text"), inline: true },
+    title: TITLE_FIELD,
+    text: TEXT_FIELD,
     items: { kind: "slot", label: t("field.features"), allow: ["Feature"] },
     cardHeight: {
       kind: "select",
@@ -69,29 +67,24 @@ const features = defineSection({
     contentWidth: "wide",
     title: t("starter.featuresTitle"),
     text: `<p>${t("starter.featuresText")}</p>`,
-    items: STARTER_ICONS.map((icon, index) => ({
-      type: "Feature",
-      props: {
-        // Placing the section gives every feature an id of its own.
-        id: `feature-${index}`,
+    items: starterItems(
+      "Feature",
+      "feature",
+      STARTER_ICONS.map((icon) => ({
         icon,
         title: t("starter.featureTitle"),
         text: `<p>${t("starter.featureText")}</p>`,
-      },
-    })),
+      })),
+    ),
   },
-  frame: () => "bg-base-100",
   render: ({ values, slots }) => {
     const Items = slots.items;
     return (
       <div className={`mx-auto ${contentWidthClass(values.contentWidth)} space-y-10`}>
-        <div className="mx-auto max-w-3xl text-center">
-          <SectionTitle>{values.title}</SectionTitle>
-          <SectionIntro className="mt-4">{values.text}</SectionIntro>
-        </div>
-        <FeaturesContext value={{ layout: values.variant, hover: hoverClasses(values) }}>
+        <SectionHeader title={values.title} text={values.text} align="narrow" />
+        <FeaturesItems layout={values.variant} hover={hoverClasses(values)}>
           <Items className={gridClass(values.variant, values.cardHeight)} />
-        </FeaturesContext>
+        </FeaturesItems>
       </div>
     );
   },
@@ -107,7 +100,7 @@ function FeatureView({
   readonly title: ReactNode;
   readonly text: ReactNode;
 }) {
-  const { layout, hover } = useContext(FeaturesContext);
+  const { layout, hover } = useFeaturesItems();
   const symbol =
     icon === undefined ? null : layout === "centred" ? (
       <span className="mx-auto grid size-14 place-items-center rounded-full bg-primary text-primary-content">
@@ -148,8 +141,8 @@ const feature = defineComponent({
   place: "child",
   fields: {
     icon: { kind: "icon", label: t("field.icon") },
-    title: { kind: "text", label: t("field.title"), inline: true },
-    text: { kind: "richtext", label: t("field.text"), inline: true },
+    title: TITLE_FIELD,
+    text: TEXT_FIELD,
   },
   // No icon: one the person removes stays removed (a default would come back in its place). The
   // section's starter features each have one.

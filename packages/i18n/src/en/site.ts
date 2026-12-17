@@ -36,24 +36,33 @@ export const site = {
   "site.media.replace": "Replace…",
   "site.media.delete": "Delete",
   "site.media.deleteDialog.title": "Delete “{name}”?",
+  // Each with the line its notice says once deleted without asking (#2543), from the same numbers.
   "site.media.deleteDialog.usedOnOne":
     "It's used on 1 page. That place will show no image until you choose another. You can undo this.",
   "site.media.deleteDialog.linkedFromOne":
     "1 page links to it. That link will go nowhere until you choose another file. You can undo this.",
   "site.media.deleteDialog.linkedFromMany":
     "{count} pages link to it. Those links will go nowhere until you choose another file. You can undo this.",
+  "site.media.deleteDialog.linkedFrom.done.one": "1 page linked to it",
+  "site.media.deleteDialog.linkedFrom.done.other": "{count} pages linked to it",
   "site.media.deleteDialog.usedOnMany":
     "It's used on {count} pages. Those places will show no image until you choose another. You can undo this.",
+  "site.media.deleteDialog.usedOn.done.one": "It was used on 1 page",
+  "site.media.deleteDialog.usedOn.done.other": "It was used on {count} pages",
   // Used only by shared sections no page shows yet (1.29, F-ED-23): {names} is a list of names,
   // each in quotes.
   "site.media.deleteDialog.usedInShared":
     "It's used in the shared section “{name}”, which isn't on any page yet. Placed, it will show no image until you choose another. You can undo this.",
+  "site.media.deleteDialog.usedInShared.done": "It was used in the shared section “{name}”",
   "site.media.deleteDialog.usedInSharedMany":
     "It's used in the shared sections {names}, which aren't on any page yet. Placed, they will show no image until you choose another. You can undo this.",
+  "site.media.deleteDialog.usedInSharedMany.done": "It was used in the shared sections {names}",
   "site.media.deleteDialog.linkedFromShared":
     "The shared section “{name}” links to it, and isn't on any page yet. Placed, that link will go nowhere until you choose another file. You can undo this.",
+  "site.media.deleteDialog.linkedFromShared.done": "The shared section “{name}” linked to it",
   "site.media.deleteDialog.linkedFromSharedMany":
     "The shared sections {names} link to it, and aren't on any page yet. Placed, those links will go nowhere until you choose another file. You can undo this.",
+  "site.media.deleteDialog.linkedFromSharedMany.done": "The shared sections {names} linked to it",
   "site.media.deleteDialog.cancel": "Cancel",
   "site.media.deleteDialog.confirm": "Delete",
   "site.media.removedImage": "Image deleted from Media",

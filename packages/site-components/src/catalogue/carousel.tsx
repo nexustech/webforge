@@ -1,9 +1,10 @@
 import { t } from "@webforge/i18n/components";
 import { defineComponent } from "../define.js";
-import { MARGIN_FIELD, marginClasses } from "../frame.js";
+import { MARGIN_FIELD, marginClasses, PLAIN_TEXT_FIELD } from "../frame.js";
 import type { ComponentDef } from "../library.js";
 import { optionsOf } from "../options.js";
 import { PlacedPicture, pictureField } from "../picture.js";
+import { starterItems } from "../section-items.js";
 import { StrokeIcon } from "../stroke-icon.js";
 import { BUTTON_CLASSES, LEAD_TEXT_CLASSES } from "../typography.js";
 
@@ -49,10 +50,12 @@ const carousel = defineComponent({
   defaults: { label: t("starter.carouselLabel"), slides: [], autoplay: false, interval: "7" },
   // Its previews show slides to see its look against (#1450): three, each saying what it's for.
   sample: {
-    slides: Array.from({ length: 3 }, (_, at) => ({
-      type: "CarouselSlide",
-      props: { id: `sample-slide-${at + 1}`, text: t("starter.slideText"), name: "" },
-    })),
+    slides: starterItems(
+      "CarouselSlide",
+      "sample-slide",
+      Array.from({ length: 3 }, () => ({ text: t("starter.slideText"), name: "" })),
+      1,
+    ),
   },
   behaviours: ["carousel"],
   render: ({ values, slots, context }) => {
@@ -140,7 +143,7 @@ const carouselSlide = defineComponent({
   place: "child",
   fields: {
     image: pictureField(t("field.image")),
-    text: { kind: "text", label: t("field.text"), inline: true },
+    text: PLAIN_TEXT_FIELD,
     name: { kind: "text", label: t("field.slideName"), inline: true },
   },
   defaults: { text: t("starter.slideText"), name: "" },

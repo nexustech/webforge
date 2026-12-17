@@ -9,12 +9,12 @@ import { starterSite } from "../../shared/starter-site.js";
 import type { WindowContext } from "../editor/areas.js";
 import { createPublishRequests } from "../editor/publish-requests.js";
 import { createSettingsRegistry } from "../editor/settings-registry.js";
-import { Publishing, SiteWide, VersionHistory } from "../editor/window-services.js";
+import { AskingFirst, Publishing, SiteWide, VersionHistory } from "../editor/window-services.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { createSiteWideConfirm } from "../shell/confirm-site-wide.js";
 import { createWindowDialogs, WindowDialogs } from "../shell/window-dialogs.js";
 import { siteSession } from "../storage/index.js";
-import { registriesForTest, sessionWith } from "../testing/fixtures.js";
+import { askFirstForTest, registriesForTest, sessionWith } from "../testing/fixtures.js";
 import { fakePreloadApi } from "../testing/preload.js";
 import { servicesForTest } from "../testing/services.js";
 import { versionHistoryArea } from "./area.js";
@@ -34,7 +34,7 @@ function setUp() {
   const registries = registriesForTest();
   const windowDialogs = createWindowDialogs();
   const settings = createSettingsRegistry();
-  const siteWide = createSiteWideConfirm();
+  const siteWide = createSiteWideConfirm({ askFirst: () => true });
   // The starter site with an About page, which versions are saved of.
   const site = starterSite();
   const home = site.pages[site.homePageId];
@@ -84,6 +84,7 @@ function setUp() {
       [Publishing, publishing],
       [VersionHistory, versionHistory],
       [SiteWide, siteWide],
+      [AskingFirst, askFirstForTest()],
     ),
   } as unknown as WindowContext;
   const remove = versionHistoryArea.register(context);
@@ -143,6 +144,7 @@ describe("versionHistoryArea (4.6)", () => {
       confirm: "Delete Page",
       destructive: false,
       affectedPages: 3,
+      skippable: false,
     });
     siteWide.answer(true);
 
@@ -223,6 +225,7 @@ describe("versionHistoryArea (4.6)", () => {
       confirm: "Delete Page",
       destructive: false,
       affectedPages: 3,
+      skippable: false,
     });
     siteWide.answer(true);
     await answer;

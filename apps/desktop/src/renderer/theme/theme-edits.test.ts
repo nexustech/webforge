@@ -3,7 +3,7 @@ import { contrastRatio, FONT_PAIRINGS, THEME_PRESETS, themePreset } from "@webfo
 import { describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import type { Announcement } from "../editor/editor-session.js";
-import { siteWideForTest } from "../testing/fixtures.js";
+import { siteWideForTest, skippedNoticesForTest } from "../testing/fixtures.js";
 import { answering, BRAND, RED, setUp, toastsOf } from "../testing/theme-edits.test-helper.js";
 import { themeAsksForTest } from "../testing/theme-fixtures.js";
 import { TOKEN_CONTROLS, tokenKey } from "./theme-controls.js";
@@ -153,6 +153,27 @@ describe("the Theme tab's edits (2.3a)", () => {
     expect(theme()).toEqual(bistro);
     expect(theme()).not.toBe(bistro);
     expect(labels()).toEqual(["Changed theme to “Bistro”"]);
+  });
+
+  it("switches at once with Ask before changes… off, saying so, and Undo brings it back (#2543)", async () => {
+    const { session, theme } = setUp();
+    const bistro = themePreset("bistro");
+    if (bistro === undefined) throw new Error("no Bistro");
+    const asks = answering(true);
+    asks.siteWide.askFirst = false;
+    const notices = skippedNoticesForTest(asks.siteWide, session);
+    const before = session.history.document.getState();
+    const pages = Object.keys(before.pages).length;
+
+    expect(await switchPreset(session, asks, bistro)).toBe(true);
+
+    expect(asks.siteWide.asked).toEqual([]);
+    expect(theme()).toEqual(bistro);
+    expect(notices).toEqual([
+      `Changed theme to “Bistro” · ${pages === 1 ? "1 page of your site changed" : `${pages} pages of your site changed`}`,
+    ]);
+    session.history.undo();
+    expect(session.history.document.getState()).toEqual(before);
   });
 
   it("keeps the person's own colours through a switch, adding those their own theme brings (TC-1a)", async () => {
@@ -634,6 +655,25 @@ describe("the theme's looks (3.12, CT-1)", () => {
     );
     session.history.undo();
     expect(theme().looks).toBeUndefined();
+  });
+
+  it("sets a kind's look at once with Ask before changes… off, and Undo brings it back (#2543)", async () => {
+    const { session, theme } = setUp(withButtons());
+    const asks = answering(true);
+    asks.siteWide.askFirst = false;
+    const notices = skippedNoticesForTest(asks.siteWide, session);
+    const before = session.history.document.getState();
+
+    expect(await setLook(session, asks, "Button", "Button", { lookCorners: "full" })).toBe(true);
+
+    expect(asks.siteWide.asked).toEqual([]);
+    expect(theme().looks).toEqual({ Button: { lookCorners: "full" } });
+    expect(notices).toHaveLength(1);
+    expect(notices[0]).toMatch(
+      /^Changed the theme's look for Button · \d+ pages? of your site changed$/,
+    );
+    session.history.undo();
+    expect(session.history.document.getState()).toEqual(before);
   });
 
   it("changes nothing when the question is cancelled, or the look has the value", async () => {

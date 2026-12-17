@@ -60,6 +60,8 @@ export const versions = {
     "This site was made with a newer {appName}, so versions can't be saved in it here: update {appName} to save one.",
   // Restore.
   "versionHistory.restore": "Restore…",
+  // Restore with Ask before changes… off (#2543): it acts at once, so no "…" (T8).
+  "versionHistory.restoreAtOnce": "Restore",
   "versionHistory.restore.title": "Restore “{name}”?",
   "versionHistory.restore.description":
     "Every page goes back to how it was on {date}. {appName} saves a version of the site as it is now first, and you can undo the restore.",

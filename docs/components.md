@@ -49,7 +49,7 @@ Wrap an element's definition in `defineComponent`, and a section's in `defineSec
 
 ```tsx
 import { t } from "@webforge/i18n/components";
-import { contentWidthClass, defineSection } from "../frame.js";
+import { contentWidthClass, defineSection, TITLE_FIELD } from "../frame.js";
 import { optionsOf } from "../options.js";
 import { SectionTitle } from "../typography.js";
 
@@ -65,7 +65,8 @@ const cards = defineSection({
   // Layout variants become a Style choice, "Layout", defaulting to the first.
   variants: optionsOf("field.columns.", COLUMNS),
   fields: {
-    title: { kind: "text", label: t("field.title"), inline: true },
+    // The title every section with a header has; TEXT_FIELD is its intro.
+    title: TITLE_FIELD,
     // A token per device (F-ED-4): only design tokens may differ per device.
     gap: {
       kind: "slider",
@@ -79,7 +80,8 @@ const cards = defineSection({
   },
   // Its content width (3.21): Narrow, Medium, Wide or Full, which defineSection adds.
   defaults: { title: t("starter.cardsTitle"), gap: "medium", contentWidth: "wide", items: [] },
-  // The frame's classes: its background and layout.
+  // The frame's classes: its background and layout. Without it, the page's background
+  // (`bg-base-100`); `() => ""` for none of its own.
   frame: () => "bg-base-100",
   // The inside of the frame. `values` and `slots` are typed by `fields`.
   render: ({ values, slots }) => {
@@ -109,7 +111,7 @@ Every section is defined with `defineSection` (`src/frame.tsx`), and `defineComp
   - **A Section at Medium on the page's colours** keeps its content where every Section's was before 3.21, so one saved then doesn't move: its column is 896 px with the padding inside it. It is still a band across the page, so its background spans the page as at every other width (#643). The padding is the column's (`paddedColumn` on `defineSection`, the column drawn with `sectionPadding` and `PADDED_COLUMN_CLASS`), and the canvas's padding grips and spacing overlay measure that column. Reversed (2.4), or at another width, its column sits inside the band's padding, as every other section's does.
   - **An Image** reads its Section's width from `SectionWidthContext`, for its `sizes`.
 - **Its padding and margin:** `PADDING_FIELD` and `MARGIN_FIELD` (1.32), added after its own fields. A section declaring either is refused. The canvas's spacing handles and the Edit panel's spacing fields work on every section alike.
-- **Its frame:** `<section class="site-<name> <frame classes> <padding> <margin>">` (with `data-theme` when reversed), with the padding from `SECTION_PADDING` (`px-4 py-16`) for the sides left unset. `frame` gives its background and layout classes from its values ("hero bg-base-200"); `frameAttributes` gives attributes its behaviour needs.
+- **Its frame:** `<section class="site-<name> <frame classes> <padding> <margin>">` (with `data-theme` when reversed), with the padding from `SECTION_PADDING` (`px-4 py-16`) for the sides left unset. `frame` gives its background and layout classes from its values ("hero bg-base-200"); without one, a section has the page's background, `bg-base-100` (#1997), and `() => ""` gives it none of its own. `frameAttributes` gives attributes its behaviour needs.
 - **Its inside:** `render` draws what goes in the frame.
 - **Elements:** an element takes `margin: MARGIN_FIELD` (from `frame.tsx`) and draws `marginClasses(values.margin)` itself.
 
@@ -144,6 +146,7 @@ Every section and element has the same _Appearance_ group (2.22, ST-1), first in
 `src/typography.tsx` is the one source of the catalogue's title, body-text and button classes, where the theme's type scale (2.3) lands. A test renders every component in each layout and fails on any other title, running-text or button classes.
 
 - **Titles:** `<SectionTitle>` (a section's h2), `size="page"` (the Hero's h1) or `size="small"` (h3), from `TITLE_CLASSES`. The Heading element uses the same classes. A level never skips one (#1922): in the section whose title is the page's h1, its small titles are h2, and a title in a Footer column is h2 (`level="h2"`, as `FooterColumnTitle` sets it). Only the tag changes, never the classes.
+- **A section's header:** `<SectionHeader title text align>` (#1997) draws its title and its intro (`SectionIntro`) under it, in a wrapper aligned `start` (the default), `centre` or `narrow` (centred at a readable width above a grid of cards), or `bare` in a column of the section's own. Its fields are `TITLE_FIELD` and `TEXT_FIELD` from `frame.tsx`. Every section with a title and an intro draws them with it, so a change to how they draw is one edit; a section with a title alone draws `<SectionTitle>`, and the Hero (the page's title) and Call to action (a larger lead) draw their own.
 - **Running text:** `<BodyText>` for paragraphs (`BODY_TEXT_CLASSES`), with a placing class if needed (`className="mt-4"`).
 - **Buttons:** `<ButtonLink label link context kind>` for a link drawn as a button (nothing when its label is empty), or `BUTTON_CLASSES` for other buttons: `primary`, `primarySmall`, `primaryLarge`, and the icon buttons `icon`, `iconSmall` and `menu`. Placing classes come after them (`` `${BUTTON_CLASSES.primary} hidden md:inline-flex` ``).
 
@@ -228,8 +231,83 @@ As the module loads:
   - The items are components of their own with `place: "child"` (`pnpm new-component <Name> --place child --help-page <page>`).
   - The parent holds them in a slot that `allow`s just that type.
   - The Edit panel still edits them as a list, and each one gets a row in Layers.
+  - **What the section tells them:** `createItemsContext<Layout>(fallback)` (`src/section-items.tsx`, #1997) gives the provider the section wraps its items in, with its layout and its cards' hover effect (`hoverClasses(values)`), and the hook each item reads them with: `const [CardsItems, useCardsItems] = createItemsContext<CardsLayout>("cards");`.
+  - **What it's placed with:** `starterItems(type, idPrefix, props)` gives the starter items in its `defaults`, each with the id `<idPrefix>-<n>`, so a new section is edited rather than built. A stored site keeps those ids until the section is placed, so a list's prefix and count never change (`sections.golden.test.tsx` pins the defaults of the sections and elements there were when they took it). A preview's `sample` items use it too.
 - **A `list` field:** use this for short plain values, such as opening hours or a price list's lines.
   - Its items can only hold `text`, `select`, `toggle`, `slider`, `color` and `spacing` values (`ListItemFieldDef`), edited in the Edit panel's rows, not on the canvas.
+
+**A section with items, end to end:** a Cards section whose cards are laid out as a grid or a list, with a hover effect, placed with two cards. These lines are `src/section-items.example.tsx`; its test draws them, and fails when this page's copy differs. `pnpm new-component --place section` leaves items out on purpose: most sections start from a header, and add items like this when they need them.
+
+```tsx
+// Its words are the Features family's, to keep it short; a family of its own adds its strings
+// to a file of its own, as above.
+const CARDS_LAYOUTS = ["cards", "list"] as const;
+type CardsLayout = (typeof CARDS_LAYOUTS)[number];
+
+// What the section tells each card: its layout, and its cards' hover effect.
+const [CardsItems, useCardsItems] = createItemsContext<CardsLayout>("cards");
+
+/** A card, as its section's layout draws it. */
+function CardView({ title, text }: { readonly title: ReactNode; readonly text: ReactNode }) {
+  const { layout, hover } = useCardsItems();
+  return (
+    <div
+      className={`site-card rounded-box bg-base-200 p-6${layout === "list" ? " md:flex" : ""}${hover}`}
+    >
+      <SectionTitle size="small">{title}</SectionTitle>
+      <BodyText className="mt-2">{text}</BodyText>
+    </div>
+  );
+}
+
+const card = defineComponent({
+  label: t("element.feature"),
+  place: "child",
+  fields: { title: TITLE_FIELD, text: TEXT_FIELD },
+  defaults: { title: t("starter.featureTitle"), text: `<p>${t("starter.featureText")}</p>` },
+  render: ({ values }) => <CardView title={values.title} text={values.text} />,
+});
+
+const cards = defineSection({
+  label: t("section.features"),
+  name: "cards",
+  variants: optionsOf("field.featuresLayout.", CARDS_LAYOUTS),
+  fields: {
+    title: TITLE_FIELD,
+    text: TEXT_FIELD,
+    items: { kind: "slot", label: t("field.features"), allow: ["Card"] },
+    // Every card alike under the pointer.
+    ...CARD_HOVER_FIELDS,
+  },
+  defaults: {
+    contentWidth: "wide",
+    title: t("starter.featuresTitle"),
+    text: `<p>${t("starter.featuresText")}</p>`,
+    // Placed with two cards alike, ids card-0 and card-1.
+    items: starterItems(
+      "Card",
+      "card",
+      Array.from({ length: 2 }, () => ({
+        title: t("starter.featureTitle"),
+        text: `<p>${t("starter.featureText")}</p>`,
+      })),
+    ),
+  },
+  render: ({ values, slots }) => {
+    const Items = slots.items;
+    return (
+      <div className={`mx-auto ${contentWidthClass(values.contentWidth)} space-y-10`}>
+        <SectionHeader title={values.title} text={values.text} align="narrow" />
+        <CardsItems layout={values.variant} hover={hoverClasses(values)}>
+          <Items
+            className={values.variant === "list" ? "grid gap-4" : "grid gap-6 md:grid-cols-3"}
+          />
+        </CardsItems>
+      </div>
+    );
+  },
+});
+```
 
 ### Rendering
 

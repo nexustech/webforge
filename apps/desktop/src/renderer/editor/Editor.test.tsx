@@ -245,6 +245,7 @@ describe("Editor", () => {
     expect(siteWide.current()).toMatchObject({
       action: "Delete Shared Section “Opening hours”?",
       destructive: false,
+      skippable: true,
       affectedPages: 1,
     });
     await act(async () => siteWide.answer(true));
@@ -801,6 +802,7 @@ describe("Editor", () => {
       confirm: "Delete",
       destructive: false,
       affectedPages: 2,
+      skippable: false,
     });
     await act(async () => siteWide.answer(true));
     // The question has closed, but the change isn't made yet: Ctrl+Z would undo the step before.

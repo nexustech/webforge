@@ -221,6 +221,7 @@ export async function replaceAll(
       action: t("findReplace.confirm.action", quotes),
       confirm: t("findReplace.replaceAll"),
       destructive: false,
+      skippable: true,
       affectedPages: pages,
     });
     if (!confirmed) return 0;

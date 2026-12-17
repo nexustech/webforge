@@ -2,6 +2,7 @@ import { DEFAULT_THEME, themeIdSchema } from "@webforge/model";
 import { themePreset } from "@webforge/themes";
 import { describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
+import { skippedNoticesForTest } from "../testing/fixtures.js";
 import { answering, BRAND, setUp } from "../testing/theme-edits.test-helper.js";
 import { themeAsksForTest } from "../testing/theme-fixtures.js";
 import { createOwnTheme, renameOwnTheme } from "./own-themes-edits.js";
@@ -51,6 +52,25 @@ describe("your own themes (2.23, PH2-17)", () => {
       "Created theme “Shop, reordered”",
       "Created theme “Shop, again”",
     ]);
+  });
+
+  it("creates one at once with Ask before changes… off, saying so, and Undo brings it back (#2543)", async () => {
+    const { session, theme } = setUp();
+    const bistro = themePreset("bistro");
+    if (bistro === undefined) throw new Error("no Bistro");
+    const asks = answering(true);
+    asks.siteWide.askFirst = false;
+    const notices = skippedNoticesForTest(asks.siteWide, session);
+    const before = session.history.document.getState();
+
+    expect(await createOwnTheme(session, asks, bistro, "Shop")).toBe(true);
+
+    expect(asks.siteWide.asked).toEqual([]);
+    expect(theme().own?.name).toBe("Shop");
+    expect(notices).toHaveLength(1);
+    expect(notices[0]).toMatch(/^Created theme “Shop” · \d+ pages? of your site changed$/);
+    session.history.undo();
+    expect(session.history.document.getState()).toEqual(before);
   });
 
   it("keeps the site's Animations when a new theme is made from any base, asking nothing for them (5.44)", async () => {

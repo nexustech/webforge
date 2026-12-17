@@ -6,7 +6,7 @@ import { formatFileSize, t } from "@webforge/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { VersionSummary } from "../../shared/ipc/versions.js";
 import { setFailureLog } from "../log.js";
-import { registriesForTest } from "../testing/fixtures.js";
+import { askFirstForTest, preferencesForTest, registriesForTest } from "../testing/fixtures.js";
 import { registerVersionHistoryPanel } from "./register-version-history-panel.js";
 import { VersionHistoryPanel, type VersionHistoryPanelProps } from "./VersionHistoryPanel.js";
 import { createVersionList } from "./version-list.js";
@@ -52,6 +52,7 @@ function draw(props: Partial<VersionHistoryPanelProps> = {}) {
       actions={actions}
       onSave={onSave}
       onDismissCleanUp={onDismissCleanUp}
+      askFirst={askFirstForTest()}
       locale="en-GB"
       {...props}
       {...more}
@@ -130,6 +131,51 @@ describe("the Version History panel (4.6)", () => {
     );
 
     expect(actions.restore).toHaveBeenCalledWith(mine);
+  });
+
+  describe("with Ask before changes\u2026 (#2543)", () => {
+    it("off, restores a version at once from Restore, with no \u2026 (T8)", async () => {
+      const { actions } = draw({ askFirst: askFirstForTest({ askFirst: false }) });
+
+      await choose("Before the new menu", t("versionHistory.restoreAtOnce"));
+
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+      expect(actions.restore).toHaveBeenCalledExactlyOnceWith(mine, { unasked: true });
+    });
+
+    it("off, still asks before deleting a version, which Undo can't bring back", async () => {
+      const { actions } = draw({ askFirst: askFirstForTest({ askFirst: false }) });
+
+      await choose(t("versionHistory.reason.daily"), t("versionHistory.delete"));
+
+      const question = await screen.findByRole("alertdialog");
+      expect(within(question).queryByRole("checkbox")).toBeNull();
+      expect(actions.remove).not.toHaveBeenCalled();
+    });
+
+    it("offers Don't ask me again in Restore's question only, never in Delete's", async () => {
+      const preferences = preferencesForTest();
+      const { actions } = draw({ askFirst: askFirstForTest({ preferences }) });
+
+      await choose(t("versionHistory.reason.daily"), t("versionHistory.delete"));
+      const deleting = await screen.findByRole("alertdialog");
+      expect(within(deleting).queryByRole("checkbox")).toBeNull();
+      await userEvent.click(
+        within(deleting).getByRole("button", { name: t("versionHistory.cancel") }),
+      );
+
+      await choose("Before the new menu", t("versionHistory.restore"));
+      const restoring = await screen.findByRole("alertdialog");
+      await userEvent.click(
+        within(restoring).getByRole("checkbox", { name: t("confirm.dontAskAgain") }),
+      );
+      await userEvent.click(
+        within(restoring).getByRole("button", { name: t("versionHistory.restore.confirm") }),
+      );
+
+      expect(actions.restore).toHaveBeenCalledExactlyOnceWith(mine);
+      expect(preferences.getState().preferences.askFirst).toBe(false);
+    });
   });
 
   it("logs, by its code, an action that failed, and is ready for the next (#990)", async () => {
@@ -364,6 +410,7 @@ describe("the Version History panel (4.6)", () => {
         cleanUp: vi.fn(),
       },
       onSave: vi.fn(),
+      askFirst: askFirstForTest(),
     });
 
     const [panel] = panels.list();

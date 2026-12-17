@@ -10,6 +10,12 @@ export function isApplied(history: UndoableHistory, entryId: string): boolean {
   return index !== -1 && index < cursor;
 }
 
+/** Whether the step `entryId` is the current one: applied, with none after it. */
+export function isCurrent(history: UndoableHistory, entryId: string): boolean {
+  const { entries, cursor } = history.state.getState();
+  return entries[cursor - 1]?.id === entryId;
+}
+
 /**
  * Undoes the step `entryId`, from its toast (D4) or the title bar's list of steps (UX-16). While
  * it is still the current step, that is a plain Undo. After later edits, it jumps to just before

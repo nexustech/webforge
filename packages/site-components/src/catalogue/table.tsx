@@ -10,6 +10,7 @@ import {
   entranceBehaviours,
   entranceClasses,
 } from "../motion.js";
+import { starterItems } from "../section-items.js";
 
 /** The column numbers a Table offers, fewest first (6.16c). */
 const COLUMN_COUNTS = [2, 3, 4, 5, 6] as const;
@@ -105,18 +106,19 @@ const table = defineComponent({
     heading4: "",
     heading5: "",
     heading6: "",
-    rows: [1, 2, 3].map((number) => ({
-      type: "TableRow",
-      props: {
-        id: `table-row-${number}`,
+    rows: starterItems(
+      "TableRow",
+      "table-row",
+      Array.from({ length: 3 }, () => ({
         cell1: t("starter.tableCell.1"),
         cell2: t("starter.tableCell.2"),
         cell3: "",
         cell4: "",
         cell5: "",
         cell6: "",
-      },
-    })),
+      })),
+      1,
+    ),
   },
   behaviours: (values) => entranceBehaviours(values),
   render: ({ values, slots }) => {
