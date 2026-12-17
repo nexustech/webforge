@@ -15,10 +15,9 @@ type Story = StoryObj<typeof meta>;
 
 function UndoToast() {
   useEffect(() => {
-    // An Undo toast as 1.11 shows it after a delete; it stays until dismissed.
+    // An Undo toast as 1.11 shows it after a delete; it stays for the screenshot, as every story's does.
     toast("Deleted Heading", {
       action: { label: "Undo", onClick: () => undefined },
-      duration: Number.POSITIVE_INFINITY,
     });
   }, []);
   return null;
@@ -38,7 +37,6 @@ function StoppedToast() {
     // A Media import stopped partway (#1745): what came in, as every step's Undo notice says it.
     toast("Added 3 of 20 to Media", {
       action: { label: "Undo", onClick: () => undefined },
-      duration: Number.POSITIVE_INFINITY,
     });
   }, []);
   return null;
