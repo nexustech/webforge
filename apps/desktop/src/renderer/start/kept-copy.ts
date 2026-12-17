@@ -1,8 +1,8 @@
 import { toast } from "@webforge/editor-ui";
 import { reason, t } from "@webforge/i18n";
 import type { KeptCopyInfo, SaveKeptCopyResult } from "../../shared/ipc/project.js";
+import { callMain } from "../call-main.js";
 import type { Area, WindowContext } from "../editor/areas.js";
-import { reportFailure } from "../log.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { availability, type CommandRegistry } from "../shell/commands.js";
 import { siteSession } from "../storage/index.js";
@@ -45,10 +45,11 @@ function registerKeptCopyCommand(
   const run = async () => {
     registry.update(COMMAND_IDS.saveKeptCopy, availability(reason("site.keptCopy.saving")));
     try {
-      tell(await save());
-    } catch (error) {
-      reportFailure("site.saveKeptCopy", error);
-      toast.error(t("site.keptCopy.saveFailed"));
+      const saved = await callMain(save, {
+        context: "site.saveKeptCopy",
+        failed: t("site.keptCopy.saveFailed"),
+      });
+      if (saved !== undefined) tell(saved);
     } finally {
       registry.update(COMMAND_IDS.saveKeptCopy, { enabled: true });
     }
@@ -86,11 +87,11 @@ export const keptCopyArea: Area<WindowContext> = {
         });
       }
     };
-    const failed = (error: unknown) => reportFailure("site.keptCopy", error);
-    void offer(false).catch(failed);
-    const stop = api.app.onCopyKept(() => {
-      void offer(true).catch(failed);
-    });
+    // Only logged: looking for the copy is the window's own work, which nobody is waiting on.
+    const offerLogged = (announce: boolean) =>
+      void callMain(() => offer(announce), { context: "site.keptCopy" });
+    offerLogged(false);
+    const stop = api.app.onCopyKept(() => offerLogged(true));
     return () => {
       stopped = true;
       stop();

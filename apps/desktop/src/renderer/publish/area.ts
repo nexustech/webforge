@@ -3,7 +3,7 @@ import { t } from "@webforge/i18n";
 import { createElement } from "react";
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
-import { callMain } from "../call-main.js";
+import { callMain, openThroughMain } from "../call-main.js";
 import type { Area, WindowContext } from "../editor/areas.js";
 import { disposers } from "../editor/disposers.js";
 import { loadedOr } from "../editor/loaded.js";
@@ -110,15 +110,11 @@ export const publishArea: Area<WindowContext> = {
     function Outcomes() {
       return createElement(PublishOutcomeDialogs, {
         state: outcomes.state,
-        openLive: (operationId) => {
-          const failed = t("publish.live.openFailed");
-          void callMain(() => api.publish.openLive(operationId), {
+        openLive: (operationId) =>
+          void openThroughMain(() => api.publish.openLive(operationId), {
             context: "publish.open",
-            failed,
-          }).then((opened) => {
-            if (opened === false) toast.error(failed);
-          });
-        },
+            failed: t("publish.live.openFailed"),
+          }),
         showSiteCheck,
         copyLink: (url) => {
           void callMain(() => api.clipboard.copyText(url).then(() => true), {

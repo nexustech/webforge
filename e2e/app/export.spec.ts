@@ -4,6 +4,7 @@ import type { ElectronApplication, Page } from "@playwright/test";
 import { newId, type PageId, type SiteDoc } from "@webforge/model";
 import { editor } from "./editor.js";
 import type { WebforgeApp } from "./launch.js";
+import { answerQuestion, questionReady } from "./questions.js";
 import { exportFromEditor, stubFileDialogs } from "./sites.js";
 import { expect, test } from "./test.js";
 
@@ -37,11 +38,11 @@ async function startExport(page: Page, webAddress: "skip" | "skip-always" | "not
   await page.getByRole("banner").getByRole("button", { name: "Export", exact: true }).click();
   if (webAddress === "not-asked") return;
   const prompt = page.getByRole("alertdialog", { name: "Add your site's web address?" });
-  await expect(prompt).toBeVisible();
   if (webAddress === "skip-always") {
+    await questionReady(prompt, "The question for the web address");
     await prompt.getByRole("checkbox", { name: "Don't ask again for this site" }).check();
   }
-  await prompt.getByRole("button", { name: "Export without it" }).click();
+  await answerQuestion(prompt, "Export without it", "The question for the web address");
 }
 
 /** Rosa's Bakery, as `build` changes it: the site the fixture opens (`siteFile`, test.ts). */
@@ -231,10 +232,11 @@ test.describe("Export site with Site Check (3.6, X5)", () => {
       await stubFileDialogs(app, exported);
 
       await page.getByRole("banner").getByRole("button", { name: "Export", exact: true }).click();
-      await page
-        .getByRole("alertdialog", { name: "Add your site's web address?" })
-        .getByRole("button", { name: "Export without it" })
-        .click();
+      await answerQuestion(
+        page.getByRole("alertdialog", { name: "Add your site's web address?" }),
+        "Export without it",
+        "The question for the web address",
+      );
       await page
         .getByRole("dialog", { name: "Export Site" })
         .getByRole("button", { name: "Export…" })
@@ -290,10 +292,10 @@ test.describe("Export site with Site Check (3.6, X5)", () => {
             // The prompt's own words for an element's place (#732).
             "Custom Code element on “Home”",
           ]);
-          await prompt.getByRole("button", { name: answer }).click();
+          await answerQuestion(prompt, answer, "The question about the site's code");
         }
         const address = page.getByRole("alertdialog", { name: "Add your site's web address?" });
-        await address.getByRole("button", { name: "Export without it" }).click();
+        await answerQuestion(address, "Export without it", "The question for the web address");
         await page
           .getByRole("dialog", { name: "Export Site" })
           .getByRole("button", { name: "Export…" })

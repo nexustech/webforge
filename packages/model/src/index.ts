@@ -450,6 +450,7 @@ export {
   THEME_NAME_MAX,
   type ThemeAnimations,
   themeTokensSchema,
+  UNPUBLISHED_BADGE_CLASS,
 } from "./theme.js";
 export { siteCollectionsOf, siteToSnapshot } from "./to-snapshot.js";
 export type { VersionKind, VersionPublish, VersionReason } from "./versions.js";

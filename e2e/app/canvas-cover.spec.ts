@@ -17,6 +17,12 @@ let dir: string;
 // The fixture's app starts with no site, at Get started (test.ts).
 test.use({ launch: { site: false } });
 
+// Quarantined on Windows (#2605): once, on a Windows runner, every step that wrote to disk stalled
+// (making the file 1.1 s against a median of 8 ms, storing the images 18 s, saving 7 s), so the
+// site opened at 28.9 s and the cover never came within 30 s. At the file's level, so Windows
+// doesn't launch the app for a test it won't run.
+test.fixme(process.platform === "win32", "Creating the site can pass 30 s on Windows (#2605)");
+
 test.beforeEach(({ folder }) => {
   // The fixture's folder (test.ts), removed once the app has closed (#2342).
   dir = folder;

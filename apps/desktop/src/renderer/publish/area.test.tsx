@@ -267,6 +267,12 @@ describe("publishArea (4.4a)", () => {
     );
     expect(log).toHaveBeenCalledWith("publish.copy", "Error");
     expect(log).toHaveBeenCalledWith("publish.open", "TypeError");
+    // A browser that didn't open says the same, through openThroughMain (#2077).
+    vi.mocked(api.publish.openLive).mockResolvedValueOnce(false);
+    const before = shown.mock.calls.length;
+    await user.click(live.getByRole("button", { name: "Open in Browser" }));
+    await vi.waitFor(() => expect(shown).toHaveBeenCalledTimes(before + 1));
+    expect(log).toHaveBeenLastCalledWith("publish.open", "AnsweredFalse not-opened");
     expect(JSON.stringify(log.mock.calls)).not.toMatch(/rosasbakery/);
     setFailureLog(undefined);
     vi.restoreAllMocks();
