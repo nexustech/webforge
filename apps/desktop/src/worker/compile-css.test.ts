@@ -1,6 +1,7 @@
 import { CANVAS_EVEN_SECTIONS } from "@webforge/engine/puck-dom";
 import { DEFAULT_THEME } from "@webforge/model";
 import type { StyleResources } from "@webforge/pipeline";
+// biome-ignore lint/plugin/no-whole-package-import: the test spies on createStyleCompiler through the module, which knip follows.
 import * as pipeline from "@webforge/pipeline";
 import { loadNodeResources } from "@webforge/pipeline/node";
 import { scaledTestTimeout } from "@webforge/test-utils/vitest";

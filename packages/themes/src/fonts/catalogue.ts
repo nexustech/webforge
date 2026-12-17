@@ -101,8 +101,3 @@ export function fontRefOf(font: CatalogueFont): FontRef {
 export function bundledFontBytes(fonts: readonly CatalogueFont[]): number {
   return fonts.flatMap((font) => font.files).reduce((sum, file) => sum + file.bytes, 0);
 }
-
-/** The bundled family named `family` (a theme's `fonts.heading.family`), if there is one. */
-export function catalogueFamily(family: string): CatalogueFont | undefined {
-  return FONT_CATALOGUE.find((font) => font.family === family);
-}

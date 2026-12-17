@@ -11,7 +11,6 @@ import {
   colorClass,
   EDITOR_RENDER_CONTEXT,
   libraryFields,
-  optionValue,
   responsiveClasses,
   slotComponent,
   stringValue,
@@ -63,12 +62,6 @@ describe("library helpers", () => {
     expect(boundString(bound("title"), "name", post)).toBe("Spring opening");
     expect(boundString(bound("date"), "name", post)).toBe("2026-03-01");
     expect(boundString(bound("picture"), "name", post)).toBe("");
-  });
-
-  it("optionValue falls back to the first option", () => {
-    expect(optionValue("b", ["a", "b"])).toBe("b");
-    expect(optionValue("c", ["a", "b"])).toBe("a");
-    expect(optionValue(1, ["a"])).toBe("a");
   });
 
   it("slotComponent returns the slot or an empty one", () => {

@@ -1,6 +1,6 @@
 import { main } from "./en/main.js";
 import { lookups } from "./lookup.js";
-import type { MessageParams, ParamsArgIn, PluralKeyIn, PluralParamsIn } from "./translate.js";
+import type { MessageParams, ParamsArgIn } from "./translate.js";
 
 /**
  * Main's strings (#1317): `@webforge/i18n`'s lookups over main's own catalogue, the messages main
@@ -32,13 +32,4 @@ export function template(key: MainMessageKey): string {
 /** Whether `key` is in main's catalogue: for a key built at run time. */
 export function isMessageKey(key: string): key is MainMessageKey {
   return app.has(key);
-}
-
-/** `@webforge/i18n`'s `plural`, for a key of main's catalogue. */
-export function plural<B extends PluralKeyIn<typeof main>>(
-  base: B,
-  count: number,
-  ...[params]: PluralParamsIn<typeof main, B>
-): string {
-  return app.plural(base, count, params);
 }

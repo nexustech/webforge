@@ -439,7 +439,8 @@ export type FileTransferDestinationFormProps = {
         trust: FileTransferTrust,
       ) => Promise<ConnectionResult>)
     | undefined;
-  readonly onSave: (saved: FileTransferSaved) => void;
+  /** Saves it; a promise holds the form's Save until it settles (#2522). */
+  readonly onSave: (saved: FileTransferSaved) => void | Promise<unknown>;
   /** Why the last Save was refused, said by the form's buttons (#1737). */
   readonly refused?: { readonly message: string } | undefined;
   /** Back to Publish's list, which asks first when a value changed (#1456). */

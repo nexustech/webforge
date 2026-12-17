@@ -335,7 +335,7 @@ The field kinds are a closed vocabulary. A component almost always fits the kind
 
 ## The schema entry
 
-`@webforge/site-components/schema` (`src/schema.ts`) has the package's types only: `FieldDef`, `RenderContext`, `ComponentPlace`, the value types. It loads without React or Vite, in plain Node too, for tools that need what a component's fields are. A test in `tools/` imports it in Node and fails if anything from React or Vite comes with it, so keep it to types.
+`@webforge/site-components/schema` (`src/schema.ts`) has the package's types only: `FieldDef`, `RenderContext`, `ComponentPlace`, and a definition's values and render props (`DefaultsOf`, `ValuesOf`, `RenderPropsOf`). It loads without React or Vite, in plain Node too, for tools that need what a component's fields are. A test in `tools/` imports it in Node and fails if anything from React or Vite comes with it, so keep it to types.
 
 ## Stories
 

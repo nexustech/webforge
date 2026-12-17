@@ -320,7 +320,7 @@ export type NavLink = {
 };
 
 /** A dropdown in the site's navigation (F-ED-17): its links, one level deep. */
-export type NavGroup = {
+type NavGroup = {
   /** The menu item it comes from. */
   readonly id?: string;
   readonly label: string;
@@ -626,7 +626,7 @@ type StoredOne<Field extends FieldDef> = Field extends { readonly kind: "text" |
                           : never;
 
 /** What a field stores: per device too, for a field set per device (F-ED-4). */
-export type StoredValue<Field extends FieldDef> = Field extends { readonly responsive: true }
+type StoredValue<Field extends FieldDef> = Field extends { readonly responsive: true }
   ? Responsive<StoredOne<Field>>
   : StoredOne<Field>;
 
@@ -664,12 +664,12 @@ type ValueOne<Field extends FieldDef> = Field extends {
               : StoredOne<Field>;
 
 /** What `render` gets for a field: per device too, for a field set per device (F-ED-4). */
-export type FieldValue<Field extends FieldDef> = Field extends { readonly responsive: true }
+type FieldValue<Field extends FieldDef> = Field extends { readonly responsive: true }
   ? Responsive<ValueOne<Field>>
   : ValueOne<Field>;
 
 /** The names of `Fields` that are slots, which `render` gets as components. */
-export type SlotNames<Fields extends Readonly<Record<string, FieldDef>>> = {
+type SlotNames<Fields extends Readonly<Record<string, FieldDef>>> = {
   [Name in keyof Fields]: Fields[Name] extends { readonly kind: "slot" } ? Name : never;
 }[keyof Fields];
 

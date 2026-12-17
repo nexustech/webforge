@@ -11,11 +11,10 @@ History Manager: transactions, coalescing, undo labels and selection restore. Ev
   - `state`: read-only store with `entries`, `cursor`, `canUndo`, `canRedo` and `transaction`, for the toolbar and the Undo History panel.
   - Both stores tell every listener of a change, even when one throws. The first listener's error is thrown from the change (`run`, `undo` and the rest); each further one is thrown on a tick of its own (`reportLater` from `@webforge/errors`, #2491), where the renderer's error reporting catches it. So a test under Node with two listeners that throw uses fake timers (`vi.useFakeTimers()`), or the second ends the run as an unhandled error.
   - `run(label, recipe, { coalesceKey?, coalesceWindowMs?, selectionAfter? })`: one labelled undo step. Consecutive runs with the same key inside the window merge into one entry.
-  - `begin(label)` → `Transaction` with `update(recipe)` (applied live), `commit()` (one entry) and `cancel()` (restores the document and selection exactly).
+  - `begin(label)` → a transaction with `update(recipe)` (applied live), `commit()` (one entry) and `cancel()` (restores the document and selection exactly).
   - `undo()`, `redo()`, `jumpTo(entryId | null)`, `entries()`, `clear()`.
   - `endSession(coalesceKey)`: ends a text-editing session by merging its chunks into one step (D1). `breakCoalescing()` stops merging.
 - `syncDraft(draft, next)`: makes an Immer draft equal to `next`, writing only what differs, so patches stay granular.
-- `compactPatches(patches)`: drops `replace` patches that later ones overwrite.
 
 ```ts
 const history = createHistoryManager({
