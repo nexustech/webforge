@@ -33,8 +33,19 @@ export const Opening: Story = {
   },
 };
 
-/** The site's styles failed after every try (#2595): what went wrong, and Try Again. */
+/**
+ * The site's styles failed after every try (#2595): what went wrong, and Try Again, over a canvas
+ * as large as the app's smallest window leaves it.
+ */
 export const StylesFailed: Story = {
+  tags: ["short-window"],
+  decorators: [
+    (Story) => (
+      <div style={{ position: "relative", height: "100vh" }}>
+        <Story />
+      </div>
+    ),
+  ],
   args: {
     status: (() => {
       const status = createSiteCssStatus();
