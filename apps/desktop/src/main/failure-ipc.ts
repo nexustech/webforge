@@ -1,4 +1,5 @@
 import { appChannels } from "../shared/ipc/app.js";
+import { createPerMinute } from "../shared/per-minute.js";
 import type { CallsFeature } from "./app-feature.js";
 import { registerDomain } from "./ipc.js";
 import { log } from "./log.js";
@@ -24,8 +25,7 @@ export type FailureLogDeps = {
 export function failureLogFeature(deps: FailureLogDeps): CallsFeature {
   return {
     register(ipc, isTrustedSender) {
-      const now = deps.now ?? Date.now;
-      let recent: number[] = [];
+      const logged = createPerMinute(MAX_LOGGED_PER_MINUTE, deps.now);
       let dropped = 0;
       registerDomain(
         ipc,
@@ -33,13 +33,10 @@ export function failureLogFeature(deps: FailureLogDeps): CallsFeature {
         { logFailure: appChannels.logFailure },
         {
           logFailure: (context, code) => {
-            const time = now();
-            recent = recent.filter((logged) => time - logged < 60_000);
-            if (recent.length >= MAX_LOGGED_PER_MINUTE) {
+            if (!logged.take()) {
               dropped += 1;
               return;
             }
-            recent.push(time);
             if (dropped > 0) {
               log.warn("The editor handled more failures than the log keeps", { dropped });
               dropped = 0;

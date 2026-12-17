@@ -40,7 +40,7 @@ export function registerAssistantSettings(
   function Dialog() {
     return (
       <AssistantSettingsDialog
-        open={shown.useOpen() !== null}
+        opened={shown.useOpen()}
         onOpenChange={(next) => (next ? shown.open() : shown.close())}
         api={api}
       />

@@ -24,7 +24,7 @@ import { type Loaded, loadedOr } from "../editor/loaded.js";
 import { useLoaded } from "../editor/use-loaded.js";
 import { reportFailure } from "../log.js";
 import { useCommandRegistry } from "./command-context.js";
-import { type CommandDialogProps, useEachOpen } from "./command-dialog.js";
+import { type CommandDialogProps, useOpeningState } from "./command-dialog.js";
 import { isCommandId } from "./command-ids.js";
 import { nameWords } from "./diagnostic-names.js";
 
@@ -257,14 +257,11 @@ export type DiagnosticsWindowProps = CommandDialogProps & {
 /** The summary, read again each time it opens. */
 export function DiagnosticsWindow({ open, onOpenChange, opened, api }: DiagnosticsWindowProps) {
   const registry = useCommandRegistry();
-  const [status, setStatus] = useState<DiagnosticsStatus | null>(null);
-  // What Clear… left, in this opening.
-  const [cleared, setCleared] = useState<Loaded<Diagnostics | null> | undefined>(undefined);
-  // Each time it opens, its command run again included: nothing said yet, and read again.
-  useEachOpen(opened, () => {
-    setStatus(null);
-    setCleared(undefined);
-  });
+  // What its buttons answered, and what Clear… left, in this opening only: one that answers after
+  // the dialog was closed says nothing in the next (#2528). Each opening, its command run again
+  // included, starts with nothing said, and reads again.
+  const [status, setStatus] = useOpeningState<DiagnosticsStatus | null>(opened);
+  const [cleared, setCleared] = useOpeningState<Loaded<Diagnostics | null>>(opened);
   const read = useLoaded(opened === null ? undefined : [opened], () => api.getDiagnostics(), {
     context: "diagnostics.read",
   });
@@ -275,7 +272,7 @@ export function DiagnosticsWindow({ open, onOpenChange, opened, api }: Diagnosti
       open={open}
       onOpenChange={onOpenChange}
       diagnostics={diagnostics}
-      status={status}
+      status={status ?? null}
       // A logged name, so text: one that names no command has no label (#2002).
       commandLabel={(id) => (isCommandId(id) ? registry.get(id)?.label : undefined)}
       onSave={() => {

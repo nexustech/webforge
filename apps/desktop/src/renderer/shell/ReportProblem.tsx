@@ -19,7 +19,7 @@ import {
   type CommandDialogContext,
   type CommandDialogProps,
   registerCommandDialog,
-  useEachOpen,
+  useOpeningState,
 } from "./command-dialog.js";
 import { COMMAND_IDS } from "./command-ids.js";
 import type { PreferencesStore } from "./preferences-store.js";
@@ -232,7 +232,9 @@ function ReportProblem({
   const [text, setText] = useState(() => preferences.getState().preferences.reportDraft);
   const [screenshot, setScreenshot] = useState<string | null>(null);
   const [capturing, setCapturing] = useState(false);
-  const [status, setStatus] = useState<ReportStatus | null>(null);
+  // What became of the last action, in this opening only: one that answers after the dialog was
+  // closed says nothing in the next (#2528).
+  const [status, setStatus] = useOpeningState<ReportStatus | null>(opened);
   const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const keep = (next: string) => {
@@ -251,7 +253,6 @@ function ReportProblem({
   // Each time it opens, its command run again included: nothing said yet, and the app's version
   // and system read again. Not "still reading" for good if they can't be: Copy then copies the
   // message alone (#2023).
-  useEachOpen(opened, () => setStatus(null));
   const info = useLoaded(opened === null ? undefined : [opened], () => api.getReportInfo(), {
     context: "report.info",
   });
@@ -282,7 +283,7 @@ function ReportProblem({
         keep(next);
       }}
       screenshot={screenshot}
-      status={status}
+      status={status ?? null}
       onCopy={() => {
         if (info.status === "loading") return;
         void copyText(info.status === "failed" ? text.trim() : reportText(text, info.value)).then(

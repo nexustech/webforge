@@ -210,6 +210,14 @@ The examples are the ones the reviews gave; most have been fixed since, and they
 - **Instead:** choose in `onSelect` with editor-ui's `useMenuDialog`, and open the dialog from its `onCloseAutoFocus`, once the menu has closed. Where the menu can run any command, as the title bar's can, give the focus back to what had it as the menu opened before running it. Keep where the focus goes back to with the choice, not in state a later opening can change. And give the menu's root `useMenuDialog`'s `onOpenChange`: a menu opened again while it fades out (#689) never closes, so its choice would wait (#2397). Such a menu is not modal (`modal={false}`), so it closes as the dialog takes the focus; a modal one stays open behind it and takes the focus back as it closes. A menu opened by its `open` prop (a right-click's) hears no opening from Radix: call `onOpenChange(true)` from an effect on its point, new on each right-click, as `PointMenu` and the element menu do.
 - **Found by:** the panels' menus, which `useMenuDialog` was written for (PR 390); #2385, the title bar's menus, found trying PR 2380 in the running app.
 
+### 35. An answer that lands in the dialog's next opening
+
+- **Looks like:** a dialog's action sets the dialog's state when main answers, with nothing tying the answer to the opening it was asked in. The person closes the dialog before the answer comes and opens it again, and the answer is drawn there: Publish's late save filled the next form (#2474), and Diagnostics showed "cleared" and the cleared summary in an opening where nothing had been cleared (#2528). Clearing the state as a new opening draws (the old `useEachOpen`) doesn't help, as the answer comes after.
+- **Why it hurts:** the dialog says something happened in this opening that didn't, or puts out what this opening read. Every test of one opening passes.
+- **Instead:** tie each answer to its opening. A controller with its own store takes a setter from `createGenerations` (`editor/generations.ts`) as its work starts, and ends the generation when its dialog goes. A dialog that keeps the answer in its own state uses `useOpeningState(opened)` (`shell/command-dialog.ts`), whose setter belongs to the opening it was drawn in. The work in main still happens: the person asked for it.
+- **The check a reviewer runs:** for each `.then` (or `await`) in a dialog that sets state, ask what happens if the dialog is closed and opened again before it answers. Its test holds the answer, closes and reopens the dialog, then lets it come, and expects nothing from it.
+- **Found by:** the author's review of PR 2520 (#2474) and of PR 2527 (#2528).
+
 ## Tests
 
 ### 19. Measuring once what the app or the platform settles a moment later

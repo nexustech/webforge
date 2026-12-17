@@ -206,4 +206,66 @@ describe("Help › Report a Problem (5.23, OL-10)", () => {
     await user.click(await dialog.findByRole("button", { name: "Write an Email" }));
     expect(api.openReport).toHaveBeenCalledWith("mail", "Hello");
   });
+
+  describe("an answer that comes after the dialog was closed says nothing in the next opening (#2528)", () => {
+    type Dialog = ReturnType<typeof within>;
+
+    /**
+     * Opens it with a message, starts an action with `start` (its answer held), closes it and
+     * opens it again, then lets the answer come. Returns the new opening.
+     */
+    async function answeredAfterReopen(
+      start: (dialog: Dialog, tools: ReturnType<typeof setUp>) => Promise<() => void>,
+    ) {
+      const tools = setUp("It froze");
+      const first = await tools.open();
+      await first.findByText(/0\.3\.0/);
+      const answer = await start(first, tools);
+      await tools.user.keyboard("{Escape}");
+      await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      const again = await tools.open();
+      await again.findByText(/0\.3\.0/);
+      await act(async () => answer());
+      return { again, ...tools };
+    }
+
+    it("Copy My Message (the message is still copied)", async () => {
+      const { again, copyText } = await answeredAfterReopen(async (dialog, { copyText, user }) => {
+        const copying = Promise.withResolvers<null>();
+        copyText.mockReturnValueOnce(copying.promise);
+        await user.click(dialog.getByRole("button", { name: "Copy My Message" }));
+        return () => copying.resolve(null);
+      });
+
+      expect(copyText).toHaveBeenCalledOnce();
+      expect(again.getByRole("status").textContent).toBe("");
+    });
+
+    it("Open a GitHub Issue (the form still opens)", async () => {
+      const { again, api } = await answeredAfterReopen(async (dialog, { api, user }) => {
+        const opening = Promise.withResolvers<"opened">();
+        vi.mocked(api.openReport).mockReturnValueOnce(opening.promise);
+        await user.click(dialog.getByRole("button", { name: "Open a GitHub Issue" }));
+        return () => opening.resolve("opened");
+      });
+
+      expect(api.openReport).toHaveBeenCalledOnce();
+      expect(again.getByRole("status").textContent).toBe("");
+    });
+
+    it("Save Screenshot… (the screenshot is still saved where it was asked to be)", async () => {
+      const { again, api } = await answeredAfterReopen(async (dialog, { api, user }) => {
+        await user.click(dialog.getByRole("button", { name: "Take a Screenshot of This Window" }));
+        await screen.findByRole("img", { name: /screenshot of the/i });
+        const saving = Promise.withResolvers<"saved">();
+        vi.mocked(api.saveWindowCapture).mockReturnValueOnce(saving.promise);
+        const shown = within(screen.getByRole("dialog", { name: "Report a Problem" }));
+        await user.click(shown.getByRole("button", { name: "Save Screenshot…" }));
+        return () => saving.resolve("saved");
+      });
+
+      expect(api.saveWindowCapture).toHaveBeenCalledOnce();
+      expect(again.getByRole("status").textContent).toBe("");
+    });
+  });
 });
