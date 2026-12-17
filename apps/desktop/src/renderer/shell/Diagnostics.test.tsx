@@ -230,4 +230,79 @@ describe("Help › Diagnostics… (5.41, BD-2)", () => {
     expect(again.getByText(SHOWN.installId)).toBeDefined();
     expect(again.queryByText(cleared)).toBeNull();
   });
+
+  describe("an answer that comes after the dialog was closed says nothing in the next opening (#2528)", () => {
+    type Dialog = ReturnType<typeof within>;
+
+    /**
+     * Opens it, starts an action with `start` (its answer held), closes it and opens it again,
+     * then lets the answer come. Returns the new opening.
+     */
+    async function answeredAfterReopen(
+      start: (dialog: Dialog, tools: ReturnType<typeof setUp>) => Promise<() => void>,
+    ) {
+      const tools = setUp();
+      const first = await tools.open();
+      await first.findByText("Sites exported: 1");
+      const answer = await start(first, tools);
+      await tools.user.keyboard("{Escape}");
+      await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      const again = await tools.open();
+      await again.findByText("Sites exported: 1");
+      await act(async () => answer());
+      return { again, api: tools.api };
+    }
+
+    it("Save Report… (the report is still saved)", async () => {
+      const { again, api } = await answeredAfterReopen(async (dialog, { api, user }) => {
+        const saving = Promise.withResolvers<"saved">();
+        vi.mocked(api.saveDiagnostics).mockReturnValueOnce(saving.promise);
+        await user.click(dialog.getByRole("button", { name: "Save Report…" }));
+        return () => saving.resolve("saved");
+      });
+
+      expect(api.saveDiagnostics).toHaveBeenCalledOnce();
+      expect(again.getByRole("status").textContent).toBe("");
+    });
+
+    it("Open the Folder", async () => {
+      const { again } = await answeredAfterReopen(async (dialog, { api, user }) => {
+        const opening = Promise.withResolvers<boolean>();
+        vi.mocked(api.openDiagnosticsFolder).mockReturnValueOnce(opening.promise);
+        await user.click(dialog.getByRole("button", { name: "Open the Folder" }));
+        return () => opening.resolve(false);
+      });
+
+      expect(again.getByRole("status").textContent).toBe("");
+    });
+
+    it("Clear… (the counts are still cleared, and the next opening shows what it read)", async () => {
+      const cleared = "9b8a7c6d-5e4f-4a3b-9c2d-1e0f9a8b7c6d";
+      const { again, api } = await answeredAfterReopen(async (dialog, { api, user }) => {
+        const clearing = Promise.withResolvers<Diagnostics>();
+        vi.mocked(api.clearDiagnostics).mockReturnValueOnce(clearing.promise);
+        await user.click(dialog.getByRole("button", { name: "Clear…" }));
+        const ask = within(
+          await screen.findByRole("alertdialog", { name: "Clear the Diagnostics?" }),
+        );
+        await user.click(ask.getByRole("button", { name: "Clear" }));
+        return () => clearing.resolve({ ...SHOWN, installId: cleared, counts: [] });
+      });
+
+      expect(api.clearDiagnostics).toHaveBeenCalledOnce();
+      expect(again.queryByText(cleared)).toBeNull();
+      expect(again.getByText("Sites exported: 1")).toBeDefined();
+      expect(again.getByRole("status").textContent).toBe("");
+    });
+
+    it("still says what an action answered in the opening it was asked in", async () => {
+      const { open, user } = setUp();
+      const dialog = await open();
+      await dialog.findByText("Sites exported: 1");
+
+      await user.click(dialog.getByRole("button", { name: "Save Report…" }));
+
+      expect(await dialog.findByText(t("diagnostics.status.saved"))).toBeDefined();
+    });
+  });
 });
