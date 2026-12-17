@@ -141,7 +141,7 @@ describe("Site Check's recheck in idle time (ADR 0016)", () => {
 });
 
 describe("what Site Check remembers as ignored (3.17)", () => {
-  it("keeps one-time tips marked Done, however many other things are ignored", () => {
+  it("keeps one-time tips marked Done, however many other things are ignored", async () => {
     const document = createStore<SiteDoc>()(() => starterSite());
     const others = Array.from({ length: SITE_CHECK_IGNORED_MAX }, (_, n) => `placeholders:${n}`);
     const saveIgnored = vi.fn(async (_ignored: readonly string[]) => true);
@@ -156,65 +156,140 @@ describe("what Site Check remembers as ignored (3.17)", () => {
     expect(saved[0]).toBe("searchConsole:searchConsole");
     expect(saved.at(-1)).toBe("altText:new");
 
+    // Sent once the first save has answered: one at a time (#2077).
     check.restoreIgnored();
-    expect(saveIgnored).toHaveBeenLastCalledWith(["searchConsole:searchConsole"]);
+    await vi.waitFor(() =>
+      expect(saveIgnored).toHaveBeenLastCalledWith(["searchConsole:searchConsole"]),
+    );
   });
   /** A save whose answer the test gives, and the store given it. */
-  function answered() {
+  function answered(initial: readonly string[] = ["altText:kept"]) {
     const answers: ((remembered: boolean) => void)[] = [];
-    const saveIgnored = vi.fn(() => new Promise<boolean>((resolve) => answers.push(resolve)));
+    const failures: ((error: Error) => void)[] = [];
+    const saveIgnored = vi.fn(
+      (_ignored: readonly string[]) =>
+        new Promise<boolean>((resolve, reject) => {
+          answers.push(resolve);
+          failures.push(reject);
+        }),
+    );
+    const onPutBack = vi.fn();
     const document = createStore<SiteDoc>()(() => starterSite());
-    const check = createSiteCheck(document, { ignored: ["altText:kept"], saveIgnored });
+    const check = createSiteCheck(document, { ignored: initial, saveIgnored, onPutBack });
     const ignored = () => [...check.state.getState().ignored];
-    return { check, answers, ignored };
+    return { check, answers, failures, saveIgnored, onPutBack, ignored };
   }
 
-  it("shows what was ignored before when a change can't be remembered (#2077)", async () => {
-    const { check, answers, ignored } = answered();
+  it("puts back what was ignored before, and says so, when a change can't be remembered (#2077)", async () => {
+    const { check, answers, onPutBack, ignored } = answered();
     check.ignore("altText", "new");
     expect(ignored()).toEqual(["altText:kept", "altText:new"]);
 
     answers[0]?.(false);
     await vi.waitFor(() => expect(ignored()).toEqual(["altText:kept"]));
+    expect(onPutBack).toHaveBeenCalledOnce();
 
     check.restoreIgnored();
     expect(ignored()).toEqual([]);
     answers[1]?.(false);
     await vi.waitFor(() => expect(ignored()).toEqual(["altText:kept"]));
+    expect(onPutBack).toHaveBeenCalledTimes(2);
   });
 
-  it("keeps a later change shown when an earlier one can't be remembered (#2077)", async () => {
-    const { check, answers, ignored } = answered();
+  it("puts nothing back when a change can't be remembered but the one after it, holding it, is (#2077)", async () => {
+    const { check, answers, saveIgnored, onPutBack, ignored } = answered();
     check.ignore("altText", "first");
     check.ignore("altText", "second");
+    // One save at a time: the second waits for the first's answer.
+    expect(saveIgnored).toHaveBeenCalledOnce();
 
-    // The later save holds the earlier one's too, so its answer settles what's shown.
     answers[0]?.(false);
-    await Promise.resolve();
+    await vi.waitFor(() => expect(saveIgnored).toHaveBeenCalledTimes(2));
+    expect(saveIgnored).toHaveBeenLastCalledWith([
+      "altText:kept",
+      "altText:first",
+      "altText:second",
+    ]);
     expect(ignored()).toEqual(["altText:kept", "altText:first", "altText:second"]);
     answers[1]?.(true);
     await Promise.resolve();
+    await Promise.resolve();
     expect(ignored()).toEqual(["altText:kept", "altText:first", "altText:second"]);
+    expect(onPutBack).not.toHaveBeenCalled();
   });
 
-  it("shows the list last remembered when two changes in a row can't be (#2077)", async () => {
-    const { check, answers, ignored } = answered();
+  it("sends only the newest of the changes made while a save is out (#2077)", async () => {
+    const { check, answers, saveIgnored } = answered();
+    check.ignore("altText", "first");
+    check.ignore("altText", "second");
+    check.ignore("altText", "third");
+
+    answers[0]?.(true);
+    await vi.waitFor(() => expect(saveIgnored).toHaveBeenCalledTimes(2));
+    expect(saveIgnored).toHaveBeenLastCalledWith([
+      "altText:kept",
+      "altText:first",
+      "altText:second",
+      "altText:third",
+    ]);
+  });
+
+  it("puts back the list last remembered when two changes in a row can't be (#2077)", async () => {
+    const { check, answers, onPutBack, ignored } = answered();
     check.ignore("altText", "first");
     check.ignore("altText", "second");
 
     answers[0]?.(false);
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
     answers[1]?.(false);
     await vi.waitFor(() => expect(ignored()).toEqual(["altText:kept"]));
+    expect(onPutBack).toHaveBeenCalledOnce();
   });
 
-  it("shows the list an earlier change left when only the later one can't be remembered (#2077)", async () => {
+  it("puts back the list an earlier change left when only the later one can't be remembered (#2077)", async () => {
     const { check, answers, ignored } = answered();
     check.ignore("altText", "first");
     check.ignore("altText", "second");
 
     answers[0]?.(true);
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
     answers[1]?.(false);
     await vi.waitFor(() => expect(ignored()).toEqual(["altText:kept", "altText:first"]));
+  });
+
+  it("takes a save that fails outright as not remembered (#2077)", async () => {
+    const { check, failures, onPutBack, ignored } = answered();
+    check.ignore("altText", "new");
+
+    failures[0]?.(new Error("gone"));
+    await vi.waitFor(() => expect(ignored()).toEqual(["altText:kept"]));
+    expect(onPutBack).toHaveBeenCalledOnce();
+  });
+
+  it("changes nothing for an answer that comes once it's disposed (#2077)", async () => {
+    const { check, answers, onPutBack, ignored } = answered();
+    check.ignore("altText", "new");
+    check.dispose();
+
+    answers[0]?.(false);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(ignored()).toEqual(["altText:kept", "altText:new"]);
+    expect(onPutBack).not.toHaveBeenCalled();
+  });
+
+  it("remembers the list as it was sent, as many as a site keeps (#2077)", async () => {
+    const many = Array.from({ length: SITE_CHECK_IGNORED_MAX }, (_, index) => `altText:${index}`);
+    const { check, answers, ignored } = answered(many);
+    check.ignore("altText", "one-more");
+    answers[0]?.(true);
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    await Promise.resolve();
+    check.ignore("altText", "and-another");
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
+    answers[1]?.(false);
+    // Back to what the first save sent: the oldest one dropped, as the site keeps no more.
+    await vi.waitFor(() => expect(ignored()).toEqual([...many.slice(1), "altText:one-more"]));
   });
 });
 

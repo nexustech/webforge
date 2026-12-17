@@ -1,5 +1,6 @@
 import { t } from "@webforge/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { UiStateResult } from "../../shared/ipc-contract.js";
 import type { WindowContext } from "../editor/areas.js";
 import { setFailureLog } from "../log.js";
 import { fakePreloadApi } from "../testing/preload.js";
@@ -33,15 +34,19 @@ function watchLog() {
   return failures;
 }
 
-/** Site Check's Ignore save, made over `api` as the window makes it. */
-function ignoredSave(api: WindowContext["api"]) {
+/** Site Check's Ignore save and its notice, made over `api` as the window makes them. */
+function ignoredMemory(api: WindowContext["api"]) {
   const provision = siteCheckArea.provides?.[0];
   const made = provision?.make({ api, siteUiState: undefined } as unknown as WindowContext) as
-    | { save: (ignored: readonly string[]) => Promise<boolean> }
+    | { save: (ignored: readonly string[]) => Promise<boolean>; putBack: () => void }
     | undefined;
   if (made === undefined) throw new Error("no ignored save");
-  return made.save;
+  return made;
 }
+
+/** The save, over a main that answers `answer`. */
+const savingWith = (answer: () => Promise<UiStateResult>) =>
+  ignoredMemory(fakePreloadApi({ project: { setUiState: answer } })).save;
 
 describe("Site Check's Ignore, remembered with the site (#2077)", () => {
   it("answers that it was remembered, and says nothing", async () => {
@@ -49,7 +54,7 @@ describe("Site Check's Ignore, remembered with the site (#2077)", () => {
     const api = fakePreloadApi({
       project: { setUiState: vi.fn(async () => ({ status: "saved" as const })) },
     });
-    await expect(ignoredSave(api)(["altText:x"])).resolves.toBe(true);
+    await expect(ignoredMemory(api).save(["altText:x"])).resolves.toBe(true);
     expect(api.project.setUiState).toHaveBeenCalledExactlyOnceWith("opening-1", {
       siteCheckIgnored: ["altText:x"],
     });
@@ -57,46 +62,54 @@ describe("Site Check's Ignore, remembered with the site (#2077)", () => {
     expect(toast.error).not.toHaveBeenCalled();
   });
 
-  it("says so when main can't remember it, and logs why", async () => {
+  it("answers that main couldn't remember it, and logs why, leaving the notice to Site Check", async () => {
     const failures = watchLog();
-    const api = fakePreloadApi({
-      project: { setUiState: async () => ({ status: "failed", reason: "unknown" }) },
-    });
-    await expect(ignoredSave(api)(["altText:x"])).resolves.toBe(false);
+    const save = savingWith(async () => ({ status: "failed", reason: "unknown" }));
+    await expect(save(["altText:x"])).resolves.toBe(false);
     expect(failures).toHaveBeenCalledExactlyOnceWith("siteCheck.ignored", "AnsweredFalse unknown");
-    expect(toast.error).toHaveBeenCalledExactlyOnceWith(t("siteCheck.ignore.failed"));
+    expect(toast.error).not.toHaveBeenCalled();
   });
 
-  it("keeps it for a read-only site, which can't remember it, and says how to", async () => {
+  it("answers that the call failed, and logs it by its code, leaving the notice to Site Check", async () => {
     const failures = watchLog();
-    const api = fakePreloadApi({
-      project: { setUiState: async () => ({ status: "failed", reason: "read-only" }) },
-    });
-    await expect(ignoredSave(api)(["altText:x"])).resolves.toBe(true);
-    expect(failures).toHaveBeenCalledExactlyOnceWith(
-      "siteCheck.ignored",
-      "AnsweredFalse read-only",
-    );
-    expect(toast.error).toHaveBeenCalledExactlyOnceWith(t("siteCheck.ignore.readOnly"));
-  });
-
-  it("says so when the call fails, and logs it by its code", async () => {
-    const failures = watchLog();
-    const api = fakePreloadApi({
-      project: { setUiState: () => Promise.reject(new Error("IPC down")) },
-    });
-    await expect(ignoredSave(api)(["altText:x"])).resolves.toBe(false);
+    const save = savingWith(() => Promise.reject(new Error("IPC down")));
+    await expect(save(["altText:x"])).resolves.toBe(false);
     expect(failures).toHaveBeenCalledExactlyOnceWith("siteCheck.ignored", "Error");
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it("keeps it for a read-only site, says how to keep it once, and logs nothing", async () => {
+    const failures = watchLog();
+    const save = savingWith(async () => ({ status: "failed", reason: "read-only" }));
+    await expect(save(["altText:x"])).resolves.toBe(true);
+    await expect(save(["altText:x", "altText:y"])).resolves.toBe(true);
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith(t("siteCheck.ignore.readOnly"));
+    expect(failures).not.toHaveBeenCalled();
+  });
+
+  it.each(["no-site", "stale-session"] as const)(
+    "says and logs nothing, and puts nothing back, when the window's site has gone (%s)",
+    async (reason) => {
+      const failures = watchLog();
+      const save = savingWith(async () => ({ status: "failed", reason }));
+      await expect(save(["altText:x"])).resolves.toBe(true);
+      expect(toast.error).not.toHaveBeenCalled();
+      expect(failures).not.toHaveBeenCalled();
+    },
+  );
+
+  it("says the list is back as it was when Site Check has put it back", () => {
+    ignoredMemory(fakePreloadApi()).putBack();
     expect(toast.error).toHaveBeenCalledExactlyOnceWith(t("siteCheck.ignore.failed"));
   });
 });
 
 describe("a Site Check guide's page (#2077)", () => {
   /** The area registered over `openGuide`, and the guide opener it gives the panel. */
-  function openGuideWith(openGuide: () => Promise<boolean>) {
+  function openGuideWith(openGuide: () => Promise<boolean>, putBack = () => undefined) {
     const api = fakePreloadApi({ app: { openGuide } });
     const services = new Map<unknown, unknown>([
-      [siteCheckArea.provides?.[0]?.service, { initial: [], save: async () => true }],
+      [siteCheckArea.provides?.[0]?.service, { initial: [], save: async () => true, putBack }],
     ]);
     siteCheckArea.register({
       api,
@@ -105,18 +118,24 @@ describe("a Site Check guide's page (#2077)", () => {
     } as unknown as WindowContext);
     const options = panel.options as Parameters<typeof registerSiteCheckPanel>[1] | undefined;
     if (options === undefined) throw new Error("no panel");
-    return options.openGuide;
+    return options;
   }
 
   it("says so when the page didn't open, or opening it failed, and logs each", async () => {
     const failures = watchLog();
-    openGuideWith(async () => false)("businessProfile");
+    openGuideWith(async () => false).openGuide("businessProfile");
     await vi.waitFor(() => expect(toast.error).toHaveBeenCalledWith(t("siteCheck.guide.failed")));
-    openGuideWith(() => Promise.reject(new Error("IPC down")))("businessProfile");
+    openGuideWith(() => Promise.reject(new Error("IPC down"))).openGuide("businessProfile");
     await vi.waitFor(() => expect(toast.error).toHaveBeenCalledTimes(2));
     expect(failures.mock.calls).toEqual([
       ["siteCheck.guide", "AnsweredFalse not-opened"],
       ["siteCheck.guide", "Error"],
     ]);
+  });
+
+  it("gives the panel the notice for a list put back", () => {
+    const putBack = vi.fn();
+    openGuideWith(async () => true, putBack).onIgnoredPutBack?.();
+    expect(putBack).toHaveBeenCalledOnce();
   });
 });

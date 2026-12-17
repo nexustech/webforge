@@ -27,30 +27,40 @@ export const siteCheckArea: Area<WindowContext> = {
   id: "siteCheck",
   // What the person ignored, as the site's UI state kept it when the window opened (R9).
   provides: [
-    provide(SiteCheckIgnored, ({ api, siteUiState }: WindowContext) => ({
-      initial: siteUiState?.siteCheckIgnored ?? [],
-      // Told when it can't be remembered: the person changed it, and it would come back unsaid
-      // the next time the site opens (#2077). A read-only site can't remember anything: what the
-      // person ignored stands while it's open, and they're told how to keep it.
-      save: async (ignored: readonly string[]) => {
-        let readOnly = false;
-        const saved = await callMain(
-          async () => {
-            const result = await api.project.setUiState(siteSession(), {
-              siteCheckIgnored: [...ignored],
-            });
-            if (result.status === "saved") return true;
-            readOnly = result.reason === "read-only";
-            throw new AnsweredFalse(result.reason);
-          },
-          {
-            context: "siteCheck.ignored",
-            failed: () => t(readOnly ? "siteCheck.ignore.readOnly" : "siteCheck.ignore.failed"),
-          },
-        );
-        return (saved ?? false) || readOnly;
-      },
-    })),
+    provide(SiteCheckIgnored, ({ api, siteUiState }: WindowContext) => {
+      // Whether the person has been told this site is read-only: once a window (#2077).
+      let toldReadOnly = false;
+      return {
+        initial: siteUiState?.siteCheckIgnored ?? [],
+        // Not remembered, the change is logged, and Site Check puts the list back and says so
+        // (`putBack`), unless a later change holding it is saved instead (#2077).
+        save: async (ignored: readonly string[]) => {
+          const result = await callMain(
+            async () => {
+              const answer = await api.project.setUiState(siteSession(), {
+                siteCheckIgnored: [...ignored],
+              });
+              if (answer.status === "failed" && answer.reason === "unknown") {
+                throw new AnsweredFalse(answer.reason);
+              }
+              return answer;
+            },
+            { context: "siteCheck.ignored" },
+          );
+          if (result === undefined) return false;
+          // A read-only site can't remember anything, which isn't a failure: what the person
+          // ignored stands while it's open, and they're told once how to keep it.
+          if (result.status === "failed" && result.reason === "read-only" && !toldReadOnly) {
+            toldReadOnly = true;
+            toast.error(t("siteCheck.ignore.readOnly"));
+          }
+          // Saved, read-only, or the window's site closed or replaced (`no-site`,
+          // `stale-session`), where there's nothing to remember it with and nothing to put back.
+          return true;
+        },
+        putBack: () => toast.error(t("siteCheck.ignore.failed")),
+      };
+    }),
     // What the latest check lists to fix, for the export's and Publish's reports (#1171).
     provide(SiteCheckToFix, () => createStore<number>()(() => 0)),
   ],
@@ -84,6 +94,7 @@ export const siteCheckArea: Area<WindowContext> = {
       },
       ignored: siteCheckIgnored.initial,
       saveIgnored: siteCheckIgnored.save,
+      onIgnoredPutBack: siteCheckIgnored.putBack,
       allowListConfirmed: codeTrust.allowListConfirmed,
       publishedYear,
       onNetlify,
