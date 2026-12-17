@@ -810,3 +810,16 @@ describe("Social links (2.9b, PH2-4)", () => {
     );
   });
 });
+
+describe("a Heading's sizes (#2586)", () => {
+  it("offers Large, Medium and Small, in that order", () => {
+    const size = siteLibrary.components.Heading?.fields.size;
+    expect(
+      size?.kind === "select" ? size.options.map((option) => [option.value, option.label]) : [],
+    ).toEqual([
+      ["large", "Large"],
+      ["medium", "Medium"],
+      ["small", "Small"],
+    ]);
+  });
+});
