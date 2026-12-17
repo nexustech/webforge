@@ -1,4 +1,5 @@
 import { DEFAULT_THEME, type SitePage, type SiteSnapshot } from "@webforge/model";
+// biome-ignore lint/plugin/no-whole-package-import: the test spies on renderPage through the module, which knip follows.
 import * as components from "@webforge/site-components";
 import { sampleSite } from "@webforge/test-utils";
 import { scaledTestTimeout } from "@webforge/test-utils/vitest";
