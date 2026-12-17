@@ -298,7 +298,7 @@ The examples are the ones the reviews gave; most have been fixed since, and they
 
   About 40 clicks in e2e did the same. Several also counted what the answer removed while the question was still open. The window behind a question is hidden from the accessibility tree, so that count reads 0 whether or not anything went.
 - **Why it hurts:** the test fails at random on a slow runner, and its failure names the next step, not the lost click. A count made behind an open question passes even if the answer did nothing.
-- **Instead:** answer it with `answerQuestion(question, answer, what)` from `e2e/app/questions.ts`. It waits for the focus to be inside the question, as an alert dialog puts it there on opening, then clicks, then waits for the question to go with `expectGone`, which says what kept it. Anything clicked in the question before the answer (its _Don't ask again_ box) waits for `questionReady` first.
+- **Instead:** answer it with `answerQuestion(question, answer, what)` from `e2e/app/questions.ts`. It waits for the question to be ready (taking the pointer, which Radix gives it a render after turning pointer events off for the window, and with the focus inside it where it has a Cancel), then clicks, then waits for the question to go with `expectGone`, which says what kept it. Anything clicked in the question before the answer (its _Don't ask again_ box) waits for `questionReady` first.
 - **Not yet checked:** a syntax rule can't follow a question kept in a variable or a helper, which is how most are found. #2600 gives `questions.ts` every alert dialog lookup, with `answer()` the only way to click, and a Grit rule refusing `"alertdialog"` anywhere else.
 - **Found by:** #2216's investigation, 9 Dec 2026; #2598's, 17 Dec 2026.
 
