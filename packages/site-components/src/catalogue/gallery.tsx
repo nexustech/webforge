@@ -2,13 +2,14 @@ import { t } from "@webforge/i18n/components";
 import { isRecord } from "@webforge/model";
 import { createContext, type ReactNode, useContext } from "react";
 import { defineComponent } from "../define.js";
-import { contentWidthClass, defineSection } from "../frame.js";
+import { contentWidthClass, defineSection, TITLE_FIELD } from "../frame.js";
 import type { ComponentDef } from "../library.js";
 import { Lightbox } from "../lightbox.js";
 import { optionsOf } from "../options.js";
 import { Picture, pictureField, placedImage, placedPicture } from "../picture.js";
 import { opensLarger, PICTURE_LINK_FIELD, pictureLinkAttributes } from "../picture-link.js";
 import type { RenderContext } from "../schema.js";
+import { starterItems } from "../section-items.js";
 import { SectionTitle } from "../typography.js";
 import type { GAPS } from "./basic.js";
 import { CUT_SHAPES, type CutShape } from "./image-shapes.js";
@@ -252,7 +253,7 @@ const gallery = defineSection({
     { label: t("field.galleryLayout.featured"), value: "featured" },
   ],
   fields: {
-    title: { kind: "text", label: t("field.title"), inline: true },
+    title: TITLE_FIELD,
     across: {
       kind: "select",
       label: t("field.galleryAcross"),
@@ -281,14 +282,15 @@ const gallery = defineSection({
   },
   // Its preview shows the grid it makes: six images, each the space an image takes until chosen.
   sample: {
-    images: Array.from({ length: 6 }, (_, at) => ({
-      type: "GalleryImage",
-      props: { id: `sample-image-${at + 1}`, caption: "" },
-    })),
+    images: starterItems(
+      "GalleryImage",
+      "sample-image",
+      Array.from({ length: 6 }, () => ({ caption: "" })),
+      1,
+    ),
   },
   // A Gallery whose every image has a link loads no lightbox, as the Image (#1541).
   behaviours: (values) => (opensAnyLarger(values) ? ["lightbox"] : []),
-  frame: () => "bg-base-100",
   frameAttributes: () => ({ "data-wf-gallery": "" }),
   render: ({ values, slots, context }) => {
     const Images = slots.images;

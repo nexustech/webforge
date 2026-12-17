@@ -2,7 +2,7 @@ import { t } from "@webforge/i18n/components";
 import { listPath, type SiteCollectionItem } from "@webforge/model";
 import { use } from "react";
 import { CARD_ROWS } from "../card-rows.js";
-import { contentWidthClass, defineSection } from "../frame.js";
+import { contentWidthClass, defineSection, TITLE_FIELD } from "../frame.js";
 import { type ComponentDef, dateText, stringValue } from "../library.js";
 import { optionsOf } from "../options.js";
 import type { RenderContext } from "../schema.js";
@@ -104,7 +104,7 @@ const latestPosts = defineSection({
   category: t("category.blog"),
   variants: optionsOf("field.latestPostsLayout.", LAYOUTS),
   fields: {
-    title: { kind: "text", label: t("field.title"), inline: true },
+    title: TITLE_FIELD,
     count: {
       kind: "select",
       label: t("field.latestPostsCount"),
@@ -124,7 +124,6 @@ const latestPosts = defineSection({
     allPosts: true,
     contentWidth: "wide",
   },
-  frame: () => "bg-base-100",
   render: ({ values, context }) => {
     // Props the export's own pages set beside the fields (6.10b): which collection, page and tag.
     const stored: Readonly<Record<string, unknown>> = values;

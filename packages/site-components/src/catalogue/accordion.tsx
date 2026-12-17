@@ -2,7 +2,7 @@ import { t } from "@webforge/i18n/components";
 import { createContext, type ReactNode, useContext } from "react";
 import { defineComponent } from "../define.js";
 import { Disclosure } from "../disclosure.js";
-import { MARGIN_FIELD, marginClasses } from "../frame.js";
+import { MARGIN_FIELD, marginClasses, TEXT_FIELD, TITLE_FIELD } from "../frame.js";
 import type { ComponentDef } from "../library.js";
 import {
   ENTRANCE_FIELDS,
@@ -10,6 +10,7 @@ import {
   entranceBehaviours,
   entranceClasses,
 } from "../motion.js";
+import { starterItems } from "../section-items.js";
 
 /** The `<details name>` its items share while only one may be open at a time, else none. */
 const AccordionGroupContext = createContext<string | undefined>(undefined);
@@ -37,15 +38,15 @@ const accordion = defineComponent({
   // Three sample items, so a new Accordion is edited rather than built (as the FAQ's, #1012).
   defaults: {
     oneOpen: false,
-    items: [1, 2, 3].map((number) => ({
-      type: "AccordionItem",
-      props: {
-        // Placing the element gives every item an id of its own.
-        id: `accordion-item-${number}`,
+    items: starterItems(
+      "AccordionItem",
+      "accordion-item",
+      [1, 2, 3].map((number) => ({
         title: t("starter.accordionItemTitle", { number }),
         text: `<p>${t("starter.accordionItemText")}</p>`,
-      },
-    })),
+      })),
+      1,
+    ),
   },
   behaviours: (values) => entranceBehaviours(values),
   render: ({ id, values, slots }) => {
@@ -68,8 +69,8 @@ const accordionItem = defineComponent({
   label: t("element.accordionItem"),
   place: "child",
   fields: {
-    title: { kind: "text", label: t("field.title"), inline: true },
-    text: { kind: "richtext", label: t("field.text"), inline: true },
+    title: TITLE_FIELD,
+    text: TEXT_FIELD,
   },
   defaults: {
     title: t("starter.accordionItemTitle", { number: 1 }),

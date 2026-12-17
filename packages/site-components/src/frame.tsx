@@ -50,6 +50,36 @@ export function sectionPadding(value: unknown, underHeader = false): string {
 }
 
 /**
+ * A title written on the canvas (#1997): a section's, a card's or an element's heading, the one
+ * field every section with a header has.
+ */
+export const TITLE_FIELD = {
+  kind: "text",
+  label: t("field.title"),
+  inline: true,
+} as const satisfies FieldDef;
+
+/**
+ * Text written on the canvas (#1997): a section's intro under its title, or an item's body. A
+ * field that differs (bound to a collection item, or with a label of its own) is written out.
+ */
+export const TEXT_FIELD = {
+  kind: "richtext",
+  label: t("field.text"),
+  inline: true,
+} as const satisfies FieldDef;
+
+/**
+ * Plain text written on the canvas (#1997): a line with no formatting (a Hero's or a Call to
+ * action's lead, a slide's quote, a list item), labelled "Text" as {@link TEXT_FIELD} is.
+ */
+export const PLAIN_TEXT_FIELD = {
+  kind: "text",
+  label: t("field.text"),
+  inline: true,
+} as const satisfies FieldDef;
+
+/**
  * A section's padding, per side and device (1.32): *Space inside*, its CSS name in its help and
  * for the search (F23, #1180).
  */
@@ -232,7 +262,9 @@ export type SectionSpec<F extends Fields, Variant extends string = never> = Omit
   readonly background?: false | "own";
   /**
    * The frame's classes from its values: its background and layout ("hero bg-base-200"), and,
-   * from where the section is, its height under a Header with its own band (HH-4).
+   * from where the section is, its height under a Header with its own band (HH-4). Without one, a
+   * section has the page's own background, `bg-base-100` (#1997); `() => ""` for one drawn with no
+   * background of its own.
    */
   readonly frame?: (values: ValuesOf<F & FrameFields, Variant>, place?: SectionPlace) => string;
   /** Whether the section fills the window's height with `values` (`ComponentDef.fillsWindow`). */
@@ -297,6 +329,9 @@ type SectionPlace = {
   readonly joined: boolean;
 };
 
+/** A section's frame when it says nothing: the page's own background (#1997). */
+const PAGE_BACKGROUND = () => "bg-base-100";
+
 /**
  * A section (2.19): {@link defineComponent} for a page band, which adds what every section has.
  * It gets its content width ({@link CONTENT_WIDTH_FIELD}), whose default each section gives, its
@@ -315,7 +350,7 @@ export function defineSection<const F extends Fields, const Variant extends stri
 ): ComponentDef {
   const {
     name,
-    frame,
+    frame = PAGE_BACKGROUND,
     frameAttributes,
     paddedColumn,
     render,
@@ -398,10 +433,9 @@ export function defineSection<const F extends Fields, const Variant extends stri
       ];
     },
     // The text colour its frame sets for a layout, if any: the overlay check reads its text so (#544).
-    sectionText: (values) => frameText(frame?.(values as ValuesOf<F & FrameFields, Variant>) ?? ""),
+    sectionText: (values) => frameText(frame(values as ValuesOf<F & FrameFields, Variant>)),
     // The theme colour its frame fills it with for a layout, if any: a joined Header reads it (HH-1).
-    sectionGround: (values) =>
-      frameGround(frame?.(values as ValuesOf<F & FrameFields, Variant>) ?? ""),
+    sectionGround: (values) => frameGround(frame(values as ValuesOf<F & FrameFields, Variant>)),
     // A new section has the page's colours, as one with no value has: choosing them is no change.
     // Its overlay is set too, so the Edit panel shows what a background image would get (2.26).
     defaults: {
@@ -427,7 +461,7 @@ export function defineSection<const F extends Fields, const Variant extends stri
           : {};
       const classes = [
         `site-${name}`,
-        frame?.(values, place) ?? "",
+        frame(values, place),
         `${paddedColumn?.(values) === true ? (underHeader ? UNDER_HEADER : "") : sectionPadding(stored.padding, underHeader)}${marginClasses(stored.margin)}${entranceClasses(moving)}`.trim(),
         appearanceBoxClasses(stored),
         backgroundClasses(stored),
