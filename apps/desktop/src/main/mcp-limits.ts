@@ -66,7 +66,7 @@ export function createAppLimits(ask: AiBridge["ask"], now: () => number = Date.n
     async ask(appId, request, before, answer = (asked) => ask(asked)) {
       const state = stateOf(appId);
       const at = now();
-      // Too many first, then the back-off: a request either refuses isn't counted.
+      // Too many first, then the back-off: a request refused by either isn't counted.
       if (recent[request.kind].full(appId)) return TOO_FAST;
       if (request.kind === "command" && at < state.backOffUntil) return BACKING_OFF;
       recent[request.kind].count(appId);

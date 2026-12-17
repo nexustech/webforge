@@ -3,8 +3,10 @@ import { z } from "zod";
 import type { IpcEntry } from "./ipc-api.js";
 import {
   allChannels,
+  allEvents,
   ipcDomains as domains,
   internalChannels,
+  ipcEvents,
   windowChannels,
 } from "./ipc-contract.js";
 
@@ -20,6 +22,16 @@ describe("the contract", () => {
       }
     }
     const channels = allChannels.map((entry) => entry.channel);
+    expect(new Set(channels).size).toBe(channels.length);
+  });
+
+  it("gives every event a channel of its own, each prefixed by its domain (#2314)", () => {
+    for (const [domain, events] of Object.entries(ipcEvents)) {
+      for (const { channel } of Object.values(events)) {
+        expect(channel.startsWith(`${domain}:`), channel).toBe(true);
+      }
+    }
+    const channels = allEvents.map(({ channel }) => channel);
     expect(new Set(channels).size).toBe(channels.length);
   });
 });

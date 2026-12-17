@@ -90,6 +90,14 @@ describe("createRecentSites", () => {
     clock = new Date(clock.getTime() + 60_000);
     await list.edited(bakery);
     expect((await list.list())[0]?.lastEdited).toBe("2026-10-21T09:01:30.000Z");
+
+    // A sliding minute from each write (#2314): not at 59.999 s, but at 60 s.
+    clock = new Date(clock.getTime() + 59_999);
+    await list.edited(bakery);
+    expect((await list.list())[0]?.lastEdited).toBe("2026-10-21T09:01:30.000Z");
+    clock = new Date(clock.getTime() + 1);
+    await list.edited(bakery);
+    expect((await list.list())[0]?.lastEdited).toBe("2026-10-21T09:02:30.000Z");
   });
 
   it("keeps the newest sites only, with their thumbnails", async () => {

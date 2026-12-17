@@ -19,7 +19,7 @@ export type PerMinute = {
 
 /**
  * At most `limit` a minute for each key, by `now` (milliseconds, `Date.now` unless a test sets
- * it). A key with nothing left in its minute is dropped, so keys that come and go don't build up.
+ * it). A key is pruned as it's read: one with nothing left in its minute is dropped then.
  */
 export function createPerMinute(limit: number, now: () => number = Date.now): PerMinute {
   const counted = new Map<string, number[]>();
@@ -30,16 +30,22 @@ export function createPerMinute(limit: number, now: () => number = Date.now): Pe
     else counted.set(key, times);
     return times;
   };
-  const count = (key = "", at = now()) => {
-    counted.set(key, [...recent(key, at), at]);
+  /** Counts `at` on `times`, `key`'s minute as {@link recent} gave it. */
+  const counting = (key: string, times: number[], at: number) => {
+    times.push(at);
+    counted.set(key, times);
   };
   return {
     full: (key = "") => recent(key, now()).length >= limit,
-    count: (key = "") => count(key),
+    count(key = "") {
+      const at = now();
+      counting(key, recent(key, at), at);
+    },
     take(key = "") {
       const at = now();
-      if (recent(key, at).length >= limit) return false;
-      count(key, at);
+      const times = recent(key, at);
+      if (times.length >= limit) return false;
+      counting(key, times, at);
       return true;
     },
     forget(key = "") {

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type AppApi, appChannels } from "../shared/ipc/app.js";
-import { ipcEvents } from "../shared/ipc-contract.js";
+import { allEvents } from "../shared/ipc-contract.js";
 import { failureLogFeature } from "./failure-ipc.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { IPC_FAILED } from "./ipc.js";
@@ -113,9 +113,7 @@ describe("failureLogFeature (R12)", () => {
     setLogSink((_level, line) => lines.push(line));
     let time = 0;
     const invoke = invoker(() => time);
-    const channels = Object.values(ipcEvents).flatMap((events) =>
-      Object.values(events).map(({ channel }) => channel),
-    );
+    const channels = allEvents.map(({ channel }) => channel);
 
     // Each event's channel, as `logDroppedEvent` sends it: one the contract refused would throw.
     for (const channel of channels) {

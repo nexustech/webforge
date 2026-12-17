@@ -20,6 +20,7 @@ import { trustChannels } from "./ipc/trust.js";
 import { updatesChannels, updatesEvents } from "./ipc/updates.js";
 import { versionsChannels, versionsEvents } from "./ipc/versions.js";
 import type { IpcEntry } from "./ipc-api.js";
+import type { IpcEvent } from "./ipc-event.js";
 
 export type { AppInfo } from "./ipc/app.js";
 export type { MediaImportResult } from "./ipc/media.js";
@@ -122,3 +123,8 @@ export const allChannels: readonly IpcEntry[] = [
   ...Object.values(windowChannels),
   ...Object.values(internalChannels),
 ].flatMap((channels): IpcEntry[] => Object.values(channels));
+
+/** Every event of every domain (#2314), as {@link allChannels} has every call. */
+export const allEvents: readonly IpcEvent[] = Object.values(ipcEvents).flatMap(
+  (events): IpcEvent[] => Object.values(events),
+);

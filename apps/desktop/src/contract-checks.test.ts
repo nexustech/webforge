@@ -1,7 +1,7 @@
 import { join } from "node:path";
-import { sourcesMatching } from "@webforge/test-utils/sources";
+import { isTestOrStory, sourcesMatching } from "@webforge/test-utils/sources";
 import { describe, expect, it } from "vitest";
-import { internalChannels, ipcDomains, windowChannels } from "./shared/ipc-contract.js";
+import { internalChannels, ipcDomains, ipcEvents, windowChannels } from "./shared/ipc-contract.js";
 
 // Every record of IPC calls gets the contract kit's checks (#1987, anti-pattern 32): a call moved
 // into a record of its own (the Help window's, media's internal call) lost them twice, silently,
@@ -235,5 +235,92 @@ describe("every call's contract checks (#1987)", () => {
         Object.keys(internalChannels).length,
     );
     expect(listed.filter((record) => !covered.has(record))).toEqual([]);
+  });
+});
+
+/** What marks a record of events: `IpcEvent`'s check, as `docs/extending.md` says each has. */
+const EVENTS_MARK = "} as const satisfies Record<string, IpcEvent>";
+
+/** Each record of events a domain's module declares, by the domain its file is named for. */
+const eventRecordsDeclared = (sources: readonly { path: string; text: string }[]) =>
+  sources.flatMap(({ path, text }) => {
+    const domain = /([\w-]+)\.ts$/.exec(path)?.[1] ?? path;
+    return [...text.matchAll(new RegExp(EVENTS_MARK.replace(/[{}<>()]/g, "\\$&"), "g"))].map(
+      (mark) => {
+        const before = text.slice(0, mark.index);
+        const record = [...before.matchAll(/export const (\w+) = \{/g)].at(-1)?.[1] ?? "";
+        return { domain, record };
+      },
+    );
+  });
+
+/** The entries of ipc-contract.ts' `ipcEvents` (`app: appEvents`), from its source. */
+const eventEntriesIn = (source: string) => {
+  const block = /export const ipcEvents = \{([^}]*)\}/.exec(source)?.[1] ?? "";
+  return [...block.matchAll(/(\w+):\s*(\w+)/g)].map(([, domain = "", record = ""]) => ({
+    domain,
+    record,
+  }));
+};
+
+/** What's wrong with `listed` against the records `declared`: none when each is listed once. */
+function eventRegistryFaults(
+  listed: readonly { domain: string; record: string }[],
+  declared: readonly { domain: string; record: string }[],
+): string[] {
+  const missing = declared
+    .filter(({ record }) => !listed.some((entry) => entry.record === record))
+    .map(({ domain, record }) => `${record}, of shared/ipc/${domain}.ts, isn't in ipcEvents`);
+  const wrong = listed
+    .filter(
+      ({ domain, record }) => !declared.some((d) => d.domain === domain && d.record === record),
+    )
+    .map(
+      ({ domain, record }) =>
+        `ipcEvents.${domain} is ${record}, not a record of shared/ipc/${domain}.ts`,
+    );
+  return [...missing, ...wrong];
+}
+
+describe("the events registry (#2314)", () => {
+  it("lists every record of events, each under the domain whose module declares it", () => {
+    const [contract] = sourcesMatching(ROOT, "export const ipcEvents", [
+      "apps/desktop/src/shared/ipc-contract.ts",
+    ]);
+    const listed = eventEntriesIn(withoutComments(contract?.text ?? ""));
+    const declared = eventRecordsDeclared(
+      sourcesMatching(ROOT, EVENTS_MARK, ["apps/desktop/src/shared/ipc/*.ts"], {
+        fixed: true,
+      }).filter(({ path }) => !isTestOrStory(path)),
+    );
+
+    // A misread source would find fewer.
+    expect(listed).toHaveLength(Object.keys(ipcEvents).length);
+    expect(eventRegistryFaults(listed, declared)).toEqual([]);
+  });
+
+  it("names a record left out, and an entry whose record isn't its domain's", () => {
+    const declared = [
+      { domain: "app", record: "appEvents" },
+      { domain: "help", record: "helpEvents" },
+    ];
+    expect(eventRegistryFaults([{ domain: "app", record: "appEvents" }], declared)).toEqual([
+      "helpEvents, of shared/ipc/help.ts, isn't in ipcEvents",
+    ]);
+    expect(
+      eventRegistryFaults([...declared, { domain: "fonts", record: "appEvents" }], declared),
+    ).toEqual(["ipcEvents.fonts is appEvents, not a record of shared/ipc/fonts.ts"]);
+  });
+
+  it("finds a record by its check, whatever its name", () => {
+    const text = [
+      "export const helpChannels = { a: 1 } as const;",
+      "export const shown = {",
+      '  show: { channel: "help:show", args: z.tuple([]) },',
+      EVENTS_MARK + ";",
+    ].join("\n");
+    expect(eventRecordsDeclared([{ path: "apps/desktop/src/shared/ipc/help.ts", text }])).toEqual([
+      { domain: "help", record: "shown" },
+    ]);
   });
 });
