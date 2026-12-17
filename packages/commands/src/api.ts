@@ -6,7 +6,7 @@ import { QUERIES } from "./queries.js";
 import type { Actor, CommandHost, CommandResult } from "./types.js";
 
 /** What a query answers: its data, or why there is none. */
-export type QueryResult = { readonly status: "done"; readonly data: unknown } | QueryFailure;
+type QueryResult = { readonly status: "done"; readonly data: unknown } | QueryFailure;
 
 /** The command layer AI apps use (F-AI-1, 4.8): queries that read the site, commands that change it. */
 export type CommandApi = {

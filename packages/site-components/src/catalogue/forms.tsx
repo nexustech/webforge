@@ -1,4 +1,4 @@
-import { t } from "@webforge/i18n/components";
+import { optionsOf, t } from "@webforge/i18n/components";
 import { type SiteText, siteTextFor } from "@webforge/i18n/site-text";
 import { httpsAddress, type NodeDoc, newsletterUnset } from "@webforge/model";
 import { createContext, type ReactNode, useContext } from "react";
@@ -30,7 +30,6 @@ import {
   entranceBehaviours,
   entranceClasses,
 } from "../motion.js";
-import { optionsOf } from "../options.js";
 import type { FormUnset, RenderContext } from "../schema.js";
 import { SectionHeader, SectionIntro } from "../typography.js";
 

@@ -6,8 +6,6 @@
 export { PREVIEW_STYLESHEET } from "./preview-stylesheet.js";
 export {
   codeHash,
-  RUNS_ALL_CODE,
-  type RunsCode,
   runsTrustedCode,
   withRunnableCode,
 } from "./site-code.js";

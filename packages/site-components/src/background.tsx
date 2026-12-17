@@ -1,4 +1,4 @@
-import { t } from "@webforge/i18n/components";
+import { optionsOf, t } from "@webforge/i18n/components";
 import {
   type Breakpoint,
   isResponsiveValue,
@@ -6,7 +6,6 @@ import {
   resolveResponsive,
 } from "@webforge/model";
 import { APPEARANCE_GROUP, gradientLayerClasses } from "./appearance.js";
-import { optionsOf } from "./options.js";
 import { Picture, placedImage, placedPicture } from "./picture.js";
 import { drawsPictureBehind } from "./picture-behind.js";
 import type { FieldDef, RenderContext } from "./schema.js";

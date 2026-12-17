@@ -5,7 +5,7 @@
 ## Public API
 
 - **`runBridge({ input, output, config })`:** relays MCP from `input` to Webforge and its answers to `output`, one JSON-RPC message a line. Before the key goes on any connection, it checks that Webforge is answering there (below). When Webforge has ended the session, it starts another with the app's own `initialize`, unseen by the app. It logs nothing.
-- **`configFromEnv(env)` and `BRIDGE_ENV`:** the bridge's settings from the environment the extension's manifest sets: the address, the app's id, the server proof, the key (the extension's one `sensitive` setting) and the messages it answers with, in the person's language.
+- **`BRIDGE_ENV`:** the environment variables the bridge reads its settings from, as the extension's manifest sets: the address, the app's id, the server proof, the key (the extension's one `sensitive` setting) and the messages it answers with, in the person's language.
 - **`proofFor(proof, host, nonce)`, `PROOF_PATH` and `NONCE`:** the server proof's challenge, which Webforge's listener answers and the bridge checks: HMAC-SHA256 of the nonce and the address under the pairing's proof.
 - **`@webforge/mcp-bridge/build`:** `buildBridge(outfile)` bundles the bridge into one ES module with esbuild, readable, needing nothing but Node.js. The desktop app's build writes it to `out/bridge/`, which electron-builder puts beside app.asar.
 

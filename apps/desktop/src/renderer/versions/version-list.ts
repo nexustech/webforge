@@ -1,5 +1,6 @@
 import { createStore } from "zustand/vanilla";
 import type { ListVersionsResult } from "../../shared/ipc/versions.js";
+import { createGenerations } from "../editor/generations.js";
 import type { VersionList, VersionListState } from "../editor/version-history.js";
 import { reportFailure } from "../log.js";
 
@@ -9,7 +10,8 @@ import { reportFailure } from "../log.js";
  */
 export function createVersionList(list: () => Promise<ListVersionsResult>): VersionList {
   const state = createStore<VersionListState>(() => ({ status: "loading" }));
-  let latest = 0;
+  // The latest listing wins (#2499).
+  const reads = createGenerations(state);
   // Clean up's suggestion, once dismissed, stays away for this opening (#2247).
   let dismissed = false;
   return {
@@ -23,8 +25,8 @@ export function createVersionList(list: () => Promise<ListVersionsResult>): Vers
       }
     },
     async refresh() {
-      latest += 1;
-      const asked = latest;
+      reads.end();
+      const set = reads.setter();
       let next: VersionListState;
       try {
         const result = await list();
@@ -45,7 +47,8 @@ export function createVersionList(list: () => Promise<ListVersionsResult>): Vers
         reportFailure("versions.list", error);
         next = { status: "failed" };
       }
-      if (asked === latest) state.setState(next, true);
+      // The store holds the listing's state alone, so it's replaced.
+      set.replace(next);
     },
   };
 }

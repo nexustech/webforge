@@ -92,7 +92,7 @@ export type CommitOptions<S> = {
  * A gesture in progress (drag, slider scrub). Updates apply to the document live but become one
  * undo step only on `commit`; `cancel` restores the document as it was at `begin` (U2).
  */
-export interface Transaction<D, S> {
+interface Transaction<D, S> {
   /** Whether the transaction can still be updated, committed or cancelled. */
   readonly active: boolean;
   update(recipe: Recipe<D>): void;

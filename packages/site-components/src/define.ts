@@ -7,14 +7,7 @@ import {
   responsiveBoxOf,
   type TextStyle,
 } from "@webforge/model";
-import {
-  type ComponentType,
-  cloneElement,
-  createElement,
-  Fragment,
-  isValidElement,
-  type ReactNode,
-} from "react";
+import { cloneElement, createElement, Fragment, isValidElement, type ReactNode } from "react";
 import {
   APPEARANCE_FIELDS,
   appearanceBoxClasses,
@@ -29,6 +22,7 @@ import {
   type ComponentDef,
   type ComponentLibrary,
   type ComponentRenderProps,
+  slotComponent,
   textValue,
 } from "./library.js";
 import type {
@@ -248,8 +242,6 @@ function valueReader(field: FieldDef, initial: unknown): (value: unknown) => unk
   if (field.kind === "box") return (value) => responsiveBoxOf(value);
   return field.responsive === true ? (value) => eachDevice(value, one) : one;
 }
-
-const EmptySlot: ComponentType = () => null;
 
 /** Whether `type` only passes its one child through: a fragment, or a context's provider. */
 function passesThrough(type: unknown): boolean {
@@ -541,7 +533,7 @@ function build<const F extends Fields, const Variant extends string = never>(
         id: props.id,
         values,
         slots: Object.fromEntries(
-          slotNames.map((slot) => [slot, props.slots[slot] ?? EmptySlot]),
+          slotNames.map((slot) => [slot, slotComponent(props, slot)]),
         ) as RenderPropsOf<F, Variant>["slots"],
         context: props.context,
       });

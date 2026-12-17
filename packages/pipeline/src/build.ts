@@ -139,8 +139,6 @@ function ownCode(code: string | undefined): string | undefined {
 `;
 }
 
-export type { BuildWarning } from "./export-context.js";
-
 /** The output of a build: every file of the site by relative path, plus a report. */
 export type BuiltSite = {
   /** Paths use `/`, e.g. `index.html`, `assets/css/site.3f9a1c2b4d.css`. Sorted. */

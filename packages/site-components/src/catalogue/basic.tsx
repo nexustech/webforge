@@ -1,4 +1,4 @@
-import { t } from "@webforge/i18n/components";
+import { optionsOf, t } from "@webforge/i18n/components";
 import { itemBindingOf, PADDED_COLUMN_CLASS } from "@webforge/model";
 import { use } from "react";
 import { FooterColumnContext } from "../column-form.js";
@@ -17,7 +17,6 @@ import {
   entranceBehaviours,
   entranceClasses,
 } from "../motion.js";
-import { optionsOf } from "../options.js";
 import { BODY_TEXT_CLASSES, TITLE_CLASSES } from "../typography.js";
 
 const SIZES = ["large", "medium", "small"] as const;

@@ -47,7 +47,7 @@ export type ConfirmPicture = { readonly label: string; readonly mediaId: MediaId
  * How a change is to be allowed (5.35, UA-2): `unasked`, made without a question, as the app works
  * without asking; else asked, offering with `offerUnasked` to let the app work without asking.
  */
-export type ConfirmOptions = {
+type ConfirmOptions = {
   readonly unasked?: boolean;
   readonly offerUnasked?: (() => void) | undefined;
 };

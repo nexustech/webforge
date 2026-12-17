@@ -14,6 +14,7 @@ import {
 import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { TEMPLATE_IMAGE_HASHES } from "@webforge/templates";
 import { createStore } from "zustand/vanilla";
+import { createGenerations } from "../editor/generations.js";
 import { localDay } from "../editor/page-updated.js";
 
 /** How long the site has to stay unchanged before it's checked again: typing doesn't recheck it. */
@@ -158,15 +159,17 @@ export function createSiteCheck(
   const show = (ignored = state.getState().ignored) =>
     state.setState({ report: report(ignored), ignored, site: checked });
 
-  /** Counts rechecks: one that a change or `dispose` has overtaken stops. */
-  let pass = 0;
+  // The rechecks' passes (#2499): one that a change or `dispose` has overtaken stops, so its
+  // findings never reach `found` or the store.
+  const passes = createGenerations(state);
   const recheck = () => {
-    const mine = ++pass;
+    passes.end();
+    const { live } = passes.setter();
     const site = document.getState();
     const next = new Map<CheckRule, readonly Finding[]>();
     const rules = [...SITE_CHECK_RULES];
     const step = (deadline?: IdleDeadline) => {
-      if (mine !== pass) return;
+      if (!live()) return;
       // At least one rule each time; every rule left once the window has had no idle period in
       // IDLE_TIMEOUT_MS, so a busy one still gets there.
       const busy = deadline?.didTimeout === true;
@@ -188,7 +191,7 @@ export function createSiteCheck(
 
   let timer: ReturnType<typeof setTimeout> | undefined;
   const later = () => {
-    pass++;
+    passes.end();
     clearTimeout(timer);
     timer = setTimeout(recheck, RECHECK_DELAY_MS);
   };
@@ -227,7 +230,7 @@ export function createSiteCheck(
       if (kept.length < ignored.size) changeIgnored(new Set(kept));
     },
     dispose() {
-      pass++;
+      passes.end();
       clearTimeout(timer);
       stop();
     },

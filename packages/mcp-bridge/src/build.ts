@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 
 /** The Node.js the bridge needs at least: Claude Desktop ships a newer one. */
-export const BRIDGE_NODE = "node20";
+const BRIDGE_NODE = "node20";
 
 /**
  * Writes the bundled bridge to `outfile`, an ES module that needs nothing but Node.js. Gives the
