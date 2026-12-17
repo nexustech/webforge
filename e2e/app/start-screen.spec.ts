@@ -31,8 +31,11 @@ const canvas = (page: Page) => editor(page).canvas;
  */
 const CLOSE_SITE_WAIT = 15_000;
 
-/** The template whose home page and site are the largest, so its picture takes longest (#2129). */
-const LARGEST = TEMPLATES[5];
+/**
+ * The templates whose home pages take longest to picture (#2129): Shop's, the largest page of the
+ * largest site, and Salon's, with the largest image any template's home page has (230 KB).
+ */
+const SLOWEST_PICTURES = [TEMPLATES[5], TEMPLATES[1]] as const;
 
 /** `page`, the window of an app started without a site, once it shows the start screen. */
 async function startScreen(page: Page): Promise<Page> {
@@ -151,32 +154,34 @@ test("pictures the home page for the Recent list, not the editor with its select
   expect(apart).toBeGreaterThan(6);
 });
 
-test("pictures the largest template's home page off screen in time for the Recent list (#2129)", async ({
-  app,
-  page: start,
-  folder,
-}) => {
-  const page = await startScreen(start);
-  await stubFileDialogs(app, join(folder, "Pots.wforge"));
-  await createFromTemplate(page, LARGEST);
-  await waitForCanvas(page);
+for (const template of SLOWEST_PICTURES) {
+  test(`pictures the ${template.title} site's home page off screen in time for the Recent list (#2129)`, async ({
+    app,
+    page: start,
+    folder,
+  }) => {
+    const page = await startScreen(start);
+    await stubFileDialogs(app, join(folder, "Mine.wforge"));
+    await createFromTemplate(page, template);
+    await waitForCanvas(page);
 
-  const started = Date.now();
-  await chooseFromMenu(app, page, "File", "Close Site");
-  await expect(page.getByRole("heading", { name: "Get started" })).toBeVisible({
-    timeout: CLOSE_SITE_WAIT,
+    const started = Date.now();
+    await chooseFromMenu(app, page, "File", "Close Site");
+    await expect(page.getByRole("heading", { name: "Get started" })).toBeVisible({
+      timeout: CLOSE_SITE_WAIT,
+    });
+    const ms = Date.now() - started;
+    // Saved, then its home page built alone and drawn off screen: the site switch waits 5 s for the
+    // picture, and goes on without one after that (`site-switch.ts`).
+    const line = `File › Close Site with the ${template.title} site's picture: ${ms} ms`;
+    test.info().annotations.push({ type: "timing", description: line });
+    console.log(`[timing] ${line}`);
+    await expect(page.getByRole("listitem").first().locator("img")).toHaveAttribute(
+      "src",
+      /^data:image\/jpeg;base64,/,
+    );
   });
-  const ms = Date.now() - started;
-  // Saved, then its whole site built and its home page drawn off screen: the site switch waits 5 s
-  // for the picture, and goes on without one after that (`site-switch.ts`).
-  const line = `File › Close Site with the ${LARGEST.title} site's picture: ${ms} ms`;
-  test.info().annotations.push({ type: "timing", description: line });
-  console.log(`[timing] ${line}`);
-  await expect(page.getByRole("listitem").first().locator("img")).toHaveAttribute(
-    "src",
-    /^data:image\/jpeg;base64,/,
-  );
-});
+}
 
 /** Opens the Theme tab, for its Animations row (5.46). */
 async function animationsRow(page: Page) {
