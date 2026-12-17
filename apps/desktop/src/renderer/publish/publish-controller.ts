@@ -77,7 +77,7 @@ export function createPublishController(deps: PublishControllerDeps): PublishCon
     canSignIn: { status: "loading" },
     versionUnpublished: { id: "", count: { status: "loading" } },
   }));
-  // Ended by `dispose` (#2499): nothing started before it sets the state after.
+  // One setter, taken now and ended by `dispose` (#2499): nothing sets the state after it.
   const lifetime = createGenerations(state);
   const set = lifetime.setter();
   // Netlify destinations (4.4b): its calls for the open site, and whether this build can sign in

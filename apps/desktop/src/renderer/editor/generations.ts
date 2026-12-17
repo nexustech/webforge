@@ -32,6 +32,7 @@ export type Generations<S> = {
  *
  * The latest read wins the same way (#2499): `end()` as a new read starts, then its setter, so
  * the answer of a read a later one overtook, or one the dialog closed on, sets nothing.
+ *
  * A dialog that keeps an action's answer in its own state, not a store, tags it with its opening
  * instead: `useOpeningState` (`shell/command-dialog.ts`, #2528).
  */

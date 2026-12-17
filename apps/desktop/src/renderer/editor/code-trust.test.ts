@@ -208,13 +208,13 @@ describe("the code trust step (#649)", () => {
     vi.useRealTimers();
     expect(api.untrusted).toHaveBeenCalledTimes(3);
 
-    // The later check says the addresses aren't confirmed; the earlier, that they are.
-    second.resolve({ status: "checked", untrusted: [0] });
-    await vi.waitFor(() => expect(api.untrusted).toHaveBeenCalledTimes(3));
-    first.resolve({ status: "checked", untrusted: [] });
+    // The later check says the addresses are confirmed; the earlier, that they aren't.
+    second.resolve({ status: "checked", untrusted: [] });
+    await vi.waitFor(() => expect(codeTrust.allowListConfirmed.getState()).toBe(true));
+    first.resolve({ status: "checked", untrusted: [0] });
     await new Promise((resolve) => setTimeout(resolve, 0));
 
-    expect(codeTrust.allowListConfirmed.getState()).toBe(false);
+    expect(codeTrust.allowListConfirmed.getState()).toBe(true);
   });
 
   it("sets nothing from a check that answers after the site closed (#2499)", async () => {

@@ -165,6 +165,24 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
       expect(onListed).not.toHaveBeenCalled();
     });
 
+    it("keeps only the latest read's answer: one a later read overtook changes nothing (#2499)", async () => {
+      const { controller, publish, notify, onListed, state } = await setUp([LISTED], {
+        open: false,
+      });
+      const first = Promise.withResolvers<Awaited<ReturnType<PublishApi["destinations"]>>>();
+      publish.destinations.mockReturnValueOnce(first.promise);
+      controller.open();
+      controller.remove(LISTED);
+      await settle();
+      expect(state().listed).toEqual({ status: "ready", value: [] });
+      first.reject(new Error("gone"));
+      await settle();
+      expect(state().listed).toEqual({ status: "ready", value: [] });
+      expect(state().reads).toBe(1);
+      expect(notify).not.toHaveBeenCalled();
+      expect(onListed).toHaveBeenCalledTimes(1);
+    });
+
     it("chooses the usual first answer again each time the dialog opens (#1750, UR-10)", async () => {
       const { controller, state } = await setUp([]);
       controller.chooseFirst("netlify");
