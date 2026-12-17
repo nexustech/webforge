@@ -608,9 +608,8 @@ test.describe("exported site from disk", () => {
           shadow: style.boxShadow,
         };
       });
-    /** Where a lift has to end up, and how long it takes to get there. */
+    /** Where a lift has to end up. */
     const LIFTED = "0px -4px";
-    const LIFT_MS = 500;
 
     test("lifts a button with a shadow, at its speed and movement, with CSS only", async ({
       page,
@@ -621,16 +620,21 @@ test.describe("exported site from disk", () => {
       expect(before.duration).toBe("0.5s");
       expect(before.easing).toBe("cubic-bezier(0.34, 1.56, 0.64, 1)");
       expect(before.translate).toBe("none");
+      // Not hovered, nothing moves it, and it reads as it is.
+      expect(await ended(button(page), ["translate"])).toEqual({
+        transitions: [],
+        style: { translate: "none" },
+      });
 
       const hovered = performance.now();
       await button(page).hover();
       // Its end read at once, not polled for: in a page drawing no frames the lift stands still
       // part-way, and a poll for its end fails (#2537).
       const after = await ended(button(page), ["translate", "box-shadow"]);
-      // It moves there rather than jumping: read before the lift could have ended, its transition
-      // is still running, whether or not frames are drawn. Later, it may have ended, as it can by
-      // the time Firefox's hover returns, and the time it takes is the style's, checked above.
-      if (performance.now() - hovered < LIFT_MS * 0.8) {
+      // It moves there rather than jumping: read within 400 ms, before the 0.5 s lift could have
+      // ended, its transition is still running, whether or not frames are drawn. Later, it may
+      // have ended, as it can by the time Firefox's hover returns: the test below checks it then.
+      if (performance.now() - hovered < 400) {
         expect(after.transitions).toContain("translate");
       }
       expect(after.style.translate).toBe(LIFTED);
@@ -640,7 +644,8 @@ test.describe("exported site from disk", () => {
     test("ends its lift where it should with no frame drawn (#2537)", async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 800 });
       await open(page, "index.html");
-      // A lift too slow to end in the test's time, as one is in a page drawing no frames.
+      // A lift too slow to end in the test's time, as one is in a page drawing no frames. Its
+      // transition is checked here in every browser, however long the hover takes.
       await button(page).evaluate((element) => {
         (element as HTMLElement).style.transitionDuration = "600s";
       });
@@ -650,16 +655,6 @@ test.describe("exported site from disk", () => {
       const after = await ended(button(page), ["translate"]);
       expect(after.transitions).toContain("translate");
       expect(after.style.translate).toBe(LIFTED);
-    });
-
-    test("doesn't lift a button that isn't hovered", async ({ page }) => {
-      await page.setViewportSize({ width: 1280, height: 800 });
-      await open(page, "index.html");
-
-      expect(await ended(button(page), ["translate"])).toEqual({
-        transitions: [],
-        style: { translate: "none" },
-      });
     });
 
     test("neither moves nor transitions for a visitor who prefers reduced motion", async ({

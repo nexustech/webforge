@@ -108,7 +108,7 @@ export const TEMPLATES_DIR = join(EXPORTED_SITE_DIR, "templates");
 export const CHECK_TEMPLATES = process.env.WEBFORGE_EXPORT_TEMPLATES !== "0";
 
 /** What {@link ended} reads: the transitions it found running, and the style they ended in. */
-export type Ended = {
+type Ended = {
   /** The property of each transition still running on the element when it was read. */
   readonly transitions: readonly string[];
   /** Each property asked for, as `getComputedStyle` gives it once they ended. */
@@ -117,9 +117,10 @@ export type Ended = {
 
 /**
  * `target`'s style once whatever moves it has ended: every animation and transition on it finished
- * at once, so no frame is waited for (#2537). A page drawing no frames, as Windows CI's windows
- * sometimes don't (#1671), leaves a transition where it stands, and a poll for its end then waits
- * for good. One that never ends is left running. `properties` are CSS names (`box-shadow`).
+ * at once, so no frame is waited for (#2537). In a page that draws no frames, as Windows CI's
+ * windows sometimes don't (#1671), a transition stands where it is, and a poll for its end waits
+ * for good. One that never ends, or is held still, is left as it is. `properties` are CSS names
+ * (`box-shadow`).
  */
 export function ended(target: Locator, properties: readonly string[]): Promise<Ended> {
   return target.evaluate((element, names) => {
@@ -127,11 +128,10 @@ export function ended(target: Locator, properties: readonly string[]): Promise<E
     const transitions = animations
       .filter((animation) => animation instanceof CSSTransition)
       .map((transition) => transition.transitionProperty);
-    // An endless one can't be finished (it throws), and has no end to read.
+    // An endless one, or one held still (a playback rate of 0), can't be finished: it throws.
     for (const animation of animations) {
-      if (animation.effect?.getComputedTiming().endTime !== Number.POSITIVE_INFINITY) {
-        animation.finish();
-      }
+      const endless = animation.effect?.getComputedTiming().endTime === Number.POSITIVE_INFINITY;
+      if (!endless && animation.playbackRate !== 0) animation.finish();
     }
     const style = getComputedStyle(element);
     return {
