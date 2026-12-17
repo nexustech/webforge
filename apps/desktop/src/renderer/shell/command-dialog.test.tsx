@@ -135,7 +135,8 @@ describe("a command that opens a dialog (#2007)", () => {
           <button
             type="button"
             onClick={() => {
-              answers.push(() => setSaid("Saved"));
+              const n = answers.length + 1;
+              answers.push(() => setSaid(n === 1 ? "Saved" : `Saved ${n}`));
             }}
           >
             {said ?? "Nothing said"}
@@ -193,6 +194,27 @@ describe("a command that opens a dialog (#2007)", () => {
       expect(screen.getByRole("button", { name: "Nothing said" })).toBeDefined();
     });
 
+    it("keeps what was said as the dialog closes, for its fade, and nothing after", () => {
+      function Probe({ opened }: { readonly opened: object | null }) {
+        const [said, setSaid] = useOpeningState<string>(opened);
+        return (
+          <button type="button" onClick={() => setSaid("Saved")}>
+            {said ?? "Nothing said"}
+          </button>
+        );
+      }
+      const first = {};
+      const { rerender } = render(<Probe opened={first} />);
+      act(() => screen.getByRole("button").click());
+
+      rerender(<Probe opened={null} />);
+      expect(screen.getByRole("button", { name: "Saved" })).toBeDefined();
+      // Closed: a press (an answer that comes now) keeps nothing.
+      rerender(<Probe opened={{}} />);
+
+      expect(screen.getByRole("button", { name: "Nothing said" })).toBeDefined();
+    });
+
     it("keeps what the next opening said when a late answer comes after it", () => {
       const { run, press, answer, answerLatest, close } = setUpHeld();
       run();
@@ -201,11 +223,11 @@ describe("a command that opens a dialog (#2007)", () => {
       run();
       press();
       answerLatest();
-      expect(screen.getByRole("button", { name: "Saved" })).toBeDefined();
+      expect(screen.getByRole("button", { name: "Saved 2" })).toBeDefined();
 
       answer();
 
-      expect(screen.getByRole("button", { name: "Saved" })).toBeDefined();
+      expect(screen.getByRole("button", { name: "Saved 2" })).toBeDefined();
     });
 
     it("says nothing once its command is run again while it's open, nor of a late answer", () => {

@@ -16,7 +16,6 @@ const OPENING = {};
 export const Off: Story = {
   render: () => (
     <AssistantSettingsDialog
-      open
       opened={OPENING}
       onOpenChange={() => undefined}
       api={createFakeAssistant({
@@ -30,7 +29,6 @@ export const Off: Story = {
 export const On: Story = {
   render: () => (
     <AssistantSettingsDialog
-      open
       opened={OPENING}
       onOpenChange={() => undefined}
       api={createFakeAssistant({
@@ -47,7 +45,6 @@ export const On: Story = {
 export const SignedOut: Story = {
   render: () => (
     <AssistantSettingsDialog
-      open
       opened={OPENING}
       onOpenChange={() => undefined}
       api={createFakeAssistant({
@@ -61,7 +58,6 @@ export const SignedOut: Story = {
 export const Advanced: Story = {
   render: () => (
     <AssistantSettingsDialog
-      open
       opened={OPENING}
       onOpenChange={() => undefined}
       api={createFakeAssistant({ status: { ...FAKE_STATUS, reviewBeforeApplying: true } })}
@@ -77,7 +73,6 @@ export const Advanced: Story = {
 export const CostlierModel: Story = {
   render: () => (
     <AssistantSettingsDialog
-      open
       opened={OPENING}
       onOpenChange={() => undefined}
       api={createFakeAssistant({
@@ -108,7 +103,6 @@ export const CostlierModel: Story = {
 export const ModelsThatKeepRequests: Story = {
   render: () => (
     <AssistantSettingsDialog
-      open
       opened={OPENING}
       onOpenChange={() => undefined}
       api={createFakeAssistant()}

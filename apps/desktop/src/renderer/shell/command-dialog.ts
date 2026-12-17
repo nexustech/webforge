@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useState } from "react";
 import { disposers } from "../editor/disposers.js";
 import type { CommandRegistry } from "./commands.js";
 import { createDialogRequest, type DialogRequest } from "./dialog-request.js";
@@ -72,15 +72,15 @@ export function registerCommandDialog(
 /**
  * What a dialog's action answered, in the opening it started in (#2528): `[value, set]`. `value`
  * is what `set` last kept in this opening, `opened` ({@link CommandDialogProps}), and `undefined`
- * in any other: closed, opened again, or its command run again while it's open. `set` belongs to
- * the opening of the render it came from, so an answer that comes after the dialog was closed (a
- * report saved, a log cleared) sets nothing, and the next opening starts with nothing said.
+ * in a new one: opened again, or its command run again while it's open. As it closes (`opened`
+ * is `null`) it keeps the last opening's, so the dialog doesn't change while it fades out, as
+ * `useLoaded`'s content doesn't. `set` belongs to the opening of the render it came from, and
+ * keeps nothing once another opening, or the close, has been drawn: an answer that comes after
+ * the dialog was closed (a report saved, a log cleared) says nothing in the next opening, nor puts
+ * out what that opening said.
  *
- * Two checks, as neither is enough alone. What's shown is tagged with its opening, read as the
- * dialog draws: an answer that comes between a new opening's draw and its effects is never shown
- * in it. And `set` keeps nothing once its opening isn't the one drawn last, so a late answer
- * can't put out what the new opening has said (its status read, say).
- *
+ * The opening drawn is kept with the value as the dialog draws, as `useLoaded` keeps its key, so
+ * there's no moment, between a new opening's draw and its effects, when a late answer gets in.
  * `createGenerations` (`editor/generations.ts`) does this for a controller's store, whose work
  * ends at one call; a component has no such moment for every way an opening ends (a close,
  * Escape, its command run again while open). What the dialog reads as it opens is `useLoaded`'s,
@@ -89,28 +89,36 @@ export function registerCommandDialog(
 export function useOpeningState<T>(
   opened: object | null,
 ): readonly [T | undefined, (change: OpeningChange<T>) => void] {
-  const [kept, setKept] = useState<{ readonly in: object; readonly value: T } | null>(null);
-  // The opening drawn last, which an answer must belong to.
-  const drawn = useRef(opened);
-  useLayoutEffect(() => {
-    drawn.current = opened;
-  }, [opened]);
+  const [kept, setKept] = useState<OpeningKept<T>>(() => ({ at: opened, value: undefined }));
+  let shown = kept;
+  if (kept.at !== opened) {
+    // A new opening starts with nothing said; a close keeps what the last one said.
+    shown = { at: opened, value: opened === null ? kept.value : undefined };
+    setKept(shown);
+  }
   // The same for the whole opening, so an effect that keeps what it hears can depend on it.
   const set = useCallback(
     (change: OpeningChange<T>) => {
-      if (opened === null || drawn.current !== opened) return;
-      setKept((now) => ({
-        in: opened,
-        value:
-          typeof change === "function"
-            ? (change as (now: T | undefined) => T)(now?.in === opened ? now.value : undefined)
-            : change,
-      }));
+      if (opened === null) return;
+      setKept((now) =>
+        now.at !== opened
+          ? now
+          : {
+              at: opened,
+              value:
+                typeof change === "function"
+                  ? (change as (now: T | undefined) => T)(now.value)
+                  : change,
+            },
+      );
     },
     [opened],
   );
-  return [kept !== null && kept.in === opened ? kept.value : undefined, set];
+  return [shown.value, set];
 }
+
+/** What {@link useOpeningState} keeps: the opening drawn last, and what was said in it. */
+type OpeningKept<T> = { readonly at: object | null; readonly value: T | undefined };
 
 /** What {@link useOpeningState}'s `set` takes: a value, or how to make one from this opening's. */
 export type OpeningChange<T> = T | ((now: T | undefined) => T);

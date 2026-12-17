@@ -31,10 +31,10 @@ const LIMIT = { min: 1, max: 1000 } as const;
 
 /** Props of {@link AssistantSettingsDialog}. */
 export type AssistantSettingsDialogProps = {
-  readonly open: boolean;
   /**
-   * This opening, a new one each time it's opened, or `null` while it's closed: what an action's
-   * answer is kept in, so one that comes after a close says nothing in the next (#2528).
+   * This opening, a new one each time it's opened, or `null` while it's closed: open while it's
+   * one, and what an action's answer is kept in, so one that comes after a close says nothing in
+   * the next (#2528).
    */
   readonly opened: object | null;
   readonly onOpenChange: (open: boolean) => void;
@@ -95,11 +95,11 @@ function useStatus(api: AssistantSettingsDialogProps["api"], opened: object | nu
  * Settings, which saves on Save. *Turn Off* deletes the key from this computer.
  */
 export function AssistantSettingsDialog({
-  open,
   opened,
   onOpenChange,
   api,
 }: AssistantSettingsDialogProps) {
+  const open = opened !== null;
   const [loaded, setStatus] = useStatus(api, opened);
   const status = loadedOr<AssistantStatus | undefined>(loaded, undefined);
   const [asking, setAsking] = useState(false);

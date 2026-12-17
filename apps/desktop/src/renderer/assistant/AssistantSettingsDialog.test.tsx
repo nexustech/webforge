@@ -18,7 +18,7 @@ function shown(status = FAKE_STATUS) {
   const api = createFakeAssistant({ status });
   const enable = vi.spyOn(api, "setEnabled");
   const update = vi.spyOn(api, "update");
-  render(<AssistantSettingsDialog open opened={OPENING} onOpenChange={vi.fn()} api={api} />);
+  render(<AssistantSettingsDialog opened={OPENING} onOpenChange={vi.fn()} api={api} />);
   const dialog = within(screen.getByRole("dialog", { name: "Assistant" }));
   return { api, enable, update, dialog, user: userEvent.setup({ delay: null }) };
 }
@@ -72,7 +72,7 @@ describe("the assistant's settings (6.9c, AIA-6, AIA-8)", () => {
   it("says the status couldn't be read, not Loading for good (#2009)", async () => {
     const api = createFakeAssistant();
     vi.spyOn(api, "status").mockRejectedValue(new Error("gone"));
-    render(<AssistantSettingsDialog open opened={OPENING} onOpenChange={vi.fn()} api={api} />);
+    render(<AssistantSettingsDialog opened={OPENING} onOpenChange={vi.fn()} api={api} />);
     const dialog = within(screen.getByRole("dialog", { name: "Assistant" }));
     expect((await dialog.findByRole("alert")).textContent).toBe(
       "The assistant's settings couldn't be read. Close this window and open it again.",
@@ -84,7 +84,7 @@ describe("the assistant's settings (6.9c, AIA-6, AIA-8)", () => {
     const api = createFakeAssistant();
     const read = Promise.withResolvers<never>();
     vi.spyOn(api, "status").mockReturnValue(read.promise);
-    render(<AssistantSettingsDialog open opened={OPENING} onOpenChange={vi.fn()} api={api} />);
+    render(<AssistantSettingsDialog opened={OPENING} onOpenChange={vi.fn()} api={api} />);
     const dialog = within(screen.getByRole("dialog", { name: "Assistant" }));
     act(() => api.emit({ type: "status", status: { ...FAKE_STATUS, enabled: false } }));
     read.reject(new Error("gone"));
@@ -96,16 +96,14 @@ describe("the assistant's settings (6.9c, AIA-6, AIA-8)", () => {
   it("shows the status as it is now when opened again (#1005 review)", async () => {
     const api = createFakeAssistant();
     const { rerender } = render(
-      <AssistantSettingsDialog open opened={{}} onOpenChange={vi.fn()} api={api} />,
+      <AssistantSettingsDialog opened={{}} onOpenChange={vi.fn()} api={api} />,
     );
     expect(await screen.findByText("The assistant is on")).toBeDefined();
 
-    rerender(
-      <AssistantSettingsDialog open={false} opened={null} onOpenChange={vi.fn()} api={api} />,
-    );
+    rerender(<AssistantSettingsDialog opened={null} onOpenChange={vi.fn()} api={api} />);
     // Changed elsewhere while it's closed (the panel, another window).
     await api.setEnabled(false, ASSISTANT_CONSENT_VERSION);
-    rerender(<AssistantSettingsDialog open opened={{}} onOpenChange={vi.fn()} api={api} />);
+    rerender(<AssistantSettingsDialog opened={{}} onOpenChange={vi.fn()} api={api} />);
 
     expect(await screen.findByText("The assistant is off")).toBeDefined();
     expect(screen.queryByText("The assistant is on")).toBeNull();
@@ -116,14 +114,12 @@ describe("the assistant's settings (6.9c, AIA-6, AIA-8)", () => {
     const turningOff = Promise.withResolvers<typeof FAKE_STATUS>();
     vi.spyOn(api, "setEnabled").mockReturnValueOnce(turningOff.promise);
     const { rerender } = render(
-      <AssistantSettingsDialog open opened={{}} onOpenChange={vi.fn()} api={api} />,
+      <AssistantSettingsDialog opened={{}} onOpenChange={vi.fn()} api={api} />,
     );
     const user = userEvent.setup({ delay: null });
     await user.click(await screen.findByRole("button", { name: "Turn Off" }));
-    rerender(
-      <AssistantSettingsDialog open={false} opened={null} onOpenChange={vi.fn()} api={api} />,
-    );
-    rerender(<AssistantSettingsDialog open opened={{}} onOpenChange={vi.fn()} api={api} />);
+    rerender(<AssistantSettingsDialog opened={null} onOpenChange={vi.fn()} api={api} />);
+    rerender(<AssistantSettingsDialog opened={{}} onOpenChange={vi.fn()} api={api} />);
     expect(await screen.findByText("The assistant is on")).toBeDefined();
 
     // Main turned it off, as asked; the new opening heard nothing of it, and keeps what it read.
@@ -137,7 +133,7 @@ describe("the assistant's settings (6.9c, AIA-6, AIA-8)", () => {
     const api = createFakeAssistant();
     render(
       <StrictMode>
-        <AssistantSettingsDialog open opened={OPENING} onOpenChange={vi.fn()} api={api} />
+        <AssistantSettingsDialog opened={OPENING} onOpenChange={vi.fn()} api={api} />
       </StrictMode>,
     );
     const user = userEvent.setup({ delay: null });
