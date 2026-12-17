@@ -192,6 +192,27 @@ describe("what Site Check remembers as ignored (3.17)", () => {
     answers[0]?.(false);
     await Promise.resolve();
     expect(ignored()).toEqual(["altText:kept", "altText:first", "altText:second"]);
+    answers[1]?.(true);
+    await Promise.resolve();
+    expect(ignored()).toEqual(["altText:kept", "altText:first", "altText:second"]);
+  });
+
+  it("shows the list last remembered when two changes in a row can't be (#2077)", async () => {
+    const { check, answers, ignored } = answered();
+    check.ignore("altText", "first");
+    check.ignore("altText", "second");
+
+    answers[0]?.(false);
+    answers[1]?.(false);
+    await vi.waitFor(() => expect(ignored()).toEqual(["altText:kept"]));
+  });
+
+  it("shows the list an earlier change left when only the later one can't be remembered (#2077)", async () => {
+    const { check, answers, ignored } = answered();
+    check.ignore("altText", "first");
+    check.ignore("altText", "second");
+
+    answers[0]?.(true);
     answers[1]?.(false);
     await vi.waitFor(() => expect(ignored()).toEqual(["altText:kept", "altText:first"]));
   });

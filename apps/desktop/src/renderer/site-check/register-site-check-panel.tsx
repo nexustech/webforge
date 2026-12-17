@@ -41,7 +41,7 @@ type SiteCheckPanelOptions = {
   readonly openGuide: (guide: SearchGuide) => void;
   /** What the person ignored for the open site, as main loaded it. */
   readonly ignored: readonly string[];
-  /** Remembers what is ignored with the open site; answers whether it did. */
+  /** Remembers what is ignored with the open site; answers whether the change stands. */
   readonly saveIgnored: (ignored: readonly string[]) => Promise<boolean>;
   /** Download and bundle (3.9): its *Fix* for a file from another website. */
   readonly bundle?: BundleActions;

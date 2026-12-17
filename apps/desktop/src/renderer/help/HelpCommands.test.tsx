@@ -71,7 +71,9 @@ describe("HelpCommands (5.4b)", () => {
     const failures = vi.fn(async () => null);
     setFailureLog(failures);
     await setUp(vi.fn(async () => false)).registry.run(COMMAND_IDS.help);
-    await vi.waitFor(() => expect(failures).toHaveBeenCalledWith("help.open", "AnsweredFalse"));
+    await vi.waitFor(() =>
+      expect(failures).toHaveBeenCalledWith("help.open", "AnsweredFalse not-opened"),
+    );
     await setUp(vi.fn(() => Promise.reject(new Error("ipc-failed")))).registry.run(
       COMMAND_IDS.help,
     );

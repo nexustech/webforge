@@ -69,7 +69,10 @@ export type SiteCheck = {
 type SiteCheckOptions = {
   /** What the person ignored for the open site, as main loaded it. */
   readonly ignored: readonly string[];
-  /** Remembers what is ignored with the open site; answers whether it did. */
+  /**
+   * Remembers what is ignored with the open site; answers whether the change stands: `false` when
+   * it wasn't remembered, and the site would open without it.
+   */
   readonly saveIgnored: (ignored: readonly string[]) => Promise<boolean>;
   /**
    * Whether the owner has confirmed the addresses Settings' Custom Code allows (#649): until then
@@ -156,6 +159,8 @@ export function createSiteCheck(
     ignored: firstIgnored,
     site: checked,
   }));
+  // What the site opens with: as main loaded it, then as each change that stands left it (#2077).
+  let remembered: ReadonlySet<string> = firstIgnored;
   const show = (ignored = state.getState().ignored) =>
     state.setState({ report: report(ignored), ignored, site: checked });
 
@@ -209,17 +214,18 @@ export function createSiteCheck(
     stopNetlify?.();
   };
   const changeIgnored = (ignored: ReadonlySet<string>) => {
-    const before = state.getState().ignored;
     show(ignored);
     // The latest ignored, as many as a site remembers; one-time tips marked *Done* first, so they
     // never come back.
     const done = [...ignored].filter(isDone);
     const others = [...ignored].filter((key) => !isDone(key));
     const saving = saveIgnored([...done, ...others.slice(-(SITE_CHECK_IGNORED_MAX - done.length))]);
-    // Not remembered: what was shown before comes back, as the site will open with it (#2077).
-    // A change since has a save of its own, holding this one's, which settles what's shown.
-    void saving.then((remembered) => {
-      if (!remembered && state.getState().ignored === ignored) show(before);
+    // Not remembered: the list last remembered comes back, as the site will open with it (#2077).
+    // Main answers the saves in the order they were made; a change since has a save of its own,
+    // holding this one's, whose answer settles what's shown.
+    void saving.then((stands) => {
+      if (stands) remembered = ignored;
+      else if (state.getState().ignored === ignored) show(remembered);
     });
   };
 

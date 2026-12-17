@@ -61,7 +61,7 @@ describe("the assistant's Add Credit (#2077)", () => {
     openCreditsWith(() => Promise.reject(new Error("IPC down"))).open();
     await vi.waitFor(() => expect(toast.error).toHaveBeenCalledTimes(2));
     expect(failures.mock.calls).toEqual([
-      ["assistant.credits", "AnsweredFalse"],
+      ["assistant.credits", "AnsweredFalse not-opened"],
       ["assistant.credits", "Error"],
     ]);
   });

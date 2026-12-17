@@ -219,8 +219,8 @@ export function registerExportCommand(registry: CommandRegistry, flow: ExportFlo
             if (answer === "skip-always") {
               // Remembered now: it holds even if the export that follows is cancelled. Only logged if
               // it can't be: this export goes on, and it's asked again next time.
-              last = { ...last, askWebAddress: false };
-              const remembered = last;
+              const remembered = { ...last, askWebAddress: false };
+              last = remembered;
               await callMain(() => flow.saveChoices(remembered), { context: "export.choices" });
             }
             if (answer === "add" && !(await flow.showSettings("site", "address"))) return;

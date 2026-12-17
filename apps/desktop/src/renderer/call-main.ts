@@ -1,4 +1,5 @@
 import { toast } from "@webforge/editor-ui";
+import { WebforgeError } from "@webforge/errors";
 import { reportFailure } from "./log.js";
 
 /** How a failed call to main is handled: where it was, and what the person is told, if anything. */
@@ -39,19 +40,19 @@ export async function callMain<T>(
 
 /**
  * Main answering that it didn't do what it was asked, as a failure for {@link callMain} to handle:
- * logged as `AnsweredFalse`, with the reason main gave (`read-only`) as its code.
+ * logged as `AnsweredFalse` and its code, the reason main gave (`read-only`) or `not-opened`.
  */
-export class AnsweredFalse extends Error {
+export class AnsweredFalse extends WebforgeError {
   override readonly name = "AnsweredFalse";
-  constructor(readonly code?: string) {
-    super();
+  constructor(code: string) {
+    super(code, "Main answered that it didn't do it");
   }
 }
 
 /**
  * Opens something through main (a help page, a guide, a licence file) with `call`, which answers
  * whether it opened, and says `failed` when it didn't, whether it answered `false` or failed
- * (#2077). One path: a `false` fails the call, logged by `context` as `AnsweredFalse`. Resolves
+ * (#2077). One path: a `false` fails the call, logged by `context` as `AnsweredFalse not-opened`. Resolves
  * to whether it opened.
  */
 export async function openThroughMain(
@@ -59,7 +60,7 @@ export async function openThroughMain(
   options: CallMainOptions & { readonly failed: string },
 ): Promise<boolean> {
   const opened = await callMain(async () => {
-    if (!(await call())) throw new AnsweredFalse();
+    if (!(await call())) throw new AnsweredFalse("not-opened");
     return true;
   }, options);
   return opened === true;

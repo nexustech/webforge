@@ -30,19 +30,25 @@ export const siteCheckArea: Area<WindowContext> = {
     provide(SiteCheckIgnored, ({ api, siteUiState }: WindowContext) => ({
       initial: siteUiState?.siteCheckIgnored ?? [],
       // Told when it can't be remembered: the person changed it, and it would come back unsaid
-      // the next time the site opens (#2077).
+      // the next time the site opens (#2077). A read-only site can't remember anything: what the
+      // person ignored stands while it's open, and they're told how to keep it.
       save: async (ignored: readonly string[]) => {
+        let readOnly = false;
         const saved = await callMain(
           async () => {
             const result = await api.project.setUiState(siteSession(), {
               siteCheckIgnored: [...ignored],
             });
-            if (result.status !== "saved") throw new AnsweredFalse(result.reason);
-            return true;
+            if (result.status === "saved") return true;
+            readOnly = result.reason === "read-only";
+            throw new AnsweredFalse(result.reason);
           },
-          { context: "siteCheck.ignored", failed: t("siteCheck.ignore.failed") },
+          {
+            context: "siteCheck.ignored",
+            failed: () => t(readOnly ? "siteCheck.ignore.readOnly" : "siteCheck.ignore.failed"),
+          },
         );
-        return saved === true;
+        return (saved ?? false) || readOnly;
       },
     })),
     // What the latest check lists to fix, for the export's and Publish's reports (#1171).

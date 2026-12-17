@@ -161,7 +161,7 @@ describe("openThroughMain (#2077)", () => {
   it("logs a false as answered false, and says so", async () => {
     const { log, shown } = watch();
     await expect(openThroughMain(async () => false, options)).resolves.toBe(false);
-    expect(log).toHaveBeenCalledExactlyOnceWith("help.open", "AnsweredFalse");
+    expect(log).toHaveBeenCalledExactlyOnceWith("help.open", "AnsweredFalse not-opened");
     expect(shown).toHaveBeenCalledExactlyOnceWith(options.failed);
   });
 

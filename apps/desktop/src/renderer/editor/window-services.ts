@@ -96,7 +96,10 @@ export const SiteCheckToFix = defineService<StoreApi<number>>("siteCheckToFix");
  */
 export const SiteCheckIgnored = defineService<{
   readonly initial: readonly string[];
-  /** Remembers `ignored` with the site; answers whether it did, having said so if not. */
+  /**
+   * Remembers `ignored` with the site; answers whether the change stands, having said so if not:
+   * `false` when it wasn't remembered, so the site would open without it.
+   */
   readonly save: (ignored: readonly string[]) => Promise<boolean>;
 }>("siteCheckIgnored");
 

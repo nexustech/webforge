@@ -46,9 +46,13 @@ function ignoredSave(api: WindowContext["api"]) {
 describe("Site Check's Ignore, remembered with the site (#2077)", () => {
   it("answers that it was remembered, and says nothing", async () => {
     const failures = watchLog();
-    const api = fakePreloadApi({ project: { setUiState: async () => ({ status: "saved" }) } });
+    const api = fakePreloadApi({
+      project: { setUiState: vi.fn(async () => ({ status: "saved" as const })) },
+    });
     await expect(ignoredSave(api)(["altText:x"])).resolves.toBe(true);
-    expect(api.project.setUiState).toBeDefined();
+    expect(api.project.setUiState).toHaveBeenCalledExactlyOnceWith("opening-1", {
+      siteCheckIgnored: ["altText:x"],
+    });
     expect(failures).not.toHaveBeenCalled();
     expect(toast.error).not.toHaveBeenCalled();
   });
@@ -56,14 +60,24 @@ describe("Site Check's Ignore, remembered with the site (#2077)", () => {
   it("says so when main can't remember it, and logs why", async () => {
     const failures = watchLog();
     const api = fakePreloadApi({
-      project: { setUiState: async () => ({ status: "failed", reason: "read-only" }) },
+      project: { setUiState: async () => ({ status: "failed", reason: "unknown" }) },
     });
     await expect(ignoredSave(api)(["altText:x"])).resolves.toBe(false);
+    expect(failures).toHaveBeenCalledExactlyOnceWith("siteCheck.ignored", "AnsweredFalse unknown");
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith(t("siteCheck.ignore.failed"));
+  });
+
+  it("keeps it for a read-only site, which can't remember it, and says how to", async () => {
+    const failures = watchLog();
+    const api = fakePreloadApi({
+      project: { setUiState: async () => ({ status: "failed", reason: "read-only" }) },
+    });
+    await expect(ignoredSave(api)(["altText:x"])).resolves.toBe(true);
     expect(failures).toHaveBeenCalledExactlyOnceWith(
       "siteCheck.ignored",
       "AnsweredFalse read-only",
     );
-    expect(toast.error).toHaveBeenCalledExactlyOnceWith(t("siteCheck.ignore.failed"));
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith(t("siteCheck.ignore.readOnly"));
   });
 
   it("says so when the call fails, and logs it by its code", async () => {
@@ -101,7 +115,7 @@ describe("a Site Check guide's page (#2077)", () => {
     openGuideWith(() => Promise.reject(new Error("IPC down")))("businessProfile");
     await vi.waitFor(() => expect(toast.error).toHaveBeenCalledTimes(2));
     expect(failures.mock.calls).toEqual([
-      ["siteCheck.guide", "AnsweredFalse"],
+      ["siteCheck.guide", "AnsweredFalse not-opened"],
       ["siteCheck.guide", "Error"],
     ]);
   });
