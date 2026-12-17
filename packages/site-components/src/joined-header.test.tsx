@@ -4,7 +4,7 @@ import { siteLibrary } from "./catalogue/index.js";
 import { pageOf } from "./component-test-kit.test-helper.js";
 import { belowHeaderOf, joinedHeaderOf, onDarkGround } from "./joined-header.js";
 import { type ComponentLibrary, EDITOR_RENDER_CONTEXT, fieldsHiddenBy } from "./library.js";
-import { renderNodesToHtml, renderPage } from "./render-static.js";
+import { pageContexts, renderNodesToHtml, renderPage } from "./render-static.js";
 import type { ResolvedImage } from "./schema.js";
 
 // A Header joined to its page's first section (HH-1): what it takes from the section, how both are
@@ -581,5 +581,27 @@ describe("a page drawn with a context made for another (#2311)", () => {
 
     // Its Header keeps its own height, not the band's over a section that fills the window.
     expect(drawn.querySelector("header.site-header")?.hasAttribute("data-wf-height")).toBe(false);
+  });
+
+  it("gives every region the page's own placement, dropping what the context carries (#2322)", () => {
+    const given = joinedHeaderOf({ header: [header()], content: [text("story")] }, siteLibrary);
+    if (given === undefined) throw new Error("no joined Header to give");
+    const regions = {
+      header: [header({ background: "own" })],
+      content: [text("story")],
+      footer: [],
+    };
+
+    const contexts = pageContexts(regions, siteLibrary, {
+      ...EDITOR_RENDER_CONTEXT,
+      joinedHeader: given,
+      belowHeader: "hero",
+    });
+
+    for (const each of [contexts.header, contexts.content, contexts.footer]) {
+      expect(each.joinedHeader).toBeUndefined();
+      expect(each.belowHeader).toBeUndefined();
+    }
+    expect(contexts.content.firstSection).toBe("story");
   });
 });

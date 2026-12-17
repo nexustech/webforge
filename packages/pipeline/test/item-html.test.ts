@@ -1,4 +1,4 @@
-import type { SitePage } from "@webforge/model";
+import type { SitePage, SiteSnapshot } from "@webforge/model";
 import { siteLibrary } from "@webforge/site-components";
 import { sampleSite } from "@webforge/test-utils";
 import { scaledTestTimeout } from "@webforge/test-utils/vitest";
@@ -109,6 +109,86 @@ describe("itemHtml (3.14)", () => {
     expect(itemHtml(site, siteLibrary, SIZES, "nowhere", "hero")).toBeUndefined();
     expect(itemHtml(site, siteLibrary, SIZES, "home", "nothing")).toBeUndefined();
   });
+});
+
+describe("itemHtml draws an item as renderPage draws its region (#2322)", () => {
+  /** A section inside the Section `intro`, following the theme's Animations where it's drawn alone. */
+  const inner = {
+    type: "CallToAction",
+    props: { ...siteLibrary.components.CallToAction?.defaults, id: "inner", entrance: "theme" },
+  };
+
+  /**
+   * The sample site with the theme's Animations on, `header` and `hero` as given, and {@link inner}
+   * in its Section `intro`.
+   */
+  function variant(header: Record<string, unknown>, hero: Record<string, unknown>): SiteSnapshot {
+    const sample = sampleSite();
+    return {
+      ...sample,
+      theme: { ...sample.theme, animations: "lively" },
+      layout: {
+        ...sample.layout,
+        header: sample.layout.header.map((node) =>
+          node.type === "Header" ? { ...node, props: { ...node.props, ...header } } : node,
+        ),
+      },
+      pages: sample.pages.map((each) =>
+        each.id === "home"
+          ? {
+              ...each,
+              doc: {
+                ...each.doc,
+                content: each.doc.content.map((node) =>
+                  node.props.id === "hero"
+                    ? { ...node, props: { ...node.props, ...hero } }
+                    : node.props.id === "intro"
+                      ? {
+                          ...node,
+                          props: {
+                            ...node.props,
+                            content: [...(node.props.content as unknown[]), inner],
+                          },
+                        }
+                      : node,
+                ),
+              },
+            }
+          : each,
+      ),
+    };
+  }
+
+  it.each([
+    // The Header on the first section (HH-1).
+    ["joined to its first section", variant({ background: "section" }, {})],
+    // A first section filling the window under the Header's own band (HH-4).
+    ["over a section filling the window", variant({}, { height: "screen" })],
+  ])(
+    "with the Header %s: the Header, the first section, an animating section, a section and an element inside it, and the Footer's",
+    async (_, site) => {
+      const built = await buildSite(site, siteLibrary, await loadNodeResources());
+      const home = flat(new TextDecoder().decode(built.files.get("index.html")));
+      for (const id of [
+        "header",
+        "hero",
+        "intro",
+        "inner",
+        "intro-heading",
+        "footer",
+        "footer-menu",
+      ]) {
+        const html = itemHtml(site, siteLibrary, SIZES, "home", id);
+        expect(html, id).toBeDefined();
+        expect(home, id).toContain(flat(html ?? ""));
+      }
+      // Only the page's own sections move with the theme's Animations (#2183, 5.44): drawn alone,
+      // the section inside one doesn't take their entrance, as it doesn't on the page.
+      expect(itemHtml(site, siteLibrary, SIZES, "home", "intro")).toContain("data-wf-entrance");
+      expect(itemHtml(site, siteLibrary, SIZES, "home", "inner")).not.toContain("data-wf-entrance");
+    },
+    scaledTestTimeout(60_000),
+  );
 });
 
 describe("itemHtml: what the export leaves out (3.14)", () => {

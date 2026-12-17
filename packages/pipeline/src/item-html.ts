@@ -1,17 +1,18 @@
 import { DOCUMENT_EXTENSIONS, isChildList, type NodeDoc, type SiteSnapshot } from "@webforge/model";
 import {
-  belowHeaderOf,
   type ComponentLibrary,
   inFooterColumn,
-  joinedHeaderOf,
+  pageContexts,
   renderNodesToHtml,
   withoutAnimations,
-  withPageHeading,
 } from "@webforge/site-components";
 import { pagePrefix, pageRender, renderSiteOf } from "./export-context.js";
 import { formatHtml } from "./html.js";
 import { plannedImage } from "./images.js";
 import { withThanksPage } from "./thanks-page.js";
+
+/** A page's regions, as `renderPage` draws them. */
+const REGIONS = ["header", "content", "footer"] as const;
 
 /** The node `id` among `nodes`, at any depth. */
 function findNode(nodes: readonly NodeDoc[], id: string): NodeDoc | undefined {
@@ -89,29 +90,19 @@ export function itemHtml(
     thanksPage,
     cookieSettings: site.analytics?.consentBanner === true,
   });
-  const node = findNode([...regions.header, ...regions.content, ...regions.footer], nodeId);
-  if (node === undefined) return undefined;
-  // As `renderPage` renders the content: its first section's picture loads first (3.15, SEO-4),
-  // and its first section title is the page's main heading where it has none of its own (#1173).
-  const first = regions.content.find((each) => each.props.hidden !== true)?.props.id;
-  const shown = withPageHeading(regions, library, context);
-  // The Header on its first section (HH-1), which both draw (`renderPage`).
-  const joined = joinedHeaderOf(regions, library, context.looks);
-  // A first section filling the window under the Header's own band (HH-4), as `renderPage`.
-  const below = belowHeaderOf(regions, library, context.looks);
-  const placed = {
-    ...shown,
-    ...(joined === undefined ? {} : { joinedHeader: joined }),
-    ...(below === undefined ? {} : { belowHeader: below }),
-  };
-  const drawn = typeof first === "string" ? { ...placed, firstSection: first } : placed;
-  // Only a page's own sections follow the theme's Animations, as `renderPage` draws them (#2183):
-  // not the Header's or Footer's, nor one inside a section, drawn here alone.
+  const region = REGIONS.find((each) => findNode(regions[each], nodeId) !== undefined);
+  const node = region === undefined ? undefined : findNode(regions[region], nodeId);
+  if (region === undefined || node === undefined) return undefined;
+  // Drawn as `renderPage` draws its region (#2322), where only a page's own sections follow the
+  // theme's Animations (#2183): not one inside a section, drawn here alone.
+  const contexts = pageContexts(regions, library, context);
   const own = regions.content.some((each) => each.props.id === nodeId);
+  const drawn =
+    region === "content" && !own ? withoutAnimations(contexts.content) : contexts[region];
   const html = renderNodesToHtml(
     [node],
     library,
-    own ? drawn : withoutAnimations(drawn),
+    drawn,
     // A section in a Footer column in its column form, as the export draws it there (5.39).
     { inFooterColumn: inFooterColumn(regions.footer, nodeId) },
   );
