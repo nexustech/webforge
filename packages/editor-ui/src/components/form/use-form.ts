@@ -224,9 +224,10 @@ export function itemIssuesOf(
 }
 
 /**
- * Why a held Save is off when the first of `values`' `problems` is a text too long (#2231): "“Name” is too
- * long: shorten it to 40 characters or fewer.", from the schema's limit and the label of the field
- * it's about. Said here once, for every form that holds Save, before its own `holdSave`.
+ * Why a held Save is off when the first of `values`' `problems` is a text too long (#2231):
+ * "“Name” is too long: shorten it to 40 characters or fewer.", from the schema's limit and the
+ * label of the field it's about, or of a list item's field (`devices.0.name`). Said here once, for
+ * every form that holds Save, before its own `holdSave`.
  */
 export function heldTooLong<V extends FormValues>(
   spec: FormSpec<V, unknown>,
@@ -236,9 +237,18 @@ export function heldTooLong<V extends FormValues>(
   const first = problems[0];
   if (first?.maxLength === undefined) return undefined;
   const field = fieldsOf(spec, values).find((each) => concerns(each, first));
-  return field === undefined
+  // In a list, the item's field: its name follows the item's position, as `itemIssuesOf` reads it.
+  const label =
+    field?.kind === "list"
+      ? field.itemFields.find(
+          (each) =>
+            each.name ===
+            String(first.path[(field.path ?? field.name).split(".").length + 1] ?? ""),
+        )?.label
+      : field?.label;
+  return label === undefined
     ? undefined
-    : reason("form.held.tooLong", { label: field.label, max: first.maxLength });
+    : reason("form.held.tooLong", { label, max: first.maxLength });
 }
 
 /** The problems in `issues` that none of `fields` shows, which the form shows above them. */

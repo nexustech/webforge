@@ -59,7 +59,10 @@ function siteSettings(): ListCheck[] {
   return emptiableItemFields(spec, toSettingsForm(settings));
 }
 
-/** Every part of Settings › App, as the window opens it. */
+/**
+ * The parts of Settings › App that its own area registers, as the window opens them. Version
+ * History's and the AI assistant's parts, registered by their own areas, have no list today.
+ */
 function appSettings(): ListCheck[] {
   const registry = createSettingsRegistry();
   registerAppSettings(registry, appSettingsDepsForTest());
@@ -76,7 +79,7 @@ const siteCode = () =>
 describe("a list's item fields are all needed, until a list marks one as optional (#2230)", () => {
   const lists = () => [...siteSettings(), ...siteCode(), ...appSettings()];
 
-  it("looks at every list of the forms that have one", () => {
+  it("looks at every list of Site Settings, Site code and app Settings", () => {
     expect(lists().map(({ list }) => list)).toEqual([
       "general.labels",
       "social.profiles",

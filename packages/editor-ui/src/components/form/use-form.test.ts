@@ -3,7 +3,7 @@ import { act, renderHook } from "@testing-library/react";
 import { t } from "@webforge/i18n";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import type { FormField, FormSpec } from "./form-spec.js";
+import type { FormField, FormSpec, FormValues } from "./form-spec.js";
 import {
   applyListChange,
   changedGroups,
@@ -111,6 +111,28 @@ describe("a text too long (#2231)", () => {
   it("holds Save saying so, with the field's label, when the first problem is a text too long", () => {
     const values = { name: "Rosalind", tags: [], size: "1" };
     expect(heldTooLong(long, values, checkForm(long, values).issues)).toBe(
+      "“Name” is too long: shorten it to 5 characters or fewer.",
+    );
+  });
+
+  it("names a list item's field, not the list, when its text is too long", () => {
+    const listed: FormSpec<{ readonly devices: readonly FormValues[] }, unknown> = {
+      fields: [
+        {
+          kind: "list",
+          name: "devices",
+          label: "Devices",
+          itemLabel: "Device",
+          addLabel: "Add Device",
+          removeLabel: (name) => `Remove ${name}`,
+          itemFields: [{ kind: "text", name: "name", label: "Name" }],
+        },
+      ],
+      schema: z.object({ devices: z.array(z.object({ name: z.string().max(5) })) }),
+      toModel: (each) => each,
+    };
+    const values = { devices: [{ id: "a", name: "Rosalind" }] };
+    expect(heldTooLong(listed, values, checkForm(listed, values).issues)).toBe(
       "“Name” is too long: shorten it to 5 characters or fewer.",
     );
   });
