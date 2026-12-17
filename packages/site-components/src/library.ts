@@ -815,8 +815,7 @@ export function overfillsSlots(
   return false;
 }
 
-/** A slot with nothing in it: it renders nothing. */
-export const EmptySlot: SlotComponent = () => null;
+const EmptySlot: SlotComponent = () => null;
 
 /** The slot component for `name`, or one that renders nothing. */
 export function slotComponent(props: ComponentRenderProps, name: string): SlotComponent {

@@ -22,6 +22,7 @@
       "ignoreBinaries": ["mkfifo"]
     },
     "packages/publish": {
+      "includeEntryExports": true,
       // A system tool: the FTPS tests make their certificate with it, and skip without it (0.3).
       "ignoreBinaries": ["openssl"]
     },
@@ -36,8 +37,9 @@
       // native file from its own path, so bench/dist/ resolves it from here (#2226).
       "ignoreDependencies": ["better-sqlite3"]
     },
-    // An export a package's entry (its index or a subpath) offers must be used outside it (#1994):
-    // what nothing else imports stays inside, or goes.
+    // An export a package's entry (its index or a subpath) offers must be imported by another file
+    // (#1994): what nothing else imports stays inside, or goes. knip takes a package's own entry
+    // below in place of this one, not as well, so each of those sets it too.
     "packages/*": { "includeEntryExports": true },
     // Not yet: #1994's second part trims these two and turns it on for them.
     "packages/model": {},

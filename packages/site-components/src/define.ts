@@ -22,7 +22,7 @@ import {
   type ComponentDef,
   type ComponentLibrary,
   type ComponentRenderProps,
-  EmptySlot,
+  slotComponent,
   textValue,
 } from "./library.js";
 import type {
@@ -533,7 +533,7 @@ function build<const F extends Fields, const Variant extends string = never>(
         id: props.id,
         values,
         slots: Object.fromEntries(
-          slotNames.map((slot) => [slot, props.slots[slot] ?? EmptySlot]),
+          slotNames.map((slot) => [slot, slotComponent(props, slot)]),
         ) as RenderPropsOf<F, Variant>["slots"],
         context: props.context,
       });
