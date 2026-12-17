@@ -118,6 +118,8 @@ export const publish = {
     "This computer can't keep passwords safely, so {appName} can't save one. Unlock your system's keyring (on Linux, GNOME Keyring or KWallet), then try again.",
   "publish.destinations.failed.bad-key": "Choose the private key file again.",
   "publish.destinations.failed.full": "{max} destinations already: remove one to add another.",
+  "publish.destinations.failed.duplicate":
+    "This destination is already in the list. Go back to the list to publish to it.",
   "publish.destinations.failed.unknown": "The destinations couldn't be changed. Try again.",
   // Problems the form words itself.
   "publish.fileTransfer.error.host": "Use the host's name, such as ftp.example.com.",

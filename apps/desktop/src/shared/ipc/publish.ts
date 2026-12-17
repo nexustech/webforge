@@ -120,6 +120,9 @@ const destinationsFailureSchema = siteFailure(
   "bad-key",
   // The site has as many destinations as it may.
   "full",
+  // A new destination the same as one in the list in all but its id (#2522): saved twice, from a
+  // second window, say.
+  "duplicate",
   "unknown",
 );
 
