@@ -66,15 +66,16 @@ function compileFailed(reason: CompileFailure, code?: string): CanvasCssResult {
 }
 
 /**
- * How long the canvas's compile may take before it counts as failed, and its worker is stopped
- * (#2595). The other jobs keep {@link JOB_TIMEOUT_MS}: nothing has measured a burst of the Add
- * panel's or Theme Studio's previews, which count time queued behind each other. A cold
- * start loads the pipeline: on Windows CI the slowest of 693 openings, from Create to the canvas
- * styled with the worker started cold, took 2.2 s (`pnpm ci-openings`, 16–17 Dec 2026), and
- * openings on a loaded developer's machine up to 8.4 s (`e2e/app/budget.ts`). A timeout replaces
- * the worker, so the next try starts cold again: this leaves a slow machine's cold start room,
- * over twice that, while a hung worker is replaced in time for the canvas's next try to show the
- * page well before a person gives up (it was 60 s).
+ * How long a compile may take before it counts as failed, and its worker is stopped (#2595): the
+ * canvas's, and the Add panel's and Theme Studio's previews, which compile the same way. The other
+ * jobs keep {@link JOB_TIMEOUT_MS}. A compile's time counts from when it's sent, so in a burst of
+ * previews each counts its wait behind the others: nothing has measured one, and if one runs out,
+ * the canvas's own compile is tried again. A cold start loads the pipeline: on Windows CI the
+ * slowest of 693 openings, from Create to the canvas styled with the worker started cold, took
+ * 2.2 s (`pnpm ci-openings`, 16–17 Dec 2026), and openings on a loaded developer's machine up to 8.4 s
+ * (`e2e/app/budget.ts`). A timeout replaces the worker, so the next try starts cold again: this
+ * leaves a slow machine's cold start room, over twice that, while a hung worker is replaced in time
+ * for the canvas's next try to show the page well before a person gives up (it was 60 s).
  */
 const COMPILE_TIMEOUT_MS = 20_000;
 
