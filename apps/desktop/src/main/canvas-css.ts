@@ -69,7 +69,8 @@ function compileFailed(reason: CompileFailure, code?: string): CanvasCssResult {
  * How long a compile may take before it counts as failed, and its worker is stopped (#2595): the
  * canvas's, and the Add panel's and Theme Studio's previews, which compile the same way. Compiles go
  * to the worker one at a time, each timed from when it's sent, so a burst of previews counts no
- * time waiting behind each other, and none can make the canvas's run out. The other jobs keep
+ * time waiting behind each other, and none can make the canvas's run out. Jobs of other kinds still
+ * run beside a compile, and can add to its time. The other jobs keep
  * {@link JOB_TIMEOUT_MS}. A cold start loads the pipeline: on Windows CI the slowest of 693
  * openings, from Create to the canvas styled with the worker started cold, took 2.2 s (`pnpm
  * ci-openings`, 16–17 Dec 2026), and openings on a loaded developer's machine up to 8.4 s
@@ -97,16 +98,18 @@ export function createCanvasStyles(
   const request = createWorkerRequests<
     "compile-css" | "class-catalogue" | "class-css" | "item-html"
   >(startWorker, timeoutMs);
-  // The compile last sent or waiting its turn, until it ends (see COMPILE_TIMEOUT_MS). `run` never
-  // rejects: a failure is its answer.
+  // The compile last sent or waiting its turn, until it ends (see COMPILE_TIMEOUT_MS). `run`
+  // answers a failure rather than rejecting, but a rejection would still pass the turn on, never
+  // stopping every compile after it.
   let compiling: Promise<unknown> | undefined;
   const compileInTurn = (job: JobOf<"compile-css">) => {
     const send = () => request.run(job, Math.min(timeoutMs, COMPILE_TIMEOUT_MS));
-    const turn = compiling === undefined ? send() : compiling.then(send);
+    const turn = compiling === undefined ? send() : compiling.then(send, send);
     compiling = turn;
-    void turn.then(() => {
+    const ended = () => {
       if (compiling === turn) compiling = undefined;
-    });
+    };
+    void turn.then(ended, ended);
     return turn;
   };
   return {
