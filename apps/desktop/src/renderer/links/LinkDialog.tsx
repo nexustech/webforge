@@ -1,5 +1,6 @@
 import { FormDialog, type FormField, type FormSchema, type FormSpec } from "@webforge/editor-ui";
 import { type DisabledReasonKey, reason, t } from "@webforge/i18n";
+import { optionsOf } from "@webforge/i18n/components";
 import {
   anchorIdSchema,
   collectionIdSchema,
@@ -300,7 +301,7 @@ function linkSpec(
           kind: "choice",
           name: "kind",
           label: t("link.kind"),
-          options: KINDS.map((kind) => ({ label: t(`link.kind.${kind}`), value: kind })),
+          options: optionsOf("link.kind.", KINDS),
         },
         ...kindFields[values.kind],
       ];

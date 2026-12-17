@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { optionsOf } from "./options.js";
+import { optionsOf } from "./components.js";
 
-describe("optionsOf (#1975)", () => {
+describe("optionsOf (#1975, #2578)", () => {
   it("labels each value by its key in the catalogue, in the values' order", () => {
     expect(optionsOf("field.look.case.", ["normal", "uppercase", "lowercase"] as const)).toEqual([
       { label: "As typed", value: "normal" },

@@ -1,4 +1,4 @@
-import { componentReason, t } from "@webforge/i18n/components";
+import { componentReason, optionsOf, t } from "@webforge/i18n/components";
 import { type Breakpoint, hasLink, type Responsive, resolveResponsive } from "@webforge/model";
 import { createContext, type ReactNode, useContext } from "react";
 import { whereOwnColour } from "../appearance.js";
@@ -28,7 +28,6 @@ import {
   hoverOn,
   PICTURE_HOVER_FIELDS,
 } from "../motion.js";
-import { optionsOf } from "../options.js";
 import { Picture, pictureRatio, placedPicture } from "../picture.js";
 import { opensLarger, PICTURE_LINK_FIELD, pictureLinkAttributes } from "../picture-link.js";
 import { PREVIEW_ATTRIBUTE } from "../previews.js";

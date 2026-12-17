@@ -1,4 +1,4 @@
-import { componentReason, t } from "@webforge/i18n/components";
+import { componentReason, optionsOf, t } from "@webforge/i18n/components";
 import {
   type Breakpoint,
   isResponsiveValue,
@@ -9,7 +9,6 @@ import {
 import { APPEARANCE_GROUP, perDevice } from "./appearance.js";
 import type { BehaviourName } from "./behaviours/index.js";
 import { onAnyDevice } from "./library.js";
-import { optionsOf } from "./options.js";
 import { DEVICES } from "./responsive-classes.js";
 import type { FieldDef } from "./schema.js";
 

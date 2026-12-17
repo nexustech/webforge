@@ -39,6 +39,28 @@ describe("Site Settings' form services (4.2)", () => {
   });
 });
 
+describe("Site Settings' opening hours (#2578)", () => {
+  it("offers the days of the week in order, each labelled by its short name", () => {
+    const settings = defaultSiteSettings("Rosa's Bakery", "en");
+    const spec = siteSettingsSpec(settings, { images: [], imageUrl: () => "" });
+    const fields =
+      typeof spec.fields === "function" ? spec.fields(toSettingsForm(settings)) : spec.fields;
+    const list = fields.find((each) => each.name === "openingHours");
+    if (list?.kind !== "list") throw new Error("no opening hours");
+    const days = list.itemFields.find((each) => each.name === "days");
+
+    expect(days?.kind === "multiChoice" && days.options).toEqual([
+      { label: "Mon", value: "mon" },
+      { label: "Tue", value: "tue" },
+      { label: "Wed", value: "wed" },
+      { label: "Thu", value: "thu" },
+      { label: "Fri", value: "fri" },
+      { label: "Sat", value: "sat" },
+      { label: "Sun", value: "sun" },
+    ]);
+  });
+});
+
 describe("Site Settings' old addresses (#862)", () => {
   const pages: SettingsPage[] = [
     { id: "home", title: "Home", file: "index.html", target: true },

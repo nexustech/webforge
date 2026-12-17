@@ -1,5 +1,6 @@
 import type { EditPanelField } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
+import { optionsOf } from "@webforge/i18n/components";
 import {
   type Bindings,
   bindableSettingSchema,
@@ -81,7 +82,7 @@ export function withBindingChoice(
         label: field.kind === "media" ? t("blog.binding.ownPicture") : t("site.binding.ownText"),
         value: "",
       },
-      ...settings.map((key) => ({ label: t(`site.binding.setting.${key}`), value: key })),
+      ...optionsOf("site.binding.setting.", settings),
       ...items,
     ],
   };
