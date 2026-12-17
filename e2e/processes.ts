@@ -187,9 +187,12 @@ export function orphansOf(
 /**
  * Whether the runner has told this worker to stop (#2563): it sends `__stop__` (playwright 1.64's
  * `common/index.js`), and a lost runner shows as `disconnect`. Watching starts now, and lasts while
- * the worker does. Between projects and at the run's end, the stop comes before the worker's fixtures
- * are torn down. After a test fails, they're torn down inside that test, before any stop: its result
- * and trace aren't sent yet, so the worker mustn't end then.
+ * the worker does. Between projects and at the run's end, the stop comes with no test running,
+ * before the worker's fixtures are torn down. A stop that comes mid-test (the global timeout, an
+ * interrupt) ends that test, and its fixtures are torn down inside it, as they are after a test
+ * fails: its result and trace aren't sent yet, so the worker mustn't end then ({@link
+ * CloseWithinTools.inTest}). close-within.spec.ts checks the installed Playwright still sends
+ * `__stop__` and expects a worker's exit after it, so a new version can't turn this off unseen.
  */
 export function watchForStop(source: Pick<NodeJS.Process, "on"> = process): () => boolean {
   let stopped = false;
@@ -214,22 +217,36 @@ export type CloseWithinTools = {
   readonly list: () => Promise<readonly Listed[]>;
   readonly kill: (id: number, listed: readonly Listed[]) => Promise<void>;
   readonly report: (line: string) => void;
-  /** Whether orphans are ended (#2563): on CI only, where no process is the person's own. */
-  readonly ci: boolean;
+  /**
+   * Whether orphans are ended (#2563): on Windows CI only, where the stall was seen and no process
+   * is the person's own. Elsewhere POSIX gives an orphan to process 1, a model not looked at here.
+   */
+  readonly endsOrphans: boolean;
   /** Whether the runner has told the worker to stop ({@link watchForStop}). */
   readonly stopping: () => boolean;
+  /** Whether a test is running: one stopped mid-test hasn't sent its result and trace yet. */
+  readonly inTest: () => boolean;
   /** Ends the worker, once the lines before it have reached the runner. */
   readonly exit: () => Promise<void>;
 };
 
-/** The real tools, for a worker whose stop `stopping` tells ({@link watchForStop}). */
-export function systemTools(stopping: () => boolean): CloseWithinTools {
+/** Whether orphans are ended on `platform` with CI's variable at `ci` (#2563): Windows CI only. */
+export function endsOrphansOn(platform: NodeJS.Platform, ci: string | undefined): boolean {
+  return platform === "win32" && (ci ?? "") !== "";
+}
+
+/**
+ * The real tools, for a worker whose stop `stopping` tells ({@link watchForStop}), and which `inTest`
+ * tells is in a test (Playwright's `test.info()` answers only in one).
+ */
+export function systemTools(stopping: () => boolean, inTest: () => boolean): CloseWithinTools {
   return {
     list: listProcesses,
     kill: killTree,
     report: (line) => console.error(line),
-    ci: (process.env.CI ?? "") !== "",
+    endsOrphans: endsOrphansOn(process.platform, process.env.CI),
     stopping,
+    inTest,
     exit: async () => {
       // The worker's output reaches the runner by IPC: a moment for the last lines to arrive.
       await new Promise((resolve) => setTimeout(resolve, 1_000));
@@ -241,7 +258,8 @@ export function systemTools(stopping: () => boolean): CloseWithinTools {
 /** How a browser's close ended (#2563): which step, if any, it took. */
 export type CloseOutcome =
   | "closed"
-  | "after Playwright's kill"
+  | "failed"
+  | "past Playwright's kill"
   | "after the limit"
   | "after the orphans"
   | "gave up"
@@ -250,8 +268,9 @@ export type CloseOutcome =
 /**
  * Waits up to `limitMs` for `closing`, the browser's close (#2043, #2329, #2563), and then takes
  * these steps in turn while it still hasn't ended, saying on a line which step it ended after:
- * 1. Closed after `playwrightKillMs` but within the limit: Playwright's own kill of its process
- *    tree ended it.
+ * 1. Ended within the limit: a close that failed says so, and one that ended past
+ *    `playwrightKillMs` says that Playwright's own kill of its process tree, or the close itself,
+ *    ended it (the browser's log, `pw:browser`'s `<kill>`, tells which).
  * 2. Lists the processes again and ends the browser's: each of `recorded` (its processes before it
  *    closed) still running as itself, its id, name and start time all as recorded, since Windows
  *    gives a gone process's id to another within seconds; and the browser's processes under
@@ -260,11 +279,12 @@ export type CloseOutcome =
  *    `afterMs`.
  * 3. Ends the browser's orphans ({@link orphansOf}): processes named as its own, started since the
  *    worker, whose parent is gone, which hold the browser's pipes, so Playwright's close (which
- *    waits for every copy of its stdio pipes to close) never ends (#2563). On CI only; elsewhere it
- *    says what it would have ended. Waits up to `afterMs`.
- * 4. Gives up: once the runner has stopped the worker, a warning on the job names what's still
- *    running and the worker ends, which the runner expects after its stop, so the run goes on.
- *    Before then, it leaves the close to Playwright, and the stall watch (#2043).
+ *    waits for every copy of its stdio pipes to close) never ends (#2563). On Windows CI only;
+ *    elsewhere it says what it would have ended. Waits up to `afterMs`.
+ * 4. Gives up: once the runner has stopped the worker and no test is running, a warning on the job
+ *    names what's still running and the worker ends, which the runner expects after its stop, so
+ *    the run goes on. Before then, or inside a test (whose result and trace come first), it leaves
+ *    the close to Playwright, and the stall watch (#2043).
  */
 export async function closeWithin(
   closing: Promise<unknown>,
@@ -283,13 +303,27 @@ export async function closeWithin(
   const worker = options.worker ?? process.pid;
   const { name } = options;
   const began = Date.now();
-  if (await settlesWithin(closing, options.limitMs)) {
-    const took = Date.now() - began;
-    if (took < options.playwrightKillMs) return "closed";
+  let failure: { readonly error: unknown } | undefined;
+  const watched = closing.then(
+    () => undefined,
+    (error: unknown) => {
+      failure = { error };
+    },
+  );
+  if (await settlesWithin(watched, options.limitMs)) {
+    const seconds = Math.round((Date.now() - began) / 1000);
+    if (failure !== undefined) {
+      const { error } = failure;
+      tools.report(
+        `${name}'s browser's close failed ${seconds} s in (#2563): ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return "failed";
+    }
+    if (Date.now() - began < options.playwrightKillMs) return "closed";
     tools.report(
-      `${name}'s browser closed ${Math.round(took / 1000)} s in, after Playwright's own kill at ${options.playwrightKillMs / 1000} s (#2563).`,
+      `${name}'s browser closed ${seconds} s in, past the ${options.playwrightKillMs / 1000} s at which Playwright kills its process tree: that kill, or the close itself, ended it (#2563).`,
     );
-    return "after Playwright's kill";
+    return "past Playwright's kill";
   }
   const now = await tools.list();
   const found = new Map<number, Listed>();
@@ -323,7 +357,7 @@ export async function closeWithin(
   );
   const orphans = self === undefined ? [] : orphansOf(later, self, names);
   if (orphans.length > 0) {
-    if (tools.ci) {
+    if (tools.endsOrphans) {
       const ids = new Set(orphans.map((each) => each.id));
       for (const each of orphans.filter((orphan) => !ids.has(orphan.parent))) {
         await tools.kill(each.id, later);
@@ -337,7 +371,7 @@ export async function closeWithin(
       }
     } else {
       tools.report(
-        `${name}'s browser still hadn't closed: on CI its orphans would be ended, here they're left as they may be yours: ${named(orphans)} (#2563).`,
+        `${name}'s browser still hadn't closed: on Windows CI its orphans would be ended, here they're left: ${named(orphans)} (#2563).`,
       );
     }
   }
@@ -348,8 +382,14 @@ export async function closeWithin(
     );
     return "left to Playwright";
   }
+  if (tools.inTest()) {
+    tools.report(
+      `${name}'s browser still hadn't closed, and the runner stopped this worker mid-test: that test's result and trace come first, so its close is left to Playwright, and the stall watch (#2043) (#2563).`,
+    );
+    return "left to Playwright";
+  }
   const last = await tools.list();
-  const ended = [...found.values(), ...(tools.ci ? orphans : [])];
+  const ended = [...found.values(), ...(tools.endsOrphans ? orphans : [])];
   const left = ended.filter((each) => stillRunning(each, last));
   const strays =
     self === undefined ? [] : orphansOf(last, self, new Set(last.map((each) => each.name)));

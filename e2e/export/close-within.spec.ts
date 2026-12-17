@@ -1,8 +1,12 @@
 import { EventEmitter } from "node:events";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
 import {
   browserProcesses,
   type CloseWithinTools,
   closeWithin,
+  endsOrphansOn,
   type Listed,
   orphansOf,
   watchForStop,
@@ -43,12 +47,18 @@ function closesOnKill(id: number) {
 
 /**
  * Fake tools: the system's list after the limit (`now`, or one list per listing, the last kept),
- * whether this is CI and whether the runner has stopped the worker, and what was ended, reported
+ * whether orphans are ended (as on Windows CI), whether the runner has stopped the worker and whether
+ * a test is running, and what was ended, reported
  * and exited.
  */
 function tools(
   now: readonly Listed[] | readonly (readonly Listed[])[],
-  options: { ci?: boolean; stopping?: boolean; onKill?: (id: number) => void } = {},
+  options: {
+    ci?: boolean;
+    stopping?: boolean;
+    inTest?: boolean;
+    onKill?: (id: number) => void;
+  } = {},
 ) {
   const lists = (Array.isArray(now[0]) ? now : [now]) as readonly (readonly Listed[])[];
   const ended: number[] = [];
@@ -66,8 +76,9 @@ function tools(
       options.onKill?.(id);
     },
     report: (line) => reported.push(line),
-    ci: options.ci ?? false,
+    endsOrphans: options.ci ?? false,
     stopping: () => options.stopping ?? false,
+    inTest: () => options.inTest ?? false,
     exit: async () => {
       exits += 1;
     },
@@ -187,7 +198,7 @@ test("skips a recorded process whose id and start time are another process's now
   ]);
 });
 
-test("says Playwright's own kill ended a close that took past it, within the limit", async () => {
+test("says a close that ended past Playwright's own kill, within the limit, ended then", async () => {
   const { fake, ended, reported } = tools(TREE);
   const closing = new Promise((resolve) => setTimeout(resolve, 100));
 
@@ -198,10 +209,26 @@ test("says Playwright's own kill ended a close that took past it, within the lim
     tools: fake,
   });
 
-  expect(outcome).toBe("after Playwright's kill");
+  expect(outcome).toBe("past Playwright's kill");
   expect(ended).toEqual([]);
   expect(reported).toEqual([
-    "export-webkit's browser closed 0 s in, after Playwright's own kill at 0.05 s (#2563).",
+    "export-webkit's browser closed 0 s in, past the 0.05 s at which Playwright kills its process tree: that kill, or the close itself, ended it (#2563).",
+  ]);
+});
+
+test("says a close that failed within the limit failed, and ends nothing", async () => {
+  const { fake, ended, reported } = tools(TREE);
+
+  const outcome = await closeWithin(
+    Promise.reject(new Error("Target page, context or browser has been closed")),
+    browserProcesses(TREE, WORKER),
+    { ...fast, limitMs: 2_000, tools: fake },
+  );
+
+  expect(outcome).toBe("failed");
+  expect(ended).toEqual([]);
+  expect(reported).toEqual([
+    "export-webkit's browser's close failed 0 s in (#2563): Target page, context or browser has been closed",
   ]);
 });
 
@@ -232,7 +259,7 @@ const ORPHANED: readonly Listed[] = [
   at(206, 205, "WebKitWebProcess.exe", LATER),
 ];
 
-test("ends the browser's orphans on CI, the top of them only, and says they ended the close", async () => {
+test("ends the browser's orphans on Windows CI, the top of them only, and says they ended the close", async () => {
   const { closing, endsOn } = closesOnKill(205);
   const { fake, ended, reported, exits } = tools([TREE, ORPHANED], {
     ci: true,
@@ -255,14 +282,14 @@ test("ends the browser's orphans on CI, the top of them only, and says they ende
   expect(exits()).toBe(0);
 });
 
-test("only says which orphans it would end when not on CI, where they may be the person's", async () => {
+test("only says which orphans it would end off Windows CI, where they may be the person's", async () => {
   const { fake, ended, reported } = tools([TREE, ORPHANED]);
 
   await closeWithin(never(), browserProcesses(TREE, WORKER), { ...fast, tools: fake });
 
   expect(ended).toEqual([200]);
   expect(reported[1]).toBe(
-    "export-webkit's browser still hadn't closed: on CI its orphans would be ended, here they're left as they may be yours: WebKitWebProcess.exe (205), WebKitWebProcess.exe (206) (#2563).",
+    "export-webkit's browser still hadn't closed: on Windows CI its orphans would be ended, here they're left: WebKitWebProcess.exe (205), WebKitWebProcess.exe (206) (#2563).",
   );
 });
 
@@ -349,6 +376,50 @@ test("never ends the worker before the runner has stopped it: its close is left 
   expect(reported.at(-1)).toBe(
     "export-webkit's browser still hadn't closed, and the runner hasn't stopped this worker: its close is left to Playwright, and the stall watch (#2043) (#2563).",
   );
+});
+
+test("never ends the worker when the runner stopped it mid-test: that test's result and trace come first", async () => {
+  // The global timeout or an interrupt: the stop ends the running test, whose after-hooks tear the
+  // worker's fixtures down inside it, before its result and trace are sent.
+  const { fake, reported, exits } = tools([TREE, ORPHANED], {
+    ci: true,
+    stopping: true,
+    inTest: true,
+  });
+
+  const outcome = await closeWithin(never(), browserProcesses(TREE, WORKER), {
+    ...fast,
+    tools: fake,
+  });
+
+  expect(outcome).toBe("left to Playwright");
+  expect(exits()).toBe(0);
+  expect(reported.at(-1)).toBe(
+    "export-webkit's browser still hadn't closed, and the runner stopped this worker mid-test: that test's result and trace come first, so its close is left to Playwright, and the stall watch (#2043) (#2563).",
+  );
+});
+
+test("ends orphans on Windows CI only", () => {
+  expect(endsOrphansOn("win32", "true")).toBe(true);
+  expect(endsOrphansOn("win32", undefined)).toBe(false);
+  expect(endsOrphansOn("win32", "")).toBe(false);
+  expect(endsOrphansOn("linux", "true")).toBe(false);
+  expect(endsOrphansOn("darwin", "true")).toBe(false);
+});
+
+test("the installed Playwright still stops a worker with __stop__ and expects it to exit after", () => {
+  // watchForStop and the give-up rest on these: a version that renames the message, or reports a
+  // stopped worker's exit as unexpected, fails here rather than turning the give-up off unseen.
+  const playwright = dirname(
+    createRequire(createRequire(import.meta.url).resolve("@playwright/test/package.json")).resolve(
+      "playwright/package.json",
+    ),
+  );
+  const worker = readFileSync(join(playwright, "lib", "common", "index.js"), "utf8");
+  const runner = readFileSync(join(playwright, "lib", "runner", "index.js"), "utf8");
+  expect(worker).toContain('message.method === "__stop__"');
+  expect(worker).toContain('process.on("disconnect"');
+  expect(runner).toContain("unexpectedly: !this._didSendStop");
 });
 
 test("knows the runner has stopped the worker from its stop message, or from losing the runner", () => {

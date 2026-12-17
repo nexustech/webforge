@@ -42,6 +42,16 @@ const BROWSER_CLOSE_LIMIT_MS = 35_000;
 /** When Playwright kills a browser's process tree itself, from its close's start (#2563). */
 const PLAYWRIGHT_KILL_MS = 30_000;
 
+/** Whether a test is running: Playwright's `test.info()` answers only inside one (#2563). */
+function inTest(): boolean {
+  try {
+    base.info();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Playwright's `test`, with motion off unless a test turns it on (#1493). The exported site's specs
  * import `test` from here, never from `@playwright/test` (biome.json says so).
@@ -59,8 +69,9 @@ export const test = base.extend<
   // processes it had started (its GPU process, say), no longer under the worker, held its pipes
   // (#2329). Playwright's close waits for every copy of the browser's stdio pipes to close, with no
   // limit: once, WebKit's close outlived all of this, as an orphan no tree walk finds likely held
-  // one (#2563). So on CI its orphans are ended too, and a close that outlives that ends the worker,
-  // once the runner has stopped it, with a warning on the job. Each step that ends a close says so.
+  // one (#2563). So on Windows CI its orphans are ended too, and a close that outlives that ends the
+  // worker, once the runner has stopped it with no test running, with a warning on the job. Each
+  // step that ends a close says so.
   browserClosesInTime: [
     async ({ browser }, use, workerInfo) => {
       const stopping = watchForStop();
@@ -71,7 +82,7 @@ export const test = base.extend<
         limitMs: BROWSER_CLOSE_LIMIT_MS,
         afterMs: 15_000,
         playwrightKillMs: PLAYWRIGHT_KILL_MS,
-        tools: systemTools(stopping),
+        tools: systemTools(stopping, inTest),
       });
     },
     // Its own limit, since Playwright's for a worker's fixtures is the test's: listing, closing
