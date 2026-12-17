@@ -22,6 +22,7 @@ import {
   parseWindowsProcesses,
   pathsIn,
   scanMachine,
+  WINDOWS_LIST,
   workingDirectory,
 } from "./heavy-run-scan.js";
 
@@ -574,6 +575,24 @@ describe("parsing the process lists", () => {
     ]);
   });
 
+  it("asks PowerShell for UTF-8, so a command line's curly quotes come through as they are (#2568)", () => {
+    // In the console's code page they came back as straight quotes, unescaped, and broke the JSON.
+    expect(
+      WINDOWS_LIST.startsWith("[Console]::OutputEncoding = [System.Text.Encoding]::UTF8;"),
+    ).toBe(true);
+    const json = JSON.stringify([
+      {
+        ProcessId: 6,
+        ParentProcessId: 4,
+        CommandLine: "bash -c 'echo \u201cAbout us\u201d'",
+        Started: null,
+      },
+    ]);
+    expect(parseWindowsProcesses(json)).toEqual([
+      { pid: 6, ppid: 4, command: "bash -c 'echo \u201cAbout us\u201d'", started: undefined },
+    ]);
+  });
+
   it("reads ps's lines, dating each from its elapsed time", () => {
     const now = new Date("2026-11-30T12:00:00Z");
     const text = [
@@ -621,7 +640,7 @@ describe("gathering", () => {
       7,
     );
     expect(calls.at(-1)).toMatch(
-      /^powershell\.exe -NoProfile -NonInteractive -Command Get-CimInstance/,
+      /^powershell\.exe -NoProfile -NonInteractive -Command \[Console\]::OutputEncoding = .*; Get-CimInstance/,
     );
     expect(
       await listProcesses("linux", fake({ ps: "  5  1 00:01 pnpm bench\n" }), new Date()),

@@ -469,8 +469,13 @@ export const systemExecSync: ExecSync = (command, args) => {
   return result.status === 0 ? result.stdout : undefined;
 };
 
-/** PowerShell's process list, with each start time as an ISO date. */
+/**
+ * PowerShell's process list, with each start time as an ISO date. Its output is UTF-8: in the
+ * console's code page Windows PowerShell turns a command line's curly quotes into straight ones,
+ * which ConvertTo-Json left unescaped, and the JSON breaks (#2568).
+ */
 export const WINDOWS_LIST =
+  "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; " +
   "Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,CommandLine," +
   "@{n='Started';e={$_.CreationDate.ToUniversalTime().ToString('o')}} | ConvertTo-Json -Compress";
 
