@@ -10,11 +10,17 @@ import {
 /** The dialog, asking `action` as soon as it shows. */
 function Asking({ action }: { readonly action: SiteWideAction }) {
   const [confirm] = useState(() => {
-    const created = createSiteWideConfirm();
+    const created = createSiteWideConfirm({ askFirst: () => true });
     void created.confirmSiteWide(action);
     return created;
   });
-  return <SiteWideConfirmDialog confirm={confirm} />;
+  // Don't ask me again, as the window gives it (#2543): shown on a question it can skip.
+  return (
+    <SiteWideConfirmDialog
+      confirm={confirm}
+      dontAskAgain={{ label: t("confirm.dontAskAgain"), onConfirmed: () => undefined }}
+    />
+  );
 }
 
 const meta = {
@@ -25,7 +31,10 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Deleting a page the menu links to changes every page (D7). */
+/**
+ * Deleting a page the menu links to changes every page (D7). Undo brings it back, so it offers
+ * Don't ask me again (#2543).
+ */
 export const DeletePage: Story = {
   args: {
     action: {
@@ -34,6 +43,7 @@ export const DeletePage: Story = {
       confirm: t("pages.deleteDialog.confirm"),
       destructive: false,
       affectedPages: 6,
+      skippable: true,
     },
   },
 };
@@ -49,6 +59,7 @@ export const AiAppOffersUnasked: Story = {
       confirm: t("ai.confirm.allow"),
       destructive: false,
       affectedPages: 6,
+      skippable: false,
       allowAlways: () => undefined,
     },
   },
@@ -65,6 +76,7 @@ export const SharedFooterElement: Story = {
       confirm: t("canvas.delete"),
       destructive: false,
       affectedPages: 1,
+      skippable: true,
     },
   },
 };
@@ -115,6 +127,7 @@ export const LongPlan: Story = {
       confirm: t("ai.confirm.allow"),
       destructive: false,
       affectedPages: 152,
+      skippable: false,
     },
   },
 };
@@ -163,6 +176,7 @@ export const AiAppSetsLogo: Story = {
       confirm: t("ai.confirm.allow"),
       destructive: false,
       affectedPages: 6,
+      skippable: false,
       pictures: [
         { label: t("site.settings.logo"), src: LOGO },
         { label: t("site.settings.icon"), src: ICON },

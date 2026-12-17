@@ -1,6 +1,7 @@
 import { t } from "@webforge/i18n";
 import { ImageIcon } from "lucide-react";
 import type { MediaApi } from "../../shared/ipc/media.js";
+import type { AskFirst } from "../editor/ask-first.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import type { PanelRegistry } from "../shell/panels.js";
 import { MediaPanel } from "./MediaPanel.js";
@@ -13,9 +14,10 @@ export function registerMediaPanel(
   panels: PanelRegistry,
   session: EditorSession,
   media: MediaApi,
+  askFirst: AskFirst,
 ): () => void {
   function Media() {
-    return <MediaPanel session={session} media={media} />;
+    return <MediaPanel session={session} media={media} askFirst={askFirst} />;
   }
   return panels.register({
     id: "media",

@@ -4,6 +4,7 @@ import { FilesIcon } from "lucide-react";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
 import type { ChosenPostFiles } from "../../shared/ipc/posts.js";
+import type { AskFirst } from "../editor/ask-first.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { useDocument, useUi } from "../editor/use-document.js";
 import { linkTargets } from "../links/index.js";
@@ -102,6 +103,7 @@ export function pagesPanelActions(
           description: t("pages.deleteDialog.description"),
           confirm: t("pages.deleteDialog.confirm"),
           destructive: false,
+          skippable: true,
           affectedPages: pagesChangedByDeleting(site, pageId),
         })
         .then((confirmed) => {
@@ -198,6 +200,8 @@ export type SitePanelDeps = {
   readonly publishedYear: StoreApi<number | undefined>;
   /** *Import Posts…*'s files and messages (6.10b). */
   readonly imports: PostImports;
+  /** The person's *Ask before changes…* (#2543), which Delete Blog reads. */
+  readonly askFirst: AskFirst;
 };
 
 /**
@@ -207,7 +211,7 @@ export type SitePanelDeps = {
 export function registerSitePanel(
   panels: PanelRegistry,
   session: EditorSession,
-  { siteWide, publishedYear, imports }: SitePanelDeps,
+  { siteWide, publishedYear, imports, askFirst }: SitePanelDeps,
 ): () => void {
   const published = () => publishedYear.getState() !== undefined;
   const actions = pagesPanelActions(session, { siteWide, published, imports });
@@ -230,6 +234,7 @@ export function registerSitePanel(
             shownPageId={shownPageId}
             published={isPublished}
             actions={actions}
+            askFirst={askFirst}
             // A confirmed change waiting for its version to be saved first, after a second
             // (#1949): in the heading's row, so the list doesn't move under the pointer.
             headingAside={

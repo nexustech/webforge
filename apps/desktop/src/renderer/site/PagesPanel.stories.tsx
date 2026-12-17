@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { CollectionId, PageEntry, PageId, SiteDoc } from "@webforge/model";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import { starterSite } from "../../shared/starter-site.js";
-import { LONG_NAMES } from "../testing/fixtures.js";
+import { askFirstForTest, LONG_NAMES } from "../testing/fixtures.js";
 import { PagesPanel, type PagesPanelActions } from "./PagesPanel.js";
 
 const page = (id: string, title: string, extra: Partial<PageEntry> = {}): PageEntry => ({
@@ -69,7 +69,7 @@ const actions: PagesPanelActions = {
 const meta = {
   title: "Panels/Pages",
   component: PagesPanel,
-  args: { site: site(), shownPageId: "about" as PageId, actions },
+  args: { site: site(), shownPageId: "about" as PageId, actions, askFirst: askFirstForTest() },
   // In a panel-sized frame, as in the right column.
   render: (args) => (
     <div className="h-72 w-72 border border-border-strong bg-panel">

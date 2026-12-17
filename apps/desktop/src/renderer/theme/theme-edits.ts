@@ -202,6 +202,7 @@ export async function confirmed(
   const ok = await asks.siteWide.confirmSiteWide({
     ...action,
     destructive: false,
+    skippable: true,
     affectedPages: pageCount(session),
   });
   if (!ok) sayNotChanged(asks);

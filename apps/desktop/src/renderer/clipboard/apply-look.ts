@@ -419,6 +419,7 @@ export function lookConfirmation(change: LookChange, scope: LookScope) {
     description: [changes, ...hidden, ...reach].join(" "),
     confirm: t("look.confirm.apply"),
     destructive: false,
+    skippable: true,
     affectedPages: change.pages.length,
   };
 }

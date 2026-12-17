@@ -76,6 +76,7 @@ export function removeSharedSection(
       description: t("canvas.deleteSharedSection.description"),
       confirm: t("canvas.deleteSharedSection.confirm"),
       destructive: false,
+      skippable: true,
       affectedPages: pages,
     })
     .then((confirmed) => {

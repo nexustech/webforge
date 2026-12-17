@@ -39,6 +39,7 @@ function question(
       action: t(how === "delete" ? "canvas.sharedDelete.title" : "canvas.sharedCut.title", where),
       confirm,
       destructive: false,
+      skippable: true,
       affectedPages: pagesShowing(site, place.region),
     };
   }
@@ -53,6 +54,7 @@ function question(
       description: t("blog.designChange"),
       confirm,
       destructive: false,
+      skippable: true,
       affectedPages: collectionItems(site, place.collection).length,
     };
   }
@@ -73,6 +75,7 @@ function question(
         : t("canvas.sharedSectionChange.many", { copies }),
     confirm,
     destructive: false,
+    skippable: true,
     affectedPages: pages,
   };
 }

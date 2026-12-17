@@ -67,6 +67,8 @@ export const blog = {
   // Renaming a blog, its folder with it, and deleting it while it has no posts (#937).
   "blog.rename": "Rename…",
   "blog.delete": "Delete…",
+  // Delete with Ask before changes… off (#2543): it acts at once, so no "…" (T8).
+  "blog.deleteAtOnce": "Delete",
   "blog.renameDialog.title": "Rename Blog",
   "blog.renameDialog.label": "Name",
   "blog.renameDialog.confirm": "Rename",
@@ -77,6 +79,8 @@ export const blog = {
   "blog.deleteDialog.title": "Delete Blog “{name}”?",
   "blog.deleteDialog.description":
     "It has no posts. Its design and its page of posts go with it, and it leaves the menu. You can undo this.",
+  // Its notice once deleted without asking (#2543): what went with it.
+  "blog.deleteDialog.description.done": "Its page of posts and its menu item went with it",
   "blog.deleteDialog.cancel": "Cancel",
   "blog.deleteDialog.confirm": "Delete Blog",
   "blog.blogItem": "blog “{name}”",

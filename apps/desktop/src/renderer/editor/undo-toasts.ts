@@ -1,10 +1,16 @@
 import type { HistoryEntry } from "@webforge/history";
 import { t } from "@webforge/i18n";
 import type { Announcement, EditKind } from "./editor-session.js";
-import { isApplied, type UndoableHistory, undoEntry } from "./undo-entry.js";
+import { isApplied, isCurrent, type UndoableHistory, undoEntry } from "./undo-entry.js";
 
 /** How long a toast offers Undo before it goes; Undo stays in the title bar and Ctrl/Cmd+Z. */
 export const UNDO_TOAST_DURATION_MS = 6_000;
+
+/**
+ * How long the notice of a change made without its question stays (#2543): longer, as it says what
+ * the question would have, and reaches past the page shown.
+ */
+export const UNASKED_TOAST_DURATION_MS = 10_000;
 
 /** The kinds of change that announce themselves with an Undo toast (D4: deleting, unconfirmed). */
 const ANNOUNCED: ReadonlySet<EditKind> = new Set(["remove"]);
@@ -46,7 +52,9 @@ type ToastSession = {
  * ("Brand colour changed on 6 pages · Undo", LF-15), or in place of the toast it names
  * ("Changed every Button on your site (12) · Undo", M1). `flush` ends a text edit in progress
  * first, so Undo acts on what the person sees. A toast closes as soon as its step is undone some
- * other way (Ctrl/Cmd+Z, Undo History), so it never offers an Undo that would do nothing.
+ * other way (Ctrl/Cmd+Z, Undo History), so it never offers an Undo that would do nothing. The
+ * notice of a change made without its question (#2543) stays longer, and closes as soon as another
+ * step comes after its own, so its Undo never undoes that later change too.
  * Returns a function that stops the toasts.
  */
 export function installUndoToasts(
@@ -55,19 +63,27 @@ export function installUndoToasts(
   flush: () => void = () => undefined,
 ): () => void {
   const watchers = new Set<() => void>();
-  /** What watches the step of each toast shown with an id: replaced, it stops. */
-  const named = new Map<string, () => void>();
+  /**
+   * The toast showing under each name, and what watches its step: replaced, it stops. A name whose
+   * toast has gone gets a new id, as one closing keeps its id until it's gone, and Sonner would close
+   * the new one with it.
+   */
+  const named = new Map<string, { readonly id: string; readonly forget: () => void }>();
+  /** How many fresh ids have been given, so each is new. */
+  let fresh = 0;
   const stopAdded = session.onEntryAdded((entry, kind, announced) => {
     if (announced === false && !ANNOUNCED.has(kind)) {
       return;
     }
     const replaces = typeof announced === "object" ? announced.id : undefined;
-    if (replaces !== undefined) named.get(replaces)?.();
+    const unasked = typeof announced === "object" && announced.unasked === true;
+    const showing = replaces === undefined ? undefined : named.get(replaces);
+    showing?.forget();
     let stopWatching: () => void = () => undefined;
     const forget = () => {
       stopWatching();
       watchers.delete(forget);
-      if (replaces !== undefined && named.get(replaces) === forget) named.delete(replaces);
+      if (replaces !== undefined && named.get(replaces)?.forget === forget) named.delete(replaces);
     };
     const message =
       typeof announced === "string"
@@ -75,13 +91,17 @@ export function installUndoToasts(
         : typeof announced === "object"
           ? announced.message
           : entry.label;
+    const reuse = replaces === undefined ? undefined : (showing?.id ?? `${replaces}:${++fresh}`);
     const id = toasts.show(message, {
-      ...(replaces === undefined ? {} : { id: replaces }),
-      duration: UNDO_TOAST_DURATION_MS,
+      ...(reuse === undefined ? {} : { id: reuse }),
+      duration: unasked ? UNASKED_TOAST_DURATION_MS : UNDO_TOAST_DURATION_MS,
       action: {
         label: t("editor.undo"),
         onClick: () => {
           flush();
+          // Text held on the canvas, ended by the click, is a step after the notice's own: its Undo
+          // would take that too, so it does nothing. The notice has closed by then.
+          if (unasked && !isCurrent(session.history, entry.id)) return;
           undoEntry(session.history, entry.id);
         },
       },
@@ -89,13 +109,16 @@ export function installUndoToasts(
       onAutoClose: forget,
     });
     stopWatching = session.history.state.subscribe(() => {
-      if (!isApplied(session.history, entry.id)) {
+      const offered = unasked
+        ? isCurrent(session.history, entry.id)
+        : isApplied(session.history, entry.id);
+      if (!offered) {
         forget();
         toasts.dismiss(id);
       }
     });
     watchers.add(forget);
-    if (replaces !== undefined) named.set(replaces, forget);
+    if (replaces !== undefined && reuse !== undefined) named.set(replaces, { id: reuse, forget });
   });
   return () => {
     stopAdded();
