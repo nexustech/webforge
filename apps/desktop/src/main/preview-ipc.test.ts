@@ -1,8 +1,7 @@
-import { DEFAULT_THEME, type SiteSnapshot } from "@webforge/model";
+import type { SiteSnapshot } from "@webforge/model";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PreviewJob, PreviewOutcome } from "../shared/export-worker-protocol.js";
 import { previewChannels } from "../shared/ipc/preview.js";
-import type { SiteContent } from "../shared/ipc/site.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { IPC_FAILED } from "./ipc.js";
 import type { PreviewBuilder } from "./preview-builder.js";
@@ -15,22 +14,10 @@ import {
   savePage,
 } from "./preview-ipc.js";
 import type { PreviewBuild, PreviewServer } from "./preview-server.js";
+import { siteContent } from "./site-content.test-helper.js";
 
 /** The site as the renderer sends it, named `name`. */
-const site = (name: string): SiteContent => ({
-  snapshot: {
-    name,
-    language: "en",
-    theme: DEFAULT_THEME,
-    layout: { header: [], footer: [] },
-    pages: [
-      { id: "home", path: "index", title: "Home", doc: { root: { props: {} }, content: [] } },
-    ],
-    media: [],
-  },
-  media: [],
-  documents: [],
-});
+const site = siteContent;
 
 const BASE = "/0123456789abcdef0123456789abcdef/";
 /** The phone's own base, a secret apart from this computer's (S9). */

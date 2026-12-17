@@ -1,11 +1,5 @@
 import { join } from "node:path";
-import {
-  changedDocuments,
-  createSite,
-  DEFAULT_THEME,
-  type SiteDoc,
-  VERSION_NAME_MAX,
-} from "@webforge/model";
+import { changedDocuments, createSite, type SiteDoc, VERSION_NAME_MAX } from "@webforge/model";
 import {
   fillFromSiteZip,
   ProjectStore,
@@ -16,7 +10,6 @@ import {
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { strFromU8, strToU8, zipSync } from "fflate";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { SiteContent } from "../shared/ipc/site.js";
 import { versionsChannels } from "../shared/ipc/versions.js";
 import type { ResponseOf } from "../shared/ipc-api.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
@@ -24,6 +17,7 @@ import { IPC_FAILED } from "./ipc.js";
 import { createOpenQueue } from "./open-queue.js";
 import type { ProjectSession } from "./project-session.js";
 import { sessionForTest } from "./project-session.test-helper.js";
+import { siteContent } from "./site-content.test-helper.js";
 import {
   BEFORE_SITE_WIDE_GAP_MS,
   e2eSlowSaveMs,
@@ -33,20 +27,7 @@ import {
 
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
 /** A version's site as the renderer sends it for its picture (#1561). */
-const CONTENT: SiteContent = {
-  snapshot: {
-    name: "Rosa's Bakery",
-    language: "en",
-    theme: DEFAULT_THEME,
-    layout: { header: [], footer: [] },
-    pages: [
-      { id: "home", path: "index", title: "Home", doc: { root: { props: {} }, content: [] } },
-    ],
-    media: [],
-  },
-  media: [],
-  documents: [],
-};
+const CONTENT = siteContent("Rosa's Bakery");
 
 const tempDir = tempDirFactory("webforge-versions-");
 let dir: string;
