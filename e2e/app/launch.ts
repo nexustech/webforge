@@ -840,7 +840,8 @@ async function canvasShown(page: Page): Promise<void> {
     });
   } catch (error) {
     if (!(error instanceof Error)) throw error;
-    const written = mainOutputs.get(page.context())?.().trim() ?? "";
+    const output = mainOutputs.get(page.context());
+    const written = output === undefined ? "(not captured)" : output().trim();
     throw await sayingInError(
       error,
       "main's output",

@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { t } from "@webforge/i18n";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, within } from "storybook/test";
 import { CanvasCover } from "./CanvasCover.js";
 import { createSiteCssStatus } from "./site-css.js";
 
@@ -53,13 +53,13 @@ export const StylesFailed: Story = {
       return status;
     })(),
   },
-  play: async ({ canvasElement, args }) => {
-    const retried: string[] = [];
-    // Left connected: disconnecting clears `failed`, which would take the state off the screenshot.
-    args.status.connect(() => retried.push("again"));
+  // Try Again itself is tried in CanvasCover.test.tsx: a click here would leave its focus ring on the
+  // screenshot.
+  play: async ({ canvasElement }) => {
     const cover = within(canvasElement);
     await expect(cover.getByRole("alert")).toHaveTextContent(t("canvas.stylesFailed.message"));
-    await userEvent.click(cover.getByRole("button", { name: t("canvas.stylesFailed.retry") }));
-    await expect(retried).toEqual(["again"]);
+    await expect(
+      cover.getByRole("button", { name: t("canvas.stylesFailed.retry") }),
+    ).toBeInTheDocument();
   },
 };

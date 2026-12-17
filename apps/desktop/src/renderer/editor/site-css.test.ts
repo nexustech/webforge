@@ -656,7 +656,7 @@ describe("connectSiteCss", () => {
   it("handles a compile call that rejects, and tries again after the next change", async () => {
     const session = sessionWith();
     const compile = vi.fn(() => Promise.reject(new Error("IPC failed")));
-    connectSiteCss(createFakeEngine(), session, compile);
+    connectSiteCss(createFakeEngine(), session, compile, createSiteCssStatus());
     await Promise.resolve();
 
     session.history.run("Changed site name", (draft) => {
@@ -798,6 +798,8 @@ describe("connectSiteCss", () => {
     expect(status.failed.getState()).toBe(true);
 
     status.retry();
+    // The cover says it's opening again at once, not the failure (CanvasCover).
+    expect(status.failed.getState()).toBe(false);
     expect(compile).toHaveBeenCalledTimes(2);
     await reply(1);
 
@@ -813,6 +815,21 @@ describe("connectSiteCss", () => {
     status.retry();
     expect(compile).toHaveBeenCalledOnce();
     expect(status.failed.getState()).toBe(false);
+  });
+
+  it("sends nothing after it's stopped, a change sent early by Try again included", async () => {
+    const { session, compile, reply, status, stop } = setup(() => failed(false));
+    await reply(0);
+    session.history.run("Changed theme", (draft) => {
+      draft.theme = { ...DEFAULT_THEME, preset: "dark" };
+    });
+    // Sends the change with it, before its wait is over, and fails for good.
+    status.retry();
+    await reply(1);
+    stop();
+    vi.advanceTimersByTime(SITE_CSS_DEBOUNCE_MS);
+
+    expect(compile).toHaveBeenCalledTimes(2);
   });
 
   it("stops listening and ignores late answers once stopped", async () => {
@@ -837,7 +854,7 @@ describe("connectSiteCss", () => {
       async (_request: CanvasCssRequest): Promise<CanvasCssResult> => failed(false),
     );
 
-    connectSiteCss(createFakeEngine(), session, compile)();
+    connectSiteCss(createFakeEngine(), session, compile, createSiteCssStatus())();
 
     expect(compile).toHaveBeenCalledOnce();
     expect(compile.mock.calls[0]?.[0].candidates).toContain("site-section");

@@ -71,7 +71,8 @@ describe("createCanvasStyles' compileCss", () => {
     const result = compile(request([]));
     fake.send({ message: "outcome", id: "not a number", outcome: { type: "css", css: 1 } });
 
-    expect(await result).toEqual({ status: "failed", retry: false });
+    // The next try's job starts a new worker (#2595).
+    expect(await result).toEqual({ status: "failed", retry: true });
     expect(fake.worker.kill).toHaveBeenCalled();
   });
 
@@ -84,6 +85,34 @@ describe("createCanvasStyles' compileCss", () => {
 
     expect(await result).toEqual({ status: "failed", retry: true });
     expect(fake.worker.kill).toHaveBeenCalled();
+  });
+
+  it("gives the canvas's compile 20 s and the other jobs 60 s (#2595)", async () => {
+    const fake = fakeWorker();
+    const styles = createCanvasStyles(() => fake.worker);
+
+    const catalogue = styles.classCatalogue(DEFAULT_THEME);
+    const css = styles.compileCss(request([]));
+    let caught: unknown = "pending";
+    void catalogue.then((answer) => {
+      caught = answer;
+    });
+    await vi.advanceTimersByTimeAsync(20_000);
+
+    expect(await css).toEqual({ status: "failed", retry: true });
+    // Its worker is stopped with it, which fails the catalogue then too: so the catalogue alone.
+    expect(caught).toEqual({ status: "failed" });
+    const alone = fakeWorker();
+    const others = createCanvasStyles(() => alone.worker);
+    const slow = others.classCatalogue(DEFAULT_THEME);
+    let answered = false;
+    void slow.then(() => {
+      answered = true;
+    });
+    await vi.advanceTimersByTimeAsync(59_999);
+    expect(answered).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await slow).toEqual({ status: "failed" });
   });
 
   it("fails what was pending when the worker exits, then starts a new one", async () => {
@@ -288,8 +317,9 @@ describe("createCanvasStyles after another kind's answer (#1989)", () => {
     old.answer({ type: "css", id: old.jobs[0]?.id, css: ".btn{}", bodyClass: "" });
 
     expect(await catalogue).toEqual({ status: "failed" });
-    // The canvas's CSS asked meanwhile fails too: the canvas keeps the styles it has (site-css).
-    expect(await css).toEqual({ status: "failed", retry: false });
+    // The canvas's CSS asked meanwhile fails too: the canvas keeps the styles it has, or asks
+    // again if it has none yet (site-css, #2595).
+    expect(await css).toEqual({ status: "failed", retry: true });
     expect(old.worker.kill).toHaveBeenCalledOnce();
 
     const next = styles.compileCss(request(["btn"]));

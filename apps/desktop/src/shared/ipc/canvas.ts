@@ -32,9 +32,10 @@ const canvasCssResultSchema = z.discriminatedUnion("status", [
   z.strictObject({
     status: z.literal("failed"),
     /**
-     * Whether the same request may pass if sent again (#2595): the worker exited, couldn't start
-     * or ran out of time, and the next job starts a new one. Not when the compile itself failed
-     * or the worker's answer was wrong, which fail the same way each time.
+     * Whether the same request may pass if sent again (#2595): the worker exited, couldn't start,
+     * ran out of time or sent a wrong message, and the next job starts a new one. Not when the
+     * compile itself failed, the job was invalid or main's handler threw, which fail the same way
+     * each time.
      */
     retry: z.boolean(),
   }),

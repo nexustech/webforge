@@ -45,20 +45,26 @@ describe("the canvas's cover (#1013)", () => {
     expect(cover(shown.container)).not.toBeNull();
   });
 
-  it("shows the page anyway when the styles never come, and logs it", () => {
+  it("says the styles failed when they haven't come in time, never showing the page unstyled, and logs it (#2595)", () => {
     vi.useFakeTimers();
-    const { container } = render(
-      <CanvasCover engine={createFakeEngine({ unstyled: true })} status={createSiteCssStatus()} />,
-    );
+    const engine = createFakeEngine({ unstyled: true });
+    const { container } = render(<CanvasCover engine={engine} status={createSiteCssStatus()} />);
     act(() => vi.advanceTimersByTime(CANVAS_COVER_TIMEOUT_MS - 1));
-    expect(cover(container)).not.toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
 
     act(() => vi.advanceTimersByTime(1));
-    expect(cover(container)).toBeNull();
+    expect(cover(container)).not.toBeNull();
+    expect(screen.getByRole("alert").textContent).toContain(
+      "This page couldn't be shown with its theme, but your work is saved.",
+    );
     expect(failures).toHaveBeenCalledWith("canvas.styles", expect.any(Error));
+
+    // The styles a later try of the canvas's brings take it away.
+    act(() => engine.showStyled());
+    expect(cover(container)).toBeNull();
   });
 
-  it("covers the canvas again once its styles have failed for good, saying so, with Try Again (#2595)", () => {
+  it("says so once the styles have failed for good, and Try Again says it's opening until they come or fail again (#2595)", () => {
     vi.useFakeTimers();
     const status = createSiteCssStatus();
     const retried = vi.fn();
@@ -66,21 +72,41 @@ describe("the canvas's cover (#1013)", () => {
     const { container } = render(
       <CanvasCover engine={createFakeEngine({ unstyled: true })} status={status} />,
     );
-    // The cover has given up waiting, as it does when the styles are slow (above).
-    act(() => vi.advanceTimersByTime(CANVAS_COVER_TIMEOUT_MS));
-    expect(cover(container)).toBeNull();
-
+    // Every try failed before the wait was over.
+    act(() => vi.advanceTimersByTime(10_000));
     act(() => status.failed.setState(true, true));
-    expect(cover(container)).not.toBeNull();
     expect(screen.getByRole("alert").textContent).toContain(
       "This page couldn't be shown with its theme, but your work is saved.",
     );
+    // Said once: no wait runs while it says so.
+    act(() => vi.advanceTimersByTime(CANVAS_COVER_TIMEOUT_MS));
+    expect(failures).not.toHaveBeenCalled();
+
     fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
     expect(retried).toHaveBeenCalledOnce();
+    // Opening again, with nothing to press twice, for the whole wait again.
+    expect(cover(container)).not.toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
+    act(() => vi.advanceTimersByTime(CANVAS_COVER_TIMEOUT_MS - 1));
+    expect(screen.getByRole("status").textContent).toBe("Opening your site…");
+    expect(screen.queryByRole("alert")).toBeNull();
 
-    // The styles a later try brings take it away.
-    act(() => status.failed.setState(false, true));
-    expect(cover(container)).toBeNull();
+    // Failed again: said again.
+    act(() => status.failed.setState(true, true));
+    expect(screen.getByRole("button", { name: "Try Again" })).not.toBeNull();
+  });
+
+  it("says it's opening again after Try Again, then that the styles failed once the wait is over again", () => {
+    vi.useFakeTimers();
+    render(
+      <CanvasCover engine={createFakeEngine({ unstyled: true })} status={createSiteCssStatus()} />,
+    );
+    act(() => vi.advanceTimersByTime(CANVAS_COVER_TIMEOUT_MS));
+    fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    act(() => vi.advanceTimersByTime(CANVAS_COVER_TIMEOUT_MS));
+    expect(screen.getByRole("alert")).not.toBeNull();
   });
 
   it("covers the canvas before it has an engine", () => {

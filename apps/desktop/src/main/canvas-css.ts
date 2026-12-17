@@ -40,11 +40,12 @@ type CompileFailure = JobFailure | "css-failed" | "families-failed";
 
 /**
  * Whether a compile that failed as `reason` may pass if sent again (#2595). A worker that exited,
- * couldn't start or be reached, or ran out of time is replaced by the next job, and the downloaded
- * fonts are listed again. The worker's own `unexpected` too: the compile catches its own failures
- * (`css-failed`), so a job that throws past it is the process's fault, not the site's. Not an
- * invalid message or job, the compile's own failure, or a channel closed as the app quits, which
- * fail the same way each time.
+ * couldn't start or be reached, ran out of time or sent a message that isn't the channel's is
+ * replaced by the next job: a message another kind of job's answer broke fails every job waiting
+ * on that worker, the canvas's too. The downloaded fonts are listed again. The worker's own
+ * `unexpected` too: the compile catches its own failures (`css-failed`), so a job that throws past
+ * it is the process's fault, not the site's. Not an invalid job, the compile's own failure, or a
+ * channel closed as the app quits, which fail the same way each time.
  */
 function worthRetrying(reason: CompileFailure): boolean {
   return (
@@ -52,6 +53,7 @@ function worthRetrying(reason: CompileFailure): boolean {
     reason === "worker-start-failed" ||
     reason === "worker-unreachable" ||
     reason === "timeout" ||
+    reason === "invalid-worker-message" ||
     reason === "unexpected" ||
     reason === "families-failed"
   );
@@ -64,7 +66,9 @@ function compileFailed(reason: CompileFailure, code?: string): CanvasCssResult {
 }
 
 /**
- * How long one job may take before it counts as failed, and its worker is stopped (#2595). A cold
+ * How long the canvas's compile may take before it counts as failed, and its worker is stopped
+ * (#2595). The other jobs keep {@link JOB_TIMEOUT_MS}: nothing has measured a burst of the Add
+ * panel's or Theme Studio's previews, which count time queued behind each other. A cold
  * start loads the pipeline: on Windows CI the slowest of 693 openings, from Create to the canvas
  * styled with the worker started cold, took 2.2 s (`pnpm ci-openings`, 16–17 Dec 2026), and
  * openings on a loaded developer's machine up to 8.4 s (`e2e/app/budget.ts`). A timeout replaces
@@ -73,6 +77,9 @@ function compileFailed(reason: CompileFailure, code?: string): CanvasCssResult {
  * page well before a person gives up (it was 60 s).
  */
 const COMPILE_TIMEOUT_MS = 20_000;
+
+/** How long any other job may take before it counts as failed, and its worker is stopped. */
+const JOB_TIMEOUT_MS = 60_000;
 
 /**
  * The canvas's styles, from one long-lived utility process (see {@link createWorkerRequests}), so
@@ -83,7 +90,7 @@ const COMPILE_TIMEOUT_MS = 20_000;
  */
 export function createCanvasStyles(
   startWorker: () => WorkerProcess,
-  timeoutMs = COMPILE_TIMEOUT_MS,
+  timeoutMs = JOB_TIMEOUT_MS,
   families?: (theme: ThemeTokens) => Promise<CatalogueFont[]>,
 ): CanvasStyles {
   const request = createWorkerRequests<
@@ -98,7 +105,10 @@ export function createCanvasStyles(
       } catch (error) {
         return compileFailed("families-failed", errorCode(error));
       }
-      const result = await request.run({ type: "compile-css", ...css, families: used });
+      const result = await request.run(
+        { type: "compile-css", ...css, families: used },
+        Math.min(timeoutMs, COMPILE_TIMEOUT_MS),
+      );
       if (!result.ok) return compileFailed(result.reason);
       const { outcome } = result;
       return outcome.type === "css"

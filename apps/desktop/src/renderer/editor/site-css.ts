@@ -37,8 +37,9 @@ export const SITE_CSS_DEBOUNCE_MS = 300;
 
 /**
  * How long the canvas waits before it sends a failed compile again, after each failure in a row
- * that may pass on another try (#2595): four more tries over 15 s, as `CanvasCover` gives up
- * waiting. After the last, it waits for the next change or Try again.
+ * that may pass on another try (#2595): four more tries, 15 s of waiting between them on top of the
+ * tries' own time. After the last, it waits for the next change or Try again. `CanvasCover` says
+ * the styles failed at 15 s whatever the tries' progress, and goes if a later one passes.
  */
 export const SITE_CSS_RETRY_DELAYS_MS: readonly number[] = [1_000, 2_000, 4_000, 8_000];
 
@@ -50,7 +51,7 @@ export const SITE_CSS_RETRY_DELAYS_MS: readonly number[] = [1_000, 2_000, 4_000,
 export type SiteCssStatus = {
   /** `true` once the compiles have stopped with nothing shown; `false` once styles are shown. */
   readonly failed: StoreApi<boolean>;
-  /** Asks the connected canvas for its styles again, from the first try. */
+  /** Asks the connected canvas for its styles again, from the first try, and clears `failed`. */
   readonly retry: () => void;
   /** Answers `retry` with `again` until the returned function is called. */
   readonly connect: (again: () => void) => () => void;
@@ -62,7 +63,10 @@ export function createSiteCssStatus(): SiteCssStatus {
   let again: (() => void) | undefined;
   return {
     failed,
-    retry: () => again?.(),
+    retry: () => {
+      failed.setState(false, true);
+      again?.();
+    },
     connect: (next) => {
       again = next;
       return () => {
@@ -391,7 +395,7 @@ export function connectSiteCss(
   engine: CanvasEngine,
   session: EditorSession,
   compile: CompileCanvasCss,
-  status: SiteCssStatus = createSiteCssStatus(),
+  status: SiteCssStatus,
 ): Unsubscribe {
   /**
    * What was last sent to compile: the theme (any token change makes a new one), the classes and
@@ -480,6 +484,9 @@ export function connectSiteCss(
   });
 
   const update = () => {
+    // From a try, Try again or a page's collection: a debounced change waiting is sent with this,
+    // and its timer mustn't outlive the canvas.
+    if (timer !== null) clearTimeout(timer);
     timer = null;
     const site = session.history.document.getState();
     let candidates: string[];
