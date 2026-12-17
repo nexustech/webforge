@@ -1,5 +1,12 @@
 import { t } from "@webforge/i18n";
-import { type ComponentProps, type RefObject, useEffect, useRef } from "react";
+import {
+  type ComponentProps,
+  createContext,
+  type RefObject,
+  useContext,
+  useEffect,
+  useRef,
+} from "react";
 import { Toaster as Sonner } from "sonner";
 import { LoadingSpinner } from "./loading.js";
 
@@ -18,6 +25,15 @@ export function inToasts(target: EventTarget | null): boolean {
 }
 
 /**
+ * Stories only (#2553): inside it, a {@link Toaster} keeps a toast that sets no time of its own until
+ * it's closed, so a story's screenshot shows it however late it's taken, where Sonner would close it
+ * after 4 s. The Storybook preview wraps every story in it (`.storybook/preview.tsx`); the package
+ * doesn't export it, so the app never has it. A time the toast sets itself, or one passed to the
+ * Toaster, still wins: such a story passes `Infinity` itself (the undo notices', 6 s and 10 s).
+ */
+export const ToastsStayInStories = createContext(false);
+
+/**
  * Where toasts appear (Undo toasts, "Site exported"). Sonner styles the toasts from the theme
  * tokens. Show a toast with `toast()` from this package.
  *
@@ -30,6 +46,7 @@ export function Toaster({
 }: Omit<ComponentProps<typeof Sonner>, "theme"> & { readonly theme: "dark" | "light" }) {
   const host = useRef<HTMLDivElement>(null);
   useFocusBackFromNotices(host);
+  const stay = useContext(ToastsStayInStories);
   return (
     <div ref={host} className="contents">
       <Sonner
@@ -54,6 +71,7 @@ export function Toaster({
             cancelButton: "bg-secondary! text-secondary-foreground!",
           },
         }}
+        {...(stay ? { duration: Number.POSITIVE_INFINITY } : {})}
         {...props}
       />
     </div>
