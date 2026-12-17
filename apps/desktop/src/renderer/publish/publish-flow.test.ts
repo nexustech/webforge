@@ -268,6 +268,22 @@ describe("publishTo (4.5, F-PB-2)", () => {
     setFailureLog(undefined);
   });
 
+  it("says publishing didn't work when it fails once started, and logs it once (#2077)", async () => {
+    const failures: string[] = [];
+    setFailureLog(async (context) => {
+      failures.push(context);
+    });
+    const { flow, api } = flowOf();
+    flow.flushCanvas.mockImplementationOnce(() => {
+      throw new Error("gone");
+    });
+    await publishTo(flow, destination);
+    setFailureLog(undefined);
+    expect(api.publish).not.toHaveBeenCalled();
+    expect(failures).toEqual(["publish"]);
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith("Publishing didn't work. Publish again.");
+  });
+
   it("says so when the call itself fails, and reports it", async () => {
     const failures: string[] = [];
     setFailureLog(async (context) => {

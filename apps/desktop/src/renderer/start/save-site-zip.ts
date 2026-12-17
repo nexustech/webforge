@@ -1,8 +1,8 @@
 import { toast } from "@webforge/editor-ui";
 import { reason, t } from "@webforge/i18n";
 import type { SaveSiteZipResult } from "../../shared/ipc-contract.js";
+import { callMain } from "../call-main.js";
 import type { Area, WindowContext } from "../editor/areas.js";
-import { reportFailure } from "../log.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { availability, type CommandRegistry } from "../shell/commands.js";
 import { siteSession } from "../storage/index.js";
@@ -36,10 +36,11 @@ export function registerSaveSiteZipCommand(
   const run = async () => {
     registry.update(COMMAND_IDS.saveSiteZip, availability(reason("site.zip.saving")));
     try {
-      tell(await save());
-    } catch (error) {
-      reportFailure("site.saveZip", error);
-      toast.error(t("site.zip.saveFailed"));
+      const saved = await callMain(save, {
+        context: "site.saveZip",
+        failed: t("site.zip.saveFailed"),
+      });
+      if (saved !== undefined) tell(saved);
     } finally {
       registry.update(COMMAND_IDS.saveSiteZip, { enabled: true });
     }

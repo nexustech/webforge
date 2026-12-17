@@ -1,9 +1,8 @@
-import { toast } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { graphemes } from "@webforge/model";
 import { HELP_SEARCH_MOST, type HelpApi, type HelpTarget } from "../../shared/ipc/help.js";
+import { openThroughMain } from "../call-main.js";
 import { disposers } from "../editor/disposers.js";
-import { reportFailure } from "../log.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import type { CommandRegistry } from "../shell/commands.js";
 import { bundledHelpLibrary, type HelpLibrary } from "./help-library.js";
@@ -27,15 +26,13 @@ function searchCut(search: string): string {
  * a Help target holds is cut to fit (#1938).
  */
 export function openHelpWith(help: Pick<HelpApi, "open">, target: HelpTarget): void {
-  help
-    .open(target.search === undefined ? target : { ...target, search: searchCut(target.search) })
-    .then((opened) => {
-      if (!opened) toast.error(t("help.openFailed"));
-    })
-    .catch((error: unknown) => {
-      reportFailure("help.open", error);
-      toast.error(t("help.openFailed"));
-    });
+  void openThroughMain(
+    () =>
+      help.open(
+        target.search === undefined ? target : { ...target, search: searchCut(target.search) },
+      ),
+    { context: "help.open", failed: t("help.openFailed") },
+  );
 }
 
 /**

@@ -89,7 +89,7 @@ function setUp(
   const settings = createSettingsRegistry();
   const showSettings = vi.spyOn(settings, "show").mockResolvedValue(true);
   const showPanel = vi.spyOn(panels, "show");
-  const saveIgnored = vi.fn();
+  const saveIgnored = vi.fn(async () => true);
   const commands = { run: vi.fn(() => true) };
   const openGuide = vi.fn();
   const pageSettings = { show: vi.fn() };
@@ -139,7 +139,7 @@ describe("Site Check's first-time tip (5.4a, OB-4)", () => {
       pageSettings: { show: vi.fn() },
       openGuide: vi.fn(),
       ignored: [],
-      saveIgnored: vi.fn(),
+      saveIgnored: vi.fn(async () => true),
       onMustFixSeen,
     });
     const SiteCheck = panels.list()[0]?.component;
