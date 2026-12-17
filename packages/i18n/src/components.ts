@@ -49,9 +49,9 @@ export function t<K extends ComponentMessageKey>(
 /**
  * A field's or a list's options from its values, each labelled by the key `prefix` + value (#1975,
  * #2578): `optionsOf("field.look.size.", SIZES)`. A value may be a number, as a font weight is
- * (#2586). The prefix ends in a dot, which is how
- * `pnpm ui-strings` counts the keys it starts as read (#1976), and every key it makes must be in
- * the catalogue, the editor's words or the site components', or the call doesn't compile.
+ * (#2586). The prefix ends in a dot, which is how `pnpm ui-strings` counts the keys it starts as
+ * read (#1976), and every key it makes must be in the catalogue, the editor's words or the site
+ * components', or the call doesn't compile.
  */
 export function optionsOf<const Prefix extends `${string}.`, const Value extends string | number>(
   prefix: Prefix,

@@ -645,24 +645,35 @@ describe("the file-transfer form's lists, each value labelled by its key (#2586)
     ]);
   });
 
-  it("offers a password or a private key file to sign in over SFTP", () => {
-    setUp(
-      {
-        protocol: "sftp",
-        host: "sftp.rosasbakery.co.uk",
-        user: "rosa",
-        folder: "/site",
-        signIn: "password",
-      },
-      fakePublish(),
-      { hostKey: HOST_KEY },
-    );
-    const group = screen.getByRole("radiogroup", { name: "Sign in with" });
-    // Each radio found by its words is the group's radio in that place; picking one is tried
-    // above ("A private key file").
-    const named = ["A password", "A private key file"].map((name) =>
-      within(group).getByRole("radio", { name }),
-    );
-    expect(within(group).getAllByRole("radio")).toEqual(named);
-  });
+  it.each([
+    ["password", "A password"],
+    ["key", "A private key file"],
+  ] as const)(
+    "offers a password or a private key file to sign in over SFTP, %s as %s",
+    (signIn, words) => {
+      setUp(
+        {
+          protocol: "sftp",
+          host: "sftp.rosasbakery.co.uk",
+          user: "rosa",
+          folder: "/site",
+          signIn,
+        },
+        fakePublish(),
+        { hostKey: HOST_KEY },
+      );
+      const group = screen.getByRole("radiogroup", { name: "Sign in with" });
+      // Each radio found by its words is the group's radio in that place, and a destination's
+      // `signIn` picks the radio with its words: the value, order and words of each.
+      const named = ["A password", "A private key file"].map((name) =>
+        within(group).getByRole("radio", { name }),
+      );
+      expect(within(group).getAllByRole("radio")).toEqual(named);
+      expect(
+        named
+          .filter((radio) => radio.getAttribute("aria-checked") === "true")
+          .map((radio) => radio.textContent),
+      ).toEqual([words]);
+    },
+  );
 });
