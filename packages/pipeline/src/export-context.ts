@@ -66,7 +66,7 @@ export type BuildWarning = {
 };
 
 /** Collection `id` of `collections`, or the first one: what Latest posts lists (6.10b). */
-const postsOf =
+export const postsOf =
   (collections: NonNullable<SiteSnapshot["collections"]>) =>
   (id?: string): SiteCollection | undefined =>
     id === undefined ? collections[0] : collections.find((each) => each.id === id);

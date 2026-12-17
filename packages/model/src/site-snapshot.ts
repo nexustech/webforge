@@ -96,7 +96,7 @@ export type SitePage = {
 };
 
 /** {@link SitePage}'s item: the values its bound elements show. Empty fields are left out. */
-export type SiteItem = {
+type SiteItem = {
   readonly values: Readonly<Record<string, ItemValue>>;
 };
 
@@ -149,7 +149,7 @@ export type MediaItem = {
  * A document in Media that a page links to (1.28, F-ED-24): the export copies it unchanged to
  * `files/<name>.<extension>`. Documents nothing links to aren't in the snapshot.
  */
-export type DocumentItem = {
+type DocumentItem = {
   readonly id: string;
   /** Base name of the exported file, e.g. `price-list` → `files/price-list.pdf`. */
   readonly name: string;
@@ -252,7 +252,7 @@ type SiteBusiness = {
 };
 
 /** {@link SiteSnapshot}'s search engines and sharing. */
-export type SiteSearch = {
+type SiteSearch = {
   readonly allowIndexing: boolean;
   readonly includeSitemap: boolean;
   readonly readableByAi: boolean;

@@ -11,6 +11,7 @@ import { chooseFromMenu, chooseFromSubmenu, submenuItems } from "./menus.js";
 import { saveStatus } from "./save-status.js";
 import { coloursOf, type Point } from "./screen-colour.js";
 import { type RendererWindow, stubFileDialogs } from "./sites.js";
+import { createFromTemplate, TEMPLATES } from "./templates.js";
 import { expect, test } from "./test.js";
 
 // The start screen (F-SITE-1, F-SITE-2): new → edit → quit → reopen from the Recent list.
@@ -29,6 +30,12 @@ const canvas = (page: Page) => editor(page).canvas;
  * page's picture for the Recent list, each with its own timeout (5 s and 5 s).
  */
 const CLOSE_SITE_WAIT = 15_000;
+
+/**
+ * The templates whose home pages take longest to picture (#2129): Shop's, the largest page of the
+ * largest site, and Salon's, with the largest image any template's home page has (230 KB).
+ */
+const SLOWEST_PICTURES = [TEMPLATES[5], TEMPLATES[1]] as const;
 
 /** `page`, the window of an app started without a site, once it shows the start screen. */
 async function startScreen(page: Page): Promise<Page> {
@@ -115,8 +122,6 @@ test("pictures the home page for the Recent list, not the editor with its select
   await expect(page.getByRole("heading", { name: "Get started" })).toBeVisible({
     timeout: CLOSE_SITE_WAIT,
   });
-  // The home page drawn for its picture has gone again.
-  await expect(page.locator("[data-site-picture]")).toHaveCount(0);
   const picture = page.getByRole("listitem").filter({ hasText: "Rosa's Bakery" }).locator("img");
   await expect(picture).toHaveAttribute("src", /^data:image\/jpeg;base64,/);
   // The home page's top 1280 × 800, as the export draws it: never the canvas, whose shape is the
@@ -148,6 +153,36 @@ test("pictures the home page for the Recent list, not the editor with its select
   );
   expect(apart).toBeGreaterThan(6);
 });
+
+for (const template of SLOWEST_PICTURES) {
+  test(`pictures the ${template.title} site's home page off screen in time for the Recent list (#2129)`, async ({
+    app,
+    page: start,
+    folder,
+  }) => {
+    const page = await startScreen(start);
+    await stubFileDialogs(app, join(folder, "Mine.wforge"));
+    await createFromTemplate(page, template);
+    await waitForCanvas(page);
+
+    const started = Date.now();
+    await chooseFromMenu(app, page, "File", "Close Site");
+    await expect(page.getByRole("heading", { name: "Get started" })).toBeVisible({
+      timeout: CLOSE_SITE_WAIT,
+    });
+    const ms = Date.now() - started;
+    // Saved, then its home page built alone and drawn off screen: the site switch waits 5 s for the
+    // picture, and goes on without one after that (`site-switch.ts`). The time is reported, not
+    // judged (a shared machine's isn't a measure): the picture below shows it came within the 5 s.
+    const line = `File › Close Site with the ${template.title} site's picture: ${ms} ms`;
+    test.info().annotations.push({ type: "timing", description: line });
+    console.log(`[timing] ${line}`);
+    await expect(page.getByRole("listitem").first().locator("img")).toHaveAttribute(
+      "src",
+      /^data:image\/jpeg;base64,/,
+    );
+  });
+}
 
 /** Opens the Theme tab, for its Animations row (5.46). */
 async function animationsRow(page: Page) {

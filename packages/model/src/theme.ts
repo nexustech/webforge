@@ -71,7 +71,7 @@ export const OWN_COLORS_MAX = 200;
  * One of the person's own colours (TC-1a, #1217): its id, which references use (`own-<id>`, so a
  * rename changes none of them), its name, and its colour.
  */
-export const ownColorSchema = z.strictObject({
+const ownColorSchema = z.strictObject({
   id: ownColorIdSchema,
   name: z.string().trim().min(1).max(OWN_COLOR_NAME_MAX),
   color: oklchSchema,
@@ -106,28 +106,28 @@ export const LINK_UNDERLINES = ["always", "hover"] as const;
  * How headings are set (2.13d, PH2-15): as written, in capitals, or in small capitals. Capitals
  * and small capitals get a little tracking of their own on top of {@link HEADING_TRACKINGS}.
  */
-export const HEADING_CASES = ["normal", "uppercase", "small-caps"] as const;
+const HEADING_CASES = ["normal", "uppercase", "small-caps"] as const;
 
 /** The letter spacing of headings (2.13d): tighter, as the font has it, or wider. */
-export const HEADING_TRACKINGS = ["tight", "normal", "wide"] as const;
+const HEADING_TRACKINGS = ["tight", "normal", "wide"] as const;
 
 /**
  * How cards look (2.13d): Features, Stats, Team and Testimonials cards. Flat on the second surface
  * (as they always were), outlined on the page with a border, or raised on the page with a shadow.
  */
-export const CARD_STYLES = ["flat", "outlined", "raised"] as const;
+const CARD_STYLES = ["flat", "outlined", "raised"] as const;
 
 /** The corners of photos (2.13d): square, the theme's box corners (as always), or softer. */
-export const IMAGE_CORNERS = ["square", "rounded", "soft"] as const;
+const IMAGE_CORNERS = ["square", "rounded", "soft"] as const;
 
 /**
  * How a page's sections follow one another (2.13d): all on the page's surface, or every second one
  * on the second surface. A section with colours of its own keeps them.
  */
-export const SECTION_RHYTHMS = ["plain", "alternating"] as const;
+const SECTION_RHYTHMS = ["plain", "alternating"] as const;
 
 /** Corner sizes, smallest first (C4: people choose a size, never a value). */
-export const RADIUS_TOKENS = ["none", "s", "m", "l", "xl", "full"] as const;
+const RADIUS_TOKENS = ["none", "s", "m", "l", "xl", "full"] as const;
 
 /** Text sizes, smallest first, as Tailwind names them. */
 export const TEXT_SIZES = [

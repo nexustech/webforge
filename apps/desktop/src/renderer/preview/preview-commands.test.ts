@@ -62,6 +62,7 @@ function setUp(phone: PhoneAddress = { status: "ready", url: "http://192.168.1.2
       phoneStoppedListeners.add(listener);
       return () => phoneStoppedListeners.delete(listener);
     },
+    onSitePicture: () => () => undefined,
   };
   const phoneState = createStore<PhoneState>(() => ({ status: "closed" }));
   const notify = vi.fn();
@@ -186,6 +187,7 @@ describe("registerPreviewCommands: the site's code (#649)", () => {
       openVersion: vi.fn<PreviewApi["openVersion"]>(async () => "opened"),
       savePage: vi.fn<PreviewApi["savePage"]>(async () => ({ status: "canceled" })),
       onPhoneStopped: () => () => undefined,
+      onSitePicture: () => () => undefined,
     };
     const remove = registerPreviewCommands(registry, {
       session,

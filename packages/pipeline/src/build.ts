@@ -23,6 +23,7 @@ import {
   ENLARGE_ATTRIBUTE,
   highlightsSectionInView,
   mediaUsedBy,
+  postPicturesShownBy,
   type RenderedPage,
   type ResolvedImage,
   renderPage,
@@ -39,11 +40,12 @@ import {
   type PageRenderFiles,
   pagePrefix,
   pageRender,
+  postsOf,
   type RenderSite,
   renderSiteOf,
 } from "./export-context.js";
 import { BODY_CLASS, iconLinks, pageDocument, type SiteIcon } from "./html.js";
-import { processImage, UndecodableImageError } from "./images.js";
+import { type ImageOriginal, pictureImage, processImage, UndecodableImageError } from "./images.js";
 import { htmlToMarkdown } from "./markdown.js";
 import { minifiedCss, minifiedHtml, minifiedJs } from "./minify.js";
 import { netlifyFormNames } from "./netlify-forms.js";
@@ -240,7 +242,17 @@ type BuildRun = {
   /** Which of the site's own code goes in (#649): none in a preview and all otherwise, when left out. */
   readonly runsCode?: RunsCode | undefined;
   readonly host?: "netlify" | undefined;
+  /** A build for a picture of one page only, in a preview (#2129): see {@link PictureOnly}. */
+  readonly pictureOnly?: PictureOnly | undefined;
 };
+
+/**
+ * A preview's build for a picture of one page (#2129): a site's in the Recent list, a version's
+ * (#1561). Only `page` is written, with the Header, Footer and stylesheet it needs; its images go
+ * in as Media keeps them, not made into WebP and their sizes (`pictureImage`); no favicon or share
+ * picture. Never an export's or a publish's: {@link buildEvents} refuses it there.
+ */
+export type PictureOnly = { readonly page: string };
 
 const sha256 = (data: string | Uint8Array) => createHash("sha256").update(data).digest("hex");
 
@@ -315,6 +327,8 @@ function collectUsed(
   site: SiteSnapshot,
   library: ComponentLibrary,
   analytics: SiteSnapshot["analytics"],
+  /** A picture's build (#2129): only the posts its page shows, not every post's picture. */
+  forPicture: boolean,
 ) {
   let behaviours: ReturnType<typeof behavioursUsedBy>;
   let mediaIds: Set<string>;
@@ -343,8 +357,11 @@ function collectUsed(
     // The pictures of posts their Blog's design shows (6.10a).
     for (const id of site.pages.flatMap(itemPicturesShown)) mediaIds.add(id);
     // And every published post's picture, which Latest posts' cards and the Blog's own pages
-    // show whether or not its design does (6.10b).
-    for (const id of collectionPictures(site.collections)) mediaIds.add(id);
+    // show whether or not its design does (6.10b); for a picture, the posts its page lists.
+    const postPictures = forPicture
+      ? postPicturesShownBy(allNodes(site), library, postsOf(site.collections ?? []))
+      : collectionPictures(site.collections);
+    for (const id of postPictures) mediaIds.add(id);
     documentIds = documentsLinkedBy(allNodes(site), library);
     // Documents the navigation menu links to are exported too.
     for (const item of site.menu?.items.flatMap((entry) =>
@@ -362,6 +379,12 @@ function collectUsed(
   }
   return { behaviours, mediaIds, documentIds };
 }
+
+/** Makes an image's files and how pages place it; none if its original can't be read. */
+type MakeImage = (
+  item: MediaItem,
+  original: ImageOriginal,
+) => Promise<Awaited<ReturnType<typeof processImage>>>;
 
 /** The images a site's pages show, as the image stage made them. */
 type ImagesMade = {
@@ -384,6 +407,9 @@ async function* imageStage(
   site: SiteSnapshot,
   mediaIds: ReadonlySet<string>,
   resources: PipelineResources,
+  /** Makes each image's files: an export's sizes and WebP, or a picture's one file (#2129). */
+  makeImage: MakeImage = (item, original) =>
+    processImage(item, original, resources.codecs, { cache: resources.imageCache }),
 ): AsyncGenerator<BuildEvent, ImagesMade> {
   const { files, warnings, signal } = state;
   const images = new Map<string, ResolvedImage>();
@@ -418,8 +444,7 @@ async function* imageStage(
   for (const id of imageIds) {
     const processed = yield* step(
       site.media.find((media) => media.id === id),
-      (item) =>
-        processImage(item, originalOf(item), resources.codecs, { cache: resources.imageCache }),
+      (item) => makeImage(item, originalOf(item)),
     );
     if (processed === undefined) {
       missing.add(id);
@@ -597,10 +622,11 @@ export function renderKeyOf(site: RenderSite, files: PageRenderFiles): string {
 /** What the render stage draws pages with, beyond the site and its components. */
 type RenderInputs = {
   readonly files: PageRenderFiles;
-  readonly caches: BuildRun["caches"];
   /** The page cache of this kind of build, if it keeps one. */
   readonly pageCache: Map<string, RenderedRegions> | undefined;
   readonly preview: boolean;
+  /** The pages to render: the site's all, or a picture's one (#2129). */
+  readonly pages: readonly SitePage[];
 };
 
 /**
@@ -617,7 +643,7 @@ async function* renderStage(
   { readonly rendered: DrawnPage[]; readonly keptPages: Map<string, RenderedRegions> }
 > {
   const { warnings, signal } = state;
-  const { caches, pageCache, preview, files } = inputs;
+  const { pageCache, preview, files, pages } = inputs;
   // What every page's render reads besides the page itself, once for the build (#1996).
   const renderSite = renderSiteOf(site);
   /** Renders `page`'s regions: its Header, content and Footer, as `pageRender` sets them up. */
@@ -626,7 +652,8 @@ async function* renderStage(
     // The one static renderer (ADR 0005), whose render functions the canvas draws with too.
     return { ...renderPage(regions, library, context), warnings: found };
   };
-  const sharedKey = caches === undefined ? "" : renderKeyOf(renderSite, files);
+  // No page cache (a picture's build, #2129): no keys to work out.
+  const sharedKey = pageCache === undefined ? "" : renderKeyOf(renderSite, files);
   // A page links to the others and its files `../` per folder up. The "Page not found" page is
   // served at any missing address, folders deep too, so its links start at the site's root, `/`
   // (F-ED-20): never the web address, so it works on whatever host serves it (a host's own
@@ -636,12 +663,14 @@ async function* renderStage(
   const prefixOf = (page: SitePage) => pagePrefix(page, rootPrefix);
   const keptPages = new Map<string, RenderedRegions>();
   const rendered: DrawnPage[] = [];
-  for (const [done, page] of site.pages.entries()) {
+  for (const [done, page] of pages.entries()) {
     stopIfCancelled(signal);
-    yield { stage: "pages", done, total: site.pages.length };
+    yield { stage: "pages", done, total: pages.length };
     const prefix = prefixOf(page);
     const key =
-      caches === undefined ? undefined : sha256(`${sharedKey}\n${prefix}\n${JSON.stringify(page)}`);
+      pageCache === undefined
+        ? undefined
+        : sha256(`${sharedKey}\n${prefix}\n${JSON.stringify(page)}`);
     const regions = (key === undefined ? undefined : pageCache?.get(key)) ?? render(page, prefix);
     if (key !== undefined) keptPages.set(key, regions);
     warnings.push(...regions.warnings);
@@ -972,6 +1001,10 @@ export async function* buildEvents(
     throw new BuildError("invalid-site", parsed.error.message);
   }
   const preview = run.mode === "preview";
+  const picture = run.pictureOnly;
+  if (picture !== undefined && !preview) {
+    throw new BuildError("invalid-site", "Only a preview builds a picture's page alone");
+  }
   // The site's own code that may run (#649, S1 and S6): a preview runs none of it unless its caller
   // says, as the editor doesn't, so a site file can't run a script in the person's browser unasked.
   const runsCode = run.runsCode ?? (preview ? RUNS_NO_CODE : RUNS_ALL_CODE);
@@ -1003,12 +1036,28 @@ export async function* buildEvents(
   // Google Analytics and its consent banner (3.8, B4), never in a preview: it would count the
   // person's own visits.
   const analytics = preview ? undefined : site.analytics;
-  const { behaviours, mediaIds, documentIds } = collectUsed(site, library, analytics);
+  // A picture's build (#2129): the one page drawn, and what it uses.
+  const pages =
+    picture === undefined ? site.pages : site.pages.filter((page) => page.path === picture.page);
+  // A page the site doesn't have (a draft, left out): no picture, rather than one of nothing.
+  if (pages.length === 0) {
+    throw new BuildError("invalid-site", "The page to picture isn't one the site has");
+  }
+  const { behaviours, mediaIds, documentIds } = collectUsed(
+    { ...site, pages },
+    library,
+    analytics,
+    picture !== undefined,
+  );
+  // A picture's images as Media keeps them, and no favicon or share picture, which it doesn't show.
   const { images, missing, icons, shareImages } = yield* imageStage(
     state,
-    site,
+    picture === undefined ? site : { ...site, icon: undefined, pages: [] },
     mediaIds,
     resources,
+    picture === undefined
+      ? undefined
+      : (item, original) => pictureImage(item, original, resources.codecs),
   );
   const documentPaths = await documentStage(state, site, documentIds, resources);
   const {
@@ -1023,7 +1072,9 @@ export async function* buildEvents(
   } = await codeStage(state, site, behaviours, minify, resources);
 
   // The page cache of this kind of build, which this build's pages replace once it's done.
-  const pageCache = caches?.pages[preview ? "preview" : "export"];
+  // Not a picture's, which renders one page: the preview's pages would go from it.
+  const pageCache =
+    picture === undefined ? caches?.pages[preview ? "preview" : "export"] : undefined;
   // Render every page, then compile one stylesheet from all the classes they use.
   const { rendered, keptPages } = yield* renderStage(state, site, library, {
     files: {
@@ -1035,9 +1086,9 @@ export async function* buildEvents(
       cookieSettings: analytics?.consentBanner === true,
       netlifyForms,
     },
-    caches,
     pageCache,
     preview,
+    pages,
   });
   const { cssOptions, cssPath, extras } = yield* styleStage(state, site, rendered, {
     analytics,

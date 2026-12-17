@@ -15,7 +15,7 @@ import { netlifyFeature } from "./netlify-ipc.js";
 import { hasAddress, phoneAddressFor } from "./network-address.js";
 import type { PageCapture } from "./page-capture.js";
 import { createPreviewBuilder } from "./preview-builder.js";
-import { createPreview, previewFeature, writePageFile } from "./preview-ipc.js";
+import { createPreview, type Preview, previewFeature, writePageFile } from "./preview-ipc.js";
 import { createPreviewServer } from "./preview-server.js";
 import type { ProjectSession } from "./project-session.js";
 import { publishDestinationsFeature } from "./publish-destinations-ipc.js";
@@ -119,16 +119,8 @@ export function siteOutput(deps: SiteOutputDeps) {
         write: writePageFile,
       },
     }),
-    /**
-     * A version's picture (#1561): the page drawn from a build of its own, off screen, as a page
-     * saved as a picture is, the top of it as a site's picture is (`SITE_PICTURE`).
-     */
-    pictureOf: async (sessionId: string, site: SiteContent, page: PreviewPage) =>
-      (
-        await preview.render(sessionId, site, page, (url) =>
-          drawPage(url, SITE_PICTURE.width, "thumbnail"),
-        )
-      )?.data,
+    // A version's picture (#1561), and a site's in the Recent list (#2129).
+    pictureOf: picturesWith(preview, drawPage),
     // The open site's publish destinations (4.4a): the list in its file, sign-ins in the keychain.
     destinations: publishDestinationsFeature({
       site: (sessionId) => session.site(sessionId),
@@ -171,4 +163,27 @@ export function siteOutput(deps: SiteOutputDeps) {
       secrets,
     }),
   };
+}
+
+/**
+ * A page's picture (#1561, #2129): drawn off screen from a build for a picture alone (`forPicture`,
+ * the pipeline's `PictureOnly`), as a page saved as a picture is, and the top of it kept as a
+ * site's picture is (`SITE_PICTURE`). An aborted `signal` gives it up (`Preview.render`).
+ */
+export function picturesWith(preview: Pick<Preview, "render">, drawPage: PageCapture) {
+  return async (
+    sessionId: string,
+    site: SiteContent,
+    page: PreviewPage,
+    signal?: AbortSignal,
+  ): Promise<Uint8Array | undefined> =>
+    (
+      await preview.render(
+        sessionId,
+        site,
+        page,
+        (url) => drawPage(url, SITE_PICTURE.width, "thumbnail"),
+        { signal, forPicture: true },
+      )
+    )?.data;
 }

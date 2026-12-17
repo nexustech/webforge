@@ -99,6 +99,7 @@ export {
   documentsLinkedBy,
   mediaUsedBy,
   pageContexts,
+  postPicturesShownBy,
   renderNodesToHtml,
   renderPage,
   UnknownComponentError,

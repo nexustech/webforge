@@ -13,7 +13,7 @@ import { registerDomain } from "./ipc.js";
 import { log, logFailure } from "./log.js";
 import type { CaptureKind, PageCapture } from "./page-capture.js";
 import { isCurrent, type PreviewDeps, pageUrl } from "./preview-deps.js";
-import { buildOnce, createDrawing } from "./preview-drawing.js";
+import { buildOnce, createDrawing, type RenderOptions } from "./preview-drawing.js";
 import { createOpening } from "./preview-opening.js";
 import { createAddressWatch } from "./preview-phone.js";
 import { VERSION_PATH } from "./preview-server.js";
@@ -54,13 +54,17 @@ export type Preview = {
   /**
    * Draws `page` of `site` as it is now with `draw`, given the page's address (5.22): built once,
    * by a builder of its own, as a version is, and served apart from the live preview while it's
-   * drawn. `undefined` when it couldn't be built or served; one drawing at a time.
+   * drawn. `undefined` when it couldn't be built or served; one drawing at a time. A `signal`
+   * aborted gives it up: before its turn, nothing is built; while it builds, its builder closes.
+   * `forPicture` builds the page alone, its images as Media keeps them (#2129, the pipeline's
+   * `PictureOnly`): for a site's or a version's picture, never a page saved as a picture or a PDF.
    */
   render<T>(
     sessionId: string,
     site: SiteContent,
     page: PreviewPage,
     draw: (url: string) => Promise<T>,
+    options?: RenderOptions,
   ): Promise<T | undefined>;
   /** Stops the server and the builder: the site closed, or the app quits. */
   close(): Promise<void>;

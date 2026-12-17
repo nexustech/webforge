@@ -4,13 +4,13 @@ import type { SelectOption } from "../ui/select.js";
 import type { SecretKind } from "./password-input.js";
 
 /** One choice a field offers, its label already translated: a select's option, and maybe kept. */
-export type FieldChoice = SelectOption & {
+type FieldChoice = SelectOption & {
   /** A value saved before that is shown only while it's the value, as it's no longer offered. */
   readonly kept?: true;
 };
 
 /** One image a form's image choice offers (2.21): a Media image's id, name and thumbnail. */
-export type ImageChoiceOption = {
+type ImageChoiceOption = {
   readonly value: string;
   /** Already translated, or the image's own name. */
   readonly label: string;

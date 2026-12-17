@@ -314,7 +314,7 @@ export type BundledFile = {
 };
 
 /** The longest name of a bundled file. */
-export const BUNDLED_FILE_MAX = 100;
+const BUNDLED_FILE_MAX = 100;
 
 /** Validates {@link BundledFile}: an https:// address, and a plain file name of its own. */
 export const bundledFileSchema: z.ZodType<BundledFile> = z.strictObject({
