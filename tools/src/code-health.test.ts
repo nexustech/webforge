@@ -239,6 +239,8 @@ describe("pnpm code-health (#2276)", () => {
     expect(() => readSnapshot(newer)).toThrow(/mediumLines/);
   });
 
+  // While SETTINGS is read through the strict schema on loading, a mismatch fails the import
+  // first; this guards that reading's removal.
   it("knows every setting it measures by, and no other (#2299)", () => {
     expect(snapshotSchema.shape.settings.keyof().options.toSorted()).toEqual(
       Object.keys(SETTINGS).toSorted(),

@@ -43,14 +43,16 @@ const settingsSchema = z.strictObject({
  * through {@link settingsSchema} when the module loads, so a setting the schema lacks fails every
  * run rather than going uncompared (#2299).
  */
-export const SETTINGS = settingsSchema.parse({
-  productRule: PRODUCT_RULE_VERSION,
-  largeLines: 400,
-  veryLargeLines: 1000,
-  duplicateMinLines: 10,
-  duplicateMinTokens: DUPLICATE_MATCHING.minTokens,
-  duplicateFormats: DUPLICATE_MATCHING.formats,
-});
+export const SETTINGS = Object.freeze(
+  settingsSchema.parse({
+    productRule: PRODUCT_RULE_VERSION,
+    largeLines: 400,
+    veryLargeLines: 1000,
+    duplicateMinLines: 10,
+    duplicateMinTokens: DUPLICATE_MATCHING.minTokens,
+    duplicateFormats: DUPLICATE_MATCHING.formats,
+  }),
+);
 
 /** The code's health at one commit, as `--json` writes it and `--compare` reads it. */
 export const snapshotSchema = z.object({
