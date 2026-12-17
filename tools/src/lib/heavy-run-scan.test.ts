@@ -581,13 +581,111 @@ describe("parsing the process lists", () => {
       WINDOWS_LIST.startsWith("[Console]::OutputEncoding = [System.Text.Encoding]::UTF8;"),
     ).toBe(true);
     // Recorded on the shared machine: in the code page, a command line's curly quotes came back
-    // straight and unescaped, so the list didn't parse. In UTF-8 they come through as they are.
+    // straight and unescaped, so the list didn't parse (now its record is kept, unreadable: #2571).
+    // In UTF-8 they come through as they are.
     const codePage = `[{"ProcessId":6,"ParentProcessId":4,"CommandLine":"bash -c 'echo "About us"'","Started":null}]`;
-    expect(() => parseWindowsProcesses(codePage)).toThrow();
+    expect(parseWindowsProcesses(codePage)).toMatchObject([{ pid: 6, unreadable: true }]);
     const utf8 = `[{"ProcessId":6,"ParentProcessId":4,"CommandLine":"bash -c 'echo \u201cAbout us\u201d'","Started":null}]`;
     expect(parseWindowsProcesses(utf8)).toEqual([
       { pid: 6, ppid: 4, command: "bash -c 'echo \u201cAbout us\u201d'", started: undefined },
     ]);
+  });
+
+  describe("with a record that doesn't parse (#2571)", () => {
+    const quick = tree("check-quick");
+    /**
+     * The recorded check:quick tree as {@link WINDOWS_LIST} prints it, one record to a process,
+     * with `edit` applied to record `index`'s text.
+     */
+    const listed = (index: number, edit: (record: string) => string) =>
+      `[${quick
+        .map((each, at) => {
+          const record = JSON.stringify({
+            ProcessId: each.pid,
+            ParentProcessId: each.ppid,
+            CommandLine: each.command,
+            Started: each.started?.toISOString() ?? null,
+          });
+          return at === index ? edit(record) : record;
+        })
+        .join(",")}]`;
+    /** A command line's quotes left unescaped, as #2568's curly quotes came back. */
+    const unescaped = (record: string) =>
+      record.replace('","Started":', ' echo "About us"","Started":');
+
+    it.each([
+      ["first", 0],
+      ["in the middle", 5],
+      ["last", quick.length - 1],
+    ])("keeps it, %s, and reads the rest", (_where, index) => {
+      const read = parseWindowsProcesses(listed(index, unescaped));
+      expect(read.map((each) => each.pid)).toEqual(quick.map((each) => each.pid));
+      read.forEach((each, at) => {
+        if (at === index) {
+          expect(each).toEqual({
+            pid: quick[at]?.pid,
+            ppid: quick[at]?.ppid,
+            command: `${quick[at]?.command} echo "About us"`,
+            started: undefined,
+            unreadable: true,
+          });
+        } else if (at === index + 1) {
+          // It may be a piece of the one before's command line, so it is marked.
+          expect(each).toEqual({ ...quick[at], unreadable: true });
+        } else {
+          expect(each).toEqual(quick[at]);
+        }
+      });
+      expect(found(read)).toEqual(found(quick));
+    });
+
+    it("is cut where its command line holds a record's start, losing and joining none", () => {
+      // Unescaped, a command line can hold `},{"ProcessId":`, where the records are split.
+      const fake = '},{"ProcessId":999,"ParentProcessId":1,"CommandLine":"pnpm bench';
+      const read = parseWindowsProcesses(
+        listed(5, (record) => record.replace('"CommandLine":"', `"CommandLine":"x ${fake} `)),
+      );
+      const pids = quick.map((each) => each.pid);
+      expect(read.map((each) => each.pid)).toEqual([...pids.slice(0, 6), 999, ...pids.slice(6)]);
+      expect(read.filter((each) => each.unreadable).map((each) => each.pid)).toEqual([
+        pids[5],
+        999,
+      ]);
+      expect(read.slice(7)).toEqual(quick.slice(6));
+    });
+
+    it("keeps a single process, listed as an object", () => {
+      const one = '{"ProcessId":4,"ParentProcessId":0,"CommandLine":"echo "hi"","Started":null}';
+      expect(parseWindowsProcesses(one)).toEqual([
+        { pid: 4, ppid: 0, command: 'echo "hi"', started: undefined, unreadable: true },
+      ]);
+    });
+
+    it("fails when no record can be read, showing how the output starts, not a command line", () => {
+      expect(() => parseWindowsProcesses("Get-CimInstance : Access denied\r\n")).toThrow(
+        `PowerShell's process list couldn't be read: 33 characters, starting "Get-CimInstance : Access denied".`,
+      );
+      const noPid = '[{"ProcessId":"4","CommandLine":"pnpm e2e my-bakery"}]';
+      expect(() => parseWindowsProcesses(noPid)).toThrow(
+        `${noPid.length} characters, starting "[{\\"ProcessId\\":\\"4\\",".`,
+      );
+    });
+
+    it("is still found by the scan when it names a heavy run, which warns of it by pid and program", async () => {
+      const warned: string[] = [];
+      const runs = await scanMachine({
+        platform: "win32",
+        exec: async (command) => (command === "powershell.exe" ? listed(0, unescaped) : undefined),
+        isCheckout,
+        warn: (text) => warned.push(text),
+      });
+      expect(runs.map(({ run, worktree }) => ({ run, worktree }))).toEqual(found(quick));
+      expect(warned).toEqual([
+        "2 process records couldn't be read whole: pid 43752 (pwsh), pid 27572 (pnpm). A heavy run named in one still counts.",
+      ]);
+      // Nothing of a command line but its program: it can hold a site's text or a path.
+      expect(warned.join()).not.toMatch(/About us|check:quick|Program Files/);
+    });
   });
 
   it("reads ps's lines, dating each from its elapsed time", () => {

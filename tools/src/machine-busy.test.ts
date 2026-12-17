@@ -17,6 +17,7 @@ import {
   runNode,
   serverFactory,
 } from "./lib/heavy-run-lock.test-helper.js";
+import { scanMachine } from "./lib/heavy-run-scan.js";
 import { claimedCommand, holderIn, report } from "./machine-busy.js";
 
 // The scan itself, and its recorded process trees, are tested in lib/heavy-run-scan.test.ts.
@@ -98,6 +99,20 @@ describe("report", () => {
       "  port 28733 of the heavy-run lock's didn't answer in time, as a heavy run's may not on a " +
         "busy machine",
     ]);
+  });
+
+  it("is busy, exit 1, with a run named in a process record that couldn't be read (#2571)", async () => {
+    // Its quotes left unescaped: before #2571 the whole list failed to parse, and the exit was 2.
+    const list =
+      '[{"ProcessId":10,"ParentProcessId":1,"CommandLine":"pnpm check:quick "x"","Started":null}]';
+    const runs = await scanMachine({
+      platform: "win32",
+      exec: async (command) => (command === "powershell.exe" ? list : undefined),
+    });
+    expect(report(runs, STREAM_C)).toMatchObject({
+      text: expect.stringMatching(/^1 heavy run is going on this machine:\n {2}check:quick/),
+      exitCode: 1,
+    });
   });
 
   it("counts one run as one", () => {

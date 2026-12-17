@@ -179,7 +179,7 @@ if (import.meta.main) {
     const runs =
       process.env.WEBFORGE_HEAVY_RUN_SCAN === "0"
         ? []
-        : await scanMachine({ platform: process.platform });
+        : await scanMachine({ platform: process.platform, warn: (text) => console.error(text) });
     const found = holderIn(ports, runs.length > 0);
     for (const warning of found.warnings) console.error(warning);
     const here = resolve(import.meta.dirname, "../..").replaceAll("\\", "/");
