@@ -50,7 +50,7 @@ const team = defineSection({
     items: starterItems(
       "TeamMember",
       "team-member",
-      [0, 1, 2].map(() => ({
+      Array.from({ length: 3 }, () => ({
         name: t("starter.teamMemberName"),
         role: t("starter.teamMemberRole"),
         text: `<p>${t("starter.teamMemberText")}</p>`,

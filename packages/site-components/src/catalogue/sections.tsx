@@ -10,6 +10,7 @@ import {
   contentWidthClass,
   defineSection,
   narrowerWidth,
+  PLAIN_TEXT_FIELD,
   TEXT_FIELD,
   TITLE_FIELD,
 } from "../frame.js";
@@ -157,7 +158,7 @@ const hero = defineSection({
   })),
   fields: {
     title: TITLE_FIELD,
-    text: { kind: "text", label: t("field.text"), inline: true },
+    text: PLAIN_TEXT_FIELD,
     buttonLabel: { kind: "text", label: t("field.buttonLabel") },
     buttonLink: { kind: "link", label: t("field.buttonLink"), button: "buttonLabel" },
     // A second button beside the first, empty until given text (HH-5). Its link is a button's, so
@@ -453,7 +454,7 @@ const callToAction = defineSection({
   variants: optionsOf("field.ctaLayout.", CTA_LAYOUTS),
   fields: {
     title: TITLE_FIELD,
-    text: { kind: "text", label: t("field.text"), inline: true },
+    text: PLAIN_TEXT_FIELD,
     buttonLabel: { kind: "text", label: t("field.buttonLabel") },
     buttonLink: { kind: "link", label: t("field.buttonLink"), button: "buttonLabel" },
   },

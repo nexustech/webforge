@@ -167,22 +167,21 @@ type SectionHeaderPlace =
   | { readonly align?: never; readonly bare: true };
 
 /**
- * A section's header (#1997): its title and, when it has one, its intro under it, in one wrapper
- * aligned `start` (the default), `centre` or `narrow`. `bare` draws them without a wrapper, for a
- * section whose own column is the header's (the Text section's).
+ * A section's header (#1997): its title and its intro under it, in one wrapper aligned `start`
+ * (the default), `centre` or `narrow`; `bare` draws them without a wrapper, in a column of the
+ * section's own (the Text section's). A section with a title alone draws `SectionTitle`. An intro
+ * whose text is missing (a section stored without one) is still drawn, empty, as the canvas draws
+ * it, so the export and the canvas keep the same space under the title.
  */
 export function SectionHeader({
   title,
   text,
   ...place
-}: {
-  readonly title: ReactNode;
-  readonly text?: ReactNode;
-} & SectionHeaderPlace) {
+}: { readonly title: ReactNode; readonly text: ReactNode } & SectionHeaderPlace) {
   const header = (
     <>
       <SectionTitle>{title}</SectionTitle>
-      {text === undefined ? null : <SectionIntro className="mt-4">{text}</SectionIntro>}
+      <SectionIntro className="mt-4">{text}</SectionIntro>
     </>
   );
   if (place.bare === true) return header;

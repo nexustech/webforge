@@ -70,6 +70,16 @@ export const TEXT_FIELD = {
 } as const satisfies FieldDef;
 
 /**
+ * Plain text written on the canvas (#1997): a line with no formatting (a Hero's or a Call to
+ * action's lead, a slide's quote, a list item), labelled "Text" as {@link TEXT_FIELD} is.
+ */
+export const PLAIN_TEXT_FIELD = {
+  kind: "text",
+  label: t("field.text"),
+  inline: true,
+} as const satisfies FieldDef;
+
+/**
  * A section's padding, per side and device (1.32): *Space inside*, its CSS name in its help and
  * for the search (F23, #1180).
  */

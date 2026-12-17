@@ -11,7 +11,7 @@ import { optionsOf } from "../options.js";
 import { PlacedPicture, pictureField } from "../picture.js";
 import type { RenderContext } from "../schema.js";
 import { createItemsContext, starterItems } from "../section-items.js";
-import { BODY_TEXT_CLASSES, SectionHeader } from "../typography.js";
+import { BODY_TEXT_CLASSES, SectionTitle } from "../typography.js";
 
 const TESTIMONIALS_LAYOUTS = ["cards", "large", "photos"] as const;
 type TestimonialsLayout = (typeof TESTIMONIALS_LAYOUTS)[number];
@@ -49,7 +49,7 @@ const testimonials = defineSection({
     items: starterItems(
       "Testimonial",
       "testimonial",
-      [0, 1, 2].map(() => ({
+      Array.from({ length: 3 }, () => ({
         quote: t("starter.testimonialQuote"),
         name: t("starter.testimonialName"),
         role: t("starter.testimonialRole"),
@@ -60,7 +60,9 @@ const testimonials = defineSection({
     const Items = slots.items;
     return (
       <div className={`mx-auto ${contentWidthClass(values.contentWidth)} space-y-10`}>
-        <SectionHeader title={values.title} align="centre" />
+        <div className="text-center">
+          <SectionTitle>{values.title}</SectionTitle>
+        </div>
         <TestimonialsItems layout={values.variant} hover={hoverClasses(values)}>
           <Items className={GRID_CLASS[values.variant]} />
         </TestimonialsItems>

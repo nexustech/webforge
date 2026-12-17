@@ -51,7 +51,7 @@ Wrap an element's definition in `defineComponent`, and a section's in `defineSec
 import { t } from "@webforge/i18n/components";
 import { contentWidthClass, defineSection, TITLE_FIELD } from "../frame.js";
 import { optionsOf } from "../options.js";
-import { SectionHeader } from "../typography.js";
+import { SectionTitle } from "../typography.js";
 
 const COLUMNS = ["two", "three"] as const;
 
@@ -88,7 +88,7 @@ const cards = defineSection({
     const Items = slots.items;
     return (
       <div className={`mx-auto ${contentWidthClass(values.contentWidth)} space-y-8`}>
-        <SectionHeader title={values.title} align="centre" />
+        <SectionTitle>{values.title}</SectionTitle>
         {/* The slot's class goes on the element that holds its elements: see Slots below. */}
         <Items
           className={
@@ -146,7 +146,7 @@ Every section and element has the same _Appearance_ group (2.22, ST-1), first in
 `src/typography.tsx` is the one source of the catalogue's title, body-text and button classes, where the theme's type scale (2.3) lands. A test renders every component in each layout and fails on any other title, running-text or button classes.
 
 - **Titles:** `<SectionTitle>` (a section's h2), `size="page"` (the Hero's h1) or `size="small"` (h3), from `TITLE_CLASSES`. The Heading element uses the same classes. A level never skips one (#1922): in the section whose title is the page's h1, its small titles are h2, and a title in a Footer column is h2 (`level="h2"`, as `FooterColumnTitle` sets it). Only the tag changes, never the classes.
-- **A section's header:** `<SectionHeader title text align>` (#1997) draws its title and, when it has one, its intro (`SectionIntro`) under it, in a wrapper aligned `start` (the default), `centre` or `narrow` (centred at a readable width above a grid of cards), or `bare` in its parent's column. Its fields are `TITLE_FIELD` and `TEXT_FIELD` from `frame.tsx`. A section's header is never written out by hand, so a change to how headers draw is one edit.
+- **A section's header:** `<SectionHeader title text align>` (#1997) draws its title and its intro (`SectionIntro`) under it, in a wrapper aligned `start` (the default), `centre` or `narrow` (centred at a readable width above a grid of cards), or `bare` in a column of the section's own. Its fields are `TITLE_FIELD` and `TEXT_FIELD` from `frame.tsx`. Every section with a title and an intro draws them with it, so a change to how they draw is one edit; a section with a title alone draws `<SectionTitle>`, and the Hero (the page's title) and Call to action (a larger lead) draw their own.
 - **Running text:** `<BodyText>` for paragraphs (`BODY_TEXT_CLASSES`), with a placing class if needed (`className="mt-4"`).
 - **Buttons:** `<ButtonLink label link context kind>` for a link drawn as a button (nothing when its label is empty), or `BUTTON_CLASSES` for other buttons: `primary`, `primarySmall`, `primaryLarge`, and the icon buttons `icon`, `iconSmall` and `menu`. Placing classes come after them (`` `${BUTTON_CLASSES.primary} hidden md:inline-flex` ``).
 
@@ -232,8 +232,11 @@ As the module loads:
   - The parent holds them in a slot that `allow`s just that type.
   - The Edit panel still edits them as a list, and each one gets a row in Layers.
   - **What the section tells them:** `createItemsContext<Layout>(fallback)` (`src/section-items.tsx`, #1997) gives the provider the section wraps its items in, with its layout and its cards' hover effect (`hoverClasses(values)`), and the hook each item reads them with: `const [CardsItems, useCardsItems] = createItemsContext<CardsLayout>("grid");`.
-  - **What it's placed with:** `starterItems(type, idPrefix, props)` gives the starter items in its `defaults`, each with the id `<idPrefix>-<n>`, so a new section is edited rather than built. A stored site keeps those ids until the section is placed, so a list's prefix and count never change (a test pins every component's defaults).
-- **A section with items, end to end:** a Cards section whose cards are laid out as a grid or a list, with a hover effect, placed with two cards. `src/section-items.example.test.tsx` compiles and draws these lines, and fails when this page's copy differs. `pnpm new-component --place section` leaves items out on purpose: most sections start from a header, and add items like this when they need them.
+  - **What it's placed with:** `starterItems(type, idPrefix, props)` gives the starter items in its `defaults`, each with the id `<idPrefix>-<n>`, so a new section is edited rather than built. A stored site keeps those ids until the section is placed, so a list's prefix and count never change (`sections.golden.test.tsx` pins the defaults of the sections and elements there were when they took it). A preview's `sample` items use it too.
+- **A `list` field:** use this for short plain values, such as opening hours or a price list's lines.
+  - Its items can only hold `text`, `select`, `toggle`, `slider`, `color` and `spacing` values (`ListItemFieldDef`), edited in the Edit panel's rows, not on the canvas.
+
+**A section with items, end to end:** a Cards section whose cards are laid out as a grid or a list, with a hover effect, placed with two cards. These lines are `src/section-items.example.tsx`; its test draws them, and fails when this page's copy differs. `pnpm new-component --place section` leaves items out on purpose: most sections start from a header, and add items like this when they need them.
 
 ```tsx
 // Labels are plain here to keep it short; a family's go through t(), as above.
@@ -302,9 +305,6 @@ const cards = defineSection({
   },
 });
 ```
-
-- **A `list` field:** use this for short plain values, such as opening hours or a price list's lines.
-  - Its items can only hold `text`, `select`, `toggle`, `slider`, `color` and `spacing` values (`ListItemFieldDef`), edited in the Edit panel's rows, not on the canvas.
 
 ### Rendering
 

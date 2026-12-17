@@ -44,11 +44,15 @@ describe("SectionHeader (#1997)", () => {
     );
   });
 
-  it("draws the title alone for a section without an intro", () => {
-    expect(renderToStaticMarkup(<SectionHeader title="What people say" align="centre" />)).toBe(
+  it("still draws an empty intro for a section stored without its text, as the canvas does", () => {
+    // A stored section's values aren't merged with its defaults in the export, so its `text` can
+    // be missing whatever its type says.
+    const stored: { readonly text?: string } = {};
+    expect(renderToStaticMarkup(<SectionHeader title="Our menu" text={stored.text} />)).toBe(
       renderToStaticMarkup(
-        <div className="text-center">
-          <SectionTitle>What people say</SectionTitle>
+        <div>
+          <SectionTitle>Our menu</SectionTitle>
+          <SectionIntro className="mt-4">{undefined}</SectionIntro>
         </div>,
       ),
     );

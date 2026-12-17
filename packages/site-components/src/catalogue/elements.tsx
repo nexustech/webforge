@@ -4,7 +4,7 @@ import { createContext, type ReactNode, useContext } from "react";
 import { whereOwnColour } from "../appearance.js";
 import { FooterColumnContext } from "../column-form.js";
 import { defineComponent, LOOK_TARGET } from "../define.js";
-import { MARGIN_FIELD, marginClasses, SectionWidthContext } from "../frame.js";
+import { MARGIN_FIELD, marginClasses, PLAIN_TEXT_FIELD, SectionWidthContext } from "../frame.js";
 import { FOOTER_COLUMN } from "../hidden-fields.js";
 import { isIconName, LucideIcon } from "../icons.js";
 import {
@@ -654,10 +654,11 @@ const list = defineComponent({
   },
   behaviours: entranceBehaviours,
   defaults: {
-    items: [0, 1, 2].map((index) => ({
-      type: "ListItem",
-      props: { id: `list-item-${index}`, text: t("starter.listItem") },
-    })),
+    items: starterItems(
+      "ListItem",
+      "list-item",
+      Array.from({ length: 3 }, () => ({ text: t("starter.listItem") })),
+    ),
     style: "bullets",
   },
   render: ({ values, slots }) => {
@@ -689,7 +690,7 @@ const listItem = defineComponent({
   label: t("element.listItem"),
   place: "child",
   fields: {
-    text: { kind: "text", label: t("field.text"), inline: true },
+    text: PLAIN_TEXT_FIELD,
   },
   defaults: { text: t("starter.listItem") },
   render: ({ values }) => <ListItemRow text={values.text} />,

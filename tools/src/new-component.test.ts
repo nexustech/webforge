@@ -51,6 +51,9 @@ describe("new-component's files", () => {
 
     expect(element).toContain("const priceList = defineComponent({");
     expect(element).toContain("margin: MARGIN_FIELD,");
+    // Its text field is the shared one (#1997).
+    expect(element).toContain("text: TEXT_FIELD,");
+    expect(element).not.toContain('kind: "richtext"');
     expect(element).toContain('category: t("category.text"),');
     expect(moduleFile(names, "section", "pricing")).toContain('category: t("category.pricing"),');
     expect(child).toContain('place: "child",');

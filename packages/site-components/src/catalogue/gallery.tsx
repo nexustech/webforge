@@ -9,6 +9,7 @@ import { optionsOf } from "../options.js";
 import { Picture, pictureField, placedImage, placedPicture } from "../picture.js";
 import { opensLarger, PICTURE_LINK_FIELD, pictureLinkAttributes } from "../picture-link.js";
 import type { RenderContext } from "../schema.js";
+import { starterItems } from "../section-items.js";
 import { SectionTitle } from "../typography.js";
 import type { GAPS } from "./basic.js";
 import { CUT_SHAPES, type CutShape } from "./image-shapes.js";
@@ -281,10 +282,12 @@ const gallery = defineSection({
   },
   // Its preview shows the grid it makes: six images, each the space an image takes until chosen.
   sample: {
-    images: Array.from({ length: 6 }, (_, at) => ({
-      type: "GalleryImage",
-      props: { id: `sample-image-${at + 1}`, caption: "" },
-    })),
+    images: starterItems(
+      "GalleryImage",
+      "sample-image",
+      Array.from({ length: 6 }, () => ({ caption: "" })),
+      1,
+    ),
   },
   // A Gallery whose every image has a link loads no lightbox, as the Image (#1541).
   behaviours: (values) => (opensAnyLarger(values) ? ["lightbox"] : []),
