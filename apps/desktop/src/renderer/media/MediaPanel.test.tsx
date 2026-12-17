@@ -11,8 +11,15 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MediaImportResult } from "../../shared/ipc-contract.js";
+import type { AskFirst } from "../editor/ask-first.js";
 import type { EditorSession } from "../editor/editor-session.js";
-import { PHOTO as photo, PRICES as prices, sessionWith } from "../testing/fixtures.js";
+import {
+  askFirstForTest,
+  PHOTO as photo,
+  preferencesForTest,
+  PRICES as prices,
+  sessionWith,
+} from "../testing/fixtures.js";
 import { spokenText } from "../testing/spoken.test-helper.js";
 import { MediaPanel } from "./MediaPanel.js";
 import { addMedia } from "./media-commands.js";
@@ -39,7 +46,10 @@ const imported = (items: MediaMeta[]): MediaImportResult => ({
   rejected: [],
 });
 
-async function render(api: Partial<{ import: () => Promise<MediaImportResult> }> = {}) {
+async function render(
+  api: Partial<{ import: () => Promise<MediaImportResult> }> = {},
+  askFirst: AskFirst = askFirstForTest(),
+) {
   const media = {
     import: vi.fn(api.import ?? (async () => imported([photo]))),
     // As for files from a web page: none has a path, so all are sent as bytes.
@@ -54,6 +64,7 @@ async function render(api: Partial<{ import: () => Promise<MediaImportResult> }>
     root.render(
       <MediaPanel
         session={session}
+        askFirst={askFirst}
         media={media}
         notify={notify}
         imageUrl={(item, size) => `test://${size}/${item.name}`}
@@ -76,7 +87,9 @@ const media = () => session.history.document.getState().media;
 describe("MediaPanel", () => {
   it("draws without calling Media's API, which only its actions use (Storybook, 2.16)", async () => {
     const api = { import: vi.fn(), importFiles: vi.fn(), choose: vi.fn() };
-    await act(async () => root.render(<MediaPanel session={session} media={api} />));
+    await act(async () =>
+      root.render(<MediaPanel session={session} askFirst={askFirstForTest()} media={api} />),
+    );
 
     expect(container.textContent).toContain("No images or files yet.");
     expect(
@@ -397,6 +410,61 @@ describe("MediaPanel", () => {
     const home = session.history.document.getState();
     expect(home.pages[home.homePageId]?.doc.content.at(-1)?.props.image).toEqual({
       mediaId: photo.id,
+    });
+  });
+
+  describe("with Ask before changes… (#2543)", () => {
+    /** The photo, placed in a Hero on the home page, shown in Media. */
+    async function placed(askFirst: AskFirst) {
+      addMedia(session, [photo]);
+      session.edit("insert", "Added Hero", (draft) => {
+        draft.pages[draft.homePageId]?.doc.content.push({
+          type: "Hero",
+          props: { id: "hero", title: "Fresh bread", image: { mediaId: photo.id } },
+        });
+      });
+      await render({}, askFirst);
+      await act(async () => button("shop.jpg")?.click());
+    }
+    const answer = (name: string) =>
+      act(async () => {
+        [...document.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button')]
+          .find((element) => element.textContent === name)
+          ?.click();
+      });
+
+    it("off, deletes an image a page uses at once, saying so, and one Undo brings it back", async () => {
+      const announced: unknown[] = [];
+      session.onEntryAdded((_entry, _kind, announcement) => announced.push(announcement));
+      await placed(askFirstForTest({ askFirst: false, session }));
+      const before = session.history.document.getState();
+
+      await act(async () => button("Delete")?.click());
+
+      expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+      expect(media()).toEqual({});
+      expect(announced.at(-1)).toMatchObject({
+        message: "Deleted image “shop.jpg” · It was used on 1 page",
+        unasked: true,
+      });
+      act(() => {
+        session.history.undo();
+      });
+      expect(session.history.document.getState()).toEqual(before);
+    });
+
+    it("offers Don't ask me again, which turns it off once Delete is chosen with it ticked", async () => {
+      const preferences = preferencesForTest();
+      await placed(askFirstForTest({ preferences }));
+
+      await act(async () => button("Delete")?.click());
+      const tick = document.querySelector<HTMLInputElement>('[role="alertdialog"] input');
+      expect(tick?.checked).toBe(false);
+      await act(async () => tick?.click());
+      await answer("Delete");
+
+      expect(media()).toEqual({});
+      expect(preferences.getState().preferences.askFirst).toBe(false);
     });
   });
 

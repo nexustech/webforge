@@ -10,7 +10,7 @@ import { answerRequest, commandHost } from "./command-host.js";
 
 function setup(mode: "design" | "content" = "design") {
   const session = createEditorSession(siteLibrary, starterSite());
-  const siteWide = createSiteWideConfirm();
+  const siteWide = createSiteWideConfirm({ askFirst: () => true });
   const host = commandHost(session, { getState: () => ({ mode }) as never }, siteWide);
   return { session, siteWide, host, api: createCommandApi(host) };
 }
@@ -20,6 +20,7 @@ const confirmation = {
   confirm: "Allow",
   destructive: false,
   affectedPages: 3,
+  skippable: false,
 };
 
 describe("commandHost (4.8)", () => {
@@ -57,7 +58,7 @@ describe("commandHost (4.8)", () => {
     };
     site.media[logo.id] = logo;
     const session = createEditorSession(siteLibrary, site);
-    const siteWide = createSiteWideConfirm();
+    const siteWide = createSiteWideConfirm({ askFirst: () => true });
     const api = createCommandApi(
       commandHost(session, { getState: () => ({ mode: "design" }) as never }, siteWide),
     );
@@ -163,7 +164,7 @@ describe("commandHost (4.8)", () => {
     const host = commandHost(
       session,
       { getState: () => ({ mode: "design" }) as never },
-      createSiteWideConfirm(),
+      createSiteWideConfirm({ askFirst: () => true }),
       () => published,
     );
     const api = createCommandApi(host);
@@ -221,6 +222,7 @@ describe("commandHost (4.8)", () => {
       confirm: "Delete",
       destructive: false,
       affectedPages: 2,
+      skippable: false,
     });
     expect(host.editing()).toBe(true);
     siteWide.answer(false);
@@ -239,6 +241,7 @@ describe("commandHost (4.8)", () => {
       confirm: "Delete",
       destructive: false,
       affectedPages: 2,
+      skippable: false,
     });
     siteWide.answer(true);
     expect(host.editing()).toBe(true);
@@ -285,6 +288,7 @@ describe("commandHost (4.8)", () => {
       confirm: "Delete",
       destructive: false,
       affectedPages: 2,
+      skippable: false,
     };
     void siteWide.confirmSiteWide(theirs);
     expect(await first).toBe(false);

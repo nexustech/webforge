@@ -4,7 +4,7 @@ id: undo-and-history
 title: Undo and Undo History
 summary: Take back any change, or jump back several steps at once.
 related: [version-history, saving-and-backups, editing-on-the-page]
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 # Undo and Undo History
@@ -27,4 +27,6 @@ Undo History lasts until you close the site. To go back further, use [Version Hi
 
 ## Changes that reach other pages
 
-Some changes reach other pages, such as switching the theme, deleting a page, or giving every Button on the site the same look with **Apply Look**. {appName} says how many pages will change and asks first. Each is still one step you can undo.
+Some changes reach other pages, such as switching the theme, deleting a page, or giving every Button on the site the same look with **Apply Look to Every ‹item› on the Site**. {appName} says how many pages will change and asks first. Each is still one step you can undo.
+
+To stop these questions, tick **Don't ask me again** in one, or turn off **Ask before changes that reach beyond this page** in [Settings](settings.md#interface). Each change is then made at once, and a message says what changed, with **Undo** to take it back. A change Undo can't bring back still asks.

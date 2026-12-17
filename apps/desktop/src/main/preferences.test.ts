@@ -47,6 +47,7 @@ describe("parsePreferences", () => {
       onboarding: { tour: "new", tipsSeen: [], showTips: true },
       interfaceZoom: 1,
       reportDraft: "",
+      askFirst: true,
     });
     expect(parsePreferences({ panelLayout: { group: { panel: 250 } } }).panelLayout).toEqual({});
     // Versions kept (P3): 5 to 100, else the default 20.
@@ -66,6 +67,16 @@ describe("parsePreferences", () => {
     expect(parsePreferences({ reportDraft: "The menu froze" }).reportDraft).toBe("The menu froze");
     expect(parsePreferences({ reportDraft: "x".repeat(6001) }).reportDraft).toBe("");
     expect(parsePreferences({}).reportDraft).toBe("");
+  });
+
+  it("asks first unless the person turned it off, and asks for anything else (#2543)", () => {
+    expect(parsePreferences({ askFirst: false }).askFirst).toBe(false);
+    expect(parsePreferences({ askFirst: true }).askFirst).toBe(true);
+    // A file from before the preference, or one that isn't a yes or no: the questions stay.
+    for (const raw of [{}, { askFirst: "no" }, { askFirst: 0 }, { askFirst: null }]) {
+      expect(parsePreferences(raw).askFirst).toBe(true);
+    }
+    expect(DEFAULT_PREFERENCES.askFirst).toBe(true);
   });
 
   it("keeps the update channel the person chose, and leaves it out if none or invalid (5.2)", () => {

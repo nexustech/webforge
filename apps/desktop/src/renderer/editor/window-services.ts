@@ -6,6 +6,7 @@ import type { DialogRequest } from "../shell/dialog-request.js";
 import type { PanelControls as PanelControlsApi } from "../shell/panel-commands.js";
 import type { AddItem } from "./add-item.js";
 import type { WindowContext } from "./areas.js";
+import type { AskFirst } from "./ask-first.js";
 import type { CanvasPointerHost } from "./canvas-pointer.js";
 import type { CodeTrust } from "./code-trust.js";
 import type { FirstTips } from "./first-tips.js";
@@ -103,6 +104,12 @@ export const SiteCheckIgnored = defineService<{
  * site. One for the window, as its dialog is. The shell provides it.
  */
 export const SiteWide = defineService<SiteWideConfirm>("siteWide");
+
+/**
+ * The person's *Ask before changes that reach beyond this page* (#2543), as the questions it
+ * covers read it, and their *Don't ask me again*. The shell provides it, beside {@link SiteWide}.
+ */
+export const AskingFirst = defineService<AskFirst>("askingFirst");
 
 /**
  * My themes (2.23): the person's own themes, one list for the window, which the Theme tab and a
