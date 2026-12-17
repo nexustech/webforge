@@ -8,6 +8,7 @@ import { UNTIL_SAVED } from "./budget.js";
 import { editor } from "./editor.js";
 import { expectGone } from "./gone.js";
 import { needsKeychain } from "./launch.js";
+import { answerQuestion } from "./questions.js";
 import { expect, test as fixture, writeSite } from "./test.js";
 
 // A made-up password: the test never touches a real credential.
@@ -318,11 +319,12 @@ test.describe(() => {
     const pages = page.getByRole("list", { name: "Pages" });
     await pages.getByRole("button", { name: "Actions for “About”" }).click();
     await page.getByRole("menuitem", { name: "Delete…" }).click();
-    const confirm = page.getByRole("alertdialog");
-    await confirm.getByRole("button", { name: "Delete Page" }).click();
-    // Closed first: while it's open, the window behind it is hidden from the accessibility tree, so
-    // About's button would count as gone whether or not it is (#2216).
-    await expectGone(confirm, "The confirmation “Delete Page “About”?”");
+    // Gone before About's button is counted (answerQuestion, #2216).
+    await answerQuestion(
+      page.getByRole("alertdialog"),
+      "Delete Page",
+      "The confirmation “Delete Page “About”?”",
+    );
     await expect(pages.getByRole("button", { name: /^About/ })).toHaveCount(0, UNTIL_SAVED);
 
     // The site as it is, without About, goes live first.

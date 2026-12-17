@@ -5,6 +5,7 @@ import { type Box, below, boxOf, drag } from "./drag.js";
 import { editor } from "./editor.js";
 import type { WebforgeApp } from "./launch.js";
 import { chooseFromMenu, chooseFromSubmenu } from "./menus.js";
+import { answerQuestion } from "./questions.js";
 import { settled } from "./settled.js";
 import { expect, test } from "./test.js";
 
@@ -199,8 +200,7 @@ test("renames a shared section, then deletes it after asking, its copies staying
   await sharedSectionMenu(app, "Delete");
   const ask = page.getByRole("alertdialog", { name: "Delete shared section “Opening hours”?" });
   await expect(ask).toContainText("1 page of your site will change.");
-  await ask.getByRole("button", { name: "Delete Shared Section" }).click();
-  await expect(ask).toHaveCount(0);
+  await answerQuestion(ask, "Delete Shared Section", "The question to delete the shared section");
   await expect(steps().first()).toHaveText("Deleted shared section “Opening hours”", UNTIL_SAVED);
   await expect(banner()).toHaveCount(0);
   await expect(headings()).toHaveText(["Welcome to our business", "Welcome to our business"]);

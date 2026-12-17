@@ -13,6 +13,7 @@ import type { WebforgeApp } from "../launch.js";
 import { LONG_PAGE } from "../long-names.js";
 import { answerInMain, mainAnswersAgain } from "../main-answers.js";
 import { chooseFromMenu, openTitleBarMenu } from "../menus.js";
+import { answerQuestion } from "../questions.js";
 import { saveStatus } from "../save-status.js";
 import { settled } from "../settled.js";
 import { stubFileDialogs } from "../sites.js";
@@ -479,10 +480,9 @@ export const CASES: readonly FitCase[] = [
       await publish
         .getByRole("button", { name: "Remove \u201cRosa's web host\u201d\u2026" })
         .click();
-      await page
-        .getByRole("alertdialog")
-        .getByRole("button", { name: "Remove", exact: true })
-        .click();
+      await answerQuestion(page.getByRole("alertdialog"), "Remove", "The question to remove it", {
+        exact: true,
+      });
       await expect(publish.getByRole("button", { name: "Next", exact: true })).toBeVisible();
       return shown(publish);
     },
@@ -946,19 +946,17 @@ export const CASES: readonly FitCase[] = [
     open: async ({ page }) => {
       await pageActions(page, "Our first post");
       await page.getByRole("menuitem", { name: "Delete…" }).click();
-      const post = page.getByRole("alertdialog");
-      await post.getByRole("button", { name: "Delete Page" }).click();
-      await expect(post).toHaveCount(0);
+      await answerQuestion(
+        page.getByRole("alertdialog"),
+        "Delete Page",
+        "The question “Delete Page “Our first post”?”",
+      );
       const pages = (await sideTab(page, "Right", "Site")).getByRole("list", { name: "Pages" });
       await expect(pages.getByRole("button", { name: /^Our first post/ })).toHaveCount(0);
       await pageActions(page, "Blog");
       await page.getByRole("menuitem", { name: "Delete…" }).click();
       return shown(page.getByRole("alertdialog", { name: "Delete Blog “Blog”?" }));
     },
-    // Quarantined on Windows (#2598): once, on a Windows runner, the post's question was still
-    // there 5 s after Delete Page was clicked. Checked on Linux and macOS meanwhile; no case after
-    // this one needs the blog gone.
-    when: () => process.platform !== "win32",
   },
   // The Columns toolbar, at the breadcrumb line's end (UI5b, #1458): one line, its words never
   // wrapping up over the canvas toolbar (#1577). Near the end, as it adds to the Home page: a
@@ -1073,7 +1071,11 @@ export async function connectAiApp({ app, page }: Context): Promise<{ remove(): 
       await closeAll(page);
       await chooseFromMenu(app, page, "File", "AI Apps…");
       await dialog.getByRole("button", { name: "Remove “Test client”" }).click();
-      await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
+      await answerQuestion(
+        page.getByRole("alertdialog"),
+        "Remove",
+        "The question “Remove Test client?”",
+      );
       await expect(dialog.getByText("No AI apps yet.")).toBeVisible();
     }
   };
