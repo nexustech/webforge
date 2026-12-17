@@ -54,6 +54,9 @@ test("never shows a site's page unstyled, as it's created or opened again", asyn
   app,
   page,
 }) => {
+  // Quarantined on Windows (#2605): once, on a Windows runner, storing the new site's images took
+  // 18 s and saving it 7 s, so the site opened at 28.9 s and the cover never came within 30 s.
+  test.fixme(process.platform === "win32", "Creating the site can pass 30 s on Windows (#2605)");
   // On a Windows runner, making the Café site once took over 30 s, so the editor never opened
   // (#1871): its images were a commit each, which stalled together (#1852). They're one commit now.
   await expect(page.getByRole("heading", { name: "Get started" })).toBeVisible({
