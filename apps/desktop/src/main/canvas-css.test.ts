@@ -184,10 +184,7 @@ describe("createCanvasStyles' failed compiles (#2595)", () => {
 
     expect(await result).toEqual({ status: "failed", retry: true });
     expect(logged).toEqual([
-      [
-        "warn",
-        "Webforge could not compile the canvas's styles (job=compile-css, reason=unexpected)",
-      ],
+      ["warn", "Webforge could not compile a site's styles (job=compile-css, reason=unexpected)"],
     ]);
   });
 
@@ -200,7 +197,7 @@ describe("createCanvasStyles' failed compiles (#2595)", () => {
 
     expect(await result).toEqual({ status: "failed", retry: false });
     expect(logged.map(([, line]) => line)).toEqual([
-      "Webforge could not compile the canvas's styles (job=compile-css, reason=invalid-job)",
+      "Webforge could not compile a site's styles (job=compile-css, reason=invalid-job)",
     ]);
   });
 
@@ -213,7 +210,7 @@ describe("createCanvasStyles' failed compiles (#2595)", () => {
     await result;
 
     expect(logged.map(([, line]) => line)).toEqual([
-      "Webforge could not compile the canvas's styles (job=compile-css, reason=css-failed)",
+      "Webforge could not compile a site's styles (job=compile-css, reason=css-failed)",
     ]);
   });
 
@@ -229,7 +226,7 @@ describe("createCanvasStyles' failed compiles (#2595)", () => {
     expect(logged).toEqual([
       [
         "warn",
-        "Webforge could not compile the canvas's styles (job=compile-css, reason=families-failed, code=Error EBUSY)",
+        "Webforge could not compile a site's styles (job=compile-css, reason=families-failed, code=Error EBUSY)",
       ],
     ]);
   });

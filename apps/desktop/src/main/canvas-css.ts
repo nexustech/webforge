@@ -61,7 +61,9 @@ function worthRetrying(reason: CompileFailure): boolean {
 
 /** Logs a failed canvas compile, its reason and no more (standards §4), and says so to the canvas. */
 function compileFailed(reason: CompileFailure, code?: string): CanvasCssResult {
-  log.warn("Webforge could not compile the canvas's styles", { job: "compile-css", reason, code });
+  // The Add panel's and Theme Studio's previews compile the same way: a site's styles, not only the
+  // canvas's.
+  log.warn("Webforge could not compile a site's styles", { job: "compile-css", reason, code });
   return { status: "failed", retry: worthRetrying(reason) };
 }
 

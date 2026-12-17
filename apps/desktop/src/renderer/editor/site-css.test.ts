@@ -781,6 +781,21 @@ describe("connectSiteCss", () => {
     });
   });
 
+  it("does nothing with a failure answered after it's stopped (#2595)", async () => {
+    // One that may pass on another try: no try for a canvas that has gone.
+    const retried = setup(() => failed(true));
+    retried.stop();
+    await retried.reply(0);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(retried.compile).toHaveBeenCalledOnce();
+
+    // One that would fail again: not said, as stopping reset it for the next canvas.
+    const final = setup(() => failed(false));
+    final.stop();
+    await final.reply(0);
+    expect(final.status.failed.getState()).toBe(false);
+  });
+
   it("doesn't send again a compile that would fail the same way, and says so (#2595)", async () => {
     const { compile, reply, status } = setup(() => failed(false));
     await reply(0);

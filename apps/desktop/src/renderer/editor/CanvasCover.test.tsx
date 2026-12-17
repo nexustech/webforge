@@ -55,7 +55,7 @@ describe("the canvas's cover (#1013)", () => {
     act(() => vi.advanceTimersByTime(1));
     expect(cover(container)).not.toBeNull();
     expect(screen.getByRole("alert").textContent).toContain(
-      "This page couldn't be shown with its theme, but your work is saved.",
+      "This page can't be shown with its theme yet, but your work is saved.",
     );
     expect(failures).toHaveBeenCalledWith("canvas.styles", expect.any(Error));
 
@@ -76,7 +76,7 @@ describe("the canvas's cover (#1013)", () => {
     act(() => vi.advanceTimersByTime(10_000));
     act(() => status.failed.setState(true, true));
     expect(screen.getByRole("alert").textContent).toContain(
-      "This page couldn't be shown with its theme, but your work is saved.",
+      "This page can't be shown with its theme yet, but your work is saved.",
     );
     // Said once: no wait runs while it says so.
     act(() => vi.advanceTimersByTime(CANVAS_COVER_TIMEOUT_MS));

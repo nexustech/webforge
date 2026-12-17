@@ -10,10 +10,11 @@ export const canvas = {
   "canvas.addFirstSection": "Add Your First Section…",
   // Over the canvas until the site's styles and fonts arrive (#1013), so it never shows unstyled.
   "canvas.opening": "Opening your site…",
-  // Over the canvas instead once its styles have failed to arrive, after every try (#2595), so it
-  // never shows unstyled: Try again asks for them once more.
+  // Over the canvas instead once its styles are late or have failed after every try (#2595), so it
+  // never shows unstyled: "yet" is true either way, as a try may still be running. Try again asks
+  // for them once more.
   "canvas.stylesFailed.message":
-    "This page couldn't be shown with its theme, but your work is saved. Try again, or close the site and open it again.",
+    "This page can't be shown with its theme yet, but your work is saved. Try again, or close the site and open it again.",
   "canvas.stylesFailed.retry": "Try Again",
   // Quick actions on the selected element (1.12).
   "canvas.moveUp": "Move up",
