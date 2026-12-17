@@ -17,7 +17,7 @@ function packageSources(): string[] {
 }
 
 describe("publicExports", () => {
-  it("reads each tag's export and the doc and section it cites", () => {
+  it("reads each tag knip honours, wherever it is in a comment, and the export after it", () => {
     const source = [
       "export {",
       '  /** @public: docs/extending.md, "Work under way" */',
@@ -27,24 +27,54 @@ describe("publicExports", () => {
       "  /** @public */",
       "  Bare,",
       "} from './x.js';",
-    ].join("\n");
+      "/**",
+      " * Kept for later.",
+      ' * @public: docs/extending.md, "Work under way"',
+      " */",
+      "export function multiLine(): void {}",
+      "// @public",
+      "export const lineComment = 1;",
+      "/* @public */",
+      "export type BlockComment = string;",
+      '/** Kept. @public: docs/x.md, "A" */',
+      "export class Later {}",
+      "/** @beta */",
+      "export const beta = 1;",
+      "/** @alias */",
+      "export const alias = 1;",
+    ].join("\r\n");
+    const cited = (doc: string, section: string) => ({ doc, section });
     expect(publicExports(source)).toEqual([
       {
         name: "useShownAfterDelay",
         line: 2,
-        taughtIn: { doc: "docs/extending.md", section: "Work under way" },
+        tag: "public",
+        taughtIn: cited("docs/extending.md", "Work under way"),
       },
       {
         name: "FieldAvailability",
         line: 4,
-        taughtIn: { doc: "docs/ui-rules.md", section: "Nothing typed is lost" },
+        tag: "public",
+        taughtIn: cited("docs/ui-rules.md", "Nothing typed is lost"),
       },
-      { name: "Bare", line: 6, taughtIn: undefined },
+      { name: "Bare", line: 6, tag: "public", taughtIn: undefined },
+      {
+        name: "multiLine",
+        line: 9,
+        tag: "public",
+        taughtIn: cited("docs/extending.md", "Work under way"),
+      },
+      { name: "lineComment", line: 14, tag: "public", taughtIn: undefined },
+      { name: "BlockComment", line: 16, tag: "public", taughtIn: undefined },
+      { name: "Later", line: 18, tag: "public", taughtIn: cited("docs/x.md", "A") },
+      { name: "beta", line: 20, tag: "beta", taughtIn: undefined },
+      { name: "alias", line: 22, tag: "alias", taughtIn: undefined },
     ]);
   });
 
-  it("finds nothing in a source without tags", () => {
+  it("finds nothing without a tag, or with a word that only starts like one", () => {
     expect(publicExports("export { a, b } from './x.js';")).toEqual([]);
+    expect(publicExports("/** @publicly shown */\nexport const a = 1;")).toEqual([]);
   });
 });
 
@@ -53,29 +83,40 @@ describe("sectionText", () => {
     "# Title",
     "## 1. First",
     "Uses `alpha`.",
-    "### Inner",
+    "```sh",
+    "# not a heading",
+    "```",
+    "### 1.1 Inner ###",
     "Uses `beta(x)`.",
     "## 2. Second",
     "Uses `gamma`.",
   ].join("\n");
 
-  it("runs from the heading to the next one of its level, numbers left out", () => {
-    expect(sectionText(doc, "First")).toBe("Uses `alpha`.\n### Inner\nUses `beta(x)`.");
+  it("runs from the heading to the next one of its level, numbers and fences left out", () => {
+    expect(sectionText(doc, "First")).toBe(
+      "Uses `alpha`.\n```sh\n# not a heading\n```\n### 1.1 Inner ###\nUses `beta(x)`.",
+    );
     expect(sectionText(doc, "Inner")).toBe("Uses `beta(x)`.");
     expect(sectionText(doc, "Second")).toBe("Uses `gamma`.");
   });
 
-  it("is undefined for a heading the doc doesn't have", () => {
+  it("is undefined for a heading the doc doesn't have, or one only in a code block", () => {
     expect(sectionText(doc, "Third")).toBeUndefined();
+    expect(sectionText(doc, "not a heading")).toBeUndefined();
   });
 });
 
 describe("namesInCode", () => {
-  it("takes a name in code, called or with type arguments, and not inside another", () => {
+  it("takes a name in a code span or block, as a word", () => {
     expect(namesInCode("use `Field` here", "Field")).toBe(true);
     expect(namesInCode("use `useAskBeforeDiscarding()` here", "useAskBeforeDiscarding")).toBe(true);
-    expect(namesInCode("`Responsive<T>`", "Responsive")).toBe(true);
+    expect(namesInCode("`<Field>` and `Field.Root`", "Field")).toBe(true);
+    expect(namesInCode("```ts\nimport { a, Field } from 'x';\n```", "Field")).toBe(true);
+  });
+
+  it("leaves a longer name, and the name in words", () => {
     expect(namesInCode("`FieldAvailability`", "Field")).toBe(false);
+    expect(namesInCode("`isField`", "Field")).toBe(false);
     expect(namesInCode("Field, in words", "Field")).toBe(false);
   });
 });
@@ -89,8 +130,12 @@ describe("an entry's @public exports (#1994)", () => {
     expect(tags.length).toBeGreaterThan(0);
   });
 
-  it.each(tags)("$file:$line $name is taught by the doc it cites", ({ name, taughtIn }) => {
+  it.each(tags)("$file:$line $name is taught by the doc it cites", ({ name, tag, taughtIn }) => {
     expect(name, "the tag's next line exports one name").not.toBe("");
+    expect(
+      tag,
+      "keep an export with @public and the doc that teaches it, not @beta or @alias",
+    ).toBe("public");
     expect(
       taughtIn,
       `cite the doc that teaches it: /** @public: docs/….md, "Section" */`,

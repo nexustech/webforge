@@ -2,7 +2,6 @@
 // imported separately as "@webforge/editor-ui/theme.css".
 
 export { BoxPxInput } from "./components/edit/box-px-input.js";
-
 export { ClassesInput } from "./components/edit/classes-input.js";
 export { EditPanel, hasBuiltInRenderer } from "./components/edit/edit-panel.js";
 export type {
@@ -32,12 +31,10 @@ export type {
 export { fieldOff } from "./components/edit/field-spec.js";
 export { moveReasons } from "./components/edit/list-field.js";
 export { PasswordInput } from "./components/edit/password-input.js";
-
 export {
   SwatchField,
   type SwatchOption,
 } from "./components/edit/swatch-field.js";
-
 export {
   combineForms,
   type FormPart,
@@ -46,8 +43,6 @@ export {
 export {
   Check,
   ErrorText,
-  /** @public: docs/anti-patterns.md, "Hand-building a piece of interface that has a shared component" */
-  Field,
   optionalLabel,
   TextInput,
 } from "./components/form/form.js";
