@@ -226,6 +226,89 @@ describe("buildSite: self-contained output (X1, C8)", () => {
   });
 });
 
+/** `snapshot` built as a preview builds a picture of `page` (#2129). */
+async function pictureOf(snapshot: SiteSnapshot, page: string): Promise<BuiltSite> {
+  const events = buildEvents(snapshot, siteLibrary, resources, {
+    mode: "preview",
+    pictureOnly: { page },
+  });
+  for (;;) {
+    const next = await events.next();
+    if (next.done === true) return next.value;
+  }
+}
+
+describe("buildEvents: a picture's build (#2129)", () => {
+  it(
+    "writes the page drawn alone, its images as Media keeps them and none made into WebP",
+    async () => {
+      const site = sampleSite();
+      const picture = await pictureOf(site, "index");
+      const pages = [...picture.files.keys()].filter((path) => path.endsWith(".html"));
+      const images = [...picture.files.keys()].filter((path) => path.startsWith("assets/img/"));
+
+      expect(pages).toEqual(["index.html"]);
+      expect(images).toEqual(["assets/img/hero-1600.jpg"]);
+      // The original's bytes, not encoded again.
+      expect(picture.files.get("assets/img/hero-1600.jpg")).toEqual(
+        site.media.find((item) => item.id === "hero-photo")?.data,
+      );
+      expect(text(picture, "index.html")).toContain('src="assets/img/hero-1600.jpg"');
+      expect(text(picture, "index.html")).toContain('width="1600" height="1000"');
+      // The Header still links to the pages not written.
+      expect(text(picture, "index.html")).toContain('href="about.html"');
+    },
+    scaledTestTimeout(60_000),
+  );
+
+  it(
+    "cuts a cropped image once, at its cropped size, and pictures no page the site lacks",
+    async () => {
+      const site = sampleSite();
+      const cropped: SiteSnapshot = {
+        ...site,
+        media: site.media.map((item) =>
+          item.id === "hero-photo"
+            ? { ...item, crop: { x: 0, y: 0, width: 0.5, height: 0.5 } }
+            : item,
+        ),
+      };
+      const picture = await pictureOf(cropped, "index");
+      const images = [...picture.files.keys()].filter((path) => path.startsWith("assets/img/"));
+
+      expect(images).toEqual(["assets/img/hero-800.jpg"]);
+      // A JPEG of its own, not the original's bytes.
+      expect(picture.files.get("assets/img/hero-800.jpg")?.subarray(0, 2)).toEqual(
+        new Uint8Array([0xff, 0xd8]),
+      );
+      expect(text(picture, "index.html")).toContain('width="800" height="500"');
+      // A page the site doesn't have, such as a draft left out: no picture of nothing.
+      await expect(pictureOf(site, "drafts/unseen")).rejects.toMatchObject({
+        code: "invalid-site",
+      });
+    },
+    scaledTestTimeout(60_000),
+  );
+
+  it(
+    "is never an export's or a publish's, which make each image WebP and a fallback",
+    async () => {
+      for (const mode of ["export", "publish"] as const) {
+        const events = buildEvents(sampleSite(), siteLibrary, resources, {
+          mode,
+          pictureOnly: { page: "index" },
+        });
+        await expect(events.next()).rejects.toMatchObject({ code: "invalid-site" });
+      }
+      // An export with no such option writes every size of each, as WebP and as JPEG.
+      expect(built.files.has("assets/img/hero-640.webp")).toBe(true);
+      expect(built.files.has("assets/img/hero-640.jpg")).toBe(true);
+      expect(built.files.has("about.html")).toBe(true);
+    },
+    scaledTestTimeout(60_000),
+  );
+});
+
 describe("buildSite: pages in folders", () => {
   it(
     "prefixes every relative URL with ../ for each folder level",
@@ -2364,6 +2447,77 @@ describe("buildSite: a Blog's own pages and feed (6.10b)", () => {
         'src="../assets/img/post-photo-1600.jpg"',
       );
       expect(exported.report.warnings.filter((each) => each.code === "missing-image")).toEqual([]);
+    },
+    scaledTestTimeout(60_000),
+  );
+
+  it(
+    "reads, for a page's picture, only the pictures of the posts it lists (#2129)",
+    async () => {
+      const base = withBlog(4);
+      const [blog] = base.collections ?? [];
+      const hero = base.media.find((item) => item.id === "hero-photo");
+      if (blog === undefined || hero === undefined) throw new Error("no blog or photo");
+      // Each post a picture of its own, which only Latest posts' cards show.
+      const pictureOfPost = (pageId: string) => ({
+        kind: "image" as const,
+        mediaId: `photo-${pageId}` as MediaId,
+      });
+      const site: SiteSnapshot = {
+        ...base,
+        media: [
+          ...base.media,
+          ...blog.items.map((item) => ({
+            ...hero,
+            id: `photo-${item.pageId}`,
+            name: `photo-${item.pageId}`,
+          })),
+        ],
+        // The home page lists the newest three.
+        pages: base.pages.map((page) =>
+          page.path === "index"
+            ? {
+                ...page,
+                doc: {
+                  ...page.doc,
+                  content: [
+                    {
+                      type: "LatestPosts",
+                      props: { ...siteLibrary.components.LatestPosts?.defaults, id: "latest" },
+                    },
+                  ],
+                },
+              }
+            : page,
+        ),
+        collections: [
+          {
+            ...blog,
+            items: blog.items.map((item) => ({
+              ...item,
+              values: { ...item.values, picture: pictureOfPost(item.pageId) },
+            })),
+          },
+        ],
+      };
+      const postPictures = (built: BuiltSite) =>
+        [...built.files.keys()].filter((path) => path.startsWith("assets/img/photo-"));
+
+      expect(postPictures(await pictureOf(site, "index"))).toEqual([
+        "assets/img/photo-post-1-1600.jpg",
+        "assets/img/photo-post-2-1600.jpg",
+        "assets/img/photo-post-3-1600.jpg",
+      ]);
+      // A page that lists none reads none; the Blog's own first page, all four.
+      expect(postPictures(await pictureOf(site, "about"))).toEqual([]);
+      expect(postPictures(await pictureOf(site, "blog/index"))).toHaveLength(4);
+      // The export still has every post's picture, for the Blog's own pages.
+      const exported = await buildSite(site, siteLibrary, resources);
+      expect(
+        [...exported.files.keys()].filter((path) =>
+          /^assets\/img\/photo-post-4-\d+\.jpg$/.test(path),
+        ),
+      ).not.toEqual([]);
     },
     scaledTestTimeout(60_000),
   );

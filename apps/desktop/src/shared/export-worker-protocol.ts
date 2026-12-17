@@ -56,7 +56,14 @@ export type ExportJob = z.infer<typeof exportJobSchema>;
  */
 const previewJobSchema = exportJobSchema
   .omit({ type: true, destination: true, format: true, output: true })
-  .extend({ type: z.literal("preview") });
+  .extend({
+    type: z.literal("preview"),
+    /**
+     * A build for a picture of this page only (#2129, the pipeline's `PictureOnly`): a version's or
+     * a site's picture. Only a preview's job has it, so an export or a publish never builds so.
+     */
+    pictureOnly: z.strictObject({ page: z.string().min(1) }).optional(),
+  });
 
 /** Builds the open site for the preview server. */
 export type PreviewJob = z.infer<typeof previewJobSchema>;
