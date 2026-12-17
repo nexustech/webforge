@@ -172,6 +172,7 @@ export function registerPreviewCommands(
         label: t("command.stopPhonePreview"),
         menu: "file",
         run: () => {
+          // Logged only: the phone's commands stay, so Stop can be tried again (#2596).
           void callMain(() => api.stopPhone(), { context: "preview.stopPhone" }).then((stopped) => {
             if (stopped === undefined) return;
             phoneOff();
@@ -197,11 +198,15 @@ export function registerPreviewCommands(
     // Said, not logged: main stopping it isn't a failure.
     toast.error(t("preview.phone.stopped"));
   });
+  /** Tells an AI app waiting for the preview's address that no open follows (logged only). */
+  const cancelNext = () =>
+    void callMain(() => api.cancelNext(sessionId()), { context: "preview.cancel" });
   const follow = () => {
     if (following !== undefined) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let changedSince = false;
     const send = () => {
+      // Logged only: the next change sends the site again, and nobody is waiting on this one.
       void callMain(() => api.update(sessionId(), content()), { context: "preview.update" });
       timer = setTimeout(() => {
         timer = undefined;
@@ -220,6 +225,7 @@ export function registerPreviewCommands(
     const stopTrusted = onCodeTrusted(changed);
     const stopPage = session.ui.subscribe((ui, before) => {
       if (ui.pageId === before.pageId) return;
+      // Logged only: the preview stays open at the page it shows, and the person can go on.
       void callMain(() => api.show(page()), { context: "preview.show" });
     });
     following = () => {
@@ -284,31 +290,31 @@ export function registerPreviewCommands(
       label: t("command.preview"),
       menu: "file",
       run: () =>
-        afterCode(
-          () => {
-            follow();
-            const shown = session.ui.getState().pageId;
-            const failed = t("preview.failed");
-            void callMain(() => api.open(sessionId(), content(), page()), {
-              context: "preview.open",
-              failed,
-            }).then((opened) => {
-              // A failed call has been said.
-              if (opened === undefined) return;
-              if (opened !== "opened") {
-                toast.error(failed);
-                return;
-              }
-              // The browser may open behind the window: the app says it did (#1009), and what the
-              // page leaves out, which the preview doesn't show (#1512).
-              const leftOut = leftOutOf(shown);
-              if (leftOut === undefined) tell(t("preview.opened"));
-              else tell(t("preview.opened"), leftOut);
-            });
-            // Declined: no open follows, and an AI app waiting for its address hears so at once.
-          },
-          () => void callMain(() => api.cancelNext(sessionId()), { context: "preview.cancel" }),
-        ),
+        afterCode(() => {
+          follow();
+          const shown = session.ui.getState().pageId;
+          const failed = t("preview.failed");
+          void callMain(() => api.open(sessionId(), content(), page()), {
+            context: "preview.open",
+            failed,
+          }).then((opened) => {
+            // A failed call has been said; an AI app waiting for the address hears none follows.
+            if (opened === undefined) {
+              cancelNext();
+              return;
+            }
+            if (opened !== "opened") {
+              toast.error(failed);
+              return;
+            }
+            // The browser may open behind the window: the app says it did (#1009), and what the
+            // page leaves out, which the preview doesn't show (#1512).
+            const leftOut = leftOutOf(shown);
+            if (leftOut === undefined) tell(t("preview.opened"));
+            else tell(t("preview.opened"), leftOut);
+          });
+          // Declined: no open follows, and an AI app waiting for its address hears so at once.
+        }, cancelNext),
     }),
     registry.register({
       id: COMMAND_IDS.previewOnPhone,

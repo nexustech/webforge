@@ -9,6 +9,7 @@ import { starterSite } from "../../shared/starter-site.js";
 import { setFailureLog } from "../log.js";
 import { endSiteOpening, openSiteWith } from "../start/index.js";
 import { sessionWith } from "../testing/fixtures.js";
+import { failureContexts } from "../testing/log-watch.test-helper.js";
 import { createVersionActions } from "./version-actions.js";
 
 // What the person is told: notices, and a progress notice while something is under way.
@@ -320,11 +321,13 @@ describe("Version History's actions (4.6)", () => {
       "failed",
     );
     expect(await failed.actions.preview(summary())).toBe(false);
-    expect(toast.error).toHaveBeenCalledWith(t("versionHistory.previewFailed"));
+    // Said once (#2596).
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith(t("versionHistory.previewFailed"));
 
+    toast.error.mockClear();
     const gone = setUp();
     expect(await gone.actions.preview(summary())).toBe(false);
-    expect(toast.error).toHaveBeenCalledWith(t("versionHistory.unreadable.gone"));
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith(t("versionHistory.unreadable.gone"));
     expect(gone.preview.openVersion).not.toHaveBeenCalled();
   });
 
@@ -366,7 +369,7 @@ describe("Version History's actions (4.6)", () => {
 
     expect(await actions.restore(summary())).toBe(false);
 
-    expect(toast.error).toHaveBeenCalledWith(t("versionHistory.restore.notSaved"));
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith(t("versionHistory.restore.notSaved"));
     expect(session.history.entries()).toEqual([]);
   });
 
@@ -421,17 +424,20 @@ describe("Version History's actions (4.6)", () => {
     expect(await actions.keep(daily, true)).toBe(true);
     expect(versions.update).toHaveBeenLastCalledWith(SESSION_ID, daily.id, { kept: true });
 
+    // Each said once (#2596).
     vi.mocked(versions.update).mockResolvedValueOnce({ status: "failed", reason: "read-only" });
     expect(await actions.keep(daily, false)).toBe(false);
-    expect(toast.error).toHaveBeenLastCalledWith(t("versionHistory.readOnly.change"));
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith(t("versionHistory.readOnly.change"));
 
+    toast.error.mockClear();
     vi.mocked(versions.update).mockResolvedValueOnce({ status: "failed", reason: "unknown" });
     expect(await actions.rename(daily, "Spring")).toBe(false);
-    expect(toast.error).toHaveBeenLastCalledWith(t("versionHistory.updateFailed"));
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith(t("versionHistory.updateFailed"));
 
+    toast.error.mockClear();
     vi.mocked(versions.update).mockRejectedValueOnce(new Error("gone"));
     expect(await actions.keep(daily, true)).toBe(false);
-    expect(toast.error).toHaveBeenLastCalledWith(t("versionHistory.updateFailed"));
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith(t("versionHistory.updateFailed"));
 
     // One gone meanwhile is as good as done: the list, read again, shows it gone.
     vi.mocked(versions.update).mockResolvedValueOnce({ status: "not-found" });
@@ -454,7 +460,7 @@ describe("Version History's actions (4.6)", () => {
       fakeVersions({ delete: async () => ({ status: "failed", reason: "unknown" }) }),
     );
     expect(await failed.actions.remove(version)).toBe(false);
-    expect(toast.error).toHaveBeenCalledWith(t("versionHistory.deleteFailed"));
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith(t("versionHistory.deleteFailed"));
   });
 
   it("opens a version as a new site named after both, and starts the window over with it (P5)", async () => {
@@ -510,7 +516,7 @@ describe("Version History's actions (4.6)", () => {
     );
     await gone.actions.openAsNewSite(summary());
     expect(gone.restart).not.toHaveBeenCalled();
-    expect(toast.error).toHaveBeenCalledWith(t("versionHistory.openFailed.gone"));
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith(t("versionHistory.openFailed.gone"));
   });
 
   it("saves a version before each confirmed change to every page, and one before the first unasked theme change (A21)", async () => {
@@ -632,20 +638,11 @@ describe("Version History's actions (4.6)", () => {
       fakeVersions({ cleanUp: async () => ({ status: "failed", reason: "unknown" }) }),
     );
     expect(await failed.actions.cleanUp()).toBe(false);
-    expect(toast.error).toHaveBeenCalledWith(t("versionHistory.cleanUpFailed"));
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith(t("versionHistory.cleanUpFailed"));
     expect(failed.working).toHaveBeenCalledOnce();
   });
 
   describe("a call to main that failed (#2596)", () => {
-    /** What was logged, by where. */
-    const logging = () => {
-      const logged: string[] = [];
-      setFailureLog(async (context) => {
-        logged.push(context);
-        return null;
-      });
-      return logged;
-    };
     afterEach(() => setFailureLog(undefined));
     const gone = () => Promise.reject(new Error("gone"));
 
@@ -681,7 +678,7 @@ describe("Version History's actions (4.6)", () => {
         (actions: ReturnType<typeof setUp>["actions"]) => actions.preview(summary()),
       ],
     ] as const)("%s: logged once as %s, and said once", async (call, context, said, act) => {
-      const logged = logging();
+      const { logged } = failureContexts();
       const { actions, list } = setUp(fakeVersions({ [call]: vi.fn(gone) }));
       expect(await act(actions)).toBe(false);
       expect(logged).toEqual([context]);
@@ -692,7 +689,7 @@ describe("Version History's actions (4.6)", () => {
     });
 
     it("previewing: logged once, and said once", async () => {
-      const logged = logging();
+      const { logged } = failureContexts();
       const { site, version } = siteAndVersion();
       const { actions, preview } = setUp(
         fakeVersions({ readSite: vi.fn(async () => ({ status: "ok" as const, site: version })) }),
@@ -705,7 +702,7 @@ describe("Version History's actions (4.6)", () => {
     });
 
     it("a picture: logged, and nothing said", async () => {
-      const logged = logging();
+      const { logged } = failureContexts();
       const { version } = siteAndVersion();
       const { actions, list } = setUp(
         fakeVersions({
