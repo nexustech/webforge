@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render, screen } from "@testing-library/react";
-import { useState } from "react";
+import { StrictMode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useLoaded } from "../editor/use-loaded.js";
-import { registerCommandDialog, useEachOpen } from "./command-dialog.js";
+import { registerCommandDialog, useOpeningState } from "./command-dialog.js";
 import { COMMAND_IDS } from "./command-ids.js";
 import { createCommandRegistry } from "./commands.js";
 import { createDialogRequest } from "./dialog-request.js";
@@ -91,14 +91,13 @@ describe("a command that opens a dialog (#2007)", () => {
     const ctx = setUp();
     const read = vi.fn(async () => "Read");
     function Reading({ opened }: { readonly opened: object | null }) {
-      const [said, setSaid] = useState("Nothing said");
-      useEachOpen(opened, () => setSaid("Nothing said"));
+      const [said, setSaid] = useOpeningState<string>(opened);
       const loaded = useLoaded(opened === null ? undefined : [opened], read, { context: "test" });
       return opened === null ? null : (
         <>
           <p>{loaded.status === "ready" ? loaded.value : "Reading"}</p>
           <button type="button" onClick={() => setSaid("Said")}>
-            {said}
+            {said ?? "Nothing said"}
           </button>
         </>
       );
@@ -122,6 +121,104 @@ describe("a command that opens a dialog (#2007)", () => {
     expect(read).toHaveBeenCalledTimes(2);
     // What the opening before said is gone.
     expect(screen.getByRole("button", { name: "Nothing said" })).toBeDefined();
+  });
+
+  describe("what an action answered, in its own opening only (#2528)", () => {
+    /** A dialog whose button's answer comes when the test says. */
+    function setUpHeld(strict = false) {
+      const ctx = { commands: createCommandRegistry(), windowDialogs: createWindowDialogs() };
+      const request = createDialogRequest();
+      const answers: Array<() => void> = [];
+      function Acting({ opened }: { readonly opened: object | null }) {
+        const [said, setSaid] = useOpeningState<string>(opened);
+        return opened === null ? null : (
+          <button
+            type="button"
+            onClick={() => {
+              answers.push(() => setSaid("Saved"));
+            }}
+          >
+            {said ?? "Nothing said"}
+          </button>
+        );
+      }
+      act(() => {
+        registerCommandDialog(ctx, {
+          id: "about",
+          command: { id: COMMAND_IDS.about, label: "About" },
+          render: ({ opened }) => <Acting opened={opened} />,
+          request,
+        });
+      });
+      render(
+        strict ? (
+          <StrictMode>
+            <WindowDialogs registry={ctx.windowDialogs} />
+          </StrictMode>
+        ) : (
+          <WindowDialogs registry={ctx.windowDialogs} />
+        ),
+      );
+      const run = () => act(() => ctx.commands.run(COMMAND_IDS.about));
+      const press = () => act(() => screen.getByRole("button").click());
+      const answer = () => act(() => answers.shift()?.());
+      const answerLatest = () => act(() => answers.pop()?.());
+      const close = () => act(() => request.close());
+      return { run, press, answer, answerLatest, close };
+    }
+
+    it("says it in the opening it was asked in", () => {
+      const { run, press, answer } = setUpHeld();
+      run();
+      press();
+      answer();
+      expect(screen.getByRole("button", { name: "Saved" })).toBeDefined();
+    });
+
+    it("says it in StrictMode's double draw too", () => {
+      const { run, press, answer } = setUpHeld(true);
+      run();
+      press();
+      answer();
+      expect(screen.getByRole("button", { name: "Saved" })).toBeDefined();
+    });
+
+    it("says nothing in the next opening of an answer that comes after a close", () => {
+      const { run, press, answer, close } = setUpHeld();
+      run();
+      press();
+      close();
+      run();
+      answer();
+      expect(screen.getByRole("button", { name: "Nothing said" })).toBeDefined();
+    });
+
+    it("keeps what the next opening said when a late answer comes after it", () => {
+      const { run, press, answer, answerLatest, close } = setUpHeld();
+      run();
+      press();
+      close();
+      run();
+      press();
+      answerLatest();
+      expect(screen.getByRole("button", { name: "Saved" })).toBeDefined();
+
+      answer();
+
+      expect(screen.getByRole("button", { name: "Saved" })).toBeDefined();
+    });
+
+    it("says nothing once its command is run again while it's open, nor of a late answer", () => {
+      const { run, press, answer } = setUpHeld();
+      run();
+      press();
+      answer();
+      press();
+      run();
+      expect(screen.getByRole("button", { name: "Nothing said" })).toBeDefined();
+      answer();
+      expect(screen.getByRole("button", { name: "Nothing said" })).toBeDefined();
+    });
   });
 
   it("takes both away with its one remover, and registers again after (StrictMode)", () => {

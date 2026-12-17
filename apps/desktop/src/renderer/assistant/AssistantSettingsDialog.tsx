@@ -20,6 +20,7 @@ import {
 } from "../../shared/ipc/assistant.js";
 import { type Loaded, loadedOr } from "../editor/loaded.js";
 import { reportFailure } from "../log.js";
+import { useOpeningState } from "../shell/command-dialog.js";
 import { AppConsentDialog, reachOf } from "./Consent.js";
 import { ModelSection } from "./ModelSection.js";
 import { MonthReadout } from "./MonthReadout.js";
@@ -31,6 +32,11 @@ const LIMIT = { min: 1, max: 1000 } as const;
 /** Props of {@link AssistantSettingsDialog}. */
 export type AssistantSettingsDialogProps = {
   readonly open: boolean;
+  /**
+   * This opening, a new one each time it's opened, or `null` while it's closed: what an action's
+   * answer is kept in, so one that comes after a close says nothing in the next (#2528).
+   */
+  readonly opened: object | null;
   readonly onOpenChange: (open: boolean) => void;
   readonly api: Pick<
     AssistantApi,
@@ -47,16 +53,17 @@ export type AssistantSettingsDialogProps = {
 };
 
 /**
- * The app's assistant status, loaded as the dialog opens and kept by main's `status` events while
- * it's open. Forgotten as it closes: events go unheard meanwhile, so a later opening loads it anew
- * (#1005 review). `failed` if it can't be read and no event has said it (#2009): not "Loading…"
- * for good.
+ * The app's assistant status, loaded as the dialog opens and kept by main's `status` events and
+ * its actions' answers while it's open, in this opening only (#2528). Forgotten as it closes:
+ * events go unheard meanwhile, so a later opening loads it anew (#1005 review), and an action
+ * answered after the close sets nothing in it. `failed` if it can't be read and nothing has said
+ * it (#2009): not "Loading…" for good.
  */
-function useStatus(api: AssistantSettingsDialogProps["api"], open: boolean) {
-  const [status, setStatus] = useState<Loaded<AssistantStatus>>({ status: "loading" });
-  const keep = (value: AssistantStatus) => setStatus({ status: "ready", value });
+function useStatus(api: AssistantSettingsDialogProps["api"], opened: object | null) {
+  const [status, setStatus] = useOpeningState<Loaded<AssistantStatus>>(opened);
   useEffect(() => {
-    if (!open) return;
+    if (opened === null) return;
+    // StrictMode runs this twice for one opening: the first run's read sets nothing after.
     let current = true;
     const stop = api.onEvent((event) => {
       if (event.type === "status" && current) setStatus({ status: "ready", value: event.status });
@@ -65,19 +72,20 @@ function useStatus(api: AssistantSettingsDialogProps["api"], open: boolean) {
       .status()
       .then((loaded) => {
         if (current)
-          setStatus((now) => (now.status === "ready" ? now : { status: "ready", value: loaded }));
+          setStatus((now) => (now?.status === "ready" ? now : { status: "ready", value: loaded }));
       })
       .catch((error: unknown) => {
         reportFailure("assistant.settings", error);
-        if (current) setStatus((now) => (now.status === "ready" ? now : { status: "failed" }));
+        if (current) setStatus((now) => (now?.status === "ready" ? now : { status: "failed" }));
       });
     return () => {
       current = false;
       stop();
-      setStatus({ status: "loading" });
     };
-  }, [api, open]);
-  return [status, keep] as const;
+  }, [api, opened, setStatus]);
+  // What an action answered, kept in the opening the action started in.
+  const keep = (value: AssistantStatus) => setStatus({ status: "ready", value });
+  return [status ?? { status: "loading" }, keep] as const;
 }
 
 /**
@@ -86,8 +94,13 @@ function useStatus(api: AssistantSettingsDialogProps["api"], open: boolean) {
  * signing in ({@link ProviderSection}); and the monthly limit, with this month's spend. Each acts at once in main, as AI apps' dialog does, so it isn't a part of
  * Settings, which saves on Save. *Turn Off* deletes the key from this computer.
  */
-export function AssistantSettingsDialog({ open, onOpenChange, api }: AssistantSettingsDialogProps) {
-  const [loaded, setStatus] = useStatus(api, open);
+export function AssistantSettingsDialog({
+  open,
+  opened,
+  onOpenChange,
+  api,
+}: AssistantSettingsDialogProps) {
+  const [loaded, setStatus] = useStatus(api, opened);
   const status = loadedOr<AssistantStatus | undefined>(loaded, undefined);
   const [asking, setAsking] = useState(false);
   const [limit, setLimit] = useState("");

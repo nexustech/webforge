@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { disposers } from "../editor/disposers.js";
 import type { CommandRegistry } from "./commands.js";
 import { createDialogRequest, type DialogRequest } from "./dialog-request.js";
@@ -21,7 +21,7 @@ export type CommandDialogProps = {
   /**
    * This opening, a new one each time it's opened, its command run again while it's open
    * included, or `null` while it's closed: what a dialog that reads something as it opens keys
-   * on, with {@link useEachOpen} and `useLoaded`.
+   * on, with `useLoaded` for what it reads and {@link useOpeningState} for what its actions answer.
    */
   readonly opened: object | null;
 };
@@ -70,14 +70,47 @@ export function registerCommandDialog(
 }
 
 /**
- * Clears what a dialog said in the opening before (#2007): `reset`, called as a new opening is
- * drawn, keyed on `opened` ({@link CommandDialogProps}). That is all it does: what the dialog
- * reads as it opens is `useLoaded`'s, keyed on `[opened]` (#2009).
+ * What a dialog's action answered, in the opening it started in (#2528): `[value, set]`. `value`
+ * is what `set` last kept in this opening, `opened` ({@link CommandDialogProps}), and `undefined`
+ * in any other: closed, opened again, or its command run again while it's open. `set` belongs to
+ * the opening of the render it came from, so an answer that comes after the dialog was closed (a
+ * report saved, a log cleared) sets nothing, and the next opening starts with nothing said.
+ *
+ * Two checks, as neither is enough alone. What's shown is tagged with its opening, read as the
+ * dialog draws: an answer that comes between a new opening's draw and its effects is never shown
+ * in it. And `set` keeps nothing once its opening isn't the one drawn last, so a late answer
+ * can't put out what the new opening has said (its status read, say).
+ *
+ * `createGenerations` (`editor/generations.ts`) does this for a controller's store, whose work
+ * ends at one call; a component has no such moment for every way an opening ends (a close,
+ * Escape, its command run again while open). What the dialog reads as it opens is `useLoaded`'s,
+ * keyed on `[opened]` (#2009).
  */
-export function useEachOpen(opened: object | null, reset: () => void): void {
-  const [seen, setSeen] = useState(opened);
-  if (seen !== opened) {
-    setSeen(opened);
-    if (opened !== null) reset();
-  }
+export function useOpeningState<T>(
+  opened: object | null,
+): readonly [T | undefined, (change: OpeningChange<T>) => void] {
+  const [kept, setKept] = useState<{ readonly in: object; readonly value: T } | null>(null);
+  // The opening drawn last, which an answer must belong to.
+  const drawn = useRef(opened);
+  useLayoutEffect(() => {
+    drawn.current = opened;
+  }, [opened]);
+  // The same for the whole opening, so an effect that keeps what it hears can depend on it.
+  const set = useCallback(
+    (change: OpeningChange<T>) => {
+      if (opened === null || drawn.current !== opened) return;
+      setKept((now) => ({
+        in: opened,
+        value:
+          typeof change === "function"
+            ? (change as (now: T | undefined) => T)(now?.in === opened ? now.value : undefined)
+            : change,
+      }));
+    },
+    [opened],
+  );
+  return [kept !== null && kept.in === opened ? kept.value : undefined, set];
 }
+
+/** What {@link useOpeningState}'s `set` takes: a value, or how to make one from this opening's. */
+export type OpeningChange<T> = T | ((now: T | undefined) => T);

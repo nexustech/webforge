@@ -38,9 +38,11 @@ export function registerAssistantSettings(
   const shown = createDialogRequest();
   const open = () => shown.open();
   function Dialog() {
+    const opened = shown.useOpen();
     return (
       <AssistantSettingsDialog
-        open={shown.useOpen() !== null}
+        open={opened !== null}
+        opened={opened}
         onOpenChange={(next) => (next ? shown.open() : shown.close())}
         api={api}
       />

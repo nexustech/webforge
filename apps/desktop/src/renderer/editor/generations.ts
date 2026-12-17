@@ -23,6 +23,8 @@ export type Generations<S> = {
  * step sets the store through a setter taken as it starts, and `end()` (a dialog gone, say) leaves
  * every one taken before it setting nothing. Not an end of the store: React's Strict Mode draws a
  * dialog again after letting it go, and work started after `end()` sets the store as before.
+ * A dialog that keeps an action's answer in its own state, not a store, tags it with its opening
+ * instead: `useOpeningState` (`shell/command-dialog.ts`, #2528).
  */
 export function createGenerations<S>(store: StoreApi<S>): Generations<S> {
   let generation = 0;

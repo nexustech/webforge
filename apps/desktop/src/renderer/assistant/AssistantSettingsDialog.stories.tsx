@@ -9,11 +9,15 @@ const meta = { title: "Dialogs/Assistant Settings", tags: ["full-window"] } sati
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+/** One opening of the dialog, the same for each draw of the story. */
+const OPENING = {};
+
 /** Off: Turn On… shows the consent first. */
 export const Off: Story = {
   render: () => (
     <AssistantSettingsDialog
       open
+      opened={OPENING}
       onOpenChange={() => undefined}
       api={createFakeAssistant({
         status: { ...FAKE_STATUS, enabled: false, consentVersion: null },
@@ -27,6 +31,7 @@ export const On: Story = {
   render: () => (
     <AssistantSettingsDialog
       open
+      opened={OPENING}
       onOpenChange={() => undefined}
       api={createFakeAssistant({
         status: {
@@ -43,6 +48,7 @@ export const SignedOut: Story = {
   render: () => (
     <AssistantSettingsDialog
       open
+      opened={OPENING}
       onOpenChange={() => undefined}
       api={createFakeAssistant({
         status: { ...FAKE_STATUS, provider: { kind: "openrouter", signedIn: false } },
@@ -56,6 +62,7 @@ export const Advanced: Story = {
   render: () => (
     <AssistantSettingsDialog
       open
+      opened={OPENING}
       onOpenChange={() => undefined}
       api={createFakeAssistant({ status: { ...FAKE_STATUS, reviewBeforeApplying: true } })}
     />
@@ -71,6 +78,7 @@ export const CostlierModel: Story = {
   render: () => (
     <AssistantSettingsDialog
       open
+      opened={OPENING}
       onOpenChange={() => undefined}
       api={createFakeAssistant({
         models: [
@@ -99,7 +107,12 @@ export const CostlierModel: Story = {
 /** Allowing models that may keep requests asks first, with the warning (AIA-7). */
 export const ModelsThatKeepRequests: Story = {
   render: () => (
-    <AssistantSettingsDialog open onOpenChange={() => undefined} api={createFakeAssistant()} />
+    <AssistantSettingsDialog
+      open
+      opened={OPENING}
+      onOpenChange={() => undefined}
+      api={createFakeAssistant()}
+    />
   ),
   play: async () => {
     await userEvent.click(await screen.findByText("Advanced"));
