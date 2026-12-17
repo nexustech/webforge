@@ -30,6 +30,26 @@ function drawingOf(overrides: Partial<PreviewDeps> = {}) {
 }
 
 describe("createDrawing (5.22, #2511)", () => {
+  it("builds a picture's page alone, and a page saved or printed as the whole site (#2129)", async () => {
+    const { drawing, builder, finish } = drawingOf();
+    const draw = vi.fn(async () => "drawn");
+    const picture = drawing.render(SITE_A, siteContent("Now"), "services/about.html", draw, {
+      forPicture: true,
+    });
+    await vi.waitFor(() => expect(builder.request).toHaveBeenCalledOnce());
+    expect(builder.request.mock.calls[0]?.[0]).toMatchObject({
+      pictureOnly: { page: "services/about" },
+    });
+    finish(BUILT);
+    await picture;
+
+    const saved = drawing.render(SITE_A, siteContent("Now"), "index.html", draw);
+    await vi.waitFor(() => expect(builder.request).toHaveBeenCalledTimes(2));
+    expect(builder.request.mock.calls[1]?.[0]).not.toHaveProperty("pictureOnly");
+    finish(BUILT);
+    await saved;
+  });
+
   it("sees a stop made while its build runs: it reads the running preview, never a copy", async () => {
     const { drawing, state, builder, finish } = drawingOf();
     const draw = vi.fn(async () => "drawn");

@@ -226,6 +226,60 @@ describe("buildSite: self-contained output (X1, C8)", () => {
   });
 });
 
+describe("buildEvents: a picture's build (#2129)", () => {
+  /** `snapshot` built as a preview builds a picture of `page`. */
+  async function pictureOf(snapshot: SiteSnapshot, page: string): Promise<BuiltSite> {
+    const events = buildEvents(snapshot, siteLibrary, resources, {
+      mode: "preview",
+      pictureOnly: { page },
+    });
+    for (;;) {
+      const next = await events.next();
+      if (next.done === true) return next.value;
+    }
+  }
+
+  it(
+    "writes the page drawn alone, its images as Media keeps them and none made into WebP",
+    async () => {
+      const site = sampleSite();
+      const picture = await pictureOf(site, "index");
+      const pages = [...picture.files.keys()].filter((path) => path.endsWith(".html"));
+      const images = [...picture.files.keys()].filter((path) => path.startsWith("assets/img/"));
+
+      expect(pages).toEqual(["index.html"]);
+      expect(images).toEqual(["assets/img/hero-1600.jpg"]);
+      // The original's bytes, not encoded again.
+      expect(picture.files.get("assets/img/hero-1600.jpg")).toEqual(
+        site.media.find((item) => item.id === "hero-photo")?.data,
+      );
+      expect(text(picture, "index.html")).toContain('src="assets/img/hero-1600.jpg"');
+      expect(text(picture, "index.html")).toContain('width="1600" height="1000"');
+      // The Header still links to the pages not written.
+      expect(text(picture, "index.html")).toContain('href="about.html"');
+    },
+    scaledTestTimeout(60_000),
+  );
+
+  it(
+    "is never an export's or a publish's, which make each image WebP and a fallback",
+    async () => {
+      for (const mode of ["export", "publish"] as const) {
+        const events = buildEvents(sampleSite(), siteLibrary, resources, {
+          mode,
+          pictureOnly: { page: "index" },
+        });
+        await expect(events.next()).rejects.toMatchObject({ code: "invalid-site" });
+      }
+      // An export with no such option writes every size of each, as WebP and as JPEG.
+      expect(built.files.has("assets/img/hero-640.webp")).toBe(true);
+      expect(built.files.has("assets/img/hero-640.jpg")).toBe(true);
+      expect(built.files.has("about.html")).toBe(true);
+    },
+    scaledTestTimeout(60_000),
+  );
+});
+
 describe("buildSite: pages in folders", () => {
   it(
     "prefixes every relative URL with ../ for each folder level",
