@@ -104,6 +104,25 @@ describe("logDroppedEvent (#1986)", () => {
     expect(invoke.mock.calls).toEqual([["app:log-failure", "ipc.event", "dropped app:flush"]]);
   });
 
+  it("logs each channel's drops once a minute, so a flood on one hides no other (#2314)", async () => {
+    const invoke = vi.fn(async () => null);
+    let time = 0;
+    const dropped = logDroppedEvent(createCallEntry(invoke), () => time);
+    const logged = () => invoke.mock.calls.map((args: unknown[]) => args[2]);
+
+    for (let n = 0; n < 50; n += 1) dropped("app:flush");
+    dropped("site:changed");
+    await vi.waitFor(() => expect(invoke).toHaveBeenCalled());
+    expect(logged()).toEqual(["dropped app:flush", "dropped site:changed"]);
+
+    time = 59_999;
+    dropped("app:flush");
+    time = 60_000;
+    dropped("app:flush");
+    await vi.waitFor(() => expect(invoke.mock.calls.length).toBeGreaterThan(2));
+    expect(logged()).toEqual(["dropped app:flush", "dropped site:changed", "dropped app:flush"]);
+  });
+
   it("doesn't throw when the log can't be reached", async () => {
     const invoke = vi.fn(async () => {
       throw new Error("main has gone");

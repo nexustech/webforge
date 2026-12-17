@@ -1,4 +1,5 @@
 import type { AiRequest, AiResponse } from "../shared/ipc/ai.js";
+import { createPerMinute } from "../shared/per-minute.js";
 import type { AiBridge } from "./ai-ipc.js";
 
 /** How many of each an app may ask in a minute (ADR 0021, security review). */
@@ -6,8 +7,6 @@ export const PER_MINUTE = { query: 120, command: 30 } as const;
 
 /** How long an app's commands wait after the person declines one, doubling up to the most. */
 export const DECLINED_BACK_OFF_MS = { first: 15_000, most: 5 * 60_000 } as const;
-
-const MINUTE_MS = 60_000;
 
 const TOO_FAST: AiResponse = {
   status: "busy",
@@ -48,20 +47,17 @@ export type AppLimits = {
  * app have one command in flight.
  */
 export function createAppLimits(ask: AiBridge["ask"], now: () => number = Date.now): AppLimits {
-  type State = {
-    times: { query: number[]; command: number[] };
-    backOffUntil: number;
-    backOffMs: number;
+  // Each app's requests of the last minute, by kind.
+  const recent = {
+    query: createPerMinute(PER_MINUTE.query, now),
+    command: createPerMinute(PER_MINUTE.command, now),
   };
+  type State = { backOffUntil: number; backOffMs: number };
   const apps = new Map<string, State>();
   const stateOf = (appId: string): State => {
     let state = apps.get(appId);
     if (state === undefined) {
-      state = {
-        times: { query: [], command: [] },
-        backOffUntil: 0,
-        backOffMs: DECLINED_BACK_OFF_MS.first,
-      };
+      state = { backOffUntil: 0, backOffMs: DECLINED_BACK_OFF_MS.first };
       apps.set(appId, state);
     }
     return state;
@@ -70,11 +66,10 @@ export function createAppLimits(ask: AiBridge["ask"], now: () => number = Date.n
     async ask(appId, request, before, answer = (asked) => ask(asked)) {
       const state = stateOf(appId);
       const at = now();
-      const times = state.times[request.kind].filter((time) => at - time < MINUTE_MS);
-      state.times[request.kind] = times;
-      if (times.length >= PER_MINUTE[request.kind]) return TOO_FAST;
+      // Too many first, then the back-off: a request refused by either isn't counted.
+      if (recent[request.kind].full(appId)) return TOO_FAST;
       if (request.kind === "command" && at < state.backOffUntil) return BACKING_OFF;
-      times.push(at);
+      recent[request.kind].count(appId);
       await before?.();
       // What the person made of a command: answered `waiting`, it's heard when they answer (#1364).
       const heard = (response: AiResponse) => {
@@ -92,6 +87,8 @@ export function createAppLimits(ask: AiBridge["ask"], now: () => number = Date.n
     },
     forget(appId) {
       apps.delete(appId);
+      recent.query.forget(appId);
+      recent.command.forget(appId);
     },
   };
 }

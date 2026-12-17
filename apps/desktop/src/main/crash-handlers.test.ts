@@ -122,6 +122,34 @@ describe("installCrashHandlers", () => {
     expect(written).toHaveLength(6);
   });
 
+  it("keeps a sliding minute of reports: each frees its place 60 s after it, and not before (#2314)", () => {
+    const { handlers, written, later } = setUp();
+    const error = { name: "TypeError", frames: [] };
+    const report = (count: number) => {
+      for (let n = 0; n < count; n += 1) {
+        handlers.report({ process: "renderer", kind: "render-error", error, fatal: false });
+      }
+    };
+
+    report(3);
+    later(30_000);
+    report(2);
+    later(29_999);
+    report(1);
+    expect(written).toHaveLength(5);
+
+    // The first three free their places at 60 s, the other two not till 90 s.
+    later(1);
+    report(4);
+    expect(written).toHaveLength(8);
+    later(29_999);
+    report(1);
+    expect(written).toHaveLength(8);
+    later(1);
+    report(1);
+    expect(written).toHaveLength(9);
+  });
+
   it("reports a worker that crashed on a job, with its frames and no message (R3)", () => {
     const { handlers, written } = setUp();
     // A worker as Electron gives it, and the crash handlers the worker installs in itself.

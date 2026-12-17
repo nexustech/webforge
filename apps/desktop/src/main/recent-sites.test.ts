@@ -90,6 +90,35 @@ describe("createRecentSites", () => {
     clock = new Date(clock.getTime() + 60_000);
     await list.edited(bakery);
     expect((await list.list())[0]?.lastEdited).toBe("2026-10-21T09:01:30.000Z");
+
+    // A sliding minute from each write (#2314): not at 59.999 s, but at 60 s.
+    clock = new Date(clock.getTime() + 59_999);
+    await list.edited(bakery);
+    expect((await list.list())[0]?.lastEdited).toBe("2026-10-21T09:01:30.000Z");
+    clock = new Date(clock.getTime() + 1);
+    await list.edited(bakery);
+    expect((await list.list())[0]?.lastEdited).toBe("2026-10-21T09:02:30.000Z");
+  });
+
+  it("counts an edit's minute from the time it writes, however long the file takes to read (#2314)", async () => {
+    // The clock as a slow read of the file would leave it: later by the time the write is done.
+    const late: Date[] = [];
+    const list = createRecentSites({
+      dir: join(dir, "user-data"),
+      now: () => late.shift() ?? clock,
+    });
+    const bakery = site("Bakery");
+    await list.opened(bakery, "Bakery");
+
+    late.push(clock, clock, new Date(clock.getTime() + 59_000));
+    await list.edited(bakery);
+    late.length = 0;
+    expect((await list.list())[0]?.lastEdited).toBe("2026-10-21T09:00:00.000Z");
+
+    // A minute after the time written: written again.
+    clock = new Date(clock.getTime() + 60_000);
+    await list.edited(bakery);
+    expect((await list.list())[0]?.lastEdited).toBe("2026-10-21T09:01:00.000Z");
   });
 
   it("keeps the newest sites only, with their thumbnails", async () => {

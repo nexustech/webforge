@@ -96,6 +96,53 @@ describe("each AI app's limits (S20, ADR 0021)", () => {
     expect(before).toHaveBeenCalledTimes(PER_MINUTE.command);
   });
 
+  it("keeps a sliding minute: each request frees its place 60 s after it, and not before (#2314)", async () => {
+    const { limits, later } = setUp();
+    const asked = async (count: number) => {
+      const statuses = [];
+      for (let n = 0; n < count; n++) statuses.push((await limits.ask("claude", command)).status);
+      return statuses;
+    };
+    const first = PER_MINUTE.command - 10;
+
+    await asked(first);
+    later(30_000);
+    expect(await asked(10)).not.toContain("busy");
+    later(29_999);
+    expect(await asked(1)).toEqual(["busy"]);
+
+    // The first ones free their places at 60 s, the last ten not till 90 s.
+    later(1);
+    const statuses = await asked(first + 1);
+    expect(statuses.filter((status) => status === "done")).toHaveLength(first);
+    expect(statuses.at(-1)).toBe("busy");
+    later(30_000);
+    expect(await asked(1)).toEqual(["done"]);
+  });
+
+  it("counts no command refused while it backs off against its rate (#2314)", async () => {
+    const { limits, ask, later } = setUp();
+    const declined = async (): Promise<AiResponse> => ({ status: "declined", message: "No." });
+    expect((await limits.ask("claude", command, undefined, declined)).status).toBe("declined");
+
+    // Backing off: more refusals than the rate allows, none of them counted.
+    for (let n = 0; n < PER_MINUTE.command + 10; n++) {
+      expect(await limits.ask("claude", command)).toMatchObject({
+        status: "busy",
+        message: expect.stringContaining("declined"),
+      });
+    }
+    later(DECLINED_BACK_OFF_MS.first);
+    for (let n = 1; n < PER_MINUTE.command; n++) {
+      expect((await limits.ask("claude", command)).status).toBe("done");
+    }
+    expect(await limits.ask("claude", command)).toMatchObject({
+      status: "busy",
+      message: expect.stringContaining("Too many"),
+    });
+    expect(ask).toHaveBeenCalledTimes(PER_MINUTE.command - 1);
+  });
+
   it("forgets a removed app's limits", async () => {
     const { limits } = setUp({ status: "declined", message: "No." });
     await limits.ask("claude", command);

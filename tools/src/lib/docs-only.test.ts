@@ -39,7 +39,7 @@ describe("the workflows' docs-only rules", () => {
     },
   );
 
-  it("names every docs page a test reads", () => {
+  it("names every docs page a tracked test imports as raw text", () => {
     // Every docs page a tracked test imports as raw text, as `git grep` finds them.
     const found = execFileSync(
       "git",

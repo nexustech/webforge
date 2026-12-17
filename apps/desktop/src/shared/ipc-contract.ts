@@ -1,25 +1,26 @@
-import { aiInternalChannels } from "./ipc/ai.js";
-import { appChannels } from "./ipc/app.js";
-import { assistantChannels } from "./ipc/assistant.js";
+import { aiEvents, aiInternalChannels } from "./ipc/ai.js";
+import { appChannels, appEvents } from "./ipc/app.js";
+import { assistantChannels, assistantEvents } from "./ipc/assistant.js";
 import { canvasChannels } from "./ipc/canvas.js";
 import { clipboardChannels } from "./ipc/clipboard.js";
 import { fontsChannels } from "./ipc/fonts.js";
-import { helpChannels, helpWindowChannels } from "./ipc/help.js";
+import { helpChannels, helpEvents, helpWindowChannels } from "./ipc/help.js";
 import { mcpChannels } from "./ipc/mcp.js";
 import { mediaChannels, mediaInternalChannels } from "./ipc/media.js";
 import { netlifyChannels } from "./ipc/netlify.js";
 import { postsChannels } from "./ipc/posts.js";
 import { prefsChannels } from "./ipc/prefs.js";
-import { previewChannels } from "./ipc/preview.js";
-import { projectChannels, projectInternalChannels } from "./ipc/project.js";
-import { publishChannels } from "./ipc/publish.js";
-import { siteChannels } from "./ipc/site.js";
+import { previewChannels, previewEvents } from "./ipc/preview.js";
+import { projectChannels, projectEvents, projectInternalChannels } from "./ipc/project.js";
+import { publishChannels, publishEvents } from "./ipc/publish.js";
+import { siteChannels, siteEvents } from "./ipc/site.js";
 import { templatesChannels } from "./ipc/templates.js";
 import { themesChannels } from "./ipc/themes.js";
 import { trustChannels } from "./ipc/trust.js";
-import { updatesChannels } from "./ipc/updates.js";
-import { versionsChannels } from "./ipc/versions.js";
+import { updatesChannels, updatesEvents } from "./ipc/updates.js";
+import { versionsChannels, versionsEvents } from "./ipc/versions.js";
 import type { IpcEntry } from "./ipc-api.js";
+import type { IpcEvent } from "./ipc-event.js";
 
 export type { AppInfo } from "./ipc/app.js";
 export type { MediaImportResult } from "./ipc/media.js";
@@ -96,6 +97,24 @@ export const windowChannels = {
 } as const;
 
 /**
+ * The events main sends each domain's page unasked (#1986, #2314), keyed by domain as
+ * {@link ipcDomains} is: every `<domain>Events` record. A new domain's events go here; a test
+ * fails on one left out, or on an entry whose record isn't its domain's.
+ */
+export const ipcEvents = {
+  ai: aiEvents,
+  app: appEvents,
+  assistant: assistantEvents,
+  help: helpEvents,
+  preview: previewEvents,
+  project: projectEvents,
+  publish: publishEvents,
+  site: siteEvents,
+  updates: updatesEvents,
+  versions: versionsEvents,
+} as const;
+
+/**
  * Every call's contract entry, of every domain (#1987): what the wire-level checks go through (every
  * channel handled, each one's session).
  */
@@ -104,3 +123,8 @@ export const allChannels: readonly IpcEntry[] = [
   ...Object.values(windowChannels),
   ...Object.values(internalChannels),
 ].flatMap((channels): IpcEntry[] => Object.values(channels));
+
+/** Every event of every domain (#2314), as {@link allChannels} has every call. */
+export const allEvents: readonly IpcEvent[] = Object.values(ipcEvents).flatMap(
+  (events): IpcEvent[] => Object.values(events),
+);

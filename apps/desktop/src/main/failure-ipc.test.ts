@@ -1,14 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { aiEvents } from "../shared/ipc/ai.js";
-import { type AppApi, appChannels, appEvents } from "../shared/ipc/app.js";
-import { assistantEvents } from "../shared/ipc/assistant.js";
-import { helpEvents } from "../shared/ipc/help.js";
-import { previewEvents } from "../shared/ipc/preview.js";
-import { projectEvents } from "../shared/ipc/project.js";
-import { publishEvents } from "../shared/ipc/publish.js";
-import { siteEvents } from "../shared/ipc/site.js";
-import { updatesEvents } from "../shared/ipc/updates.js";
-import { versionsEvents } from "../shared/ipc/versions.js";
+import { type AppApi, appChannels } from "../shared/ipc/app.js";
+import { allEvents } from "../shared/ipc-contract.js";
 import { failureLogFeature } from "./failure-ipc.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { IPC_FAILED } from "./ipc.js";
@@ -84,23 +76,44 @@ describe("failureLogFeature (R12)", () => {
     ]);
   });
 
+  it("keeps a sliding minute: each line frees its place 60 s after it, and not before (#2314)", async () => {
+    const lines: string[] = [];
+    setLogSink((_level, line) => lines.push(line));
+    let time = 0;
+    const invoke = invoker(() => time);
+    const fail = async (count: number) => {
+      for (let n = 0; n < count; n += 1) await invoke("autosave.commit", "Error ipc-failed");
+    };
+
+    await fail(5);
+    time = 30_000;
+    await fail(5);
+    time = 59_999;
+    await fail(1);
+    expect(lines).toHaveLength(10);
+
+    // The first five free their places at 60 s, the next five not till 90 s.
+    time = 60_000;
+    await fail(6);
+    expect(lines).toHaveLength(16);
+    expect(lines[10]).toBe("The editor handled more failures than the log keeps (dropped=1)");
+    time = 89_999;
+    await fail(1);
+    expect(lines).toHaveLength(16);
+    time = 90_000;
+    await fail(1);
+    expect(lines.slice(16)).toEqual([
+      "The editor handled more failures than the log keeps (dropped=2)",
+      "The editor handled a failure (context=autosave.commit, code=Error ipc-failed)",
+    ]);
+  });
+
   it("logs the preload's dropped events by channel, every one, and within the same cap (#1986)", async () => {
     const lines: string[] = [];
     setLogSink((_level, line) => lines.push(line));
     let time = 0;
     const invoke = invoker(() => time);
-    const channels = [
-      aiEvents,
-      appEvents,
-      assistantEvents,
-      helpEvents,
-      previewEvents,
-      projectEvents,
-      publishEvents,
-      siteEvents,
-      updatesEvents,
-      versionsEvents,
-    ].flatMap((events) => Object.values(events).map(({ channel }) => channel));
+    const channels = allEvents.map(({ channel }) => channel);
 
     // Each event's channel, as `logDroppedEvent` sends it: one the contract refused would throw.
     for (const channel of channels) {
