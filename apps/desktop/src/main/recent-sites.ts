@@ -136,7 +136,8 @@ export function createRecentSites(options: {
         if (existing === undefined) return undefined;
         const last = existing.lastEdited === null ? 0 : Date.parse(existing.lastEdited);
         if (time.getTime() - last < 60_000) return undefined;
-        editWritten.count(id);
+        // Counted from the time written, not when the file was read.
+        editWritten.count(id, time.getTime());
         return { ...existing, lastEdited: time.toISOString() };
       });
     },

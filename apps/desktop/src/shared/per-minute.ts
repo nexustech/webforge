@@ -9,10 +9,10 @@ const MINUTE_MS = 60_000;
 export type PerMinute = {
   /** Whether `key` has had its limit in the last minute; counts nothing. */
   full(key?: string): boolean;
-  /** Counts one for `key` now, whether or not it has room. */
-  count(key?: string): void;
-  /** Counts one for `key` now if it has room; whether it had. */
-  take(key?: string): boolean;
+  /** Counts one for `key` at `at` (now by default), whether or not it has room. */
+  count(key?: string, at?: number): void;
+  /** Counts one for `key` at `at` (now by default) if it has room; whether it had. */
+  take(key?: string, at?: number): boolean;
   /** Forgets everything counted for `key`. */
   forget(key?: string): void;
 };
@@ -37,12 +37,10 @@ export function createPerMinute(limit: number, now: () => number = Date.now): Pe
   };
   return {
     full: (key = "") => recent(key, now()).length >= limit,
-    count(key = "") {
-      const at = now();
+    count(key = "", at = now()) {
       counting(key, recent(key, at), at);
     },
-    take(key = "") {
-      const at = now();
+    take(key = "", at = now()) {
       const times = recent(key, at);
       if (times.length >= limit) return false;
       counting(key, times, at);

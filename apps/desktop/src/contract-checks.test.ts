@@ -238,20 +238,21 @@ describe("every call's contract checks (#1987)", () => {
   });
 });
 
-/** What marks a record of events: `IpcEvent`'s check, as `docs/extending.md` says each has. */
-const EVENTS_MARK = "} as const satisfies Record<string, IpcEvent>";
+/**
+ * What marks a record of events: its `IpcEvent` check, as `docs/extending.md` says each has, with
+ * or without `as const`, spaced as it may be.
+ */
+const EVENTS_MARK = /\}\s*(?:as\s+const\s+)?satisfies\s+Record<\s*string\s*,\s*IpcEvent\s*>/g;
 
 /** Each record of events a domain's module declares, by the domain its file is named for. */
 const eventRecordsDeclared = (sources: readonly { path: string; text: string }[]) =>
   sources.flatMap(({ path, text }) => {
     const domain = /([\w-]+)\.ts$/.exec(path)?.[1] ?? path;
-    return [...text.matchAll(new RegExp(EVENTS_MARK.replace(/[{}<>()]/g, "\\$&"), "g"))].map(
-      (mark) => {
-        const before = text.slice(0, mark.index);
-        const record = [...before.matchAll(/export const (\w+) = \{/g)].at(-1)?.[1] ?? "";
-        return { domain, record };
-      },
-    );
+    return [...text.matchAll(EVENTS_MARK)].map((mark) => {
+      const before = text.slice(0, mark.index);
+      const record = [...before.matchAll(/export const (\w+) = \{/g)].at(-1)?.[1] ?? "";
+      return { domain, record };
+    });
   });
 
 /** The entries of ipc-contract.ts' `ipcEvents` (`app: appEvents`), from its source. */
@@ -289,7 +290,7 @@ describe("the events registry (#2314)", () => {
     ]);
     const listed = eventEntriesIn(withoutComments(contract?.text ?? ""));
     const declared = eventRecordsDeclared(
-      sourcesMatching(ROOT, EVENTS_MARK, ["apps/desktop/src/shared/ipc/*.ts"], {
+      sourcesMatching(ROOT, "IpcEvent", ["apps/desktop/src/shared/ipc/*.ts"], {
         fixed: true,
       }).filter(({ path }) => !isTestOrStory(path)),
     );
@@ -312,15 +313,19 @@ describe("the events registry (#2314)", () => {
     ).toEqual(["ipcEvents.fonts is appEvents, not a record of shared/ipc/fonts.ts"]);
   });
 
-  it("finds a record by its check, whatever its name", () => {
+  it("finds a record by its check, whatever its name, with or without `as const`", () => {
     const text = [
       "export const helpChannels = { a: 1 } as const;",
       "export const shown = {",
       '  show: { channel: "help:show", args: z.tuple([]) },',
-      EVENTS_MARK + ";",
+      "} as const satisfies Record<string, IpcEvent>;",
+      "export const closed = {",
+      '  close: { channel: "help:close", args: z.tuple([]) },',
+      "}  satisfies  Record< string, IpcEvent >;",
     ].join("\n");
     expect(eventRecordsDeclared([{ path: "apps/desktop/src/shared/ipc/help.ts", text }])).toEqual([
       { domain: "help", record: "shown" },
+      { domain: "help", record: "closed" },
     ]);
   });
 });

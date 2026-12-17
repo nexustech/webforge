@@ -53,6 +53,19 @@ describe("createPerMinute (#2314)", () => {
     expect(limiter.full("a")).toBe(false);
   });
 
+  it("counts at a time it's given, as well as now", () => {
+    const { limiter, at } = limiterOf(1);
+    at(30_000);
+    limiter.count("a", 0);
+    expect(limiter.take("b", 10_000)).toBe(true);
+    // Counted at 0 s and 10 s: free again at 60 s and 70 s, not 90 s.
+    at(60_000);
+    expect(limiter.full("a")).toBe(false);
+    expect(limiter.full("b")).toBe(true);
+    at(70_000);
+    expect(limiter.full("b")).toBe(false);
+  });
+
   it("forgets a key, and frees it once its minute has passed", () => {
     const { limiter, at } = limiterOf(1);
     limiter.take("gone");
