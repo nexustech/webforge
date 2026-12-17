@@ -191,6 +191,19 @@ test("the launch override's file goes with the test's folder after the test", as
 });
 
 // A test that launches no app: the folder's own teardown removes it, as no session took it.
+/** Windows' E2E jobs in CI, which keep tests' temporary files on the work disk (`ci.yml`). */
+const windowsCi = process.env.CI === "true" && process.env.RUNNER_OS === "Windows";
+
+test("on Windows CI, a test's folder is on the work disk, not the OS disk (#2605)", ({
+  folder,
+}) => {
+  test.skip(!windowsCi, "Windows CI only");
+  // ci.yml points TEMP under RUNNER_TEMP: on C:, one job's writes stalled for 28.9 s (#2605).
+  const runnerTemp = process.env.RUNNER_TEMP ?? "";
+  expect(runnerTemp).not.toBe("");
+  expect(folder.toLowerCase().startsWith(runnerTemp.toLowerCase())).toBe(true);
+});
+
 test("a test with no app has a folder of its own too", ({ folder }) => {
   writeFileSync(join(folder, "made.txt"), "");
   left.noAppFolder = folder;
