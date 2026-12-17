@@ -117,6 +117,7 @@ export {
   navigationFor,
   pageLinksFor,
 } from "./navigation.js";
+export { optionsOf } from "./options.js";
 export { partnersOf, shownValueOf } from "./partner-fields.js";
 export { type EditPreviews, PREVIEW_ATTRIBUTE, samePreviews } from "./previews.js";
 export type { RenderedPage } from "./render-static.js";
@@ -124,12 +125,13 @@ export {
   behavioursUsedBy,
   documentsLinkedBy,
   mediaUsedBy,
+  type PageContexts,
+  pageContexts,
   renderNodesToHtml,
   renderPage,
   UnknownComponentError,
   walkNodes,
   withoutAnimations,
-  withPageHeading,
 } from "./render-static.js";
 export { sanitizeRichText } from "./rich-text-html.js";
 export type {

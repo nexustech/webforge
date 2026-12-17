@@ -16,6 +16,7 @@ import {
   TEXT_STYLES,
   type ThemeTokens,
 } from "@webforge/model";
+import { optionsOf } from "@webforge/site-components";
 import {
   catalogueFont,
   contrastIssues,
@@ -242,7 +243,7 @@ function textScaleField(theme: ThemeTokens): EditPanelField {
     optionGroup: GROUPS.textSizes,
     label: t("theme.textScale"),
     options: [
-      ...TEXT_SCALES.map((each) => ({ label: t(`theme.textScale.${each}`), value: each })),
+      ...optionsOf("theme.textScale.", TEXT_SCALES),
       ...(scale === undefined ? [{ label: t("theme.textScale.own"), value: OWN_SCALE }] : []),
     ],
     value: scale ?? OWN_SCALE,
