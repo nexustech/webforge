@@ -10,7 +10,7 @@ import {
 /** The dialog, asking `action` as soon as it shows. */
 function Asking({ action }: { readonly action: SiteWideAction }) {
   const [confirm] = useState(() => {
-    const created = createSiteWideConfirm();
+    const created = createSiteWideConfirm({ askFirst: () => true });
     void created.confirmSiteWide(action);
     return created;
   });

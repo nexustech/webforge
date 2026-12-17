@@ -217,6 +217,30 @@ describe("ConfirmDialog", () => {
     expect(calls).toEqual(["cancelled", "confirmed", "off", "confirmed"]);
   });
 
+  it("starts unticked for a question that replaces an open one (#2543)", async () => {
+    const user = userEvent.setup();
+    const dontAskAgain = { label: "Don't ask me again", onConfirmed: () => undefined };
+    const asking = (title: string) => (
+      <ConfirmDialog
+        open
+        title={title}
+        description="6 pages of your site will change."
+        confirm="Delete Page"
+        cancel="Cancel"
+        dontAskAgain={dontAskAgain}
+        onConfirm={() => undefined}
+        onCancel={() => undefined}
+      />
+    );
+    const { rerender } = render(asking("Delete Page \u201cAbout\u201d?"));
+    const tick = () =>
+      screen.getByRole("checkbox", { name: "Don't ask me again" }) as HTMLInputElement;
+    await user.click(tick());
+    expect(tick().checked).toBe(true);
+    rerender(asking("Delete Page \u201cTeam\u201d?"));
+    expect(tick().checked).toBe(false);
+  });
+
   it("has no tick unless asked for one", () => {
     render(<Asking {...answers()} />);
     expect(screen.queryByRole("checkbox")).toBeNull();

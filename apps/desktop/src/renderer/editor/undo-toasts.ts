@@ -63,20 +63,27 @@ export function installUndoToasts(
   flush: () => void = () => undefined,
 ): () => void {
   const watchers = new Set<() => void>();
-  /** What watches the step of each toast shown with an id: replaced, it stops. */
-  const named = new Map<string, () => void>();
+  /**
+   * The toast showing under each name, and what watches its step: replaced, it stops. A name whose
+   * toast has gone gets a new id, as one closing keeps its id until it's gone, and Sonner would close
+   * the new one with it.
+   */
+  const named = new Map<string, { readonly id: string; readonly forget: () => void }>();
+  /** How many fresh ids have been given, so each is new. */
+  let fresh = 0;
   const stopAdded = session.onEntryAdded((entry, kind, announced) => {
     if (announced === false && !ANNOUNCED.has(kind)) {
       return;
     }
     const replaces = typeof announced === "object" ? announced.id : undefined;
     const unasked = typeof announced === "object" && announced.unasked === true;
-    if (replaces !== undefined) named.get(replaces)?.();
+    const showing = replaces === undefined ? undefined : named.get(replaces);
+    showing?.forget();
     let stopWatching: () => void = () => undefined;
     const forget = () => {
       stopWatching();
       watchers.delete(forget);
-      if (replaces !== undefined && named.get(replaces) === forget) named.delete(replaces);
+      if (replaces !== undefined && named.get(replaces)?.forget === forget) named.delete(replaces);
     };
     const message =
       typeof announced === "string"
@@ -84,8 +91,9 @@ export function installUndoToasts(
         : typeof announced === "object"
           ? announced.message
           : entry.label;
+    const reuse = replaces === undefined ? undefined : (showing?.id ?? `${replaces}:${++fresh}`);
     const id = toasts.show(message, {
-      ...(replaces === undefined ? {} : { id: replaces }),
+      ...(reuse === undefined ? {} : { id: reuse }),
       duration: unasked ? UNASKED_TOAST_DURATION_MS : UNDO_TOAST_DURATION_MS,
       action: {
         label: t("editor.undo"),
@@ -107,7 +115,7 @@ export function installUndoToasts(
       }
     });
     watchers.add(forget);
-    if (replaces !== undefined) named.set(replaces, forget);
+    if (replaces !== undefined && reuse !== undefined) named.set(replaces, { id: reuse, forget });
   });
   return () => {
     stopAdded();

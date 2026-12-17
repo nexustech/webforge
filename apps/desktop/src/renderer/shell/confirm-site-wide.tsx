@@ -119,21 +119,24 @@ export type SiteWideConfirm = {
 const nothingBefore: BeforeSiteWideAction = () => undefined;
 
 /**
- * Whether `action` is asked, with the person's *Ask before changes that reach beyond this page*
- * (`askFirst`, #2543): always, unless it's skippable and Undo brings it back (never red).
+ * Whether the person's *Ask before changes that reach beyond this page* can skip `action` (#2543):
+ * it's marked skippable, and Undo brings it back (never red).
  */
-export const asksFirst = (action: SiteWideAction, askFirst: boolean): boolean =>
-  askFirst || !action.skippable || action.destructive;
+const skippable = (action: SiteWideAction): boolean => action.skippable && !action.destructive;
+
+/** Whether `action` is asked, with the person's *Ask before changes…* `askFirst` (#2543). */
+const asksFirst = (action: SiteWideAction, askFirst: boolean): boolean =>
+  askFirst || !skippable(action);
 
 /**
  * Creates the window's site-wide confirmations; show them with {@link SiteWideConfirmDialog}.
  * `askFirst` reads the person's preference as each question comes (on unless they turned it off).
  */
 export function createSiteWideConfirm({
-  askFirst = () => true,
+  askFirst,
 }: {
-  readonly askFirst?: () => boolean;
-} = {}): SiteWideConfirm {
+  readonly askFirst: () => boolean;
+}): SiteWideConfirm {
   let open: { action: SiteWideAction; settle: (confirmed: boolean) => void } | null = null;
   let last: SiteWideAction | null = null;
   let before = nothingBefore;
@@ -313,7 +316,7 @@ export function SiteWideConfirmDialog({
   dontAskAgain,
 }: {
   readonly confirm: SiteWideConfirm;
-  readonly dontAskAgain?: ConfirmDialogProps["dontAskAgain"];
+  readonly dontAskAgain: NonNullable<ConfirmDialogProps["dontAskAgain"]>;
 }) {
   const asked = useSyncExternalStore(confirm.subscribe, confirm.current, confirm.current);
   // The last question stays shown while the dialog fades out.
@@ -342,7 +345,7 @@ export function SiteWideConfirmDialog({
       destructive={action?.destructive === true}
       onConfirm={() => confirm.answer(true)}
       onCancel={() => confirm.answer(false)}
-      dontAskAgain={action === null || asksFirst(action, false) ? undefined : dontAskAgain}
+      dontAskAgain={action !== null && skippable(action) ? dontAskAgain : undefined}
       alternative={
         action?.allowAlways === undefined
           ? undefined

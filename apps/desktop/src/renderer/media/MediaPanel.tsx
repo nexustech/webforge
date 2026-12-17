@@ -69,6 +69,37 @@ const ARROWS: Readonly<Record<string, { readonly x: number; readonly y: number }
 };
 
 /**
+ * Each question's line and its reach once done, by what's deleted (an image, or a file pages link
+ * to) and where it's used: whole keys, so the strings check sees each one read.
+ */
+const USAGE_KEYS = {
+  image: {
+    one: ["site.media.deleteDialog.usedOnOne", "site.media.deleteDialog.usedOnOne.done"],
+    many: ["site.media.deleteDialog.usedOnMany", "site.media.deleteDialog.usedOnMany.done"],
+    sharedOne: [
+      "site.media.deleteDialog.usedInShared",
+      "site.media.deleteDialog.usedInShared.done",
+    ],
+    sharedMany: [
+      "site.media.deleteDialog.usedInSharedMany",
+      "site.media.deleteDialog.usedInSharedMany.done",
+    ],
+  },
+  file: {
+    one: ["site.media.deleteDialog.linkedFromOne", "site.media.deleteDialog.linkedFromOne.done"],
+    many: ["site.media.deleteDialog.linkedFromMany", "site.media.deleteDialog.linkedFromMany.done"],
+    sharedOne: [
+      "site.media.deleteDialog.linkedFromShared",
+      "site.media.deleteDialog.linkedFromShared.done",
+    ],
+    sharedMany: [
+      "site.media.deleteDialog.linkedFromSharedMany",
+      "site.media.deleteDialog.linkedFromSharedMany.done",
+    ],
+  },
+} as const;
+
+/**
  * Why deleting `item` warns: the question's line, and its notice's line once deleted without asking
  * (#2543), from the same numbers. By the `pages` that use it, or else the shared sections no page
  * shows yet that do (F-ED-23).
@@ -78,55 +109,14 @@ function usageLines(
   pages: number,
   shared: readonly string[],
 ): { readonly asked: string; readonly done: string } {
-  const file = item.kind === "file";
-  // Each question's line and its reach once done, as pairs of whole keys, so the strings check can
-  // see both are read.
+  const keys = USAGE_KEYS[item.kind === "file" ? "file" : "image"];
   if (pages > 0) {
-    const [asked, done] =
-      pages === 1
-        ? file
-          ? ([
-              "site.media.deleteDialog.linkedFromOne",
-              "site.media.deleteDialog.linkedFromOne.done",
-            ] as const)
-          : ([
-              "site.media.deleteDialog.usedOnOne",
-              "site.media.deleteDialog.usedOnOne.done",
-            ] as const)
-        : file
-          ? ([
-              "site.media.deleteDialog.linkedFromMany",
-              "site.media.deleteDialog.linkedFromMany.done",
-            ] as const)
-          : ([
-              "site.media.deleteDialog.usedOnMany",
-              "site.media.deleteDialog.usedOnMany.done",
-            ] as const);
+    const [asked, done] = pages === 1 ? keys.one : keys.many;
     return { asked: t(asked, { count: pages }), done: t(done, { count: pages }) };
   }
-  const [first] = shared;
-  const name = first ?? "";
+  const name = shared[0] ?? "";
   const names = shared.map((each) => t("history.namedItem", { name: each })).join(", ");
-  const [asked, done] =
-    shared.length === 1
-      ? file
-        ? ([
-            "site.media.deleteDialog.linkedFromShared",
-            "site.media.deleteDialog.linkedFromShared.done",
-          ] as const)
-        : ([
-            "site.media.deleteDialog.usedInShared",
-            "site.media.deleteDialog.usedInShared.done",
-          ] as const)
-      : file
-        ? ([
-            "site.media.deleteDialog.linkedFromSharedMany",
-            "site.media.deleteDialog.linkedFromSharedMany.done",
-          ] as const)
-        : ([
-            "site.media.deleteDialog.usedInSharedMany",
-            "site.media.deleteDialog.usedInSharedMany.done",
-          ] as const);
+  const [asked, done] = shared.length === 1 ? keys.sharedOne : keys.sharedMany;
   return { asked: t(asked, { name, names }), done: t(done, { name, names }) };
 }
 

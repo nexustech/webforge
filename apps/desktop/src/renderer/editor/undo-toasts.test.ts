@@ -156,10 +156,10 @@ describe("installUndoToasts", () => {
     listener()?.(entry, "props", said);
 
     expect(show).toHaveBeenCalledTimes(2);
-    expect(show).toHaveBeenLastCalledWith(
-      "Changed every Button on your site (12)",
-      expect.objectContaining({ id: "theme-look:Button" }),
-    );
+    // The same toast, updated: the second has the first's id.
+    const ids = show.mock.calls.map((call) => (call as unknown as [string, { id?: string }])[1].id);
+    expect(ids[0]).toMatch(/^theme-look:Button/);
+    expect(ids[1]).toBe(ids[0]);
     // The first step undone some other way leaves the toast, which now offers the second's Undo.
     history.undo();
     history.undo();
@@ -206,7 +206,10 @@ describe("installUndoToasts", () => {
 
     expect(show).toHaveBeenCalledWith(
       "Deleted Heading · 6 pages changed",
-      expect.objectContaining({ id: "unasked", duration: UNASKED_TOAST_DURATION_MS }),
+      expect.objectContaining({
+        id: expect.stringMatching(/^unasked/),
+        duration: UNASKED_TOAST_DURATION_MS,
+      }),
     );
     expect(UNASKED_TOAST_DURATION_MS).toBeGreaterThan(UNDO_TOAST_DURATION_MS);
     // A later step: the notice goes, so its Undo can't undo that step too.
@@ -215,6 +218,25 @@ describe("installUndoToasts", () => {
     });
     expect(dismiss).toHaveBeenCalledWith("toast-1");
     expect(items()).toEqual(["Added Hero", "Deleted Heading", "Edited Text"]);
+  });
+
+  it("gives a name's next toast a new id once its last has closed, so a closing one can't take it", () => {
+    const { entry, history, listener, show } = setUp();
+    const said = {
+      message: "Deleted Heading \u00b7 6 pages changed",
+      id: "unasked",
+      unasked: true,
+    } as const;
+    listener()?.(entry, "remove", said);
+    // Its step undone: the notice closes, keeping its id until it has gone.
+    history.undo();
+    history.redo();
+    listener()?.(entry, "remove", said);
+
+    const ids = show.mock.calls.map((call) => (call as unknown as [string, { id?: string }])[1].id);
+    expect(ids).toHaveLength(2);
+    expect(ids[1]).toMatch(/^unasked/);
+    expect(ids[1]).not.toBe(ids[0]);
   });
 
   it("stops watching a toast that closed on its own", () => {

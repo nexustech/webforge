@@ -64,7 +64,8 @@ type AnswersProps = Pick<
 
 /**
  * The dialog's tick, if it has one, and its buttons. Its own component inside the dialog's content,
- * which closes with the dialog, so the tick starts unticked each time it opens.
+ * which closes with the dialog, and keyed on the question's title, so the tick starts unticked each
+ * time it opens and for each question.
  */
 function Answers({
   confirm,
@@ -160,6 +161,8 @@ export function ConfirmDialog({
           {children}
         </AlertDialogHeader>
         <Answers
+          // A new question replacing an open one starts unticked too.
+          key={title}
           confirm={confirm}
           cancel={cancel}
           destructive={destructive}

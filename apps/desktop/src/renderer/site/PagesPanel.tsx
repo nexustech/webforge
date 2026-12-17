@@ -208,9 +208,15 @@ export function PagesPanel({
   // Delete asks through the shared site-wide confirmation (D7), which `actions.remove` opens.
   // Whether Delete Page and Delete Blog ask first (#2543): their "…" says so (T8).
   const asks = useAsksFirst(askFirst);
-  const menuDialog = useMenuDialog((next: OpenDialog | { kind: "delete"; pageId: PageId }) =>
-    next.kind === "delete" ? actions.remove(next.pageId) : openDialog(next),
-  );
+  const menuDialog = useMenuDialog((next: OpenDialog | { kind: "delete"; pageId: PageId }) => {
+    if (next.kind === "delete") actions.remove(next.pageId);
+    else if (next.kind === "deleteBlog" && !askFirst.asks()) {
+      // Not asked, as the person chose: its notice offers Undo. Once the menu has closed, as
+      // Delete Page's change is made.
+      askFirst.skip(t("blog.deleteDialog.description.done"));
+      actions.removeBlog(next.collectionId);
+    } else openDialog(next);
+  });
   // A right-click on a page or blog opens its "…" menu's items at the pointer (#1446).
   const rowMenus = useRowMenus();
   const close = () => setOpen(false);
@@ -398,18 +404,12 @@ export function PagesPanel({
                         {canDeleteBlog(site, row.collection.id) && (
                           <DropdownMenuItem
                             variant="destructive"
-                            onSelect={() => {
-                              if (asks) {
-                                menuDialog.choose({
-                                  kind: "deleteBlog",
-                                  collectionId: row.collection.id,
-                                });
-                                return;
-                              }
-                              // Not asked, as the person chose: its notice offers Undo.
-                              askFirst.skip(t("blog.deleteDialog.description.done"));
-                              actions.removeBlog(row.collection.id);
-                            }}
+                            onSelect={() =>
+                              menuDialog.choose({
+                                kind: "deleteBlog",
+                                collectionId: row.collection.id,
+                              })
+                            }
                           >
                             {t(asks ? "blog.delete" : "blog.deleteAtOnce")}
                           </DropdownMenuItem>

@@ -794,6 +794,28 @@ describe("announceNext (#2543)", () => {
     expect(announced).toEqual([unasked]);
   });
 
+  it("goes to the edit, not to a gesture the edit ends first", () => {
+    const { session } = setup();
+    const announced: [string, unknown][] = [];
+    session.onEntryAdded((entry, _kind, announcement) =>
+      announced.push([entry.label, announcement]),
+    );
+
+    const gesture = session.begin("props", "Changed Section padding");
+    gesture.update((draft) => {
+      draft.settings.general.name = "Dragging";
+    });
+    session.announceNext(() => unasked);
+    session.edit("remove", "Deleted page \u201cAbout\u201d", (draft) => {
+      draft.settings.general.name = "One";
+    });
+
+    expect(announced).toEqual([
+      ["Changed Section padding", false],
+      ["Deleted page \u201cAbout\u201d", unasked],
+    ]);
+  });
+
   it("is dropped at the end of the task if no step came, so it never names a later change", () => {
     vi.useFakeTimers();
     const { session } = setup();

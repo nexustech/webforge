@@ -219,14 +219,23 @@ export function createEditorSession(
   };
   /** What announces the next step instead of its own words ({@link EditorSession.announceNext}). */
   let next: { readonly announce: (label: string) => Announcement } | undefined;
-  /** Runs `change` and reports the entry it added, if any. */
-  const reporting = (kind: EditKind, change: () => void, announced: Announcement = false) => {
+  /**
+   * Runs `change` and reports the entry it added, if any. Only an edit takes what `next` announces:
+   * a gesture it ends first is a step of its own (#2543).
+   */
+  const reporting = (
+    kind: EditKind,
+    change: () => void,
+    announced: Announcement = false,
+    takesNext = false,
+  ) => {
     const before = currentEntry();
     change();
     const entry = currentEntry();
     if (entry !== undefined && entry.id !== before?.id) {
-      const announcement = next === undefined ? announced : next.announce(entry.label);
-      next = undefined;
+      const taken = takesNext ? next : undefined;
+      if (taken !== undefined) next = undefined;
+      const announcement = taken === undefined ? announced : taken.announce(entry.label);
       for (const listener of listeners) listener(entry, kind, announcement);
     }
   };
@@ -262,7 +271,7 @@ export function createEditorSession(
     edit(kind, label, recipe, options) {
       commitGesture();
       const { apply, announce, ...runOptions } = options ?? {};
-      reporting(kind, () => history.run(label, recipe, runOptions), announce ?? false);
+      reporting(kind, () => history.run(label, recipe, runOptions), announce ?? false, true);
       if (apply === true && runOptions.selectionAfter !== undefined) {
         setSelection(runOptions.selectionAfter);
       }

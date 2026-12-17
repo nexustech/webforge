@@ -34,7 +34,7 @@ function setUp() {
   const registries = registriesForTest();
   const windowDialogs = createWindowDialogs();
   const settings = createSettingsRegistry();
-  const siteWide = createSiteWideConfirm();
+  const siteWide = createSiteWideConfirm({ askFirst: () => true });
   // The starter site with an About page, which versions are saved of.
   const site = starterSite();
   const home = site.pages[site.homePageId];

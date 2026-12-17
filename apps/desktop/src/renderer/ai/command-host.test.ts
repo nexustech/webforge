@@ -10,7 +10,7 @@ import { answerRequest, commandHost } from "./command-host.js";
 
 function setup(mode: "design" | "content" = "design") {
   const session = createEditorSession(siteLibrary, starterSite());
-  const siteWide = createSiteWideConfirm();
+  const siteWide = createSiteWideConfirm({ askFirst: () => true });
   const host = commandHost(session, { getState: () => ({ mode }) as never }, siteWide);
   return { session, siteWide, host, api: createCommandApi(host) };
 }
@@ -58,7 +58,7 @@ describe("commandHost (4.8)", () => {
     };
     site.media[logo.id] = logo;
     const session = createEditorSession(siteLibrary, site);
-    const siteWide = createSiteWideConfirm();
+    const siteWide = createSiteWideConfirm({ askFirst: () => true });
     const api = createCommandApi(
       commandHost(session, { getState: () => ({ mode: "design" }) as never }, siteWide),
     );
@@ -164,7 +164,7 @@ describe("commandHost (4.8)", () => {
     const host = commandHost(
       session,
       { getState: () => ({ mode: "design" }) as never },
-      createSiteWideConfirm(),
+      createSiteWideConfirm({ askFirst: () => true }),
       () => published,
     );
     const api = createCommandApi(host);

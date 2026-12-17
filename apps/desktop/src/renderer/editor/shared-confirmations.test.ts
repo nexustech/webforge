@@ -150,7 +150,7 @@ describe("confirmSharedRemovals (D7, F-ED-7)", () => {
     const site = footerSite();
     const session = sessionWith(site);
     const engine = createFakeEngine();
-    const siteWide = createSiteWideConfirm();
+    const siteWide = createSiteWideConfirm({ askFirst: () => true });
     let saved: () => void = () => undefined;
     siteWide.setBeforeSiteWideAction(
       () =>

@@ -2,11 +2,11 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Toaster, toast } from "@webforge/editor-ui";
 import { useEffect } from "react";
 import { screen } from "storybook/test";
-import { pagesPanelActions } from "../site/index.js";
+import { announceSkipped } from "../editor/ask-first.js";
+import { installUndoToasts } from "../editor/undo-toasts.js";
 import { askFirstForTest, sessionWith, siteWideForTest } from "../testing/fixtures.js";
 import { pagesPanelDepsForTest } from "../testing/site-fixtures.js";
-import { announceSkipped } from "./ask-first.js";
-import { installUndoToasts } from "./undo-toasts.js";
+import { pagesPanelActions } from "./register-site-panel.js";
 
 /**
  * Deletes a page the menu links to with *Ask before changes…* off (#2543), wired as the window
