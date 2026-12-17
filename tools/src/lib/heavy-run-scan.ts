@@ -28,11 +28,6 @@ export type Process = {
   readonly ppid: number;
   readonly command: string;
   readonly started: Date | undefined;
-  /**
-   * Its record in the list couldn't be read whole (#2571): its command is the record's own text,
-   * from its command line on, so a heavy run named there is still found.
-   */
-  readonly unreadable?: true;
 };
 
 /** What a heavy run is called: the pnpm script that starts it. */
@@ -402,118 +397,37 @@ export function mergeRuns(fromProcesses: readonly HeavyRun[], fromContainers: re
 const cimProcess = z.object({
   ProcessId: z.number(),
   ParentProcessId: z.number(),
-  CommandLine: z.string().nullable(),
+  /** In Base64, as {@link WINDOWS_LIST} sends it. */
+  CommandLine: z.base64().nullable(),
   Started: z.string().nullable(),
 });
 
-type CimProcess = z.infer<typeof cimProcess>;
-
-/** A record of {@link WINDOWS_LIST}'s as a process. */
-function processOf(record: CimProcess): Process {
-  return {
-    pid: record.ProcessId,
-    ppid: record.ParentProcessId,
-    command: record.CommandLine ?? "",
-    started: record.Started === null ? undefined : new Date(record.Started),
-  };
-}
-
-/**
- * How each of {@link WINDOWS_LIST}'s records starts: `Select-Object` puts its pid and its
- * parent's first. Global, for finding every record in a list.
- */
-const RECORD_HEAD = /\{"ProcessId":(\d+),"ParentProcessId":(\d+)/g;
-
-/** A record of the list, read whole or only as far as its head. */
-type Piece = { readonly pid: number; readonly ppid: number; readonly text: string };
-
-/**
- * The list's records, each from one head ({@link RECORD_HEAD}) to the next, to be read one at a
- * time. A broken record's command line can hold a head itself (its quotes left unescaped, as
- * #2568's were): the record is then cut in two there. That only ever makes more pieces, each kept:
- * every record starts a piece of its own, so none is lost or joined to another.
- */
-function recordsIn(text: string): Piece[] {
-  const heads = [...text.matchAll(RECORD_HEAD)];
-  return heads.map((head, index) => ({
-    pid: Number(head[1]),
-    ppid: Number(head[2]),
-    text: text
-      .slice(head.index, heads[index + 1]?.index)
-      .trim()
-      .replace(/\s*[,\]]?\s*$/, ""),
-  }));
-}
-
-/**
- * An unreadable record's command line, as near as can be told: from its start to the last
- * `","Started":`, or to the record's end, with its JSON escapes undone.
- */
-function rawCommand(record: string): string {
-  const field = '"CommandLine":"';
-  const at = record.indexOf(field);
-  const from = at === -1 ? record : record.slice(at + field.length);
-  const end = from.lastIndexOf('","Started":');
-  return (end === -1 ? from : from.slice(0, end)).replaceAll(/\\(["\\/])/g, "$1");
-}
-
-/** `JSON.parse`'s value, or undefined for text that isn't JSON. */
-function safeJson(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return undefined;
-  }
-}
-
 /** What came back in place of a process list, for its error: its length and how it starts. */
 function describeOutput(text: string): string {
+  // Cut before the first command line, which can hold a site's text or a path.
   const cut = text.indexOf('"CommandLine"');
   const start = (cut === -1 ? text : text.slice(0, cut)).slice(0, 120).trim();
   return `${text.length} characters${start === "" ? "" : `, starting ${JSON.stringify(start)}`}`;
 }
 
 /**
- * The process list from `Get-CimInstance Win32_Process` as JSON ({@link WINDOWS_LIST}). A record
- * that doesn't parse doesn't spoil the rest (#2571): it is kept as {@link Process.unreadable}.
- * Throws when nothing in it can be read as a process.
+ * The process list from `Get-CimInstance Win32_Process` as JSON ({@link WINDOWS_LIST}), each
+ * command line decoded from its Base64.
  */
 export function parseWindowsProcesses(json: string): Process[] {
-  // Windows PowerShell's ConvertTo-Json leaves some control characters in a command line as they
-  // are, which JSON.parse refuses (seen on the shared machine). Outside a string there's only
-  // whitespace, so a space in place of each keeps the JSON's meaning.
-  // biome-ignore lint/suspicious/noControlCharactersInRegex: they're what it replaces.
-  const text = json.replaceAll(/[\u0000-\u001f]/g, " ");
-  const whole = z.union([z.array(cimProcess), cimProcess]).safeParse(safeJson(text));
-  if (whole.success) {
-    return (Array.isArray(whole.data) ? whole.data : [whole.data]).map(processOf);
+  let parsed: z.infer<typeof cimProcess> | z.infer<typeof cimProcess>[];
+  try {
+    parsed = z.union([z.array(cimProcess), cimProcess]).parse(JSON.parse(json));
+  } catch {
+    throw new Error(`PowerShell's process list couldn't be read: ${describeOutput(json)}.`);
   }
-  const processes: Process[] = [];
-  // A piece after one that doesn't parse may be a piece of that one's command line rather than a
-  // record of its own: it is read, but marked unreadable too.
-  let afterBroken = false;
-  for (const piece of recordsIn(text)) {
-    const parsed = cimProcess.safeParse(safeJson(piece.text));
-    if (!parsed.success) {
-      const { pid, ppid } = piece;
-      processes.push({
-        pid,
-        ppid,
-        command: rawCommand(piece.text),
-        started: undefined,
-        unreadable: true,
-      });
-    } else {
-      processes.push(
-        afterBroken ? { ...processOf(parsed.data), unreadable: true } : processOf(parsed.data),
-      );
-    }
-    afterBroken = !parsed.success;
-  }
-  if (processes.length === 0) {
-    throw new Error(`PowerShell's process list couldn't be read: ${describeOutput(text)}.`);
-  }
-  return processes;
+  return (Array.isArray(parsed) ? parsed : [parsed]).map((each) => ({
+    pid: each.ProcessId,
+    ppid: each.ParentProcessId,
+    command:
+      each.CommandLine === null ? "" : Buffer.from(each.CommandLine, "base64").toString("utf8"),
+    started: each.Started === null ? undefined : new Date(each.Started),
+  }));
 }
 
 /** Seconds from `ps`'s elapsed time, `[[dd-]hh:]mm:ss`. */
@@ -569,15 +483,17 @@ export const systemExecSync: ExecSync = (command, args) => {
 };
 
 /**
- * PowerShell's process list, with each start time as an ISO date. Its output is UTF-8 (#2568):
- * ConvertTo-Json writes a command line's curly quotes as they are, and the console's code page
- * then turns them into straight quotes, which break the JSON. Setting the output encoding sets the
- * code page of the console PowerShell is attached to, so {@link listProcesses} must run it with a
- * console of its own (as {@link systemExec} does), never with the caller's terminal inherited.
+ * PowerShell's process list, with each start time as an ISO date and each command line in Base64
+ * (#2571), so the whole list is ASCII. ConvertTo-Json leaves some characters in a command line
+ * unescaped (curly quotes, control characters), and the console's code page then changes or keeps
+ * them in ways that break the JSON (#2568). In ASCII nothing a command line holds can reach the
+ * JSON, whatever the code page. A process with no command line (or none it may read) gets null:
+ * without the `else`, Windows PowerShell writes `{}`.
  */
 export const WINDOWS_LIST =
-  "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; " +
-  "Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,CommandLine," +
+  "Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId," +
+  "@{n='CommandLine';e={if($_.CommandLine){" +
+  "[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($_.CommandLine))}else{$null}}}," +
   "@{n='Started';e={$_.CreationDate.ToUniversalTime().ToString('o')}} | ConvertTo-Json -Compress";
 
 export const POSIX_LIST = ["-A", "-ww", "-o", "pid=,ppid=,etime=,command="] as const;
@@ -646,19 +562,6 @@ export function isRepositoryCheckout(folder: string): boolean {
   );
 }
 
-/**
- * What to say of the processes whose records couldn't be read: each one's pid and program only,
- * never the rest of its command line, which can hold a site's text or a path.
- */
-export function unreadableLine(processes: readonly Process[]): string {
-  const named = processes.map(
-    (each) => `pid ${each.pid} (${program(words(each.command)[0] ?? "") || "unknown"})`,
-  );
-  const records =
-    processes.length === 1 ? "1 process record" : `${processes.length} process records`;
-  return `${records} couldn't be read whole: ${named.join(", ")}. A heavy run named in one still counts.`;
-}
-
 /** What {@link scanMachine} reads the machine with; each defaults to the real one. */
 export type ScanOptions = {
   readonly platform: NodeJS.Platform;
@@ -672,8 +575,6 @@ export type ScanOptions = {
   readonly readLink?: (path: string) => string;
   readonly isCheckout?: IsCheckout;
   readonly now?: Date;
-  /** Told, once a scan, of the processes whose records couldn't be read ({@link unreadableLine}). */
-  readonly warn?: (text: string) => void;
 };
 
 /**
@@ -689,14 +590,11 @@ export async function scanMachine(options: ScanOptions): Promise<HeavyRun[]> {
     readLink = readlinkSync,
     isCheckout = isRepositoryCheckout,
     now = new Date(),
-    warn,
   } = options;
   const [processes, fromContainers] = await Promise.all([
     listProcesses(platform, exec, now),
     listContainerRuns(exec, isCheckout),
   ]);
-  const unreadable = processes.filter((each) => each.unreadable === true);
-  if (unreadable.length > 0) warn?.(unreadableLine(unreadable));
   const found = runsWithPids(processes, {
     isCheckout,
     cwdOf: (pid) => workingDirectory(platform, pid, execSync, readLink),

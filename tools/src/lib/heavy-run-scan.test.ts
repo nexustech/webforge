@@ -1,6 +1,9 @@
+import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { scaledTestTimeout } from "@webforge/test-utils/vitest";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import {
   checkoutOf,
   claimedRunName,
@@ -22,6 +25,7 @@ import {
   parseWindowsProcesses,
   pathsIn,
   scanMachine,
+  systemExec,
   WINDOWS_LIST,
   workingDirectory,
 } from "./heavy-run-scan.js";
@@ -38,7 +42,39 @@ const isCheckout = (folder: string) => checkouts.has(folder);
 
 const recorded = (name: string) =>
   readFileSync(new URL(`../../test/fixtures/machine-busy/${name}`, import.meta.url), "utf8");
-const tree = (name: string) => parseWindowsProcesses(recorded(`${name}.json`));
+
+/** Processes as {@link WINDOWS_LIST} lists them: each command line in Base64 (#2571). */
+const listed = (processes: readonly Process[]) =>
+  JSON.stringify(
+    processes.map((each) => ({
+      ProcessId: each.pid,
+      ParentProcessId: each.ppid,
+      CommandLine: each.command === "" ? null : Buffer.from(each.command).toString("base64"),
+      Started: each.started?.toISOString() ?? null,
+    })),
+  );
+
+/** A recorded list, whose command lines were recorded as they are, as WINDOWS_LIST lists it. */
+const recordedList = (name: string) =>
+  listed(
+    z
+      .array(
+        z.object({
+          ProcessId: z.number(),
+          ParentProcessId: z.number(),
+          CommandLine: z.string().nullable(),
+          Started: z.string().nullable(),
+        }),
+      )
+      .parse(JSON.parse(recorded(name)))
+      .map((each) => ({
+        pid: each.ProcessId,
+        ppid: each.ParentProcessId,
+        command: each.CommandLine ?? "",
+        started: each.Started === null ? undefined : new Date(each.Started),
+      })),
+  );
+const tree = (name: string) => parseWindowsProcesses(recordedList(`${name}.json`));
 
 /** The runs in a process list, without their start times. */
 const found = (processes: readonly Process[], lookups = {}) =>
@@ -294,16 +330,7 @@ describe("scanMachine, leaving out the caller's own runs", () => {
   const windows =
     (processes: readonly Process[], inspect?: string): Exec =>
     async (command, args) => {
-      if (command === "powershell.exe") {
-        return JSON.stringify(
-          processes.map((each) => ({
-            ProcessId: each.pid,
-            ParentProcessId: each.ppid,
-            CommandLine: each.command,
-            Started: each.started?.toISOString() ?? null,
-          })),
-        );
-      }
+      if (command === "powershell.exe") return listed(processes);
       if (command === "docker" && inspect !== undefined) return args[0] === "ps" ? "abc" : inspect;
       return undefined;
     };
@@ -567,126 +594,64 @@ describe("parsing the process lists", () => {
     expect(() => parseWindowsProcesses('[{"ProcessId":"4"}]')).toThrow();
   });
 
-  it("reads a command line with a control character Windows PowerShell left in it", () => {
-    // Seen on the shared machine: JSON.parse refused the whole list for one such command line.
-    const json = `[{"ProcessId":5,"ParentProcessId":4,"CommandLine":"pnpm\u0001 e2e","Started":null}]\r\n`;
-    expect(parseWindowsProcesses(json)).toEqual([
-      { pid: 5, ppid: 4, command: "pnpm  e2e", started: undefined },
-    ]);
+  it("decodes each command line from Base64, whatever it holds (#2571)", () => {
+    // What broke the list before: curly quotes, which the console's code page turned straight
+    // (#2568), and a control character ConvertTo-Json left as it was; then other scripts.
+    const commands = [
+      "bash -c 'echo \u201cAbout us\u201d'",
+      "pnpm\u0001 e2e",
+      "node \u0645\u062e\u0628\u0632 \u65e5\u672c\u8a9e.js",
+      "echo \u{1f370}",
+    ];
+    const processes = commands.map((command, at) => ({
+      pid: at + 10,
+      ppid: 4,
+      command,
+      started: undefined,
+    }));
+    const json = listed(processes);
+    expect(json).toMatch(/^[\x20-\x7e]*$/);
+    expect(parseWindowsProcesses(json)).toEqual(processes);
   });
 
-  it("asks PowerShell for UTF-8, as the console's code page breaks the JSON (#2568)", () => {
-    // The guard: the list's command sets UTF-8 output before anything else runs.
-    expect(
-      WINDOWS_LIST.startsWith("[Console]::OutputEncoding = [System.Text.Encoding]::UTF8;"),
-    ).toBe(true);
-    // Recorded on the shared machine: in the code page, a command line's curly quotes came back
-    // straight and unescaped, so the list didn't parse (now its record is kept, unreadable: #2571).
-    // In UTF-8 they come through as they are.
-    const codePage = `[{"ProcessId":6,"ParentProcessId":4,"CommandLine":"bash -c 'echo "About us"'","Started":null}]`;
-    expect(parseWindowsProcesses(codePage)).toMatchObject([{ pid: 6, unreadable: true }]);
-    const utf8 = `[{"ProcessId":6,"ParentProcessId":4,"CommandLine":"bash -c 'echo \u201cAbout us\u201d'","Started":null}]`;
-    expect(parseWindowsProcesses(utf8)).toEqual([
-      { pid: 6, ppid: 4, command: "bash -c 'echo \u201cAbout us\u201d'", started: undefined },
-    ]);
+  it("fails on a list it can't read, showing how it starts but not a command line", () => {
+    expect(() => parseWindowsProcesses("Get-CimInstance : Access denied\r\n")).toThrow(
+      `PowerShell's process list couldn't be read: 33 characters, starting "Get-CimInstance : Access denied".`,
+    );
+    // A command line as it was before Base64: not read, and not shown.
+    const plain =
+      '[{"ProcessId":6,"ParentProcessId":4,"CommandLine":"pnpm e2e my-bakery","Started":null}]';
+    expect(() => parseWindowsProcesses(plain)).toThrow(
+      `${plain.length} characters, starting "[{\\"ProcessId\\":6,\\"ParentProcessId\\":4,".`,
+    );
   });
 
-  describe("with a record that doesn't parse (#2571)", () => {
-    const quick = tree("check-quick");
-    /**
-     * The recorded check:quick tree as {@link WINDOWS_LIST} prints it, one record to a process,
-     * with `edit` applied to record `index`'s text.
-     */
-    const listed = (index: number, edit: (record: string) => string) =>
-      `[${quick
-        .map((each, at) => {
-          const record = JSON.stringify({
-            ProcessId: each.pid,
-            ParentProcessId: each.ppid,
-            CommandLine: each.command,
-            Started: each.started?.toISOString() ?? null,
-          });
-          return at === index ? edit(record) : record;
-        })
-        .join(",")}]`;
-    /** A command line's quotes left unescaped, as #2568's curly quotes came back. */
-    const unescaped = (record: string) =>
-      record.replace('","Started":', ' echo "About us"","Started":');
+  it("asks PowerShell for each command line in Base64, so the list is ASCII (#2571)", () => {
+    // The guard: a later edit can't select the command line as it is.
+    expect(WINDOWS_LIST).toContain(
+      "@{n='CommandLine';e={if($_.CommandLine){[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($_.CommandLine))}else{$null}}}",
+    );
+    expect(WINDOWS_LIST).not.toMatch(/[,\s]CommandLine[,\s]/);
+  });
 
-    it.each([
-      ["first", 0],
-      ["in the middle", 5],
-      ["last", quick.length - 1],
-    ])("keeps it, %s, and reads the rest", (_where, index) => {
-      const read = parseWindowsProcesses(listed(index, unescaped));
-      expect(read.map((each) => each.pid)).toEqual(quick.map((each) => each.pid));
-      read.forEach((each, at) => {
-        if (at === index) {
-          expect(each).toEqual({
-            pid: quick[at]?.pid,
-            ppid: quick[at]?.ppid,
-            command: `${quick[at]?.command} echo "About us"`,
-            started: undefined,
-            unreadable: true,
-          });
-        } else if (at === index + 1) {
-          // It may be a piece of the one before's command line, so it is marked.
-          expect(each).toEqual({ ...quick[at], unreadable: true });
-        } else {
-          expect(each).toEqual(quick[at]);
-        }
+  it.runIf(process.platform === "win32")(
+    "reads a live process's command line through PowerShell, curly quotes and all",
+    async () => {
+      const marker = "\u201cAbout us\u201d \u65e5\u672c\u8a9e \u{1f370}";
+      const child = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)", marker], {
+        stdio: "ignore",
       });
-      expect(found(read)).toEqual(found(quick));
-    });
-
-    it("is cut where its command line holds a record's start, losing and joining none", () => {
-      // Unescaped, a command line can hold `},{"ProcessId":`, where the records are split.
-      const fake = '},{"ProcessId":999,"ParentProcessId":1,"CommandLine":"pnpm bench';
-      const read = parseWindowsProcesses(
-        listed(5, (record) => record.replace('"CommandLine":"', `"CommandLine":"x ${fake} `)),
-      );
-      const pids = quick.map((each) => each.pid);
-      expect(read.map((each) => each.pid)).toEqual([...pids.slice(0, 6), 999, ...pids.slice(6)]);
-      expect(read.filter((each) => each.unreadable).map((each) => each.pid)).toEqual([
-        pids[5],
-        999,
-      ]);
-      expect(read.slice(7)).toEqual(quick.slice(6));
-    });
-
-    it("keeps a single process, listed as an object", () => {
-      const one = '{"ProcessId":4,"ParentProcessId":0,"CommandLine":"echo "hi"","Started":null}';
-      expect(parseWindowsProcesses(one)).toEqual([
-        { pid: 4, ppid: 0, command: 'echo "hi"', started: undefined, unreadable: true },
-      ]);
-    });
-
-    it("fails when no record can be read, showing how the output starts, not a command line", () => {
-      expect(() => parseWindowsProcesses("Get-CimInstance : Access denied\r\n")).toThrow(
-        `PowerShell's process list couldn't be read: 33 characters, starting "Get-CimInstance : Access denied".`,
-      );
-      const noPid = '[{"ProcessId":"4","CommandLine":"pnpm e2e my-bakery"}]';
-      expect(() => parseWindowsProcesses(noPid)).toThrow(
-        `${noPid.length} characters, starting "[{\\"ProcessId\\":\\"4\\",".`,
-      );
-    });
-
-    it("is still found by the scan when it names a heavy run, which warns of it by pid and program", async () => {
-      const warned: string[] = [];
-      const runs = await scanMachine({
-        platform: "win32",
-        exec: async (command) => (command === "powershell.exe" ? listed(0, unescaped) : undefined),
-        isCheckout,
-        warn: (text) => warned.push(text),
-      });
-      expect(runs.map(({ run, worktree }) => ({ run, worktree }))).toEqual(found(quick));
-      expect(warned).toEqual([
-        "2 process records couldn't be read whole: pid 43752 (pwsh), pid 27572 (pnpm). A heavy run named in one still counts.",
-      ]);
-      // Nothing of a command line but its program: it can hold a site's text or a path.
-      expect(warned.join()).not.toMatch(/About us|check:quick|Program Files/);
-    });
-  });
+      try {
+        const processes = await listProcesses("win32", systemExec, new Date());
+        const own = processes.find((each) => each.pid === child.pid);
+        expect(own?.command).toContain(marker);
+        expect(processes.find((each) => each.pid === 0)?.command).toBe("");
+      } finally {
+        child.kill();
+      }
+    },
+    scaledTestTimeout(30_000),
+  );
 
   it("reads ps's lines, dating each from its elapsed time", () => {
     const now = new Date("2026-11-30T12:00:00Z");
@@ -730,12 +695,12 @@ describe("gathering", () => {
       fakeSync(answers)(command, args);
 
   it("lists processes through PowerShell on Windows, and ps elsewhere", async () => {
-    const json = recorded("bench.json");
+    const json = recordedList("bench.json");
     expect(await listProcesses("win32", fake({ "powershell.exe": json }), new Date())).toHaveLength(
       7,
     );
     expect(calls.at(-1)).toMatch(
-      /^powershell\.exe -NoProfile -NonInteractive -Command \[Console\]::OutputEncoding = .*; Get-CimInstance/,
+      /^powershell\.exe -NoProfile -NonInteractive -Command Get-CimInstance/,
     );
     expect(
       await listProcesses("linux", fake({ ps: "  5  1 00:01 pnpm bench\n" }), new Date()),
