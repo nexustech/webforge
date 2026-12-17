@@ -2,6 +2,7 @@ import { createStore, type StoreApi } from "zustand/vanilla";
 import type { ProjectApi } from "../../shared/ipc/project.js";
 import type { RecentSite } from "../../shared/ipc-contract.js";
 import { callMain } from "../call-main.js";
+import { createGenerations } from "../editor/generations.js";
 
 /**
  * The recent sites (3.18), one list for the window (#2008): the start screen's Recent list and File
@@ -26,20 +27,20 @@ export function createRecentList(
   unreadable: string,
 ): RecentList {
   const sites = createStore<readonly RecentSite[] | undefined>(() => undefined);
-  // The latest read: an older one that answers after it changes nothing.
-  let latest = 0;
+  // The latest read wins (#2499): an older one that answers after it changes nothing.
+  const reads = createGenerations(sites);
   return {
     sites,
     async relist() {
-      latest += 1;
-      const reading = latest;
+      reads.end();
+      const set = reads.setter();
       const read = await callMain(() => project.listRecent(), {
         context: "site.recent",
         failed: unreadable,
       });
-      if (reading !== latest) return;
       // A new list each time, even one kept as it was: whoever follows it hears the read ended.
-      sites.setState([...(read ?? sites.getState() ?? [])], true);
+      // The store holds the list alone, so it's replaced.
+      set.replace([...(read ?? sites.getState() ?? [])]);
     },
   };
 }

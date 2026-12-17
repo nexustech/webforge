@@ -3,6 +3,7 @@ import { createStore, type StoreApi } from "zustand/vanilla";
 import type { WebforgeApi } from "../../shared/webforge-api.js";
 import type { CodeTrust } from "../editor/code-trust.js";
 import type { EditorSession } from "../editor/editor-session.js";
+import { createGenerations } from "../editor/generations.js";
 import type { Loaded } from "../editor/loaded.js";
 import type { PublishRequests, VersionToRepublish } from "../editor/publish-requests.js";
 import { showElement } from "../editor/show-element.js";
@@ -70,16 +71,15 @@ export type PublishController = {
  */
 export function createPublishController(deps: PublishControllerDeps): PublishController {
   const { api, session, requests, sessionId } = deps;
-  let disposed = false;
   const state = createStore<PublishState>(() => ({
     open: false,
     version: undefined,
     canSignIn: { status: "loading" },
     versionUnpublished: { id: "", count: { status: "loading" } },
   }));
-  const set = (change: Partial<PublishState>) => {
-    if (!disposed) state.setState(change);
-  };
+  // One setter, taken now and ended by `dispose` (#2499): nothing sets the state after it.
+  const lifetime = createGenerations(state);
+  const set = lifetime.setter();
   // Netlify destinations (4.4b): its calls for the open site, and whether this build can sign in
   // through Netlify's page, which its OAuth client ID decides (4.2).
   const netlify = netlifyThrough(api.netlify, sessionId);
@@ -94,17 +94,16 @@ export function createPublishController(deps: PublishControllerDeps): PublishCon
 
   // How many elements of the version being republished aren't published (#1512), read once a
   // version: one not read is read again at its next Republish, and says nothing meanwhile, as
-  // Republish says why. Only the latest read's answer is kept, so two that cross, or one for a
-  // version asked for before another, change nothing.
-  let latest = 0;
+  // Republish says why. Only the latest read's answer is kept (#2499), so two that cross, or one
+  // for a version asked for before another, change nothing; nor one that answers after `dispose`.
+  const counts = createGenerations(state);
   const countVersion = (version: VersionToRepublish) => {
     const { id, count } = state.getState().versionUnpublished;
     if (id === version.id && count.status !== "failed") return;
-    latest += 1;
-    const reading = latest;
-    const counted = (next: Loaded<number>) => {
-      if (reading === latest) set({ versionUnpublished: { id: version.id, count: next } });
-    };
+    counts.end();
+    const setCount = counts.setter();
+    const counted = (next: Loaded<number>) =>
+      setCount({ versionUnpublished: { id: version.id, count: next } });
     set({ versionUnpublished: { id: version.id, count: { status: "loading" } } });
     api.versions
       .readSite(sessionId(), version.id)
@@ -190,7 +189,8 @@ export function createPublishController(deps: PublishControllerDeps): PublishCon
       if (first !== undefined) showElement(session, first.on, first.node.props.id);
     },
     dispose() {
-      disposed = true;
+      lifetime.end();
+      counts.end();
       stopRepublish();
     },
   };
