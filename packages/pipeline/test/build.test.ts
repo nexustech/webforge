@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { t } from "@webforge/i18n";
 import type {
   CollectionId,
   MediaId,
@@ -10,7 +11,13 @@ import type {
   SharedSectionId,
   SiteSnapshot,
 } from "@webforge/model";
-import { createSite, DEFAULT_THEME, newSharedCopy, siteToSnapshot } from "@webforge/model";
+import {
+  createSite,
+  DEFAULT_THEME,
+  newSharedCopy,
+  siteToSnapshot,
+  UNPUBLISHED_BADGE_CLASS,
+} from "@webforge/model";
 import { siteLibrary, siteSnapshotFor, starterLayout } from "@webforge/site-components";
 import { imagesWithoutSrc, sampleSite, withEntrancesOnly } from "@webforge/test-utils";
 import { scaledTestTimeout } from "@webforge/test-utils/vitest";
@@ -38,11 +45,8 @@ beforeAll(async () => {
 
 const text = (site: BuiltSite, path: string) => new TextDecoder().decode(site.files.get(path));
 
-/**
- * The canvas's *Not published* badge (#1512), by its class (`UNPUBLISHED_BADGE_CLASS` in
- * `@webforge/engine`, which the pipeline can't import) and its words: never in a page built.
- */
-const UNPUBLISHED_BADGE = ["wf-unpublished", "Not published"] as const;
+/** The canvas's *Not published* badge (#1512), by its class and its words: never in a page built. */
+const UNPUBLISHED_BADGE = [UNPUBLISHED_BADGE_CLASS, t("canvas.notPublished")] as const;
 const fileNamed = (site: BuiltSite, pattern: RegExp) =>
   [...site.files.keys()].find((path) => pattern.test(path)) ?? "";
 
@@ -246,39 +250,6 @@ async function pictureOf(snapshot: SiteSnapshot, page: string): Promise<BuiltSit
 
 describe("buildEvents: a picture's build (#2129)", () => {
   it(
-    "leaves out a Don't publish element, with no badge, as the export does (#2592)",
-    async () => {
-      const site = sampleSite();
-      const withSecret: SiteSnapshot = {
-        ...site,
-        pages: site.pages.map((page) =>
-          page.path === "index"
-            ? {
-                ...page,
-                doc: {
-                  ...page.doc,
-                  content: [
-                    ...page.doc.content,
-                    {
-                      type: "Heading",
-                      props: { id: "secret", text: "Not yet announced", hidden: true },
-                    },
-                  ],
-                },
-              }
-            : page,
-        ),
-      };
-
-      const home = text(await pictureOf(withSecret, "index"), "index.html");
-
-      expect(home).not.toContain("Not yet announced");
-      for (const badge of UNPUBLISHED_BADGE) expect(home).not.toContain(badge);
-    },
-    scaledTestTimeout(60_000),
-  );
-
-  it(
     "writes the page drawn alone, its images as Media keeps them and none made into WebP",
     async () => {
       const site = sampleSite();
@@ -296,6 +267,29 @@ describe("buildEvents: a picture's build (#2129)", () => {
       expect(text(picture, "index.html")).toContain('width="1600" height="1000"');
       // The Header still links to the pages not written.
       expect(text(picture, "index.html")).toContain('href="about.html"');
+    },
+    scaledTestTimeout(60_000),
+  );
+
+  it(
+    "leaves out a Don't publish element, with no badge, as the export does (#2592)",
+    async () => {
+      const site = sampleSite();
+      const [home, ...rest] = site.pages;
+      if (home === undefined) throw new Error("no home page");
+      const secret = {
+        type: "Heading",
+        props: { id: "secret", text: "Not yet announced", hidden: true },
+      };
+      const withSecret: SiteSnapshot = {
+        ...site,
+        pages: [{ ...home, doc: { ...home.doc, content: [...home.doc.content, secret] } }, ...rest],
+      };
+
+      const drawn = text(await pictureOf(withSecret, home.path), "index.html");
+
+      expect(drawn).not.toContain("Not yet announced");
+      for (const badge of UNPUBLISHED_BADGE) expect(drawn).not.toContain(badge);
     },
     scaledTestTimeout(60_000),
   );
