@@ -831,6 +831,51 @@ describe("FormDialog (2.21, B4)", () => {
     }
   });
 
+  it("marks every problem a refused Save points to, one about a whole item too (#2612)", async () => {
+    type Hours = { readonly hours: readonly { id: string; opens: string; closes: string }[] };
+    // A problem about the item itself, which has two fields: it doesn't say which.
+    const hoursSpec: FormSpec<Hours, Hours> = {
+      fields: [
+        {
+          kind: "list",
+          name: "hours",
+          label: "Opening hours",
+          itemLabel: "Hours",
+          addLabel: "Add Hours",
+          removeLabel: (name) => `Remove ${name}`,
+          itemFields: [
+            { kind: "text", name: "opens", label: "Opens" },
+            { kind: "text", name: "closes", label: "Closes" },
+          ],
+        },
+      ],
+      schema: {
+        "~standard": {
+          validate: () => ({ issues: [{ path: ["hours", 0], message: "These hours overlap" }] }),
+        },
+      },
+      toModel: (values) => values,
+    };
+    const onSave = vi.fn();
+    render(
+      <FormDialog
+        open
+        title="Contact"
+        confirm="Save"
+        spec={hoursSpec}
+        initial={{ hours: [{ id: "a", opens: "09:00", closes: "17:00" }] }}
+        onSave={onSave}
+        onCancel={vi.fn()}
+      />,
+    );
+    await userEvent.setup({ delay: null }).click(screen.getByRole("button", { name: "Save" }));
+
+    expect(onSave).not.toHaveBeenCalled();
+    const said = screen.getAllByRole("alert").map((alert) => alert.textContent);
+    expect(said).toContain(t("ui.form.fixErrors"));
+    expect(said).toContain("These hours overlap");
+  });
+
   it("keeps a held Save off, saying why, until the values can be saved (#1756)", async () => {
     const user = dialog({
       ...spec,

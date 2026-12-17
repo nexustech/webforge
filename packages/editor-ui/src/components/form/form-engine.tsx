@@ -265,7 +265,7 @@ export function Form<V extends FormValues, Out>({
       </div>
     );
   };
-  const unplaced = unplacedIssues(fields, issues);
+  const unplaced = unplacedIssues(fields, form.values, issues);
   const general =
     unplaced.length === 0 ? null : (
       <div role="alert" className="grid gap-0.5">
