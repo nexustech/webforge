@@ -29,6 +29,7 @@ export type Drawing = {
     site: SiteContent,
     page: PreviewPage,
     draw: (url: string) => Promise<T>,
+    signal?: AbortSignal,
   ): Promise<T | undefined>;
 };
 
@@ -116,11 +117,17 @@ export function createDrawing(
   let drawing: Promise<unknown> = Promise.resolve();
 
   return {
-    render(sessionId, site, page, draw) {
+    render(sessionId, site, page, draw, signal) {
       const turn = drawing.then(() => {
+        // Given up on before its turn (#2129): nothing built, and the next goes at once.
+        if (signal?.aborted) return undefined;
         // Built and drawn within a time, all told: a build that never answers mustn't keep the
-        // saves off, nor hold every later one behind it. Its builder closes when time's up.
+        // saves off, nor hold every later one behind it. Its builder closes when time's up, or
+        // when whoever asked gives up on it (#2129): the build ends, its capture files are taken
+        // away in its own `finally`, and then the next drawing has its turn.
         const stopped = new AbortController();
+        const giveUp = () => stopped.abort();
+        signal?.addEventListener("abort", giveUp, { once: true });
         let timer: ReturnType<typeof setTimeout> | undefined;
         const late = new Promise<undefined>((resolve) => {
           timer = setTimeout(() => {
@@ -130,7 +137,10 @@ export function createDrawing(
           }, deps.renderMs ?? RENDER_MS);
         });
         return Promise.race([drawOnce(sessionId, site, page, draw, stopped.signal), late]).finally(
-          () => clearTimeout(timer),
+          () => {
+            clearTimeout(timer);
+            signal?.removeEventListener("abort", giveUp);
+          },
         );
       });
       // Waited on, not kept: a drawing's result can be a whole picture or PDF.

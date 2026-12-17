@@ -1,59 +1,61 @@
-import type { IpcMain } from "electron";
-import { appEvents } from "../shared/ipc/app.js";
-import { projectInternalChannels } from "../shared/ipc/project.js";
-import { type CapturedWindow, captureArea } from "./canvas-capture.js";
+import type { BrowserWindow, IpcMain, WebContents } from "electron";
+import type { PreviewPage, SitePictureContent } from "../shared/ipc/preview.js";
+import { previewEvents, previewInternalChannels } from "../shared/ipc/preview.js";
+import type { SiteContent } from "../shared/ipc/site.js";
 import { registerDomain } from "./ipc.js";
 import { sendEvent } from "./send-event.js";
 
 /**
- * How long the renderer may take to draw the home page for its picture before it's given up on:
- * compiling the CSS a large home page needs, then up to 1.5 s for its fonts and pictures to load
- * (`SitePictureStage`), with room to spare on a slow computer.
+ * How long the renderer may take to give its home page for its picture before it's given up on:
+ * the site's content, which it already holds, with room to spare on a slow computer (#2129).
  */
-export const DRAW_TIMEOUT_MS = 4_000;
-
-/** What the renderer draws the home page in for its picture (`SitePictureStage`). */
-export const SITE_PICTURE_SELECTOR = "[data-site-picture]";
-
-/**
- * A capture in one colour is taken again every 50 ms for up to half a second, then refused
- * (#1300, #1323). The renderer says it has drawn the home page once its frame has been committed,
- * but on a slow computer the window can still show the frame before it for a moment: the stage's
- * white box without the page. Refused, it's no picture, and the Recent list keeps the one it had.
- */
-export const REFUSE_ONE_COLOUR = { retries: 10, everyMs: 50 } as const;
+export const ANSWER_TIMEOUT_MS = 2_000;
 
 /** A window whose site's picture is taken; a fake in tests. */
-export type PicturedWindow = CapturedWindow & {
-  readonly webContents: CapturedWindow["webContents"] & {
+export type PicturedWindow = Pick<BrowserWindow, "isDestroyed"> & {
+  readonly webContents: Pick<WebContents, "isCrashed"> & {
     send(channel: string, ...args: unknown[]): void;
   };
 };
 
+/** What {@link createSitePicture} draws with, and how it knows the site is still the one open. */
+export type SitePictureDeps = {
+  /** Draws `page` of `site` off screen (`site-output.ts`'s `pictureOf`); none if it can't. */
+  readonly pictureOf: (
+    sessionId: string,
+    site: SiteContent,
+    page: PreviewPage,
+    signal?: AbortSignal,
+  ) => Promise<Uint8Array | undefined>;
+  /** Whether `sessionId` is the opening of the site open now. */
+  readonly isCurrent: (sessionId: string) => boolean;
+  readonly answerTimeoutMs?: number;
+};
+
 /**
  * Pictures of sites for the start screen's Recent list (1.8, #1175): the home page as the export
- * draws it, never the editor. The renderer is asked to draw the home page (`app:site-picture`,
- * `draw`) and answers once it's drawn, or that it can't (`project:site-picture-drawn`); that is
- * captured, and the renderer takes the drawing away (`done`). A renderer that doesn't answer within
- * {@link DRAW_TIMEOUT_MS} gives no picture, nor does a capture still in one colour after
- * {@link REFUSE_ONE_COLOUR}'s retakes, of nothing drawn: the Recent list keeps the one it had.
+ * draws it, never the editor. The renderer is asked for its home page (`preview:site-picture`) and
+ * answers with it, or with none (`preview:site-picture-content`); main draws it off screen, as a
+ * version's picture is drawn (#2129). No picture when the renderer doesn't answer within
+ * {@link ANSWER_TIMEOUT_MS}, answers for another opening than the one open, or the drawing fails:
+ * the Recent list keeps the one it had.
  */
-export function createSitePicture(options: { readonly drawTimeoutMs?: number } = {}) {
-  const timeoutMs = options.drawTimeoutMs ?? DRAW_TIMEOUT_MS;
-  const waiting = new Map<number, (drawn: boolean) => void>();
+export function createSitePicture(deps: SitePictureDeps) {
+  const timeoutMs = deps.answerTimeoutMs ?? ANSWER_TIMEOUT_MS;
+  const waiting = new Map<number, (answer: SitePictureContent | null) => void>();
   let nextId = 1;
 
-  /** Asks the renderer to draw the home page; whether it did, in time. */
-  const draw = (window: PicturedWindow, id: number): Promise<boolean> =>
+  /** Asks the renderer for its home page; none if it gives none in time. */
+  const ask = (window: PicturedWindow, id: number): Promise<SitePictureContent | null> =>
     new Promise((resolve) => {
-      const answer = (drawn: boolean) => {
+      const answer = (given: SitePictureContent | null) => {
         clearTimeout(timer);
         waiting.delete(id);
-        resolve(drawn);
+        resolve(given);
       };
-      const timer = setTimeout(() => answer(false), timeoutMs);
+      const timer = setTimeout(() => answer(null), timeoutMs);
       waiting.set(id, answer);
-      sendEvent(window, appEvents.sitePicture, id, "draw");
+      sendEvent(window, previewEvents.sitePicture, id);
     });
 
   return {
@@ -65,29 +67,29 @@ export function createSitePicture(options: { readonly drawTimeoutMs?: number } =
       registerDomain(
         ipc,
         isTrustedSender,
-        { sitePictureDrawn: projectInternalChannels.sitePictureDrawn },
+        { sitePictureContent: previewInternalChannels.sitePictureContent },
         {
-          sitePictureDrawn: (id, drawn) => {
-            waiting.get(id)?.(drawn);
+          // An answer after the time limit finds nothing waiting, and is dropped.
+          sitePictureContent: (id, given) => {
+            waiting.get(id)?.(given);
           },
         },
       );
     },
-    /** The open site's home page as a 480-pixel-wide JPEG, if the renderer draws it in time. */
-    async capture(window: PicturedWindow | undefined): Promise<Uint8Array | undefined> {
+    /**
+     * The open site's home page as a 480-pixel-wide JPEG, if the renderer gives it in time and it
+     * can be drawn; `signal` gives it up once whoever asked has stopped waiting.
+     */
+    async capture(
+      window: PicturedWindow | undefined,
+      signal?: AbortSignal,
+    ): Promise<Uint8Array | undefined> {
       if (window === undefined || window.isDestroyed() || window.webContents.isCrashed()) {
         return undefined;
       }
-      const id = nextId++;
-      try {
-        return (await draw(window, id))
-          ? await captureArea(window, SITE_PICTURE_SELECTOR, { refuseOneColour: REFUSE_ONE_COLOUR })
-          : undefined;
-      } finally {
-        if (!window.isDestroyed()) {
-          sendEvent(window, appEvents.sitePicture, id, "done");
-        }
-      }
+      const given = await ask(window, nextId++);
+      if (given === null || signal?.aborted || !deps.isCurrent(given.sessionId)) return undefined;
+      return deps.pictureOf(given.sessionId, given.content, given.page, signal);
     },
   };
 }

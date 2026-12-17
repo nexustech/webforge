@@ -10,7 +10,7 @@ import { mediaChannels, mediaInternalChannels } from "./ipc/media.js";
 import { netlifyChannels } from "./ipc/netlify.js";
 import { postsChannels } from "./ipc/posts.js";
 import { prefsChannels } from "./ipc/prefs.js";
-import { previewChannels, previewEvents } from "./ipc/preview.js";
+import { previewChannels, previewEvents, previewInternalChannels } from "./ipc/preview.js";
 import { projectChannels, projectEvents, projectInternalChannels } from "./ipc/project.js";
 import { publishChannels, publishEvents } from "./ipc/publish.js";
 import { siteChannels, siteEvents } from "./ipc/site.js";
@@ -85,6 +85,7 @@ export const ipcDomains = {
 export const internalChannels = {
   ai: aiInternalChannels,
   media: mediaInternalChannels,
+  preview: previewInternalChannels,
   project: projectInternalChannels,
 } as const;
 

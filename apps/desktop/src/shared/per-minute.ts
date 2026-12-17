@@ -9,9 +9,12 @@ const MINUTE_MS = 60_000;
 export type PerMinute = {
   /** Whether `key` has had its limit in the last minute; counts nothing. */
   full(key?: string): boolean;
-  /** Counts one for `key` at `at` (now by default), whether or not it has room. */
+  /**
+   * Counts one for `key` at `at` (now by default), whether or not it has room. `at` is never later
+   * than now: a time to come would hold its place past its minute.
+   */
   count(key?: string, at?: number): void;
-  /** Counts one for `key` at `at` (now by default) if it has room; whether it had. */
+  /** Counts one for `key` at `at` (now by default, never later) if it has room; whether it had. */
   take(key?: string, at?: number): boolean;
   /** Forgets everything counted for `key`. */
   forget(key?: string): void;

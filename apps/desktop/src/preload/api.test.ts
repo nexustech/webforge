@@ -288,6 +288,41 @@ describe("createWebforgeApi app events", () => {
     expect(listeners.has("app:flush")).toBe(false);
   });
 
+  it("gives main the home page to picture, with the request's id (#2129)", async () => {
+    const { api, invoke, listeners } = withEvents();
+    const given = { sessionId: SESSION, content: { media: [] }, page: "index.html" };
+    const give = vi.fn(async () => given as never);
+    const stop = api.preview.onSitePicture(give);
+
+    listeners.get("preview:site-picture")?.(4);
+    await vi.waitFor(() =>
+      expect(invoke).toHaveBeenCalledWith("preview:site-picture-content", 4, given),
+    );
+    stop();
+    expect(listeners.has("preview:site-picture")).toBe(false);
+  });
+
+  it("answers none when giving the home page fails, or main refuses what was given (#2129)", async () => {
+    const { api, invoke, listeners } = withEvents();
+    api.preview.onSitePicture(async () => {
+      throw new Error("no library");
+    });
+    listeners.get("preview:site-picture")?.(5);
+    await vi.waitFor(() =>
+      expect(invoke).toHaveBeenCalledWith("preview:site-picture-content", 5, null),
+    );
+
+    // Main refuses an answer outside its contract: the preload then answers none, at once.
+    const refused = withEvents();
+    refused.invoke.mockImplementationOnce(async () => {
+      throw new Error("refused");
+    });
+    refused.api.preview.onSitePicture(async () => ({ page: "../secret.html" }) as never);
+    refused.listeners.get("preview:site-picture")?.(6);
+    await vi.waitFor(() => expect(refused.invoke).toHaveBeenCalledTimes(2));
+    expect(refused.invoke.mock.calls[1]).toEqual(["preview:site-picture-content", 6, null]);
+  });
+
   it("says when the person has chosen a file in main's dialog, and nothing malformed (#1745)", () => {
     const { api, listeners } = withEvents();
     const chosen = vi.fn();

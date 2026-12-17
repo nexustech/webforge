@@ -3,8 +3,9 @@ import { createOpenQueue } from "./open-queue.js";
 import type { RecentSites } from "./recent-sites.js";
 
 /**
- * How long the site's picture may take: the renderer's drawing (`DRAW_TIMEOUT_MS`, 4 s) and the
- * capture. A hung renderer never answers, and the switch goes on.
+ * How long the site's picture may take: the renderer's answer (`ANSWER_TIMEOUT_MS`, 2 s), then the
+ * home page's build and drawing off screen (#2129). A hung renderer never answers, and the switch
+ * goes on; a picture still drawing then is given up, so it holds no later drawing behind it.
  */
 const CAPTURE_TIMEOUT_MS = 5_000;
 
@@ -14,8 +15,11 @@ export type SiteSwitchOptions = {
   readonly currentPath: () => string | undefined;
   /** Asks the renderer to save its last changes (`app:flush`). */
   readonly requestFlush: () => Promise<void>;
-  /** A JPEG of the site's home page (`site-picture.ts`), or `undefined` if there's none. */
-  readonly capture: () => Promise<Uint8Array | undefined>;
+  /**
+   * A JPEG of the site's home page (`site-picture.ts`), or `undefined` if there's none; `signal`
+   * is aborted once the switch has stopped waiting for it.
+   */
+  readonly capture: (signal: AbortSignal) => Promise<Uint8Array | undefined>;
   readonly recent: Pick<RecentSites, "saveThumbnail">;
   readonly captureTimeoutMs?: number;
   /**
@@ -34,11 +38,15 @@ export function createSiteSwitch(options: SiteSwitchOptions) {
   const timeoutMs = options.captureTimeoutMs ?? CAPTURE_TIMEOUT_MS;
   const captureInTime = async (): Promise<Uint8Array | undefined> => {
     let timer: ReturnType<typeof setTimeout> | undefined;
+    const givenUp = new AbortController();
     const late = new Promise<undefined>((resolve) => {
-      timer = setTimeout(() => resolve(undefined), timeoutMs);
+      timer = setTimeout(() => {
+        givenUp.abort();
+        resolve(undefined);
+      }, timeoutMs);
     });
     try {
-      return await Promise.race([options.capture(), late]);
+      return await Promise.race([options.capture(givenUp.signal), late]);
     } finally {
       clearTimeout(timer);
     }

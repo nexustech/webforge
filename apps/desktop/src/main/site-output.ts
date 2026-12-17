@@ -120,13 +120,23 @@ export function siteOutput(deps: SiteOutputDeps) {
       },
     }),
     /**
-     * A version's picture (#1561): the page drawn from a build of its own, off screen, as a page
-     * saved as a picture is, the top of it as a site's picture is (`SITE_PICTURE`).
+     * A version's picture (#1561), and a site's in the Recent list (#2129): the page drawn from a
+     * build of its own, off screen, as a page saved as a picture is, the top of it as a site's
+     * picture is (`SITE_PICTURE`). An aborted `signal` gives it up (`Preview.render`).
      */
-    pictureOf: async (sessionId: string, site: SiteContent, page: PreviewPage) =>
+    pictureOf: async (
+      sessionId: string,
+      site: SiteContent,
+      page: PreviewPage,
+      signal?: AbortSignal,
+    ) =>
       (
-        await preview.render(sessionId, site, page, (url) =>
-          drawPage(url, SITE_PICTURE.width, "thumbnail"),
+        await preview.render(
+          sessionId,
+          site,
+          page,
+          (url) => drawPage(url, SITE_PICTURE.width, "thumbnail"),
+          signal,
         )
       )?.data,
     // The open site's publish destinations (4.4a): the list in its file, sign-ins in the keychain.

@@ -143,8 +143,8 @@ const OTHER_CHANNELS: Readonly<Record<string, string>> = {
   "project:remove-recent": "the Recent list, the app's",
   "project:clear-recent": "the Recent list, the app's",
   "project:flushed": "the window's answer to main's flush before it closes",
-  "project:site-picture-drawn":
-    "the window's answer to main's request to draw the home page for its picture as it closes",
+  "preview:site-picture-content":
+    "the window's answer to main's request for the home page to picture as it closes, naming its opening inside the answer, which main checks is still open (#2129)",
   "site:cancel-export": "cancels whichever export is under way",
   "templates:list": "the app's templates",
   "themes:list": "My themes, the app's",

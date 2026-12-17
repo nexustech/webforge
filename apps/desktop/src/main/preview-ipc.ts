@@ -54,13 +54,15 @@ export type Preview = {
   /**
    * Draws `page` of `site` as it is now with `draw`, given the page's address (5.22): built once,
    * by a builder of its own, as a version is, and served apart from the live preview while it's
-   * drawn. `undefined` when it couldn't be built or served; one drawing at a time.
+   * drawn. `undefined` when it couldn't be built or served; one drawing at a time. A `signal`
+   * aborted gives it up: before its turn, nothing is built; while it builds, its builder closes.
    */
   render<T>(
     sessionId: string,
     site: SiteContent,
     page: PreviewPage,
     draw: (url: string) => Promise<T>,
+    signal?: AbortSignal,
   ): Promise<T | undefined>;
   /** Stops the server and the builder: the site closed, or the app quits. */
   close(): Promise<void>;

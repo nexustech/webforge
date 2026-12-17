@@ -448,21 +448,15 @@ export const projectChannels = {
 } as const;
 
 /**
- * The calls `window.webforge.app`'s hand-written `onFlushRequest` and `onSitePicture` make (#1987):
- * the window's answers to main, never calls of the renderer's own, so they're `internalChannels`'
- * and not methods of the API. `project:` calls, as they answer for the open site.
+ * The call `window.webforge.app`'s hand-written `onFlushRequest` makes (#1987): the window's answer
+ * to main, never a call of the renderer's own, so it's `internalChannels`' and not a method of the
+ * API. A `project:` call, as it answers for the open site.
  */
 export const projectInternalChannels = {
   /** The renderer's answer to `app:flush`: every change is saved, the window may close. */
   flushed: {
     channel: "project:flushed",
     request: z.tuple([z.int().positive()]),
-    response: z.null(),
-  },
-  /** The renderer's answer to `app:site-picture`'s `draw`: whether the home page is drawn (#1175). */
-  sitePictureDrawn: {
-    channel: "project:site-picture-drawn",
-    request: z.tuple([z.int().positive(), z.boolean()]),
     response: z.null(),
   },
 } as const;

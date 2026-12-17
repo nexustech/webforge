@@ -1,6 +1,6 @@
 import { plural, reason, t } from "@webforge/i18n";
 import { type PageId, pagePath, type SiteDoc, unpublishedRoots } from "@webforge/model";
-import { type ComponentLibrary, siteContentFor } from "@webforge/site-components";
+import { type ComponentLibrary, type SiteContent, siteContentFor } from "@webforge/site-components";
 import type { StoreApi } from "zustand/vanilla";
 import { DEVICE_SIZE } from "../../shared/ipc/prefs.js";
 import type {
@@ -63,6 +63,18 @@ export type PreviewCommandsDeps = {
 export function previewPageOf(site: SiteDoc, pageId: PageId): PreviewPage {
   const page = site.pages[pageId];
   return page === undefined ? "index.html" : `${pagePath(page, site.homePageId)}.html`;
+}
+
+/**
+ * What main builds and draws page `pageId` of `site` from, as it is published (#2129): a version's
+ * picture, a version previewed, and a site's picture in the Recent list.
+ */
+export function contentToDraw(
+  site: SiteDoc,
+  library: ComponentLibrary,
+  pageId: PageId,
+): { readonly content: SiteContent; readonly page: PreviewPage } {
+  return { content: siteContentFor(site, library), page: previewPageOf(site, pageId) };
 }
 
 /**

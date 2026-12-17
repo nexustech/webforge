@@ -91,4 +91,59 @@ describe("createDrawing (5.22, #2511)", () => {
       vi.useRealTimers();
     }
   });
+
+  it("builds nothing for a drawing given up before its turn, and the next goes at once (#2129)", async () => {
+    const { drawing, builder, built, finish } = drawingOf();
+    const draw = vi.fn(async (url: string) => url);
+    const givenUp = new AbortController();
+
+    const first = drawing.render(SITE_A, siteContent("First"), "index.html", draw);
+    const dropped = drawing.render(
+      SITE_A,
+      siteContent("Dropped"),
+      "index.html",
+      draw,
+      givenUp.signal,
+    );
+    const next = drawing.render(SITE_A, siteContent("Next"), "index.html", draw);
+    await vi.waitFor(() => expect(builder.request).toHaveBeenCalledOnce());
+    givenUp.abort();
+    finish(BUILT);
+
+    expect(await first).toMatch(/index\.html$/);
+    // The next is the second built: the one given up never was.
+    await vi.waitFor(() => expect(builder.request).toHaveBeenCalledTimes(2));
+    expect(built()).toEqual(["First", "Next"]);
+    expect(await dropped).toBeUndefined();
+    finish(BUILT);
+    expect(await next).toMatch(/index\.html$/);
+  });
+
+  it("closes the builder of a drawing given up while it builds, shows no capture, and draws the next (#2129)", async () => {
+    const { drawing, state, builder, finish } = drawingOf();
+    const draw = vi.fn(async (url: string) => url);
+    const givenUp = new AbortController();
+
+    const dropped = drawing.render(
+      SITE_A,
+      siteContent("Dropped"),
+      "index.html",
+      draw,
+      givenUp.signal,
+    );
+    const next = drawing.render(SITE_A, siteContent("Next"), "index.html", draw);
+    await vi.waitFor(() => expect(builder.request).toHaveBeenCalledOnce());
+    const started = state.running;
+    givenUp.abort();
+
+    await vi.waitFor(() => expect(builder.close).toHaveBeenCalledOnce());
+    expect(await dropped).toBeUndefined();
+    expect(started?.server.showCapture).not.toHaveBeenCalled();
+    // Its preview, started for it and shown to nobody, is stopped before the next drawing starts.
+    await vi.waitFor(() => expect(builder.request).toHaveBeenCalledTimes(2));
+    expect(state.running).not.toBe(started);
+    finish(BUILT);
+    expect(await next).toMatch(/index\.html$/);
+    expect(draw).toHaveBeenCalledOnce();
+  });
 });
