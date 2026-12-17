@@ -108,7 +108,7 @@ export const TEMPLATES_DIR = join(EXPORTED_SITE_DIR, "templates");
 export const CHECK_TEMPLATES = process.env.WEBFORGE_EXPORT_TEMPLATES !== "0";
 
 /** What {@link ended} reads: the transitions it found running, and the style they ended in. */
-type Ended = {
+export type Ended = {
   /** The property of each transition still running on the element when it was read. */
   readonly transitions: readonly string[];
   /** Each property asked for, as `getComputedStyle` gives it once they ended. */
