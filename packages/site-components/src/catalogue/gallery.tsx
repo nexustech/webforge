@@ -288,7 +288,6 @@ const gallery = defineSection({
   },
   // A Gallery whose every image has a link loads no lightbox, as the Image (#1541).
   behaviours: (values) => (opensAnyLarger(values) ? ["lightbox"] : []),
-  frame: () => "bg-base-100",
   frameAttributes: () => ({ "data-wf-gallery": "" }),
   render: ({ values, slots, context }) => {
     const Images = slots.images;

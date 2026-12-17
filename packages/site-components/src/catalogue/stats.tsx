@@ -47,7 +47,6 @@ const stats = defineSection({
       STARTER_STATS.map((stat) => ({ number: t(stat.number), label: t(stat.label) })),
     ),
   },
-  frame: () => "bg-base-100",
   render: ({ values, slots }) => {
     const Items = slots.items;
     const layout = values.variant;

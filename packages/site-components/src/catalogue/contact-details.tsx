@@ -159,7 +159,6 @@ const contactDetails = defineSection({
     showHours: true,
     showContact: true,
   },
-  frame: () => "bg-base-100",
   // In a Footer column (5.39): its title, text and parts one under another, without its frame.
   column: ({ values, context }) => (
     <div className="site-contact space-y-4">

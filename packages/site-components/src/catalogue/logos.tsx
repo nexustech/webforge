@@ -36,7 +36,6 @@ const logos = defineSection({
     title: t("starter.logosTitle"),
     items: starterItems("Logo", "logo", [{}, {}, {}, {}]),
   },
-  frame: () => "bg-base-100",
   render: ({ values, slots }) => {
     const Items = slots.items;
     return (

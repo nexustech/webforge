@@ -109,7 +109,6 @@ const video = defineSection({
     // Beside the text, its embed was Wide before 3.21; format 10 keeps those saved then.
     contentWidth: "medium",
   },
-  frame: () => "bg-base-100",
   behaviours: ["embed"],
   render: ({ values, context }) => (
     <EmbedSection
@@ -161,7 +160,6 @@ const map = defineSection({
     // Beside the text, its embed was Wide before 3.21; format 10 keeps those saved then.
     contentWidth: "medium",
   },
-  frame: () => "bg-base-100",
   behaviours: ["embed"],
   render: ({ values, context }) => (
     <EmbedSection

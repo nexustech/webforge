@@ -389,7 +389,6 @@ const textSection = defineSection({
     text: `<p>${t("starter.textBody")}</p>`,
     contentWidth: "narrow",
   },
-  frame: () => "bg-base-100",
   render: ({ values }) => (
     <div className={`mx-auto ${contentWidthClass(values.contentWidth)}`}>
       <SectionHeader title={values.title} text={values.text} bare />
@@ -413,7 +412,6 @@ const textImage = defineSection({
     text: `<p>${t("starter.textImageBody")}</p>`,
     contentWidth: "wide",
   },
-  frame: () => "bg-base-100",
   render: ({ values, context }) => {
     const picture = pictureToDraw(values.image, context);
     return (
@@ -534,7 +532,6 @@ const faq = defineSection({
       })),
     ),
   },
-  frame: () => "bg-base-100",
   render: ({ values, slots }) => {
     const Items = slots.items;
     const layout = values.variant;

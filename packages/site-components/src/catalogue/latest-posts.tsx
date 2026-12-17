@@ -124,7 +124,6 @@ const latestPosts = defineSection({
     allPosts: true,
     contentWidth: "wide",
   },
-  frame: () => "bg-base-100",
   render: ({ values, context }) => {
     // Props the export's own pages set beside the fields (6.10b): which collection, page and tag.
     const stored: Readonly<Record<string, unknown>> = values;

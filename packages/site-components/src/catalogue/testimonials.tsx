@@ -56,7 +56,6 @@ const testimonials = defineSection({
       })),
     ),
   },
-  frame: () => "bg-base-100",
   render: ({ values, slots }) => {
     const Items = slots.items;
     return (

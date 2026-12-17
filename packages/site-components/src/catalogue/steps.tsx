@@ -58,7 +58,6 @@ const steps = defineSection({
       STARTER_STEPS.map((step) => ({ title: t(step.title), text: `<p>${t(step.text)}</p>` })),
     ),
   },
-  frame: () => "bg-base-100",
   render: ({ values, slots }) => {
     const Items = slots.items;
     const layout = values.variant;

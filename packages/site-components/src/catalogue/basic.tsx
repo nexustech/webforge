@@ -74,6 +74,8 @@ const section = defineSection({
   // the page's colours the column holds the padding, so it is 896 px padding included, as every
   // Section's was before 3.21: one made then doesn't move.
   paddedColumn,
+  // A Section is a blank band: no background of its own, so it shows the page's.
+  frame: () => "",
   render: ({ values, slots }) => {
     const Content = slots.content;
     const gap = responsiveClasses(values.gap, (value) => GAP_CLASS[value]);

@@ -139,7 +139,6 @@ const contactForm = defineSection({
     buttonLabel: t("starter.contactFormButton"),
     contentWidth: "wide",
   },
-  frame: () => "bg-base-100",
   render: ({ id, values, context }) => (
     <FormSection
       layout={values.variant}
