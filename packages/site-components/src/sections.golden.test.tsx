@@ -22,10 +22,38 @@ const CONTEXTS: Readonly<Record<string, RenderContext>> = {
   },
 };
 
-/** Every section's type, in the catalogue's order. */
-const SECTIONS = Object.entries(siteLibrary.components)
-  .filter(([, def]) => def.place === "section")
-  .map(([type]) => type);
+/**
+ * The sections there were when they took the shared pieces, named so a section added later (one a
+ * scaffold writes, as \`pnpm try-scaffolds\` does) leaves the pin as it is.
+ */
+const SECTIONS = [
+  "Section",
+  "Hero",
+  "TextSection",
+  "TextImage",
+  "CallToAction",
+  "Faq",
+  "Gallery",
+  "Video",
+  "Map",
+  "ContactDetails",
+  "ContactForm",
+  "Newsletter",
+  "Features",
+  "Testimonials",
+  "Team",
+  "Pricing",
+  "Logos",
+  "Stats",
+  "AnnouncementBar",
+  "LatestPosts",
+  "ContactButtons",
+  "Steps",
+  "Menu",
+] as const;
+
+/** The elements there were that are placed with starter items (the Accordion's, a Columns'). */
+const ELEMENTS_WITH_ITEMS = ["Columns", "List", "Form", "Tabs", "Accordion", "Table"] as const;
 
 /** A section's layouts: its `variant` field's options, or none when it has one layout only. */
 function layoutsOf(type: string): readonly (string | undefined)[] {
@@ -47,8 +75,11 @@ function cases(): string[] {
 }
 
 describe("every section as placed (#1997)", () => {
-  it("is in the catalogue: the pin covers them all", () => {
-    expect(SECTIONS.length).toBeGreaterThanOrEqual(23);
+  it("names sections and elements the catalogue has, each placed as it says", () => {
+    for (const type of SECTIONS) expect(siteLibrary.components[type]?.place).toBe("section");
+    for (const type of ELEMENTS_WITH_ITEMS) {
+      expect(siteLibrary.components[type]?.place).not.toBe("section");
+    }
   });
 
   it("draws as it did in every layout, with the export's context and the canvas's", async () => {
@@ -56,22 +87,11 @@ describe("every section as placed (#1997)", () => {
   });
 
   it("is placed with the defaults it had, its starter items' ids included", async () => {
-    // Every section, and every other component placed with starter items (the Accordion's, a
-    // Columns' columns).
-    const withItems = Object.entries(siteLibrary.components)
-      .filter(
-        ([type, def]) =>
-          !SECTIONS.includes(type) &&
-          Object.entries(def.fields).some(
-            ([name, field]) =>
-              field.kind === "slot" &&
-              Array.isArray(def.defaults[name]) &&
-              (def.defaults[name] as unknown[]).length > 0,
-          ),
-      )
-      .map(([type]) => type);
     const defaults = Object.fromEntries(
-      [...SECTIONS, ...withItems].map((type) => [type, siteLibrary.components[type]?.defaults]),
+      [...SECTIONS, ...ELEMENTS_WITH_ITEMS].map((type) => [
+        type,
+        siteLibrary.components[type]?.defaults,
+      ]),
     );
     await expect(`${JSON.stringify(defaults, null, 2)}\n`).toMatchFileSnapshot(
       "../test/golden/section-defaults.json",
