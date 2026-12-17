@@ -90,9 +90,12 @@ export function itemHtml(
     thanksPage,
     cookieSettings: site.analytics?.consentBanner === true,
   });
-  const region = REGIONS.find((each) => findNode(regions[each], nodeId) !== undefined);
-  const node = region === undefined ? undefined : findNode(regions[region], nodeId);
-  if (region === undefined || node === undefined) return undefined;
+  const found = REGIONS.flatMap((region) => {
+    const node = findNode(regions[region], nodeId);
+    return node === undefined ? [] : [{ region, node }];
+  })[0];
+  if (found === undefined) return undefined;
+  const { region, node } = found;
   // Drawn as `renderPage` draws its region (#2322), where only a page's own sections follow the
   // theme's Animations (#2183): not one inside a section, drawn here alone.
   const contexts = pageContexts(regions, library, context);
@@ -104,7 +107,7 @@ export function itemHtml(
     library,
     drawn,
     // A section in a Footer column in its column form, as the export draws it there (5.39).
-    { inFooterColumn: inFooterColumn(regions.footer, nodeId) },
+    { inFooterColumn: region === "footer" && inFooterColumn(regions.footer, nodeId) },
   );
   return html === "" ? "" : formatHtml(html);
 }

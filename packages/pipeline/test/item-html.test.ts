@@ -66,6 +66,22 @@ describe("itemHtml (3.14)", () => {
     expect(flat(html)).toMatch(/^<div class="site-contact space-y-4"><h2/);
   });
 
+  it("draws an item in its column form only where it's in the Footer (#2322)", () => {
+    // A Footer column's section sharing an id with one of the page's own sections: the page's
+    // section, found first, is drawn as the page draws it.
+    const site = sampleSite();
+    const alone = itemHtml(site, siteLibrary, SIZES, "home", "fresh");
+    const footer = site.layout.footer.find((node) => node.type === "Footer");
+    const [column] = (footer?.props.columns ?? []) as { props: { content: unknown[] } }[];
+    if (column === undefined) throw new Error("no Footer column");
+    column.props.content.push({
+      type: "ContactDetails",
+      props: { id: "fresh", title: "Visit us", text: "<p>Hi</p>" },
+    });
+
+    expect(itemHtml(site, siteLibrary, SIZES, "home", "fresh")).toBe(alone);
+  });
+
   it("moves a page's own section with the theme's Animations, not the Header's sections (#2183)", () => {
     const sample = sampleSite();
     const bar = {
