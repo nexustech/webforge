@@ -111,7 +111,7 @@ describe("A story's toasts stay for its screenshot (#2553)", () => {
 
   it("stays in a story until it's closed", () => {
     const shown = showPlain(
-      <ToastsStayInStories value={true}>
+      <ToastsStayInStories>
         <Toaster theme="dark" />
       </ToastsStayInStories>,
     );
@@ -125,7 +125,7 @@ describe("A story's toasts stay for its screenshot (#2553)", () => {
 
   it("keeps a time the Toaster is given, in a story too", () => {
     const shown = showPlain(
-      <ToastsStayInStories value={true}>
+      <ToastsStayInStories>
         <Toaster theme="dark" duration={2000} />
       </ToastsStayInStories>,
     );
@@ -135,5 +135,26 @@ describe("A story's toasts stay for its screenshot (#2553)", () => {
     });
 
     expect(shown()).toBe(false);
+  });
+
+  it("keeps a time the toast sets itself, in a story too", () => {
+    render(
+      <ToastsStayInStories>
+        <Toaster theme="dark" />
+      </ToastsStayInStories>,
+    );
+    act(() => {
+      toast("Deleted Heading", { duration: 2000 });
+    });
+    act(() => {
+      vi.advanceTimersByTime(0);
+    });
+    expect(screen.queryByText("Deleted Heading")).not.toBeNull();
+
+    act(() => {
+      vi.advanceTimersByTime(3000);
+    });
+
+    expect(screen.queryByText("Deleted Heading")).toBeNull();
   });
 });

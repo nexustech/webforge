@@ -1,6 +1,6 @@
 import { withThemeByDataAttribute } from "@storybook/addon-themes";
 import type { Preview } from "@storybook/react-vite";
-import { ToastsStayInStories } from "../src/components/ui/sonner.js";
+import { ToastsStayInStories, toast } from "../src/components/ui/sonner.js";
 import { TooltipProvider } from "../src/components/ui/tooltip.js";
 import "./preview.css";
 
@@ -12,7 +12,7 @@ const preview: Preview = {
     // A toast stays until the story's screenshot, however late (#2553): Sonner's 4 s isn't a
     // story's to wait out.
     (Story) => (
-      <ToastsStayInStories value={true}>
+      <ToastsStayInStories>
         <TooltipProvider>
           <Story />
         </TooltipProvider>
@@ -25,6 +25,10 @@ const preview: Preview = {
       parentSelector: "html",
     }),
   ],
+  // ...and goes when it's left: in Storybook's own window, the next story would show it too.
+  beforeEach: () => () => {
+    toast.dismiss();
+  },
   parameters: {
     layout: "padded",
     backgrounds: { disable: true },

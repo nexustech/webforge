@@ -2,6 +2,7 @@ import { t } from "@webforge/i18n";
 import {
   type ComponentProps,
   createContext,
+  type ReactNode,
   type RefObject,
   useContext,
   useEffect,
@@ -24,6 +25,9 @@ export function inToasts(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest("[data-sonner-toaster]") !== null;
 }
 
+/** Whether toasts that set no time of their own stay: in stories only ({@link ToastsStayInStories}). */
+const ToastsStay = createContext(false);
+
 /**
  * Stories only (#2553): inside it, a {@link Toaster} keeps a toast that sets no time of its own until
  * it's closed, so a story's screenshot shows it however late it's taken, where Sonner would close it
@@ -31,7 +35,9 @@ export function inToasts(target: EventTarget | null): boolean {
  * doesn't export it, so the app never has it. A time the toast sets itself, or one passed to the
  * Toaster, still wins: such a story passes `Infinity` itself (the undo notices', 6 s and 10 s).
  */
-export const ToastsStayInStories = createContext(false);
+export function ToastsStayInStories({ children }: { readonly children: ReactNode }) {
+  return <ToastsStay value={true}>{children}</ToastsStay>;
+}
 
 /**
  * Where toasts appear (Undo toasts, "Site exported"). Sonner styles the toasts from the theme
@@ -46,7 +52,7 @@ export function Toaster({
 }: Omit<ComponentProps<typeof Sonner>, "theme"> & { readonly theme: "dark" | "light" }) {
   const host = useRef<HTMLDivElement>(null);
   useFocusBackFromNotices(host);
-  const stay = useContext(ToastsStayInStories);
+  const stay = useContext(ToastsStay);
   return (
     <div ref={host} className="contents">
       <Sonner
