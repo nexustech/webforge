@@ -502,6 +502,53 @@ describe("createPreview (3.2)", () => {
     await preview.open(SITE_A, site("Three"), "index.html");
     expect(deps.startServer).toHaveBeenCalledTimes(2);
   });
+
+  it("closes the phone's check, then the builder, then the server, once; the rest wait on (#2511)", async () => {
+    vi.useFakeTimers();
+    let connected = true;
+    const { preview, deps, server, builder } = previewOf({ hasAddress: () => connected });
+    const order: string[] = [];
+    builder.close.mockImplementation(() => {
+      order.push("builder");
+    });
+    server.close.mockImplementation(async () => {
+      order.push("server");
+    });
+    await preview.phone(SITE_A, site("Bakery"), "index.html");
+    // Asked before the Preview command runs (#1255): a close doesn't answer it.
+    const next = preview.nextOpened(SITE_A, 60_000);
+
+    await preview.close();
+    expect(order).toEqual(["builder", "server"]);
+    // The phone's check stopped with it: off the Wi-Fi now, nothing is stopped or told.
+    connected = false;
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(server.stop).not.toHaveBeenCalled();
+    expect(deps.phoneStopped).not.toHaveBeenCalled();
+    // A second close finds nothing to stop.
+    await preview.close();
+    expect(order).toEqual(["builder", "server"]);
+
+    // The next open, of a preview started afresh, answers who waited.
+    await preview.open(SITE_A, site("Bakery"), "index.html");
+    expect(await next).toBe(`http://127.0.0.1:5001${BASE}index.html`);
+  });
+
+  it("draws nothing once closed while the page builds (#2511)", async () => {
+    const { preview, server, builder, finish } = previewOf();
+    const draw = vi.fn(async () => "drawn");
+    const drawing = preview.render(SITE_A, site("Now"), "index.html", draw);
+    await vi.waitFor(() => expect(builder.request).toHaveBeenCalledOnce());
+
+    // The site closes while the drawing's build runs: the drawing sees its server has stopped.
+    await preview.close();
+    finish({ type: "previewed", full: true, changed: [], removed: [] });
+
+    expect(await drawing).toBeUndefined();
+    expect(draw).not.toHaveBeenCalled();
+    expect(server.showCapture).not.toHaveBeenCalled();
+    expect(server.close).toHaveBeenCalledOnce();
+  });
 });
 
 describe("previewFeature (3.2)", () => {
