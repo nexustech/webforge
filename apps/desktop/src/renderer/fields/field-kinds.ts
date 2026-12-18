@@ -22,8 +22,8 @@ import type { FieldDef } from "@webforge/site-components";
  *    (editor-ui's `form/form-engine.stories.tsx`), which lists every kind.
  * 5. Its renderer: the Edit panel's own (editor-ui's `edit/`), or the app's in `fields/<kind>/`,
  *    listed in `fieldRenderers` (field-renderers.ts).
- * 6. `specOf` (apps/desktop/src/renderer/editor/edit-panel-fields.ts): the Edit panel's spec for
- *    the field.
+ * 6. `specOf` (apps/desktop/src/renderer/editor/editing/edit-panel-fields.ts): the Edit panel's
+ *    spec for the field.
  * 7. A story of its renderer, next to it, and the kind in this list with the story's title.
  * 8. `TYPED` (editor-ui's `form/form-engine.tsx`): whether a form checks its value key by key,
  *    as it's typed, or at once, as a choice made whole (#1756).

@@ -33,6 +33,11 @@ const PROBES: GritProbes = [
   [['const area = "notes";'], false],
   [["const areas: readonly Area<WindowContext>[] = [];"], false],
   [['const register: Area<WindowContext>["register"] = () => () => {};'], false],
+  [["const first: Area<WindowContext>[] = areas.filter((area) => area.id.length >= 1);"], false],
+  [
+    ["const pick: Area<WindowContext> | undefined = areas.find((area) => area.id.length >= 2);"],
+    false,
+  ],
   [["const areaOf = (id: string): string => id;"], false],
 ];
 

@@ -7,10 +7,11 @@
 // It reports a variable typed `Area<…>` or `Area`, and one whose value `satisfies Area<…>`. The
 // start screen's `ShellArea`s are not these: `shell/shell-area.ts` and `start/register-site-commands.tsx`
 // declare theirs where `start-areas.ts` loads them without the editor (#896). An area built
-// without either spelling (a factory's return, a cast) is left to review.
+// without either spelling (a factory's return, a cast) is left to review. The type's arguments
+// stop at an `=` or `;`, so a later `>=` in the value isn't read as the end of an `Area<…>` type.
 language js
 
 JsVariableDeclarator() as $node where {
-  $node <: r"(?s)\s*[\w$]+\s*(?::\s*Area\s*(?:<.*?>)?\s*=.*|=.*\bsatisfies\s+Area\s*(?:<[^;]*>)?\s*)",
+  $node <: r"(?s)\s*[\w$]+\s*(?::\s*Area\s*(?:<[^=;]*?>)?\s*=.*|=.*\bsatisfies\s+Area\s*(?:<[^;]*>)?\s*)",
   register_diagnostic(span=$node, severity="error", message="An area is declared in its folder's area.ts (#2012): move this there, and leave the work it does here for area.ts to name.")
 }
