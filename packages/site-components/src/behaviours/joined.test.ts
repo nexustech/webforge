@@ -2,7 +2,7 @@ import { INVERSE_THEME, type NodeDoc } from "@webforge/model";
 import { describe, expect, it } from "vitest";
 import { siteLibrary, starterLayout } from "../catalogue/index.js";
 import { openWindow, runBehaviour } from "../component-test-kit.test-helper.js";
-import { EDITOR_RENDER_CONTEXT } from "../library.js";
+import { EDITOR_RENDER_CONTEXT } from "../render-context.js";
 import { renderPage } from "../render-static.js";
 
 // The "joined" behaviour (HH-1) on a Header joined to its page's first section, as the export

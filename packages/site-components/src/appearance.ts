@@ -6,7 +6,8 @@ import {
   type Responsive,
   resolveResponsive,
 } from "@webforge/model";
-import { colorClass, onAnyDevice } from "./library.js";
+import { colorClass } from "./color-class.js";
+import { onAnyDevice } from "./hidden-fields.js";
 import { DEVICES, rangeClasses } from "./responsive-classes.js";
 import type { FieldDef } from "./schema.js";
 

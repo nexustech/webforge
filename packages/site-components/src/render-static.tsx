@@ -11,17 +11,13 @@ import {
 } from "@webforge/model";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { withAdvanced } from "./advanced.js";
+import { stringValue } from "./bindings.js";
 import { LATEST_POSTS, postsListed } from "./catalogue/latest-posts.js";
 import { FooterColumnContext } from "./column-form.js";
+import { type ComponentDef, type ComponentLibrary, fieldsHiddenBy } from "./component-def.js";
 import { belowHeaderOf, joinedHeaderOf } from "./joined-header.js";
-import {
-  type ComponentDef,
-  type ComponentLibrary,
-  fieldsHiddenBy,
-  stringValue,
-  withAdvanced,
-  withLook,
-} from "./library.js";
+import { withLook } from "./looks.js";
 import { pageHeadings } from "./main-heading.js";
 import { RichText } from "./rich-text.js";
 import type { BehaviourName, RenderContext, SlotComponent } from "./schema.js";

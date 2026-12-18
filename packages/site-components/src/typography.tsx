@@ -1,6 +1,6 @@
 import { hasLink } from "@webforge/model";
 import { createContext, type ReactNode, useContext } from "react";
-import { linkAttributes } from "./library.js";
+import { linkAttributes } from "./bindings.js";
 import type { RenderContext } from "./schema.js";
 
 /**

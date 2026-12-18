@@ -1,9 +1,10 @@
 import { INVERSE_THEME, type NodeDoc } from "@webforge/model";
 import { describe, expect, it } from "vitest";
 import { siteLibrary } from "./catalogue/index.js";
+import { type ComponentLibrary, fieldsHiddenBy } from "./component-def.js";
 import { pageOf } from "./component-test-kit.test-helper.js";
 import { belowHeaderOf, joinedHeaderOf, onDarkGround } from "./joined-header.js";
-import { type ComponentLibrary, EDITOR_RENDER_CONTEXT, fieldsHiddenBy } from "./library.js";
+import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
 import { pageContexts, renderNodesToHtml, renderPage } from "./render-static.js";
 import type { ResolvedImage } from "./schema.js";
 

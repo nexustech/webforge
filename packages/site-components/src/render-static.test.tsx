@@ -8,8 +8,8 @@ import {
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { siteLibrary, starterLayout, starterPage } from "./catalogue/index.js";
-import { EDITOR_RENDER_CONTEXT } from "./library.js";
 import { type EditPreviews, PREVIEW_ATTRIBUTE } from "./previews.js";
+import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
 import {
   behavioursUsedBy,
   documentsLinkedBy,

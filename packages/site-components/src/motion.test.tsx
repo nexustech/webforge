@@ -1,7 +1,6 @@
 import type { NodeDoc, ThemeAnimations } from "@webforge/model";
 import { describe, expect, it } from "vitest";
 import { siteLibrary } from "./catalogue/index.js";
-import { EDITOR_RENDER_CONTEXT } from "./library.js";
 import {
   CARD_HOVER_FIELDS,
   entranceAttributes,
@@ -14,6 +13,7 @@ import {
   sectionEntrance,
   themeMoves,
 } from "./motion.js";
+import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
 import { renderNodesToHtml, renderPage } from "./render-static.js";
 
 const html = (type: string, props: Record<string, unknown>) =>
