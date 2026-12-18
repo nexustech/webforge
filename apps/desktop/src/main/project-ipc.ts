@@ -25,7 +25,7 @@ import type { ProjectSession } from "./project-session.js";
 import type { RecentSites } from "./recent-sites.js";
 import { openOrRecover, type RecoveryDialogs } from "./recovery.js";
 import { samePath } from "./site/site-paths.js";
-import { recordUsage, type UsageEvent } from "./usage.js";
+import { recordUsage, type UsageEvent } from "./usage/usage.js";
 import { staleCanceled, staleFailure, withSite } from "./with-site.js";
 
 /** Native file dialogs, injected so the handlers can be tested without Electron. */

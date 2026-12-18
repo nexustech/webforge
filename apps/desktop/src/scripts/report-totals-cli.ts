@@ -1,6 +1,6 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { loadUsageLists } from "../main/usage-summary.js";
+import { loadUsageLists } from "../main/usage/usage-summary.js";
 import { formatTotals, readReports, reportTotals } from "./report-totals.js";
 
 // The beta's reports added up (5.42, BD-3), as a script, never part of the app: `pnpm report-totals
