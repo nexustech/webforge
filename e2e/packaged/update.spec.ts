@@ -241,7 +241,11 @@ test.afterAll(async () => {
   await rm(workDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
 });
 
-test("an installed 0.0.1 downloads 0.0.2 from its feed, says so, and installs it when closed", async () => {
+// Quarantined on Windows CI (#2628): the installed 0.0.1 once showed no window within 5 s of its
+// launch, and passed when run again. With the file's only test left out, its beforeAll and
+// afterAll don't run either, so auto-update has no E2E test until the fix: only the unit tests
+// in apps/desktop/src/main (updates.test.ts, updates-ipc.test.ts) cover it.
+test.fixme("an installed 0.0.1 downloads 0.0.2 from its feed, says so, and installs it when closed", async () => {
   test.setTimeout(5 * 60_000);
   // A double-clicked site opens in Webforge (P1): the packaged app's own test opens one so.
   expect(wforgeCommand()).toBe(`${join(installDir, "Webforge.exe")} "%1"`);
