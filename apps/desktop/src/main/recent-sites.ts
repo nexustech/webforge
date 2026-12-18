@@ -6,7 +6,7 @@ import { createPerMinute } from "../shared/per-minute.js";
 import type { AppFeature } from "./app-feature.js";
 import { createJsonStore } from "./json-store.js";
 import { logFailure } from "./log.js";
-import { siteFileId } from "./site-paths.js";
+import { siteFileId } from "./site/site-paths.js";
 
 /** How many sites the start screen lists, besides those pinned, which stay however many there are. */
 const MAX_SITES = 12;

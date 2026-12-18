@@ -10,7 +10,7 @@ import { projectChannels } from "../shared/ipc/project.js";
 import { publishChannels } from "../shared/ipc/publish.js";
 import type { ExportRequest } from "../shared/ipc/site.js";
 import { siteChannels } from "../shared/ipc/site.js";
-import { exportFeature } from "./export-ipc.js";
+import { exportFeature } from "./export/export-ipc.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { mediaCallsFeature } from "./media-ipc.js";
 import { projectFeature } from "./project-ipc.js";

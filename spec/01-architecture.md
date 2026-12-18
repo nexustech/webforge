@@ -238,9 +238,9 @@ class ProjectStore {
   backupTo(path: string): Promise<void>;
   close(): void;
 }
-// Site zips are separate functions (site-zip.ts: writeSiteZip, readSiteZip, fillFromSiteZip).
+// Site zips are separate functions (site/site-zip.ts: writeSiteZip, readSiteZip, fillFromSiteZip).
 
-// apps/desktop/src/main: site-store.ts. Main reaches the open site's store only through the store
+// apps/desktop/src/main/site/site-store.ts. Main reaches the open site's store only through the store
 // gate (ADR 0013), on its shared or exclusive side, checked against the opening it was given for.
 type SiteStore = {
   withStore<T>(

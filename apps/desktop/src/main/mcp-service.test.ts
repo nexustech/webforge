@@ -11,7 +11,7 @@ import { reversingCipher } from "./credential-store.test-helper.js";
 import { createJsonStore } from "./json-store.js";
 import type { McpListener, McpListenerOptions } from "./mcp-listener.js";
 import { answerMainTool, createMcpService } from "./mcp-service.js";
-import { siteChoices } from "./site-brief.js";
+import { siteChoices } from "./site/site-brief.js";
 
 const tempDir = tempDirFactory("webforge-mcp-service-");
 

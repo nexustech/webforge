@@ -5,14 +5,14 @@ import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PublishJob, PublishOutcome } from "../shared/export-worker-protocol.js";
 import { publishChannels } from "../shared/ipc/publish.js";
-import type { ExportRunner } from "./export-worker-client.js";
+import type { ExportRunner } from "./export/export-worker-client.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { type ClosableWindow, createFlushOnClose } from "./flush-on-close.js";
 import { UNWATCHED_CLOSE_STEPS } from "./flush-on-close.test-helper.js";
 import { type PublishRunDeps, publishRunFeature } from "./publish-run.js";
 import { LIVE, publishableSite } from "./publish-run.test-helper.js";
-import type { SiteStore } from "./site-store.js";
-import { saveVersion } from "./site-versions.js";
+import type { SiteStore } from "./site/site-store.js";
+import { saveVersion } from "./site/site-versions.js";
 
 const SESSION = "0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f";
 const OPERATION = "1d2e3f40-5b6c-4d7e-8f80-9a0b1c2d3e4f";

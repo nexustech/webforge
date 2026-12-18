@@ -405,8 +405,8 @@ describe("scaffold", () => {
     expect(result.written).toEqual([
       "apps/desktop/src/shared/ipc/calendar.ts",
       "apps/desktop/src/shared/ipc/calendar.test.ts",
-      "apps/desktop/src/main/calendar-ipc.ts",
-      "apps/desktop/src/main/calendar-ipc.test.ts",
+      "apps/desktop/src/main/calendar/calendar-ipc.ts",
+      "apps/desktop/src/main/calendar/calendar-ipc.test.ts",
     ]);
     expect(read(root, "apps/desktop/src/shared/ipc-contract.ts")).toContain(
       "calendar: calendarChannels,",
@@ -421,7 +421,9 @@ describe("scaffold", () => {
     const features = read(root, "apps/desktop/src/main/app-features.ts");
     expect(features).toContain('  "calendar",\n] as const;');
     expect(features).toContain("    calendar: calendarFeature(),\n  };");
-    const handlers = read(root, "apps/desktop/src/main/calendar-ipc.ts");
+    // A new domain's handlers are a folder of their own in main (#2005).
+    expect(features).toContain('import { calendarFeature } from "./calendar/calendar-ipc.js";');
+    const handlers = read(root, "apps/desktop/src/main/calendar/calendar-ipc.ts");
     expect(handlers).toContain("export function calendarFeature(): AppFeature {");
     // One feature, never a register function beside it (#2003).
     expect(handlers).not.toMatch(/export function register\w*Handlers/);
@@ -432,7 +434,7 @@ describe("scaffold", () => {
       "interface CalendarApi",
     );
     // Main's handler test calls through fakeIpc(), never a fake ipcMain of its own (#1981).
-    const handlerTest = read(root, "apps/desktop/src/main/calendar-ipc.test.ts");
+    const handlerTest = read(root, "apps/desktop/src/main/calendar/calendar-ipc.test.ts");
     expect(handlerTest).toContain("calendarFeature().register?.(fake.ipc, trustedSender);");
     expect(handlerTest).toContain("invoke(calendarChannels.status)");
     expect(handlerTest).not.toContain("ipcContract");
@@ -455,13 +457,13 @@ describe("scaffold", () => {
     const contract = read(root, "apps/desktop/src/shared/ipc/calendar.ts");
     expect(contract).toContain("request: z.tuple([sessionIdSchema]),");
     expect(contract).toContain("export type CalendarApi = ApiOf<typeof calendarChannels>;");
-    const handlers = read(root, "apps/desktop/src/main/calendar-ipc.ts");
+    const handlers = read(root, "apps/desktop/src/main/calendar/calendar-ipc.ts");
     expect(handlers).toContain("if (!deps.isOpen(session)) throw");
     // Its deps named, and one feature that takes them, never a register function (#2003).
     expect(handlers).toContain("export type CalendarDeps = {");
     expect(handlers).toContain("export function calendarFeature(deps: CalendarDeps): AppFeature {");
     expect(handlers).not.toMatch(/export function register\w*Handlers/);
-    expect(read(root, "apps/desktop/src/main/calendar-ipc.test.ts")).toContain(
+    expect(read(root, "apps/desktop/src/main/calendar/calendar-ipc.test.ts")).toContain(
       "refuses a site a hand-off has replaced",
     );
     expect(read(root, "apps/desktop/src/main/app-features.ts")).toContain(

@@ -9,7 +9,7 @@ import { logFailure } from "./log.js";
 import { createAppLimits } from "./mcp-limits.js";
 import type { McpListener, McpListenerOptions } from "./mcp-listener.js";
 import type { McpApp, McpAsk, McpServerInfo } from "./mcp-server.js";
-import type { SiteBriefs } from "./site-brief.js";
+import type { SiteBriefs } from "./site/site-brief.js";
 import { recordUsage } from "./usage.js";
 
 /** The ephemeral range a port is drawn from (ADR 0021). */

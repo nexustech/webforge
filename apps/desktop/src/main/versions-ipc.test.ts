@@ -17,7 +17,7 @@ import { IPC_FAILED } from "./ipc.js";
 import { createOpenQueue } from "./open-queue.js";
 import type { ProjectSession } from "./project-session.js";
 import { sessionForTest } from "./project-session.test-helper.js";
-import { siteContent } from "./site-content.test-helper.js";
+import { siteContent } from "./site/site-content.test-helper.js";
 import {
   BEFORE_SITE_WIDE_GAP_MS,
   e2eSlowSaveMs,
