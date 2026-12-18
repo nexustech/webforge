@@ -4,14 +4,17 @@ The Webforge Electron app: main process, preload script and renderer, built with
 
 ## Layout
 
-| Folder          | Process              | Notes                                                                                                                           |
-| --------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `src/main/`     | Main (Node)          | Window, security hardening, IPC handlers, the open site (`ProjectSession` on `@webforge/storage`)                               |
-| `src/preload/`  | Preload (sandboxed)  | Exposes the typed `window.webforge` API via `contextBridge`; built as CommonJS                                                  |
-| `src/renderer/` | Renderer (sandboxed) | React 19 editor UI; no Node or Electron imports                                                                                 |
-| `src/shared/`   | Main + renderer      | IPC contract (zod), `WebforgeApi` type, Content Security Policy                                                                 |
-| `src/worker/`   | Utility processes    | The export worker and the storage writer's thread; never imports `src/main/` (A14)                                              |
-| `src/scripts/`  | None (developer)     | `pnpm report-totals`: typechecked with main, never imported (`main-strings-cli.ts` reads main's own files, so it stays in main) |
+| Folder              | Process              | Notes                                                                                                                                                                      |
+| ------------------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/main/`         | Main (Node)          | Window, security hardening, IPC handlers, the open site (`ProjectSession` on `@webforge/storage`)                                                                          |
+| `src/main/site/`    | Main                 | The open site's store, paths, fonts, media, versions, zip and Recent picture; `site-output` builds the preview and export features, so it imports `preview/` and `export/` |
+| `src/main/preview/` | Main                 | The preview's server, builds, drawing and phone view: imports `export/` (`snapshotOf`), never `site/` (`main-preview-not-to-site`, #2005)                                  |
+| `src/main/export/`  | Main                 | Export's calls, choices and the worker's client: imports `site/` (the store and fonts), never `preview/` (`main-export-not-to-preview`, #2005)                             |
+| `src/preload/`      | Preload (sandboxed)  | Exposes the typed `window.webforge` API via `contextBridge`; built as CommonJS                                                                                             |
+| `src/renderer/`     | Renderer (sandboxed) | React 19 editor UI; no Node or Electron imports                                                                                                                            |
+| `src/shared/`       | Main + renderer      | IPC contract (zod), `WebforgeApi` type, Content Security Policy                                                                                                            |
+| `src/worker/`       | Utility processes    | The export worker and the storage writer's thread; never imports `src/main/` (A14)                                                                                         |
+| `src/scripts/`      | None (developer)     | `pnpm report-totals`: typechecked with main, never imported (`main-strings-cli.ts` reads main's own files, so it stays in main)                                            |
 
 In the renderer, each area is a folder declaring its areas in `area.ts` (`docs/extending.md`). `renderer/editor/` is the base they build on. Its `editing/` holds the Edit panel's host, its fields and the CSS tab, there rather than in `edit-panel/` because the Theme area draws them too: in either area's folder, the two would need each other (#2012).
 

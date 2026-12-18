@@ -16,14 +16,14 @@ import { publishChannels } from "../shared/ipc/publish.js";
 import type { HOST_KINDS } from "../shared/usage.js";
 import type { AppFeature } from "./app-feature.js";
 import type { TrustedCode } from "./code-trust.js";
-import type { ExportRunner } from "./export-worker-client.js";
+import type { ExportRunner } from "./export/export-worker-client.js";
 import { registerDomain } from "./ipc.js";
 import { logFailure } from "./log.js";
 import { createOperations, readMediaOrAbort } from "./operations.js";
 import type { SessionSite } from "./project-session.js";
 import type { PublishSecrets } from "./publish-secrets.js";
-import type { SiteFonts } from "./site-fonts.js";
-import type { SiteStore } from "./site-store.js";
+import type { SiteFonts } from "./site/site-fonts.js";
+import type { SiteStore } from "./site/site-store.js";
 import { recordUsage } from "./usage.js";
 
 /**

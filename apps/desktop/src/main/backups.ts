@@ -12,7 +12,7 @@ import { basename, dirname, extname, join } from "node:path";
 import type { ProjectStore, StoredFormats } from "@webforge/storage";
 import { appEvents } from "../shared/ipc/app.js";
 import { sendEvent } from "./send-event.js";
-import { siteFileId } from "./site-paths.js";
+import { siteFileId } from "./site/site-paths.js";
 
 /**
  * A site's file kept as an older Webforge wrote it, before this one first wrote it in a newer

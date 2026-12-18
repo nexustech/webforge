@@ -24,7 +24,7 @@ import type { OpenQueue } from "./open-queue.js";
 import type { ProjectSession } from "./project-session.js";
 import type { RecentSites } from "./recent-sites.js";
 import { openOrRecover, type RecoveryDialogs } from "./recovery.js";
-import { samePath } from "./site-paths.js";
+import { samePath } from "./site/site-paths.js";
 import { recordUsage, type UsageEvent } from "./usage.js";
 import { staleCanceled, staleFailure, withSite } from "./with-site.js";
 

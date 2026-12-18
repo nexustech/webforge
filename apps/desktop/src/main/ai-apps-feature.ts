@@ -16,7 +16,7 @@ import { logFailure } from "./log.js";
 import { mcpFeature } from "./mcp-ipc.js";
 import type { McpServerInfo } from "./mcp-server.js";
 import { createMcpService, type McpService } from "./mcp-service.js";
-import { createSiteBriefs, type SiteBriefsOptions } from "./site-brief.js";
+import { createSiteBriefs, type SiteBriefsOptions } from "./site/site-brief.js";
 import type { Versions } from "./versions-ipc.js";
 
 /** What AI apps reach Webforge with (4.8, 4.9, 4.12a, #985). */

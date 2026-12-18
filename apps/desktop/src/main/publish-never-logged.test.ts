@@ -2,7 +2,7 @@ import { createSite } from "@webforge/model";
 import { describe, expect, it, vi } from "vitest";
 import type { PublishJob } from "../shared/export-worker-protocol.js";
 import { publishChannels } from "../shared/ipc/publish.js";
-import { createExportRunner } from "./export-worker-client.js";
+import { createExportRunner } from "./export/export-worker-client.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { loggedLines, MARKER } from "./log-capture.test-helper.js";
 import { publishRunFeature } from "./publish-run.js";

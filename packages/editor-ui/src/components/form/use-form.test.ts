@@ -220,7 +220,18 @@ describe("a field's problems (2.21)", () => {
         issues,
       ),
     ).toEqual({ b: { url: "Use a web address" } });
-    expect(unplacedIssues([profiles], issues)).toEqual([]);
+    expect(
+      unplacedIssues(
+        [profiles],
+        {
+          profiles: [
+            { id: "a", url: "x" },
+            { id: "b", url: "y" },
+          ],
+        },
+        issues,
+      ),
+    ).toEqual([]);
   });
 
   it("of an empty field name it, a list item's too (#1737)", () => {
@@ -249,9 +260,49 @@ describe("a field's problems (2.21)", () => {
       { path: ["social", "profiles", 0, "url"], message: "Use a web address" },
       { path: ["publish"], message: "Something else" },
     ];
-    expect(unplacedIssues([url], issues)).toEqual([
+    expect(unplacedIssues([url], {}, issues)).toEqual([
       { path: ["publish"], message: "Something else" },
     ]);
+  });
+
+  describe("about a list item itself (#2612)", () => {
+    /** A list of `fields`, at `allowed`. */
+    const list = (...names: readonly string[]): FormField => ({
+      kind: "list",
+      name: "allowed",
+      label: "Allowed addresses",
+      itemLabel: "Address",
+      itemFields: names.map((name) => ({ kind: "text", name, label: name.toUpperCase() })),
+    });
+    const items = [
+      { id: "a", url: "https://maps.example.com", note: "" },
+      { id: "b", url: "not an address", note: "" },
+    ];
+    const atItem = { path: ["allowed", 1], message: "Enter a web address" };
+
+    it("shows at the field of an item that has only one", () => {
+      expect(itemIssuesOf(list("url"), items, [atItem])).toEqual({
+        b: { url: "Enter a web address" },
+      });
+      expect(unplacedIssues([list("url")], { allowed: items }, [atItem])).toEqual([]);
+    });
+
+    it("puts a field's own problem before one about its item, in any order", () => {
+      const own = { path: ["allowed", 1, "url"], message: "Too long" };
+      expect(itemIssuesOf(list("url"), items, [atItem, own])).toEqual({ b: { url: "Too long" } });
+    });
+
+    it("shows above the fields when the item has several, as when no field or item matches", () => {
+      expect(itemIssuesOf(list("url", "note"), items, [atItem])).toEqual({});
+      const nowhere = [
+        { path: ["allowed", 1], message: "Several fields" },
+        { path: ["allowed", 5, "url"], message: "Past the end" },
+        { path: ["allowed", 0, "colour"], message: "No such field" },
+        { path: ["allowed", "footer.copyright"], message: "A record's key" },
+        { path: ["allowed", "1"], message: "A position as text" },
+      ];
+      expect(unplacedIssues([list("url", "note")], { allowed: items }, nowhere)).toEqual(nowhere);
+    });
   });
 });
 

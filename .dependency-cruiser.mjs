@@ -103,6 +103,25 @@ export default {
       to: { path: "^apps/desktop/src/scripts/" },
     },
     {
+      name: "main-preview-not-to-site",
+      severity: "error",
+      comment:
+        "main/'s folders import one way (#2005): site/ draws through preview/ and export/, so preview/ never imports site/. Only site/'s test helpers are open to it, for preview's tests.",
+      from: { path: "^apps/desktop/src/main/preview/" },
+      to: {
+        path: "^apps/desktop/src/main/site/",
+        pathNot: "\\.test-helper\\.ts$",
+      },
+    },
+    {
+      name: "main-export-not-to-preview",
+      severity: "error",
+      comment:
+        "main/'s folders import one way (#2005): preview/ takes export/'s snapshot of a site, so export/ never imports preview/.",
+      from: { path: "^apps/desktop/src/main/export/" },
+      to: { path: "^apps/desktop/src/main/preview/" },
+    },
+    {
       name: "no-electron-remote",
       severity: "error",
       comment: "@electron/remote is banned; use the typed preload API.",

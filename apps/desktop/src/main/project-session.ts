@@ -45,12 +45,12 @@ import {
 import { KeepCopyError } from "./backups.js";
 import { localDay, takeDailyVersion } from "./daily-version.js";
 import { setUiState, uiState } from "./editor-state.js";
-import { exportChoices, setExportChoices } from "./export-choices.js";
+import { exportChoices, setExportChoices } from "./export/export-choices.js";
 import { log, logFailure } from "./log.js";
 import { type NewSiteFill, newSiteImporter } from "./new-site.js";
-import { importFile, readMedia, storeBlobs, storeCopiedMedia } from "./site-media.js";
-import { samePath, withProjectExtension } from "./site-paths.js";
-import { type SiteStore, storeFailure } from "./site-store.js";
+import { importFile, readMedia, storeBlobs, storeCopiedMedia } from "./site/site-media.js";
+import { samePath, withProjectExtension } from "./site/site-paths.js";
+import { type SiteStore, storeFailure } from "./site/site-store.js";
 import {
   addVersionPicture,
   deleteVersion,
@@ -59,8 +59,8 @@ import {
   saveVersion,
   updateVersion,
   versionPackage,
-} from "./site-versions.js";
-import { saveSiteZip } from "./site-zip.js";
+} from "./site/site-versions.js";
+import { saveSiteZip } from "./site/site-zip.js";
 import { timeStep, timeStepLater, writeTimer } from "./step-timings.js";
 import type { StorageWriter } from "./storage-writer.js";
 import { createStoreGate, type GateKind, type StoreGate } from "./store-gate.js";

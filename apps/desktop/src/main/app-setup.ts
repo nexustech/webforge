@@ -10,7 +10,7 @@ import { createHelpWindows, type HelpWindowOptions, type HelpWindows } from "./h
 import { logFailure } from "./log.js";
 import type { PreferencesStore } from "./preferences.js";
 import { hardenSession, hardenWebContents } from "./security.js";
-import type { SiteFonts } from "./site-fonts.js";
+import type { SiteFonts } from "./site/site-fonts.js";
 import { windowBackground } from "./window-options.js";
 
 /**

@@ -1,5 +1,5 @@
 import type { SiteUiChange, SiteUiState, UiStateResult } from "../shared/ipc-contract.js";
-import { type SiteStore, storeFailure } from "./site-store.js";
+import { type SiteStore, storeFailure } from "./site/site-store.js";
 
 /**
  * The open site's editor state, or `null` without an open site, with when it was last published

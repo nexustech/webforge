@@ -12,7 +12,7 @@ import type { CleanUpOutcome, PrepareOutcome } from "../shared/storage-writer-pr
 import { log } from "./log.js";
 import { ProjectSession } from "./project-session.js";
 import { scoped } from "./project-session.test-helper.js";
-import type { SiteStore } from "./site-store.js";
+import type { SiteStore } from "./site/site-store.js";
 import { createStorageWriter, type StorageWriter, type WriterThread } from "./storage-writer.js";
 import { inlineStorageWriter } from "./storage-writer.test-helper.js";
 
