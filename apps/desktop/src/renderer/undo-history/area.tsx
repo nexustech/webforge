@@ -6,9 +6,9 @@ import { useSyncExternalStore } from "react";
 import type { Area, EditorContext } from "../editor/areas.js";
 import { disposers } from "../editor/disposers.js";
 import { type EditorSession, runHistoryCommand } from "../editor/editor-session.js";
-import { UndoHistoryPanel, type UndoHistoryPanelProps } from "../editor/UndoHistoryPanel.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { availability } from "../shell/commands.js";
+import { UndoHistoryPanel, type UndoHistoryPanelProps } from "./UndoHistoryPanel.js";
 
 /**
  * Undo's and Redo's `enabled`, when off why (#1010): there's no step to undo or redo, and when on

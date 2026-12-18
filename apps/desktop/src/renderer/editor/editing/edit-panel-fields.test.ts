@@ -1,9 +1,9 @@
 import type { CollectionId, NodeDoc, PageId, SiteDoc } from "@webforge/model";
 import { siteLibrary } from "@webforge/site-components";
 import { describe, expect, it } from "vitest";
-import { starterSite } from "../../shared/starter-site.js";
+import { starterSite } from "../../../shared/starter-site.js";
+import { fieldTarget } from "../field-target.js";
 import { fieldsFor } from "./edit-panel-fields.js";
-import { fieldTarget } from "./field-target.js";
 
 const BLOG = "blog000000000000" as CollectionId;
 const POST = "post000000000000" as PageId;

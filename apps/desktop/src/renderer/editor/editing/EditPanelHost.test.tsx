@@ -16,22 +16,22 @@ import {
 import { themePreset } from "@webforge/themes";
 import { Profiler } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { CanvasApi } from "../../shared/ipc/canvas.js";
-import { starterSite } from "../../shared/starter-site.js";
-import { classesFieldRenderer, codeField } from "../fields/index.js";
-import { linkFieldRenderer } from "../links/index.js";
-import { addMedia, imageFieldRenderer } from "../media/index.js";
-import { addMenuItem } from "../menu/index.js";
-import { sessionWith } from "../testing/fixtures.js";
-import { EditPanelHost } from "./EditPanelHost.js";
+import type { CanvasApi } from "../../../shared/ipc/canvas.js";
+import { starterSite } from "../../../shared/starter-site.js";
+import { classesFieldRenderer, codeField } from "../../fields/index.js";
+import { linkFieldRenderer } from "../../links/index.js";
+import { addMedia, imageFieldRenderer } from "../../media/index.js";
+import { addMenuItem } from "../../menu/index.js";
+import { sessionWith } from "../../testing/fixtures.js";
 import {
   createEditorSession,
   currentPage,
   type EditorSession,
   runHistoryCommand,
-} from "./editor-session.js";
-import { placedOverlay } from "./placed-overlay.js";
-import { saveAsSharedSection } from "./shared-sections.js";
+} from "../editor-session.js";
+import { placedOverlay } from "../placed-overlay.js";
+import { saveAsSharedSection } from "../shared-sections.js";
+import { EditPanelHost } from "./EditPanelHost.js";
 
 afterEach(cleanup);
 

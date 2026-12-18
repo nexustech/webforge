@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import type { NodeDoc, SiteDoc } from "@webforge/model";
 import { afterEach, describe, expect, it } from "vitest";
 import { starterSite } from "../../../shared/starter-site.js";
-import { EditPanelHost } from "../../editor/EditPanelHost.js";
+import { EditPanelHost } from "../../editor/editing/EditPanelHost.js";
 import { sessionWith } from "../../testing/fixtures.js";
 import { StyleGroups } from "./StyleGroups.js";
 

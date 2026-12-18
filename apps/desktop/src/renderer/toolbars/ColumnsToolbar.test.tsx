@@ -6,14 +6,14 @@ import type { NodeDoc } from "@webforge/model";
 import { siteLibrary } from "@webforge/site-components";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
+import { createPreviewStore } from "../editor/edit-previews.js";
+import { createEditorSession, currentPage } from "../editor/editor-session.js";
 import { createCanvasView } from "../shell/canvas-view.js";
 import { ContextualToolbarsProvider } from "../shell/contextual-toolbar-context.js";
 import { createContextualToolbars } from "../shell/contextual-toolbars.js";
 import { CanvasTop } from "../testing/canvas-top.test-helper.js";
 import { preferencesForTest } from "../testing/fixtures.js";
 import { ColumnsTools, columnsToolbar } from "./ColumnsToolbar.js";
-import { createPreviewStore } from "./edit-previews.js";
-import { createEditorSession, currentPage } from "./editor-session.js";
 
 afterEach(cleanup);
 

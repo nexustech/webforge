@@ -3,8 +3,8 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { siteLibrary } from "@webforge/site-components";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { starterSite } from "../../shared/starter-site.js";
-import { sessionWith } from "../testing/fixtures.js";
+import { starterSite } from "../../../shared/starter-site.js";
+import { sessionWith } from "../../testing/fixtures.js";
 import { EditPanelHost } from "./EditPanelHost.js";
 import { headerBackgroundLine } from "./header-background-line.js";
 

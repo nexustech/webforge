@@ -1,10 +1,10 @@
 import { ToggleGroup, ToggleGroupItem } from "@webforge/editor-ui";
 import { type MessageKey, t } from "@webforge/i18n";
 import { useId } from "react";
+import type { EditorSession } from "../editor/editor-session.js";
+import { changeField, useFieldValue } from "../editor/field-change.js";
 import type { ContextualToolbar } from "../shell/contextual-toolbars.js";
 import { TOOLBAR_NAME_CLASS } from "../shell/toolbar-fit.js";
-import type { EditorSession } from "./editor-session.js";
-import { changeField, useFieldValue } from "./field-change.js";
 
 /** A Heading's levels, by its `size` field's values: its size sets its level (h1–h3). */
 export const HEADING_LEVELS = [

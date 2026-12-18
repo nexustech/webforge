@@ -3,9 +3,9 @@ import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { LOADING_DELAY_MS } from "@webforge/editor-ui";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { sessionWith } from "../testing/fixtures.js";
+import { sessionWith } from "../../testing/fixtures.js";
+import type { ItemCssApi } from "../item-css.js";
 import { ItemCssView } from "./ItemCssView.js";
-import type { ItemCssApi } from "./item-css.js";
 
 afterEach(() => {
   cleanup();

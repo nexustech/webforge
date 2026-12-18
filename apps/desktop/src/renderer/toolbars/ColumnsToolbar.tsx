@@ -24,16 +24,16 @@ import { EllipsisIcon, MinusIcon, PlusIcon } from "lucide-react";
 import { type ReactNode, useId, useRef } from "react";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
+import type { PreviewChoices } from "../editor/edit-previews.js";
+import type { EditorSession } from "../editor/editor-session.js";
+import { changeField, useFieldValue } from "../editor/field-change.js";
+import { fieldTarget } from "../editor/field-target.js";
+import { labelFor } from "../editor/labels.js";
+import { breakpointOf } from "../editor/responsive-value.js";
+import { useDocument, useUi } from "../editor/use-document.js";
 import type { ContextualToolbar } from "../shell/contextual-toolbars.js";
 import { TOOLBAR_NAME_CLASS, useFitLevel } from "../shell/toolbar-fit.js";
-import type { PreviewChoices } from "./edit-previews.js";
-import type { EditorSession } from "./editor-session.js";
 import { holderOf } from "./element-holder.js";
-import { changeField, useFieldValue } from "./field-change.js";
-import { fieldTarget } from "./field-target.js";
-import { labelFor } from "./labels.js";
-import { breakpointOf } from "./responsive-value.js";
-import { useDocument, useUi } from "./use-document.js";
 
 /** The width and height of a layout's icon, and the gap between its columns. */
 const ICON = { width: 28, height: 16, gap: 2 } as const;

@@ -4,7 +4,7 @@ import type { WindowContext } from "../editor/areas.js";
 import { setFailureLog } from "../log.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { createCommandRegistry } from "../shell/commands.js";
-import { keptCopyArea } from "./kept-copy.js";
+import { keptCopyArea } from "./area.js";
 
 const toast = vi.hoisted(() => Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }));
 vi.mock("@webforge/editor-ui", async (original) => ({

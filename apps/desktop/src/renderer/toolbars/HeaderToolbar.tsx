@@ -2,10 +2,10 @@ import { ToggleGroup, ToggleGroupItem } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
+import { type PreviewChoices, showsSmallScreens } from "../editor/edit-previews.js";
+import type { EditorSession } from "../editor/editor-session.js";
+import { useUi } from "../editor/use-document.js";
 import type { ContextualToolbar } from "../shell/contextual-toolbars.js";
-import { type PreviewChoices, showsSmallScreens } from "./edit-previews.js";
-import type { EditorSession } from "./editor-session.js";
-import { useUi } from "./use-document.js";
 
 /** The one item of the toggle, which is a toggle group of one so it looks like the others. */
 const MOBILE_MENU = "mobileMenu";

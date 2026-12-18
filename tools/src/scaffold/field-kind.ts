@@ -204,7 +204,7 @@ export function fieldKindPlanFor(root: string, names: Names): Plan {
           ),
       ],
       // 6. The Edit panel's spec for it.
-      [`${RENDERER}/editor/edit-panel-fields.ts`]: [
+      [`${RENDERER}/editor/editing/edit-panel-fields.ts`]: [
         (text) =>
           insertBefore(
             text,

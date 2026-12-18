@@ -1,6 +1,6 @@
 import { isChildList, type NodeDoc, type PageId, type SiteDoc } from "@webforge/model";
-import type { EditorSession } from "./editor-session.js";
-import { fieldTarget } from "./field-target.js";
+import type { EditorSession } from "../editor/editor-session.js";
+import { fieldTarget } from "../editor/field-target.js";
 
 /** The element of type `holder` that has `childId` among its slots' elements, among `nodes`. */
 function holding(nodes: readonly NodeDoc[], holder: string, childId: string): NodeDoc | undefined {
