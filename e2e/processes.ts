@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { appendFileSync } from "node:fs";
 
 /**
  * One running process: its id, its parent's, its name, and when it started, as the system writes
@@ -230,9 +231,14 @@ export type CloseWithinTools = {
   readonly exit: () => Promise<void>;
 };
 
+/** Whether `platform`, with CI's variable at `ci`, is Windows CI (#2563). */
+export function onWindowsCi(platform: NodeJS.Platform, ci: string | undefined): boolean {
+  return platform === "win32" && (ci ?? "") !== "";
+}
+
 /** Whether orphans are ended on `platform` with CI's variable at `ci` (#2563): Windows CI only. */
 export function endsOrphansOn(platform: NodeJS.Platform, ci: string | undefined): boolean {
-  return platform === "win32" && (ci ?? "") !== "";
+  return onWindowsCi(platform, ci);
 }
 
 /**
@@ -400,4 +406,95 @@ export async function closeWithin(
   );
   await tools.exit();
   return "gave up";
+}
+
+/** WebKit's processes, by the last part of the name the system gives each. */
+const WEBKIT_PROCESS = /(?:^|[/])(?:webkit|minibrowser)[^/]*$/i;
+
+/** The process Playwright launches WebKit through: `Playwright.exe` on Windows. */
+const PLAYWRIGHT_PROCESS = /(?:^|[/])(?:playwright(?:\.exe)?|pw_run)[^/]*$/i;
+
+/** The kinds of browser process {@link browserCount} counts, by the name the system gives each. */
+const BROWSER_KINDS: readonly (readonly [string, RegExp])[] = [
+  ["WebKit", WEBKIT_PROCESS],
+  ["Playwright.exe", PLAYWRIGHT_PROCESS],
+  ["Edge", /(?:^|[/])msedge[^/]*$/i],
+  ["Chromium", /(?:^|[/])(?:chrome|chromium|headless_shell)[^/]*$/i],
+  ["Firefox", /(?:^|[/])firefox[^/]*$/i],
+];
+
+/**
+ * The browsers' processes running among `listed`, counted by kind (#2563): "WebKit 3, Playwright.exe
+ * 1, Edge 0, Chromium 0, Firefox 0". Said as each worker's browser launches, on Windows CI, so a
+ * slow start can be laid at a WebKit still running after its close, or cleared of it.
+ */
+export function browserCount(listed: readonly Listed[]): string {
+  return BROWSER_KINDS.map(
+    ([kind, name]) => `${kind} ${listed.filter((each) => name.test(each.name)).length}`,
+  ).join(", ");
+}
+
+/** What {@link firstPageWithin} lists and reports with: the real ones by default. */
+export type FirstPageTools = {
+  readonly list: () => Promise<readonly Listed[]>;
+  readonly report: (line: string) => void;
+  /** Adds Markdown to the job's summary, where CI has one. */
+  readonly summary: (markdown: string) => void;
+};
+
+/** The real tools: the system's process list, the worker's output, and CI's job summary. */
+export function firstPageTools(): FirstPageTools {
+  return {
+    list: listProcesses,
+    report: (line) => console.error(line),
+    summary: (markdown) => {
+      const file = process.env.GITHUB_STEP_SUMMARY;
+      if (file !== undefined && file !== "") appendFileSync(file, `${markdown}\n`);
+    },
+  };
+}
+
+/** The WebKit processes and `Playwright.exe`s among `listed`, with when each started. */
+function webkitLeft(listed: readonly Listed[]): readonly Listed[] {
+  return listed.filter(
+    (each) => WEBKIT_PROCESS.test(each.name) || PLAYWRIGHT_PROCESS.test(each.name),
+  );
+}
+
+/**
+ * Waits up to `limitMs` for `opening`, a first page in a browser just launched, before any test
+ * uses it (#2563). Once, on Windows CI, Edge's first page never came after a launch slow from its
+ * start, and its first test timed out setting it up. If it doesn't come in time, this lists the
+ * processes, names any WebKit process or `Playwright.exe` still running, with when each started, in
+ * a warning on the job and its summary, and fails, saying so: nothing launches the browser again,
+ * as that would be a retry, which #1892's rule doesn't allow for this (the coordinating session, 18
+ * Dec 2026). A first page that fails, rather than hanging, fails with its own error.
+ */
+export async function firstPageWithin(
+  opening: Promise<unknown>,
+  options: { readonly name: string; readonly limitMs: number; readonly tools: FirstPageTools },
+): Promise<void> {
+  const { name, limitMs, tools } = options;
+  let failure: { readonly error: unknown } | undefined;
+  const watched = opening.then(
+    () => undefined,
+    (error: unknown) => {
+      failure = { error };
+    },
+  );
+  if (await settlesWithin(watched, limitMs)) {
+    if (failure !== undefined) throw failure.error;
+    return;
+  }
+  const listed = await tools.list();
+  const left = webkitLeft(listed)
+    .map((each) => `${each.name} (${each.id}, started ${each.started || "when, unknown"})`)
+    .join(", ");
+  const message =
+    `${name}'s browser opened no page within ${limitMs / 1000} s of its launch, before any test (#2563). ` +
+    `WebKit's processes and Playwright.exe still running: ${left || "none"}. ` +
+    `Its browsers' processes: ${browserCount(listed)}.`;
+  tools.report(`::warning title=${name}'s first page didn't come (#2563)::${message}`);
+  tools.summary(`### ${name}'s first page didn't come (#2563)\n\n${message}`);
+  throw new Error(message);
 }
