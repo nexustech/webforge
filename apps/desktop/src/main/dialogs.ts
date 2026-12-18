@@ -2,11 +2,11 @@ import { t } from "@webforge/i18n/main";
 import { DOCUMENT_EXTENSIONS, safeFileName } from "@webforge/model";
 import type { BaseWindow, Dialog, OpenDialogOptions, SaveDialogOptions } from "electron";
 import type { E2eDialog } from "./e2e-dialogs.js";
-import type { ExportDialogs } from "./export-ipc.js";
+import type { ExportDialogs } from "./export/export-ipc.js";
 import type { MediaDialogs } from "./media-ipc.js";
 import type { ProjectDialogs } from "./project-ipc.js";
 import type { PublishParts } from "./publish-ipc.js";
-import { PROJECT_EXTENSION } from "./site-paths.js";
+import { PROJECT_EXTENSION } from "./site/site-paths.js";
 
 /** What the native dialogs are made with; fakes in tests. */
 export type DialogParts = {

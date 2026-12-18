@@ -12,7 +12,7 @@ import { reversingCipher } from "./credential-store.test-helper.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { type DestinationsDeps, publishDestinationsFeature } from "./publish-destinations-ipc.js";
 import { createPublishSecrets } from "./publish-secrets.js";
-import type { SiteStore } from "./site-store.js";
+import type { SiteStore } from "./site/site-store.js";
 
 const SESSION = "0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f";
 const HOST_KEY = `SHA256:${"a".repeat(43)}`;

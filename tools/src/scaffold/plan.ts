@@ -71,6 +71,7 @@ export const STRINGS_FILES: Readonly<Record<string, string>> = {
   site: "panels",
   "site-settings": "site",
   start: "site",
+  toolbars: "shell",
   "undo-history": "shell",
 };
 

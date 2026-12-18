@@ -11,7 +11,7 @@ import { IPC_FAILED } from "./ipc.js";
 import { mediaCallsFeature } from "./media-ipc.js";
 import type { ProjectSession } from "./project-session.js";
 import { sessionForTest } from "./project-session.test-helper.js";
-import type { ImportFileResult, ImportSource } from "./site-media.js";
+import type { ImportFileResult, ImportSource } from "./site/site-media.js";
 
 const SESSION = "9b2f6c1e-4d3a-4f7b-8e21-5c6d7a8b9c0d";
 const tempDir = tempDirFactory("webforge-media-ipc-");

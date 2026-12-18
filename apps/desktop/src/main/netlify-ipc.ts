@@ -10,7 +10,7 @@ import type { NetlifySignIns } from "./netlify-auth.js";
 import { createOperations } from "./operations.js";
 import { saveDestination } from "./publish-destinations-ipc.js";
 import type { PublishSecrets } from "./publish-secrets.js";
-import type { SiteStore } from "./site-store.js";
+import type { SiteStore } from "./site/site-store.js";
 
 /** What the Netlify calls are made with; fakes in tests. */
 export type NetlifyDeps = {

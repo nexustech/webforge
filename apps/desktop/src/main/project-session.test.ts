@@ -49,8 +49,8 @@ import {
   type SiteStoreAccess,
 } from "./project-session.js";
 import { projectDepsForTest, scoped, sessionForTest } from "./project-session.test-helper.js";
-import { findProjectArgument, withProjectExtension } from "./site-paths.js";
-import type { SiteStore } from "./site-store.js";
+import { findProjectArgument, withProjectExtension } from "./site/site-paths.js";
+import type { SiteStore } from "./site/site-store.js";
 import { createStorageWriter, type StorageWriter } from "./storage-writer.js";
 import { inlineStorageWriter } from "./storage-writer.test-helper.js";
 import { createStoreGate } from "./store-gate.js";

@@ -61,6 +61,10 @@ export function ipcDomainPlanFor(root: string, names: Names, reach: IpcReach | u
   const contract = `${shared}/ipc/${domain}.ts`;
   if (existsSync(join(root, contract)))
     throw new Error(`${contract} exists already: pick another name`);
+  // Its handlers go in a folder of main's of their own (#2005), never one that holds something else.
+  const handlers = `apps/desktop/src/main/${domain}`;
+  if (existsSync(join(root, handlers)))
+    throw new Error(`${handlers} exists already: pick another name`);
   if (featureNamed(root, domain))
     throw new Error(`APP_FEATURE_ORDER has ${domain} already: pick another name`);
   const channel = `${domain}:status`;
@@ -103,10 +107,10 @@ export function ipcDomainPlanFor(root: string, names: Names, reach: IpcReach | u
         `describeChannels("${domain}", ${domain}Channels);`,
         "",
       ].join("\n"),
-      [`apps/desktop/src/main/${domain}-ipc.ts`]: [
-        `import { ${domain}Channels } from "../shared/ipc/${domain}.js";`,
-        'import type { AppFeature } from "./app-feature.js";',
-        'import { registerDomain } from "./ipc.js";',
+      [`apps/desktop/src/main/${domain}/${domain}-ipc.ts`]: [
+        `import { ${domain}Channels } from "../../shared/ipc/${domain}.js";`,
+        'import type { AppFeature } from "../app-feature.js";',
+        'import { registerDomain } from "../ipc.js";',
         "",
         ...(site
           ? [
@@ -144,11 +148,11 @@ export function ipcDomainPlanFor(root: string, names: Names, reach: IpcReach | u
         "}",
         "",
       ].join("\n"),
-      [`apps/desktop/src/main/${domain}-ipc.test.ts`]: [
+      [`apps/desktop/src/main/${domain}/${domain}-ipc.test.ts`]: [
         'import { describe, expect, it } from "vitest";',
-        `import { ${domain}Channels } from "../shared/ipc/${domain}.js";`,
-        'import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";',
-        'import { IPC_FAILED } from "./ipc.js";',
+        `import { ${domain}Channels } from "../../shared/ipc/${domain}.js";`,
+        'import { fakeIpc, trustedSender } from "../fake-ipc.test-helper.js";',
+        'import { IPC_FAILED } from "../ipc.js";',
         `import { ${feature} } from "./${domain}-ipc.js";`,
         ...(site ? ["", 'const SESSION = "00000000-0000-4000-8000-000000000001";'] : []),
         "",
@@ -218,7 +222,7 @@ export function ipcDomainPlanFor(root: string, names: Names, reach: IpcReach | u
       // Last in the app's features, whose calls `startApp` registers once Electron is ready (#985,
       // #2365): its name last in their order, and the feature by that name.
       "apps/desktop/src/main/app-features.ts": [
-        (text) => addImport(text, `./${domain}-ipc.js`, `${domain}Feature`),
+        (text) => addImport(text, `./${domain}/${domain}-ipc.js`, `${domain}Feature`),
         (text) =>
           addEntry(
             text,
