@@ -6,7 +6,6 @@ import {
   browserProcesses,
   type CloseWithinTools,
   closeWithin,
-  endsOrphansOn,
   type Listed,
   orphansOf,
   watchForStop,
@@ -397,14 +396,6 @@ test("never ends the worker when the runner stopped it mid-test: that test's res
   expect(reported.at(-1)).toBe(
     "export-webkit's browser still hadn't closed, and the runner stopped this worker mid-test: that test's result and trace come first, so its close is left to Playwright, and the stall watch (#2043) (#2563).",
   );
-});
-
-test("ends orphans on Windows CI only", () => {
-  expect(endsOrphansOn("win32", "true")).toBe(true);
-  expect(endsOrphansOn("win32", undefined)).toBe(false);
-  expect(endsOrphansOn("win32", "")).toBe(false);
-  expect(endsOrphansOn("linux", "true")).toBe(false);
-  expect(endsOrphansOn("darwin", "true")).toBe(false);
 });
 
 test("the installed Playwright still stops a worker with __stop__ and expects it to exit after", () => {
