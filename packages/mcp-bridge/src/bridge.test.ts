@@ -15,6 +15,7 @@ import {
   PROOF,
   type ProofMode,
   startTestServer,
+  TEST_INSTRUCTIONS,
 } from "./test-server.test-helper.js";
 
 /** Declared before the cleanups below, so a test's folder goes once they have run. */
@@ -114,6 +115,8 @@ describe("the bridge (ADR 0021)", () => {
       await client.connect(transport);
       cleanups.push(() => client.close());
 
+      // The server's instructions reach the app as they are: the design guidance (DG-1, 5.49).
+      expect(client.getInstructions()).toBe(TEST_INSTRUCTIONS);
       expect((await client.listTools()).tools.map(({ name }) => name)).toEqual(["echo"]);
       const called = await client.callTool({ name: "echo", arguments: { text: "Hello" } });
       expect(called.content).toEqual([{ type: "text", text: '{"text":"Hello"}' }]);

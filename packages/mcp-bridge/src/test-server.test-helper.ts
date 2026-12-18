@@ -10,6 +10,9 @@ import {
 import { listenOnUsablePort } from "@webforge/publish/ports";
 import { PROOF_PATH, proofFor } from "./proof.js";
 
+/** The test server's `instructions`, which the bridge relays to the app whole. */
+export const TEST_INSTRUCTIONS = "Design: choose well among the themes.\n- One strong colour.";
+
 export const KEY = "k".repeat(43);
 export const PROOF = "p".repeat(43);
 export const APP = "6f1c1b8e-6a43-4f53-9a0b-4a4f8f3c2d11";
@@ -48,7 +51,11 @@ export async function startTestServer(mode: ProofMode = "right") {
     });
 
   const mcpServer = () => {
-    const server = new Server({ name: "test", version: "1.0.0" }, { capabilities: { tools: {} } });
+    // With instructions, as Webforge's server gives AI apps the design guidance (DG-1, 5.49).
+    const server = new Server(
+      { name: "test", version: "1.0.0" },
+      { capabilities: { tools: {} }, instructions: TEST_INSTRUCTIONS },
+    );
     server.setRequestHandler(ListToolsRequestSchema, async () => ({
       tools: [{ name: "echo", description: "Echoes", inputSchema: { type: "object" } }],
     }));

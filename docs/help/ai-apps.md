@@ -4,7 +4,7 @@ id: ai-apps
 title: AI apps
 summary: Let an AI app on this computer, such as Claude, read and change the site you have open.
 related: [undo-and-history, version-history, site-check, what-you-get]
-updated: 2026-12-08
+updated: 2026-12-09
 ---
 
 # AI apps
@@ -110,8 +110,6 @@ It can't change publishing, forms, analytics, Custom Code or search engines' ver
 
 An AI never passes off a made-up fact as yours. If it needs one you didn't give, such as a price, an opening time or a phone number, it writes an example, and {appName} marks that text as one. {appName} also marks any text that holds such a detail it can't find in what you told it, in [Site Settings](site-settings.md) or elsewhere on your site, whether the AI said so or not. A testimonial an AI writes is always an example. [Site Check](site-check.md)'s **Examples to check** lists each, and publishing waits until you've edited it or clicked **This Is Correct**. On the page, an example has a dotted violet outline and an **Example** chip (see [Examples](editing-on-the-page.md#examples)).
 
-An AI app is also told how the site's **Animations** work, as the [assistant](assistant.md) is: to set them for the whole site rather than section by section, to keep them gentle, and never to animate a page's main heading or first image, which visitors should see at once.
-
 Some changes ask you first, with **Allow**:
 
 - changes that reach every page: the theme, a new page with a menu entry, deleting a page, Site Settings, the Header or Footer, or a shared section;
@@ -124,6 +122,19 @@ The question waits for your answer, however long you're away: walking away isn't
 In [Content mode](the-editor.md#design-and-content-mode), an app can change text and content only, and can't start a new site. It can change your business's name, description, contact details, opening hours and social profiles, and a page's title and description. It can't add, move, rename or delete pages, hide them, or change other settings. It can still see Media and ask you for images.
 
 Before an app's first change after you open your site, {appName} saves a version of it, _Before app's changes_, in [Version History](version-history.md). It saves one for each app, however often the app reconnects, until you open the site again.
+
+### How an AI is told to design
+
+{appName}'s themes and sections are designed already, so an AI app is told to choose well among them, as the [assistant](assistant.md) is:
+
+- to start a new site from the theme that suits your business, and keep its fonts, which are chosen to go together;
+- to change the look through the [theme](themes.md) rather than one element at a time, checking first which colours a change would leave hard to read, and fixing them;
+- to keep to one strong colour, your theme's **Brand** colour, for what should stand out;
+- to vary the sections down a page, and break up a long page with a section whose **Colours** are set to _Reversed_;
+- to make your home page's main heading say what your business does and where, and each button say what happens when it's clicked;
+- to set the site's **Animations** once for the whole site rather than section by section, to keep it gentle, and never to animate a page's main heading or first image, which visitors should see at once.
+
+An app that connects is told this as soon as it does, whether or not it uses **Build a site from a description**.
 
 ### Working without asking
 

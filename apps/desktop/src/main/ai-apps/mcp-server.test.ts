@@ -107,6 +107,34 @@ describe("the MCP server's prompt (4.12b, AIB-8)", () => {
   });
 });
 
+describe("the MCP server's instructions (DG-1, 5.49)", () => {
+  it("are the design guidance, through either transport, for an app that skips the prompt", async () => {
+    expect((await inMemory()).getInstructions()).toBe(DESIGN_GUIDANCE);
+    expect((await overHttp()).getInstructions()).toBe(DESIGN_GUIDANCE);
+  });
+
+  it("aren't given to the in-app assistant, which reads the guidance in its system text", async () => {
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    await createAssistantMcpServer(INFO, ask).connect(serverSide);
+    const client = new Client({ name: "test", version: "1" });
+    await client.connect(clientSide);
+    expect(client.getInstructions()).toBeUndefined();
+  });
+
+  it("name only tools an AI app has", async () => {
+    const tools = (await (await inMemory()).listTools()).tools.map((tool) => tool.name);
+    // Every name in it that reads as a tool's (siteChoices, setThemeTokens, checkThemeTokens).
+    const named = DESIGN_GUIDANCE.match(/\b[a-z]+[A-Z]\w*\b/g) ?? [];
+    expect(named.length).toBeGreaterThan(0);
+    expect(named.filter((name) => !tools.includes(name))).toEqual([]);
+    // The assistant has them all but siteChoices, which only the line on making a new site names:
+    // it works on a site that has its theme already.
+    expect(named.filter((name) => !ASSISTANT_TOOL_NAMES.includes(name))).toEqual(["siteChoices"]);
+    const newSite = DESIGN_GUIDANCE.split("\n").find((line) => line.includes("siteChoices"));
+    expect(newSite).toMatch(/^- A new site:/);
+  });
+});
+
 describe("the MCP server (4.9)", () => {
   it("lists every AI tool, the same through either transport (AIA-4)", async () => {
     const memory = await (await inMemory()).listTools();

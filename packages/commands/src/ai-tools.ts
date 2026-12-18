@@ -30,19 +30,43 @@ export const EXAMPLES_RULE =
 const ANIMATION_VALUES = THEME_ANIMATIONS.map((value) => `"${value}"`).join(", ");
 
 /**
- * What an AI is told about design, for the in-app assistant and AI apps alike, from one place.
- * Today it holds the lines on animations (MO-3, 5.48): the site's Animations setting rather than
- * each section's, less rather than more, and never on what a visitor sees first. 5.49 (DG-1) adds
- * the design guidance to it. It names the theme token and its values, as a site that has never
- * set them (Blank, or one made before format 25) has no `animations` in its theme to read.
+ * The lines on animations (MO-3, 5.48): the site's Animations setting rather than each section's,
+ * less rather than more, and never on what a visitor sees first. They name the theme token and its
+ * values, as a site that has never set them (Blank, or one made before format 25) has no
+ * `animations` in its theme to read.
  */
-export const DESIGN_GUIDANCE =
+const ANIMATION_GUIDANCE =
   "Animations: to add or change animation, set the site's Animations with setThemeTokens " +
   `({ tokens: { animations: "subtle" } }; it takes ${ANIMATION_VALUES}), and every page ` +
   "section left at its theme setting follows it. Give a section or element its own entrance " +
   'only when one should differ. Less is more: "subtle" suits most sites. Never give the ' +
   "page's main heading or its first picture an entrance: what a visitor sees first must be there " +
   "at once.";
+
+/**
+ * What an AI is told about design (DG-1, 5.49), for the in-app assistant and AI apps alike, from
+ * one place: the build prompt, the assistant's system text and the MCP server's `instructions`. In
+ * Webforge's own words (DG-6), short enough for a small model: choose among the designed themes
+ * and sections rather than make a look element by element, one strong colour, varied sections,
+ * a heading and buttons that say what they mean, and the lines on animations. It names only tools
+ * and fields an AI has; the first line is for an AI app making a site, as the assistant works on
+ * one that has its theme. It never names the app, which can be renamed ({appName}). English in
+ * code, as `EXAMPLES_RULE` is: a model reads it, never a person.
+ */
+export const DESIGN_GUIDANCE = [
+  "Design: the themes and sections are designed already; choose well among them.",
+  "- A new site: start from the theme preset that suits the business (siteChoices) and keep its " +
+    "fonts, a tested pair.",
+  "- Change the look in the theme (setThemeTokens), not element by element. Check a theme change " +
+    "with checkThemeTokens first, and fix what it finds hard to read.",
+  "- One strong colour: the theme's Brand colour (primary), for what should stand out.",
+  "- Vary the sections: never two of a kind in a row; break up a long page with a Reversed " +
+    'section (colors: "inverse").',
+  "- The home page's main heading says what the business does and where " +
+    '("Family plumber in Leeds").',
+  '- A button says what happens ("Book a table"), never "Click here".',
+  `- ${ANIMATION_GUIDANCE}`,
+].join("\n");
 
 /** A tool's input as JSON Schema: always an object, as MCP's tools take. */
 export type ToolInputSchema = { readonly type: "object" } & Readonly<Record<string, unknown>>;

@@ -103,6 +103,7 @@ Nothing on your site changes while it waits, and it asks about each thing once i
 While it works:
 
 - **It reads before it changes.** It looks at your pages and their sections through the same tools AI apps use, and changes only what you asked.
+- **It designs as AI apps are told to:** through the theme rather than one element at a time, with one strong colour, varied sections, and headings and buttons that say what they mean (see [How an AI is told to design](ai-apps.md#how-an-ai-is-told-to-design)).
 - **Some changes ask you first,** as an AI app's do: one to more than one page, to Site Settings, the header or the footer, or to where visitors' money or details go. Click **Allow** or **Cancel**.
 - **If you're editing,** such as typing or dragging, it waits a moment and tries once more, then tells you.
 - **Before its first change in a conversation,** {appName} saves a version named _Before the assistant's changes_ in [Version History](version-history.md).
