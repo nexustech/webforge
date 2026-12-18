@@ -1,13 +1,11 @@
 import { createUsePuck, registerOverlayPortal, useGetPuck } from "@puckeditor/core";
 import { t } from "@webforge/i18n";
+import { UNPUBLISHED_BADGE_CLASS } from "@webforge/model";
 import { EyeOffIcon } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { TIP_ATTRIBUTE } from "./frame-tooltips.js";
 
 const usePuck = createUsePuck();
-
-/** The class of an element's *Not published* badge on the canvas (#1512). */
-export const UNPUBLISHED_BADGE_CLASS = "wf-unpublished";
 
 /** What an unpublished element's badge can do (#1512). */
 export type UnpublishedActions = {
@@ -35,7 +33,7 @@ export const NO_UNPUBLISHED_ACTIONS: UnpublishedActions = {
  * inside another unpublished element (`chrome.tsx`).
  *
  * Canvas chrome only: Preview, the export, the pictures saved from Preview and the Recent list's
- * picture are drawn from the static page, which leaves the element out.
+ * picture are built by the pipeline, which leaves the element out (its `build.test.ts` checks).
  */
 export function UnpublishedBadge({
   id,

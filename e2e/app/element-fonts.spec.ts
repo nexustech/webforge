@@ -5,6 +5,7 @@ import { themePreset } from "@webforge/themes";
 import { UNTIL_SAVED } from "./budget.js";
 import { clickOnCanvas } from "./canvas-click.js";
 import { editor } from "./editor.js";
+import { answerQuestion } from "./questions.js";
 import { exportFromEditor, stubFileDialogs } from "./sites.js";
 import { expect, test } from "./test.js";
 
@@ -88,7 +89,11 @@ test("a Heading set to the Accent font takes the theme's, exported with it, and 
   // A theme switch keeps the choice, in the new theme's accent font.
   await panel(page).getByRole("tab", { name: "Theme", exact: true }).click();
   await page.getByRole("combobox", { name: "Theme", exact: true }).selectOption("bistro");
-  await page.getByRole("alertdialog").getByRole("button", { name: "Switch Theme" }).click();
+  await answerQuestion(
+    page.getByRole("alertdialog"),
+    "Switch Theme",
+    "The question to switch theme",
+  );
   const accent = themePreset("bistro")?.fonts.accent.family ?? "";
   expect(accent).not.toBe("");
   await expect(heading).toHaveClass(/font-accent!/);

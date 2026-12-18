@@ -2,8 +2,8 @@ import type { Page } from "@playwright/test";
 import { UNTIL_SAVED } from "./budget.js";
 import { clickOnCanvas } from "./canvas-click.js";
 import { editor } from "./editor.js";
-import { expectGone } from "./gone.js";
 import { chooseFromMenu } from "./menus.js";
+import { answerQuestion } from "./questions.js";
 import { expect, test } from "./test.js";
 
 // Pages panel (1.18, F-ED-13, D5): adding a page shows it on the canvas; deleting one asks first,
@@ -88,13 +88,10 @@ test.describe("Pages panel", () => {
     await pages().getByRole("button", { name: "Actions for “About us”" }).click();
     await page.getByRole("menuitem", { name: "Delete…" }).click();
     const confirm = page.getByRole("alertdialog", { name: "Delete page “About us”?" });
-    // Ready once it has put the focus on Cancel, as it does on opening: a press sooner was lost
-    // once, on Windows CI, leaving it open (#2216).
+    // It opens with Cancel focused, so Enter never confirms by accident.
     await expect(confirm.getByRole("button", { name: "Cancel" })).toBeFocused();
-    await confirm.getByRole("button", { name: "Delete Page" }).click();
-    // Closed first: while it's open, the window behind it is hidden from the accessibility tree,
-    // so the page's button would count as gone whether or not it is (#2216).
-    await expectGone(confirm, "The confirmation “Delete page “About us”?”");
+    // Gone before the page's button is counted (answerQuestion, #2216).
+    await answerQuestion(confirm, "Delete Page", "The confirmation “Delete page “About us”?”");
 
     await expect(pageButton("About us")).toHaveCount(0, UNTIL_SAVED);
     await expect(canvas().locator("h1")).toHaveText(STARTER_HEADING);

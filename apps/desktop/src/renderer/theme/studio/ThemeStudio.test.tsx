@@ -4,7 +4,13 @@ import { act, cleanup, render, screen, waitFor, within } from "@testing-library/
 import userEvent from "@testing-library/user-event";
 import { atLevel, simpleModeCodesIn } from "@webforge/editor-ui/simple-mode";
 import { t } from "@webforge/i18n";
-import { DEFAULT_THEME, type SharedSectionId, type Theme, themeIdSchema } from "@webforge/model";
+import {
+  DEFAULT_THEME,
+  type SharedSectionId,
+  THEME_NAME_MAX,
+  type Theme,
+  themeIdSchema,
+} from "@webforge/model";
 import { describedText } from "@webforge/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { OwnTheme, ThemesApi } from "../../../shared/ipc/themes.js";
@@ -245,16 +251,21 @@ describe("Theme Studio (2.3b, F-DS-7)", () => {
 });
 
 describe("Theme Studio's My themes (2.23, PH2-17)", () => {
-  /** Theme Studio on its themes, with My themes holding a "Night" theme, and its dialogs. */
-  async function withMyThemes() {
-    const session = sessionWith();
-    const studio = createStudio();
-    studio.setState({ open: true, section: "themes" });
+  /**
+   * Theme Studio on its themes, with My themes holding a "Night" theme, and its dialogs; the site
+   * on Night from the start when `siteOnNight`.
+   */
+  async function withMyThemes(nightName = "Night", siteOnNight = false) {
     const night: OwnTheme = {
       ...structuredClone(DEFAULT_THEME),
       scheme: "dark",
-      own: { id: themeIdSchema.parse("theme0000000000n"), name: "Night" },
+      own: { id: themeIdSchema.parse("theme0000000000n"), name: nightName },
     };
+    const session = siteOnNight
+      ? sessionWith({ ...starterSite(), theme: structuredClone(night) })
+      : sessionWith();
+    const studio = createStudio();
+    studio.setState({ open: true, section: "themes" });
     const api = {
       list: vi.fn(() => Promise.resolve([night])),
       keep: vi.fn(() => Promise.resolve("kept" as const)),
@@ -314,6 +325,23 @@ describe("Theme Studio's My themes (2.23, PH2-17)", () => {
     await vi.waitFor(() => expect(theme().own?.name).toBe("Shop"));
     expect(theme().preset).toBe("bistro");
     expect(labels()).toEqual(["Created theme “Shop”"]);
+  });
+
+  it("holds Create Theme while the name it starts with is too long, saying so (#2231)", async () => {
+    // The site's theme as long as a theme's name may be: its copy's name, "… copy", is longer.
+    const { dialog, theme, user } = await withMyThemes(
+      `Night ${"x".repeat(THEME_NAME_MAX - 6)}`,
+      true,
+    );
+    expect(theme().own?.name).toHaveLength(THEME_NAME_MAX);
+
+    await user.click(dialog().getByRole("button", { name: "New Theme…" }));
+    const form = within(await screen.findByRole("dialog", { name: "New Theme" }));
+    const create = form.getByRole("button", { name: "Create Theme" });
+    expect(create.getAttribute("aria-disabled")).toBe("true");
+    expect(describedText(create)).toBe(
+      `“Theme name” is too long: shorten it to ${THEME_NAME_MAX} characters or fewer.`,
+    );
   });
 
   it("renames and deletes one of the person's own; the site keeps its copy", async () => {

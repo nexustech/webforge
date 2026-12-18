@@ -5,7 +5,7 @@ import type { MediaId } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { heroPhoto, minimalDocx } from "@webforge/test-utils";
 import { editor } from "./editor.js";
-import { expectGone } from "./gone.js";
+import { answerQuestion } from "./questions.js";
 import { saveStatus } from "./save-status.js";
 import { exportFromEditor, stubFileDialogs } from "./sites.js";
 import { expect, test as fixture, type SiteFile, writeSite } from "./test.js";
@@ -333,7 +333,7 @@ test.describe(() => {
     const warning = page.getByRole("alertdialog");
     await expect(warning).toContainText("Delete “Shop front.jpg”?");
     await expect(warning).toContainText("It's used on 1 page.");
-    await warning.getByRole("button", { name: "Delete" }).click();
+    await answerQuestion(warning, "Delete", "The confirmation to delete “Shop front.jpg”");
 
     // The place shows a placeholder until another image is chosen.
     await expect(shown).toHaveAttribute("alt", "Image deleted from Media");
@@ -348,11 +348,13 @@ test.describe(() => {
     // Deleted again, the export leaves the place out: no picture, no image files.
     await panel.getByRole("button", { name: "Shop front.jpg" }).click();
     await panel.getByRole("button", { name: "Delete" }).click();
-    const confirm = page.getByRole("alertdialog");
-    await confirm.getByRole("button", { name: "Delete" }).click();
     // Closed before the export, so a press it didn't take says so here, with what kept it, not as
     // a click on Export that waits out its time behind it (#2216).
-    await expectGone(confirm, "The confirmation to delete “Shop front.jpg”");
+    await answerQuestion(
+      page.getByRole("alertdialog"),
+      "Delete",
+      "The confirmation to delete “Shop front.jpg”",
+    );
     const exported = join(folder, "exported");
     await stubFileDialogs(app, exported);
     expect(await exportFromEditor(page, 60_000)).toContain("Saved in the folder “exported”.");

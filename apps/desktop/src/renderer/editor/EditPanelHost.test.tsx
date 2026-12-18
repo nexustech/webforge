@@ -922,7 +922,7 @@ describe("EditPanelHost", () => {
         classCatalogue: () => Promise.resolve({ status: "failed" }),
         classCss: (_theme, classes) =>
           Promise.resolve({ status: "css", css: classes.map(() => ".x{}") }),
-        compileCss: () => Promise.resolve({ status: "failed" }),
+        compileCss: () => Promise.resolve({ status: "failed", retry: false }),
         itemHtml: () => Promise.resolve({ status: "failed" }),
       } satisfies CanvasApi;
       render(

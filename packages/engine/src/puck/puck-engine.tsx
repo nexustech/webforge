@@ -16,7 +16,6 @@ import {
   joinedHeaderOf,
   pageHeadings,
   type RenderContext,
-  renderPage,
   type SiteBindings,
   samePreviews,
 } from "@webforge/site-components";
@@ -66,12 +65,7 @@ import { showDropMark, showOutlineChip } from "./marks.js";
 import { oncePerTurn } from "./once-per-turn.js";
 import type { SlotsOf } from "./page-actions.js";
 import { createPuckOverrides } from "./puck-overrides.js";
-import {
-  type CanvasParts,
-  splitRenderContext,
-  staticContext,
-  withParts,
-} from "./render-context-sources.js";
+import { type CanvasParts, splitRenderContext, withParts } from "./render-context-sources.js";
 import { createRenderContextStore } from "./render-context-store.js";
 import { createRichTextTools } from "./rich-text-tools.js";
 import type { CanvasDocs } from "./route-edit.js";
@@ -600,20 +594,6 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
 
     setPosts(posts) {
       changeContext({ parts: withParts(parts, { posts }) });
-    },
-
-    staticPage(shown, layout, shared = {}, navigation = parts.navigation) {
-      if (library === null) return undefined;
-      return renderPage(
-        {
-          header: layout.header,
-          content: expandSharedCopies(shown.content, shared),
-          footer: layout.footer,
-        },
-        library,
-        // Without the canvas's own parts (EDIT_ONLY), which the page drawn finds again or lacks.
-        { ...staticContext(parts, bindings), navigation },
-      );
     },
 
     setPreviews(previews) {

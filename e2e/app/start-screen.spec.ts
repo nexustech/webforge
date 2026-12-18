@@ -8,6 +8,7 @@ import { editor } from "./editor.js";
 import { sizeWindow } from "./fits.js";
 import { APP_START_TIMEOUT_MS, type WebforgeApp, waitForCanvas } from "./launch.js";
 import { chooseFromMenu, chooseFromSubmenu, submenuItems } from "./menus.js";
+import { answerQuestion } from "./questions.js";
 import { saveStatus } from "./save-status.js";
 import { coloursOf, type Point } from "./screen-colour.js";
 import { type RendererWindow, stubFileDialogs } from "./sites.js";
@@ -511,7 +512,7 @@ test("opens a site from File › Open Recent, and Clear Recent keeps the pinned 
   await chooseFromSubmenu(app, page, "File", "Open Recent", "Clear Recent…");
   const question = page.getByRole("alertdialog", { name: "Clear the list of recent sites?" });
   await expect(question).toContainText("Sites you've pinned stay");
-  await question.getByRole("button", { name: "Clear Recent" }).click();
+  await answerQuestion(question, "Clear Recent", "The question to clear the list");
   await expect
     .poll(() => submenuItems(app, page, "File", "Open Recent"))
     .toEqual([

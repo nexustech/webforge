@@ -11,8 +11,16 @@ import { log, logFailure } from "./log.js";
  */
 export const IPC_FAILED = "ipc-failed";
 
-/** The failed answers a contract may have for an unexpected error, most specific first. */
-const FAILED_ANSWERS = [{ status: "failed", reason: "unknown" }, { status: "failed" }] as const;
+/**
+ * The failed answers a contract may have for an unexpected error, most specific first. A handler
+ * that throws is a bug a second call would meet too: not worth trying again (the canvas's
+ * compile, #2595).
+ */
+const FAILED_ANSWERS = [
+  { status: "failed", reason: "unknown" },
+  { status: "failed", retry: false },
+  { status: "failed" },
+] as const;
 
 /**
  * Registers main's handler for one contract entry, as {@link registerDomain} describes (#1987).
