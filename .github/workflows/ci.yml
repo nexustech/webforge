@@ -625,6 +625,22 @@ jobs:
         shell: pwsh
         run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
 
+      - name: Keep tests' temporary files on the work disk (Windows, #2605)
+        # A Windows runner's temporary folder is on its OS disk, C:. In #2605 that disk stalled on
+        # writes for one job: making a site took 28.9 s against a median of 1.6 s, while reads kept
+        # their speed. The specs make their sites and user data under tmpdir(), so TEMP and TMP go
+        # under RUNNER_TEMP, on the work disk with the checkout, as Linux's unit tests keep theirs
+        # in memory (#2316). The runner empties RUNNER_TEMP after the job.
+        # `e2e/app/test-fixture.spec.ts` fails if this goes.
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP "webforge-tmp"
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          "TEMP=$dir" >> $env:GITHUB_ENV
+          "TMP=$dir" >> $env:GITHUB_ENV
+          Get-PSDrive -Name $dir.Substring(0, 1) | Format-Table Name, Root, Used, Free
+
       - name: Restore displayplacer
         # The binary an earlier macOS run downloaded (#1795): most runs needn't fetch it, and a bad
         # response from GitHub's release servers failed whole merge-queue runs. Keyed on the runner's
