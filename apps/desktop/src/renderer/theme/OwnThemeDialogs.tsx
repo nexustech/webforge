@@ -66,13 +66,9 @@ function NewThemeDialog({
     ],
     schema,
     toModel: (values) => values,
-    // A name is all it needs, within the limit: own themes may share one (#1756).
-    holdSave: ({ name }, problems) => {
-      if (problems.length === 0) return false;
-      return name.trim() === ""
-        ? reason("form.held.noName")
-        : reason("form.held.tooLong", { label: t("theme.own.name"), max: THEME_NAME_MAX });
-    },
+    // A name is all it needs: own themes may share one (#1756). Too long is said by the form, from
+    // the schema's limit (#2231).
+    holdSave: (_values, problems) => (problems.length === 0 ? false : reason("form.held.noName")),
   };
   return (
     <FormDialog

@@ -883,6 +883,27 @@ describe("FormDialog (2.21, B4)", () => {
     expect(scrolled.mock.contexts.at(-1)).toHaveProperty("textContent", "These hours overlap");
   });
 
+  it("says a text too long itself, from the schema's limit, before the form's own reason (#2231)", async () => {
+    const holdSave = vi.fn((_values: Values, problems: readonly unknown[]) =>
+      problems.length > 0 ? reason("form.held.noName") : false,
+    );
+    const user = dialog({ ...spec, holdSave });
+    const save = screen.getByRole("button", { name: "Save" });
+    await user.click(screen.getByRole("tab", { name: "Contact" }));
+    await user.type(screen.getByRole("textbox", { name: /^Phone/ }), "0123456789");
+    expect(save.getAttribute("aria-disabled")).toBe("true");
+    expect(document.getElementById(save.getAttribute("aria-describedby") ?? "")?.textContent).toBe(
+      "“Phone” is too long: shorten it to 5 characters or fewer.",
+    );
+    // Its own reason is the form's for the rest.
+    await user.clear(screen.getByRole("textbox", { name: /^Phone/ }));
+    await user.click(screen.getByRole("tab", { name: "General" }));
+    await user.clear(screen.getByRole("textbox", { name: "Site name" }));
+    expect(document.getElementById(save.getAttribute("aria-describedby") ?? "")?.textContent).toBe(
+      "No name yet: type one first.",
+    );
+  });
+
   it("keeps a held Save off, saying why, until the values can be saved (#1756)", async () => {
     const user = dialog({
       ...spec,
