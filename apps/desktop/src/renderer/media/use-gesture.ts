@@ -1,7 +1,12 @@
 import type { CommitOptions, Recipe } from "@webforge/history";
 import type { SiteDoc } from "@webforge/model";
 import { useEffect, useRef } from "react";
-import type { EditKind, EditorSelection, EditorSession, Gesture } from "./editor-session.js";
+import type {
+  EditKind,
+  EditorSelection,
+  EditorSession,
+  Gesture,
+} from "../editor/editor-session.js";
 
 /** What {@link useGesture} returns to a control such as a slider. */
 export type GestureControls = {
