@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
-import { appendFileSync } from "node:fs";
+import type { Browser } from "@playwright/test";
+import { appendStepSummary, workflowCommand } from "./workflow-commands.js";
 
 /**
  * One running process: its id, its parent's, its name, and when it started, as the system writes
@@ -110,12 +111,29 @@ function signal(id: number): void {
   }
 }
 
+/** WebKit's processes, by the last part of the name the system gives each. */
+const WEBKIT_PROCESS = /(?:^|[/])(?:webkit|minibrowser|com\.apple\.webkit)[^/]*$/i;
+
+/** The process Playwright launches WebKit through: `Playwright.exe` on Windows. */
+const PLAYWRIGHT_PROCESS = /(?:^|[/])(?:playwright|pw_run)[^/]*$/i;
+
+/** The kinds of browser process {@link browserCount} counts, by the name the system gives each. */
+const BROWSER_KINDS: readonly (readonly [string, RegExp])[] = [
+  ["WebKit", WEBKIT_PROCESS],
+  ["Playwright.exe", PLAYWRIGHT_PROCESS],
+  ["Edge", /(?:^|[/])(?:msedge|microsoft edge)[^/]*$/i],
+  ["Chromium", /(?:^|[/])(?:chrome|chromium|headless_shell)[^/]*$/i],
+  ["Firefox", /(?:^|[/])firefox[^/]*$/i],
+];
+
 /**
- * The names of the browsers' processes the export's specs launch (#2329), as the last part of what
- * the system lists: macOS' `ps` gives the whole path (…/Playwright.app/Contents/MacOS/Playwright).
+ * Whether `name` is one of the browsers' processes the export's specs launch (#2329), by the last
+ * part of what the system lists: macOS' `ps` gives the whole path
+ * (…/Playwright.app/Contents/MacOS/Playwright).
  */
-const BROWSER_PROCESS =
-  /(?:^|[/])(?:playwright(?:\.exe)?|pw_run|minibrowser|webkit|chrome|chromium|headless_shell|msedge|firefox)[^/]*$/i;
+function isBrowserProcess(name: string): boolean {
+  return BROWSER_KINDS.some(([, pattern]) => pattern.test(name));
+}
 
 /**
  * The browser's processes under `worker` (#2329): each child of the worker named as a browser is
@@ -124,7 +142,7 @@ const BROWSER_PROCESS =
  */
 export function browserProcesses(listed: readonly Listed[], worker: number): readonly Listed[] {
   return descendants(listed, worker)
-    .filter((each) => each.depth === 0 && BROWSER_PROCESS.test(each.name))
+    .filter((each) => each.depth === 0 && isBrowserProcess(each.name))
     .flatMap((root) => [root, ...descendants(listed, root.id)]);
 }
 
@@ -236,11 +254,6 @@ export function onWindowsCi(platform: NodeJS.Platform, ci: string | undefined): 
   return platform === "win32" && (ci ?? "") !== "";
 }
 
-/** Whether orphans are ended on `platform` with CI's variable at `ci` (#2563): Windows CI only. */
-export function endsOrphansOn(platform: NodeJS.Platform, ci: string | undefined): boolean {
-  return onWindowsCi(platform, ci);
-}
-
 /**
  * The real tools, for a worker whose stop `stopping` tells ({@link watchForStop}), and which `inTest`
  * tells is in a test (Playwright's `test.info()` answers only in one).
@@ -250,7 +263,7 @@ export function systemTools(stopping: () => boolean, inTest: () => boolean): Clo
     list: listProcesses,
     kill: killTree,
     report: (line) => console.error(line),
-    endsOrphans: endsOrphansOn(process.platform, process.env.CI),
+    endsOrphans: onWindowsCi(process.platform, process.env.CI),
     stopping,
     inTest,
     exit: async () => {
@@ -357,9 +370,7 @@ export async function closeWithin(
   const self = later.find((each) => each.id === worker);
   // Only the browser's own names: never a helper under it, such as conhost.exe.
   const names = new Set(
-    [...recorded, ...found.values()]
-      .map((each) => each.name)
-      .filter((each) => BROWSER_PROCESS.test(each)),
+    [...recorded, ...found.values()].map((each) => each.name).filter(isBrowserProcess),
   );
   const orphans = self === undefined ? [] : orphansOf(later, self, names);
   if (orphans.length > 0) {
@@ -400,35 +411,30 @@ export async function closeWithin(
   const strays =
     self === undefined ? [] : orphansOf(last, self, new Set(last.map((each) => each.name)));
   tools.report(
-    `::warning title=${name}'s browser didn't close (#2563)::${name}'s browser still hadn't closed ` +
-      `${Math.round((Date.now() - began) / 1000)} s in, so the worker ends, as the runner has stopped it, and the run goes on. ` +
-      `Still running of what was ended: ${named(left)}. Started since the worker with no parent running: ${named(strays)}.`,
+    workflowCommand(
+      "warning",
+      `${name}'s browser didn't close (#2563)`,
+      `${name}'s browser still hadn't closed ` +
+        `${Math.round((Date.now() - began) / 1000)} s in, so the worker ends, as the runner has stopped it, and the run goes on. ` +
+        `Still running of what was ended: ${named(left)}. Started since the worker with no parent running: ${named(strays)}.`,
+    ),
   );
   await tools.exit();
   return "gave up";
 }
 
-/** WebKit's processes, by the last part of the name the system gives each. */
-const WEBKIT_PROCESS = /(?:^|[/])(?:webkit|minibrowser)[^/]*$/i;
-
-/** The process Playwright launches WebKit through: `Playwright.exe` on Windows. */
-const PLAYWRIGHT_PROCESS = /(?:^|[/])(?:playwright(?:\.exe)?|pw_run)[^/]*$/i;
-
-/** The kinds of browser process {@link browserCount} counts, by the name the system gives each. */
-const BROWSER_KINDS: readonly (readonly [string, RegExp])[] = [
-  ["WebKit", WEBKIT_PROCESS],
-  ["Playwright.exe", PLAYWRIGHT_PROCESS],
-  ["Edge", /(?:^|[/])msedge[^/]*$/i],
-  ["Chromium", /(?:^|[/])(?:chrome|chromium|headless_shell)[^/]*$/i],
-  ["Firefox", /(?:^|[/])firefox[^/]*$/i],
-];
+/** Said for a listing that came back empty: the system's list failed or took too long (#2563). */
+const NOT_LISTED = "the processes couldn't be listed";
 
 /**
  * The browsers' processes running among `listed`, counted by kind (#2563): "WebKit 3, Playwright.exe
  * 1, Edge 0, Chromium 0, Firefox 0". Said as each worker's browser launches, on Windows CI, so a
- * slow start can be laid at a WebKit still running after its close, or cleared of it.
+ * slow start can be laid at a WebKit still running after its close, or cleared of it. An empty list
+ * is a listing that failed, never a machine with no processes, so it says so rather than "0".
+ * The names are Windows', where the counts are taken; macOS' and Linux's helpers may go uncounted.
  */
 export function browserCount(listed: readonly Listed[]): string {
+  if (listed.length === 0) return NOT_LISTED;
   return BROWSER_KINDS.map(
     ([kind, name]) => `${kind} ${listed.filter((each) => name.test(each.name)).length}`,
   ).join(", ");
@@ -447,10 +453,7 @@ export function firstPageTools(): FirstPageTools {
   return {
     list: listProcesses,
     report: (line) => console.error(line),
-    summary: (markdown) => {
-      const file = process.env.GITHUB_STEP_SUMMARY;
-      if (file !== undefined && file !== "") appendFileSync(file, `${markdown}\n`);
-    },
+    summary: appendStepSummary,
   };
 }
 
@@ -492,9 +495,52 @@ export async function firstPageWithin(
     .join(", ");
   const message =
     `${name}'s browser opened no page within ${limitMs / 1000} s of its launch, before any test (#2563). ` +
-    `WebKit's processes and Playwright.exe still running: ${left || "none"}. ` +
-    `Its browsers' processes: ${browserCount(listed)}.`;
-  tools.report(`::warning title=${name}'s first page didn't come (#2563)::${message}`);
+    (listed.length === 0
+      ? `Which of WebKit's processes were still running isn't known: ${NOT_LISTED}.`
+      : `WebKit's processes and Playwright.exe still running: ${left || "none"}. ` +
+        `Its browsers' processes: ${browserCount(listed)}.`);
+  tools.report(workflowCommand("warning", `${name}'s first page didn't come (#2563)`, message));
   tools.summary(`### ${name}'s first page didn't come (#2563)\n\n${message}`);
   throw new Error(message);
+}
+
+/**
+ * A page in a new context of `browser`, then both closed, as each test's set-up does first: the
+ * page's address, `about:blank`.
+ */
+async function openFirstPage(browser: Browser): Promise<string> {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  const address = page.url();
+  await context.close();
+  return address;
+}
+
+/**
+ * What a worker does with its browser as it launches, before any test (#2563). On Windows CI
+ * (`onCi`), it says how many of the browsers' processes are running ({@link browserCount}). For Edge
+ * (`edge`), whose first page once never came, it opens a first page within `limitMs`, or fails
+ * saying what was running ({@link firstPageWithin}): the first page's address, or `undefined` for
+ * another browser, whose first page isn't checked.
+ */
+export async function checkFirstPage(
+  browser: Browser,
+  options: {
+    readonly name: string;
+    readonly edge: boolean;
+    readonly onCi: boolean;
+    readonly limitMs: number;
+    readonly tools: FirstPageTools;
+  },
+): Promise<string | undefined> {
+  const { name, tools } = options;
+  if (options.onCi) {
+    tools.report(
+      `${name}'s browser launched (#2563); the browsers' processes running: ${browserCount(await tools.list())}.`,
+    );
+  }
+  if (!options.edge) return undefined;
+  const opening = openFirstPage(browser);
+  await firstPageWithin(opening, { name, limitMs: options.limitMs, tools });
+  return opening;
 }

@@ -1,11 +1,13 @@
 import {
   browserCount,
+  checkFirstPage,
   type FirstPageTools,
   firstPageWithin,
   type Listed,
   onWindowsCi,
 } from "../processes.js";
-import { expect, test } from "./test.js";
+import { workflowCommand } from "../workflow-commands.js";
+import { expect, firstPagesOfThisWorker, test } from "./test.js";
 
 // A worker's browser opens a first page within its limit, before any test, or the job says what was
 // running and fails (#2563): once, on Windows CI, Edge's first page never came after a launch slow
@@ -78,6 +80,16 @@ test("says none of WebKit's processes was running when none was", async () => {
   );
 });
 
+test("says the processes couldn't be listed, never that none was running, when the listing fails", async () => {
+  const { fake, reported } = tools([]);
+  await expect(firstPageWithin(never(), options(fake))).rejects.toThrow(
+    "export-msedge's browser opened no page within 0.05 s of its launch, before any test (#2563). " +
+      "Which of WebKit's processes were still running isn't known: the processes couldn't be listed.",
+  );
+  expect(reported[0]).not.toContain("none");
+  expect(browserCount([])).toBe("the processes couldn't be listed");
+});
+
 test("fails with the first page's own error when it fails rather than hangs, listing nothing", async () => {
   const { fake, reported, listings } = tools();
   await expect(
@@ -95,7 +107,11 @@ test("counts the browsers' processes by kind, from Windows' names or macOS' path
     browserCount([
       at(1, 0, "/Users/runner/Library/Caches/ms-playwright/webkit-2200/pw_run.sh"),
       at(2, 1, "/…/Playwright.app/Contents/MacOS/Playwright"),
-      at(3, 1, "/…/WebKit.framework/Versions/A/XPCServices/WebKitWebProcess"),
+      at(
+        3,
+        1,
+        "/…/WebKit.framework/Versions/A/XPCServices/com.apple.WebKit.WebContent.xpc/Contents/MacOS/com.apple.WebKit.WebContent",
+      ),
       at(4, 0, "chrome.exe"),
       at(5, 0, "headless_shell"),
       at(6, 0, "firefox.exe"),
@@ -103,10 +119,67 @@ test("counts the browsers' processes by kind, from Windows' names or macOS' path
   ).toBe("WebKit 1, Playwright.exe 2, Edge 0, Chromium 2, Firefox 1");
 });
 
-test("counts each launch's processes on Windows CI only", () => {
+test("takes Windows CI to be Windows with CI's variable set", () => {
   expect(onWindowsCi("win32", "true")).toBe(true);
   expect(onWindowsCi("win32", undefined)).toBe(false);
   expect(onWindowsCi("win32", "")).toBe(false);
   expect(onWindowsCi("linux", "true")).toBe(false);
   expect(onWindowsCi("darwin", "true")).toBe(false);
+});
+
+test("opens Edge's first page in a real browser, and counts the processes on Windows CI only", async ({
+  browser,
+}) => {
+  const contexts = browser.contexts().length;
+  // Each context the check opens, counted: a first page is opened, not only answered for.
+  let opened = 0;
+  const newContext = browser.newContext.bind(browser);
+  browser.newContext = (...args) => {
+    opened += 1;
+    return newContext(...args);
+  };
+  try {
+    const onCi = tools();
+    await expect(
+      checkFirstPage(browser, {
+        name: "export-msedge",
+        edge: true,
+        onCi: true,
+        limitMs: 20_000,
+        tools: onCi.fake,
+      }),
+    ).resolves.toBe("about:blank");
+    expect(opened).toBe(1);
+    expect(onCi.reported).toEqual([
+      "export-msedge's browser launched (#2563); the browsers' processes running: WebKit 1, Playwright.exe 1, Edge 2, Chromium 0, Firefox 0.",
+    ]);
+
+    const elsewhere = tools();
+    await expect(
+      checkFirstPage(browser, {
+        name: "export-webkit",
+        edge: false,
+        onCi: false,
+        limitMs: 20_000,
+        tools: elsewhere.fake,
+      }),
+    ).resolves.toBeUndefined();
+    expect(opened).toBe(1);
+    expect([elsewhere.reported, elsewhere.listings()]).toEqual([[], 0]);
+  } finally {
+    browser.newContext = newContext;
+  }
+  // The first page's context is closed: only the test's own is left.
+  expect(browser.contexts()).toHaveLength(contexts);
+});
+
+test("checks each worker's browser as it launches, before any test: Edge's first page only", () => {
+  const edge = test.info().project.use.channel === "msedge";
+  expect(firstPagesOfThisWorker()).toEqual([edge ? "about:blank" : undefined]);
+});
+
+test("escapes a warning's title and message as GitHub's workflow commands need", () => {
+  expect(workflowCommand("warning", "a: b, c%", "100%\r\nmore")).toBe(
+    "::warning title=a%3A b%2C c%25::100%25%0D%0Amore",
+  );
 });
