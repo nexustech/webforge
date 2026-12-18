@@ -631,12 +631,15 @@ describe("a port that accepts connections but never answers", () => {
     expect(lock.port).toBe(second);
   });
 
-  it("is waited on, past the grace too, while the scan finds a heavy run", async () => {
+  it("is waited on, past the grace too, while the scan finds a heavy run", {
+    timeout: 30_000,
+  }, async () => {
     const [first = 0, second = 0] = await freePorts(2);
     await server(first, undefined);
     let busy = true;
     const told: Waiting[] = [];
     let lock: Lock | undefined;
+    const started = Date.now();
     const waiting = waitAndClaim(claimant("check"), {
       ports: [first, second],
       onWait: (each) => told.push(each),
@@ -650,7 +653,13 @@ describe("a port that accepts connections but never answers", () => {
       locks.push(claimed);
       return claimed;
     });
-    await new Promise((done) => setTimeout(done, GRACE + 1_000));
+    // The grace is first seen as past when a claim of the silent port ends, and only then does the
+    // scan find the run: waited for, not a fixed time, since on a busy machine each claim's three
+    // tries take longer than the half second they take here (#2620).
+    await expect
+      .poll(() => told, { timeout: 20_000 })
+      .toContainEqual({ kind: "running", runs: [other] });
+    expect(Date.now() - started).toBeGreaterThanOrEqual(GRACE);
     expect(lock).toBeUndefined();
     expect(told).toEqual([
       { kind: "unanswered", port: first },
