@@ -21,7 +21,6 @@ import type { AskFirst } from "../editor/ask-first.js";
 import { runWithProgress } from "../editor/build-flow.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { useDocument } from "../editor/use-document.js";
-import { useGesture } from "../editor/use-gesture.js";
 import { siteSession } from "../storage/index.js";
 import { documentFacts, documentIcon } from "./document-types.js";
 import {
@@ -41,6 +40,7 @@ import {
   setFocalPoint,
 } from "./media-commands.js";
 import { mediaUsage, unplacedSharedUsage } from "./media-usage.js";
+import { useGesture } from "./use-gesture.js";
 
 /** Props of {@link MediaPanel}. */
 export type MediaPanelProps = {

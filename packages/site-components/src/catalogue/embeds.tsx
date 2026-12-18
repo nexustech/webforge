@@ -2,6 +2,7 @@ import { optionsOf, t } from "@webforge/i18n/components";
 import type { SiteText } from "@webforge/i18n/site-text";
 import { bindingOf } from "@webforge/model";
 import type { ReactNode } from "react";
+import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
 import { type Embed, mapEmbed, videoEmbed } from "../embed.js";
 import { EmbedFrame, type EmbedKind, EmptyEmbedFrame } from "../embed-frame.js";
@@ -15,7 +16,6 @@ import {
   TEXT_FIELD,
   TITLE_FIELD,
 } from "../frame.js";
-import type { ComponentDef } from "../library.js";
 import {
   ENTRANCE_FIELDS,
   entranceAttributes,

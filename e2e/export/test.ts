@@ -2,8 +2,11 @@ import { test as base, expect } from "@playwright/test";
 import { addNoMotionSheet, NO_MOTION_SITE_SHEET } from "../no-motion.js";
 import {
   browserProcesses,
+  checkFirstPage,
   closeWithin,
+  firstPageTools,
   listProcesses,
+  onWindowsCi,
   systemTools,
   watchForStop,
 } from "../processes.js";
@@ -42,6 +45,20 @@ const BROWSER_CLOSE_LIMIT_MS = 35_000;
 /** When Playwright kills a browser's process tree itself, from its close's start (#2563). */
 const PLAYWRIGHT_KILL_MS = 30_000;
 
+/**
+ * How long Edge may take to open its first page, before any test (#2563): a first page takes well
+ * under a second, and once, Edge's never came, after a launch slow from its very start.
+ */
+const FIRST_PAGE_LIMIT_MS = 20_000;
+
+/** What this worker's {@link checkFirstPage} gave: its first page's address, once it has run. */
+const firstPages: (string | undefined)[] = [];
+
+/** What this worker's first-page check gave (#2563), for first-page.spec.ts to see it ran. */
+export function firstPagesOfThisWorker(): readonly (string | undefined)[] {
+  return firstPages;
+}
+
 /** Whether a test is running: Playwright's `test.info()` answers only inside one (#2563). */
 function inTest(): boolean {
   try {
@@ -58,7 +75,7 @@ function inTest(): boolean {
  */
 export const test = base.extend<
   MotionOptions & { readonly noMotion: undefined; readonly failureReport: undefined },
-  { readonly browserClosesInTime: undefined }
+  { readonly browserClosesInTime: undefined; readonly firstPageInTime: undefined }
 >({
   // A worker's browser closes within BROWSER_CLOSE_LIMIT_MS, or its processes are killed (#2043).
   // Playwright closes the browser it launched with no time limit, and its worker keeps the run
@@ -91,6 +108,29 @@ export const test = base.extend<
     // listing or ending may take up to 30 s, so a very slow one can pass this limit: Playwright then
     // goes on to its own close, which waits, while this goes on and still ends the worker.
     { scope: "worker", auto: true, timeout: 240_000 },
+  ],
+  // Edge opens a first page within FIRST_PAGE_LIMIT_MS, before any test, or the job fails, with a
+  // warning naming any WebKit process still running (#2563). Once, on Windows CI, Edge's first page
+  // never came after a launch slow from its very start, and its first test timed out setting it up,
+  // with nothing said of why. On Windows CI, each browser's launch also counts the browsers'
+  // processes running, so a slow start can be laid at a WebKit still running, or cleared of it.
+  firstPageInTime: [
+    async ({ browser }, use, workerInfo) => {
+      const { project } = workerInfo;
+      firstPages.push(
+        await checkFirstPage(browser, {
+          name: project.name,
+          edge: project.use.channel === "msedge",
+          onCi: onWindowsCi(process.platform, process.env.CI),
+          limitMs: FIRST_PAGE_LIMIT_MS,
+          tools: firstPageTools(),
+        }),
+      );
+      await use(undefined);
+    },
+    // Its own limit: Edge's first page (20 s), with the count's listing (up to 30 s) alongside, then
+    // a listing on a page that didn't come (30 s), and closing the page's context.
+    { scope: "worker", auto: true, timeout: 90_000 },
   ],
   motion: [false, { option: true }],
   noMotion: [

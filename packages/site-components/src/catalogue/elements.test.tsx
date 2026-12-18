@@ -1,9 +1,10 @@
 import { siteTextFor } from "@webforge/i18n/site-text";
 import type { NodeDoc } from "@webforge/model";
 import { describe, expect, it } from "vitest";
-import { fieldsHiddenBy, holdsOverfullSlot, overfillsSlots } from "../library.js";
+import { fieldsHiddenBy } from "../component-def.js";
 import { renderNodesToHtml } from "../render-static.js";
 import type { RenderContext, ResolvedImage } from "../schema.js";
+import { holdsOverfullSlot, overfillsSlots } from "../slots.js";
 import { columnLayoutsFor, imageSizes, MAX_COLUMNS, MIN_COLUMNS } from "./column-layouts.js";
 import { siteLibrary } from "./index.js";
 

@@ -16,6 +16,8 @@ The Webforge Electron app: main process, preload script and renderer, built with
 | `src/worker/`       | Utility processes    | The export worker and the storage writer's thread; never imports `src/main/` (A14)                                                                                         |
 | `src/scripts/`      | None (developer)     | `pnpm report-totals`: typechecked with main, never imported (`main-strings-cli.ts` reads main's own files, so it stays in main)                                            |
 
+In the renderer, each area is a folder declaring its areas in `area.ts` (`docs/extending.md`). `renderer/editor/` is the base they build on. Its `editing/` holds the Edit panel's host, its fields and the CSS tab, there rather than in `edit-panel/` because the Theme area draws them too: in either area's folder, the two would need each other (#2012).
+
 ## Security
 
 - `contextIsolation`, `sandbox` (also `app.enableSandbox()`), no `nodeIntegration`, no `<webview>`, no `@electron/remote`.

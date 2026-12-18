@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { siteLibrary, starterLayout } from "../catalogue/index.js";
 import { openWindow, runBehaviour } from "../component-test-kit.test-helper.js";
-import { EDITOR_RENDER_CONTEXT } from "../library.js";
+import { EDITOR_RENDER_CONTEXT } from "../render-context.js";
 import { renderNodesToHtml } from "../render-static.js";
 
 // The "header-hide" behaviour (HH-7) on a sticky Header as the export renders it.

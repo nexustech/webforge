@@ -2,8 +2,9 @@ import type { NodeDoc } from "@webforge/model";
 import { describe, expect, it } from "vitest";
 import { imageSizes } from "./catalogue/column-layouts.js";
 import { siteLibrary } from "./catalogue/index.js";
+import { fieldsHiddenBy } from "./component-def.js";
 import { CONTENT_WIDTH_PX, CONTENT_WIDTHS, type ContentWidth, narrowerWidth } from "./frame.js";
-import { EDITOR_RENDER_CONTEXT, fieldsHiddenBy } from "./library.js";
+import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
 import { renderNodesToHtml } from "./render-static.js";
 import type { RenderContext, ResolvedImage } from "./schema.js";
 

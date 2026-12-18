@@ -8,7 +8,7 @@ import {
 } from "@webforge/model";
 import { APPEARANCE_GROUP, perDevice } from "./appearance.js";
 import type { BehaviourName } from "./behaviours/index.js";
-import { onAnyDevice } from "./library.js";
+import { onAnyDevice } from "./hidden-fields.js";
 import { DEVICES } from "./responsive-classes.js";
 import type { FieldDef } from "./schema.js";
 

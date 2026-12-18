@@ -2,7 +2,7 @@ import type { NodeDoc } from "@webforge/model";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { siteLibrary } from "../catalogue/index.js";
 import { openWindow, runBehaviour } from "../component-test-kit.test-helper.js";
-import { EDITOR_RENDER_CONTEXT } from "../library.js";
+import { EDITOR_RENDER_CONTEXT } from "../render-context.js";
 import { renderNodesToHtml } from "../render-static.js";
 
 // The "carousel" behaviour (2.10) on a Carousel as the export renders it.

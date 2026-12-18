@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { NodeDoc } from "@webforge/model";
 import { userEvent, within } from "storybook/test";
-import { withSampleLinks } from "../library.js";
+import { withSampleLinks } from "../bindings.js";
 import { SiteNodes } from "../stories/site-nodes.js";
 import { siteLibrary } from "./index.js";
 

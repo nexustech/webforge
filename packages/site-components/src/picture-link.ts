@@ -1,6 +1,6 @@
 import { t } from "@webforge/i18n/components";
 import { hasLink } from "@webforge/model";
-import { type LinkAttributes, linkAttributes } from "./library.js";
+import { type LinkAttributes, linkAttributes } from "./bindings.js";
 import type { FieldDef, RenderContext } from "./schema.js";
 
 /**
