@@ -19,12 +19,12 @@ import {
 } from "@webforge/site-components";
 import { MinusIcon, PlusIcon } from "lucide-react";
 import { useId } from "react";
+import type { EditorSession } from "../editor/editor-session.js";
+import { labelFor } from "../editor/labels.js";
+import { useDocument } from "../editor/use-document.js";
 import type { ContextualToolbar } from "../shell/contextual-toolbars.js";
 import { TOOLBAR_NAME_CLASS } from "../shell/toolbar-fit.js";
 import { IconButton } from "./ColumnsToolbar.js";
-import type { EditorSession } from "./editor-session.js";
-import { labelFor } from "./labels.js";
-import { useDocument } from "./use-document.js";
 
 /** The site's Footer, in the shared layout (C5). */
 const footerOf = (site: SiteDoc): NodeDoc | undefined =>

@@ -1,13 +1,13 @@
 import { Button, cn } from "@webforge/editor-ui";
 import { reason, t } from "@webforge/i18n";
 import { type NodeDoc, newId, nodesIn, type PageId, type SiteDoc } from "@webforge/model";
+import type { EditorSession } from "../editor/editor-session.js";
+import { fieldTarget } from "../editor/field-target.js";
+import { labelFor } from "../editor/labels.js";
+import { useDocument } from "../editor/use-document.js";
 import type { ContextualToolbar } from "../shell/contextual-toolbars.js";
 import { TOOLBAR_NAME_CLASS } from "../shell/toolbar-fit.js";
-import type { EditorSession } from "./editor-session.js";
 import { holderOf } from "./element-holder.js";
-import { fieldTarget } from "./field-target.js";
-import { labelFor } from "./labels.js";
-import { useDocument } from "./use-document.js";
 
 /** Where the toolbar adds a List item: before or after the one selected, or at the List's end. */
 export type ListItemPlace = "before" | "after" | "end";

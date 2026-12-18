@@ -1,11 +1,11 @@
 import type { PageDoc } from "@webforge/model";
 import { ICON_NAMES, MAX_TEXT_LENGTH, siteLibrary } from "@webforge/site-components";
 import { describe, expect, it, vi } from "vitest";
-import { starterSite } from "../../shared/starter-site.js";
-import { sessionWith } from "../testing/fixtures.js";
+import { starterSite } from "../../../shared/starter-site.js";
+import { sessionWith } from "../../testing/fixtures.js";
+import { currentPage } from "../editor-session.js";
 import { createEditPanelController } from "./edit-panel-controller.js";
 import { specOf } from "./edit-panel-fields.js";
-import { currentPage } from "./editor-session.js";
 
 // The Edit panel's changes without React (#667): the controller makes each one history step.
 

@@ -1,8 +1,8 @@
 import type { NodeDoc } from "@webforge/model";
 import { appearanceClassGroups, type ComponentDef, withLook } from "@webforge/site-components";
-import type { EditorSession } from "./editor-session.js";
+import type { EditorSession } from "../editor-session.js";
+import { useDocument } from "../use-document.js";
 import { type ItemCssServices, ItemCssView } from "./ItemCssView.js";
-import { useDocument } from "./use-document.js";
 
 /**
  * The CSS tab for `node` (3.14): its classes grouped by the Appearance control that set them, from

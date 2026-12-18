@@ -8,12 +8,14 @@ import {
   partnersOf,
   withLook,
 } from "@webforge/site-components";
+import type { EditorSession } from "../editor-session.js";
+import { fieldTarget } from "../field-target.js";
+import { changedLabel, labelFor, pasteGroupLabel, resetGroupLabel, resetLabel } from "../labels.js";
+import { applyAnchor, asLinkFieldChange } from "../link-change.js";
+import { placedOverlay } from "../placed-overlay.js";
+import { breakpointOf, valueAt, withoutOverride, withValueAt } from "../responsive-value.js";
 import { advancedFieldLabel, isAdvancedField, withAdvancedChange } from "./advanced-fields.js";
 import { bindingLabel, boundFieldOf, isBindingField, withBinding } from "./binding-fields.js";
-import type { EditorSession } from "./editor-session.js";
-import { fieldTarget } from "./field-target.js";
-import { changedLabel, labelFor, pasteGroupLabel, resetGroupLabel, resetLabel } from "./labels.js";
-import { applyAnchor, asLinkFieldChange } from "./link-change.js";
 import {
   acceptedListChange,
   applyListChange,
@@ -21,9 +23,7 @@ import {
   editableList,
   listChangeLabel,
 } from "./list-edit.js";
-import { placedOverlay } from "./placed-overlay.js";
 import { resetValue } from "./reset-value.js";
-import { breakpointOf, valueAt, withoutOverride, withValueAt } from "./responsive-value.js";
 
 /** A run of edits still open: typing in a text field, or a slider drag. */
 type Run = {

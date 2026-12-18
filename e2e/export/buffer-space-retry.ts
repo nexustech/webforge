@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { workflowCommand } from "../workflow-commands.js";
 
 // The one failure an exported-site test is run again for (#1892; product owner, 6 Dec 2026): a
 // request to the site's own server on this computer refused with net::ERR_NO_BUFFER_SPACE, which
@@ -60,6 +61,5 @@ export function retryCause(testInfo: RetryingTest): string | undefined {
 
 /** The notice on the CI job for a retry: a GitHub Actions workflow command, one line. */
 export function retryNotice(title: string, failure: string): string {
-  const clean = (text: string) => text.replace(/[\r\n%]/g, " ");
-  return `::notice title=${RETRY_NOTICE_TITLE}::${clean(title)}: ${clean(failure)}`;
+  return workflowCommand("notice", RETRY_NOTICE_TITLE, `${title}: ${failure}`);
 }

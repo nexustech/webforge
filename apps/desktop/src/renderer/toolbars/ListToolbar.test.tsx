@@ -5,14 +5,14 @@ import { copiedNodeId, type NodeDoc } from "@webforge/model";
 import { describedText } from "@webforge/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
+import { currentPage } from "../editor/editor-session.js";
+import { saveAsSharedSection } from "../editor/shared-sections.js";
 import { createCanvasView } from "../shell/canvas-view.js";
 import { ContextualToolbarsProvider } from "../shell/contextual-toolbar-context.js";
 import { createContextualToolbars } from "../shell/contextual-toolbars.js";
 import { CanvasTop } from "../testing/canvas-top.test-helper.js";
 import { preferencesForTest, sessionWith } from "../testing/fixtures.js";
-import { currentPage } from "./editor-session.js";
 import { listToolbar } from "./ListToolbar.js";
-import { saveAsSharedSection } from "./shared-sections.js";
 
 afterEach(cleanup);
 

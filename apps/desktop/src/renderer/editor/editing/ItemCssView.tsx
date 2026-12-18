@@ -2,17 +2,17 @@ import { Button, EmptyState, Loading } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { CheckIcon, CopyIcon } from "lucide-react";
 import { type ReactNode, useEffect, useId, useState } from "react";
-import type { WebforgeApi } from "../../shared/webforge-api.js";
-import { reportFailure } from "../log.js";
-import type { EditorSession } from "./editor-session.js";
+import type { WebforgeApi } from "../../../shared/webforge-api.js";
+import { reportFailure } from "../../log.js";
+import type { EditorSession } from "../editor-session.js";
 import {
   type ClassGroup,
   type ItemCssApi,
   type ItemCssState,
   itemCssOf,
   tokensIn,
-} from "./item-css.js";
-import { useDocument, useUi } from "./use-document.js";
+} from "../item-css.js";
+import { useDocument, useUi } from "../use-document.js";
 
 /** How long the document must stay unchanged before the tab asks for the CSS again. */
 const REFRESH_DELAY_MS = 300;

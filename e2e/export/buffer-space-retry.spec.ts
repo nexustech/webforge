@@ -53,8 +53,8 @@ test("a retry runs only after its first run noted the cause, per test and per re
   }
 });
 
-test("writes each retry as one notice line on the CI job", () => {
+test("writes each retry as one notice line on the CI job, its percents and lines escaped", () => {
   expect(retryNotice("consent-served.spec.ts › Cookie settings", "/a%b.js\nnet::X")).toBe(
-    `::notice title=${RETRY_NOTICE_TITLE}::consent-served.spec.ts › Cookie settings: /a b.js net::X`,
+    `::notice title=${RETRY_NOTICE_TITLE}::consent-served.spec.ts › Cookie settings: /a%25b.js%0Anet::X`,
   );
 });

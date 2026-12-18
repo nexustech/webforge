@@ -29,23 +29,23 @@ import {
   textStylesOf,
   withLook,
 } from "@webforge/site-components";
-import { advancedFields } from "./advanced-fields.js";
-import { withBindingChoice } from "./binding-fields.js";
-import { arranged, gradientSource } from "./dialog-fields.js";
-import { fieldGroupOf } from "./field-group.js";
-import { type FieldTarget, fieldTarget } from "./field-target.js";
-import { type EditableList, editableList, listItems } from "./list-edit.js";
-import { overlayWarning } from "./overlay-warning.js";
-import { provenanceOf } from "./provenance.js";
+import { fieldGroupOf } from "../field-group.js";
+import { type FieldTarget, fieldTarget } from "../field-target.js";
+import { overlayWarning } from "../overlay-warning.js";
+import { provenanceOf } from "../provenance.js";
 import {
   DEVICES,
   differsFromDefault,
   isOverridden,
   sourceOf,
   valueAt,
-} from "./responsive-value.js";
-import { pagesThatShow } from "./shared-layout.js";
-import { anchorsTakenInSection } from "./shared-sections.js";
+} from "../responsive-value.js";
+import { pagesThatShow } from "../shared-layout.js";
+import { anchorsTakenInSection } from "../shared-sections.js";
+import { advancedFields } from "./advanced-fields.js";
+import { withBindingChoice } from "./binding-fields.js";
+import { arranged, gradientSource } from "./dialog-fields.js";
+import { type EditableList, editableList, listItems } from "./list-edit.js";
 
 /**
  * The Edit panel's spec for a field (R11): its kind with everything its renderer needs, or undefined

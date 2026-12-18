@@ -4,11 +4,11 @@ import { inAdvancedMode } from "@webforge/editor-ui/simple-mode";
 import type { NodeDoc, SiteDoc } from "@webforge/model";
 import { useState } from "react";
 import { userEvent, within } from "storybook/test";
-import { starterSite } from "../../shared/starter-site.js";
-import { fieldRenderers } from "../fields/index.js";
-import { preferencesForTest } from "../testing/fixtures.js";
-import { dialogStory } from "../testing/stories.js";
-import { storyPreloadApi } from "../testing/story-preload.js";
+import { starterSite } from "../../../shared/starter-site.js";
+import { fieldRenderers } from "../../fields/index.js";
+import { preferencesForTest } from "../../testing/fixtures.js";
+import { dialogStory } from "../../testing/stories.js";
+import { storyPreloadApi } from "../../testing/story-preload.js";
 import { EditPanelHost } from "./EditPanelHost.js";
 import type { ItemCssServices } from "./ItemCssView.js";
 

@@ -3,8 +3,8 @@ import type { SiteDoc } from "@webforge/model";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { type EditorSession, runHistoryCommand } from "../editor/editor-session.js";
 import { sessionWith } from "../testing/fixtures.js";
-import { type EditorSession, runHistoryCommand } from "./editor-session.js";
 import { type GestureControls, useGesture } from "./use-gesture.js";
 
 const setName = (name: string) => (draft: SiteDoc) => {

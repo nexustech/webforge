@@ -3,28 +3,24 @@ import { aiRequestsArea } from "./ai/area.js";
 import { aiAppsArea } from "./ai-apps/area.js";
 import { assistantOverlaysArea, assistantPanelArea } from "./assistant/area.js";
 import { clipboardCommandsArea, styleCommandsArea } from "./clipboard/area.js";
-import { codeTrustArea } from "./code-trust/index.js";
+import { codeTrustArea } from "./code-trust/area.js";
 import { editPanelArea } from "./edit-panel/area.js";
-import type { Area, EditorContext, WindowContext } from "./editor/areas.js";
 import {
   canvasCommandsArea,
   canvasPointerArea,
   canvasViewArea,
-  columnsToolbarArea,
   customCssArea,
   elementCommandsArea,
   fieldDragsArea,
-  footerToolbarArea,
-  headerToolbarArea,
   siteCssArea,
-  textToolbarsArea,
-} from "./editor/editor-areas.js";
+} from "./editor/area.js";
+import type { Area, EditorContext, WindowContext } from "./editor/areas.js";
 import { createServices, type ServiceNeeds, type Services } from "./editor/services.js";
 import { CanvasView, EDITOR_SERVICES, PanelControls } from "./editor/window-services.js";
 import { elementMenuArea } from "./element-menu/area.js";
 import { exportCommandArea } from "./export/area.js";
 import { findReplacePanelArea } from "./find/area.js";
-import { helpForElementArea } from "./help/index.js";
+import { helpForElementArea } from "./help/area.js";
 import { layersPanelArea } from "./layers/area.js";
 import { linksArea } from "./links/area.js";
 import { canvasImagesArea, mediaPanelArea, thumbnailsArea } from "./media/area.js";
@@ -46,14 +42,17 @@ import { shellArea } from "./shell/shell-area.js";
 import { canvasItemArea, pageCommandsArea, sitePanelArea } from "./site/area.js";
 import { siteCheckArea } from "./site-check/area.js";
 import { canvasSettingsArea, siteCodeArea, siteSettingsArea } from "./site-settings/area.js";
-import { closeSiteArea } from "./start/close-site.js";
-import { keptCopyArea } from "./start/kept-copy.js";
+import { closeSiteArea, keptCopyArea, saveSiteZipArea, startupNoticesArea } from "./start/area.js";
 import { siteCommandsArea } from "./start/register-site-commands.js";
-import { saveSiteZipArea } from "./start/save-site-zip.js";
-import { startupNoticesArea } from "./start/startup-notices.js";
 import { crashReportsArea } from "./storage/area.js";
 import { stylesheetPanelArea } from "./stylesheet/area.js";
 import { themePanelArea } from "./theme/area.js";
+import {
+  columnsToolbarArea,
+  footerToolbarArea,
+  headerToolbarArea,
+  textToolbarsArea,
+} from "./toolbars/area.js";
 import { undoHistoryArea } from "./undo-history/area.js";
 import { updatesArea } from "./updates/area.js";
 import { versionHistoryArea } from "./versions/area.js";
