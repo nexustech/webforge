@@ -1,7 +1,7 @@
-import { t } from "@webforge/i18n";
+import { type DisabledReasonText, reason, t } from "@webforge/i18n";
 import { sameJson } from "@webforge/model";
 import { useState } from "react";
-import type { FieldKind, ListChange, ListItem } from "../edit/field-spec.js";
+import type { FieldKind, FieldSpec, ListChange, ListItem } from "../edit/field-spec.js";
 import type { FormActions, FormField, FormIssue, FormSpec, FormValues } from "./form-spec.js";
 
 /** What saving a form gives: the checked value and the groups whose fields changed, or nothing. */
@@ -54,6 +54,17 @@ const fieldsOf = <V extends FormValues>(spec: FormSpec<V, unknown>, values: V) =
 const keysOf = (path: readonly (PropertyKey | { readonly key: PropertyKey })[] | undefined) =>
   (path ?? []).map((segment) => (typeof segment === "object" ? segment.key : segment));
 
+/**
+ * The most characters a text may have, when `issue` is a schema's "too long" (zod's `too_big` on a
+ * string, #2231). Only a string's: a list's most items or a number's largest is never a text too
+ * long. Read from the issue as the schema gave it, so the limit is the schema's own.
+ */
+function maxLengthOf(issue: object): number | undefined {
+  if (!("code" in issue) || issue.code !== "too_big") return undefined;
+  if (!("origin" in issue) || issue.origin !== "string") return undefined;
+  return "maximum" in issue && typeof issue.maximum === "number" ? issue.maximum : undefined;
+}
+
 /** Checks `values` against `spec`: its own check first, then its schema. */
 export function checkForm<V extends FormValues, Out>(
   spec: FormSpec<V, Out>,
@@ -66,7 +77,14 @@ export function checkForm<V extends FormValues, Out>(
   if (result instanceof Promise) throw new Error("A form's schema must check synchronously");
   const issues = [
     ...own,
-    ...(result.issues ?? []).map((issue) => ({ path: keysOf(issue.path), message: issue.message })),
+    ...(result.issues ?? []).map((issue) => {
+      const maxLength = maxLengthOf(issue);
+      return {
+        path: keysOf(issue.path),
+        message: issue.message,
+        ...(maxLength === undefined ? {} : { maxLength }),
+      };
+    }),
   ];
   return result.issues === undefined && issues.length === 0
     ? { output: result.value, issues: [] }
@@ -116,14 +134,27 @@ export function optionalOf<V extends FormValues, Out>(
   field: FormField,
   problems: readonly FormIssue[],
 ): boolean {
+  const said = optionalAsSaid(field);
+  if (said !== undefined) return said;
+  const empty = values[field.name] === "";
+  const issues = empty ? problems : checkForm(spec, { ...values, [field.name]: "" } as V).issues;
+  return issueOf(field, issues) === undefined;
+}
+
+/**
+ * Whether `field` may be left empty as far as the field itself says ({@link optionalOf}): `true` or
+ * `false`, or `undefined` when only its form's checks can tell. A list's item fields are held to
+ * the same rules (#2230).
+ */
+export function optionalAsSaid(
+  field: FieldSpec & { readonly disabled?: boolean; readonly optional?: boolean },
+): boolean | undefined {
   // A field that can't be changed isn't one to leave empty or fill in.
   if (field.disabled === true) return false;
   if (field.optional !== undefined) return field.optional;
   if (!EMPTIABLE[field.kind as FieldKind]) return false;
   if (field.kind === "text" && field.validate?.("") !== undefined) return false;
-  const empty = values[field.name] === "";
-  const issues = empty ? problems : checkForm(spec, { ...values, [field.name]: "" } as V).issues;
-  return issueOf(field, issues) === undefined;
+  return undefined;
 }
 
 /** A path as a field's pattern: dotted, any list position as `*`. */
@@ -155,41 +186,82 @@ export function issueOf(field: FormField, issues: readonly FormIssue[]): string 
 const namingField = (message: string, label: string) =>
   message === t("form.error.empty") ? t("form.error.emptyNamed", { label }) : message;
 
+/** An item's field that a problem's path names: the item's position, the field's name and label. */
+type ItemFieldAt = {
+  readonly index: number;
+  readonly name: string;
+  readonly label: string | undefined;
+};
+
+/**
+ * The item field of `field`, a list, that `path` names: `social.profiles.2.url` is the third
+ * item's `url`. Undefined for a path outside the list, or about the list or an item as a whole.
+ * One reading, for the field that shows a problem and the Save that names it (#2231).
+ */
+export function itemFieldAt(
+  field: FormField,
+  path: readonly PropertyKey[],
+): ItemFieldAt | undefined {
+  const own = (field.path ?? field.name).split(".").filter((part) => part !== "");
+  const index = path[own.length];
+  const name = path[own.length + 1];
+  if (
+    typeof index !== "number" ||
+    name === undefined ||
+    !own.every((part, at) => String(path[at]) === part)
+  ) {
+    return undefined;
+  }
+  const label =
+    field.kind === "list"
+      ? field.itemFields.find((each) => each.name === String(name))?.label
+      : undefined;
+  return { index, name: String(name), label };
+}
+
 /**
  * A list field's problems by item, as its renderer shows them: by the item's id, then the field's
- * name (`social.profiles.2.url` is the third item's `url`). Its first problem each.
+ * name ({@link itemFieldAt}). Its first problem each.
  */
 export function itemIssuesOf(
   field: FormField,
   items: readonly ListItem[],
   issues: readonly FormIssue[],
 ): Readonly<Record<string, Readonly<Record<string, string>>>> {
-  const own = (field.path ?? field.name).split(".").filter((part) => part !== "");
   const found: Record<string, Record<string, string>> = {};
   for (const issue of issues) {
-    const keys = issue.path;
-    const index = keys[own.length];
-    const name = keys[own.length + 1];
-    if (
-      typeof index !== "number" ||
-      name === undefined ||
-      !own.every((part, at) => String(keys[at]) === part)
-    ) {
-      continue;
-    }
-    const item = items[index];
-    if (item === undefined) continue;
+    const at = itemFieldAt(field, issue.path);
+    const item = at === undefined ? undefined : items[at.index];
+    if (at === undefined || item === undefined) continue;
     const byField = found[item.id] ?? {};
     // An item's empty field names itself too, as a form's does.
-    const label =
-      field.kind === "list"
-        ? field.itemFields.find((each) => each.name === String(name))?.label
-        : undefined;
-    byField[String(name)] ??=
-      label === undefined ? issue.message : namingField(issue.message, label);
+    byField[at.name] ??=
+      at.label === undefined ? issue.message : namingField(issue.message, at.label);
     found[item.id] = byField;
   }
   return found;
+}
+
+/**
+ * Why a held Save is off when the first of `values`' `problems` is a text too long (#2231):
+ * "“Name” is too long: shorten it to 40 characters or fewer.", from the schema's limit and the
+ * label of the field it's about, or of a list item's field (`devices.0.name`). Said here once, for
+ * every form that holds Save, before its own `holdSave`. Undefined when no field of the form names
+ * the text, so the form's `holdSave` says why: none of the forms that hold Save has such a text.
+ */
+export function heldTooLong<V extends FormValues>(
+  spec: FormSpec<V, unknown>,
+  values: V,
+  problems: readonly FormIssue[],
+): DisabledReasonText | undefined {
+  const first = problems[0];
+  if (first?.maxLength === undefined) return undefined;
+  const field = fieldsOf(spec, values).find((each) => concerns(each, first));
+  // In a list, the item's field, read as the list reads it to show the problem there.
+  const label = field?.kind === "list" ? itemFieldAt(field, first.path)?.label : field?.label;
+  return label === undefined
+    ? undefined
+    : reason("form.held.tooLong", { label, max: first.maxLength });
 }
 
 /** The problems in `issues` that none of `fields` shows, which the form shows above them. */
