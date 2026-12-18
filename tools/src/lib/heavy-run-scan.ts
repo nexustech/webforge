@@ -10,8 +10,9 @@ import { z } from "zod";
 // run whose claiming script was killed and left it going.
 //
 // The heavy runs are `pnpm check`, `check:quick`, `e2e`, `e2e:packaged`, `e2e:perf`, `bench`,
-// `visual`, `visual:docker` and `template-thumbnails`, however they were started: through pnpm, or
-// as the command a script runs (`playwright test`, `vitest bench`, `node tools/src/…`). A run
+// `visual`, `visual:docker`, `template-thumbnails` and `try-scaffolds`, however they were started:
+// through pnpm, or as the command a script runs (`playwright test`, `vitest bench`,
+// `node tools/src/…`). A run
 // started by another (`pnpm check` starting `pnpm test`) counts once, as the outermost.
 // `visual:docker` is also found by its container, whose tests no host process runs: one with a
 // bind to /src, whose source is the worktree.
@@ -41,7 +42,8 @@ export type RunName =
   | "bench"
   | "visual"
   | "visual:docker"
-  | "template-thumbnails";
+  | "template-thumbnails"
+  | "try-scaffolds";
 
 /** A heavy run: what it is, the worktree it runs in (its root folder) and when it started. */
 export type HeavyRun = {
@@ -64,6 +66,7 @@ export const CLAIMING_SCRIPTS = [
   "visual",
   "visual:docker",
   "template-thumbnails",
+  "try-scaffolds",
 ] as const satisfies readonly RunName[];
 
 /**
@@ -132,6 +135,7 @@ function commandRun(all: readonly string[]): RunName | undefined {
     const name = program(word);
     const args = all.slice(index + 1);
     if (word.endsWith("tools/src/check-quick.ts")) return "check:quick";
+    if (word.endsWith("tools/src/try-scaffolds.ts")) return "try-scaffolds";
     if (word.endsWith("tools/src/visual-docker.ts")) {
       return args.includes("--project=template-thumbnails")
         ? "template-thumbnails"
@@ -390,25 +394,63 @@ export function mergeRuns(fromProcesses: readonly HeavyRun[], fromContainers: re
   return merged;
 }
 
-const cimProcess = z.object({
+/** A record of {@link WINDOWS_LIST}'s. */
+export const cimProcess = z.object({
   ProcessId: z.number(),
   ParentProcessId: z.number(),
-  CommandLine: z.string().nullable(),
+  /** In Base64, as {@link WINDOWS_LIST} sends it. */
+  CommandLine: z.base64().nullable(),
   Started: z.string().nullable(),
 });
 
-/** The process list from `Get-CimInstance Win32_Process` as JSON ({@link WINDOWS_LIST}). */
+/**
+ * Which fields of a list failed and how (`[12].Started: invalid_type`), the first few: their
+ * paths and codes only, never their values, which can be a command line.
+ */
+function issuesOf(error: z.ZodError): string {
+  const named = error.issues.map(
+    (issue) =>
+      `${issue.path
+        .map((key) => (typeof key === "number" ? `[${key}]` : `.${String(key)}`))
+        .join("")
+        .replace(/^\./, "")}: ${issue.code}`,
+  );
+  const more = named.length > 3 ? ` and ${named.length - 3} more` : "";
+  return `${named.slice(0, 3).join(", ")}${more}`;
+}
+
+/** What came back in place of a process list, for its error: its length and how it starts. */
+function describeOutput(text: string): string {
+  // Cut before the first command line, which can hold a site's text or a path.
+  const cut = text.indexOf('"CommandLine"');
+  const start = (cut === -1 ? text : text.slice(0, cut)).slice(0, 120).trim();
+  return `${text.length} characters${start === "" ? "" : `, starting ${JSON.stringify(start)}`}`;
+}
+
+/**
+ * The process list from `Get-CimInstance Win32_Process` as JSON ({@link WINDOWS_LIST}), each
+ * command line decoded from its Base64.
+ */
 export function parseWindowsProcesses(json: string): Process[] {
-  // Windows PowerShell's ConvertTo-Json leaves some control characters in a command line as they
-  // are, which JSON.parse refuses (seen on the shared machine). Outside a string there's only
-  // whitespace, so a space in place of each keeps the JSON's meaning.
-  // biome-ignore lint/suspicious/noControlCharactersInRegex: they're what it replaces.
-  const text = json.replaceAll(/[\u0000-\u001f]/g, " ");
-  const parsed = z.union([z.array(cimProcess), cimProcess]).parse(JSON.parse(text));
-  return (Array.isArray(parsed) ? parsed : [parsed]).map((each) => ({
+  const unreadable = (why = "") =>
+    new Error(`PowerShell's process list couldn't be read: ${describeOutput(json)}${why}.`);
+  let value: unknown;
+  try {
+    value = JSON.parse(json);
+  } catch {
+    // Not JSON.parse's message: it quotes the text.
+    throw unreadable();
+  }
+  // A list of one process comes as the record alone.
+  const parsed = (
+    Array.isArray(value) ? z.array(cimProcess) : cimProcess.transform((one) => [one])
+  ).safeParse(value);
+  if (!parsed.success) throw unreadable(`; ${issuesOf(parsed.error)}`);
+  return parsed.data.map((each) => ({
     pid: each.ProcessId,
     ppid: each.ParentProcessId,
-    command: each.CommandLine ?? "",
+    command:
+      each.CommandLine === null ? "" : Buffer.from(each.CommandLine, "base64").toString("utf8"),
     started: each.Started === null ? undefined : new Date(each.Started),
   }));
 }
@@ -465,9 +507,18 @@ export const systemExecSync: ExecSync = (command, args) => {
   return result.status === 0 ? result.stdout : undefined;
 };
 
-/** PowerShell's process list, with each start time as an ISO date. */
+/**
+ * PowerShell's process list, with each start time as an ISO date and each command line in Base64
+ * (#2571), so the whole list is ASCII. ConvertTo-Json leaves some characters in a command line
+ * unescaped (curly quotes, control characters), and the console's code page then changes or keeps
+ * them in ways that break the JSON (#2568). In ASCII nothing a command line holds can reach the
+ * JSON, whatever the code page. A process with no command line (or none it may read) gets null:
+ * without the `else`, Windows PowerShell writes `{}`.
+ */
 export const WINDOWS_LIST =
-  "Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,CommandLine," +
+  "Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId," +
+  "@{n='CommandLine';e={if($_.CommandLine){" +
+  "[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($_.CommandLine))}else{$null}}}," +
   "@{n='Started';e={$_.CreationDate.ToUniversalTime().ToString('o')}} | ConvertTo-Json -Compress";
 
 export const POSIX_LIST = ["-A", "-ww", "-o", "pid=,ppid=,etime=,command="] as const;

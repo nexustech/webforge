@@ -14,22 +14,13 @@ afterEach(cleanup);
 /** How a sign-in step came out. */
 type Outcome = Awaited<ReturnType<AssistantApi["signIn"]>>;
 
-/** A promise the test settles. */
-function deferred<T>() {
-  let settle: (value: T) => void = () => undefined;
-  const promise = new Promise<T>((resolve) => {
-    settle = resolve;
-  });
-  return { promise, settle };
-}
-
 function shown(provider: AssistantStatus["provider"] = { kind: "openrouter", signedIn: false }) {
   const status: AssistantStatus = { ...FAKE_STATUS, provider };
   const api = {
     update: vi.fn<AssistantApi["update"]>(async () => status),
     signIn: vi.fn<AssistantApi["signIn"]>(),
     finishSignIn: vi.fn<AssistantApi["finishSignIn"]>(),
-    cancelSignIn: vi.fn<AssistantApi["cancelSignIn"]>(async () => undefined),
+    cancelSignIn: vi.fn<AssistantApi["cancelSignIn"]>(async () => null),
     setKey: vi.fn<AssistantApi["setKey"]>(),
   };
   render(<ProviderSection status={status} api={api} onStatus={vi.fn()} />);
@@ -39,7 +30,7 @@ function shown(provider: AssistantStatus["provider"] = { kind: "openrouter", sig
 describe("where the assistant's requests go (ADR 0026 §2–§3)", () => {
   it("signs in to OpenRouter through the browser, waiting with Cancel meanwhile", async () => {
     const { api, user } = shown();
-    const start = deferred<Outcome>();
+    const start = Promise.withResolvers<Outcome>();
     api.signIn.mockReturnValue(start.promise);
 
     await user.click(screen.getByRole("button", { name: "Sign In with OpenRouter…" }));
@@ -48,7 +39,7 @@ describe("where the assistant's requests go (ADR 0026 §2–§3)", () => {
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(api.cancelSignIn).toHaveBeenCalledOnce();
 
-    start.settle({ status: "cancelled" });
+    start.resolve({ status: "cancelled" });
     expect(
       await screen.findByText("Sign-in cancelled. Sign in again when you're ready."),
     ).toBeDefined();
@@ -56,7 +47,7 @@ describe("where the assistant's requests go (ADR 0026 §2–§3)", () => {
 
   it("signs in with a pasted code, asking again after a wrong one", async () => {
     const { api, user } = shown();
-    const start = deferred<Outcome>();
+    const start = Promise.withResolvers<Outcome>();
     api.signIn.mockReturnValue(start.promise);
     api.finishSignIn.mockResolvedValueOnce({ status: "refused" });
     api.finishSignIn.mockResolvedValueOnce({ status: "signed-in" });
@@ -77,7 +68,7 @@ describe("where the assistant's requests go (ADR 0026 §2–§3)", () => {
     await user.clear(field);
     await user.type(field, "right{Enter}");
     expect(api.finishSignIn).toHaveBeenLastCalledWith("right");
-    start.settle({ status: "signed-in" });
+    start.resolve({ status: "signed-in" });
     expect(await screen.findByText("Signed in.")).toBeDefined();
   });
 
@@ -181,7 +172,7 @@ describe("what Assistant settings asks about before closing (#1439)", () => {
       update: vi.fn<AssistantApi["update"]>(async () => ({ ...FAKE_STATUS, provider })),
       signIn: vi.fn<AssistantApi["signIn"]>(),
       finishSignIn: vi.fn<AssistantApi["finishSignIn"]>(),
-      cancelSignIn: vi.fn<AssistantApi["cancelSignIn"]>(async () => undefined),
+      cancelSignIn: vi.fn<AssistantApi["cancelSignIn"]>(async () => null),
       setKey: vi.fn<AssistantApi["setKey"]>(),
     };
     const draw = (now: AssistantStatus["provider"]) => (

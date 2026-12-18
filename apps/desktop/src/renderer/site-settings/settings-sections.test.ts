@@ -3,6 +3,7 @@ import { CONSENT_MESSAGE_LABEL, defaultSiteSettings } from "@webforge/model";
 import { describe, expect, it } from "vitest";
 import { type SettingsForm, toSettingsForm } from "./settings-form.js";
 import {
+  contactDetailFields,
   keptAddressClashes,
   labelIssues,
   type SettingsPage,
@@ -36,6 +37,24 @@ describe("Site Settings' form services (4.2)", () => {
 
   it("keeps Netlify Forms listed while it's the service chosen, destination or not", () => {
     expect(serviceChoices(false, "netlify")).toContain("netlify");
+  });
+});
+
+describe("Site Settings' opening hours (#2578)", () => {
+  it("offers the days of the week in order, each labelled by its short name", () => {
+    const list = contactDetailFields().find((each) => each.name === "openingHours");
+    if (list?.kind !== "list") throw new Error("no opening hours");
+    const days = list.itemFields.find((each) => each.name === "days");
+
+    expect(days?.kind === "multiChoice" && days.options).toEqual([
+      { label: "Mon", value: "mon" },
+      { label: "Tue", value: "tue" },
+      { label: "Wed", value: "wed" },
+      { label: "Thu", value: "thu" },
+      { label: "Fri", value: "fri" },
+      { label: "Sat", value: "sat" },
+      { label: "Sun", value: "sun" },
+    ]);
   });
 });
 
@@ -193,5 +212,52 @@ describe("Site Settings' Ask AI companies not to train on this site (6.15, CC-9)
     expect(spec.adjust?.({ ...ticked, askNoAiTraining: false }, ticked)).toMatchObject({
       readableByAi: false,
     });
+  });
+});
+
+describe("Site Settings' lists, each value labelled by its key (#2586)", () => {
+  const fields = () => {
+    const settings = defaultSiteSettings("Rosa's Bakery", "en");
+    const spec = siteSettingsSpec(settings, { images: [], imageUrl: () => "" });
+    const values = toSettingsForm(settings);
+    return typeof spec.fields === "function" ? spec.fields(values) : spec.fields;
+  };
+
+  it("lists the business types after Not chosen", () => {
+    const field = fields().find((each) => each.name === "businessType");
+    expect(
+      field?.kind === "select" ? field.options.map((option) => [option.value, option.label]) : [],
+    ).toEqual([
+      ["", "Not chosen"],
+      ["food", "Food and drink"],
+      ["beauty", "Beauty"],
+      ["trades", "Trades"],
+      ["services", "Services"],
+      ["creative", "Creative"],
+      ["shop", "Shop"],
+      ["personal", "Personal"],
+    ]);
+  });
+
+  it("lists the social networks, Other last", () => {
+    const profiles = fields().find((each) => each.name === "profiles");
+    const network =
+      profiles?.kind === "list"
+        ? profiles.itemFields.find((each) => each.name === "network")
+        : undefined;
+    expect(
+      network?.kind === "select"
+        ? network.options.map((option) => [option.value, option.label])
+        : [],
+    ).toEqual([
+      ["facebook", "Facebook"],
+      ["instagram", "Instagram"],
+      ["x", "X"],
+      ["linkedin", "LinkedIn"],
+      ["youtube", "YouTube"],
+      ["tiktok", "TikTok"],
+      ["github", "GitHub"],
+      ["custom", "Other"],
+    ]);
   });
 });

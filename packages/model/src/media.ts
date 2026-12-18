@@ -157,8 +157,11 @@ export function imageChangeOf(before: unknown, after: unknown): "alt" | "image" 
   return previous.success && previous.data.mediaId === next.data.mediaId ? "alt" : "image";
 }
 
-/** The alt text a placement shows: its own override, or the image's alt text from Media. */
-export function altTextFor(value: ImageValue, media: ImageMeta | undefined): string {
+/**
+ * The alt text a placement shows: its own override, or the image's alt text from Media. An empty
+ * override stays empty: it marks the picture as decorative.
+ */
+export function altTextFor(value: ImageValue, media: Pick<ImageMeta, "alt"> | undefined): string {
   return value.alt ?? media?.alt ?? "";
 }
 

@@ -9,7 +9,9 @@ import type { Diagnostics } from "../../shared/diagnostics.js";
 import { CommandRegistryProvider } from "./command-context.js";
 import { COMMAND_IDS } from "./command-ids.js";
 import { createCommandRegistry } from "./commands.js";
-import { countWords, DiagnosticsWindow, type DiagnosticsWindowProps } from "./Diagnostics.js";
+import { countWords, type DiagnosticsWindowProps } from "./Diagnostics.js";
+import { registerDiagnostics } from "./diagnostics-command.js";
+import { createWindowDialogs, WindowDialogs } from "./window-dialogs.js";
 
 afterEach(cleanup);
 
@@ -52,9 +54,11 @@ function setUp() {
     clearDiagnostics: vi.fn(async () => cleared),
   };
   const registry = createCommandRegistry({ mac: false });
+  const windowDialogs = createWindowDialogs();
+  registerDiagnostics({ commands: registry, windowDialogs }, api);
   render(
     <CommandRegistryProvider registry={registry}>
-      <DiagnosticsWindow api={api} />
+      <WindowDialogs registry={windowDialogs} />
     </CommandRegistryProvider>,
   );
   const open = async () => {
@@ -115,6 +119,44 @@ describe("Help › Diagnostics… (5.41, BD-2)", () => {
     expect(countWords("sites.started", "template")).toBe("Sites started › A template");
   });
 
+  it("reads the summary again when its command runs while it's open", async () => {
+    const { api, open } = setUp();
+    await open();
+    await open();
+    await vi.waitFor(() => expect(api.getDiagnostics).toHaveBeenCalledTimes(2));
+  });
+
+  it("never draws the last opening's summary when opened again, its read held (#2009)", async () => {
+    const { api, open, user } = setUp();
+    const first = await open();
+    await first.findByText(SHOWN.installId);
+    await user.keyboard("{Escape}");
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    vi.mocked(api.getDiagnostics).mockReturnValue(new Promise(() => undefined));
+    // What each change to the page adds as it opens again, the first drawing included, even if a
+    // later change in the same act takes it away.
+    let seen = false;
+    const watch = new MutationObserver((changes) => {
+      for (const change of changes) {
+        const added = [
+          ...change.addedNodes,
+          ...(change.type === "characterData" ? [change.target] : []),
+        ];
+        seen ||= added.some((node) => node.textContent?.includes(SHOWN.installId) === true);
+      }
+    });
+    watch.observe(document.body, { childList: true, subtree: true, characterData: true });
+    const again = await open();
+    await act(async () => undefined);
+    watch.disconnect();
+    expect(seen).toBe(false);
+    expect(again.queryByText(SHOWN.installId)).toBeNull();
+    expect(again.getByRole("button", { name: "Clear…" }).getAttribute("aria-disabled")).toBe(
+      "true",
+    );
+  });
+
   it("is in the Help menu, and shows the summary in words, the install number and the computer", async () => {
     const { registry, open } = setUp();
     expect(registry.get(COMMAND_IDS.diagnostics)).toMatchObject({
@@ -164,5 +206,103 @@ describe("Help › Diagnostics… (5.41, BD-2)", () => {
     const after = within(screen.getByRole("dialog", { name: "Diagnostics" }));
     expect(await after.findByText("9b8a7c6d-5e4f-4a3b-9c2d-1e0f9a8b7c6d")).toBeDefined();
     expect(after.queryByText("Sites exported: 1")).toBeNull();
+  });
+
+  it("shows nothing of the last opening's Clear… when opened again, then the summary read (#2009)", async () => {
+    const { api, open, user } = setUp();
+    const cleared = "9b8a7c6d-5e4f-4a3b-9c2d-1e0f9a8b7c6d";
+    const first = await open();
+    await first.findByText("Sites exported: 1");
+    await user.click(first.getByRole("button", { name: "Clear…" }));
+    const ask = within(await screen.findByRole("alertdialog", { name: "Clear the Diagnostics?" }));
+    await user.click(ask.getByRole("button", { name: "Clear" }));
+    await first.findByText(cleared);
+    await user.keyboard("{Escape}");
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    const read = Promise.withResolvers<Diagnostics | null>();
+    vi.mocked(api.getDiagnostics).mockReturnValue(read.promise);
+    const again = await open();
+    expect(again.queryByText(cleared)).toBeNull();
+    expect(again.queryByText(t("diagnostics.status.cleared"))).toBeNull();
+
+    await act(async () => read.resolve(SHOWN));
+    expect(again.getByText(SHOWN.installId)).toBeDefined();
+    expect(again.queryByText(cleared)).toBeNull();
+  });
+
+  describe("an answer that comes after the dialog was closed says nothing in the next opening (#2528)", () => {
+    type Dialog = ReturnType<typeof within>;
+
+    /**
+     * Opens it, starts an action with `start` (its answer held), closes it and opens it again,
+     * then lets the answer come. Returns the new opening.
+     */
+    async function answeredAfterReopen(
+      start: (dialog: Dialog, tools: ReturnType<typeof setUp>) => Promise<() => void>,
+    ) {
+      const tools = setUp();
+      const first = await tools.open();
+      await first.findByText("Sites exported: 1");
+      const answer = await start(first, tools);
+      await tools.user.keyboard("{Escape}");
+      await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      const again = await tools.open();
+      await again.findByText("Sites exported: 1");
+      await act(async () => answer());
+      return { again, api: tools.api };
+    }
+
+    it("Save Report… (the report is still saved)", async () => {
+      const { again, api } = await answeredAfterReopen(async (dialog, { api, user }) => {
+        const saving = Promise.withResolvers<"saved">();
+        vi.mocked(api.saveDiagnostics).mockReturnValueOnce(saving.promise);
+        await user.click(dialog.getByRole("button", { name: "Save Report…" }));
+        return () => saving.resolve("saved");
+      });
+
+      expect(api.saveDiagnostics).toHaveBeenCalledOnce();
+      expect(again.getByRole("status").textContent).toBe("");
+    });
+
+    it("Open the Folder", async () => {
+      const { again } = await answeredAfterReopen(async (dialog, { api, user }) => {
+        const opening = Promise.withResolvers<boolean>();
+        vi.mocked(api.openDiagnosticsFolder).mockReturnValueOnce(opening.promise);
+        await user.click(dialog.getByRole("button", { name: "Open the Folder" }));
+        return () => opening.resolve(false);
+      });
+
+      expect(again.getByRole("status").textContent).toBe("");
+    });
+
+    it("Clear… (the counts are still cleared, and the next opening shows what it read)", async () => {
+      const cleared = "9b8a7c6d-5e4f-4a3b-9c2d-1e0f9a8b7c6d";
+      const { again, api } = await answeredAfterReopen(async (dialog, { api, user }) => {
+        const clearing = Promise.withResolvers<Diagnostics>();
+        vi.mocked(api.clearDiagnostics).mockReturnValueOnce(clearing.promise);
+        await user.click(dialog.getByRole("button", { name: "Clear…" }));
+        const ask = within(
+          await screen.findByRole("alertdialog", { name: "Clear the Diagnostics?" }),
+        );
+        await user.click(ask.getByRole("button", { name: "Clear" }));
+        return () => clearing.resolve({ ...SHOWN, installId: cleared, counts: [] });
+      });
+
+      expect(api.clearDiagnostics).toHaveBeenCalledOnce();
+      expect(again.queryByText(cleared)).toBeNull();
+      expect(again.getByText("Sites exported: 1")).toBeDefined();
+      expect(again.getByRole("status").textContent).toBe("");
+    });
+
+    it("still says what an action answered in the opening it was asked in", async () => {
+      const { open, user } = setUp();
+      const dialog = await open();
+      await dialog.findByText("Sites exported: 1");
+
+      await user.click(dialog.getByRole("button", { name: "Save Report…" }));
+
+      expect(await dialog.findByText(t("diagnostics.status.saved"))).toBeDefined();
+    });
   });
 });

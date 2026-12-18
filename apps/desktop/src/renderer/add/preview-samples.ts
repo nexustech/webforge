@@ -1,0 +1,229 @@
+import { t } from "@webforge/i18n";
+import {
+  type BindableSetting,
+  exportedAddress,
+  type ItemValue,
+  type NodeDoc,
+  type SiteCollection,
+  type SocialProfile,
+  tagPath,
+} from "@webforge/model";
+import {
+  type ComponentLibrary,
+  EDITOR_RENDER_CONTEXT,
+  type RenderContext,
+  type SiteBindings,
+} from "@webforge/site-components";
+
+/** Where the sample posts' pages are, in their Blog's folder. */
+const SAMPLE_FOLDER = "blog";
+
+/** A sample's address on the web: a reserved one, which goes nowhere (#1450). */
+const SAMPLE_ADDRESS = "https://example.com";
+
+/** A sample post of a Latest posts preview: its title, the 1st of `month` 2026 and a summary. */
+const samplePost = (title: string, month: number): SiteCollection["items"][number] => ({
+  pageId: `sample-post-${month}`,
+  path: `${SAMPLE_FOLDER}/sample-post-${month}`,
+  values: {
+    title: { kind: "text", text: title },
+    date: { kind: "date", date: `2026-${String(month).padStart(2, "0")}-01` },
+    summary: { kind: "text", text: t("add.sample.postSummary") },
+  },
+});
+
+/**
+ * A button without its link yet greyed out, as the canvas draws it (#1256), without the hint's
+ * words, which would be too small to read in a preview.
+ */
+const UNLINKED_BUTTONS: Pick<RenderContext, "elementHint"> = {
+  elementHint: (missing) => (missing === "buttonLink" ? "" : undefined),
+};
+
+/** The editor's context, as a preview is drawn in without one of its own. */
+export const DEFAULT_ITEM_CONTEXT: RenderContext = {
+  ...EDITOR_RENDER_CONTEXT,
+  ...UNLINKED_BUTTONS,
+};
+
+/** Sample profiles for Social links (#1450): reserved addresses, which go nowhere. */
+const SAMPLE_PROFILES: readonly SocialProfile[] = (
+  ["facebook", "instagram", "linkedin"] as const
+).map((network) => ({ network, url: `${SAMPLE_ADDRESS}/${network}` }));
+
+/** The Site Settings values a preview shows where it needs some (#1450): the one set of samples. */
+function sampleSettings(): Partial<Record<BindableSetting, string>> {
+  return {
+    "general.name": t("add.sample.businessName"),
+    "contact.businessName": t("add.sample.businessName"),
+    "contact.phone": t("add.sample.phone"),
+    "contact.email": t("add.sample.email"),
+    "contact.address": t("add.sample.address"),
+  };
+}
+
+/** The contact details *Style this* fills in from the samples where the site has none (#1772). */
+const SAMPLE_CONTACT_DETAILS = [
+  "contact.businessName",
+  "contact.phone",
+  "contact.email",
+  "contact.address",
+] as const satisfies readonly BindableSetting[];
+
+/** A contact detail a preview can show a sample of. */
+export type SampleDetail = (typeof SAMPLE_CONTACT_DETAILS)[number];
+
+/**
+ * What an item preview is drawn with: its context and, for the person's own item, what tells
+ * which samples it shows and why it shows nothing (#1772, #1785).
+ */
+export type ItemContext = {
+  readonly context: RenderContext;
+  readonly own?: OwnItemContext | undefined;
+};
+
+/** What tells what the person's own item shows of the samples, or why it shows nothing. */
+export type OwnItemContext = {
+  /** The item's context without any sample. */
+  readonly bare: RenderContext;
+  /** Each sample filled in, with the context it alone is filled into. */
+  readonly samples: readonly { readonly detail: SampleDetail; readonly context: RenderContext }[];
+  /** The canvas's context, its hints and all, without the samples: why it shows nothing. */
+  readonly hinted: RenderContext;
+};
+
+/**
+ * What *Style this ‹kind›…* draws the person's own item with (#1772): the canvas's Site Settings
+ * (`bindings`), so it shows the site's own contact details as the page does. A contact detail the
+ * site hasn't set is {@link previewContext}'s sample, so Contact buttons without any still show
+ * their look; the preview then says so. Without the logo, which a preview can't draw (no Media),
+ * and without the canvas's hints, which are the editor's words, not the site (§8.2): a button
+ * without its link is greyed out without them, as the Add panel's.
+ */
+function ownItemContext(bindings: SiteBindings): ItemContext {
+  const { logo: _logo, logoOnDark: _logoOnDark, ...canvas } = bindings;
+  const {
+    emptySetting: _emptySetting,
+    socialHint: _socialHint,
+    formHint: _formHint,
+    elementHint: _elementHint,
+    ...shown
+  } = canvas;
+  const bare: RenderContext = { ...EDITOR_RENDER_CONTEXT, ...shown, ...UNLINKED_BUTTONS };
+  const samples = sampleSettings();
+  /** `bare` with the samples of `details` filled in. */
+  const filled = (details: readonly SampleDetail[]): RenderContext => {
+    const sampled = new Set<BindableSetting>(details);
+    return {
+      ...bare,
+      setting: (key) => bindings.setting(key) ?? (sampled.has(key) ? samples[key] : undefined),
+    };
+  };
+  const missing = SAMPLE_CONTACT_DETAILS.filter((key) => bindings.setting(key) === undefined);
+  return {
+    context: missing.length === 0 ? bare : filled(missing),
+    own: {
+      bare,
+      samples: missing.map((detail) => ({ detail, context: filled([detail]) })),
+      hinted: { ...EDITOR_RENDER_CONTEXT, ...canvas },
+    },
+  };
+}
+
+/**
+ * {@link ownItemContext} for the site's settings now (#1772): the same object until they change,
+ * as `settingsNow` gives the same until then, so a preview shown draws again only for a change.
+ */
+export function ownItemContexts<Settings>(
+  settingsNow: () => Settings,
+  bindingsOf: (settings: Settings) => SiteBindings,
+): () => ItemContext {
+  let drawnFrom: { readonly settings: Settings; readonly context: ItemContext } | undefined;
+  return () => {
+    const settings = settingsNow();
+    if (drawnFrom === undefined || drawnFrom.settings !== settings) {
+      drawnFrom = { settings, context: ownItemContext(bindingsOf(settings)) };
+    }
+    return drawnFrom.context;
+  };
+}
+
+/**
+ * What a preview is drawn with (#1175, #1450): the editor's context, with sample contact details,
+ * opening hours, posts and social profiles where a section shows the site's, a sample post for a
+ * Blog's design to show (its tags, its address to share), and the space a picture takes and an
+ * embed's empty frame where there's none yet (never the video or map, which would load from the web). What it looks like once filled in, never the site's own details, and none
+ * of the canvas's hints. Addresses are reserved ones (`example.com`), and nothing in it loads
+ * anything.
+ */
+export function previewContext(): RenderContext {
+  const settings = sampleSettings();
+  // The newest post, as its page would show it, with two tags.
+  const newest = samplePost(t("add.sample.post1"), 11);
+  const posts: SiteCollection = {
+    id: "sample-blog",
+    name: "",
+    folder: SAMPLE_FOLDER,
+    items: [newest, samplePost(t("add.sample.post2"), 10), samplePost(t("add.sample.post3"), 9)],
+  };
+  const tags = [t("add.sample.tag1"), t("add.sample.tag2")];
+  const item: Readonly<Record<string, ItemValue>> = {
+    ...newest.values,
+    tags: {
+      kind: "tags",
+      tags: tags.map((name) => ({ name, path: tagPath(SAMPLE_FOLDER, name) })),
+    },
+  };
+  return {
+    ...EDITOR_RENDER_CONTEXT,
+    setting: (key) => settings[key],
+    openingHours: [
+      { days: ["mon", "tue", "wed", "thu", "fri"], opens: "09:00", closes: "17:00" },
+      { days: ["sat"], opens: "10:00", closes: "14:00" },
+    ],
+    posts: () => posts,
+    socialProfiles: SAMPLE_PROFILES,
+    item: (field) => item[field],
+    pageAddress: exportedAddress(SAMPLE_ADDRESS, newest.path),
+    // Defined, so an image not chosen yet draws the space it takes, as on the canvas: a Gallery's,
+    // a logo's, a team member's photo.
+    emptyImage: () => null,
+    emptyEmbed: true,
+    ...UNLINKED_BUTTONS,
+  };
+}
+
+/** Each kind's {@link sampleNode}, by library: made once, so its drawing is kept. */
+const sampleNodes = new WeakMap<ComponentLibrary, Map<string, NodeDoc>>();
+
+/**
+ * `type`'s node as a preview draws it (#1175, #1450): its defaults, with its definition's `sample`
+ * over them, which shows what it holds once filled in and never goes on a page. The same object
+ * each time, so its drawing is kept; none for a type `library` doesn't have.
+ */
+export function sampleNode(library: ComponentLibrary, type: string): NodeDoc | undefined {
+  const definition = library.components[type];
+  if (definition === undefined) return undefined;
+  let nodes = sampleNodes.get(library);
+  if (nodes === undefined) {
+    nodes = new Map();
+    sampleNodes.set(library, nodes);
+  }
+  let node = nodes.get(type);
+  if (node === undefined) {
+    node = {
+      type,
+      props: {
+        ...structuredClone(definition.defaults),
+        ...structuredClone(definition.sample ?? {}),
+        id: "preview",
+      },
+    };
+    nodes.set(type, node);
+  }
+  return node;
+}
+
+/** "phone number and email address": in English, as the editor is (#1785). */
+// British English, as the app's words are: no comma before "and" (#1736).
+export const SAMPLE_LIST = new Intl.ListFormat("en-GB", { type: "conjunction" });

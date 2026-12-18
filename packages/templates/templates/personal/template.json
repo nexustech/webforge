@@ -3,7 +3,7 @@
   "category": "personal",
   "example": false,
   "site": {
-    "formatVersion": 7,
+    "formatVersion": 25,
     "settings": {
       "general": {
         "name": "Alex Morgan",
@@ -14,8 +14,8 @@
         "profiles": []
       },
       "contact": {
-        "openingHours": [],
-        "email": "hello@example.com"
+        "email": "hello@example.com",
+        "openingHours": []
       },
       "search": {
         "allowIndexing": true,
@@ -25,9 +25,6 @@
         "consentBanner": true
       },
       "forms": {},
-      "publish": {
-        "destinations": []
-      },
       "allowedExternalUrls": []
     },
     "theme": {
@@ -237,6 +234,7 @@
           "h": 27
         }
       },
+      "ownColors": [],
       "fonts": {
         "heading": {
           "family": "Plus Jakarta Sans",
@@ -244,6 +242,10 @@
         },
         "body": {
           "family": "DM Sans",
+          "fallback": "sans-serif"
+        },
+        "accent": {
+          "family": "Plus Jakarta Sans",
           "fallback": "sans-serif"
         }
       },
@@ -343,7 +345,8 @@
           "props": {
             "id": "footer",
             "contentWidth": "wide",
-            "text": "Alex Morgan · Designer and illustrator"
+            "text": "Alex Morgan · Designer and illustrator",
+            "columns": []
           }
         }
       ]
@@ -367,6 +370,7 @@
             {
               "type": "Hero",
               "props": {
+                "id": "hero-10",
                 "variant": "split",
                 "colors": "page",
                 "title": "Hello, I'm Alex Morgan",
@@ -381,12 +385,14 @@
                 "image": {
                   "mediaId": "17sEwJXo82O6Coqq"
                 },
-                "id": "hero-10"
+                "overlay": "70",
+                "overlayColor": "neutral"
               }
             },
             {
               "type": "Stats",
               "props": {
+                "id": "stats-11",
                 "variant": "row",
                 "colors": "inverse",
                 "title": "In numbers",
@@ -416,13 +422,13 @@
                       "label": "regular clients"
                     }
                   }
-                ],
-                "id": "stats-11"
+                ]
               }
             },
             {
               "type": "Features",
               "props": {
+                "id": "features-12",
                 "variant": "cards",
                 "colors": "page",
                 "title": "What I can do for you",
@@ -456,13 +462,13 @@
                     }
                   }
                 ],
-                "id": "features-12",
                 "hover": "lift"
               }
             },
             {
               "type": "Testimonials",
               "props": {
+                "id": "testimonials-13",
                 "variant": "cards",
                 "colors": "page",
                 "title": "What clients say",
@@ -494,13 +500,13 @@
                       "role": "Editor, Little Acorn Books"
                     }
                   }
-                ],
-                "id": "testimonials-13"
+                ]
               }
             },
             {
               "type": "CallToAction",
               "props": {
+                "id": "calltoaction-14",
                 "variant": "banner",
                 "colors": "inverse",
                 "title": "Have a project in mind?",
@@ -510,8 +516,7 @@
                   "kind": "page",
                   "pageId": "nSol0HopYKvtpYSy",
                   "newTab": false
-                },
-                "id": "calltoaction-14"
+                }
               }
             }
           ]
@@ -556,7 +561,8 @@
                       "text": "<p>It may have moved or been renamed. Use the menu above to find what you're looking for.</p>"
                     }
                   }
-                ]
+                ],
+                "contentWidth": "medium"
               }
             }
           ]
@@ -580,19 +586,20 @@
             {
               "type": "TextImage",
               "props": {
+                "id": "textimage-15",
                 "variant": "imageLeft",
                 "colors": "page",
                 "title": "About me",
                 "text": "<p>I'm a designer and illustrator working from a small studio by the river. I grew up drawing on everything, and I still start every project with a pencil.</p><p>I work best with people who care about what they make: bakers, makers, shop owners and small teams. I keep things simple, explain my choices, and stay in touch from the first call to the last file.</p>",
                 "image": {
                   "mediaId": "UhhqOwXG7qQQnUdF"
-                },
-                "id": "textimage-15"
+                }
               }
             },
             {
               "type": "Features",
               "props": {
+                "id": "features-16",
                 "variant": "list",
                 "colors": "page",
                 "title": "Experience",
@@ -625,17 +632,16 @@
                       "text": "<p>Studied type, print and illustration, with a final project on hand-painted shop signs.</p>"
                     }
                   }
-                ],
-                "id": "features-16"
+                ]
               }
             },
             {
               "type": "TextSection",
               "props": {
+                "id": "textsection-17",
                 "colors": "inverse",
                 "title": "Skills and tools",
-                "text": "<p>Logo and brand design · Web design · Illustration, by hand and on screen · Print and packaging · Sign painting</p><p>Figma · Adobe Illustrator and Photoshop · Procreate · Webforge</p>",
-                "id": "textsection-17"
+                "text": "<p>Logo and brand design · Web design · Illustration, by hand and on screen · Print and packaging · Sign painting</p><p>Figma · Adobe Illustrator and Photoshop · Procreate · Webforge</p>"
               }
             }
           ]
@@ -659,6 +665,7 @@
             {
               "type": "Gallery",
               "props": {
+                "id": "gallery-18",
                 "variant": "grid",
                 "colors": "page",
                 "title": "Selected work",
@@ -723,13 +730,13 @@
                       "caption": "A menu and branding for a neighbourhood café"
                     }
                   }
-                ],
-                "id": "gallery-18"
+                ]
               }
             },
             {
               "type": "CallToAction",
               "props": {
+                "id": "calltoaction-19",
                 "variant": "split",
                 "colors": "inverse",
                 "title": "Like what you see?",
@@ -740,7 +747,7 @@
                   "pageId": "nSol0HopYKvtpYSy",
                   "newTab": false
                 },
-                "id": "calltoaction-19"
+                "contentWidth": "wide"
               }
             }
           ]
@@ -764,24 +771,24 @@
             {
               "type": "ContactForm",
               "props": {
+                "id": "contactform-20",
                 "colors": "page",
                 "title": "Let's talk",
                 "text": "<p>Tell me a little about your project and when you need it. I reply within two working days.</p>",
                 "askPhone": false,
-                "buttonLabel": "Send message",
-                "id": "contactform-20"
+                "buttonLabel": "Send message"
               }
             },
             {
               "type": "ContactDetails",
               "props": {
+                "id": "contactdetails-21",
                 "variant": "stacked",
                 "colors": "inverse",
                 "title": "Or write to me",
                 "text": "<p>I'm happy to meet for a coffee if you're nearby.</p>",
                 "showHours": false,
-                "showContact": true,
-                "id": "contactdetails-21"
+                "showContact": true
               }
             }
           ]
@@ -808,30 +815,31 @@
       "items": [
         {
           "id": "XsCQhBDAQZocCrp8",
+          "hidden": false,
           "kind": "page",
-          "pageId": "F0FsPQtiejn9HlKU",
-          "hidden": false
+          "pageId": "F0FsPQtiejn9HlKU"
         },
         {
           "id": "9m4UKtgAyj3RpTIk",
+          "hidden": false,
           "kind": "page",
-          "pageId": "f6YidfNWtilI2x4W",
-          "hidden": false
+          "pageId": "f6YidfNWtilI2x4W"
         },
         {
           "id": "X7gnTNmAjNbKwXps",
+          "hidden": false,
           "kind": "page",
-          "pageId": "GK87jx1B0n7wMn7F",
-          "hidden": false
+          "pageId": "GK87jx1B0n7wMn7F"
         },
         {
           "id": "G6lWAJofBulaEek9",
+          "hidden": false,
           "kind": "page",
-          "pageId": "nSol0HopYKvtpYSy",
-          "hidden": false
+          "pageId": "nSol0HopYKvtpYSy"
         }
       ]
     },
-    "sharedSections": {}
+    "sharedSections": {},
+    "collections": {}
   }
 }

@@ -1,6 +1,6 @@
 import { writeSync } from "node:fs";
 import { SiteFileWriter } from "../../src/index.js";
-import { HOLDING } from "./child-writer.js";
+import { holdInTransaction } from "./hold.js";
 
 // Child process for crash tests (R13b): imports into the project at argv[2] through an asset
 // writer's connection of its own, as the storage writer thread does, in a tight loop until it is
@@ -20,17 +20,6 @@ const holdAt = process.argv[3] === undefined ? undefined : Number(process.argv[3
  * makes the same bytes.) */
 function blobOf(seq: number): Uint8Array {
   return new Uint8Array(2 * 1024 * 1024).fill(seq % 251);
-}
-
-/**
- * Waits where it's called, in the transaction `put` has open: `put` reads the asset's original
- * name as it writes the asset row, after the bytes, and so after SQLite has opened its journal.
- * Says so first, synchronously, so the parent sees it before it kills.
- */
-function holdInTransaction(): string {
-  writeSync(1, `${HOLDING}\n`);
-  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 120_000);
-  throw new Error("Held in the transaction for 2 minutes without being killed");
 }
 
 const writer = SiteFileWriter.open(path);

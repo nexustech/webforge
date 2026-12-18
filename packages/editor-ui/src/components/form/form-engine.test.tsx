@@ -3,7 +3,8 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { reason, t } from "@webforge/i18n";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { useState } from "react";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { z } from "zod";
 import { Dialog, DialogContent } from "../ui/dialog.js";
 import { FormDialog, FormPane } from "./form-dialog.js";
@@ -511,6 +512,7 @@ describe("Form (2.21)", () => {
               noneLabel: "None",
               options: [{ value: "shop", label: "shop", thumbnail: "test://shop" }],
               disabled: true,
+              disabledReason: reason("shell.disabled.layoutLocked"),
             },
           ],
           schema: z.unknown(),
@@ -581,7 +583,13 @@ describe("Form (2.21)", () => {
             { kind: "text", name: "note", label: "Note", optional: false },
             { kind: "number", name: "port", label: "Port", optional: true },
             // Fixed: not one to leave empty or fill in, though its schema allows empty.
-            { kind: "text", name: "slug", label: "File name", disabled: true },
+            {
+              kind: "text",
+              name: "slug",
+              label: "File name",
+              disabled: true,
+              disabledReason: reason("shell.disabled.layoutLocked"),
+            },
             // A choice always holds one.
             { kind: "select", name: "size", label: "Size", options: [{ label: "S", value: "s" }] },
           ],
@@ -821,6 +829,79 @@ describe("FormDialog (2.21, B4)", () => {
       await waitFor(() => expect(document.activeElement, how).toBe(name));
       cleanup();
     }
+  });
+
+  it("marks every problem a refused Save points to, one about a whole item too (#2612)", async () => {
+    type Hours = { readonly hours: readonly { id: string; opens: string; closes: string }[] };
+    // A problem about the item itself, which has two fields: it doesn't say which.
+    const hoursSpec: FormSpec<Hours, Hours> = {
+      fields: [
+        {
+          kind: "list",
+          name: "hours",
+          label: "Opening hours",
+          itemLabel: "Hours",
+          addLabel: "Add Hours",
+          removeLabel: (name) => `Remove ${name}`,
+          itemFields: [
+            { kind: "text", name: "opens", label: "Opens" },
+            { kind: "text", name: "closes", label: "Closes" },
+          ],
+        },
+      ],
+      schema: {
+        "~standard": {
+          validate: () => ({ issues: [{ path: ["hours", 0], message: "These hours overlap" }] }),
+        },
+      },
+      toModel: (values) => values,
+    };
+    const onSave = vi.fn();
+    const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
+    onTestFinished(() => scrolled.mockRestore());
+    render(
+      <FormDialog
+        open
+        title="Contact"
+        confirm="Save"
+        spec={hoursSpec}
+        initial={{ hours: [{ id: "a", opens: "09:00", closes: "17:00" }] }}
+        onSave={onSave}
+        onCancel={vi.fn()}
+      />,
+    );
+    await userEvent.setup({ delay: null }).click(screen.getByRole("button", { name: "Save" }));
+
+    expect(onSave).not.toHaveBeenCalled();
+    const said = screen.getAllByRole("alert").map((alert) => alert.textContent);
+    expect(said).toContain(t("ui.form.fixErrors"));
+    // Once, above the fields: it doesn't say which of the item's fields, so none is marked.
+    expect(said.filter((text) => text === "These hours overlap")).toHaveLength(1);
+    expect(document.querySelectorAll('[aria-invalid="true"]')).toHaveLength(0);
+    // With nothing to focus, Save brings the problems above the fields into view.
+    await waitFor(() => expect(scrolled).toHaveBeenCalled());
+    expect(scrolled.mock.contexts.at(-1)).toHaveProperty("textContent", "These hours overlap");
+  });
+
+  it("says a text too long itself, from the schema's limit, before the form's own reason (#2231)", async () => {
+    const holdSave = vi.fn((_values: Values, problems: readonly unknown[]) =>
+      problems.length > 0 ? reason("form.held.noName") : false,
+    );
+    const user = dialog({ ...spec, holdSave });
+    const save = screen.getByRole("button", { name: "Save" });
+    await user.click(screen.getByRole("tab", { name: "Contact" }));
+    await user.type(screen.getByRole("textbox", { name: /^Phone/ }), "0123456789");
+    expect(save.getAttribute("aria-disabled")).toBe("true");
+    expect(document.getElementById(save.getAttribute("aria-describedby") ?? "")?.textContent).toBe(
+      "“Phone” is too long: shorten it to 5 characters or fewer.",
+    );
+    // Its own reason is the form's for the rest.
+    await user.clear(screen.getByRole("textbox", { name: /^Phone/ }));
+    await user.click(screen.getByRole("tab", { name: "General" }));
+    await user.clear(screen.getByRole("textbox", { name: "Site name" }));
+    expect(document.getElementById(save.getAttribute("aria-describedby") ?? "")?.textContent).toBe(
+      "No name yet: type one first.",
+    );
   });
 
   it("keeps a held Save off, saying why, until the values can be saved (#1756)", async () => {
@@ -1133,6 +1214,109 @@ describe("FormPane (#1456)", () => {
     await user.click(screen.getByRole("button", { name: "Discard" }));
     expect(onClose).toHaveBeenCalledOnce();
     expect(onBack).not.toHaveBeenCalled();
+  });
+});
+
+describe("a save under way (#2522)", () => {
+  /** A form dialog whose saves wait on `onSave`'s answer. */
+  const saving = (onSave: () => void | Promise<unknown>) => {
+    render(
+      <FormDialog
+        open
+        title="Site Settings"
+        confirm="Save"
+        spec={spec}
+        initial={initial}
+        onSave={onSave}
+        onCancel={vi.fn()}
+      />,
+    );
+    return userEvent.setup({ delay: null });
+  };
+  const save = () => screen.getByRole("button", { name: "Save" });
+
+  it("sends one save for a double-click, or Enter pressed twice, until it's answered", async () => {
+    let answer = () => {};
+    const onSave = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          answer = resolve;
+        }),
+    );
+    const user = saving(onSave);
+
+    await user.dblClick(save());
+    await user.type(screen.getByRole("textbox", { name: "Site name" }), "{Enter}{Enter}");
+    expect(onSave).toHaveBeenCalledOnce();
+
+    await act(async () => answer());
+    await user.click(save());
+    expect(onSave).toHaveBeenCalledTimes(2);
+  });
+
+  it("lets Save be pressed again once a save fails", async () => {
+    let fail = () => {};
+    const onSave = vi.fn(
+      () =>
+        new Promise<void>((_, reject) => {
+          fail = () => reject(new Error("refused"));
+        }),
+    );
+    const user = saving(onSave);
+
+    await user.click(save());
+    await act(async () => fail());
+    await user.click(save());
+    expect(onSave).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows Save busy after a second, never off, its name kept", async () => {
+    vi.useFakeTimers();
+    try {
+      saving(() => new Promise<void>(() => {}));
+      fireEvent.click(save());
+      expect(save().getAttribute("aria-busy")).toBe("false");
+      act(() => vi.advanceTimersByTime(1_000));
+      expect(save().getAttribute("aria-busy")).toBe("true");
+      expect(save().getAttribute("aria-disabled")).toBeNull();
+      expect(save().querySelector("svg")).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("closes at once for a save that waits on nothing, and saves each time", async () => {
+    const onSave = vi.fn();
+    function Host() {
+      const [open, setOpen] = useState(true);
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>
+            Open
+          </button>
+          <FormDialog
+            open={open}
+            title="Site Settings"
+            confirm="Save"
+            spec={spec}
+            initial={initial}
+            onSave={() => {
+              onSave();
+              setOpen(false);
+            }}
+            onCancel={() => setOpen(false)}
+          />
+        </>
+      );
+    }
+    render(<Host />);
+    const user = userEvent.setup({ delay: null });
+
+    await user.click(save());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await user.click(screen.getByRole("button", { name: "Open" }));
+    await user.click(save());
+    expect(onSave).toHaveBeenCalledTimes(2);
   });
 });
 

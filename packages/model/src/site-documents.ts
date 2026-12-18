@@ -29,13 +29,13 @@ const SITE_FIELDS = keysOf(SITE_FIELD_SCHEMAS);
 type SiteField = (typeof SITE_FIELDS)[number];
 
 /**
- * What a {@link SiteDocument} can hold: the one list of document kinds, shared by storage and the
- * IPC layer.
+ * What a {@link SiteDocument} can hold: the one list of document kinds, which gives its `kind`'s
+ * type and which a change's `put` names ({@link siteDocumentChangeSchema}).
  */
-export const SITE_DOCUMENT_KINDS = ["site", ...PARTS, "page"] as const;
+const SITE_DOCUMENT_KINDS = ["site", ...PARTS, "page"] as const;
 
 /** What a {@link SiteDocument} holds. */
-export type SiteDocumentKind = (typeof SITE_DOCUMENT_KINDS)[number];
+type SiteDocumentKind = (typeof SITE_DOCUMENT_KINDS)[number];
 
 /**
  * One document of a site as `.wforge` stores it. A site is split into documents so a save writes

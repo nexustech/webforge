@@ -1,7 +1,7 @@
 import type { CanvasEngine } from "@webforge/engine";
-import { t } from "@webforge/i18n";
+import { reason, t } from "@webforge/i18n";
 import { COMMAND_IDS } from "../shell/command-ids.js";
-import type { CommandRegistry } from "../shell/commands.js";
+import { availability, type CommandRegistry, untilFirstUpdate } from "../shell/commands.js";
 import { similarTo, toggleSelectedHidden } from "./bulk-layers.js";
 import type { EditorSession } from "./editor-session.js";
 import {
@@ -14,6 +14,20 @@ import {
   toggleLayerHidden,
 } from "./layers.js";
 import { splitText } from "./split-text.js";
+
+/** What registering the element commands takes besides the registry and the session. */
+type ElementCommandsDeps = {
+  /** The canvas engine: the chip's Edit, Style and Hide, Alt + Enter's splits, and editing text. */
+  readonly engine: CanvasEngine;
+  /** Records the canvas's pending edits first. */
+  readonly beforeAction: () => void;
+  /** Opens the image picker for *Edit* on an image. */
+  readonly pickImage: (nodeId: string) => void;
+  /** Asks for a layer's name (*Rename…*, F2). */
+  readonly rename: (layer: Layer) => void;
+  /** Says why Mod + / can't hide or show the elements selected (1.31), or a split didn't happen. */
+  readonly notify: (message: string) => void;
+};
 
 /**
  * *Leave Off the Website*, or *Put Back on the Website* for an element that's off it (F-ED-27:
@@ -31,11 +45,7 @@ import { splitText } from "./split-text.js";
 export function registerElementCommands(
   registry: CommandRegistry,
   session: LayersSession & Pick<EditorSession, "selectElements">,
-  engine: CanvasEngine,
-  beforeAction: () => void,
-  pickImage: (nodeId: string) => void,
-  rename: (layer: Layer) => void,
-  notify: (message: string) => void = () => undefined,
+  { engine, beforeAction, pickImage, rename, notify }: ElementCommandsDeps,
 ): {
   readonly remove: () => void;
   readonly setLayoutLocked: (locked: boolean) => void;
@@ -64,12 +74,12 @@ export function registerElementCommands(
   /** The command's name, by what it will do (#1016). */
   const toggleLabel = () => t(putsBack() ? "canvas.putBack" : "canvas.leaveOff");
   const removeCommand = registry.register({
-    id: "edit.toggleHidden",
+    id: COMMAND_IDS.toggleHidden,
     label: toggleLabel(),
     menu: "edit",
     // Found by what it does, whichever name it has now.
     keywords: [t("canvas.leaveOff"), t("canvas.putBack"), t("canvas.hide"), t("canvas.show")],
-    enabled: false,
+    ...untilFirstUpdate(),
     run: () => {
       const { nodeId } = session.ui.getState();
       if (nodeId === null || locked) return;
@@ -88,10 +98,10 @@ export function registerElementCommands(
     return nodeId === null || others.length > 0 ? undefined : shownLayer(session, nodeId);
   };
   const removeRename = registry.register({
-    id: "edit.rename",
+    id: COMMAND_IDS.rename,
     label: t("canvas.rename"),
     menu: "edit",
-    enabled: false,
+    ...untilFirstUpdate(),
     run: () => {
       const layer = selectedLayer();
       if (layer !== undefined) rename(layer);
@@ -102,10 +112,10 @@ export function registerElementCommands(
     return nodeId === null ? undefined : similarTo(session, nodeId);
   };
   const removeSimilar = registry.register({
-    id: "edit.selectSimilar",
+    id: COMMAND_IDS.selectSimilar,
     label: t("canvas.selectSimilar"),
     menu: "edit",
-    enabled: false,
+    ...untilFirstUpdate(),
     run: () => {
       const ids = similar();
       if (ids !== undefined) session.selectElements(ids);
@@ -130,23 +140,24 @@ export function registerElementCommands(
     }
   });
   const update = () => {
+    // Each off says why (#1010, #2187); the refusals cover nothing selected, so an element they
+    // let through and it can't find isn't on the page.
+    const none = () => reason("shell.disabled.notOnPage");
     const hidable = canHide(session.ui.getState().nodeId);
-    registry.update("edit.toggleHidden", {
-      enabled: hidable,
+    registry.update(COMMAND_IDS.toggleHidden, {
+      ...availability(hidable ? undefined : (hideRefusal(session, locked) ?? none())),
       label: toggleLabel(),
-      disabledReason: hidable ? undefined : hideRefusal(session, locked),
     });
     // The layer is found once; why there's none only when there isn't (#1677).
     const layer = selectedLayer();
-    registry.update("edit.rename", {
-      enabled: layer !== undefined,
-      disabledReason: layer === undefined ? renameRefusal(session) : undefined,
-    });
-    const similarOn = similar() !== undefined;
-    registry.update("edit.selectSimilar", {
-      enabled: similarOn,
-      disabledReason: similarOn ? undefined : selectSimilarRefusal(session),
-    });
+    registry.update(
+      COMMAND_IDS.rename,
+      availability(layer === undefined ? (renameRefusal(session) ?? none()) : undefined),
+    );
+    registry.update(
+      COMMAND_IDS.selectSimilar,
+      availability(similar() === undefined ? (selectSimilarRefusal(session) ?? none()) : undefined),
+    );
   };
   update();
   // The selection, or the page under it, changes what can be hidden.

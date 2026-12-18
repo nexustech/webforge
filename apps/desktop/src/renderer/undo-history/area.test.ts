@@ -1,12 +1,9 @@
 import { createFakeEngine } from "@webforge/test-utils/renderer";
 import { describe, expect, it, vi } from "vitest";
-import type { EditorContext } from "../editor/areas.js";
-import { createPreviewStore } from "../editor/edit-previews.js";
 import { createEngineHost } from "../editor/engine-host.js";
-import { createImagePickRequests } from "../editor/image-picks.js";
-import { COMMAND_IDS } from "../shell/command-ids.js";
+import { COMMAND_IDS, type CommandId } from "../shell/command-ids.js";
+import { editorContextForTest } from "../testing/editor-context.js";
 import { registriesForTest, sessionWith } from "../testing/fixtures.js";
-import { fakePreloadApi } from "../testing/preload.js";
 import { undoHistoryArea } from "./area.js";
 
 function setUp() {
@@ -15,18 +12,8 @@ function setUp() {
   const session = sessionWith();
   const flush = vi.fn();
   engine.attach({ engine: createFakeEngine(), connection: { flush, disconnect: vi.fn() } });
-  const ctx: EditorContext = {
-    ...registries,
-    api: fakePreloadApi(),
-    session,
-    engine,
-    compileCss: async () => ({ status: "failed" }),
-    sectionPreviews: () => null,
-    editPreviews: createPreviewStore(),
-    dialogs: { nameSharedSection: vi.fn(), rename: vi.fn(), pickImage: vi.fn() },
-    imagePicks: createImagePickRequests(),
-  };
-  const enabled = (id: string) => registries.commands.get(id)?.enabled !== false;
+  const ctx = editorContextForTest({ ...registries, session, engine });
+  const enabled = (id: CommandId) => registries.commands.get(id)?.enabled !== false;
   const edit = () =>
     session.history.run("Removed a section", (draft) => {
       draft.pages[draft.homePageId]?.doc.content.pop();
@@ -57,7 +44,7 @@ describe("undoHistoryArea (#668)", () => {
     expect(enabled(COMMAND_IDS.undo)).toBe(false);
     expect(enabled(COMMAND_IDS.redo)).toBe(false);
     // Each says why it's off (#1010).
-    const reason = (id: string) => registries.commands.get(id)?.disabledReason;
+    const reason = (id: CommandId) => registries.commands.get(id)?.disabledReason;
     expect([reason(COMMAND_IDS.undo), reason(COMMAND_IDS.redo)]).toEqual([
       "Nothing to undo.",
       "Nothing to redo.",
@@ -76,7 +63,7 @@ describe("undoHistoryArea (#668)", () => {
   it("names the step Undo and Redo would take in their full labels, the button keeping its name (#1011, #1739)", () => {
     const { ctx, edit, session, registries } = setUp();
     undoHistoryArea.register(ctx);
-    const command = (id: string) => registries.commands.get(id);
+    const command = (id: CommandId) => registries.commands.get(id);
 
     expect(command(COMMAND_IDS.undo)?.fullLabel).toBeUndefined();
     edit();

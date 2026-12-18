@@ -1,6 +1,6 @@
 import type { EditorLevel } from "@webforge/editor-ui";
 import type { InsertPoint } from "@webforge/engine";
-import { type DisabledReasonText, reason, t } from "@webforge/i18n";
+import { type DisabledReasonText, t } from "@webforge/i18n";
 import type { SharedSectionsDoc } from "@webforge/model";
 import { emitter } from "@webforge/model/emitter";
 import { SquarePlusIcon } from "lucide-react";
@@ -10,6 +10,7 @@ import type { AddItem } from "../editor/add-item.js";
 import { disposers } from "../editor/disposers.js";
 import { currentPage } from "../editor/editor-session.js";
 import { quotedElementName } from "../editor/labels.js";
+import type { CommandId } from "../shell/command-ids.js";
 import { availability, type CommandRegistry } from "../shell/commands.js";
 import type { PanelRegistry } from "../shell/panels.js";
 import type { PreferencesStore } from "../shell/preferences-store.js";
@@ -19,11 +20,12 @@ import {
   type AddTab,
   addComponent,
   addItems,
+  addRefusal,
   addSharedCopy,
   addTargetFor,
   forLevel,
   noElementReason,
-  noElementsHint,
+  noElementWords,
   sharedSectionItems,
   suggestedItems,
   suggestedTypes,
@@ -60,6 +62,8 @@ type AddView = {
   readonly addable: string;
   /** Why no element can be added now, if none can (#1012). */
   readonly noElements: string;
+  /** The same in a reason's form, for each element's button then (#2187). */
+  readonly noElementReason: DisabledReasonText;
   readonly favourites: readonly string[];
 };
 
@@ -72,19 +76,19 @@ export type AddPanelRegistration = {
 };
 
 /** What registering the Add panel takes besides the panels and the session. */
-type AddPanelOptions = {
+export type AddPanelOptions = {
   /** Records the canvas's pending edits before each add. */
-  readonly flush?: () => void;
+  readonly flush: () => void;
   /** The canvas engine's `addDragSource`: lets the items be dragged onto the canvas. */
   readonly dragSource?: AddPanelProps["dragSource"];
   /** Rename and Delete for the shared sections listed (1.29). */
-  readonly sharedActions?: SharedSectionActions;
+  readonly sharedActions: SharedSectionActions;
   /** The person's favourites and recently added items (1.34, F-ED-26), saved in preferences. */
-  readonly preferences?: Pick<PreferencesStore, "getState" | "subscribe" | "change">;
+  readonly preferences: Pick<PreferencesStore, "getState" | "subscribe" | "change">;
   /** The command palette, which gets an *Add ‹item›* command for each item (UX-11). */
-  readonly commands?: CommandRegistry;
+  readonly commands: CommandRegistry;
   /** A section's larger preview, shown on hover or focus (UX-10). */
-  readonly preview?: (item: AddItem) => ReactNode;
+  readonly preview: (item: AddItem) => ReactNode;
 };
 
 /**
@@ -94,14 +98,7 @@ type AddPanelOptions = {
 export function registerAddPanel(
   panels: PanelRegistry,
   session: AddSession,
-  {
-    flush = () => undefined,
-    dragSource,
-    sharedActions,
-    preferences,
-    commands,
-    preview,
-  }: AddPanelOptions = {},
+  { flush, dragSource, sharedActions, preferences, commands, preview }: AddPanelOptions,
 ): AddPanelRegistration {
   const { history, ui, library } = session;
   const sections = addItems(library, "sections");
@@ -135,10 +132,9 @@ export function registerAddPanel(
     if (node === undefined) return null;
     return quotedElementName(node, library, history.document.getState().sharedSections);
   };
-  const noPreferences: AddPreferences = { favourites: [], recent: [] };
-  const prefs = () => preferences?.getState().preferences.add ?? noPreferences;
+  const prefs = () => preferences.getState().preferences.add;
   /** Simple or Advanced mode (F-ED-11): what's offered in Advanced mode only is left out in Simple. */
-  const level = () => preferences?.getState().preferences.editorLevel ?? "simple";
+  const level = () => preferences.getState().preferences.editorLevel;
   // Both tabs' items, rebuilt only when the shared sections, the favourites or the mode change.
   let listed:
     | {
@@ -197,6 +193,7 @@ export function registerAddPanel(
     const after = state.point?.after ?? null;
     const listed = items();
     const shown = { ...listed, elements: withSuggested(listed.elements) };
+    const noElement = noElementWords(session);
     const next: AddView = {
       tab: state.tab,
       sections: shown.sections,
@@ -207,7 +204,8 @@ export function registerAddPanel(
         .filter((item) => canAdd(item, point))
         .map((item) => item.type)
         .join(","),
-      noElements: noElementsHint(session),
+      noElements: noElement.hint,
+      noElementReason: noElement.reason,
       favourites: prefs().favourites,
     };
     if (
@@ -229,12 +227,12 @@ export function registerAddPanel(
     const stopListening = listeners.add(listener);
     const stopDocument = history.document.subscribe(listener);
     const stopUi = ui.subscribe(listener);
-    const stopPreferences = preferences?.subscribe(listener);
+    const stopPreferences = preferences.subscribe(listener);
     return () => {
       stopListening();
       stopDocument();
       stopUi();
-      stopPreferences?.();
+      stopPreferences();
     };
   };
 
@@ -245,7 +243,7 @@ export function registerAddPanel(
       item.sharedSectionId === undefined
         ? addComponent(session, item.type, point)
         : addSharedCopy(session, item.sharedSectionId, point);
-    if (added && preferences !== undefined) {
+    if (added) {
       const { favourites, recent } = prefs();
       const next = [item.type, ...recent.filter((key) => key !== item.type)];
       preferences.change({ add: { favourites, recent: next.slice(0, MAX_RECENT) } });
@@ -253,7 +251,6 @@ export function registerAddPanel(
     return added;
   };
   const toggleFavourite = (type: string) => {
-    if (preferences === undefined) return;
     const { favourites, recent } = prefs();
     const next = favourites.includes(type)
       ? favourites.filter((key) => key !== type)
@@ -277,22 +274,23 @@ export function registerAddPanel(
         }}
         canAdd={(type) => addable.has(type)}
         noElementsHint={shown.noElements}
+        noElementReason={shown.noElementReason}
         point={shown.point === undefined ? null : { after: shown.after }}
         onCancelPoint={() => setState({ point: null })}
         dragSource={dragSource}
         sharedActions={sharedActions}
-        favourites={
-          preferences === undefined
-            ? undefined
-            : { has: (type) => favourites.has(type), toggle: toggleFavourite }
-        }
+        favourites={{ has: (type) => favourites.has(type), toggle: toggleFavourite }}
         preview={preview}
       />
     );
   }
 
-  const stopPalette =
-    commands === undefined ? () => undefined : registerAddCommands(commands, items, canAdd, add);
+  const stopPalette = registerAddCommands({
+    registry: commands,
+    list: items,
+    isAddable: canAdd,
+    addItem: add,
+  });
 
   const remove = panels.register({
     id: ADD_PANEL_ID,
@@ -316,6 +314,20 @@ export function registerAddPanel(
     },
   };
 
+  /** What the command palette's *Add* group takes, inside {@link registerAddPanel}. */
+  type AddCommandsDeps = {
+    readonly registry: CommandRegistry;
+    /** The sections and elements the panel lists. */
+    readonly list: () => {
+      readonly sections: readonly AddItem[];
+      readonly elements: readonly AddItem[];
+    };
+    /** Whether an item has somewhere to go now. */
+    readonly isAddable: (item: AddItem) => boolean;
+    /** Adds it where a click in the panel would; false when it couldn't. */
+    readonly addItem: (item: AddItem) => boolean;
+  };
+
   /**
    * The command palette's *Add* group (UX-11): *Add ‹item›* for every section and element, and
    * *Add a copy of ‹name›* for every shared section, each adding where a click in the panel would
@@ -324,12 +336,12 @@ export function registerAddPanel(
    * doesn't take it, or, when no element can go anywhere, why not. Kept in step with the shared
    * sections and the page.
    */
-  function registerAddCommands(
-    registry: CommandRegistry,
-    list: () => { readonly sections: readonly AddItem[]; readonly elements: readonly AddItem[] },
-    isAddable: (item: AddItem) => boolean,
-    addItem: (item: AddItem) => boolean,
-  ): () => void {
+  function registerAddCommands({
+    registry,
+    list,
+    isAddable,
+    addItem,
+  }: AddCommandsDeps): () => void {
     const registered = new Map<
       string,
       { readonly remove: () => void; why: DisabledReasonText | undefined; label: string }
@@ -348,9 +360,12 @@ export function registerAddPanel(
       }
       // With no element able to go anywhere, an element's Add says why not, as the panel's hint
       // does; with some able to, one that can't says it doesn't fit (#1677, #2037).
-      const elementWhy = shownElements.some((item) => isAddable(item))
-        ? reason("add.notHere")
-        : noElementReason(session);
+      const someElement = shownElements.some((item) => isAddable(item));
+      let noElement: DisabledReasonText | undefined;
+      const noElementOnce = () => {
+        noElement ??= noElementReason(session);
+        return noElement;
+      };
       for (const [type, entry] of registered) {
         if (!unique.has(type)) {
           entry.remove();
@@ -358,9 +373,9 @@ export function registerAddPanel(
         }
       }
       for (const [type, { item, element }] of unique) {
-        const why = isAddable(item) ? undefined : element ? elementWhy : reason("add.notHere");
+        const why = isAddable(item) ? undefined : addRefusal(element, someElement, noElementOnce);
         const entry = registered.get(type);
-        const id = `add.item.${type}`;
+        const id: CommandId = `add.item.${type}`;
         // A shared section's name can change; a component's never does.
         const label =
           item.sharedSectionId === undefined
@@ -389,7 +404,7 @@ export function registerAddPanel(
     const stops = disposers(
       history.document.subscribe(sync),
       ui.subscribe(sync),
-      preferences?.subscribe(sync) ?? (() => undefined),
+      preferences.subscribe(sync),
     );
     return () => {
       stops.dispose();

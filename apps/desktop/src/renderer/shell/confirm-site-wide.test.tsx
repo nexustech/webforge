@@ -2,6 +2,7 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { askFirstForTest } from "../testing/fixtures.js";
 import { createCommandRegistry } from "./commands.js";
 import {
   createSiteWideConfirm,
@@ -19,12 +20,13 @@ const deletePage = (affectedPages: number) => ({
   confirm: "Delete Page",
   destructive: false,
   affectedPages,
+  skippable: false,
 });
 
 describe("Undo and Redo keys around a site-wide question (#1344)", () => {
   /** A confirmation whose hook (the version's saving) waits until `saved` is called. */
   function waitingForVersion() {
-    const confirm = createSiteWideConfirm();
+    const confirm = createSiteWideConfirm({ askFirst: () => true });
     let saved: () => void = () => undefined;
     confirm.setBeforeSiteWideAction(
       () =>
@@ -42,9 +44,14 @@ describe("Undo and Redo keys around a site-wide question (#1344)", () => {
 
   it("run at once while nothing is asked or waits", () => {
     const run = vi.fn((_command: string) => true);
-    expect(historyCommandMindingQuestions(createSiteWideConfirm(), "undo", run, new Set())).toBe(
-      true,
-    );
+    expect(
+      historyCommandMindingQuestions(
+        createSiteWideConfirm({ askFirst: () => true }),
+        "undo",
+        run,
+        new Set(),
+      ),
+    ).toBe(true);
     expect(run).toHaveBeenCalledWith("undo");
   });
 
@@ -133,10 +140,12 @@ describe("Undo and Redo keys around a site-wide question (#1344)", () => {
 
 describe("confirmSiteWide (D7)", () => {
   it("states how many pages change, and runs the hook before the confirmed action", async () => {
-    const confirm = createSiteWideConfirm();
+    const confirm = createSiteWideConfirm({ askFirst: () => true });
     const before = vi.fn();
     confirm.setBeforeSiteWideAction(before);
-    render(<SiteWideConfirmDialog confirm={confirm} />);
+    render(
+      <SiteWideConfirmDialog confirm={confirm} dontAskAgain={askFirstForTest().dontAskAgain} />,
+    );
 
     let answer: Promise<boolean> | undefined;
     act(() => {
@@ -153,8 +162,10 @@ describe("confirmSiteWide (D7)", () => {
   });
 
   it("shows each new picture an AI app's question names, small, with what it would be (UA-8)", () => {
-    const confirm = createSiteWideConfirm();
-    render(<SiteWideConfirmDialog confirm={confirm} />);
+    const confirm = createSiteWideConfirm({ askFirst: () => true });
+    render(
+      <SiteWideConfirmDialog confirm={confirm} dontAskAgain={askFirstForTest().dontAskAgain} />,
+    );
 
     act(() => {
       void confirm.confirmSiteWide({
@@ -163,6 +174,7 @@ describe("confirmSiteWide (D7)", () => {
         confirm: "Allow",
         destructive: false,
         affectedPages: 6,
+        skippable: false,
         pictures: [{ label: "Logo", src: "webforge-media://thumbnail/abc" }],
       });
     });
@@ -176,8 +188,10 @@ describe("confirmSiteWide (D7)", () => {
   });
 
   it("offers an AI app's question to let it work without asking, by keyboard too (5.35)", async () => {
-    const confirm = createSiteWideConfirm();
-    render(<SiteWideConfirmDialog confirm={confirm} />);
+    const confirm = createSiteWideConfirm({ askFirst: () => true });
+    render(
+      <SiteWideConfirmDialog confirm={confirm} dontAskAgain={askFirstForTest().dontAskAgain} />,
+    );
     const allowAlways = vi.fn();
 
     let answer: Promise<boolean> | undefined;
@@ -201,10 +215,12 @@ describe("confirmSiteWide (D7)", () => {
   });
 
   it("resolves false when cancelled, without the hook; one page is said so", async () => {
-    const confirm = createSiteWideConfirm();
+    const confirm = createSiteWideConfirm({ askFirst: () => true });
     const before = vi.fn();
     confirm.setBeforeSiteWideAction(before);
-    render(<SiteWideConfirmDialog confirm={confirm} />);
+    render(
+      <SiteWideConfirmDialog confirm={confirm} dontAskAgain={askFirstForTest().dontAskAgain} />,
+    );
 
     let answer: Promise<boolean> | undefined;
     act(() => {
@@ -220,7 +236,7 @@ describe("confirmSiteWide (D7)", () => {
   });
 
   it("cancels a question still open when another comes, and never lets a failed hook block", async () => {
-    const confirm = createSiteWideConfirm();
+    const confirm = createSiteWideConfirm({ askFirst: () => true });
     const remove = confirm.setBeforeSiteWideAction(() => Promise.reject(new Error("no version")));
 
     const first = confirm.confirmSiteWide(deletePage(2));
@@ -238,7 +254,7 @@ describe("confirmSiteWide (D7)", () => {
   });
 
   it("runs the hook before a change that asks no question, which a failed hook never blocks (4.6)", async () => {
-    const confirm = createSiteWideConfirm();
+    const confirm = createSiteWideConfirm({ askFirst: () => true });
     const before = vi.fn();
     const remove = confirm.setBeforeSiteWideAction(before);
     const fonts = {
@@ -246,6 +262,7 @@ describe("confirmSiteWide (D7)", () => {
       confirm: "Changed fonts",
       destructive: false,
       affectedPages: 4,
+      skippable: false,
     };
 
     await confirm.beforeUnaskedChange(fonts);
@@ -260,7 +277,7 @@ describe("confirmSiteWide (D7)", () => {
   });
 
   it("says a change waits for its version, asked or not, till it's saved or fails (#1949)", async () => {
-    const confirm = createSiteWideConfirm();
+    const confirm = createSiteWideConfirm({ askFirst: () => true });
     let save: (ok: boolean) => void = () => undefined;
     confirm.setBeforeSiteWideAction(
       () =>
@@ -275,6 +292,7 @@ describe("confirmSiteWide (D7)", () => {
       confirm: "Changed fonts",
       destructive: false,
       affectedPages: 4,
+      skippable: false,
     };
     expect(confirm.savingFirst()).toBe(false);
 
@@ -298,7 +316,7 @@ describe("confirmSiteWide (D7)", () => {
   });
 
   it("pauses the window's commands while it asks, so nothing changes the site meanwhile", () => {
-    const confirm = createSiteWideConfirm();
+    const confirm = createSiteWideConfirm({ askFirst: () => true });
     const registry = createCommandRegistry();
     const undo = vi.fn();
     registry.register({ id: "edit.undo", label: "Undo", run: undo });
@@ -317,7 +335,7 @@ describe("confirmSiteWide (D7)", () => {
   });
 
   it("keeps Undo paused until the answered change has its version, so Undo never lands first (4.6)", async () => {
-    const confirm = createSiteWideConfirm();
+    const confirm = createSiteWideConfirm({ askFirst: () => true });
     const registry = createCommandRegistry();
     registry.register({ id: "edit.undo", label: "Undo", run: vi.fn() });
     pauseCommandsWhileAsking(confirm, registry);
@@ -353,5 +371,78 @@ describe("confirmSiteWide (D7)", () => {
     saved();
     await unasked;
     expect(confirm.busy()).toBe(false);
+  });
+});
+
+describe("Ask before changes that reach beyond this page, off (#2543)", () => {
+  const skippable = { ...deletePage(6), skippable: true };
+
+  it("makes a skippable change without asking, after the same version, telling who listens first", async () => {
+    let askFirst = false;
+    const confirm = createSiteWideConfirm({ askFirst: () => askFirst });
+    const order: string[] = [];
+    confirm.setBeforeSiteWideAction((_action, { asked }) => {
+      order.push(`version (asked: ${String(asked)})`);
+    });
+    confirm.onSkipped((action) => order.push(`skipped ${action.confirm}`));
+    render(
+      <SiteWideConfirmDialog confirm={confirm} dontAskAgain={askFirstForTest().dontAskAgain} />,
+    );
+
+    let answer: Promise<boolean> | undefined;
+    act(() => {
+      answer = confirm.confirmSiteWide(skippable);
+    });
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    await expect(answer).resolves.toBe(true);
+    // The version a question's answer saves, then the notice, then the change (the caller's).
+    expect(order).toEqual(["version (asked: true)", "skipped Delete Page"]);
+
+    // Turned back on in Settings: the next question asks, with no restart.
+    askFirst = true;
+    act(() => {
+      void confirm.confirmSiteWide(skippable);
+    });
+    expect(screen.getByRole("alertdialog", { name: "Delete page 'About'?" })).toBeTruthy();
+    expect(order).toHaveLength(2);
+  });
+
+  it("still asks what Undo can't bring back, and what isn't skippable (an AI app's)", () => {
+    const confirm = createSiteWideConfirm({ askFirst: () => false });
+    const skipped = vi.fn();
+    confirm.onSkipped(skipped);
+
+    void confirm.confirmSiteWide({ ...skippable, destructive: true });
+    expect(confirm.current()?.destructive).toBe(true);
+    void confirm.confirmSiteWide(deletePage(6));
+    expect(confirm.current()?.skippable).toBe(false);
+    expect(skipped).not.toHaveBeenCalled();
+  });
+
+  it("offers Don't ask me again only on a question the preference could skip", async () => {
+    const confirm = createSiteWideConfirm({ askFirst: () => true });
+    const dontAskAgain = vi.fn();
+    render(
+      <SiteWideConfirmDialog
+        confirm={confirm}
+        dontAskAgain={{ label: "Don't ask me again", onConfirmed: dontAskAgain }}
+      />,
+    );
+    const tick = () => screen.queryByRole("checkbox", { name: "Don't ask me again" });
+
+    for (const action of [deletePage(6), { ...skippable, destructive: true }]) {
+      act(() => {
+        void confirm.confirmSiteWide(action);
+      });
+      expect(tick()).toBeNull();
+    }
+    let answer: Promise<boolean> | undefined;
+    act(() => {
+      answer = confirm.confirmSiteWide(skippable);
+    });
+    await userEvent.click(tick() as HTMLElement);
+    await userEvent.click(screen.getByRole("button", { name: "Delete Page" }));
+    await expect(answer).resolves.toBe(true);
+    expect(dontAskAgain).toHaveBeenCalledOnce();
   });
 });

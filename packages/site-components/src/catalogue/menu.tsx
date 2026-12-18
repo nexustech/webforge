@@ -1,9 +1,10 @@
 import { t } from "@webforge/i18n/components";
 import type { ReactNode } from "react";
+import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
-import { contentWidthClass, defineSection } from "../frame.js";
-import type { ComponentDef } from "../library.js";
-import { BodyText, LEAD_TEXT_CLASSES, SectionIntro, SectionTitle } from "../typography.js";
+import { contentWidthClass, defineSection, TEXT_FIELD, TITLE_FIELD } from "../frame.js";
+import { starterItems } from "../section-items.js";
+import { BodyText, LEAD_TEXT_CLASSES, SectionHeader, SectionTitle } from "../typography.js";
 
 /** The starter menu: two groups of a café's dishes and drinks, each a key for its words. */
 const STARTER_ITEMS = [
@@ -46,8 +47,8 @@ const menu = defineSection({
   name: "food-menu",
   category: t("category.pricing"),
   fields: {
-    title: { kind: "text", label: t("field.title"), inline: true },
-    text: { kind: "richtext", label: t("field.text"), inline: true },
+    title: TITLE_FIELD,
+    text: TEXT_FIELD,
     items: { kind: "slot", label: t("field.menuItems"), allow: ["MenuItem"] },
   },
   defaults: {
@@ -55,27 +56,22 @@ const menu = defineSection({
     contentWidth: "narrow",
     title: t("starter.menuTitle"),
     text: `<p>${t("starter.menuText")}</p>`,
-    items: STARTER_ITEMS.map((item, index) => ({
-      type: "MenuItem",
-      // Placing the section gives every item an id of its own.
-      props: {
-        id: `menu-item-${index}`,
+    items: starterItems(
+      "MenuItem",
+      "menu-item",
+      STARTER_ITEMS.map((item) => ({
         heading: item.heading === undefined ? "" : t(item.heading),
         name: t(item.name),
         price: t(item.price),
         description: `<p>${t(item.description)}</p>`,
-      },
-    })),
+      })),
+    ),
   },
-  frame: () => "bg-base-100",
   render: ({ values, slots }) => {
     const Items = slots.items;
     return (
       <div className={`mx-auto ${contentWidthClass(values.contentWidth)} space-y-8`}>
-        <div className="text-center">
-          <SectionTitle>{values.title}</SectionTitle>
-          <SectionIntro className="mt-4">{values.text}</SectionIntro>
-        </div>
+        <SectionHeader title={values.title} text={values.text} align="centre" />
         <Items className="grid gap-6" />
       </div>
     );

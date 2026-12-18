@@ -23,8 +23,10 @@ import {
 import { disposers } from "../editor/disposers.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { type FieldTarget, fieldTarget, nearestHolder } from "../editor/field-target.js";
+import { oneElementRefusal } from "../editor/selection.js";
 import { inDesign, type SharedRegion, shownLayout } from "../editor/shared-layout.js";
-import type { CommandRegistry } from "../shell/commands.js";
+import { COMMAND_IDS } from "../shell/command-ids.js";
+import { availability, type CommandRegistry, untilFirstUpdate } from "../shell/commands.js";
 import type { SiteWideConfirm } from "../shell/confirm-site-wide.js";
 
 /** The option group every section and element has (2.22): its fields are the look. */
@@ -51,19 +53,32 @@ export function lookFieldsOf(component: ComponentDef): string[] {
  * Why *Style This…* and *Apply Look to All Like It* can't act on the selected element, while they
  * can't (#1801): Content mode locks the layout (M3); the shared Header or Footer has no look for
  * its kind, but a Style tab of its own; a part of one (its menu, a Footer column) is styled with
- * it; a child item on a page (a List item) is styled through what holds it (#1815). No reason with
- * nothing selected, as for Rename.
+ * it; a child item on a page (a List item) is styled through what holds it (#1815). With nothing
+ * selected, or several, it says so (#2187); none while it can act.
  */
 export function ownLookRefusal(
   site: SiteDoc,
   library: ComponentLibrary,
-  { pageId, nodeId }: { readonly pageId: PageId; readonly nodeId: string | null },
+  {
+    pageId,
+    nodeId,
+    others = [],
+  }: {
+    readonly pageId: PageId;
+    readonly nodeId: string | null;
+    /** The rest of a selection of several: *Style This…* styles one (1.31). */
+    readonly others?: readonly string[];
+  },
   locked: boolean,
 ): DisabledReasonText | undefined {
-  if (nodeId === null) return undefined;
+  // Nothing selected, or several: Style This… styles one (#2187).
+  const one = oneElementRefusal({ nodeId, others }, true);
+  if (one !== undefined) return one;
   if (locked) return reason("shell.disabled.layoutLocked");
   const target = fieldTarget(site, library, pageId, nodeId);
-  if (target === undefined || lookFieldsOf(target.component).length > 0) return undefined;
+  // One selected but found nowhere isn't on the page (#2251), as Notes and Help for This Element say.
+  if (target === undefined) return reason("shell.disabled.notOnPage");
+  if (lookFieldsOf(target.component).length > 0) return undefined;
   if (target.region !== undefined) {
     const region = t(`canvas.sharedRegion.${target.region}`);
     const key =
@@ -71,11 +86,13 @@ export function ownLookRefusal(
     return reason(key, { region });
   }
   // A child item (a List item, an FAQ's Question) is styled through what holds it. Only a child:
-  // an element without a look would be styled nowhere, and its holder's style isn't its own.
-  if (target.component.place !== "child") return undefined;
-  const holder = nearestHolder(library, target, (component) => lookFieldsOf(component).length > 0);
+  // an element without a look is styled nowhere, and its holder's style isn't its own.
+  const holder =
+    target.component.place === "child"
+      ? nearestHolder(library, target, (component) => lookFieldsOf(component).length > 0)
+      : undefined;
   return holder === undefined
-    ? undefined
+    ? reason("style.command.none")
     : reason("style.command.inParent", { parent: holder.label });
 }
 
@@ -402,39 +419,39 @@ export function lookConfirmation(change: LookChange, scope: LookScope) {
     description: [changes, ...hidden, ...reach].join(" "),
     confirm: t("look.confirm.apply"),
     destructive: false,
+    skippable: true,
     affectedPages: change.pages.length,
   };
 }
 
 /** The commands' ids, for the Edit menu, the element menu and the Appearance group's menu. */
 export const LOOK_COMMANDS = {
-  page: "edit.applyLookOnPage",
-  site: "edit.applyLookOnSite",
+  page: COMMAND_IDS.applyLookOnPage,
+  site: COMMAND_IDS.applyLookOnSite,
 } as const;
 
 /**
  * Gives every other element of the selected one's kind its look, in `scope` (2.27, ST-4). A change
- * that reaches a page other than the one shown asks first, saying how many elements change (D7),
- * and without `siteWide` to ask with, doesn't happen; one on this page alone happens at once.
+ * that reaches a page other than the one shown asks first, saying how many elements change (D7);
+ * one on this page alone happens at once.
  * Either way it is one undo step. When every one has the look already, `notify` says so. Resolves
  * whether anything changed.
  */
 export function applyLookToAll(
   session: LookSession,
   scope: LookScope,
-  siteWide: Pick<SiteWideConfirm, "confirmSiteWide"> | undefined,
-  notify?: (message: string) => void,
+  siteWide: Pick<SiteWideConfirm, "confirmSiteWide">,
+  notify: (message: string) => void,
 ): Promise<boolean> {
   const change = lookChange(session, scope);
   if (change === undefined) return Promise.resolve(false);
   if (change.targets.length === 0) {
-    notify?.(t(`look.same.${scope}`, { item: change.item }));
+    notify(t(`look.same.${scope}`, { item: change.item }));
     return Promise.resolve(false);
   }
   const { pageId } = session.ui.getState();
   const elsewhere = change.pages.some((page) => page !== pageId);
   if (!elsewhere) return Promise.resolve(applyLook(session, change));
-  if (siteWide === undefined) return Promise.resolve(false);
   const asked = session.history.document.getState();
   return siteWide.confirmSiteWide(lookConfirmation(change, scope)).then((confirmed) => {
     // Only on the site it asked about; commands are paused while it asks.
@@ -442,6 +459,16 @@ export function applyLookToAll(
     return applyLook(session, change);
   });
 }
+
+/** What Apply Look's commands take besides the registry and the session. */
+type LookCommandsDeps = {
+  /** Records the canvas's pending edits first. */
+  readonly beforeAction: () => void;
+  /** Asks before a look goes to every page (D7). */
+  readonly siteWide: Pick<SiteWideConfirm, "confirmSiteWide">;
+  /** Says when every one has the look already. */
+  readonly notify: (message: string) => void;
+};
 
 /**
  * Registers *Apply Look to Every ‹kind› on This Page* and *… on the Site* (2.27, ST-4) in the Edit
@@ -452,9 +479,7 @@ export function applyLookToAll(
 export function registerLookCommands(
   registry: CommandRegistry,
   session: LookSession,
-  beforeAction: () => void,
-  siteWide: Pick<SiteWideConfirm, "confirmSiteWide"> | undefined,
-  notify?: (message: string) => void,
+  { beforeAction, siteWide, notify }: LookCommandsDeps,
 ): { readonly remove: () => void; readonly setLayoutLocked: (locked: boolean) => void } {
   let locked = false;
   // What the commands were last set for: found again only when the document, the page, the
@@ -478,14 +503,11 @@ export function registerLookCommands(
       target !== undefined && lookFieldsOf(target.component).length > 0
         ? target.component.label
         : undefined;
-    const enabled = !locked && item !== undefined;
-    const disabledReason = enabled
-      ? undefined
-      : ownLookRefusal(site, session.library, { pageId, nodeId }, locked);
+    // None exactly when it can act: not locked, on a kind with a look.
+    const off = ownLookRefusal(site, session.library, { pageId, nodeId }, locked);
     for (const scope of ["page", "site"] as const) {
       registry.update(LOOK_COMMANDS[scope], {
-        enabled,
-        disabledReason,
+        ...availability(off),
         label:
           item === undefined
             ? t(`edit.applyLook.${scope}.any`)
@@ -499,7 +521,7 @@ export function registerLookCommands(
         id: LOOK_COMMANDS[scope],
         label: t(`edit.applyLook.${scope}.any`),
         menu: "edit",
-        enabled: false,
+        ...untilFirstUpdate(),
         run: () => {
           if (locked) return;
           beforeAction();

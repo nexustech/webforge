@@ -9,41 +9,16 @@ import {
   type MenuPoint,
   MenuPointTrigger,
   menuPointWithin,
-  reasonRow,
+  reasonsShown,
   useMenuClearance,
   useMenuDialog,
 } from "@webforge/editor-ui";
-import { type DisabledReasonText, t } from "@webforge/i18n";
-import { useLayoutEffect, useState } from "react";
-import { CommandLabel, commandRowProps } from "../shell/CommandLabel.js";
+import { type DisabledReasonText, reason, t } from "@webforge/i18n";
+import { Fragment, useEffect, useEffectEvent, useLayoutEffect, useState } from "react";
+import { CommandLabel, commandItemProps, reasonOf } from "../shell/CommandLabel.js";
 import { useCommand, useCommandRegistry } from "../shell/command-context.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import type { Command } from "../shell/commands.js";
-
-/**
- * The commands the element menu runs, in its order (1.35). They are the Edit menu's own, so an item
- * has the same label, shortcut, confirmations (D7) and undo step, and is off when its command is.
- */
-export const ELEMENT_MENU_COMMANDS = {
-  duplicate: "edit.duplicate",
-  cut: "edit.cut",
-  copy: "edit.copy",
-  paste: "edit.paste",
-  pasteLinked: "edit.pasteLinked",
-  styleThis: COMMAND_IDS.styleThis,
-  copyStyle: "edit.copyStyle",
-  pasteStyle: "edit.pasteStyle",
-  applyLookOnPage: "edit.applyLookOnPage",
-  applyLookOnSite: "edit.applyLookOnSite",
-  saveShared: "edit.saveSharedSection",
-  detachShared: "edit.detachSharedSection",
-  selectSimilar: "edit.selectSimilar",
-  selectParent: "edit.selectParent",
-  note: COMMAND_IDS.note,
-  resolveNote: COMMAND_IDS.resolveNote,
-  help: COMMAND_IDS.helpForElement,
-  remove: "edit.delete",
-} as const;
 
 /** The gap between the point and the menu, on the side it opens to. */
 const SIDE_OFFSET = 4;
@@ -53,6 +28,20 @@ const SIDE_OFFSET = 4;
  * opening beside the pointer (#1713, #1771), or the point moved into the window (#1771).
  */
 type Placement = { readonly at: MenuPoint; readonly side: "bottom" | "right" };
+
+/**
+ * A row of the menu: Rename, or a command, run at once or once the menu has closed (its dialog,
+ * as *Style this…* and *Add Note…* open theirs). `separated` draws a separator above it.
+ */
+type Row =
+  | { readonly kind: "rename"; readonly separated: false }
+  | {
+      readonly kind: "command";
+      readonly command: Command;
+      readonly separated: boolean;
+      readonly viaDialog: boolean;
+      readonly destructive: boolean;
+    };
 
 /** Props of {@link ElementMenu}. */
 export type ElementMenuProps = {
@@ -94,44 +83,101 @@ export function ElementMenu({
   // Rename and Style this… open their dialogs as the other menus open theirs: once the menu has
   // closed.
   const menuDialog = useMenuDialog<() => void>((open) => open());
-  const duplicate = useCommand(ELEMENT_MENU_COMMANDS.duplicate);
-  const save = useCommand(ELEMENT_MENU_COMMANDS.saveShared);
-  const detach = useCommand(ELEMENT_MENU_COMMANDS.detachShared);
-  const remove = useCommand(ELEMENT_MENU_COMMANDS.remove);
-  const selectSimilar = useCommand(ELEMENT_MENU_COMMANDS.selectSimilar);
-  const selectParent = useCommand(ELEMENT_MENU_COMMANDS.selectParent);
-  const cut = useCommand(ELEMENT_MENU_COMMANDS.cut);
-  const copy = useCommand(ELEMENT_MENU_COMMANDS.copy);
-  const paste = useCommand(ELEMENT_MENU_COMMANDS.paste);
-  const pasteLinked = useCommand(ELEMENT_MENU_COMMANDS.pasteLinked);
+  // Radix tells a menu opened by its `open` prop nothing, so each right-click, a new point, says it
+  // opened: one opened again as it fades out opens a dialog still waiting at once (#2397).
+  const opened = useEffectEvent(() => menuDialog.onOpenChange(true));
+  useEffect(() => {
+    if (at !== null) opened();
+  }, [at]);
+  // The Edit menu's own commands (1.35), so an item has the same label, shortcut, confirmations
+  // (D7) and undo step, and is off when its command is.
+  const duplicate = useCommand(COMMAND_IDS.duplicate);
+  const save = useCommand(COMMAND_IDS.saveSharedSection);
+  const detach = useCommand(COMMAND_IDS.detachSharedSection);
+  const remove = useCommand(COMMAND_IDS.delete);
+  const selectSimilar = useCommand(COMMAND_IDS.selectSimilar);
+  const selectParent = useCommand(COMMAND_IDS.selectParent);
+  const cut = useCommand(COMMAND_IDS.cut);
+  const copy = useCommand(COMMAND_IDS.copy);
+  const paste = useCommand(COMMAND_IDS.paste);
+  const pasteLinked = useCommand(COMMAND_IDS.pasteLinked);
   const clipboard = [cut, copy, paste, pasteLinked];
-  const copyStyle = useCommand(ELEMENT_MENU_COMMANDS.copyStyle);
-  const pasteStyle = useCommand(ELEMENT_MENU_COMMANDS.pasteStyle);
-  const applyLookOnPage = useCommand(ELEMENT_MENU_COMMANDS.applyLookOnPage);
-  const applyLookOnSite = useCommand(ELEMENT_MENU_COMMANDS.applyLookOnSite);
-  const styleThis = useCommand(ELEMENT_MENU_COMMANDS.styleThis);
-  const help = useCommand(ELEMENT_MENU_COMMANDS.help);
-  const note = useCommand(ELEMENT_MENU_COMMANDS.note);
-  const resolveNote = useCommand(ELEMENT_MENU_COMMANDS.resolveNote);
+  const copyStyle = useCommand(COMMAND_IDS.copyStyle);
+  const pasteStyle = useCommand(COMMAND_IDS.pasteStyle);
+  const applyLookOnPage = useCommand(COMMAND_IDS.applyLookOnPage);
+  const applyLookOnSite = useCommand(COMMAND_IDS.applyLookOnSite);
+  const styleThis = useCommand(COMMAND_IDS.styleThis);
+  const help = useCommand(COMMAND_IDS.helpForElement);
+  const note = useCommand(COMMAND_IDS.note);
+  const resolveNote = useCommand(COMMAND_IDS.resolveNote);
   const style = [styleThis, copyStyle, pasteStyle, applyLookOnPage, applyLookOnSite];
   // A linked copy can be detached; anything else can be saved, if it is a section.
   const shared = detach !== undefined && detach.enabled !== false ? detach : save;
 
-  const item = (command: Command | undefined, destructive = false) =>
-    command === undefined ? null : (
+  // Why Rename is off, while it is: the reason given, or that the element isn't on the page (#2251).
+  const renameOff =
+    onRename === undefined ? (renameReason ?? reason("shell.disabled.notOnPage")) : undefined;
+  // A group's commands that are registered, the first under a separator where `separated`.
+  const group = (separated: boolean, commands: readonly (Command | undefined)[]): Row[] =>
+    commands
+      .filter((command) => command !== undefined)
+      .map((command, index) => ({
+        kind: "command",
+        command,
+        separated: separated && index === 0,
+        viaDialog: command === styleThis || command === note,
+        destructive: command === remove,
+      }));
+  const rows: readonly Row[] = [
+    { kind: "rename", separated: false },
+    ...group(false, [duplicate, shared, selectSimilar, selectParent]),
+    ...group(true, clipboard),
+    ...group(true, style),
+    // A note (UX-17); Resolve Note only for one.
+    ...group(note !== undefined, [note, resolveNote?.enabled === true ? resolveNote : undefined]),
+    ...group(true, [help]),
+    ...group(true, [remove]),
+  ];
+  // A run of rows off for one reason shows it once, under the last, as the app menu does (UR-13):
+  // in Content mode, Paste and Paste as Linked Copy share the layout's lock.
+  const shown = reasonsShown(
+    rows,
+    (row) => (row.kind === "rename" ? renameOff : reasonOf(row.command)),
+    (row) => row.separated,
+  );
+  const draw = (row: Row, reasonShown: boolean) => {
+    if (row.kind === "rename") {
+      return (
+        <DropdownMenuItem
+          unavailable={renameOff}
+          reasonShown={reasonShown}
+          onSelect={() => {
+            if (onRename !== undefined) menuDialog.choose(onRename);
+          }}
+        >
+          <LabelWithReason name={t("layers.rename")} reason={renameOff} shown={reasonShown} />
+        </DropdownMenuItem>
+      );
+    }
+    const { command, viaDialog, destructive } = row;
+    return (
       <DropdownMenuItem
         variant={destructive ? "destructive" : "default"}
-        disabled={command.enabled === false}
         // Why it's off, under its name, as the app menu says (#1010, #1677).
-        {...commandRowProps(command)}
-        onSelect={() => void registry.run(command.id)}
+        {...commandItemProps(command, reasonShown)}
+        onSelect={() =>
+          viaDialog
+            ? menuDialog.choose(() => void registry.run(command.id))
+            : void registry.run(command.id)
+        }
       >
-        <CommandLabel command={command} />
-        {command.shortcut === undefined ? null : (
+        <CommandLabel command={command} reasonShown={reasonShown} />
+        {viaDialog || command.shortcut === undefined ? null : (
           <DropdownMenuShortcut>{formatShortcut(command.shortcut)}</DropdownMenuShortcut>
         )}
       </DropdownMenuItem>
     );
+  };
 
   // Where the menu opens: at the pointer, or, when its items need more room than there is above
   // or below the pointer, at the title bar's foot, so it has all the room below the bar (#1713).
@@ -166,7 +212,10 @@ export function ElementMenu({
   }, [at, clearance, content]);
 
   return (
+    // Not modal: one opened again as it fades out opens a dialog chosen in it, and has to close as
+    // the dialog takes the focus, which a modal one doesn't (#2397).
     <DropdownMenu
+      modal={false}
       open={at !== null}
       onOpenChange={(open) => {
         if (!open) onClose();
@@ -188,57 +237,12 @@ export function ElementMenu({
           onCloseFocus?.();
         }}
       >
-        <DropdownMenuItem
-          disabled={onRename === undefined}
-          {...reasonRow(onRename === undefined ? renameReason : undefined)}
-          onSelect={() => {
-            if (onRename !== undefined) menuDialog.choose(onRename);
-          }}
-        >
-          <LabelWithReason
-            name={t("layers.rename")}
-            reason={onRename === undefined ? renameReason : undefined}
-          />
-        </DropdownMenuItem>
-        {item(duplicate)}
-        {item(shared)}
-        {item(selectSimilar)}
-        {item(selectParent)}
-        {clipboard.every((command) => command === undefined) ? null : <DropdownMenuSeparator />}
-        {item(cut)}
-        {item(copy)}
-        {item(paste)}
-        {item(pasteLinked)}
-        {style.every((command) => command === undefined) ? null : <DropdownMenuSeparator />}
-        {styleThis === undefined ? null : (
-          <DropdownMenuItem
-            disabled={styleThis.enabled === false}
-            {...commandRowProps(styleThis)}
-            onSelect={() => menuDialog.choose(() => void registry.run(styleThis.id))}
-          >
-            <CommandLabel command={styleThis} />
-          </DropdownMenuItem>
-        )}
-        {item(copyStyle)}
-        {item(pasteStyle)}
-        {item(applyLookOnPage)}
-        {item(applyLookOnSite)}
-        {note === undefined ? null : <DropdownMenuSeparator />}
-        {note === undefined ? null : (
-          // A note (UX-17): its dialog opens once the menu has closed, as Style this… does.
-          <DropdownMenuItem
-            disabled={note.enabled === false}
-            {...commandRowProps(note)}
-            onSelect={() => menuDialog.choose(() => void registry.run(note.id))}
-          >
-            <CommandLabel command={note} />
-          </DropdownMenuItem>
-        )}
-        {resolveNote?.enabled === true ? item(resolveNote) : null}
-        {help === undefined ? null : <DropdownMenuSeparator />}
-        {item(help)}
-        <DropdownMenuSeparator />
-        {item(remove, true)}
+        {rows.map((row, index) => (
+          <Fragment key={row.kind === "rename" ? "rename" : row.command.id}>
+            {row.separated && <DropdownMenuSeparator />}
+            {draw(row, shown[index] === true)}
+          </Fragment>
+        ))}
       </DropdownMenuContent>
     </DropdownMenu>
   );

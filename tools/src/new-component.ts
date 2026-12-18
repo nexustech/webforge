@@ -29,6 +29,9 @@ export type Place = "section" | "element" | "child";
 /** What a component's name is: in the refusal of one that isn't PascalCase. */
 const COMPONENT_TYPE = { what: "a component type", example: "PriceList" } as const;
 
+/** The content width a new section starts at, which content-width.test.tsx lists (#2381). */
+const SECTION_WIDTH = "narrow";
+
 /** The strings key of a component's name: `section.priceList`, `element.priceList`. */
 function labelKey(names: Names, place: Place): string {
   return `${place === "section" ? "section" : "element"}.${names.camel}`;
@@ -68,9 +71,9 @@ export function moduleFile(names: Names, place: Place, category = ""): string {
   if (place === "section") {
     return [
       'import { t } from "@webforge/i18n/components";',
-      'import { contentWidthClass, defineSection } from "../frame.js";',
-      'import type { ComponentDef } from "../library.js";',
-      'import { BodyText, SectionTitle } from "../typography.js";',
+      'import { contentWidthClass, defineSection, TEXT_FIELD, TITLE_FIELD } from "../frame.js";',
+      'import type { ComponentDef } from "../component-def.js";',
+      'import { SectionHeader } from "../typography.js";',
       "",
       doc,
       `const ${camel} = defineSection({`,
@@ -78,19 +81,19 @@ export function moduleFile(names: Names, place: Place, category = ""): string {
       `  name: "${file}",`,
       `  category: t("category.${category}"),`,
       "  fields: {",
-      '    title: { kind: "text", label: t("field.title"), inline: true },',
-      '    text: { kind: "richtext", label: t("field.text"), inline: true },',
+      "    title: TITLE_FIELD,",
+      "    text: TEXT_FIELD,",
       "  },",
       "  defaults: {",
       `    title: t("starter.${camel}Title"),`,
       `    text: \`<p>\${t("starter.${camel}Text")}</p>\`,`,
-      '    contentWidth: "narrow",',
+      `    contentWidth: "${SECTION_WIDTH}",`,
       "  },",
+      '  // Its background: the page\'s, as a section has without this line; `() => ""` for none.',
       '  frame: () => "bg-base-100",',
       "  render: ({ values }) => (",
       `    <div className={\`mx-auto \${contentWidthClass(values.contentWidth)}\`}>`,
-      "      <SectionTitle>{values.title}</SectionTitle>",
-      '      <BodyText className="mt-4">{values.text}</BodyText>',
+      "      <SectionHeader title={values.title} text={values.text} bare />",
       "    </div>",
       "  ),",
       "});",
@@ -101,8 +104,8 @@ export function moduleFile(names: Names, place: Place, category = ""): string {
     return [
       'import { t } from "@webforge/i18n/components";',
       'import { defineComponent } from "../define.js";',
-      'import { MARGIN_FIELD, marginClasses } from "../frame.js";',
-      'import type { ComponentDef } from "../library.js";',
+      'import { MARGIN_FIELD, marginClasses, TEXT_FIELD } from "../frame.js";',
+      'import type { ComponentDef } from "../component-def.js";',
       'import { BodyText } from "../typography.js";',
       "",
       doc,
@@ -110,7 +113,7 @@ export function moduleFile(names: Names, place: Place, category = ""): string {
       `  label: t("${labelKey(names, place)}"),`,
       `  category: t("category.${category}"),`,
       "  fields: {",
-      '    text: { kind: "richtext", label: t("field.text"), inline: true },',
+      "    text: TEXT_FIELD,",
       "    margin: MARGIN_FIELD,",
       "  },",
       `  defaults: { text: \`<p>\${t("starter.${camel}Text")}</p>\` },`,
@@ -126,14 +129,15 @@ export function moduleFile(names: Names, place: Place, category = ""): string {
   return [
     'import { t } from "@webforge/i18n/components";',
     'import { defineComponent } from "../define.js";',
-    'import type { ComponentDef } from "../library.js";',
+    'import { PLAIN_TEXT_FIELD } from "../frame.js";',
+    'import type { ComponentDef } from "../component-def.js";',
     "",
     `/** One item of another component's repeating list: add "${pascal}" to that slot's \`allow\`. */`,
     `const ${camel} = defineComponent({`,
     `  label: t("${labelKey(names, place)}"),`,
     '  place: "child",',
     "  fields: {",
-    '    text: { kind: "text", label: t("field.text"), inline: true },',
+    "    text: PLAIN_TEXT_FIELD,",
     "  },",
     `  defaults: { text: t("starter.${camel}Text") },`,
     `  render: ({ values }) => <div className="site-${file}">{values.text}</div>,`,
@@ -225,6 +229,8 @@ export function registerInStrings(index: string, names: Names): string {
 }
 
 const CATALOGUE = "packages/site-components/src/catalogue";
+/** The test that lists every section with its default content width (3.21). */
+const WIDTHS = "packages/site-components/src/content-width.test.tsx";
 const STRINGS = "packages/i18n/src/en/components";
 
 /**
@@ -377,6 +383,15 @@ export function newComponent(
   // The indexes and the help page too, before anything is written.
   files[catalogue] = registerInCatalogue(readFileSync(join(root, catalogue), "utf8"), names);
   files[strings] = registerInStrings(readFileSync(join(root, strings), "utf8"), names);
+  // A section's content width, which a test lists for every section with its default (#2381).
+  if (place === "section") {
+    files[WIDTHS] = addEntry(
+      readFileSync(join(root, WIDTHS), "utf8"),
+      "const DEFAULTS: Readonly<Record<string, ContentWidth>> = {",
+      "\n};",
+      `${names.pascal}: "${SECTION_WIDTH}",`,
+    );
+  }
   const help = registerInHelpPage(readFileSync(join(root, page), "utf8"), names, today);
   for (const [path, text] of Object.entries(files)) writeFileSync(join(root, path), text);
   writeFileSync(join(root, page), help);
@@ -423,7 +438,11 @@ export function main(
       process.stdout.write(
         "Next: fill it in (docs/components.md) and word its help page's heading, then pnpm check:quick.\n" +
           "If it writes the page's main heading (<h1>), give it a mainHeading, so Site Check counts it.\n" +
-          "If it collects a message or a sign-up, give it collects, so Site Check checks it as a form.\n",
+          "If it collects a message or a sign-up, give it collects, so Site Check checks it as a form.\n" +
+          (place === "section"
+            ? "Give its entry in content-width.test.tsx's DEFAULTS a // New in <item> comment, " +
+              "as each since 3.21 has.\n"
+            : ""),
       );
     } else {
       process.exitCode = 1;

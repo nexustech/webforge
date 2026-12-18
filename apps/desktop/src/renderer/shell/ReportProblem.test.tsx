@@ -1,14 +1,15 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { t } from "@webforge/i18n";
 import { describedText } from "@webforge/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_PREFERENCES } from "../../shared/ipc/prefs.js";
+import { preferencesForTest } from "../testing/fixtures.js";
 import { CommandRegistryProvider } from "./command-context.js";
 import { COMMAND_IDS } from "./command-ids.js";
 import { createCommandRegistry } from "./commands.js";
-import { createPreferencesStore } from "./preferences-store.js";
-import { ReportProblem, type ReportProblemProps } from "./ReportProblem.js";
+import { type ReportProblemProps, registerReportProblem } from "./ReportProblem.js";
+import { createWindowDialogs, WindowDialogs } from "./window-dialogs.js";
 
 afterEach(cleanup);
 
@@ -26,22 +27,20 @@ function setUp(draft = "", info = INFO) {
     discardWindowCapture: vi.fn(async () => null),
   };
   const copyText = vi.fn(async () => null);
-  const saved = vi.fn(async () => null);
-  const preferences = createPreferencesStore(
-    { preferences: { ...DEFAULT_PREFERENCES, reportDraft: draft } },
-    { preferences: saved },
-  );
+  const preferences = preferencesForTest({ preferences: { reportDraft: draft } });
   const registry = createCommandRegistry({ mac: false });
+  const windowDialogs = createWindowDialogs();
+  registerReportProblem({ commands: registry, windowDialogs }, { api, copyText, preferences });
   render(
     <CommandRegistryProvider registry={registry}>
-      <ReportProblem api={api} copyText={copyText} preferences={preferences} />
+      <WindowDialogs registry={windowDialogs} />
     </CommandRegistryProvider>,
   );
   const open = async () => {
     act(() => registry.run(COMMAND_IDS.reportProblem));
     return within(await screen.findByRole("dialog", { name: "Report a Problem" }));
   };
-  return { api, copyText, saved, preferences, registry, open, user: userEvent.setup() };
+  return { api, copyText, preferences, registry, open, user: userEvent.setup() };
 }
 
 describe("Help › Report a Problem (5.23, OL-10)", () => {
@@ -122,6 +121,20 @@ describe("Help › Report a Problem (5.23, OL-10)", () => {
     expect(why()).toBe("");
   });
 
+  it("keeps the space of what's sent with the message while it's read, so nothing below moves (#2009)", async () => {
+    const { api, open } = setUp("");
+    const read = Promise.withResolvers<typeof INFO>();
+    vi.mocked(api.getReportInfo).mockReturnValue(read.promise);
+    const dialog = await open();
+    // The line before the note that an issue is public.
+    const line = () => dialog.getByText(t("help.report.public")).previousElementSibling;
+    expect(line()?.className).toContain("invisible");
+    expect(line()?.getAttribute("aria-hidden")).toBe("true");
+    await act(async () => read.resolve(INFO));
+    expect(line()?.textContent).toContain(INFO.version);
+    expect(line()?.className).not.toContain("invisible");
+  });
+
   it("copies the message alone when the version and system can't be read, never waiting for good (#2023)", async () => {
     const { api, copyText, open, user } = setUp("It froze");
     vi.mocked(api.getReportInfo).mockRejectedValue(new Error("No details"));
@@ -192,5 +205,67 @@ describe("Help › Report a Problem (5.23, OL-10)", () => {
     const dialog = await open();
     await user.click(await dialog.findByRole("button", { name: "Write an Email" }));
     expect(api.openReport).toHaveBeenCalledWith("mail", "Hello");
+  });
+
+  describe("an answer that comes after the dialog was closed says nothing in the next opening (#2528)", () => {
+    type Dialog = ReturnType<typeof within>;
+
+    /**
+     * Opens it with a message, starts an action with `start` (its answer held), closes it and
+     * opens it again, then lets the answer come. Returns the new opening.
+     */
+    async function answeredAfterReopen(
+      start: (dialog: Dialog, tools: ReturnType<typeof setUp>) => Promise<() => void>,
+    ) {
+      const tools = setUp("It froze");
+      const first = await tools.open();
+      await first.findByText(/0\.3\.0/);
+      const answer = await start(first, tools);
+      await tools.user.keyboard("{Escape}");
+      await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      const again = await tools.open();
+      await again.findByText(/0\.3\.0/);
+      await act(async () => answer());
+      return { again, ...tools };
+    }
+
+    it("Copy My Message (the message is still copied)", async () => {
+      const { again, copyText } = await answeredAfterReopen(async (dialog, { copyText, user }) => {
+        const copying = Promise.withResolvers<null>();
+        copyText.mockReturnValueOnce(copying.promise);
+        await user.click(dialog.getByRole("button", { name: "Copy My Message" }));
+        return () => copying.resolve(null);
+      });
+
+      expect(copyText).toHaveBeenCalledOnce();
+      expect(again.getByRole("status").textContent).toBe("");
+    });
+
+    it("Open a GitHub Issue (the form still opens)", async () => {
+      const { again, api } = await answeredAfterReopen(async (dialog, { api, user }) => {
+        const opening = Promise.withResolvers<"opened">();
+        vi.mocked(api.openReport).mockReturnValueOnce(opening.promise);
+        await user.click(dialog.getByRole("button", { name: "Open a GitHub Issue" }));
+        return () => opening.resolve("opened");
+      });
+
+      expect(api.openReport).toHaveBeenCalledOnce();
+      expect(again.getByRole("status").textContent).toBe("");
+    });
+
+    it("Save Screenshot… (the screenshot is still saved where it was asked to be)", async () => {
+      const { again, api } = await answeredAfterReopen(async (dialog, { api, user }) => {
+        await user.click(dialog.getByRole("button", { name: "Take a Screenshot of This Window" }));
+        await screen.findByRole("img", { name: /screenshot of the/i });
+        const saving = Promise.withResolvers<"saved">();
+        vi.mocked(api.saveWindowCapture).mockReturnValueOnce(saving.promise);
+        const shown = within(screen.getByRole("dialog", { name: "Report a Problem" }));
+        await user.click(shown.getByRole("button", { name: "Save Screenshot…" }));
+        return () => saving.resolve("saved");
+      });
+
+      expect(api.saveWindowCapture).toHaveBeenCalledOnce();
+      expect(again.getByRole("status").textContent).toBe("");
+    });
   });
 });

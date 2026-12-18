@@ -1,33 +1,25 @@
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, type Page, test } from "@playwright/test";
-import {
-  APP_START_TIMEOUT_MS,
-  CANVAS_START_TIMEOUT_MS,
-  launchDesktopApp,
-  removeWhenFree,
-  type WebforgeApp,
-  waitForCanvas,
-} from "./launch.js";
+import type { Page } from "@playwright/test";
+import { APP_START_TIMEOUT_MS, CANVAS_START_TIMEOUT_MS, waitForCanvas } from "./launch.js";
+import { answerInMain } from "./main-answers.js";
+import { CANVAS_FRAME } from "./selectors.js";
 import { stubFileDialogs } from "./sites.js";
 import { stepsSince } from "./steps.js";
+import { expect, test } from "./test.js";
 
 // The canvas's cover (#1013): a site's markup is drawn before its compiled CSS arrives, and it
 // looked broken for about 2 s on opening. From the moment the canvas has content, every frame
 // shows either the site with its CSS or the cover over it.
 
+// The folder the new site is saved in.
 let dir: string;
-let app: WebforgeApp | undefined;
 
-test.beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "webforge-canvas-cover-"));
-});
+// The fixture's app starts with no site, at Get started (test.ts).
+test.use({ launch: { site: false } });
 
-test.afterEach(async () => {
-  await app?.close();
-  app = undefined;
-  void removeWhenFree(dir);
+test.beforeEach(({ folder }) => {
+  // The fixture's folder (test.ts), removed once the app has closed (#2342).
+  dir = folder;
 });
 
 /** What the editor window's watch saw, frame by frame, since it loaded. */
@@ -37,12 +29,12 @@ type Watch = { readonly sampled: number; readonly unstyled: number };
  * Watches every frame of each page the editor's window loads: one with the canvas's site content
  * shown, neither styled nor covered, counts as unstyled.
  */
-function watchCanvas() {
+function watchCanvas(frameSelector: string) {
   if (window.top !== window) return;
   const watch = { sampled: 0, unstyled: 0 };
   Object.assign(window, { canvasWatch: watch });
   const sample = () => {
-    const frame = document.querySelector<HTMLIFrameElement>(".editor__canvas iframe");
+    const frame = document.querySelector<HTMLIFrameElement>(frameSelector);
     const body = frame?.contentDocument?.body;
     if (body !== undefined && body !== null && (body.textContent ?? "").trim() !== "") {
       watch.sampled += 1;
@@ -55,42 +47,24 @@ function watchCanvas() {
   requestAnimationFrame(sample);
 }
 
-/**
- * Holds main's answer to the canvas's CSS by `ms`, as a cold, busy machine's first compile is held
- * (#1013: 2 s and more), so the page's markup is drawn well before its styles come. Through
- * Electron's own table of `ipcMain.handle` handlers: nothing in the app is there for the test.
- */
-async function holdCanvasCss(app: WebforgeApp, ms: number): Promise<void> {
-  await app.evaluate(({ ipcMain }, hold) => {
-    type Handler = (...args: unknown[]) => unknown;
-    const handlers = (ipcMain as unknown as { _invokeHandlers?: Map<string, Handler> })
-      ._invokeHandlers;
-    const compile = handlers?.get("canvas:compile-css");
-    if (handlers === undefined || compile === undefined) {
-      throw new Error("Electron's table of handlers has changed: hold the CSS another way");
-    }
-    handlers.set("canvas:compile-css", async (...args: unknown[]) => {
-      await new Promise((resolve) => setTimeout(resolve, hold));
-      return compile(...args);
-    });
-  }, ms);
-}
-
 const watched = (page: Page) =>
   page.evaluate(() => (window as unknown as { canvasWatch: Watch }).canvasWatch);
 
-test("never shows a site's page unstyled, as it's created or opened again", async () => {
+test("never shows a site's page unstyled, as it's created or opened again", async ({
+  app,
+  page,
+}) => {
   // On a Windows runner, making the Café site once took over 30 s, so the editor never opened
   // (#1871): its images were a commit each, which stalled together (#1852). They're one commit now.
-  app = await launchDesktopApp({ userDataDir: join(dir, "user-data"), site: false });
-  const page = await app.firstWindow();
   await expect(page.getByRole("heading", { name: "Get started" })).toBeVisible({
     timeout: APP_START_TIMEOUT_MS,
   });
   await stubFileDialogs(app, join(dir, "Rosa's Bakery.wforge"));
   // For the window as it starts over with the new site, and each time it loads again.
-  await app.context().addInitScript(watchCanvas);
-  await holdCanvasCss(app, 2_000);
+  await app.context().addInitScript(watchCanvas, CANVAS_FRAME);
+  // As a cold, busy machine's first compile is held (#1013: 2 s and more), so the page's markup is
+  // drawn well before its styles come.
+  await answerInMain(app, "canvas:compile-css", { holdMs: 2_000 });
 
   // The Café template: a photo at full size, and a menu as a bulleted list, unstyled.
   await page.getByRole("button", { name: /^Start a Site…/ }).click();
@@ -102,7 +76,7 @@ test("never shows a site's page unstyled, as it's created or opened again", asyn
   /** A failure, with each step main timed since Create: where a stall was (#1871). */
   const withSteps = async (error: unknown): Promise<never> => {
     const said = error instanceof Error ? error.message : String(error);
-    const steps = app === undefined ? "No app to ask." : await stepsSince(app, pressed);
+    const steps = await stepsSince(app, pressed);
     throw new Error(`${said}\n${steps}`);
   };
 

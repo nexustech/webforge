@@ -209,6 +209,15 @@ describe("createPuckEngine", () => {
     expect(headings()).toEqual(["First", "Second"]);
   });
 
+  it("runs an action waiting for held rich text at once when no editor holds any (#2430)", () => {
+    const action = vi.fn();
+
+    engine.whenTextSent(action);
+
+    // Not up to RICH_TEXT_FLUSH_TIMEOUT_MS later: a save waits on this.
+    expect(action).toHaveBeenCalledTimes(1);
+  });
+
   it("refuses to mount twice", () => {
     expect(() =>
       engine.mount(element, { library, theme: { ...DEFAULT_THEME, preset: "test" } }),
@@ -582,6 +591,48 @@ describe("createPuckEngine", () => {
     host.remove();
   });
 
+  it("gives the canvas's Undo to every handler when one throws, its error reported after (#2461)", async () => {
+    const framed = createPuckEngine();
+    const host = document.createElement("div");
+    document.body.append(host);
+    await act(async () =>
+      framed.mount(host, { library, theme: { ...DEFAULT_THEME, preset: "test" } }),
+    );
+    await settle();
+    const failure = new Error("the first handler failed");
+    framed.onHistoryCommand(() => {
+      throw failure;
+    });
+    const second = vi.fn(() => true);
+    framed.onHistoryCommand(second);
+    // The canvas's own window, whose KeyboardEvent its listener takes.
+    const frame = host.querySelector("iframe")?.contentWindow as
+      | (Window & typeof globalThis)
+      | null
+      | undefined;
+    if (frame === null || frame === undefined) throw new Error("no canvas frame");
+    // The error's report, on a tick of its own: caught here, as the window's error reporting would.
+    const later: (() => void)[] = [];
+    const timers = vi.spyOn(globalThis, "setTimeout").mockImplementation(((run: () => void) => {
+      later.push(run);
+      return 0;
+    }) as typeof setTimeout);
+    const undo = new frame.KeyboardEvent("keydown", { key: "z", ctrlKey: true, cancelable: true });
+    try {
+      frame.dispatchEvent(undo);
+    } finally {
+      timers.mockRestore();
+    }
+
+    expect(second).toHaveBeenCalledWith("undo");
+    expect(undo.defaultPrevented).toBe(true);
+    expect(later).toHaveLength(1);
+    expect(() => later[0]?.()).toThrow(failure);
+    framed.destroy();
+    await settle();
+    host.remove();
+  });
+
   it("marks a hidden element for dimming, keeping it selectable (F-ED-12)", async () => {
     const [first, second] = page.content;
     if (first === undefined || second === undefined) throw new Error("unexpected page");
@@ -709,39 +760,6 @@ describe("createPuckEngine", () => {
     await act(async () => engine.setImages(() => null));
     await settle();
     expect(pic()).toBe("none");
-  });
-
-  it("draws a page as the export does, without the canvas's hints for what's empty (#1175)", async () => {
-    await act(async () => {
-      engine.setSettings({
-        siteText: english,
-        setting: (key) => (key === "contact.phone" ? "0123" : undefined),
-        emptySetting: (key) => `Add ${key}`,
-      });
-      engine.setImages(
-        () => null,
-        () => "Choose one",
-      );
-    });
-    const home: PageDoc = {
-      ...page,
-      content: [
-        { type: "Bound", props: { id: "b1", text: "Own", bindings: { text: "contact.phone" } } },
-        { type: "Bound", props: { id: "b2", text: "Own", bindings: { text: "contact.email" } } },
-        { type: "Pic", props: { id: "p" } },
-      ],
-    };
-    const drawn = engine.staticPage(home, {
-      header: [{ type: "Bound", props: { id: "h", text: "At the top" } }],
-      footer: [],
-    });
-
-    expect(drawn?.header).toContain("At the top");
-    // Site Settings' values, as the canvas has them; none of its hints.
-    expect(drawn?.main).toContain("0123");
-    expect(drawn?.main).not.toContain("Add contact.email");
-    expect(drawn?.main).not.toContain("Choose one");
-    expect(drawn?.main).toContain("none");
   });
 
   it("shows the site's opening hours, drawing the page again when they change (2.8)", async () => {
@@ -1568,6 +1586,16 @@ describe("createPuckEngine before mount", () => {
       expect(engine.perform("delete")).toBe(false);
       engine.destroy();
     }).not.toThrow();
+  });
+
+  it("runs an action waiting for held rich text at once, with no editor yet (#2430)", () => {
+    const engine = createPuckEngine();
+    const action = vi.fn();
+
+    engine.whenTextSent(action);
+
+    expect(action).toHaveBeenCalledTimes(1);
+    engine.destroy();
   });
 });
 

@@ -4,5 +4,5 @@
  */
 
 export { registerAppSettings } from "./app-settings.js";
+export { registerSettingsHost } from "./register-settings-host.js";
 export { SettingsDialog } from "./SettingsDialog.js";
-export { SettingsHost } from "./SettingsHost.js";

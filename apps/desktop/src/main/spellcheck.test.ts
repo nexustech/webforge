@@ -1,11 +1,14 @@
 import type { BrowserWindow, ContextMenuParams, MenuItemConstructorOptions } from "electron";
 import { describe, expect, it, vi } from "vitest";
+import { appChannels } from "../shared/ipc/app.js";
+import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
+import { IPC_FAILED } from "./ipc.js";
 import {
   contextMenuTemplate,
   installContextMenu,
-  registerSpellCheckHandlers,
   setSpellCheckLanguage,
   spellCheckAvailable,
+  spellCheckFeature,
   spellCheckLanguageFor,
 } from "./spellcheck.js";
 
@@ -131,29 +134,29 @@ describe("spell check languages", () => {
   });
 
   it("serves the renderer's request through IPC, from the app's own page only", async () => {
-    const handlers = new Map<string, (event: unknown, ...args: unknown[]) => Promise<unknown>>();
-    const ipc = {
-      handle: vi.fn((channel: string, handler: never) => handlers.set(channel, handler)),
-    };
+    const fake = fakeIpc();
     const session = {
       availableSpellCheckerLanguages: windows,
       setSpellCheckerLanguages: vi.fn(),
       setSpellCheckerDictionaryDownloadURL: vi.fn(),
     };
-    registerSpellCheckHandlers(ipc, (url) => url === "app://index.html", session, "win32");
+    spellCheckFeature({ session, platform: "win32", systemLanguages: [] }).register?.(
+      fake.ipc,
+      trustedSender,
+    );
     // Dictionaries are never downloaded: the system's own checkers only.
     expect(session.setSpellCheckerDictionaryDownloadURL).toHaveBeenCalledWith(
       "http://127.0.0.1:9/",
     );
-    const handler = handlers.get("app:set-spellcheck-language");
 
-    await expect(handler?.({ senderFrame: { url: "app://index.html" } }, "fr")).resolves.toBeNull();
+    await expect(fake.invoke(appChannels.setSpellCheckLanguage, "fr")).resolves.toBeNull();
     await expect(
-      handler?.({ senderFrame: { url: "https://evil.example" } }, "de"),
-    ).rejects.toThrow();
-    await expect(
-      handler?.({ senderFrame: { url: "app://index.html" } }, "not a tag"),
-    ).rejects.toThrow();
+      fake.invokeFrom("https://evil.example", appChannels.setSpellCheckLanguage, "de"),
+    ).rejects.toThrow(IPC_FAILED);
+    // A request the contract refuses, sent as it is.
+    await expect(fake.invokeRaw(appChannels.setSpellCheckLanguage, "not a tag")).rejects.toThrow(
+      IPC_FAILED,
+    );
 
     expect(session.setSpellCheckerLanguages.mock.calls).toEqual([[["fr-FR"]]]);
   });

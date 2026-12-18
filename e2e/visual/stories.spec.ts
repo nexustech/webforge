@@ -87,20 +87,28 @@ function footerFaults(buttons: readonly FooterButton[]): string[] {
  * confirmation). One built on a plain `Dialog` with a red button in its footer would slip past.
  */
 const CONFIRMATIONS: ReadonlyMap<string, boolean> = new Map([
-  ["base-alertdialog--delete-page", false],
-  ["base-alertdialog--delete-version", true],
+  ["base-alertdialog--a-choice", false],
+  ["base-confirmdialog--undoable", false],
+  ["base-confirmdialog--cant-be-undone", true],
+  ["base-confirmdialog--paragraphs", false],
+  ["base-confirmdialog--apps-plan", false],
   ["base-dialog--unsaved-changes", true],
   ["ai-mediarequestdialog--asking", false],
   ["edit-apply-look-to-every--confirmation", false],
   ["edit-apply-look-to-every--confirmation-on-this-page", false],
   ["dialogs-ai-apps--removing", true],
+  ["dialogs-assistant-settings--costlier-model", false],
+  ["dialogs-assistant-settings--models-that-keep-requests", false],
   ["dialogs-clear-recent--asking", true],
   ["dialogs-diagnostics--clearing", true],
   ["dialogs-my-themes--delete-in-use", true],
+  ["dialogs-publish--remove-destination", true],
   ["dialogs-publish-outcome--replace-other-site", true],
   ["dialogs-theme-studio-your-colours--deleting-one-in-use", false],
   ["panels-media--deleting-one-in-use", false],
   ["panels-pages--delete-blog", false],
+  ["panels-registered-versionhistory--restore-asked", false],
+  ["panels-registered-versionhistory--delete-asked", true],
   ["shell-sitewideconfirmdialog--delete-page", false],
   ["shell-sitewideconfirmdialog--ai-app-offers-unasked", false],
   ["shell-sitewideconfirmdialog--shared-footer-element", false],
@@ -247,8 +255,9 @@ async function showStory(page: Page, build: Build, id: string, theme: string): P
   await page.goto(
     `http://127.0.0.1:${build.port}/iframe.html?id=${id}&viewMode=story&globals=theme:${theme}`,
   );
-  // Wait until Storybook has rendered the story and run its play function (the ContextMenu
-  // story opens its menu there); dialogs render outside #storybook-root, so don't look there.
+  // Wait until Storybook has rendered the story and run its play function (the Edit panel's
+  // menu stories open their menus there); dialogs render outside #storybook-root, so don't look
+  // there.
   await page.waitForFunction(
     () =>
       (window as { __STORYBOOK_PREVIEW__?: { currentRender?: { phase?: string } } })

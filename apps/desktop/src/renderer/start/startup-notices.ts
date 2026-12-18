@@ -4,8 +4,7 @@ import { z } from "zod";
 import type { StoreApi } from "zustand/vanilla";
 import type { AppApi } from "../../shared/ipc/app.js";
 import type { RecentSite } from "../../shared/ipc/project.js";
-import type { Area, WindowContext } from "../editor/areas.js";
-import { TourShowing } from "../editor/window-services.js";
+import type { WindowContext } from "../editor/areas.js";
 import { reportFailure } from "../log.js";
 
 // Notices shown once the window has started over (#1740): a site just made, or opened from a ZIP,
@@ -153,33 +152,28 @@ export function crashNoticeIfUnseen(
  * one asked for before the window started over, about the site the Recent list has open, and the
  * notice after a crash.
  */
-export const startupNoticesArea: Area<WindowContext> = {
-  id: "startupNotices",
-  uses: [TourShowing],
-  register: ({ api, use }) => {
-    const tour = use(TourShowing);
-    const cancels: (() => void)[] = [];
-    let stopped = false;
-    const notice = takeStartupNotice();
-    if (notice !== undefined) {
-      const show = () => {
-        void api.project
-          .listRecent()
-          .then((sites) => {
-            const open = sites.find((site) => site.open);
-            if (stopped || open === undefined) return;
-            showStartupNotice(notice, open);
-          })
-          .catch((error: unknown) => reportFailure("site.startupNotice", error));
-      };
-      cancels.push(whenNotBusy(tour, show));
-    }
-    crashNoticeIfUnseen(api.app, (show) => {
-      if (!stopped) cancels.push(whenNotBusy(tour, show));
-    });
-    return () => {
-      stopped = true;
-      for (const cancel of cancels) cancel();
+export function connectStartupNotices(api: WindowContext["api"], tour: StoreApi<boolean>) {
+  const cancels: (() => void)[] = [];
+  let stopped = false;
+  const notice = takeStartupNotice();
+  if (notice !== undefined) {
+    const show = () => {
+      void api.project
+        .listRecent()
+        .then((sites) => {
+          const open = sites.find((site) => site.open);
+          if (stopped || open === undefined) return;
+          showStartupNotice(notice, open);
+        })
+        .catch((error: unknown) => reportFailure("site.startupNotice", error));
     };
-  },
-};
+    cancels.push(whenNotBusy(tour, show));
+  }
+  crashNoticeIfUnseen(api.app, (show) => {
+    if (!stopped) cancels.push(whenNotBusy(tour, show));
+  });
+  return () => {
+    stopped = true;
+    for (const cancel of cancels) cancel();
+  };
+}

@@ -1,4 +1,4 @@
-import { Button, cn, fieldControlClass } from "@webforge/editor-ui";
+import { Button, Loading, Textarea } from "@webforge/editor-ui";
 import type { ReadonlyStore } from "@webforge/history";
 import { reason, t } from "@webforge/i18n";
 import { PlusIcon } from "lucide-react";
@@ -94,7 +94,7 @@ export function AssistantPanel(props: AssistantPanelProps) {
     setFocusing(false);
   }, [focusing]);
   if (status === undefined || site === undefined) {
-    return <p className="m-0 p-3 text-sm text-muted-foreground">{t("assistant.loading")}</p>;
+    return <Loading className="items-start p-3">{t("assistant.loading")}</Loading>;
   }
   if (!status.enabled) {
     // Agreed once, for a provider that has since changed: asked again for this one.
@@ -171,9 +171,11 @@ export function AssistantPanel(props: AssistantPanelProps) {
           <Button
             size="sm"
             variant="ghost"
-            // Off while it replies, which the conversation shows.
-            disabled={replying !== undefined}
-            unavailable={turns.length === 0 && reason("assistant.newConversation.empty")}
+            // Off while it replies, which the conversation shows, and before anything is said.
+            unavailable={
+              (replying !== undefined && reason("assistant.replying.reason")) ||
+              (turns.length === 0 && reason("assistant.newConversation.empty"))
+            }
             onClick={() => void model.newConversation()}
           >
             <PlusIcon aria-hidden />
@@ -184,7 +186,7 @@ export function AssistantPanel(props: AssistantPanelProps) {
             <Button
               size="sm"
               variant="ghost"
-              disabled={replying !== undefined}
+              unavailable={replying !== undefined && reason("assistant.replying.reason")}
               onClick={() => void model.answerSite(false)}
             >
               {t("assistant.site.stop")}
@@ -354,13 +356,13 @@ export function AssistantPanel(props: AssistantPanelProps) {
           send();
         }}
       >
-        <textarea
+        <Textarea
           ref={box}
           aria-label={t("assistant.message")}
           placeholder={t("assistant.messagePlaceholder")}
           value={text}
           rows={3}
-          className={cn(fieldControlClass, "h-auto resize-none py-1")}
+          className="h-auto"
           onChange={(event) => setText(event.currentTarget.value)}
           onKeyDown={(event) => {
             // Enter sends; Shift+Enter is a new line. Not while an input method composes a word:
@@ -384,7 +386,11 @@ export function AssistantPanel(props: AssistantPanelProps) {
             {t("assistant.examples.open")}
           </Button>
           {replying === undefined ? (
-            <Button size="sm" type="submit" disabled={text.trim() === ""}>
+            <Button
+              size="sm"
+              type="submit"
+              unavailable={text.trim() === "" && reason("assistant.send.empty")}
+            >
               {t("assistant.send")}
             </Button>
           ) : (
@@ -396,7 +402,10 @@ export function AssistantPanel(props: AssistantPanelProps) {
               <Button
                 size="sm"
                 type="submit"
-                disabled={text.trim() === "" || answering !== undefined}
+                unavailable={
+                  (text.trim() === "" && reason("assistant.send.empty")) ||
+                  (answering !== undefined && reason("assistant.answering.reason"))
+                }
               >
                 {t(pending === undefined ? "assistant.sendAfter" : "assistant.question.send")}
               </Button>

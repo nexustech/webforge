@@ -105,18 +105,18 @@ function mediaOf(session: ClipboardSession, nodes: readonly NodeDoc[]): MediaMet
 /**
  * Copies the selected element, with everything in it, to the clipboard. With `cut`, also removes
  * it as one step ("Cut Heading"), once the copy is on the clipboard: from the page, or from the
- * shared Header or Footer and so every page, after `confirmSharedCut` agrees (D7). The Header and
+ * shared Header or Footer and so every page, after `cut.confirmShared` agrees (D7). The Header and
  * Footer themselves are never copied or cut. A linked copy of a shared section is copied as its
  * section, with the shared section's id (F-ED-23); cutting it removes the copy from the page.
  * Cutting an element inside a copy removes it from the shared section, so from every copy, after
- * `confirmSharedCut` agrees too. Returns whether it copied.
+ * `cut.confirmShared` agrees too. Returns whether it copied.
  */
 export async function copySelected(
   session: ClipboardSession,
   clipboard: Pick<ClipboardApi, "write">,
   notify: (message: string) => void,
-  cut = false,
-  confirmSharedCut?: (item: string, place: SharedPlace) => Promise<boolean>,
+  /** To cut, not copy: `confirmShared` asks first when the cut changes every page (D7). */
+  cut?: { readonly confirmShared: (item: string, place: SharedPlace) => Promise<boolean> },
 ): Promise<boolean> {
   const selected = selectedNode(session);
   if (selected === undefined) {
@@ -140,8 +140,8 @@ export async function copySelected(
       : copy !== undefined && !whole
         ? { sharedSection: copy.shared.id }
         : undefined;
-  if (cut && place !== undefined && confirmSharedCut !== undefined) {
-    if (!(await confirmSharedCut(itemName(session, node), place))) return false;
+  if (cut !== undefined && place !== undefined) {
+    if (!(await cut.confirmShared(itemName(session, node), place))) return false;
   }
   // The page it is on: the user may have moved on by the time the copy is on the clipboard.
   const ui = session.ui.getState();
@@ -153,14 +153,14 @@ export async function copySelected(
       ...(whole ? { sharedSectionId: copy.shared.id } : {}),
     });
   } catch (error) {
-    reportFailure(cut ? "clipboard.cut" : "clipboard.copy", error);
+    reportFailure(cut !== undefined ? "clipboard.cut" : "clipboard.copy", error);
     result = { status: "failed", reason: "unknown" };
   }
   if (result.status !== "copied") {
     notify(t("site.clipboard.copyFailed"));
     return false;
   }
-  if (cut) {
+  if (cut !== undefined) {
     // What goes: the copy node for a whole copy; else the element where it really is.
     const id = whole ? copy.copy.props.id : node.props.id;
     const shared = copy?.shared.name;
@@ -295,9 +295,9 @@ function pasteSelection(session: ClipboardSession): string | null {
 function readMessage(result: Extract<ClipboardReadResult, { status: "empty" | "failed" }>): string {
   if (result.status === "empty") return t("site.clipboard.nothing");
   if (result.reason === "read-only") return t("site.clipboard.readOnly");
-  return result.reason === "newer-format"
-    ? t("site.clipboard.newerFormat")
-    : t("site.clipboard.pasteFailed");
+  if (result.reason === "newer-format") return t("site.clipboard.newerFormat");
+  if (result.reason === "older-format") return t("site.clipboard.olderFormat");
+  return t("site.clipboard.pasteFailed");
 }
 
 /**

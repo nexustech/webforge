@@ -1,6 +1,10 @@
-import { join } from "node:path";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { english } from "@webforge/i18n/components";
-import { describe, expect, it } from "vitest";
+import { scaledTestTimeout } from "@webforge/test-utils/vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
   addJsonReads,
   addSourceReads,
@@ -10,7 +14,10 @@ import {
   checkCatalogueWords,
   checkEmptyStateFolders,
   checkFolders,
+  checkLetThrough,
   checkTitleFolders,
+  checkUnusedKeys,
+  EMPTY_STATES_LET_THROUGH,
   failsNames,
   failsWords,
   findAppNames,
@@ -22,10 +29,12 @@ import {
   findTitleAttributes,
   findUiStrings,
   findUnquotedNames,
+  foldersWithNothingToCheck,
   formatAppNameViolations,
   formatAvoidedWords,
   formatClassRuleViolations,
   formatEmptyStateViolations,
+  formatLetThrough,
   formatNameQuoters,
   formatQuotedNameViolations,
   formatTitleViolations,
@@ -33,6 +42,7 @@ import {
   formatUnquotedNames,
   formatUnusedKeys,
   hasUnquotedName,
+  isCatalogueFile,
   isCheckedFile,
   isClassCheckedFile,
   isNameQuotingChecked,
@@ -41,6 +51,7 @@ import {
   NAME_QUOTERS,
   noKeyReads,
   QUOTED_NAMES,
+  sourceFiles,
   unusedKeys,
 } from "./check-ui-strings.js";
 
@@ -702,8 +713,6 @@ describe("class names: one focus style, never hidden (#1734)", () => {
 });
 
 describe("empty states written by hand (#1741)", () => {
-  const ROOT = join(import.meta.dirname, "../..");
-
   it("reports muted text holding only a message of what's missing, in a <p> or a <li>", () => {
     const source = [
       "export const A = () => (",
@@ -776,22 +785,147 @@ describe("empty states written by hand (#1741)", () => {
     ]);
   });
 
-  it("finds none in the editor but the ones let through, each with its reason", () => {
-    const found = checkEmptyStateFolders(
-      [join(ROOT, "apps/desktop/src/renderer"), join(ROOT, "packages/editor-ui/src")],
-      ROOT,
+  describe("in folders", () => {
+    const folders: string[] = [];
+    afterEach(() => {
+      for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true });
+    });
+
+    /** A folder holding `files`, by their paths within it. */
+    const folderOf = (files: Record<string, string>) => {
+      const folder = mkdtempSync(join(tmpdir(), "empty-states-"));
+      folders.push(folder);
+      for (const [path, text] of Object.entries(files)) {
+        mkdirSync(dirname(join(folder, path)), { recursive: true });
+        writeFileSync(join(folder, path), text);
+      }
+      return folder;
+    };
+    const HAND_WRITTEN =
+      'export const A = () => <p className="text-muted-foreground">{t("pages.none")}</p>;';
+
+    /** What `pnpm ui-strings` prints, run from the root with `args`. It must fail. */
+    const uiStringsFailure = (args: readonly string[]) => {
+      try {
+        execFileSync(process.execPath, ["tools/src/check-ui-strings.ts", ...args], {
+          cwd: join(import.meta.dirname, "../.."),
+          stdio: "pipe",
+        });
+      } catch (error) {
+        return String(error);
+      }
+      throw new Error(`pnpm ui-strings passed, given ${args.join(" ")}`);
+    };
+
+    it("reads every component source under a folder, its tests and stories left out", () => {
+      const folder = folderOf({
+        "site/A.tsx": HAND_WRITTEN,
+        "site/A.test.tsx": HAND_WRITTEN,
+        "site/A.stories.tsx": HAND_WRITTEN,
+      });
+      expect(checkEmptyStateFolders([folder], folder)).toEqual([
+        { file: "site/A.tsx", line: 1, key: "pages.none" },
+      ]);
+    });
+
+    it("names a folder with no file its option's pass reads, by each option's own files", () => {
+      const options = (folder: string) => [
+        { option: "--catalogue", folders: [folder], keep: isCatalogueFile },
+        { option: "--no-title", folders: [folder], keep: isTitleCheckedFile },
+        { option: "--class-rules", folders: [folder], keep: isClassCheckedFile },
+        { option: "--empty-states", folders: [folder], keep: isCheckedFile },
+      ];
+      const declarations = folderOf({ "a.d.ts": "export declare const a: number;" });
+      expect(foldersWithNothingToCheck(options(declarations))).toEqual([
+        `--no-title ${declarations}`,
+        `--class-rules ${declarations}`,
+        `--empty-states ${declarations}`,
+      ]);
+      const components = folderOf({ "site/A.tsx": "export const A = () => null;" });
+      expect(foldersWithNothingToCheck(options(components))).toEqual([`--catalogue ${components}`]);
+      const testsOnly = folderOf({ "a.test.ts": "", "A.test.tsx": HAND_WRITTEN });
+      expect(foldersWithNothingToCheck(options(testsOnly))).toHaveLength(4);
+    });
+
+    // The whole repository is checked by `pnpm ui-strings`, once a run and with no worker's
+    // timeout; here, that it refuses a folder it would find nothing in for every option, before any
+    // pass runs (#2423, #2427). One run, so the test stays quick under load.
+    it(
+      "fails pnpm ui-strings for a folder with nothing to check, naming each option given it",
+      () => {
+        const bare = folderOf({ "a.test.ts": "" });
+        const options = ["--catalogue", "--no-title", "--no-title-property", "--class-rules"];
+        const message = uiStringsFailure([
+          ...options.flatMap((option) => [option, bare]),
+          "--empty-states",
+          bare,
+          bare,
+        ]);
+        expect(message).toContain("Nothing to check in 6 folder(s) given to pnpm ui-strings");
+        for (const option of [...options, "--empty-states", "(folder)"]) {
+          expect(message).toContain(`  ${option} ${bare}`);
+        }
+      },
+      scaledTestTimeout(30_000),
     );
-    expect(found.filter((each) => each.escaped === undefined)).toEqual([]);
-    // Still looking: the seven let through are found, so the check hasn't gone quiet.
-    expect(found.map((each) => each.key).toSorted()).toEqual([
-      "blog.noPosts",
-      "pageSettings.preview.noDescription",
-      "pageSettings.preview.noImage",
-      "quickStart.noType",
-      "site.start.noRecent",
-      "theme.studio.oneOff.none",
-      "theme.studio.own.none",
-    ]);
+
+    it(
+      "fails pnpm ui-strings for one let through that the list doesn't pin",
+      () => {
+        const folder = folderOf({
+          "site/A.tsx": [
+            "export const A = () => (",
+            "  // empty state: a hint, not a panel",
+            '  <p className="text-muted-foreground">{t("pages.none")}</p>',
+            ");",
+          ].join("\n"),
+        });
+        const message = uiStringsFailure(["--empty-states", folder, folder]);
+        expect(message).toContain("The empty states let through have changed (#2427)");
+        expect(message).toMatch(/added: .*site\/A\.tsx:3 {2}pages\.none: a hint, not a panel/);
+      },
+      scaledTestTimeout(30_000),
+    );
+  });
+
+  describe("the ones let through, pinned (#2427)", () => {
+    const pinned = [
+      { file: "a/A.tsx", key: "pages.none" },
+      { file: "a/C.tsx", key: "blog.noPosts" },
+      { file: "b/D.tsx", key: "aiApps.none" },
+    ];
+    const found = [
+      { file: "a/A.tsx", line: 3, key: "pages.none", escaped: "a row, not a panel" },
+      { file: "a/B.tsx", line: 7, key: "media.none", escaped: "a hint" },
+      { file: "a/E.tsx", line: 2, key: "pages.empty" },
+    ];
+
+    it("names a new one let through and a pinned one gone, in the folders checked only", () => {
+      expect(checkLetThrough(found, ["a"], pinned)).toEqual({
+        added: [found[1]],
+        gone: [{ file: "a/C.tsx", key: "blog.noPosts" }],
+      });
+      expect(checkLetThrough(found.slice(0, 1), ["a/"], pinned.slice(0, 1))).toEqual({
+        added: [],
+        gone: [],
+      });
+    });
+
+    it("pins the seven the editor lets through, in the folders pnpm ui-strings checks", () => {
+      expect(EMPTY_STATES_LET_THROUGH).toHaveLength(7);
+      for (const { file } of EMPTY_STATES_LET_THROUGH) {
+        expect(file).toMatch(/^(apps\/desktop\/src\/renderer|packages\/editor-ui\/src)\//);
+      }
+    });
+
+    it("says what changed, and to update the list in the same PR with a reason", () => {
+      const message = formatLetThrough(checkLetThrough(found, ["a"], pinned));
+      expect(message).toContain(
+        "Update EMPTY_STATES_LET_THROUGH in tools/src/check-ui-strings.ts in the same PR, and say why in its description",
+      );
+      expect(message).toContain("  added: a/B.tsx:7  media.none: a hint");
+      expect(message).toContain("  gone: a/C.tsx  blog.noPosts");
+    });
   });
 
   it("formats one line per empty state", () => {
@@ -875,5 +1009,61 @@ describe("keys of the catalogue that nothing reads (#1976)", () => {
     ]);
     expect(message).toContain("packages/i18n/src/en/a.ts:3  a.unused");
     expect(message).toContain("a.used is read now, or gone: remove its exception");
+  });
+});
+
+describe("the files whose reads count (#2379)", () => {
+  const repos: string[] = [];
+  afterEach(() => {
+    for (const repo of repos.splice(0)) rmSync(repo, { recursive: true, force: true });
+  });
+
+  /** A git repository holding `files`, each tracked unless `untracked` names it. */
+  function repo(files: Readonly<Record<string, string>>, untracked: readonly string[] = []) {
+    const root = mkdtempSync(join(tmpdir(), "ui-strings-"));
+    repos.push(root);
+    const git = (args: readonly string[], cwd = root) =>
+      execFileSync("git", args, { cwd, stdio: "ignore" });
+    git(["init", "-q"]);
+    for (const [path, text] of Object.entries(files)) {
+      mkdirSync(dirname(join(root, path)), { recursive: true });
+      writeFileSync(join(root, path), text);
+      if (!untracked.includes(path)) git(["add", path]);
+    }
+    return { root, git };
+  }
+
+  const CATALOGUE = "packages/i18n/src/en";
+
+  it("counts a read in a file git doesn't track yet, as a new feature's is", () => {
+    const { root } = repo(
+      {
+        [`${CATALOGUE}/fresh.ts`]: 'export const fresh = {\n  "fresh.title": "Fresh",\n};\n',
+        "apps/x/fresh-panel.ts": 'export const title = t("fresh.title");\n',
+      },
+      ["apps/x/fresh-panel.ts"],
+    );
+    const unread = checkUnusedKeys(join(root, CATALOGUE), root).map(({ key }) => key);
+    expect(unread).not.toContain("fresh.title");
+  });
+
+  it("lists tracked and untracked files, but not ignored, deleted or a submodule's folder", () => {
+    const { root, git } = repo(
+      {
+        ".gitignore": "ignored.ts\n",
+        "tracked.ts": "",
+        "untracked.ts": "",
+        "ignored.ts": "",
+        "deleted.ts": "",
+        "nested.ts/inner.ts": "",
+      },
+      ["untracked.ts", "ignored.ts", "nested.ts/inner.ts"],
+    );
+    rmSync(join(root, "deleted.ts"));
+    // The folder nested.ts, which the "nested.ts/inner.ts" file above makes, entered in the index
+    // as a submodule (a gitlink), which needs no commit of its own: `--cached` lists it as
+    // "nested.ts", which the pattern matches, and it's no file to read.
+    git(["update-index", "--add", "--cacheinfo", `160000,${"1".repeat(40)},nested.ts`]);
+    expect(sourceFiles(root).toSorted()).toEqual(["tracked.ts", "untracked.ts"]);
   });
 });

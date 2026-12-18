@@ -1,5 +1,5 @@
-import { emitter } from "@webforge/model/emitter";
 import { type ComponentType, useSyncExternalStore } from "react";
+import { createRegistry, type Registry } from "../editor/registry.js";
 import { DialogErrorBoundary } from "./DialogErrorBoundary.js";
 
 /**
@@ -15,51 +15,33 @@ type WindowDialog = {
    * does: what its error's message does once closed (#1320), so its command opens it again.
    */
   readonly close: () => void;
+  /**
+   * `"top"` for a question that must sit above any other dialog, whenever either registered (the
+   * site-wide question over Theme Studio, #2007): drawn after the others. Otherwise drawn in the
+   * order registered.
+   */
+  readonly layer?: "top";
 };
 
 /** The window's dialogs that areas register (2.3b): App draws each once, with {@link WindowDialogs}. */
-export type WindowDialogRegistry = {
-  /** Adds a dialog and returns a function that removes it. Ids must be unique. */
-  register(dialog: WindowDialog): () => void;
-  /** The dialogs, in the order they were registered; the same list until one comes or goes. */
-  list(): readonly WindowDialog[];
-  /** Calls `listener` after a dialog is added or removed; returns a function that stops it. */
-  subscribe(listener: () => void): () => void;
-};
+export type WindowDialogRegistry = Registry<WindowDialog>;
 
 /** Creates an empty registry. */
 export function createWindowDialogs(): WindowDialogRegistry {
-  let dialogs: readonly WindowDialog[] = [];
-  const listeners = emitter();
-  const changed = () => {
-    listeners.emit();
-  };
-  return {
-    register(dialog) {
-      if (dialogs.some((each) => each.id === dialog.id)) {
-        throw new Error(`The dialog "${dialog.id}" is already registered`);
-      }
-      dialogs = [...dialogs, dialog];
-      changed();
-      return () => {
-        if (!dialogs.includes(dialog)) return;
-        dialogs = dialogs.filter((each) => each !== dialog);
-        changed();
-      };
-    },
-    list: () => dialogs,
-    subscribe(listener) {
-      return listeners.add(listener);
-    },
-  };
+  return createRegistry<WindowDialog>("dialog");
 }
 
 /**
  * Draws every dialog registered in `registry`, once each (App), each inside its own error boundary
- * (#1320): an error in one shows in its place, and the editor keeps working.
+ * (#1320): an error in one shows in its place, and the editor keeps working. Those on the `"top"`
+ * layer are drawn last, so they sit above the others.
  */
 export function WindowDialogs({ registry }: { readonly registry: WindowDialogRegistry }) {
-  const dialogs = useSyncExternalStore(registry.subscribe, registry.list, registry.list);
+  const registered = useSyncExternalStore(registry.subscribe, registry.list, registry.list);
+  const dialogs = [
+    ...registered.filter((dialog) => dialog.layer !== "top"),
+    ...registered.filter((dialog) => dialog.layer === "top"),
+  ];
   return dialogs.map(({ id, component: Dialog, close }) => (
     <DialogErrorBoundary key={id} close={close}>
       <Dialog />

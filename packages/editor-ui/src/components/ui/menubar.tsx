@@ -2,8 +2,16 @@ import { CheckIcon, ChevronRightIcon } from "lucide-react";
 import { Menubar as MenubarPrimitive } from "radix-ui";
 import type { ComponentProps } from "react";
 import { cn } from "../../lib/cn.js";
+import {
+  type MenuItemAvailability,
+  menuItemOff,
+  type NoDisabled,
+  type PlainMenuItemAvailability,
+  plainMenuItemOff,
+} from "./disabled-reason.js";
 import { useMenuCollision } from "./menu-clearance.js";
 import { focusMovedAway, useMenuClosing } from "./menu-closing.js";
+import { MenuItemTip } from "./menu-item-tip.js";
 import { menuStyles } from "./menu-styles.js";
 
 /** The app menu bar in the title bar (File, Edit, View, Help). */
@@ -82,18 +90,29 @@ export function MenubarItem({
   className,
   inset,
   variant = "default",
+  unavailable,
+  reasonShown,
+  reasonAs,
   ...props
-}: ComponentProps<typeof MenubarPrimitive.Item> & {
-  readonly inset?: boolean;
-  readonly variant?: "default" | "destructive";
-}) {
+}: ComponentProps<typeof MenubarPrimitive.Item> &
+  NoDisabled &
+  PlainMenuItemAvailability & {
+    readonly inset?: boolean;
+    readonly variant?: "default" | "destructive";
+  }) {
   return (
-    <MenubarPrimitive.Item
-      data-slot="menubar-item"
-      data-variant={variant}
-      className={cn(menuStyles.item, inset === true && menuStyles.inset, className)}
-      {...props}
-    />
+    <MenuItemTip unavailable={unavailable} reasonAs={reasonAs}>
+      <MenubarPrimitive.Item
+        data-slot="menubar-item"
+        data-variant={variant}
+        {...props}
+        {...plainMenuItemOff(
+          { unavailable, reasonShown, reasonAs },
+          cn(menuStyles.item, inset === true && menuStyles.inset),
+          className,
+        )}
+      />
+    </MenuItemTip>
   );
 }
 
@@ -101,13 +120,19 @@ export function MenubarItem({
 export function MenubarCheckboxItem({
   className,
   children,
+  unavailable,
+  reasonShown,
   ...props
-}: ComponentProps<typeof MenubarPrimitive.CheckboxItem>) {
+}: ComponentProps<typeof MenubarPrimitive.CheckboxItem> & NoDisabled & MenuItemAvailability) {
   return (
     <MenubarPrimitive.CheckboxItem
       data-slot="menubar-checkbox-item"
-      className={cn(menuStyles.item, menuStyles.inset, className)}
       {...props}
+      {...menuItemOff(
+        { unavailable, reasonShown },
+        cn(menuStyles.item, menuStyles.inset),
+        className,
+      )}
     >
       <span className={menuStyles.indicator}>
         <MenubarPrimitive.ItemIndicator>
@@ -149,13 +174,19 @@ export function MenubarSub(props: ComponentProps<typeof MenubarPrimitive.Sub>) {
 export function MenubarSubTrigger({
   className,
   children,
+  unavailable,
+  reasonShown,
   ...props
-}: ComponentProps<typeof MenubarPrimitive.SubTrigger>) {
+}: ComponentProps<typeof MenubarPrimitive.SubTrigger> & NoDisabled & MenuItemAvailability) {
   return (
     <MenubarPrimitive.SubTrigger
       data-slot="menubar-sub-trigger"
-      className={cn(menuStyles.item, menuStyles.subTrigger, className)}
       {...props}
+      {...menuItemOff(
+        { unavailable, reasonShown },
+        cn(menuStyles.item, menuStyles.subTrigger),
+        className,
+      )}
     >
       {children}
       <ChevronRightIcon className="ml-auto" />

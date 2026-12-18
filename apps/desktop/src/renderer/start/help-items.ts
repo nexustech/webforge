@@ -1,11 +1,11 @@
 import { t } from "@webforge/i18n";
 import { OFFER_PAGE } from "@webforge/i18n/offer";
-import { COMMAND_IDS } from "../shell/command-ids.js";
+import { COMMAND_IDS, type CommandId } from "../shell/command-ids.js";
 
 /** One entry of the start screen's Help tab: the command it runs, and what it is for. */
 export type HelpItem = {
   /** The command's id; the entry shows its label, and only while it is registered. */
-  readonly command: string;
+  readonly command: CommandId;
   readonly description: () => string;
 };
 

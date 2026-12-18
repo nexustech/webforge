@@ -268,11 +268,12 @@ jobs:
               | [.number, .headRefOid, .mergeable, (.autoMergeRequest != null), .headRefName, .url,
                  (.title | gsub("[|\t\\\\]"; " ") | gsub("@"; "@​"))]
               | @tsv')
-          # Whether PR `$1` changes docs only, by the `next` job's rule (keep the two in step).
+          # Whether PR `$1` changes docs only, by ci.yml's rule: docs pages, but none a unit test
+          # reads (tools/src/lib/docs-only.ts; its test keeps the three in step).
           docs_only() {
             local files
             files=$(gh api "repos/$GH_REPO/pulls/$1/files" --paginate --jq '.[].filename') || return 1
-            ! grep -Evq '^(docs|spec|research)/|\.md$' <<< "$files"
+            ! grep -Evq '^(docs|spec|research)/|\.md$' <<< "$files" && ! grep -Eq '^docs/components\.md$' <<< "$files"
           }
           # The code PR in flight, as the queue's job finds one: auto-merge on, up to date with main
           # and its CI running, held or not started yet (NONE, just pushed). A PR up to date without

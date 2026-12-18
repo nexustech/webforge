@@ -108,6 +108,32 @@
     },
     {
       "includes": [
+        "apps/**/*.{ts,tsx}",
+        "packages/**/*.{ts,tsx}",
+        "!packages/editor-ui/**",
+        "!apps/desktop/src/renderer/shell/CanvasToolbar.tsx"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@electron/remote": "Not allowed: use the typed preload API (window.webforge) instead.",
+                  "@webforge/editor-ui": {
+                    "importNames": ["fieldControlClass"],
+                    "message": "Draw editor-ui's Input, Textarea or Select, which own the field's look (#2140). Only the canvas toolbar's page select uses it, as its width follows the title it measures (#2050)."
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
         "**/*.{ts,tsx}",
         "!packages/model/src/ids.ts",
         "!**/*.test.{ts,tsx}",
@@ -117,6 +143,135 @@
         "!e2e/**"
       ],
       "plugins": ["./tools/biome/no-branded-id-cast.grit"]
+    },
+    {
+      "includes": ["apps/**/*.ts", "apps/**/*.tsx", "packages/**/*.ts", "packages/**/*.tsx"],
+      "plugins": ["./tools/biome/no-whole-package-import.grit"]
+    },
+    {
+      "includes": ["e2e/**/*.ts", "!e2e/app/canvas-click.ts"],
+      "plugins": ["./tools/biome/no-forced-click.grit"]
+    },
+    {
+      "includes": [
+        "e2e/**/*.ts",
+        "!e2e/app/side-panels.ts",
+        "!e2e/app/selectors.ts",
+        "!e2e/app/accessibility.spec.ts",
+        "!e2e/app/small-window.spec.ts"
+      ],
+      "plugins": ["./tools/biome/no-inline-side-panels.grit"]
+    },
+    {
+      "includes": [
+        "e2e/**/*.ts",
+        "apps/desktop/src/renderer/**/*.ts",
+        "apps/desktop/src/renderer/**/*.tsx",
+        "apps/desktop/src/preload/**/*.ts",
+        "packages/editor-ui/src/**/*.ts",
+        "packages/editor-ui/src/**/*.tsx",
+        "packages/engine/src/**/*.ts",
+        "packages/engine/src/**/*.tsx",
+        "packages/commands/src/**/*.ts"
+      ],
+      "plugins": ["./tools/biome/no-page-window-close.grit"]
+    },
+    {
+      "includes": ["e2e/**/*.ts"],
+      "plugins": ["./tools/biome/no-interface-zoom-pref.grit"]
+    },
+    {
+      "includes": [
+        "e2e/app/**/*.spec.ts",
+        "!e2e/app/launch-failures.spec.ts",
+        "!e2e/app/single-instance.spec.ts",
+        "!e2e/app/startup.spec.ts",
+        "!e2e/app/startup-stages.spec.ts",
+        "!e2e/app/start-time.spec.ts",
+        "!e2e/app/templates.spec.ts",
+        "!e2e/app/security.spec.ts"
+      ],
+      "plugins": ["./tools/biome/app-specs-use-fixture.grit"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@electron/remote": "Not allowed: use the typed preload API (window.webforge) instead.",
+                  "./launch.js": {
+                    "importNames": ["launchDesktopApp"],
+                    "message": "An app spec takes its app from the fixture (e2e/app/test.ts): app, page, relaunch() and test.use({ launch }) (#1979)."
+                  },
+                  "@playwright/test": {
+                    "importNames": ["_electron"],
+                    "message": "An app spec takes its app from the fixture (e2e/app/test.ts), never launching Electron itself (#1979)."
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "apps/desktop/src/main/**/*.test.ts",
+        "apps/desktop/src/main/**/*.test-helper.ts",
+        "!apps/desktop/src/main/fake-ipc.test-helper.ts"
+      ],
+      "plugins": ["./tools/biome/no-hand-built-ipc.grit"]
+    },
+    {
+      "includes": [
+        "apps/desktop/src/main/**/*.ts",
+        "apps/desktop/src/preload/**/*.ts",
+        "!**/*.test.ts",
+        "!**/*.test-helper.ts",
+        "!apps/desktop/src/main/send-event.ts",
+        "!apps/desktop/src/preload/api/call.ts"
+      ],
+      "plugins": ["./tools/biome/no-raw-ipc-send.grit"]
+    },
+    {
+      "includes": [
+        "apps/desktop/src/renderer/start/**/*.ts",
+        "apps/desktop/src/renderer/start/**/*.tsx",
+        "!**/*.test.ts",
+        "!**/*.test.tsx",
+        "!**/*.stories.tsx"
+      ],
+      "plugins": ["./tools/biome/no-window-webforge.grit"]
+    },
+    {
+      "includes": [
+        "apps/desktop/src/renderer/**/*.ts",
+        "apps/desktop/src/renderer/**/*.tsx",
+        "!**/*.test.ts",
+        "!**/*.test.tsx",
+        "!**/*.test-helper.ts",
+        "!**/*.test-helper.tsx",
+        "!**/*.stories.tsx",
+        "!apps/desktop/src/renderer/testing/**",
+        "!apps/desktop/src/renderer/shell/SavingFirstNote.tsx"
+      ],
+      "plugins": ["./tools/biome/no-optional-site-wide.grit"]
+    },
+    {
+      "includes": [
+        "apps/desktop/src/renderer/**/*.ts",
+        "apps/desktop/src/renderer/**/*.tsx",
+        "!**/area.ts",
+        "!**/area.tsx",
+        "!**/*.test.ts",
+        "!**/*.test.tsx",
+        "!**/*.test-helper.ts",
+        "!**/*.test-helper.tsx",
+        "!**/*.stories.tsx",
+        "!apps/desktop/src/renderer/testing/**"
+      ],
+      "plugins": ["./tools/biome/area-in-area-file.grit"]
     },
     {
       "includes": [

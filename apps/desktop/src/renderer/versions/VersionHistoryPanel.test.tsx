@@ -1,12 +1,12 @@
 // @vitest-environment happy-dom
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { optionalLabel } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { LOADING_DELAY_MS, optionalLabel } from "@webforge/editor-ui";
+import { formatFileSize, t } from "@webforge/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { VersionSummary } from "../../shared/ipc/versions.js";
 import { setFailureLog } from "../log.js";
-import { registriesForTest } from "../testing/fixtures.js";
+import { askFirstForTest, preferencesForTest, registriesForTest } from "../testing/fixtures.js";
 import { registerVersionHistoryPanel } from "./register-version-history-panel.js";
 import { VersionHistoryPanel, type VersionHistoryPanelProps } from "./VersionHistoryPanel.js";
 import { createVersionList } from "./version-list.js";
@@ -14,6 +14,7 @@ import { createVersionList } from "./version-list.js";
 afterEach(() => {
   cleanup();
   setFailureLog(undefined);
+  vi.useRealTimers();
 });
 
 const mine: VersionSummary = {
@@ -44,16 +45,23 @@ function draw(props: Partial<VersionHistoryPanelProps> = {}) {
     cleanUp: vi.fn(async () => true),
   };
   const onSave = vi.fn();
-  render(
+  const onDismissCleanUp = vi.fn();
+  const shown = (more: Partial<VersionHistoryPanelProps> = {}) => (
     <VersionHistoryPanel
-      state={{ status: "ready", versions: [mine, daily], bytes: 2_516_582 }}
+      state={{ status: "ready", value: { versions: [mine, daily], bytes: 2_516_582 } }}
       actions={actions}
       onSave={onSave}
+      onDismissCleanUp={onDismissCleanUp}
+      askFirst={askFirstForTest()}
       locale="en-GB"
       {...props}
-    />,
+      {...more}
+    />
   );
-  return { actions, onSave };
+  const { rerender } = render(shown());
+  /** Draws the same panel again with `more` changed, as its area would. */
+  const redraw = (more: Partial<VersionHistoryPanelProps>) => rerender(shown(more));
+  return { actions, onSave, onDismissCleanUp, redraw };
 }
 
 /** Opens version `name`'s menu and chooses `item`. */
@@ -86,6 +94,30 @@ describe("the Version History panel (4.6)", () => {
     expect(screen.getByText(t("versionHistory.space", { size: "2.5 MB" }))).toBeTruthy();
   });
 
+  it("suggests Clean Up with what it would give back, and stops when told to (#2247)", async () => {
+    const { onDismissCleanUp } = draw({
+      state: {
+        status: "ready",
+        value: { versions: [mine, daily], bytes: 2_516_582, cleanUpFrees: 12_582_912 },
+      },
+    });
+
+    expect(
+      screen.getByText(t("versionHistory.cleanUpSuggested", { size: formatFileSize(12_582_912) })),
+    ).toBeTruthy();
+    await userEvent.click(
+      screen.getByRole("button", { name: t("versionHistory.cleanUpSuggestedDismiss") }),
+    );
+    expect(onDismissCleanUp).toHaveBeenCalledOnce();
+  });
+
+  it("suggests nothing when Clean Up wouldn't give enough back", () => {
+    draw();
+    expect(
+      screen.queryByRole("button", { name: t("versionHistory.cleanUpSuggestedDismiss") }),
+    ).toBeNull();
+  });
+
   it("asks before restoring a version, and restores it once the person agrees", async () => {
     const { actions } = draw();
 
@@ -99,6 +131,51 @@ describe("the Version History panel (4.6)", () => {
     );
 
     expect(actions.restore).toHaveBeenCalledWith(mine);
+  });
+
+  describe("with Ask before changes\u2026 (#2543)", () => {
+    it("off, restores a version at once from Restore, with no \u2026 (T8)", async () => {
+      const { actions } = draw({ askFirst: askFirstForTest({ askFirst: false }) });
+
+      await choose("Before the new menu", t("versionHistory.restoreAtOnce"));
+
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+      expect(actions.restore).toHaveBeenCalledExactlyOnceWith(mine, { unasked: true });
+    });
+
+    it("off, still asks before deleting a version, which Undo can't bring back", async () => {
+      const { actions } = draw({ askFirst: askFirstForTest({ askFirst: false }) });
+
+      await choose(t("versionHistory.reason.daily"), t("versionHistory.delete"));
+
+      const question = await screen.findByRole("alertdialog");
+      expect(within(question).queryByRole("checkbox")).toBeNull();
+      expect(actions.remove).not.toHaveBeenCalled();
+    });
+
+    it("offers Don't ask me again in Restore's question only, never in Delete's", async () => {
+      const preferences = preferencesForTest();
+      const { actions } = draw({ askFirst: askFirstForTest({ preferences }) });
+
+      await choose(t("versionHistory.reason.daily"), t("versionHistory.delete"));
+      const deleting = await screen.findByRole("alertdialog");
+      expect(within(deleting).queryByRole("checkbox")).toBeNull();
+      await userEvent.click(
+        within(deleting).getByRole("button", { name: t("versionHistory.cancel") }),
+      );
+
+      await choose("Before the new menu", t("versionHistory.restore"));
+      const restoring = await screen.findByRole("alertdialog");
+      await userEvent.click(
+        within(restoring).getByRole("checkbox", { name: t("confirm.dontAskAgain") }),
+      );
+      await userEvent.click(
+        within(restoring).getByRole("button", { name: t("versionHistory.restore.confirm") }),
+      );
+
+      expect(actions.restore).toHaveBeenCalledExactlyOnceWith(mine);
+      expect(preferences.getState().preferences.askFirst).toBe(false);
+    });
   });
 
   it("logs, by its code, an action that failed, and is ready for the next (#990)", async () => {
@@ -153,7 +230,7 @@ describe("the Version History panel (4.6)", () => {
     };
     const gone: VersionSummary = { ...mine, published: { at: "2026-11-02T18:00:00.000Z" } };
     const { actions } = draw({
-      state: { status: "ready", versions: [gone, published], bytes: 1 },
+      state: { status: "ready", value: { versions: [gone, published], bytes: 1 } },
     });
 
     const items = within(screen.getByRole("list", { name: t("versionHistory.list") })).getAllByRole(
@@ -174,7 +251,7 @@ describe("the Version History panel (4.6)", () => {
       name: "Spring opening hours, with the long name a person might give a version",
       published: { at: "2026-11-07T09:15:00.000Z", to: "Rosa's host" },
     };
-    draw({ state: { status: "ready", versions: [long, daily], bytes: 1 } });
+    draw({ state: { status: "ready", value: { versions: [long, daily], bytes: 1 } } });
 
     const list = screen.getByRole("list", { name: t("versionHistory.list") });
     for (const line of [
@@ -198,7 +275,9 @@ describe("the Version History panel (4.6)", () => {
       reason: "before-site-wide",
       renamed: "The old menu",
     };
-    const { actions } = draw({ state: { status: "ready", versions: [before], bytes: 1 } });
+    const { actions } = draw({
+      state: { status: "ready", value: { versions: [before], bytes: 1 } },
+    });
 
     await choose("The old menu", t("versionHistory.rename"));
     const dialog = await screen.findByRole("dialog", { name: t("versionHistory.rename.title") });
@@ -226,7 +305,7 @@ describe("the Version History panel (4.6)", () => {
   });
 
   it("says what an empty name puts back only once that would change the name (#1484)", async () => {
-    draw({ state: { status: "ready", versions: [daily], bytes: 1 } });
+    draw({ state: { status: "ready", value: { versions: [daily], bytes: 1 } } });
     const saved = t("versionHistory.reason.daily");
 
     await choose(saved, t("versionHistory.rename"));
@@ -253,7 +332,7 @@ describe("the Version History panel (4.6)", () => {
       keptBy: "live-site",
     };
     const { actions } = draw({
-      state: { status: "ready", versions: [mine, kept, live], bytes: 1 },
+      state: { status: "ready", value: { versions: [mine, kept, live], bytes: 1 } },
     });
 
     const items = within(screen.getByRole("list", { name: t("versionHistory.list") })).getAllByRole(
@@ -291,24 +370,36 @@ describe("the Version History panel (4.6)", () => {
     expect(actions.cleanUp).toHaveBeenCalledOnce();
   });
 
-  it("says when there are no versions yet, while they're found, and when they can't be", () => {
-    draw({ state: { status: "ready", versions: [], bytes: 0 } });
+  it("says they can't be found in a status already there, so it's read out (#2009)", () => {
+    const { redraw } = draw({ state: { status: "loading" } });
+    const waiting = screen.getAllByRole("status");
+    redraw({ state: { status: "failed" } });
+    expect(waiting).toContain(screen.getByText(t("versionHistory.loadFailed")));
+  });
+
+  it("says when there are no versions yet, while they're found, and when they can't be", async () => {
+    draw({ state: { status: "ready", value: { versions: [], bytes: 0 } } });
     expect(screen.getByText(t("versionHistory.empty"))).toBeTruthy();
     cleanup();
+    // Said once the finding has taken a second, as every loading line is (#2009).
+    vi.useFakeTimers();
     draw({ state: { status: "loading" } });
-    expect(screen.getByRole("status").textContent).toBe(t("versionHistory.loading"));
+    expect(screen.queryByText(t("versionHistory.loading"))).toBeNull();
+    act(() => vi.advanceTimersByTime(LOADING_DELAY_MS));
+    expect(screen.getByText(t("versionHistory.loading"))).toBeTruthy();
+    vi.useRealTimers();
     cleanup();
     draw({ state: { status: "failed" } });
-    expect(screen.getByRole("status").textContent).toBe(t("versionHistory.loadFailed"));
+    expect(screen.getByText(t("versionHistory.loadFailed")).getAttribute("role")).toBe("status");
+    expect(screen.queryByText(t("versionHistory.loading"))).toBeNull();
   });
 
   it("is added beside Undo History, and lists the versions as it's shown", async () => {
     const { panels } = registriesForTest();
     const list = vi.fn(async () => ({ status: "ok" as const, versions: [mine], bytes: 100 }));
-    const remove = registerVersionHistoryPanel(
-      panels,
-      createVersionList(list),
-      {
+    const remove = registerVersionHistoryPanel(panels, {
+      list: createVersionList(list),
+      actions: {
         preview: vi.fn(),
         restore: vi.fn(),
         republish: vi.fn(),
@@ -318,8 +409,9 @@ describe("the Version History panel (4.6)", () => {
         openAsNewSite: vi.fn(),
         cleanUp: vi.fn(),
       },
-      vi.fn(),
-    );
+      onSave: vi.fn(),
+      askFirst: askFirstForTest(),
+    });
 
     const [panel] = panels.list();
     expect(panel).toMatchObject({

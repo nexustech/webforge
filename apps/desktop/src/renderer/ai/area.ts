@@ -11,6 +11,7 @@ import {
   OnNetlify,
   PublishedYear,
   SiteCheckIgnored,
+  SiteWide,
   TrustedCode,
   VersionHistory,
 } from "../editor/window-services.js";
@@ -38,8 +39,9 @@ type Asking = { readonly asked: MediaAsk; readonly answer: (addFiles: boolean) =
  */
 export const aiRequestsArea: Area<WindowContext> = {
   id: "aiRequests",
-  uses: [PublishedYear, OnNetlify, TrustedCode, SiteCheckIgnored, VersionHistory],
-  register: ({ api, session, preferences, siteWide, commands, windowDialogs, use }) => {
+  uses: [PublishedYear, OnNetlify, TrustedCode, SiteCheckIgnored, VersionHistory, SiteWide],
+  register: ({ api, session, preferences, commands, windowDialogs, use }) => {
+    const siteWide = use(SiteWide);
     const publishedYear = use(PublishedYear);
     const onNetlify = use(OnNetlify);
     const codeTrust = use(TrustedCode);

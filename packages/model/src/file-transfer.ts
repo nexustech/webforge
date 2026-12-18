@@ -5,7 +5,7 @@ import { z } from "zod";
  * FTPS (FTP over TLS, which most shared hosts have), SFTP (over SSH), then plain FTP, which sends
  * the password and the files unencrypted and is offered only with a warning.
  */
-export const FILE_TRANSFER_PROTOCOLS = ["ftps", "sftp", "ftp"] as const;
+const FILE_TRANSFER_PROTOCOLS = ["ftps", "sftp", "ftp"] as const;
 
 /** One of {@link FILE_TRANSFER_PROTOCOLS}. */
 export type FileTransferProtocol = (typeof FILE_TRANSFER_PROTOCOLS)[number];

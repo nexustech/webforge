@@ -6,7 +6,7 @@ import {
   type OptionGroup,
   toast,
 } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n/components";
+import { optionsOf, t } from "@webforge/i18n/components";
 import {
   type ColorRole,
   fontRefSchema,
@@ -27,7 +27,7 @@ import {
 import { PaletteIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "zustand";
-import { createStore, type StoreApi } from "zustand/vanilla";
+import type { StoreApi } from "zustand/vanilla";
 import type { FontsApi } from "../../shared/ipc/fonts.js";
 import type { OwnTheme } from "../../shared/ipc/themes.js";
 import type { EditorSession } from "../editor/editor-session.js";
@@ -35,7 +35,7 @@ import type { OwnThemes } from "../editor/own-themes.js";
 import { endThemePreview, followThemeChange, previewTheme } from "../editor/theme-preview.js";
 import { useDocument } from "../editor/use-document.js";
 import { TEXT_PX, themeFieldRenderers } from "../fields/index.js";
-import { SavingFirstNote, savingFirstOf } from "../shell/SavingFirstNote.js";
+import { SavingFirstNote } from "../shell/SavingFirstNote.js";
 import { contrastWarnings } from "./contrast-warnings.js";
 import { useOwnThemeList } from "./own-themes-list.js";
 import type { StudioState } from "./studio/studio-state.js";
@@ -242,7 +242,7 @@ function textScaleField(theme: ThemeTokens): EditPanelField {
     optionGroup: GROUPS.textSizes,
     label: t("theme.textScale"),
     options: [
-      ...TEXT_SCALES.map((each) => ({ label: t(`theme.textScale.${each}`), value: each })),
+      ...optionsOf("theme.textScale.", TEXT_SCALES),
       ...(scale === undefined ? [{ label: t("theme.textScale.own"), value: OWN_SCALE }] : []),
     ],
     value: scale ?? OWN_SCALE,
@@ -253,30 +253,27 @@ function textScaleField(theme: ThemeTokens): EditPanelField {
 export type ThemePanelProps = {
   readonly session: EditorSession;
   /** Asks before another theme replaces this one on every page (D7). */
-  readonly siteWide?: ThemeSiteWide | undefined;
+  readonly siteWide: ThemeSiteWide;
   /** Theme Studio's state (2.3b): the tab's button opens it; the window draws it. */
-  readonly studio?: StoreApi<StudioState> | undefined;
+  readonly studio: StoreApi<StudioState>;
   /**
-   * My themes (2.23): listed first, and asked for a name before the first change to a built-in
-   * theme, which is read-only. Without them, a built-in theme changes in place.
+   * My themes (2.23): listed first; the first change to a built-in theme, which is read-only, saves
+   * the person's own under a name clear of theirs.
    */
-  readonly ownThemes?: OwnThemes | undefined;
+  readonly ownThemes: OwnThemes;
   /**
    * A field to reveal (CT-3): scrolled to and focused once drawn, then cleared. The Edit panel's
    * *Same as theme (Corners: Medium)* asks for its token's.
    */
-  readonly reveal?: StoreApi<{ readonly field?: string | undefined }> | undefined;
+  readonly reveal: StoreApi<{ readonly field?: string | undefined }>;
   /** The computer's fonts for the font picker: the preload API's (#668). */
-  readonly fonts?: (() => FontsApi) | undefined;
+  readonly fonts: () => FontsApi;
   /**
    * Advanced mode: each colour's hex code and contrast ratio, and a size for each text style. In
-   * Simple mode, the default, the tab shows no codes (LF-16).
+   * Simple mode the tab shows no codes (LF-16).
    */
-  readonly advanced?: boolean | undefined;
+  readonly advanced: boolean;
 };
-
-/** No field to reveal: the tab drawn without a registration's requests. */
-const NO_REVEAL = createStore<{ readonly field?: string | undefined }>()(() => ({}));
 
 /**
  * The Theme tab (2.3a, F-DS-2): the site's theme as the Edit panel's rows. Its preset; its colours
@@ -293,12 +290,12 @@ export function ThemePanel({
   ownThemes,
   reveal,
   fonts,
-  advanced = false,
+  advanced,
 }: ThemePanelProps) {
   const theme = useDocument(session, (site) => site.theme);
   const [renderers] = useState(() => themeFieldRenderers(fonts, colourPreview(session)));
   const root = useRef<HTMLDivElement>(null);
-  const field = useStore(reveal ?? NO_REVEAL, (state) => state.field);
+  const field = useStore(reveal, (state) => state.field);
   useEffect(() => {
     if (field === undefined) return;
     // A style's size is Simple mode's one Text size there (LF-16): the Edit panel's "Theme's:
@@ -307,11 +304,11 @@ export function ThemePanel({
     const row = root.current?.querySelector<HTMLElement>(`[data-field="${CSS.escape(shown)}"]`);
     row?.scrollIntoView({ block: "center" });
     row?.querySelector<HTMLElement>("input, select, button, [tabindex]")?.focus();
-    reveal?.setState({ field: undefined });
+    reveal.setState({ field: undefined });
   }, [field, reveal, advanced]);
   const own = useOwnThemeList(ownThemes, theme);
   useEffect(() => {
-    void ownThemes?.refresh();
+    void ownThemes.refresh();
   }, [ownThemes]);
   // A change cancelled at a question says so (#614).
   const asks: ThemeAsks = { siteWide, names: ownThemes, notify: (message) => toast(message) };
@@ -352,21 +349,19 @@ export function ThemePanel({
   return (
     <FieldRenderersProvider renderers={renderers}>
       <div ref={root} className="flex h-full flex-col">
-        {studio === undefined ? null : (
-          <div className="px-3 pt-2">
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="w-full"
-              aria-haspopup="dialog"
-              onClick={() => studio.setState({ open: true })}
-            >
-              <PaletteIcon aria-hidden className="size-3.5" />
-              {t("theme.studio.open")}
-            </Button>
-          </div>
-        )}
+        <div className="px-3 pt-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="w-full"
+            aria-haspopup="dialog"
+            onClick={() => studio.setState({ open: true })}
+          >
+            <PaletteIcon aria-hidden className="size-3.5" />
+            {t("theme.studio.open")}
+          </Button>
+        </div>
         <div className="min-h-0 flex-1">
           <EditPanel
             heading={t("theme.heading", {
@@ -375,11 +370,11 @@ export function ThemePanel({
             // A change waiting for a version to be saved first, after a second (#1949): in the
             // heading's row, so the fields don't move under the pointer.
             headingAside={
-              <SavingFirstNote
-                siteWide={savingFirstOf(siteWide)}
-                className="shrink-0 flex-row text-xs"
-              />
+              <SavingFirstNote siteWide={siteWide} className="shrink-0 flex-row text-xs" />
             }
+            // The theme, whatever it's called: a built-in theme's first change saves the person's own,
+            // "Light (yours)", and the fields keep their place and the focus (#2434).
+            kind="theme"
             itemKey="theme"
             single
             fields={themeFields(theme, own, advanced)}

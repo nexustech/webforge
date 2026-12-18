@@ -1,15 +1,9 @@
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@webforge/editor-ui";
+import { ConfirmDialog } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import type { MediaAsk } from "./media-request.js";
+
+/** `text` with its line breaks and runs of spaces made one space. */
+const oneLine = (text: string) => text.replace(/\s+/g, " ");
 
 /**
  * An AI app's request for pictures or files (4.12b, AIB-7): who asks and why, in the app's own
@@ -27,27 +21,16 @@ export function MediaRequestDialog({
   readonly onAnswer: (addFiles: boolean) => void;
 }) {
   return (
-    <AlertDialog
+    <ConfirmDialog
       open={open}
-      onOpenChange={(open) => {
-        if (!open) onAnswer(false);
-      }}
-    >
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{t("ai.media.title", { app: asked?.app ?? "" })}</AlertDialogTitle>
-          {/* The app's words, which may name a long web address: they wrap anywhere. */}
-          <AlertDialogDescription className="[overflow-wrap:anywhere]">
-            {t("ai.media.description", { reason: asked?.reason ?? "" })}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>{t("ai.media.notNow")}</AlertDialogCancel>
-          <AlertDialogAction onClick={() => onAnswer(true)}>
-            {t("ai.media.addFiles")}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+      title={t("ai.media.title", { app: asked?.app ?? "" })}
+      // The app's words, on one line however it broke them, so they can't pose as a paragraph of
+      // ours; a long web address in them wraps anywhere (ConfirmDialog).
+      description={t("ai.media.description", { reason: oneLine(asked?.reason ?? "") })}
+      confirm={t("ai.media.addFiles")}
+      cancel={t("ai.media.notNow")}
+      onConfirm={() => onAnswer(true)}
+      onCancel={() => onAnswer(false)}
+    />
   );
 }

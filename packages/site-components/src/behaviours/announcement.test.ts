@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { siteLibrary } from "../catalogue/index.js";
 import { openWindow, runBehaviour } from "../component-test-kit.test-helper.js";
-import { EDITOR_RENDER_CONTEXT } from "../library.js";
+import { EDITOR_RENDER_CONTEXT } from "../render-context.js";
 import { renderNodesToHtml } from "../render-static.js";
 
 // The "announcement" behaviour (6.4) on the Announcement bar as the export writes it.

@@ -1,0 +1,263 @@
+import { join } from "node:path";
+import { sameJson } from "@webforge/model";
+import { z } from "zod";
+import {
+  type AssistantEvent,
+  type AssistantModel,
+  type AssistantStatus,
+  MONTHLY_LIMIT_DEFAULT_USD,
+} from "../../shared/ipc/assistant.js";
+import type { AssistantService } from "../assistant-ipc.js";
+import { createJsonStore, type JsonStoreFiles } from "../json-store.js";
+import { providerOf, settingsOf } from "./assistant-providers.js";
+import { preselected } from "./models.js";
+
+/**
+ * The assistant's settings (#2004), kept in `assistant.json` in the app's user data with no
+ * content: the provider and model, the limit, the month's spend, the app's consent and where it
+ * was given for, and each site's yes by its project id (never in the site file). Never a key: those
+ * are kept by `assistant-keys.ts`.
+ */
+
+/** The chosen model, with what Settings shows of it. */
+const modelSchema = z.strictObject({
+  id: z.string().min(1).max(200),
+  name: z.string().min(1).max(200),
+  maker: z.string().min(1).max(100).nullable(),
+  tested: z.boolean(),
+  zdr: z.boolean(),
+  perReplyUsd: z.number().nonnegative().nullable(),
+  pricey: z.boolean(),
+});
+
+const fileSchema = z.strictObject({
+  version: z.literal(1),
+  /** The app consent's wording the person agreed to; null before, or after *Turn off*. */
+  consentVersion: z.int().positive().nullable(),
+  /** Where it was given for: the wording names who receives what (§4). */
+  consentReach: z
+    .strictObject({
+      reach: z.enum(["this-computer", "openrouter", "server"]),
+      host: z.string().min(1).max(300).optional(),
+    })
+    .nullable(),
+  provider: z.discriminatedUnion("kind", [
+    z.strictObject({ kind: z.literal("openrouter") }),
+    z.strictObject({
+      kind: z.enum(["ollama", "lmstudio", "server"]),
+      baseUrl: z.string().max(2000),
+    }),
+  ]),
+  model: modelSchema.nullable(),
+  limitUsd: z.number().min(1).max(1000),
+  allowRetainingModels: z.boolean(),
+  /** AIA-5's _Review before applying_ (6.9e): a reply's changes are held until applied. */
+  reviewBeforeApplying: z.boolean().default(false),
+  /** The spend of `month` (`2026-11`, in this computer's time zone), and whether 80% was said. */
+  month: z.strictObject({
+    key: z.string().regex(/^\d{4}-\d{2}$/),
+    spentUsd: z.number().nonnegative(),
+    warned: z.boolean(),
+  }),
+  /** Each site's yes or no, by its project id. */
+  sites: z.record(z.uuid(), z.boolean()),
+});
+
+export type AssistantFile = z.infer<typeof fileSchema>;
+
+type ConsentReach = NonNullable<AssistantFile["consentReach"]>;
+
+/** Where requests go now: this computer, OpenRouter, or a named server by its host. */
+const reachOf = (file: AssistantFile): ConsentReach => providerOf(file.provider).reach;
+
+/**
+ * Whether consent given for `given` covers requests going to `now` (§4): the same reach, and for
+ * a named server the same host. Nothing leaves this computer for a local model, so any consent
+ * covers that; a consent for a local model covers nothing that leaves it.
+ */
+export const covers = (given: ConsentReach | null, now: ConsentReach) =>
+  given !== null &&
+  (now.reach === "this-computer" ||
+    (given.reach === now.reach && (now.reach !== "server" || given.host === now.host)));
+
+/** A calendar month's key in this computer's time zone: `2026-11`. */
+const monthKey = (date: Date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+
+/** The month's spend and limit, as the status gives them. */
+export const monthOf = (file: AssistantFile): AssistantStatus["month"] => ({
+  spentUsd: file.month.spentUsd,
+  limitUsd: file.limitUsd,
+  warned: file.month.warned,
+  reached: file.month.spentUsd >= file.limitUsd,
+});
+
+/** A new file, in `date`'s month: OpenRouter, no model, no consent. */
+export const emptyFile = (date: Date): AssistantFile => ({
+  version: 1,
+  consentVersion: null,
+  consentReach: null,
+  provider: { kind: "openrouter" },
+  model: null,
+  limitUsd: MONTHLY_LIMIT_DEFAULT_USD,
+  allowRetainingModels: false,
+  reviewBeforeApplying: false,
+  month: { key: monthKey(date), spentUsd: 0, warned: false },
+  sites: {},
+});
+
+/** What the settings ask of the keys: the models last listed, and letting keys go. */
+export type KeysForSettings = {
+  /** The models last listed, for `update({ modelId })` to keep the chosen one's details. */
+  listed(): readonly AssistantModel[];
+  /** The provider was `from` and is now another: a key given for its address alone goes. */
+  leaving(from: AssistantFile["provider"]): Promise<void>;
+  /** *Turn off*: ends any sign-in and deletes every kind's key. */
+  forgetAll(): Promise<void>;
+};
+
+export type AssistantSettingsOptions = {
+  readonly dir: string;
+  readonly now: () => Date;
+  readonly files?: JsonStoreFiles;
+  readonly keys: KeysForSettings;
+  /** The open site's project id for a session, or undefined if it isn't the open one. */
+  readonly projectOf: (session: string) => string | undefined;
+  readonly emit: (event: AssistantEvent) => void;
+  /** Tells the window the status after a change, and gives it. */
+  readonly changed: () => Promise<AssistantStatus>;
+};
+
+/** The settings and the calls that change them. */
+export type AssistantSettings = Pick<
+  AssistantService,
+  "setEnabled" | "update" | "siteConsent" | "setSiteConsent"
+> & {
+  /** Adds a reply's cost to the month's (§5), saying so at 80% and at the limit. */
+  addCost(usd: number): Promise<AssistantStatus["month"]>;
+  /** The file, with last month's spend let go. */
+  read(): Promise<AssistantFile>;
+  /** Chooses `model` where none is chosen yet: a first list's tested default (§2). */
+  preselect(model: AssistantModel): Promise<void>;
+};
+
+/** The assistant's settings, in `options.dir`'s `assistant.json`. */
+export function createAssistantSettings(options: AssistantSettingsOptions): AssistantSettings {
+  const { now } = options;
+  const store = createJsonStore(join(options.dir, "assistant.json"), fileSchema, {
+    empty: emptyFile(now()),
+    onDamaged: "reset",
+    ...(options.files === undefined ? {} : { files: options.files }),
+  });
+  /** `file`, with last month's spend let go. */
+  const current = (file: AssistantFile): AssistantFile => {
+    const key = monthKey(now());
+    return file.month.key === key ? file : { ...file, month: { key, spentUsd: 0, warned: false } };
+  };
+  /** The file, as this month sees it. */
+  const read = async (): Promise<AssistantFile> => current(await store.read());
+  const write = async (change: (file: AssistantFile) => AssistantFile) => {
+    await store.update((file) => change(current(file)));
+  };
+  /** Whether the models last listed say `id` keeps no requests: unknown counts as no. */
+  const isZdr = (id: string): boolean =>
+    options.keys.listed().find((each) => each.id === id)?.zdr === true;
+
+  return {
+    read,
+    preselect: (model) => write((file) => (file.model === null ? { ...file, model } : file)),
+    setEnabled: async (enabled, version) => {
+      if (enabled) {
+        // The consent covers where requests go now: the wording the person saw named it.
+        await write((file) => ({ ...file, consentVersion: version, consentReach: reachOf(file) }));
+      } else {
+        // Turn off: the keys go from this computer; the sites' answers name no secret, and stay.
+        await options.keys.forgetAll();
+        await write((file) => ({ ...file, consentVersion: null, consentReach: null }));
+      }
+      return options.changed();
+    },
+    update: async (settings) => {
+      const model =
+        settings.modelId === undefined
+          ? undefined
+          : (options.keys.listed().find((each) => each.id === settings.modelId) ?? {
+              id: settings.modelId,
+              name: settings.modelId,
+              maker: null,
+              tested: false,
+              zdr: false,
+              perReplyUsd: null,
+              pricey: false,
+            });
+      let left: AssistantFile["provider"] | null = null;
+      await write((file) => {
+        let next = { ...file };
+        if (settings.provider !== undefined) {
+          const provider = settingsOf(settings.provider);
+          // Another provider's models aren't this one's: the choice starts again.
+          if (!sameJson(provider, file.provider)) {
+            next = { ...next, provider, model: null };
+            left = file.provider;
+          }
+        }
+        if (model !== undefined) next = { ...next, model };
+        if (settings.monthlyLimitUsd !== undefined)
+          next = { ...next, limitUsd: settings.monthlyLimitUsd };
+        if (settings.reviewBeforeApplying !== undefined) {
+          next = { ...next, reviewBeforeApplying: settings.reviewBeforeApplying };
+        }
+        if (settings.allowRetainingModels !== undefined) {
+          next = { ...next, allowRetainingModels: settings.allowRetainingModels };
+        }
+        // Off, no request goes to a model that may keep it (AIA-7): an OpenRouter model not listed
+        // as ZDR, or not listed at all, gives way to the tested default if that's ZDR, or to none.
+        if (
+          settings.allowRetainingModels === false &&
+          providerOf(next.provider).listsZdr &&
+          next.model !== null &&
+          !isZdr(next.model.id)
+        ) {
+          const first = preselected(options.keys.listed());
+          next = { ...next, model: first?.zdr === true ? first : null };
+        }
+        return next;
+      });
+      // The keys let go of one given for the old provider's address alone.
+      if (left !== null) await options.keys.leaving(left);
+      return options.changed();
+    },
+    siteConsent: async (session) => {
+      const file = await read();
+      if (reachOf(file).reach === "this-computer") return { asked: true, allowed: true };
+      const project = options.projectOf(session);
+      if (project === undefined) return { asked: false, allowed: false };
+      const answer = file.sites[project];
+      return { asked: answer !== undefined, allowed: answer === true };
+    },
+    setSiteConsent: async (session, allowed) => {
+      const project = options.projectOf(session);
+      if (project === undefined) return;
+      await write((file) => ({ ...file, sites: { ...file.sites, [project]: allowed } }));
+    },
+    addCost: async (usd) => {
+      let crossed: "warning" | "reached" | undefined;
+      await write((file) => {
+        const spentUsd = file.month.spentUsd + usd;
+        const before = file.month.spentUsd;
+        if (before < file.limitUsd && spentUsd >= file.limitUsd) crossed = "reached";
+        else if (!file.month.warned && spentUsd >= file.limitUsd * 0.8) crossed = "warning";
+        return {
+          ...file,
+          month: { ...file.month, spentUsd, warned: file.month.warned || crossed !== undefined },
+        };
+      });
+      const month = monthOf(await read());
+      const counted = { spentUsd: month.spentUsd, limitUsd: month.limitUsd };
+      if (crossed !== undefined) {
+        options.emit({ type: "limit", level: crossed, month: counted });
+      }
+      return month;
+    },
+  };
+}

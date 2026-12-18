@@ -3,7 +3,7 @@
 // and lets go when that ends (CLAUDE.md, _One heavy run at a time on a shared machine_).
 //
 // Usage (the root "check", "check:quick", "e2e", "e2e:packaged", "e2e:perf", "visual",
-// "visual:docker", "template-thumbnails" and "bench" scripts):
+// "visual:docker", "template-thumbnails", "try-scaffolds" and "bench" scripts):
 //   node tools/src/heavy-run.ts <script> [args…]
 //
 // It runs `pnpm run <script>:run [args…]`, each argument as it was given (`pnpm e2e

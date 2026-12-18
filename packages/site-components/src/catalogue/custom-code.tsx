@@ -1,8 +1,8 @@
 import { t } from "@webforge/i18n/components";
+import type { ComponentDef } from "../component-def.js";
 import { sanitizeCustomCode } from "../custom-code.js";
 import { defineComponent } from "../define.js";
 import { MARGIN_FIELD, marginClasses } from "../frame.js";
-import type { ComponentDef } from "../library.js";
 
 /** The editor's label on Custom Code: styled inline, as the site's CSS has only its own classes. */
 const LABEL_STYLE = {

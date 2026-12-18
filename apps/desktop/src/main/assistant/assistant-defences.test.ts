@@ -6,8 +6,8 @@ import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AiRequest, AiResponse } from "../../shared/ipc/ai.js";
 import { ASSISTANT_CONSENT_VERSION, type AssistantEvent } from "../../shared/ipc/assistant.js";
+import { createAssistantMcpServer } from "../ai-apps/mcp-server.js";
 import { setLogSink } from "../log.js";
-import { createAssistantMcpServer } from "../mcp-server.js";
 import { REPLY_CAPS } from "./assistant-loop.js";
 import { createAssistantService } from "./assistant-service.js";
 

@@ -4,16 +4,20 @@ import {
   describedBy,
   type FieldRenderer,
   type FieldRendererProps,
+  Loading,
   Picker,
   type PickerItem,
 } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { reason, t } from "@webforge/i18n";
 import type { ThemeTokens } from "@webforge/model";
 import { TriangleAlertIcon } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import type { CanvasApi } from "../../../shared/ipc/canvas.js";
+import { callMain } from "../../call-main.js";
 import type { EditorSession } from "../../editor/editor-session.js";
+import { loadedOr } from "../../editor/loaded.js";
 import { useDocument } from "../../editor/use-document.js";
+import { useLoaded } from "../../editor/use-loaded.js";
 import { useClassCatalogue } from "./class-catalogue.js";
 import { CLASS_CATEGORIES, classCategory, usesThemeColour } from "./class-categories.js";
 import { type ClassCatalogue, closestClass, suggestClasses } from "./class-match.js";
@@ -31,18 +35,17 @@ const BROWSED = 200;
 /** The classes in a value, as typed. */
 const classesOf = (value: string) => value.split(/\s+/).filter(Boolean);
 
-/** The CSS each of `names` makes with `theme`, `null` for one that makes none; none if unknown. */
+/**
+ * The CSS each of `names` makes with `theme`, `null` for one that makes none; none if the worker
+ * can't say. A call that fails is logged by its kind only (`callMain`): never the classes.
+ */
 async function cssOf(
   canvas: () => CanvasApi,
   theme: ThemeTokens,
   names: readonly string[],
 ): Promise<readonly (string | null)[] | undefined> {
-  try {
-    const result = await canvas().classCss(theme, names);
-    return result.status === "css" ? result.css : undefined;
-  } catch {
-    return undefined;
-  }
+  const result = await canvas().classCss(theme, names);
+  return result.status === "css" ? result.css : undefined;
 }
 
 /** A class's CSS, as the browser previews it, asked for when the person comes to it. */
@@ -55,25 +58,32 @@ function ClassPreview({
   readonly theme: ThemeTokens;
   readonly canvas: () => CanvasApi;
 }) {
-  const [css, setCss] = useState<{ readonly name: string; readonly css: string | null }>();
-  useEffect(() => {
-    let live = true;
-    void cssOf(canvas, theme, [name]).then((answer) => {
-      if (live) setCss({ name, css: answer?.[0] ?? null });
-    });
-    return () => {
-      live = false;
-    };
-  }, [canvas, theme, name]);
-  const shown = css?.name === name ? css : undefined;
+  const css = useLoaded([canvas, theme, name], () => cssOf(canvas, theme, [name]), {
+    context: "classes.preview",
+  });
+  // None, too, when it can't be read.
+  const text =
+    css.status === "loading"
+      ? undefined
+      : (loadedOr(css, undefined)?.[0] ?? t("editPanel.classes.previewNone"));
+  // The last preview shown, kept hidden while the next is read: the box keeps its size, so the
+  // picker doesn't jump from one class to the next (#2009).
+  const [last, setLast] = useState("\u00a0");
+  if (text !== undefined && text !== last) setLast(text);
   return (
     <>
       <p className="m-0 font-mono text-sm">{name}</p>
-      <pre className="m-0 max-h-64 w-full overflow-auto rounded-sm bg-input p-2 font-mono text-2xs whitespace-pre-wrap">
-        {shown === undefined
-          ? t("editPanel.classes.previewLoading")
-          : (shown.css ?? t("editPanel.classes.previewNone"))}
-      </pre>
+      <div className="relative w-full">
+        <pre className="m-0 max-h-64 w-full overflow-auto rounded-sm bg-input p-2 font-mono text-2xs whitespace-pre-wrap">
+          {text ?? <span className="invisible">{last}</span>}
+        </pre>
+        <Loading
+          busy={css.status === "loading"}
+          className="absolute inset-0 items-start justify-center px-2 text-2xs"
+        >
+          {t("editPanel.classes.previewLoading")}
+        </Loading>
+      </div>
     </>
   );
 }
@@ -101,6 +111,7 @@ export function ClassesField({
   helpId,
   errorId,
   disabled = false,
+  disabledReason,
   field,
   value,
   onChange,
@@ -119,11 +130,13 @@ export function ClassesField({
   const warningsId = useId();
 
   // The classes kept that make no style, asked of the worker each time the value or theme changes.
+  // Its own effect, not `useLoaded`: the warnings shown stay while the same value is checked again
+  // with a new theme, so the field doesn't empty and refill, nor say them all again (#2009).
   useEffect(() => {
     const names = classesOf(stored);
     if (names.length === 0) return;
     let live = true;
-    void cssOf(canvas, theme, names).then((css) => {
+    void callMain(() => cssOf(canvas, theme, names), { context: "classes.check" }).then((css) => {
       if (!live || css === undefined) return;
       setUnknown({ value: stored, names: names.filter((_, index) => css[index] === null) });
     });
@@ -218,9 +231,11 @@ export function ClassesField({
         type="button"
         size="sm"
         variant="outline"
-        className="self-start"
+        place="self-start"
         aria-haspopup="dialog"
-        disabled={disabled || catalogue === undefined}
+        unavailable={
+          disabledReason ?? (catalogue === undefined && reason("editPanel.classes.browse.reading"))
+        }
         onClick={() => setBrowsing(true)}
       >
         {t("editPanel.classes.browse")}

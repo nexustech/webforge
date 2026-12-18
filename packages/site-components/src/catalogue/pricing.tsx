@@ -1,12 +1,13 @@
-import { t } from "@webforge/i18n/components";
-import { createContext, type ReactNode, useContext } from "react";
+import { componentReason, optionsOf, t } from "@webforge/i18n/components";
+import type { ReactNode } from "react";
 import { CARD_ROWS } from "../card-rows.js";
+import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
-import { contentWidthClass, defineSection } from "../frame.js";
-import type { ComponentDef } from "../library.js";
+import { contentWidthClass, defineSection, TEXT_FIELD, TITLE_FIELD } from "../frame.js";
 import { CARD_HOVER_FIELDS, hoverClasses } from "../motion.js";
 import type { RenderContext } from "../schema.js";
-import { BodyText, ButtonLink, SectionIntro, SectionTitle } from "../typography.js";
+import { createItemsContext, starterItems } from "../section-items.js";
+import { BodyText, ButtonLink, SectionHeader, SectionTitle } from "../typography.js";
 
 const PRICING_LAYOUTS = ["cards", "list"] as const;
 type PricingLayout = (typeof PRICING_LAYOUTS)[number];
@@ -18,10 +19,7 @@ const GRID_CLASS = {
 } as const satisfies Record<PricingLayout, string>;
 
 /** The layout of the Pricing section a plan is in, and its cards' hover effect's classes. */
-const PricingContext = createContext<{ readonly layout: PricingLayout; readonly hover: string }>({
-  layout: "cards",
-  hover: "",
-});
+const [PricingItems, usePricingItems] = createItemsContext<PricingLayout>("cards");
 
 /** The starter plans: three steps up, the middle one highlighted. */
 const STARTER_PLANS = [
@@ -43,10 +41,10 @@ const pricing = defineSection({
   listsPrices: true,
   name: "pricing",
   category: t("category.pricing"),
-  variants: PRICING_LAYOUTS.map((value) => ({ label: t(`field.pricingLayout.${value}`), value })),
+  variants: optionsOf("field.pricingLayout.", PRICING_LAYOUTS),
   fields: {
-    title: { kind: "text", label: t("field.title"), inline: true },
-    text: { kind: "richtext", label: t("field.text"), inline: true },
+    title: TITLE_FIELD,
+    text: TEXT_FIELD,
     items: { kind: "slot", label: t("field.plans"), allow: ["PricingPlan"] },
     // Every card alike under the pointer, those added later too (F-DS-5, 2.12).
     ...CARD_HOVER_FIELDS,
@@ -55,11 +53,10 @@ const pricing = defineSection({
     contentWidth: "wide",
     title: t("starter.pricingTitle"),
     text: `<p>${t("starter.pricingText")}</p>`,
-    items: STARTER_PLANS.map((plan, index) => ({
-      type: "PricingPlan",
-      props: {
-        // Placing the section gives every plan an id of its own.
-        id: `pricing-plan-${index}`,
+    items: starterItems(
+      "PricingPlan",
+      "pricing-plan",
+      STARTER_PLANS.map((plan) => ({
         name: t(plan.name),
         price: t(plan.price),
         period: t("starter.planPeriod"),
@@ -67,21 +64,17 @@ const pricing = defineSection({
         buttonLabel: t("starter.planButton"),
         featured: plan.featured,
         badge: t("starter.planBadge"),
-      },
-    })),
+      })),
+    ),
   },
-  frame: () => "bg-base-100",
   render: ({ values, slots }) => {
     const Items = slots.items;
     return (
       <div className={`mx-auto ${contentWidthClass(values.contentWidth)} space-y-10`}>
-        <div className="mx-auto max-w-3xl text-center">
-          <SectionTitle>{values.title}</SectionTitle>
-          <SectionIntro className="mt-4">{values.text}</SectionIntro>
-        </div>
-        <PricingContext value={{ layout: values.variant, hover: hoverClasses(values) }}>
+        <SectionHeader title={values.title} text={values.text} align="narrow" />
+        <PricingItems layout={values.variant} hover={hoverClasses(values)}>
           <Items className={GRID_CLASS[values.variant]} />
-        </PricingContext>
+        </PricingItems>
       </div>
     );
   },
@@ -110,7 +103,7 @@ function PricingPlanView({
   readonly badge: string;
   readonly context: RenderContext;
 }) {
-  const { layout, hover } = useContext(PricingContext);
+  const { layout, hover } = usePricingItems();
   // In the heading, so a screen reader says it with the plan's name: the highlight isn't colour
   // alone (WCAG 1.4.1).
   const title = (
@@ -200,7 +193,7 @@ const pricingPlan = defineComponent({
       label: t("field.planBadge"),
       help: t("field.planBadge.help"),
       unavailable: (values) =>
-        values.featured === true ? undefined : t("field.planBadge.unavailable"),
+        values.featured === true ? undefined : componentReason("field.planBadge.unavailable"),
     },
   },
   defaults: {

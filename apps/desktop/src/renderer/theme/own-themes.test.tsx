@@ -6,6 +6,7 @@ import type { OwnTheme, ThemesApi } from "../../shared/ipc/themes.js";
 import { createOwnThemes } from "../editor/own-themes.js";
 import { createWindowDialogs, WindowDialogs } from "../shell/window-dialogs.js";
 import { sessionWith } from "../testing/fixtures.js";
+import { themeAsksForTest } from "../testing/theme-fixtures.js";
 import { ownThemeList } from "./own-themes-list.js";
 import { registerOwnThemes } from "./register-own-themes.js";
 import { setColor, switchPreset } from "./theme-edits.js";
@@ -35,7 +36,7 @@ const names = (themes: readonly OwnTheme[]) => themes.map((each) => each.own.nam
 describe("My themes (2.23)", () => {
   it("lists, keeps and removes the person's own themes, most recent first", async () => {
     const api = fakeApi([own(1, "Bakery"), own(2, "Shop")]);
-    const themes = createOwnThemes(() => api);
+    const themes = createOwnThemes(() => api, { notify: () => undefined });
     await themes.refresh();
     expect(names(themes.store.getState().themes)).toEqual(["Bakery", "Shop"]);
 
@@ -51,7 +52,7 @@ describe("My themes (2.23)", () => {
   it("keeps a run of changes to a theme as one write, after the last (#500 review)", async () => {
     vi.useFakeTimers();
     const api = fakeApi();
-    const themes = createOwnThemes(() => api);
+    const themes = createOwnThemes(() => api, { notify: () => undefined });
 
     themes.keep(own(1, "Bakery"));
     themes.keep(own(1, "Bakery, warmer"));
@@ -76,7 +77,7 @@ describe("My themes (2.23)", () => {
           }),
       ),
     };
-    const themes = createOwnThemes(() => api, { delayMs: 60_000 });
+    const themes = createOwnThemes(() => api, { notify: () => undefined, delayMs: 60_000 });
 
     const stale = themes.refresh();
     themes.keep(own(1, "Bakery"));
@@ -118,7 +119,7 @@ describe("My themes (2.23)", () => {
   });
 
   it("asks one question at a time: asking again cancels the one open", async () => {
-    const themes = createOwnThemes(() => fakeApi());
+    const themes = createOwnThemes(() => fakeApi(), { notify: () => undefined });
     const first = themes.askName({ title: "A", initial: "a", confirm: "OK" });
     const second = themes.confirmDelete("Shop", false);
     expect(themes.store.getState().question).toEqual({
@@ -148,16 +149,23 @@ describe("My themes (2.23)", () => {
 
   it("keeps the site's theme whenever it changes while it's the person's own, undo included", async () => {
     const api = fakeApi();
-    const themes = createOwnThemes(() => api, { delayMs: 0 });
+    const themes = createOwnThemes(() => api, { notify: () => undefined, delayMs: 0 });
     const session = sessionWith();
     const dialogs = createWindowDialogs();
-    const remove = registerOwnThemes(dialogs, session, themes, new EventTarget());
+    const remove = registerOwnThemes(dialogs, session, {
+      ownThemes: themes,
+      unload: new EventTarget(),
+    });
     render(<WindowDialogs registry={dialogs} />);
 
     // The first change to the built-in theme saves the person's own, without asking (LF-15).
-    expect(await setColor(session, { names: themes }, "primary", { l: 0.5, c: 0.2, h: 30 })).toBe(
-      true,
-    );
+    expect(
+      await setColor(session, themeAsksForTest({ names: themes }), "primary", {
+        l: 0.5,
+        c: 0.2,
+        h: 30,
+      }),
+    ).toBe(true);
     expect(screen.queryByRole("dialog")).toBeNull();
 
     await waitFor(() => expect(api.keep).toHaveBeenCalledTimes(1));
@@ -186,16 +194,27 @@ describe("My themes (2.23)", () => {
 
   it("keeps one theme for a colour tried, undone and tried again (LF-15)", async () => {
     const api = fakeApi();
-    const themes = createOwnThemes(() => api, { delayMs: 0 });
+    const themes = createOwnThemes(() => api, { notify: () => undefined, delayMs: 0 });
     const session = sessionWith();
-    const remove = registerOwnThemes(createWindowDialogs(), session, themes, new EventTarget());
+    const remove = registerOwnThemes(createWindowDialogs(), session, {
+      ownThemes: themes,
+      unload: new EventTarget(),
+    });
 
-    await setColor(session, { names: themes }, "primary", { l: 0.5, c: 0.2, h: 30 });
+    await setColor(session, themeAsksForTest({ names: themes }), "primary", {
+      l: 0.5,
+      c: 0.2,
+      h: 30,
+    });
     await waitFor(() => expect(api.keep).toHaveBeenCalledTimes(1));
     act(() => {
       session.history.undo();
     });
-    await setColor(session, { names: themes }, "primary", { l: 0.6, c: 0.1, h: 200 });
+    await setColor(session, themeAsksForTest({ names: themes }), "primary", {
+      l: 0.6,
+      c: 0.1,
+      h: 200,
+    });
     await waitFor(() => expect(api.keep).toHaveBeenCalledTimes(2));
 
     // The same theme kept twice, in place: one in My themes, not "Light (yours, 2)".
@@ -209,9 +228,9 @@ describe("My themes (2.23)", () => {
 
   it("sends what's waiting as the window closes", async () => {
     const api = fakeApi();
-    const themes = createOwnThemes(() => api, { delayMs: 60_000 });
+    const themes = createOwnThemes(() => api, { notify: () => undefined, delayMs: 60_000 });
     const unload = new EventTarget();
-    registerOwnThemes(createWindowDialogs(), sessionWith(), themes, unload);
+    registerOwnThemes(createWindowDialogs(), sessionWith(), { ownThemes: themes, unload });
 
     themes.keep(own(1, "Bakery"));
     expect(api.keep).not.toHaveBeenCalled();
@@ -222,11 +241,14 @@ describe("My themes (2.23)", () => {
 
   it("deletes the theme the site uses for good, until the site uses another (#500 review)", async () => {
     const api = fakeApi();
-    const themes = createOwnThemes(() => api, { delayMs: 0 });
+    const themes = createOwnThemes(() => api, { notify: () => undefined, delayMs: 0 });
     const session = sessionWith();
-    registerOwnThemes(createWindowDialogs(), session, themes, new EventTarget());
+    registerOwnThemes(createWindowDialogs(), session, {
+      ownThemes: themes,
+      unload: new EventTarget(),
+    });
     const night = own(1, "Night");
-    await switchPreset(session, undefined, night);
+    await switchPreset(session, themeAsksForTest({ names: themes }), night);
     await waitFor(() => expect(api.keep).toHaveBeenCalledTimes(1));
 
     themes.remove(night.own.id);
@@ -234,7 +256,11 @@ describe("My themes (2.23)", () => {
     const { themes: library, deleted } = themes.store.getState();
     expect(ownThemeList(library, site(), deleted)).toEqual([]);
     // A change to the site's theme, its undo and redo, don't bring it back.
-    await setColor(session, undefined, "primary", { l: 0.5, c: 0.2, h: 30 });
+    await setColor(session, themeAsksForTest({ names: themes }), "primary", {
+      l: 0.5,
+      c: 0.2,
+      h: 30,
+    });
     act(() => {
       session.history.undo();
       session.history.redo();
@@ -243,7 +269,7 @@ describe("My themes (2.23)", () => {
     expect(api.keep).toHaveBeenCalledTimes(1);
 
     // Once the site uses another theme, the deleted one is forgotten: coming back keeps it again.
-    await switchPreset(session, undefined, own(2, "Day"));
+    await switchPreset(session, themeAsksForTest({ names: themes }), own(2, "Day"));
     act(() => {
       session.history.undo();
     });

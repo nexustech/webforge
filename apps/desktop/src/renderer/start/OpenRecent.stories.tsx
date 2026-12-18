@@ -5,7 +5,9 @@ import type { RecentSite } from "../../shared/ipc-contract.js";
 import { CommandRegistryProvider } from "../shell/command-context.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { createCommandRegistry } from "../shell/commands.js";
-import { OpenRecent } from "./OpenRecent.js";
+import { createWindowDialogs, WindowDialogs } from "../shell/window-dialogs.js";
+import { createRecentList } from "./recent-list.js";
+import { registerOpenRecent } from "./register-open-recent.js";
 
 // File › Open Recent › Clear Recent…'s question (3.18): what it clears, and what stays.
 
@@ -31,16 +33,27 @@ const SITES: RecentSite[] = [
 /** File › Open Recent, its sites listed from `SITES`, nothing opened or cleared. */
 function Recent() {
   const [registry] = useState(createCommandRegistry);
+  // As the window registers it (#2008), its Clear Recent question one of the window's dialogs.
+  const [windowDialogs] = useState(() => {
+    const made = createWindowDialogs();
+    registerOpenRecent({
+      commands: registry,
+      windowDialogs: made,
+      project: {
+        openRecent: async () => ({ status: "canceled" }),
+        clearRecent: async () => null,
+      },
+      recentSites: createRecentList(
+        { listRecent: async () => [...SITES] },
+        "The list couldn't be read.",
+      ),
+      startOver: () => undefined,
+    });
+    return made;
+  });
   return (
     <CommandRegistryProvider registry={registry}>
-      <OpenRecent
-        project={{
-          listRecent: async () => [...SITES],
-          openRecent: async () => ({ status: "canceled" }),
-          clearRecent: async () => null,
-        }}
-        restart={() => undefined}
-      />
+      <WindowDialogs registry={windowDialogs} />
       <button
         type="button"
         hidden

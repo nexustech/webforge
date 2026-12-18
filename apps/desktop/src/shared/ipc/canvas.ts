@@ -1,12 +1,12 @@
-import { type Theme, themeSchema } from "@webforge/model";
+import { themeSchema } from "@webforge/model";
 import { z } from "zod";
 import {
   classNameSchema,
   cssVariableNamesSchema,
-  type ItemHtmlRequest,
   itemHtmlRequestSchema,
   MAX_CLASS_CSS,
 } from "../export-worker-protocol.js";
+import type { ApiOf } from "../ipc-api.js";
 
 /** The classes the site uses and its theme: what the canvas styles are compiled from. */
 const canvasCssRequestSchema = z.strictObject({
@@ -29,7 +29,16 @@ const canvasCssResultSchema = z.discriminatedUnion("status", [
     /** Classes the exported pages put on `<body>`, for the canvas document's body. */
     bodyClass: z.string(),
   }),
-  z.strictObject({ status: z.literal("failed") }),
+  z.strictObject({
+    status: z.literal("failed"),
+    /**
+     * Whether the same request may pass if sent again (#2595): the worker exited, couldn't start,
+     * ran out of time or sent a wrong message, and the next job starts a new one. Not when the
+     * compile itself failed, the job was invalid or main's handler threw, which fail the same way
+     * each time.
+     */
+    retry: z.boolean(),
+  }),
 ]);
 
 /** The compiled site CSS for the canvas. */
@@ -87,7 +96,7 @@ export const CANVAS_FONT_URL = "webforge-font://fonts/";
 /** IPC channels of the `canvas` domain (`canvas:*`). */
 export const canvasChannels = {
   /** Compiles the site's Tailwind and daisyUI CSS for the canvas, in a utility process (1.12). */
-  compileCanvasCss: {
+  compileCss: {
     channel: "canvas:compile-css",
     request: z.tuple([canvasCssRequestSchema]),
     response: canvasCssResultSchema,
@@ -98,7 +107,10 @@ export const canvasChannels = {
     request: z.tuple([themeSchema]),
     response: classCatalogueResultSchema,
   },
-  /** The CSS some classes produce: previews in the class browser, and unknown-class warnings. */
+  /**
+   * The CSS some classes produce, at most {@link MAX_CLASS_CSS} at once: previews in the class
+   * browser, and unknown-class warnings.
+   */
   classCss: {
     channel: "canvas:class-css",
     request: z.tuple([themeSchema, z.array(classNameSchema).max(MAX_CLASS_CSS)]),
@@ -112,14 +124,5 @@ export const canvasChannels = {
   },
 } as const;
 
-/** `window.webforge.canvas`. */
-export interface CanvasApi {
-  /** Compiles the site CSS the canvas shows the page with. */
-  compileCss(request: CanvasCssRequest): Promise<CanvasCssResult>;
-  /** Lists every class a site with `theme` supports. */
-  classCatalogue(theme: Theme): Promise<ClassCatalogueResult>;
-  /** The CSS each of `classes` produces with `theme` (at most 200 at once). */
-  classCss(theme: Theme, classes: readonly string[]): Promise<ClassCssResult>;
-  /** An item of a page as the export writes it. */
-  itemHtml(request: ItemHtmlRequest): Promise<ItemHtmlResult>;
-}
+/** `window.webforge.canvas`. One method for each of its calls (#1987). */
+export type CanvasApi = ApiOf<typeof canvasChannels>;

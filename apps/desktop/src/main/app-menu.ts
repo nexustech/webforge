@@ -1,5 +1,6 @@
 import { t } from "@webforge/i18n/main";
 import type { MenuItemConstructorOptions } from "electron";
+import { COMMAND_IDS } from "../shared/command-ids.js";
 import type { NativeMenus } from "../shared/ipc/app.js";
 
 /** The renderer's menus and how to run a command from them (LF-13). */
@@ -13,7 +14,7 @@ export type RendererMenus = {
  * The editor's Undo and Redo, in place of Edit's roles, which would undo only text. They take the
  * keys the page leaves (Cmd+Z in a dialog's text field), and the renderer gives those to the text.
  */
-const UNDO_REDO: readonly string[] = ["edit.undo", "edit.redo"];
+const UNDO_REDO: readonly string[] = [COMMAND_IDS.undo, COMMAND_IDS.redo];
 
 type NativeItem = NativeMenus[number]["items"][number];
 
@@ -38,7 +39,7 @@ export function runMenuCommand(
 ): void {
   const focused = windows.focused();
   if (focused !== null && windows.isOther(focused) && UNDO_REDO.includes(id)) {
-    if (id === "edit.undo") focused.webContents.undo();
+    if (id === COMMAND_IDS.undo) focused.webContents.undo();
     else focused.webContents.redo();
     return;
   }

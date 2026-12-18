@@ -1,52 +1,18 @@
 import { t } from "@webforge/i18n";
-import { z } from "zod";
-import { APP_PARSE } from "./app-errors.js";
-import { COMMANDS, type CommandName } from "./commands.js";
-import { locationSchema } from "./locations.js";
-import { clearedAltNote, type Failure, type Plan, type PlanContext } from "./plan.js";
-import { QUERIES, type QueryName, QueryRefusal } from "./queries.js";
+import { isKeyOf } from "@webforge/model";
+import { COMMANDS } from "./commands.js";
+import { clearedAltNote, failed, type Plan, type QueryFailure } from "./plan.js";
+import { QUERIES } from "./queries.js";
 import type { Actor, CommandHost, CommandResult } from "./types.js";
 
 /** What a query answers: its data, or why there is none. */
-export type QueryResult =
-  | { readonly status: "done"; readonly data: unknown }
-  | { readonly status: "invalid" | "not-found" | "refused" | "busy"; readonly message: string };
+type QueryResult = { readonly status: "done"; readonly data: unknown } | QueryFailure;
 
 /** The command layer AI apps use (F-AI-1, 4.8): queries that read the site, commands that change it. */
 export type CommandApi = {
   query(name: string, input: unknown): QueryResult;
   run(name: string, input: unknown, actor: Actor): Promise<CommandResult>;
 };
-
-/** What a command's checked input says of where it acts: its page, its location, its element. */
-const placeSchema = z.object({
-  location: locationSchema.optional(),
-  pageId: z.string().optional(),
-  nodeId: z.string().optional(),
-});
-
-/**
- * The page, and the element on it, that `command` changed with `input` (already checked), making
- * `made`: none for one that removes a page, or that names no page (the theme, a plan of several,
- * the header, the footer or a shared section, which no one page shows).
- */
-function targetOf(command: CommandName, input: unknown, made: string | undefined) {
-  if (command === "addPage") return made === undefined ? undefined : { pageId: made };
-  if (command === "removePage") return undefined;
-  const place = placeSchema.safeParse(input);
-  if (!place.success) return undefined;
-  const { location, nodeId } = place.data;
-  const pageId =
-    location === undefined
-      ? place.data.pageId
-      : location.kind === "page"
-        ? location.pageId
-        : undefined;
-  if (pageId === undefined) return undefined;
-  // A removed element isn't there to show: its page is.
-  const node = command === "addNode" ? made : command === "removeNode" ? undefined : nodeId;
-  return node === undefined ? { pageId } : { pageId, nodeId: node };
-}
 
 const BUSY =
   "The person is editing (a drag, a slider, typing, a dialog or a question): try again shortly.";
@@ -73,17 +39,6 @@ const busy = (host: CommandHost) =>
  * {@link COMMANDS}.
  */
 export function createCommandApi(host: CommandHost): CommandApi {
-  /** The command `name` planned against the site as it is now. */
-  const planNow = (name: CommandName, input: unknown): Plan | Failure => {
-    const command = COMMANDS[name];
-    const parsed = command.input.safeParse(input, APP_PARSE);
-    if (!parsed.success) return { status: "invalid", message: z.prettifyError(parsed.error) };
-    // Each command's input type is its own schema's output.
-    return (
-      command.plan as (site: unknown, input: unknown, context: PlanContext) => Plan | Failure
-    )(host.history.document.getState(), parsed.data, { published: host.published() });
-  };
-
   /**
    * Asks the person to allow a change, and waits for their answer however long it takes (5.34,
    * UA-1): walking away is no refusal. `unanswered` when the asker gives up first (an app's cancel,
@@ -123,29 +78,29 @@ export function createCommandApi(host: CommandHost): CommandApi {
 
   return {
     query(name, input) {
-      if (!Object.hasOwn(QUERIES, name)) {
+      if (!isKeyOf(QUERIES, name)) {
         return { status: "invalid", message: `There is no query "${name}".` };
       }
-      const query = QUERIES[name as QueryName];
-      const parsed = query.input.safeParse(input, APP_PARSE);
-      if (!parsed.success) return { status: "invalid", message: z.prettifyError(parsed.error) };
-      const data = (query.read as (site: unknown, input: unknown) => unknown)(
-        host.history.document.getState(),
-        parsed.data,
-      );
-      if (data instanceof QueryRefusal) return { status: data.status, message: data.message };
-      return data === undefined
-        ? { status: "not-found", message: "That page, element or shared section isn't there." }
-        : { status: "done", data };
+      const query = QUERIES[name];
+      const checked = query.check(input);
+      if (failed(checked)) return checked;
+      const read = query.read(host.history.document.getState(), checked);
+      return failed(read) ? read : { status: "done", data: read.data };
     },
 
     async run(name, input, actor) {
-      if (!Object.hasOwn(COMMANDS, name)) {
+      if (!isKeyOf(COMMANDS, name)) {
         return { status: "invalid", message: `There is no command "${name}".` };
       }
-      const command = name as CommandName;
-      const first = planNow(command, input);
-      if ("status" in first) return first;
+      const command = COMMANDS[name];
+      // Checked once, for the plan and for its plan again after the question.
+      const checked = command.check(input);
+      if (failed(checked)) return checked;
+      /** The command planned against the site as it is now. */
+      const planNow = () =>
+        command.plan(host.history.document.getState(), checked, { published: host.published() });
+      const first = planNow();
+      if (failed(first)) return first;
       if (busy(host)) return { status: "busy", message: BUSY };
       if (first.structural && host.mode() === "content") {
         return {
@@ -160,8 +115,8 @@ export function createCommandApi(host: CommandHost): CommandApi {
         return { status: "declined", message: "The person didn't allow this change." };
       }
       // Planned again: the site may have changed while the person was asked.
-      const plan = first.confirm === undefined ? first : planNow(command, input);
-      if ("status" in plan) return plan;
+      const plan = first.confirm === undefined ? first : planNow();
+      if (failed(plan)) return plan;
       if (busy(host)) return { status: "busy", message: BUSY };
       const label = t("ai.history", { app: actor.app, action: plan.action });
       const newest = () => {
@@ -174,13 +129,12 @@ export function createCommandApi(host: CommandHost): CommandApi {
       // One that changed nothing added none, and the newest is someone else's: no step is named.
       const after = newest();
       const entryId = after === before ? undefined : after;
-      const target = targetOf(command, input, plan.id);
       return {
         status: "done",
         label,
         ...(plan.id === undefined ? {} : { id: plan.id }),
         ...(entryId === undefined ? {} : { entryId }),
-        ...(target === undefined ? {} : { target }),
+        ...(plan.target === undefined ? {} : { target: plan.target }),
         ...(plan.clearedAlt === undefined ? {} : { note: clearedAltNote(plan.clearedAlt) }),
         ...(plan.contrast === undefined ? {} : { contrast: plan.contrast }),
       };

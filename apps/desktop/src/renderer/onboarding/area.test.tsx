@@ -10,9 +10,8 @@ import { createFirstTips } from "../editor/first-tips.js";
 import { TipPlaces, TourShowing } from "../editor/window-services.js";
 import { bundledHelpLibrary } from "../help/index.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
-import { createPreferencesStore } from "../shell/preferences-store.js";
 import { createWindowDialogs, WindowDialogs } from "../shell/window-dialogs.js";
-import { registriesForTest, sessionWith } from "../testing/fixtures.js";
+import { preferencesForTest, registriesForTest, sessionWith } from "../testing/fixtures.js";
 import { fakePreloadApi } from "../testing/preload.js";
 import { servicesForTest } from "../testing/services.js";
 import { onboardingArea } from "./area.js";
@@ -27,16 +26,9 @@ function setUp(
   onboarding: Partial<OnboardingPreferences> = {},
 ) {
   const registries = registriesForTest();
-  const saved = vi.fn(async () => undefined);
-  const preferences = createPreferencesStore(
-    {
-      preferences: {
-        ...DEFAULT_PREFERENCES,
-        onboarding: { ...DEFAULT_PREFERENCES.onboarding, tour, ...onboarding },
-      },
-    },
-    { preferences: saved },
-  );
+  const preferences = preferencesForTest({
+    preferences: { onboarding: { ...DEFAULT_PREFERENCES.onboarding, tour, ...onboarding } },
+  });
   const session = sessionWith();
   const windowDialogs = createWindowDialogs();
   const open = vi.fn(async () => true);
@@ -59,7 +51,6 @@ function setUp(
     open,
     remove,
     tourState,
-    saved,
     places,
     preferences,
     seen,

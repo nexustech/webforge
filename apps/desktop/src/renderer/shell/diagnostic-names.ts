@@ -1,9 +1,10 @@
-import { isMessageKey, t } from "@webforge/i18n";
+import { isMessageKey, type MessageKey, t } from "@webforge/i18n";
 import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { TEMPLATE_IDS } from "@webforge/templates";
 import { AI_CLIENTS } from "../../shared/ai-clients/index.js";
 import type { DiagnosticCount } from "../../shared/diagnostic-counts.js";
 import { QUICK_START_STEPS } from "../../shared/usage.js";
+import { COMMAND_FAMILIES, type CommandFamily } from "./command-ids.js";
 
 /**
  * The words Help › Diagnostics… shows for a count's name (#1447): the app's own words for it, never
@@ -21,8 +22,11 @@ export function nameWords(
   return wordsOf(field, name, commandLabel) ?? t("diagnostics.name.unknown");
 }
 
-/** The family words of a command whose id is made from something else (`page.goto.<page>`). */
-const COMMAND_FAMILIES: Readonly<Record<string, string>> = {
+/**
+ * The family words of a command whose id is made from something else (`page.goto.<page>`): one for
+ * each family (`COMMAND_FAMILIES`, #2002), so a new family can't go without them.
+ */
+const FAMILY_WORDS: Readonly<Record<CommandFamily, MessageKey>> = {
   "site.openRecent": "diagnostics.name.command.openRecent",
   "page.goto": "diagnostics.name.command.goToPage",
   "help.page": "diagnostics.name.command.helpPage",
@@ -58,8 +62,8 @@ function wordsOf(
     case "used.commands": {
       const label = commandLabel(name);
       if (label !== undefined) return label;
-      const family = COMMAND_FAMILIES[name];
-      if (family !== undefined) return keyed(family);
+      const family = COMMAND_FAMILIES.find((each) => each === name);
+      if (family !== undefined) return t(FAMILY_WORDS[family]);
       // Not registered now (Advanced mode's, or another version's): its area's words.
       return keyed(`diagnostics.name.commandArea.${name.split(".")[0] ?? ""}`);
     }

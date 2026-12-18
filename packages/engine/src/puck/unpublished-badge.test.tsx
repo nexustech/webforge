@@ -1,11 +1,15 @@
 // @vitest-environment happy-dom
-import { DEFAULT_THEME, HIDDEN_ATTRIBUTE, type PageDoc } from "@webforge/model";
+import {
+  DEFAULT_THEME,
+  HIDDEN_ATTRIBUTE,
+  type PageDoc,
+  UNPUBLISHED_BADGE_CLASS,
+} from "@webforge/model";
 import { type ComponentLibrary, slotComponent, textValue } from "@webforge/site-components";
 import { act } from "react";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { CanvasEngine, ElementRequest } from "../canvas-engine.js";
 import { createPuckEngine } from "./puck-engine.js";
-import { UNPUBLISHED_BADGE_CLASS } from "./unpublished-badge.js";
 
 // Puck's canvas starts a 500 ms timer when it mounts; let the last one fire while there's a window.
 afterAll(async () => {
@@ -157,14 +161,6 @@ describe("an unpublished element's badge on the canvas (#1512)", { timeout: 15_0
 
     expect(selected).toBe("own");
     expect(showOf("own")).not.toBeNull();
-  });
-
-  it("is the canvas's only: the page as the export draws it, for the Recent list's picture, has none", () => {
-    const html = engine.staticPage(page, { header: [], footer: [] })?.main;
-
-    expect(html).toContain("Plain");
-    expect(html).not.toContain(UNPUBLISHED_BADGE_CLASS);
-    expect(html).not.toContain("Not published");
   });
 
   it("says so in Content mode too, without Show, which changes the layout (M3)", async () => {

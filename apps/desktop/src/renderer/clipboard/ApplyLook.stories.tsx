@@ -6,6 +6,7 @@ import type { EditorSession } from "../editor/editor-session.js";
 import { ElementMenu } from "../element-menu/index.js";
 import { useCommand, useCommandRegistry } from "../shell/command-context.js";
 import { createSiteWideConfirm, SiteWideConfirmDialog } from "../shell/confirm-site-wide.js";
+import { askFirstForTest } from "../testing/fixtures.js";
 import { dialogStory } from "../testing/stories.js";
 import {
   LOOK_COMMANDS,
@@ -72,11 +73,15 @@ function siteWithButtons(): SiteDoc {
  */
 function useLookCommands(session: EditorSession) {
   const registry = useCommandRegistry();
-  const [confirm] = useState(createSiteWideConfirm);
+  const [confirm] = useState(() => createSiteWideConfirm({ askFirst: () => true }));
   useEffect(() => {
     session.select("styled");
     const style = registerStyleCommands(registry, session, () => undefined);
-    const look = registerLookCommands(registry, session, () => undefined, confirm);
+    const look = registerLookCommands(registry, session, {
+      beforeAction: () => undefined,
+      siteWide: confirm,
+      notify: () => undefined,
+    });
     return () => {
       look.remove();
       style.remove();
@@ -94,7 +99,8 @@ function MenuOnButton({ session }: { readonly session: EditorSession }) {
       <ElementMenu
         at={ready ? { x: 24, y: 24 } : null}
         onClose={() => undefined}
-        onRename={undefined}
+        // A Button on the page, which has a layer to name.
+        onRename={() => undefined}
       />
     </div>
   );
@@ -114,13 +120,13 @@ function Asking({
   readonly scope: LookScope;
 }) {
   const [confirm] = useState(() => {
-    const created = createSiteWideConfirm();
+    const created = createSiteWideConfirm({ askFirst: () => true });
     session.select("styled");
     const change = lookChange(session, scope);
     if (change !== undefined) void created.confirmSiteWide(lookConfirmation(change, scope));
     return created;
   });
-  return <SiteWideConfirmDialog confirm={confirm} />;
+  return <SiteWideConfirmDialog confirm={confirm} dontAskAgain={askFirstForTest().dontAskAgain} />;
 }
 
 /** How many change, how many are hidden, on how many pages; Cancel changes nothing. */

@@ -1,5 +1,6 @@
-import type { FormField, FormIssue, FormSpec } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { type FormField, type FormIssue, type FormSpec, fieldOff } from "@webforge/editor-ui";
+import { reason, t } from "@webforge/i18n";
+import { optionsOf } from "@webforge/i18n/components";
 import {
   BUSINESS_KINDS,
   BUSINESS_NAME_MAX,
@@ -63,7 +64,7 @@ export function contactDetailFields(): FormField[] {
           kind: "multiChoice",
           name: "days",
           label: t("site.settings.days"),
-          options: DAYS.map((day) => ({ label: t(`site.settings.day.${day}`), value: day })),
+          options: optionsOf("site.settings.day.", DAYS),
         },
         { kind: "time", name: "opens", label: t("site.settings.opens") },
         { kind: "time", name: "closes", label: t("site.settings.closes") },
@@ -307,10 +308,7 @@ function sections(media: SettingsMedia): readonly SettingsSection[] {
           width: "md",
           options: [
             { label: t("site.settings.businessType.none"), value: "" },
-            ...BUSINESS_TYPES.map((type) => ({
-              label: t(`template.category.${type}`),
-              value: type,
-            })),
+            ...optionsOf("template.category.", BUSINESS_TYPES),
           ],
         },
         // Its schema.org type, beside it (3.15, SEO-1).
@@ -324,7 +322,10 @@ function sections(media: SettingsMedia): readonly SettingsSection[] {
           path: "search.readableByAi",
           label: t("site.settings.readableByAi"),
           ...(values.askNoAiTraining
-            ? { help: t("site.settings.readableByAiOffHint"), disabled: true }
+            ? {
+                help: t("site.settings.readableByAiOffHint"),
+                ...fieldOff(reason("site.settings.readableByAi.off")),
+              }
             : { help: t("site.settings.readableByAiHint") }),
         },
         // A request in robots.txt (6.15, CC-9): off unless turned on.
@@ -370,10 +371,7 @@ function sections(media: SettingsMedia): readonly SettingsSection[] {
               kind: "select",
               name: "network",
               label: t("site.settings.network"),
-              options: SOCIAL_NETWORKS.map((network) => ({
-                label: t(`site.settings.network.${network}`),
-                value: network,
-              })),
+              options: optionsOf("site.settings.network.", SOCIAL_NETWORKS),
             },
             {
               kind: "text",

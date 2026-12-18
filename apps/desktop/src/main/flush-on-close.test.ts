@@ -1,58 +1,59 @@
-import type { IpcMain, IpcMainInvokeEvent } from "electron";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { projectInternalChannels } from "../shared/ipc/project.js";
+import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { type ClosableWindow, createFlushOnClose } from "./flush-on-close.js";
+import { UNWATCHED_CLOSE_STEPS } from "./flush-on-close.test-helper.js";
+import { IPC_FAILED } from "./ipc.js";
 
-type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => Promise<unknown>;
-
-const APP_URL = "file:///app/index.html";
-
-function setUp(beforeClose?: () => Promise<void>, crashed = false) {
-  const handlers = new Map<string, Handler>();
-  const ipc = {
-    handle: (channel: string, handler: Handler) => handlers.set(channel, handler),
-  } as unknown as Pick<IpcMain, "handle">;
-  const onClosed = vi.fn();
-  const flushOnClose = createFlushOnClose(ipc, (url) => url === APP_URL, {
-    timeoutMs: 5_000,
-    onClosed,
-    ...(beforeClose === undefined ? {} : { beforeClose }),
-  });
-  let closeListener: ((event: { preventDefault(): void }) => void) | undefined;
-  let inputListener:
-    | ((event: { preventDefault(): void }, input: Record<string, unknown>) => void)
-    | undefined;
+/** A fake `BrowserWindow` for the close flow: its listeners, by event, and what it was sent. */
+function fakeWindow(crashed = false) {
+  const listeners = new Map<string, (...args: never[]) => void>();
   const sent: unknown[][] = [];
+  const emit = (event: string, ...args: unknown[]) =>
+    (listeners.get(event) as ((...given: unknown[]) => void) | undefined)?.(...args);
   const window: ClosableWindow & { close: ReturnType<typeof vi.fn> } = {
-    on: (_event, listener) => {
-      closeListener = listener;
+    on: (event: string, listener: (...args: never[]) => void) => {
+      listeners.set(event, listener);
     },
     close: vi.fn(() => {
       // A real close emits "close" again.
-      closeListener?.({ preventDefault: () => undefined });
+      emit("close", { preventDefault: () => undefined });
     }),
     isDestroyed: () => false,
     webContents: {
       send: (...args: unknown[]) => sent.push(args),
       isCrashed: () => crashed,
       on: (_event, listener) => {
-        inputListener = listener as typeof inputListener;
+        listeners.set("before-input-event", listener as (...args: never[]) => void);
       },
     },
   };
+  /** Windows asks to end the session (`query-session-end`), for `reasons`. */
+  const sessionEnds = (reasons: readonly string[] = ["shutdown"]) => {
+    const event = { preventDefault: vi.fn(), reasons };
+    emit("query-session-end", event);
+    return event;
+  };
+  return { window, sent, emit, sessionEnds };
+}
+
+function setUp(beforeClose: () => Promise<void> = async () => undefined, crashed = false) {
+  const fake = fakeIpc();
+  const onClosed = vi.fn();
+  const flushOnClose = createFlushOnClose({ timeoutMs: 5_000, onClosed, beforeClose });
+  flushOnClose.register(fake.ipc, trustedSender);
+  const { window, sent, emit, sessionEnds } = fakeWindow(crashed);
   flushOnClose.install(window);
   const userCloses = () => {
     const event = { preventDefault: vi.fn() };
-    closeListener?.(event);
+    emit("close", event);
     return event;
   };
-  const answer = (id: unknown, senderUrl = APP_URL) =>
-    handlers.get("project:flushed")?.(
-      { senderFrame: { url: senderUrl } } as unknown as IpcMainInvokeEvent,
-      id,
-    );
+  // The window's answer that it has saved, from the app's page (#1981).
+  const answer = (id: number) => fake.invoke(projectInternalChannels.flushed, id);
   const press = (input: Record<string, unknown>) => {
     const event = { preventDefault: vi.fn() };
-    inputListener?.(event, {
+    emit("before-input-event", event, {
       type: "keyDown",
       control: false,
       meta: false,
@@ -62,7 +63,7 @@ function setUp(beforeClose?: () => Promise<void>, crashed = false) {
     });
     return event;
   };
-  return { window, sent, userCloses, answer, onClosed, press };
+  return { window, sent, userCloses, answer, fake, onClosed, press, sessionEnds, flushOnClose };
 }
 
 beforeEach(() => {
@@ -129,12 +130,15 @@ describe("createFlushOnClose", () => {
   });
 
   it("ignores answers for other requests and from other frames", async () => {
-    const { window, userCloses, answer } = setUp();
+    const { window, userCloses, answer, fake } = setUp();
     userCloses();
 
     await answer(2);
-    await expect(answer(1, "https://example.com/")).rejects.toThrow("ipc-failed");
-    await expect(answer("1")).rejects.toThrow();
+    await expect(
+      fake.invokeFrom("https://example.com/", projectInternalChannels.flushed, 1),
+    ).rejects.toThrow(IPC_FAILED);
+    // A request the contract refuses, sent as it is.
+    await expect(fake.invokeRaw(projectInternalChannels.flushed, "1")).rejects.toThrow(IPC_FAILED);
     await vi.advanceTimersByTimeAsync(0);
 
     expect(window.close).not.toHaveBeenCalled();
@@ -155,5 +159,108 @@ describe("createFlushOnClose", () => {
       ["app:flush", 1],
       ["app:flush", 2],
     ]);
+  });
+});
+
+describe("createFlushOnClose when Windows ends the session (#2432)", () => {
+  it("holds the end back, saves, then closes the window, which quits", async () => {
+    const beforeClose = vi.fn(async () => undefined);
+    const { window, sent, sessionEnds, answer, onClosed } = setUp(beforeClose);
+
+    expect(sessionEnds().preventDefault).toHaveBeenCalled();
+    expect(sent).toEqual([["app:flush", 1]]);
+    expect(window.close).not.toHaveBeenCalled();
+
+    await answer(1);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(window.close).toHaveBeenCalledTimes(1);
+    expect(onClosed).toHaveBeenCalledTimes(1);
+    // No Recent picture while Windows waits.
+    expect(beforeClose).not.toHaveBeenCalled();
+    // One save: the close that follows finds it done.
+    expect(sent).toHaveLength(1);
+  });
+
+  it("holds the end back no longer than the save's 5 s, then closes whatever the save's state", async () => {
+    const { window, sessionEnds } = setUp();
+
+    sessionEnds();
+    await vi.advanceTimersByTimeAsync(4_999);
+    expect(window.close).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect(window.close).toHaveBeenCalledTimes(1);
+  });
+
+  it("starts the save, without holding back, an end Windows won't wait for", () => {
+    const { sent, sessionEnds } = setUp();
+
+    expect(sessionEnds(["critical", "shutdown"]).preventDefault).not.toHaveBeenCalled();
+    expect(sent).toEqual([["app:flush", 1]]);
+  });
+
+  it("saves each open window before the end, every one asked once", async () => {
+    const fake = fakeIpc();
+    const onClosed = vi.fn();
+    const flushOnClose = createFlushOnClose({
+      ...UNWATCHED_CLOSE_STEPS,
+      timeoutMs: 5_000,
+      onClosed,
+    });
+    flushOnClose.register(fake.ipc, trustedSender);
+    const first = fakeWindow();
+    const second = fakeWindow();
+    flushOnClose.install(first.window);
+    flushOnClose.install(second.window);
+
+    // Windows asks every top-level window.
+    first.sessionEnds();
+    second.sessionEnds();
+    expect(first.sent).toEqual([["app:flush", 1]]);
+    expect(second.sent).toEqual([["app:flush", 2]]);
+
+    await fake.invoke(projectInternalChannels.flushed, 1);
+    await fake.invoke(projectInternalChannels.flushed, 2);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(first.window.close).toHaveBeenCalledTimes(1);
+    expect(second.window.close).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a close that comes during the end's save waiting for it, with no second save", async () => {
+    const { window, sent, sessionEnds, userCloses, answer } = setUp();
+
+    sessionEnds();
+    expect(userCloses().preventDefault).toHaveBeenCalled();
+    expect(sent).toHaveLength(1);
+
+    await answer(1);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(window.close).toHaveBeenCalledTimes(1);
+  });
+
+  it("closes the window, and lets a later close through, when asking the renderer fails", async () => {
+    const { window, sessionEnds, userCloses } = setUp();
+    // Sending to a renderer that has gone throws, and the save is then rejected.
+    window.webContents.send = () => {
+      throw new Error("Render frame was disposed");
+    };
+
+    sessionEnds();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(window.close).toHaveBeenCalledTimes(1);
+    expect(userCloses().preventDefault).not.toHaveBeenCalled();
+  });
+
+  it("doesn't save again for an end that comes after the window's close has saved", async () => {
+    const { sent, sessionEnds, userCloses, answer } = setUp();
+
+    userCloses();
+    await answer(1);
+    await vi.advanceTimersByTimeAsync(0);
+    sessionEnds();
+
+    expect(sent).toHaveLength(1);
   });
 });

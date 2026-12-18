@@ -8,19 +8,20 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
   formatShortcut,
-  tipWithReason,
+  reasonsShown,
   withKeys,
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { ChevronDownIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { CommandLabel, commandRowProps, reasonOf } from "./CommandLabel.js";
+import { CommandLabel, commandItemProps, reasonOf } from "./CommandLabel.js";
 import { useCommandRegistry, useCommands } from "./command-context.js";
+import type { CommandId } from "./command-ids.js";
 import type { Command } from "./commands.js";
 
 /** Props of {@link CommandButton}. */
 export type CommandButtonProps = {
-  readonly commandId: string;
+  readonly commandId: CommandId;
   readonly icon: ReactNode;
   /**
    * A short visible label ("Export"). Without it the button shows the command's `status`, if it
@@ -82,8 +83,9 @@ export function CommandButton({
             ? "w-auto px-2.5"
             : "@min-[1180px]/title-bar:w-auto @min-[1180px]/title-bar:px-2.5"),
       )}
-      disabled={command.enabled === false}
-      tooltip={tipWithReason(tip, reasonOf(command))}
+      // Off, it says why, and keeps the keyboard's focus (#2187).
+      tooltip={tip}
+      unavailable={reasonOf(command) ?? false}
       // Found by the tour, which points at it (OB-3).
       data-command={commandId}
       // A status alone doesn't say what it counts: the label goes first.
@@ -123,6 +125,8 @@ function MoreMenu({
   readonly commands: readonly Command[];
 }) {
   const registry = useCommandRegistry();
+  // A run of commands off for one reason shows it once, under the last (UR-13).
+  const shown = reasonsShown(commands, reasonOf);
   return (
     // Not modal, as Undo's steps menu beside it: the title bar stays as it is behind it.
     <DropdownMenu modal={false}>
@@ -139,14 +143,13 @@ function MoreMenu({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        {commands.map((command) => (
+        {commands.map((command, index) => (
           <DropdownMenuItem
             key={command.id}
-            disabled={command.enabled === false}
-            {...commandRowProps(command)}
+            {...commandItemProps(command, shown[index] === true)}
             onSelect={() => void registry.run(command.id)}
           >
-            <CommandLabel command={command} />
+            <CommandLabel command={command} reasonShown={shown[index] === true} />
             {command.shortcut === undefined ? null : (
               <DropdownMenuShortcut>{formatShortcut(command.shortcut)}</DropdownMenuShortcut>
             )}

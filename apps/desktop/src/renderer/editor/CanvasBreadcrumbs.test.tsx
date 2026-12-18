@@ -201,6 +201,44 @@ describe("CanvasBreadcrumbs", () => {
     expect(session.ui.getState().nodeId).toBe("s1");
   });
 
+  it("folds in the render a step is renamed longer, before any resize is told of (#2488)", () => {
+    // The steps' list 300 px wide; its content as wide as the test says.
+    const widths = { clientWidth: 300, scrollWidth: 200 };
+    for (const key of ["clientWidth", "scrollWidth"] as const) {
+      Object.defineProperty(HTMLElement.prototype, key, {
+        configurable: true,
+        get(this: HTMLElement) {
+          return this.tagName === "OL" ? widths[key] : 0;
+        },
+      });
+      onTestFinished(() => {
+        Reflect.deleteProperty(HTMLElement.prototype, key);
+      });
+    }
+    const steps = (element: string) => (
+      <TooltipProvider>
+        <BreadcrumbSteps
+          crumbs={[
+            { id: null, label: "Home" },
+            { id: "s1", label: "Section" },
+            { id: "a", label: element },
+          ]}
+          onSelect={() => undefined}
+          onOutline={() => undefined}
+        />
+      </TooltipProvider>
+    );
+    const { rerender } = render(steps("Intro"));
+    expect(screen.getByRole("button", { name: "Section" })).toBeDefined();
+    // Renamed: the same steps, one wider than the line now has room for.
+    widths.scrollWidth = 600;
+
+    act(() => rerender(steps("Our opening hours and where to find us")));
+
+    // happy-dom's ResizeObserver never reports: only the render's own fit can have folded it.
+    expect(screen.queryByRole("button", { name: "Section" })).toBeNull();
+  });
+
   it("keeps the steps whole, with their padding, while the line has room (#1890)", () => {
     const session = sessionWith(site());
     session.select("a");

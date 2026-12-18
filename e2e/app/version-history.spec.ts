@@ -1,52 +1,52 @@
-import { mkdtempSync } from "node:fs";
-import { rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
-import { createSite, type PageId } from "@webforge/model";
+import type { Page } from "@playwright/test";
+import type { PageId } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { UNTIL_SAVED } from "./budget.js";
-import { expectGone } from "./gone.js";
-import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import { editor } from "./editor.js";
 import { chooseFromMenu } from "./menus.js";
+import { answerQuestion } from "./questions.js";
+import { CANVAS_AREA, CANVAS_FRAME } from "./selectors.js";
+import { expect, test as fixture, writeSite } from "./test.js";
 
 // Version History (F-SITE-4, 4.6): Save Version…, the version saved before a confirmed change to
 // every page, and Restore as one undo step.
 
 let dir: string;
 let sitePath: string;
-let app: ElectronApplication;
+/** The test's window: the fixture's (test.ts), or the relaunched app's after a relaunch. */
 let page: Page;
 
-test.beforeEach(async () => {
-  dir = mkdtempSync(join(tmpdir(), "webforge-versions-"));
-  sitePath = join(dir, "Versions.wforge");
-  const site = createSite({
-    name: "Bakery",
-    language: "en",
-    homeTitle: "Home",
-    notFoundTitle: "Not found",
-  });
-  const home = site.pages[site.homePageId];
-  if (home === undefined) throw new Error("no home page");
-  const about = "page-about" as PageId;
-  site.pages[about] = { ...structuredClone(home), id: about, slug: "about", title: "About" };
-  site.pageOrder.splice(1, 0, about);
-  const store = ProjectStore.create(sitePath, { name: "Bakery" });
-  store.saveSite(site);
-  store.close();
-  app = await launchDesktopApp({ args: [sitePath] });
-  page = await app.firstWindow();
-  await waitForCanvas(page);
+/**
+ * The fixture (test.ts), each test given Versions, the Bakery with an About page, which the app
+ * opens, in the test's folder, which the fixture removes once the app has closed.
+ */
+const test = fixture.extend({
+  launch: async ({ launch, folder }, use) => {
+    dir = folder;
+    sitePath = join(folder, "Versions.wforge");
+    writeSite(sitePath, {
+      name: "Bakery",
+      notFoundTitle: "Not found",
+      build: (site) => {
+        const home = site.pages[site.homePageId];
+        if (home === undefined) throw new Error("no home page");
+        const about = "page-about" as PageId;
+        site.pages[about] = { ...structuredClone(home), id: about, slug: "about", title: "About" };
+        site.pageOrder.splice(1, 0, about);
+      },
+    });
+    await use({ ...launch, args: [...(launch.args ?? []), sitePath] });
+  },
 });
 
-test.afterEach(async () => {
-  await app.close();
-  await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+// The fixture's window, its app launched on Versions and closed for each test.
+test.beforeEach(({ page: window }) => {
+  page = window;
 });
 
-const left = () => page.getByRole("region", { name: "Left panels" });
-const right = () => page.getByRole("region", { name: "Right panels" });
+const left = () => editor(page).left;
+const right = () => editor(page).right;
 const versions = () => page.getByRole("list", { name: "Versions" });
 const aboutPage = () =>
   page.getByRole("list", { name: "Pages" }).getByRole("button", { name: /^About/ });
@@ -66,7 +66,11 @@ test("a version saved before a page is deleted brings it back, as one undo step"
     .getByRole("button", { name: "Actions for “About”" })
     .click();
   await page.getByRole("menuitem", { name: "Delete…" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Delete Page" }).click();
+  await answerQuestion(
+    page.getByRole("alertdialog"),
+    "Delete Page",
+    "The confirmation “Delete Page “About”?”",
+  );
   await expect(aboutPage()).toHaveCount(0, UNTIL_SAVED);
 
   // Newest first; the day's first saved change took the daily version too, in between.
@@ -76,16 +80,18 @@ test("a version saved before a page is deleted brings it back, as one undo step"
 
   await versions().getByRole("button", { name: "More for “Before: Delete Page”" }).click();
   await page.getByRole("menuitem", { name: "Restore…" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Restore Version" }).click();
+  await answerQuestion(
+    page.getByRole("alertdialog"),
+    "Restore Version",
+    "The question to restore the version",
+  );
   await expect(aboutPage()).toHaveCount(1);
   // The site as it was before the restore is a version too.
   await expect(versions().getByRole("listitem").first()).toContainText("Before a restore");
 
   await left().getByRole("tab", { name: "Undo History" }).click();
-  await expect(page.locator(".undo-history__step").first()).toHaveText(
-    "Restored version “Before: Delete Page”",
-  );
-  await page.locator(".editor__canvas").focus();
+  await expect(editor(page).undoSteps.first()).toHaveText("Restored version “Before: Delete Page”");
+  await page.locator(CANVAS_AREA).focus();
   await page.keyboard.press("ControlOrMeta+z");
   await expect(aboutPage()).toHaveCount(0);
 });
@@ -127,31 +133,30 @@ function colourCounts(src: string, colours: readonly string[]): Promise<number[]
   );
 }
 
-test("a version's picture is the page alone, without the canvas's marks (#1561)", async () => {
+test("a version's picture is the page alone, without the canvas's marks (#1561)", async ({
+  app,
+  relaunch,
+}) => {
   // A page with the marks: a note's outline, an element set to Don't Publish with its badge, and
   // the selection's outline and bar.
   await app.close();
   const marked = join(dir, "Marked.wforge");
-  const site = createSite({
+  writeSite(marked, {
     name: "Bakery",
-    language: "en",
-    homeTitle: "Home",
     notFoundTitle: "Not found",
+    build: (site) => {
+      const home = site.pages[site.homePageId];
+      if (home === undefined) throw new Error("no home page");
+      home.doc.content = [
+        { type: "Heading", props: { id: "title", text: "Fresh bread daily" } },
+        { type: "Heading", props: { id: "noted", text: "Order ahead", note: "Check the times" } },
+        { type: "Heading", props: { id: "soon", text: "Opening soon", hidden: true } },
+      ];
+    },
   });
-  const home = site.pages[site.homePageId];
-  if (home === undefined) throw new Error("no home page");
-  home.doc.content = [
-    { type: "Heading", props: { id: "title", text: "Fresh bread daily" } },
-    { type: "Heading", props: { id: "noted", text: "Order ahead", note: "Check the times" } },
-    { type: "Heading", props: { id: "soon", text: "Opening soon", hidden: true } },
-  ];
-  const store = ProjectStore.create(marked, { name: "Bakery" });
-  store.saveSite(site);
-  store.close();
-  app = await launchDesktopApp({ args: [marked] });
-  page = await app.firstWindow();
-  await waitForCanvas(page);
-  const canvas = page.frameLocator(".editor__canvas iframe");
+  // Started again on Marked, on new user data, its canvas waited for (test.ts).
+  ({ app, page } = await relaunch({ args: [marked], freshUserData: true }));
+  const canvas = editor(page).canvas;
   await canvas.getByText("Fresh bread daily").click();
   await expect(canvas.locator('.wf-outline[data-state="selected"]')).toHaveCount(1);
   await expect(canvas.locator(".wf-unpublished")).toHaveCount(1);
@@ -161,7 +166,7 @@ test("a version's picture is the page alone, without the canvas's marks (#1561)"
   const marks = [outline, "#f59e0b"];
 
   // The canvas has the marks: the check below finds them where they are.
-  const shot = await page.locator(".editor__canvas iframe").screenshot();
+  const shot = await page.locator(CANVAS_FRAME).screenshot();
   const onCanvas = await colourCounts(`data:image/png;base64,${shot.toString("base64")}`, marks);
   expect(onCanvas.every((count) => count > 20)).toBe(true);
 
@@ -182,25 +187,30 @@ test("a version's picture is the page alone, without the canvas's marks (#1561)"
   await expect(canvas.locator('.wf-outline[data-state="selected"]')).toHaveCount(1);
 });
 
-/** The app opened again on the site, as after closing it. */
-async function reopen(): Promise<void> {
-  await app.close();
-  app = await launchDesktopApp({ args: [sitePath] });
-  page = await app.firstWindow();
-  await waitForCanvas(page);
+/**
+ * The app opened again on the site, as after closing it, with `relaunch` (test.ts), on new user
+ * data: what it shows of the site's versions can only come from the site file.
+ */
+async function reopen(
+  relaunch: (options: { readonly freshUserData: true }) => Promise<{ readonly page: Page }>,
+): Promise<void> {
+  ({ page } = await relaunch({ freshUserData: true }));
   await left().getByRole("tab", { name: "Version History" }).click();
 }
 
-test("renames a version and keeps one Webforge saved, both there once the site opens again (#1484, #1494)", async () => {
-  // A version Webforge saved and one of the person's, in the file before it opens.
+test("renames a version and keeps one Webforge saved, both there once the site opens again (#1484, #1494)", async ({
+  app,
+  relaunch,
+}) => {
+  // A version Webforge saved and one of the person's, in the file before it opens: the app closed
+  // first, which the relaunch's own close then waits for.
   await app.close();
   const store = ProjectStore.open(sitePath);
   store.saveVersion("", "daily");
   store.saveVersion("Mine", "manual");
   store.close();
-  app = await launchDesktopApp({ args: [sitePath] });
-  page = await app.firstWindow();
-  await waitForCanvas(page);
+  // On new user data: the versions shown can only come from the site file.
+  ({ page } = await relaunch({ freshUserData: true }));
   await left().getByRole("tab", { name: "Version History" }).click();
   const row = (name: string) => versions().getByRole("listitem").filter({ hasText: name });
 
@@ -221,7 +231,7 @@ test("renames a version and keeps one Webforge saved, both there once the site o
   await expect(page.getByRole("menuitem", { name: "Keep This Version" })).toHaveCount(0);
   await page.keyboard.press("Escape");
 
-  await reopen();
+  await reopen(relaunch);
   await expect(row("Spring opening")).toContainText("Kept");
 
   // An empty name puts back the one it was saved with; it's still kept.
@@ -238,7 +248,7 @@ test("renames a version and keeps one Webforge saved, both there once the site o
   await versions().getByRole("button", { name: "More for “Start of the day”" }).click();
   await page.getByRole("menuitem", { name: "Stop Keeping" }).click();
   await expect(row("Start of the day")).not.toContainText("Kept");
-  await reopen();
+  await reopen(relaunch);
   await expect(row("Start of the day")).toHaveCount(1);
   await expect(row("Start of the day")).not.toContainText("Kept");
 });
@@ -250,21 +260,25 @@ test("Clean Up gives free space back, and Undo still brings back what it changed
     .getByRole("button", { name: "Actions for “About”" })
     .click();
   await page.getByRole("menuitem", { name: "Delete…" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Delete Page" }).click();
+  await answerQuestion(
+    page.getByRole("alertdialog"),
+    "Delete Page",
+    "The confirmation “Delete Page “About”?”",
+  );
   await expect(aboutPage()).toHaveCount(0, UNTIL_SAVED);
-  // Says what kept it, if it stays: never closed, still animating out, or no drawing (#1777).
-  await expectGone(page.getByRole("alertdialog"), "The Delete Page confirmation");
 
   await left().getByRole("tab", { name: "Version History" }).click();
   await left().getByRole("button", { name: "Clean Up" }).click();
   await expect(page.getByText(/^Cleaned up: /)).toBeVisible();
 
-  await page.locator(".editor__canvas").focus();
+  await page.locator(CANVAS_AREA).focus();
   await page.keyboard.press("ControlOrMeta+z");
   await expect(aboutPage()).toHaveCount(1);
 });
 
-test("previews a version in the browser as it was, the site as it is untouched (F-SITE-4)", async () => {
+test("previews a version in the browser as it was, the site as it is untouched (F-SITE-4)", async ({
+  app,
+}) => {
   // The addresses Preview would open in the default browser, instead of opening them.
   await app.evaluate(({ shell }) => {
     const opened: string[] = [];
@@ -287,7 +301,11 @@ test("previews a version in the browser as it was, the site as it is untouched (
     .getByRole("button", { name: "Actions for “About”" })
     .click();
   await page.getByRole("menuitem", { name: "Delete…" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Delete Page" }).click();
+  await answerQuestion(
+    page.getByRole("alertdialog"),
+    "Delete Page",
+    "The confirmation “Delete Page “About”?”",
+  );
   await expect(aboutPage()).toHaveCount(0, UNTIL_SAVED);
 
   await left().getByRole("tab", { name: "Version History" }).click();

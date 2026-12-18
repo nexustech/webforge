@@ -1,12 +1,4 @@
-import {
-  Button,
-  cn,
-  EmptyState,
-  fieldControlClass,
-  type MenuPoint,
-  ScrollArea,
-  tipWithReason,
-} from "@webforge/editor-ui";
+import { Button, EmptyState, Input, type MenuPoint, ScrollArea } from "@webforge/editor-ui";
 import { type DisabledReasonText, reason, t } from "@webforge/i18n";
 import {
   ArrowDownIcon,
@@ -67,7 +59,7 @@ export type LayersPanelProps = {
    * The canvas beside the panel: a row under the pointer outlines its element there with its chip
    * (SP-10), and a dragged layer's drop point shows there too (SP-8).
    */
-  readonly canvas?: CanvasPointer | undefined;
+  readonly canvas: CanvasPointer;
 };
 
 /**
@@ -230,12 +222,12 @@ export function LayersPanel({
       </p>
 
       <div className="shrink-0 border-t border-border p-1">
-        <input
+        <Input
           type="search"
           aria-label={t("layers.filter")}
           placeholder={t("layers.filterPlaceholder")}
           value={filter}
-          className={cn(fieldControlClass, "h-7 w-full px-1.5 text-xs")}
+          className="px-1.5 text-xs"
           onChange={(event) => setFilter(event.currentTarget.value)}
           onKeyDown={(event) => {
             if (event.key === "Escape" && filter !== "") {
@@ -331,7 +323,7 @@ export function LayersPanel({
 function ToolButton({
   label,
   onClick,
-  reason,
+  reason: why,
   children,
 }: {
   readonly label: string;
@@ -347,8 +339,10 @@ function ToolButton({
       // outline drawn outside (#1734).
       className="focus-visible:focus-ring-inset"
       aria-label={label}
-      tooltip={tipWithReason(label, onClick === undefined ? reason : undefined)}
-      disabled={onClick === undefined}
+      tooltip={label}
+      // Off, it says why: its command's reason, which a command that's off always has (#2187).
+      // None only before its command is registered, at start-up, with nothing selected yet.
+      unavailable={onClick === undefined && (why ?? reason("shell.disabled.noSelection"))}
       onClick={onClick}
     >
       {children}

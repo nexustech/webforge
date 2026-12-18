@@ -1,8 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createSettingsRegistry } from "../editor/settings-registry.js";
 import { createCommandRegistry } from "../shell/commands.js";
-import { createPreferencesStore } from "../shell/preferences-store.js";
-import { sessionWith } from "../testing/fixtures.js";
+import { preferencesForTest, sessionWith } from "../testing/fixtures.js";
 import {
   type CodeForm,
   codeSpec,
@@ -128,8 +127,8 @@ describe("saveSiteCode", () => {
 describe("registerSiteCode", () => {
   it("shows the section in Advanced mode (T2)", () => {
     const settings = createSettingsRegistry();
-    const preferences = createPreferencesStore();
-    registerSiteCode(settings, sessionWith(), preferences, createCommandRegistry());
+    const preferences = preferencesForTest();
+    registerSiteCode(settings, sessionWith(), { preferences, commands: createCommandRegistry() });
     const entry = settings.list().find((item) => item.id === "code");
 
     expect(entry?.heading).toBe("site");
@@ -141,7 +140,10 @@ describe("registerSiteCode", () => {
   it("shows it in Simple mode too once the site has code of its own, for Site Check to show (3.9)", () => {
     const settings = createSettingsRegistry();
     const session = sessionWith();
-    registerSiteCode(settings, session, createPreferencesStore(), createCommandRegistry());
+    registerSiteCode(settings, session, {
+      preferences: preferencesForTest(),
+      commands: createCommandRegistry(),
+    });
     const entry = settings.list().find((item) => item.id === "code");
 
     expect(entry?.open()).toBeUndefined();
@@ -156,9 +158,9 @@ describe("registerSiteCode", () => {
     const settings = createSettingsRegistry();
     const show = vi.spyOn(settings, "show").mockResolvedValue(true);
     const commands = createCommandRegistry();
-    const preferences = createPreferencesStore();
+    const preferences = preferencesForTest();
     preferences.change({ editorLevel: "advanced" });
-    const remove = registerSiteCode(settings, sessionWith(), preferences, commands);
+    const remove = registerSiteCode(settings, sessionWith(), { preferences, commands });
 
     expect(commands.run("site.customCode")).toBe(true);
     expect(show).toHaveBeenCalledWith("code", "code");
@@ -169,9 +171,9 @@ describe("registerSiteCode", () => {
 
   it("offers Custom Code… only while Settings shows it: Advanced mode, or a site with code (3.14)", () => {
     const commands = createCommandRegistry();
-    const preferences = createPreferencesStore();
+    const preferences = preferencesForTest();
     const session = sessionWith();
-    registerSiteCode(createSettingsRegistry(), session, preferences, commands);
+    registerSiteCode(createSettingsRegistry(), session, { preferences, commands });
     const enabled = () =>
       commands.list().find((command) => command.id === "site.customCode")?.enabled !== false;
 

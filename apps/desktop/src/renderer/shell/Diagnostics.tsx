@@ -1,13 +1,6 @@
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
   Button,
+  ConfirmDialog,
   Dialog,
   DialogCloseButton,
   DialogContent,
@@ -16,9 +9,10 @@ import {
   DialogHeader,
   DialogTitle,
   EmptyState,
+  Loading,
 } from "@webforge/editor-ui";
 import { languageName, reason, t } from "@webforge/i18n";
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import {
   type DiagnosticCount,
   isDiagnosticCount,
@@ -26,9 +20,12 @@ import {
 } from "../../shared/diagnostic-counts.js";
 import type { Diagnostics } from "../../shared/diagnostics.js";
 import type { AppApi } from "../../shared/ipc/app.js";
+import { type Loaded, loadedOr } from "../editor/loaded.js";
+import { useLoaded } from "../editor/use-loaded.js";
 import { reportFailure } from "../log.js";
 import { useCommandRegistry } from "./command-context.js";
-import { COMMAND_IDS } from "./command-ids.js";
+import { type CommandDialogProps, useOpeningState } from "./command-dialog.js";
+import { isCommandId } from "./command-ids.js";
 import { nameWords } from "./diagnostic-names.js";
 
 /** The summary's sections, in the order the window shows them: note 22 §4's groups. */
@@ -47,7 +44,7 @@ const SECTIONS = [
 const sectionOf = (field: DiagnosticCount) => field.split(".")[0] as (typeof SECTIONS)[number];
 
 /** What became of the person's last action. */
-export type DiagnosticsStatus = "saved" | "save-failed" | "folder-failed" | "cleared";
+type DiagnosticsStatus = "saved" | "save-failed" | "folder-failed" | "cleared";
 
 /**
  * One count as the window says it: its words, and the name it's by, if any, in the app's words
@@ -90,8 +87,8 @@ function computerWords(computer: NonNullable<Diagnostics["computer"]>): string {
 export type DiagnosticsDialogProps = {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
-  /** What the summary holds; `null` while it can't be read, `undefined` while it loads. */
-  readonly diagnostics: Diagnostics | null | undefined;
+  /** What the summary holds, as it's read: `null` while it can't be. */
+  readonly diagnostics: Loaded<Diagnostics | null>;
   readonly status: DiagnosticsStatus | null;
   readonly onSave: () => void;
   readonly onOpenFolder: () => void;
@@ -109,11 +106,13 @@ export type DiagnosticsDialogProps = {
  */
 export function DiagnosticsDialog(props: DiagnosticsDialogProps) {
   const id = useId();
-  const { diagnostics, status } = props;
+  const { status } = props;
+  // Not read, as when it can't be: said so, with Clear… and Save Report… off.
+  const diagnostics = loadedOr(props.diagnostics, null);
   // Why Clear… and Save Report… are off: for the moment the counts are read (#2023), or while
   // nothing is counted (#1451).
   const whyOff = (nothing: "diagnostics.clear.nothing" | "diagnostics.save.nothing") =>
-    diagnostics === undefined
+    props.diagnostics.status === "loading"
       ? reason("diagnostics.reading")
       : diagnostics === null && reason(nothing);
   const [confirming, setConfirming] = useState(false);
@@ -133,8 +132,8 @@ export function DiagnosticsDialog(props: DiagnosticsDialogProps) {
             // Padded, so its text keeps clear of its edge and its focus outline (#1447).
             className="flex min-h-0 flex-col gap-3 overflow-y-auto rounded-sm p-3 text-sm focus-visible:focus-ring"
           >
-            {diagnostics === undefined ? (
-              <p className="m-0 text-muted-foreground">{t("diagnostics.loading")}</p>
+            {props.diagnostics.status === "loading" ? (
+              <Loading>{t("diagnostics.loading")}</Loading>
             ) : diagnostics === null ? (
               <p className="m-0">{t("diagnostics.unavailable")}</p>
             ) : (
@@ -229,70 +228,53 @@ export function DiagnosticsDialog(props: DiagnosticsDialogProps) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <AlertDialog open={confirming} onOpenChange={setConfirming}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("diagnostics.confirm.title")}</AlertDialogTitle>
-            <AlertDialogDescription>{t("diagnostics.confirm.about")}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("diagnostics.confirm.cancel")}</AlertDialogCancel>
-            {/* Outside Undo: red (#1445). */}
-            <AlertDialogAction variant="destructive" onClick={props.onClear}>
-              {t("diagnostics.confirm.clear")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDialog
+        open={confirming}
+        title={t("diagnostics.confirm.title")}
+        description={t("diagnostics.confirm.about")}
+        confirm={t("diagnostics.confirm.clear")}
+        cancel={t("diagnostics.confirm.cancel")}
+        // Outside Undo: red (#1445).
+        destructive
+        onConfirm={() => {
+          props.onClear();
+          setConfirming(false);
+        }}
+        onCancel={() => setConfirming(false)}
+      />
     </>
   );
 }
 
 /** Props of {@link DiagnosticsWindow}. */
-export type DiagnosticsWindowProps = {
+export type DiagnosticsWindowProps = CommandDialogProps & {
   readonly api: Pick<
     AppApi,
     "getDiagnostics" | "saveDiagnostics" | "openDiagnosticsFolder" | "clearDiagnostics"
   >;
 };
 
-/**
- * Help › Diagnostics… (5.41, BD-2): registers its command, which the Help menu and the command
- * palette both list, and shows the summary as main reads it each time it opens. Mounted with the
- * app, so it's there with no site open.
- */
-export function DiagnosticsWindow({ api }: DiagnosticsWindowProps) {
+/** The summary, read again each time it opens. */
+export function DiagnosticsWindow({ open, onOpenChange, opened, api }: DiagnosticsWindowProps) {
   const registry = useCommandRegistry();
-  const [open, setOpen] = useState(false);
-  const [diagnostics, setDiagnostics] = useState<Diagnostics | null | undefined>(undefined);
-  const [status, setStatus] = useState<DiagnosticsStatus | null>(null);
-
-  useEffect(
-    () =>
-      registry.register({
-        id: COMMAND_IDS.diagnostics,
-        label: t("command.diagnostics"),
-        menu: "help",
-        run: () => {
-          setStatus(null);
-          setDiagnostics(undefined);
-          setOpen(true);
-          api.getDiagnostics().then(setDiagnostics, (error: unknown) => {
-            reportFailure("diagnostics.read", error);
-            setDiagnostics(null);
-          });
-        },
-      }),
-    [registry, api],
-  );
+  // What its buttons answered, and what Clear… left, in this opening only: one that answers after
+  // the dialog was closed says nothing in the next (#2528). Each opening, its command run again
+  // included, starts with nothing said, and reads again.
+  const [status, setStatus] = useOpeningState<DiagnosticsStatus | null>(opened);
+  const [cleared, setCleared] = useOpeningState<Loaded<Diagnostics | null>>(opened);
+  const read = useLoaded(opened === null ? undefined : [opened], () => api.getDiagnostics(), {
+    context: "diagnostics.read",
+  });
+  const diagnostics = cleared ?? read;
 
   return (
     <DiagnosticsDialog
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={onOpenChange}
       diagnostics={diagnostics}
-      status={status}
-      commandLabel={(id) => registry.get(id)?.label}
+      status={status ?? null}
+      // A logged name, so text: one that names no command has no label (#2002).
+      commandLabel={(id) => (isCommandId(id) ? registry.get(id)?.label : undefined)}
       onSave={() => {
         void api.saveDiagnostics().then(
           (saved) => {
@@ -311,7 +293,7 @@ export function DiagnosticsWindow({ api }: DiagnosticsWindowProps) {
       onClear={() => {
         void api.clearDiagnostics().then(
           (cleared) => {
-            setDiagnostics(cleared);
+            setCleared({ status: "ready", value: cleared });
             setStatus("cleared");
           },
           (error: unknown) => reportFailure("diagnostics.clear", error),

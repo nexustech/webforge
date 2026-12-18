@@ -4,7 +4,6 @@ import {
   type ResizableLayout,
   Toaster,
   TooltipProvider,
-  toast,
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { siteLibrary } from "@webforge/site-components";
@@ -14,48 +13,35 @@ import type { AppInfo, Preferences, SiteUiState } from "../shared/ipc-contract.j
 import { starterSite } from "../shared/starter-site.js";
 import type { WebforgeApi } from "../shared/webforge-api.js";
 import { AiAppsStatus } from "./ai-apps/AiAppsStatus.js";
-import { EDITOR_AREAS, WINDOW_AREAS } from "./areas.js";
+import { APP_SERVICES, createWindowServices, EDITOR_AREAS, WINDOW_AREAS } from "./areas.js";
 import { connectAreas, type WindowContext } from "./editor/areas.js";
-import { createCanvasPointer } from "./editor/canvas-pointer.js";
 import { Editor, type EditorProps } from "./editor/Editor.js";
 import { createEditorSession, type EditorSession } from "./editor/editor-session.js";
-import { createOwnThemes } from "./editor/own-themes.js";
 import { createSettingsRegistry } from "./editor/settings-registry.js";
 import { useDocument } from "./editor/use-document.js";
-import { HelpCommands, HelpProvider, openHelpWith } from "./help/index.js";
+import { CanvasView, PanelControls } from "./editor/window-services.js";
+import { HelpProvider, openHelpWith } from "./help/index.js";
 import { reportFailure } from "./log.js";
-import { SettingsHost } from "./settings/SettingsHost.js";
-import { AboutDialog } from "./shell/AboutDialog.js";
 import { AdvancedModeMark } from "./shell/AdvancedModeMark.js";
 import { CanvasToolbarHost } from "./shell/CanvasToolbarHost.js";
 import { CommandButton } from "./shell/CommandButton.js";
-import { createCanvasView } from "./shell/canvas-view.js";
 import { CommandRegistryProvider } from "./shell/command-context.js";
 import { COMMAND_IDS } from "./shell/command-ids.js";
 import { createCommandRegistry, installCommandShortcuts } from "./shell/commands.js";
-import {
-  createSiteWideConfirm,
-  pauseCommandsWhileAsking,
-  SiteWideConfirmDialog,
-} from "./shell/confirm-site-wide.js";
 import { ContextualToolbarsProvider } from "./shell/contextual-toolbar-context.js";
 import { createContextualToolbars } from "./shell/contextual-toolbars.js";
-import { DiagnosticsWindow } from "./shell/Diagnostics.js";
 import { SelectedElementToolbar } from "./shell/ElementToolbarRow.js";
 import { ModeToggle } from "./shell/ModeToggle.js";
-import { OpenSourceLicences } from "./shell/OpenSourceLicences.js";
 import { PanelsMenu } from "./shell/PanelsMenu.js";
 import { PanelRegistryProvider } from "./shell/panel-context.js";
 import { createPanelRegistry } from "./shell/panels.js";
 import { createPreferencesStore, usePreferences } from "./shell/preferences-store.js";
-import { ReportProblem } from "./shell/ReportProblem.js";
 import { ShellLayout } from "./shell/ShellLayout.js";
-import { ShortcutSheet } from "./shell/ShortcutSheet.js";
 import { useShownTheme } from "./shell/shown-theme.js";
 import { TitleBar } from "./shell/TitleBar.js";
 import { UndoStepsMenu } from "./shell/UndoStepsMenu.js";
 import { createWindowDialogs, WindowDialogs } from "./shell/window-dialogs.js";
-import { SiteCommands } from "./start/SiteCommands.js";
+import { createRecentList } from "./start/recent-list.js";
 import { SiteOpeningNotice } from "./start/SiteOpeningNotice.js";
 import { AutosaveStatus } from "./storage/AutosaveStatus.js";
 import type { LoadedSite } from "./storage/load-site.js";
@@ -99,16 +85,8 @@ export function App({
   const [registry] = useState(createCommandRegistry);
   const [panels] = useState(createPanelRegistry);
   const [toolbars] = useState(createContextualToolbars);
-  const [canvasView] = useState(createCanvasView);
-  const [canvasPointer] = useState(createCanvasPointer);
   const [settings] = useState(createSettingsRegistry);
   const [windowDialogs] = useState(createWindowDialogs);
-  // Actions that change more than the page shown ask first (D7); one dialog for the window.
-  const [siteWide] = useState(createSiteWideConfirm);
-  // My themes (2.23): one list for the window, which the theme and the colour fields both change.
-  const [ownThemes] = useState(() =>
-    createOwnThemes(() => api.themes, { notify: (message) => toast.error(message) }),
-  );
   // The person's preferences, and Design or Content mode (M3) remembered with the open site (R9).
   const [preferences] = useState(() =>
     createPreferencesStore(
@@ -143,66 +121,34 @@ export function App({
   }, [api, siteLanguage]);
 
   useEffect(() => installCommandShortcuts(window, registry), [registry]);
-  useEffect(() => pauseCommandsWhileAsking(siteWide, registry), [siteWide, registry]);
-  // The window's areas (2.20, B1): the Site and Layers panels, Go to page, Open Crash Reports,
-  // the View menu's zoom and device views, and Export, after the shell's own commands. Their
-  // context is made once, so they register once; they reach main through its `api` (#668).
+  // The window's areas (2.20, B1): the shell's Help items, the Site and Layers panels, Go to page,
+  // the View menu's commands and toggles, Export and the rest. App registers no command and draws
+  // no dialog of its own (#2007). Their context is made once, so they register once; they reach
+  // main through its `api` (#668).
   const [windowContext] = useState<Omit<WindowContext, "use">>(() => ({
     api,
     session,
     commands: registry,
     panels,
     preferences,
-    siteWide,
-    canvasView,
-    canvasPointer,
     settings,
-    appVersion: info.version,
+    info,
+    // The editor's window always has a site open (#2008).
+    siteOpen: true,
+    // File › Open Recent's list (3.18), read as its area registers.
+    recentSites: createRecentList(api.project, t("site.start.listUnreadable")),
+    // A site opened from File › Open or the like loads in this window, started over (1.8).
+    startOver: () => window.location.reload(),
     siteUiState: uiState ?? undefined,
     windowDialogs,
-    ownThemes,
   }));
-  useEffect(() => connectAreas(WINDOW_AREAS, windowContext), [windowContext]);
-
-  // View → Use Light/Dark Appearance (the editor's look, not the site's theme), labelled for the
-  // theme shown: registered again as that changes, so `theme` is the one shown when it runs.
-  useEffect(
-    () =>
-      registry.register({
-        id: COMMAND_IDS.theme,
-        label: theme === "dark" ? t("command.lightAppearance") : t("command.darkAppearance"),
-        menu: "view",
-        // The other of the two shown, chosen: a person following the computer leaves it (#1169).
-        run: () => preferences.change({ theme: theme === "dark" ? "light" : "dark" }),
-      }),
-    [registry, preferences, theme],
-  );
-
-  // View → Switch to Design/Content Mode, and Use Simple/Advanced Mode (T2: per person).
-  useEffect(
-    () =>
-      registry.register({
-        id: COMMAND_IDS.editorMode,
-        label: mode === "design" ? t("command.contentMode") : t("command.designMode"),
-        menu: "view",
-        run: () =>
-          preferences.changeMode(preferences.getState().mode === "design" ? "content" : "design"),
-      }),
-    [registry, preferences, mode],
-  );
-  useEffect(
-    () =>
-      registry.register({
-        id: COMMAND_IDS.editorLevel,
-        label: editorLevel === "simple" ? t("command.advancedMode") : t("command.simpleMode"),
-        menu: "view",
-        run: () => {
-          const shown = preferences.getState().preferences.editorLevel;
-          preferences.change({ editorLevel: shown === "simple" ? "advanced" : "simple" });
-        },
-      }),
-    [registry, preferences, editorLevel],
-  );
+  // The services the window's and the editor's areas share (#984, #2006): made once, here, before
+  // either list registers (the editor's first: React runs a child's effects before its parent's),
+  // for as long as the window, which a switch to another site loads again. Making them has no
+  // side effect; an area subscribes when it registers.
+  const [services] = useState(() => createWindowServices(windowContext));
+  const use = services.forArea(APP_SERVICES);
+  useEffect(() => connectAreas(WINDOW_AREAS, windowContext, services), [windowContext, services]);
 
   useEffect(() => {
     // Vite replaces MODE at build time, so normal builds drop this branch and the module with it.
@@ -278,11 +224,12 @@ export function App({
                       layout={panelLayout}
                       onLayoutChange={rememberLayout}
                       editorLevel={editorLevel}
+                      controls={use(PanelControls)}
                       center={
                         <div className="flex h-full flex-col">
                           <CanvasToolbarHost
                             session={session}
-                            view={canvasView}
+                            view={use(CanvasView)}
                             preferences={preferences}
                           />
                           <div className="min-h-0 flex-1">
@@ -298,10 +245,7 @@ export function App({
                                   preferences={preferences}
                                 />
                               }
-                              siteWide={siteWide}
-                              ownThemes={ownThemes}
-                              canvasView={canvasView}
-                              canvasPointer={canvasPointer}
+                              services={services}
                             />
                           </div>
                         </div>
@@ -309,29 +253,10 @@ export function App({
                     />
                   </main>
                 </div>
-                <HelpCommands help={api.help} />
-                <ReportProblem
-                  api={api.app}
-                  copyText={(text) => api.clipboard.copyText(text)}
-                  preferences={preferences}
-                />
-                <DiagnosticsWindow api={api.app} />
-                <AboutDialog info={info} />
-                <OpenSourceLicences licences={api.app} />
-                <ShortcutSheet />
-                <SiteCommands
-                  project={api.project}
-                  templates={api.templates}
-                  ai={api.ai}
-                  // Content mode refuses an AI app's brief for a new site (4.12a, §5.10).
-                  refuseBrief={() => preferences.getState().mode === "content"}
-                />
                 {/* While another site opens, from File › Open or the like, a second does nothing:
                   this says why, after the one delay (#1745). */}
                 <SiteOpeningNotice className="fixed top-14 left-1/2 -translate-x-1/2" />
-                <SettingsHost registry={settings} />
                 <WindowDialogs registry={windowDialogs} />
-                <SiteWideConfirmDialog confirm={siteWide} />
                 <Toaster theme={theme} />
               </EditorLevelProvider>
             </TooltipProvider>

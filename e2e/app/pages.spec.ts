@@ -1,37 +1,31 @@
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { UNTIL_SAVED } from "./budget.js";
-import { launchDesktopApp } from "./launch.js";
+import { clickOnCanvas } from "./canvas-click.js";
+import { editor } from "./editor.js";
 import { chooseFromMenu } from "./menus.js";
+import { answerQuestion } from "./questions.js";
+import { expect, test } from "./test.js";
 
 // Pages panel (1.18, F-ED-13, D5): adding a page shows it on the canvas; deleting one asks first,
 // and undo brings it back.
 
 const STARTER_HEADING = "Welcome to our business";
 
-let app: ElectronApplication;
 let page: Page;
 
-test.beforeEach(async () => {
-  app = await launchDesktopApp();
-  page = await app.firstWindow();
+// The fixture's window (test.ts), its app launched and closed for each test, the canvas waited for.
+test.beforeEach(async ({ page: window }) => {
+  page = window;
   // Undo History is the left column's second tab, after Add.
-  await page
-    .getByRole("region", { name: "Left panels" })
-    .getByRole("tab", { name: "Undo History" })
-    .click();
+  await editor(page).left.getByRole("tab", { name: "Undo History" }).click();
+  // The canvas shown, its cover gone, before anything is clicked on it (#2340): the fixture's page
+  // waited for it.
   await expect(canvas().locator("h1")).toHaveText(STARTER_HEADING);
   // Pages is the Site tab, after Edit, in the right column (ADR 0008).
-  await page
-    .getByRole("region", { name: "Right panels" })
-    .getByRole("tab", { name: "Site" })
-    .click();
+  await editor(page).right.getByRole("tab", { name: "Site" }).click();
 });
 
-test.afterEach(async () => {
-  await app.close();
-});
-
-const canvas = () => page.frameLocator(".editor__canvas iframe");
+const canvas = () => editor(page).canvas;
 const pages = () => page.getByRole("list", { name: "Pages" });
 const pageButton = (name: string) => pages().getByRole("button", { name: new RegExp(`^${name}`) });
 
@@ -79,7 +73,6 @@ test.describe("Pages panel", () => {
   });
 
   test("adds a page, deletes it after confirming, and undo brings it back", async () => {
-    test.fixme(process.platform === "win32", "flaky on Windows CI: #2216");
     await page.getByRole("button", { name: "Add Page" }).click();
     await page.getByRole("menuitem", { name: "Blank Page…" }).click();
     const field = page.getByRole("textbox", { name: "Page name" });
@@ -95,8 +88,10 @@ test.describe("Pages panel", () => {
     await pages().getByRole("button", { name: "Actions for “About us”" }).click();
     await page.getByRole("menuitem", { name: "Delete…" }).click();
     const confirm = page.getByRole("alertdialog", { name: "Delete page “About us”?" });
-    await expect(confirm).toBeVisible();
-    await confirm.getByRole("button", { name: "Delete Page" }).click();
+    // It opens with Cancel focused, so Enter never confirms by accident.
+    await expect(confirm.getByRole("button", { name: "Cancel" })).toBeFocused();
+    // Gone before the page's button is counted (answerQuestion, #2216).
+    await answerQuestion(confirm, "Delete Page", "The confirmation “Delete page “About us”?”");
 
     await expect(pageButton("About us")).toHaveCount(0, UNTIL_SAVED);
     await expect(canvas().locator("h1")).toHaveText(STARTER_HEADING);
@@ -115,8 +110,8 @@ test.describe("Pages panel", () => {
 
     // Where its sections would go, between the Header and the Footer.
     const first = canvas().getByRole("button", { name: "Add Your First Section…" });
-    await first.click();
-    const left = page.getByRole("region", { name: "Left panels" });
+    await clickOnCanvas(first);
+    const left = editor(page).left;
     await expect(left.getByText("Choose a section to add at the top of the page.")).toBeVisible();
     await left.getByRole("button", { name: "Text", exact: true }).click();
 
@@ -135,7 +130,7 @@ test.describe("Pages panel", () => {
     await expect(page.getByRole("menuitem", { name: "Delete…" })).toHaveCount(0);
   });
 
-  test("changes a page's settings as one undo step (F-SET-2)", async () => {
+  test("changes a page's settings as one undo step (F-SET-2)", async ({ app }) => {
     // Its file is Advanced mode's to set (#1738).
     await chooseFromMenu(app, page, "View", "Use Advanced Mode");
     await page.getByRole("button", { name: "Add Page" }).click();

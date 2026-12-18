@@ -1,10 +1,12 @@
 import type { MenuPoint } from "@webforge/editor-ui";
 import type { CanvasEngine } from "@webforge/engine";
-import { t } from "@webforge/i18n";
+import { type DisabledReasonText, t } from "@webforge/i18n";
 import { LAYER_NAME_MAX } from "@webforge/model";
-import { useEffect, useRef, useState } from "react";
+import { type ComponentType, useEffect, useRef, useState } from "react";
+import type { EditorOverlayProps } from "../editor/editor-overlays.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { type Layer, layerItem, renameLayer, renameRefusal, shownLayer } from "../editor/layers.js";
+import type { DialogRequest } from "../shell/dialog-request.js";
 import { NameDialog } from "../shell/NameDialog.js";
 import { ElementMenu } from "./ElementMenu.js";
 
@@ -35,6 +37,12 @@ export function CanvasElementMenu({
   onRenamingChange: setRenaming,
 }: CanvasElementMenuProps) {
   const [at, setAt] = useState<MenuPoint | null>(null);
+  // The element's layer and why Rename is off, as they were when the menu opened: kept while it
+  // fades out, so the closing menu draws what it showed (#2251's review).
+  const [opened, setOpened] = useState<{
+    readonly layer: Layer | undefined;
+    readonly renameReason: DisabledReasonText | undefined;
+  }>({ layer: undefined, renameReason: undefined });
   // What had the focus when the menu opened (the canvas), to give it back when it closes; or, if
   // Rename was chosen, the layer whose name to ask for once it has closed.
   const opener = useRef<Element | null>(null);
@@ -44,19 +52,20 @@ export function CanvasElementMenu({
       engine?.onContextMenu(({ nodeId, x, y }) => {
         opener.current = document.activeElement;
         session.select(nodeId);
+        setOpened({ layer: selectedLayer(session), renameReason: renameRefusal(session) });
         setAt({ x, y });
       }),
     [engine, session],
   );
 
-  const layer = at === null ? undefined : selectedLayer(session);
+  const { layer, renameReason } = opened;
   return (
     <>
       <ElementMenu
         at={at}
         onClose={() => setAt(null)}
         onRename={layer === undefined ? undefined : () => setRenaming(layer)}
-        renameReason={at === null ? undefined : renameRefusal(session)}
+        renameReason={renameReason}
         onCloseFocus={() => (opener.current as HTMLElement | null)?.focus?.()}
       />
       <NameDialog
@@ -76,4 +85,24 @@ export function CanvasElementMenu({
       />
     </>
   );
+}
+
+/**
+ * The element menu as the editor draws it (#2006): its Rename dialog asks for the layer `renaming`
+ * holds, which F2 sets too (`LayerRenaming`).
+ */
+export function canvasElementMenuOverlay(
+  renaming: DialogRequest<Layer>,
+): ComponentType<EditorOverlayProps> {
+  return function ElementMenuOverlay({ engine, session }: EditorOverlayProps) {
+    const asked = renaming.useOpen();
+    return (
+      <CanvasElementMenu
+        engine={engine}
+        session={session}
+        renaming={asked?.value ?? null}
+        onRenamingChange={(next) => (next === null ? renaming.close() : renaming.open(next))}
+      />
+    );
+  };
 }

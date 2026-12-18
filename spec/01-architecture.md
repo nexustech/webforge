@@ -113,6 +113,7 @@ wforge/
 │   ├── editor-ui/               shadcn/ui-based editor components, panels, dialogs
 │   ├── help/                    The help pages in docs/help: read, checked (pnpm help-check) and searched for the Help window
 │   ├── i18n/                    UI strings (English for MVP), glossary terms
+│   ├── test-run/                What a Vitest run gives its tests (scaled timeouts), below every package (#2467)
 │   └── test-utils/              Fixtures (sample sites, .wforge files per format version), helpers
 ├── e2e/                         Playwright Electron tests
 ├── spec/  research/             Documentation
@@ -237,9 +238,10 @@ class ProjectStore {
   backupTo(path: string): Promise<void>;
   close(): void;
 }
-// Site zips are separate functions (site-zip.ts: writeSiteZip, readSiteZip, fillFromSiteZip).
+// Site zips are separate functions (packages/storage/src/site-zip.ts: writeSiteZip, readSiteZip,
+// fillFromSiteZip).
 
-// apps/desktop/src/main: site-store.ts. Main reaches the open site's store only through the store
+// apps/desktop/src/main/site/site-store.ts. Main reaches the open site's store only through the store
 // gate (ADR 0013), on its shared or exclusive side, checked against the opening it was given for.
 type SiteStore = {
   withStore<T>(
@@ -336,7 +338,7 @@ Republishing a version (4.6) is the same flow from step 2, starting from that ve
 ## 9. Security & privacy
 
 - **Secrets never in `.wforge`.** Publish credentials live in the OS keychain via `safeStorage` (08).
-  - Each destination's sign-in is encrypted as one record with what this computer trusts about it (the SFTP host key, plain FTP's warning seen) and the fingerprint of where it was typed for: protocol, host, port, user and host key; for Netlify, the site its token deploys to (S2, S32, 4.4a, `main/publish-secrets.ts`).
+  - Each destination's sign-in is encrypted as one record with what this computer trusts about it (the SFTP host key, plain FTP's warning seen) and the fingerprint of where it was typed for: protocol, host, port, user and host key; for Netlify, the site its token deploys to (S2, S32, 4.4a, `main/publish/publish-secrets.ts`).
   - Main gives it only to the destination as the site file names it now. An edited host gets nothing, and the person types the password again.
 - **Untrusted projects:** validate the SQLite schema, use SQLite defensive mode, and custom scripts are off in the editor by default. Code from someone else's site file goes into an export, a preview or a publish only once its owner has confirmed it on this computer ([ADR 0019](../docs/adr/0019-code-trust.md), #649).
 - **No script runs in the canvas iframe,** a same-origin frame the engine reaches into ([ADR 0023](../docs/adr/0023-app-scheme-and-canvas-boundary.md)); no Node access anywhere in renderer contexts.
@@ -371,7 +373,7 @@ Republishing a version (4.6) is the same flow from step 2, starting from that ve
 - **Crash reports (local only):**
   - Electron `crashReporter.start({ uploadToServer: false })` for native crashes (minidumps in `app.getPath('crashDumps')`).
   - Main, renderer and worker handlers for uncaught errors and unhandled rejections write a JSON report to `<userData>/crash-reports/crash-<YYYYMMDD-HHMMSS>-<process>.json` (UTC; Windows-safe filename).
-  - **Report contents** (`apps/desktop/src/main/crash-reports.ts`):
+  - **Report contents** (`apps/desktop/src/main/diagnostics/crash-reports.ts`):
     - the time, the process, and the kind (main's `uncaught-exception` or `unhandled-rejection`; the renderer's `render-error`, `uncaught-error` or `unhandled-rejection`; or Electron's reason a process went away, with its exit code)
     - whether it was fatal (an error the editor survived, such as a panel showing its fallback, is reported but not announced at the next launch)
     - app, Electron, Chrome, Node and OS versions
@@ -380,7 +382,7 @@ Republishing a version (4.6) is the same flow from step 2, starting from that ve
   - **Never included:** the error's message (it can quote what the code was working on), breadcrumbs, site content, paths outside the app's own folder, credentials or personal data.
   - Retention: the newest 20 reports, none older than 30 days.
   - **No automatic upload.** Future enhancement: an in-app viewer and an optional, user-initiated "Share with support".
-- **Usage summary (local only, BD-1, BD-5, 5.40):** one file beside the crash reports, `<userData>/usage-summary.json`, written by the main process only (`apps/desktop/src/main/usage-summary.ts`). It is never sent: it makes no network request, and it leaves the computer only when the person saves it and attaches it themselves (BD-2, BD-3).
+- **Usage summary (local only, BD-1, BD-5, 5.40):** one file beside the crash reports, `<userData>/usage-summary.json`, written by the main process only (`apps/desktop/src/main/usage/usage-summary.ts`). It is never sent: it makes no network request, and it leaves the computer only when the person saves it and attaches it themselves (BD-2, BD-3).
   - **Contents:** counts and timings from a fixed list of events: sites started (blank, from a template, through the quick start, from an AI app's brief) and by template; first edits, previews, Site Check opened, exports and publishes by kind of host; where the quick start and the tour ended; each command run and each kind of section and element added; failures by code for exports, publishes, saves and adding files, previews that failed, and how many crash reports the folder holds; Site Check's rules by level; AI apps' requests by kind of app, tool and outcome; the Assistant's messages by outcome and its tool calls by tool; the newest 50 timings each of start-up, opening a site, exports and previews, with the pages and pictures; the computer: Webforge's version and channel, the platform, processor, OS version, memory, display scale and the editor's language; a random number for the install (BD-5), and when counting began.
   - **No place for free text:** its zod schema takes numbers, times, the install's random UUID and names from fixed lists in the code only (`usage-summary.test.ts` fails if a field of any other text is added). A site's or page's name, text, file names, pictures, web addresses, host names, email addresses, anything typed, an AI app's request or answer, the computer's or the person's name and paths have no field to go in (`usage-never-recorded.test.ts`).
   - Written in batches (at most every 30 s, and as Webforge exits), checked against its schema when read and written; a file that fails it is set aside and a new one begun, never counted. **Clear** removes everything it holds and draws a new install number.
@@ -399,7 +401,7 @@ Republishing a version (4.6) is the same flow from step 2, starting from that ve
 | A first unasked change applied (median)     | < 1 s, measured in CI; reported, not failed, until a week of CI medians |
 | Installer size                              | ≤ 150 MB (templates/fonts beyond the core set downloadable)             |
 
-On `pnpm e2e:perf`'s large page (225 elements), the keystroke and drag row is enforced as long tasks: none over 120 ms while typing and none over 250 ms while dragging, set from CI's Windows and macOS runners ([ADR 0007](../docs/adr/0007-large-page-performance.md)'s addenda, `e2e/perf/large-page.perf.ts`). The editor's own handlers still keep to 16 ms per keystroke.
+On `pnpm e2e:perf`'s large page (225 elements), the keystroke and drag row is enforced as long tasks: none over 120 ms while typing and none over 250 ms while dragging, set from CI's Windows and macOS runners ([ADR 0007](../docs/adr/0007-large-page-performance.md)'s addenda, `e2e/perf/large-page.perf.ts`). The editor's own handlers still keep to 16 ms per keystroke. The budgets fail CI's Performance job on Windows; on macOS, whose runner's speed varies twofold, they're reported only (product owner, 14 Dec 2026, #2386; ADR 0007's last addendum).
 
 The autosave commit's 50 ms is the whole commit on a person's machine. CI checks our part of it: the commit's time less the disk's flush (BEGIN and COMMIT, whose fsync is most of a Windows runner's commit, 16 of 20 ms, and varies with the runner's disk), with a median under 15 ms over 15 commits (`e2e/perf/commit.perf.ts`, #1621, product owner, 27 Nov 2026). The flush and the time end to end are recorded and printed on every run, and noted against the 50 ms, not failed. The first change of an opening that asks nothing waits while Version History saves a version first (4.6): its median over five openings, from the change chosen to the change made, is measured by `e2e/perf/version-before-change.perf.ts` (#1949) against 1 s, the limit UR-2 takes before a person's flow breaks. It's reported on each run, not failed, until a week of CI's medians says where it sits; the control shows it's busy meanwhile. The 3 s opening of a site (F-SITE-1) is checked as the median of three openings of each template, each in a freshly launched app (`e2e/perf/open-site.perf.ts`), whose timed steps a miss prints.
 

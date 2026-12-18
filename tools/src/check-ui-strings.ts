@@ -22,18 +22,19 @@
 // should be. `// empty state: <reason>` just above lets one through, listed on every run.
 // With `--catalogue`, it also fails on a key of the catalogue that nothing reads (#1976): read
 // whole, through a literal ending in a dot that starts it, through a template whose fixed text
-// starts it, or as a plural through its base, in any tracked .ts, .tsx or .json outside the
-// catalogues. An entry of a list about keys (`REFUSAL_KEYS`) isn't a read; `UNUSED_KEY_EXCEPTIONS`
-// keeps a key on purpose, with why. Also with `--catalogue`, it fails on a file of the app's or a
-// package's source (not the catalogue's) that quotes a name before passing it to `t()`, through
-// `history.namedItem` or `“${…}`, as the message quotes its own placeholders and would show it
-// twice; `NAME_QUOTERS` lists the few that quote for a placeholder the catalogue's check doesn't
-// cover, with why, and an entry whose file no longer does fails too (#1941, #2151).
+// starts it, or as a plural through its base, in any .ts, .tsx or .json git tracks or would add
+// (an untracked one not ignored, #2379) outside the catalogues. An entry of a list about keys
+// (`REFUSAL_KEYS`) isn't a read; `UNUSED_KEY_EXCEPTIONS` keeps a key on purpose, with why. Also
+// with `--catalogue`, it fails on a file of the app's or a package's source (not the catalogue's)
+// that quotes a name before passing it to `t()`, through `history.namedItem` or `“${…}`, as the
+// message quotes its own placeholders and would show it twice; `NAME_QUOTERS` lists the few that
+// quote for a placeholder the catalogue's check doesn't cover, with why, and an entry whose file no
+// longer does fails too (#1941, #2151).
 //
 // This file has no relative imports so Node can run it directly with type stripping.
 
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseSync } from "@swc/core";
 import { AVOIDED_WORDS } from "@webforge/i18n/avoided-words";
@@ -399,7 +400,7 @@ export function checkCatalogue(folder: string, root: string): UiStringViolation[
 }
 
 /** Whether a file is one of the string catalogue's: its messages, not their tests. */
-function isCatalogueFile(name: string): boolean {
+export function isCatalogueFile(name: string): boolean {
   return name.endsWith(".ts") && !name.endsWith(".test.ts");
 }
 
@@ -655,10 +656,10 @@ export function findNameQuoters(
   ].toSorted((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0));
 }
 
-/** {@link findNameQuoters} over the repository's tracked source files under `root`. */
+/** {@link findNameQuoters} over the repository's source files under `root`: {@link sourceFiles}. */
 export function checkNameQuoters(root: string): NameQuoterViolation[] {
   return findNameQuoters(
-    trackedFiles(root)
+    sourceFiles(root)
       .filter(isNameQuotingChecked)
       .map((path) => ({ path, text: readFileSync(resolve(root, path), "utf8") })),
   );
@@ -878,8 +879,8 @@ export type UnusedKeyViolation = {
 
 /**
  * The keys of the catalogue in `folder` that nothing in the repository at `root` reads (#1976):
- * every tracked .ts, .tsx and .json outside the catalogues, tests and stories included, with
- * `UNUSED_KEY_EXCEPTIONS` let through; and any exception gone stale.
+ * every .ts, .tsx and .json ({@link sourceFiles}) outside the catalogues, tests and stories
+ * included, with `UNUSED_KEY_EXCEPTIONS` let through; and any exception gone stale.
  */
 export function checkUnusedKeys(folder: string, root: string): UnusedKeyViolation[] {
   const defined = catalogueFilesButMain(folder).flatMap((path) =>
@@ -891,7 +892,7 @@ export function checkUnusedKeys(folder: string, root: string): UnusedKeyViolatio
   );
   const catalogues = repoPath(root, resolve(folder, ".."));
   const reads = noKeyReads();
-  for (const file of trackedFiles(root)) {
+  for (const file of sourceFiles(root)) {
     if (/(^|\/)node_modules\//.test(file)) continue;
     if (new RegExp(`^${escapeForPattern(catalogues)}/[a-z]{2}/`).test(file)) continue;
     const text = readFileSync(resolve(root, file), "utf8");
@@ -910,17 +911,40 @@ export function checkUnusedKeys(folder: string, root: string): UnusedKeyViolatio
 }
 
 /**
- * The repository's tracked .ts, .tsx and .json files, as paths from `root`: those still on disk, as
- * one deleted but not yet staged is still tracked, and reading it would stop the check.
+ * The repository's .ts, .tsx and .json files, as paths from `root`: those git tracks and those it
+ * doesn't yet but would (not ignored), so a new feature's strings are read before `git add`, as a
+ * scaffold's are before its files are committed (#2379). Only files, on disk: one deleted but not
+ * yet staged is still tracked, and reading it would stop the check; and a submodule's folder (a
+ * gitlink in the index) is listed by `--cached` under its own name, "nested.ts" matching `*.ts`.
+ * An untracked checkout of its own, which `--others` would list as a folder ending in "/", the
+ * patterns never match; the "/" test is a defence, should a pattern ever be a folder's. A path a
+ * merge conflict holds in several stages is listed once (`--deduplicate`), not once a stage.
  */
-function trackedFiles(root: string): string[] {
-  return execFileSync("git", ["ls-files", "-z", "--", "*.ts", "*.tsx", "*.json"], {
-    cwd: root,
-    encoding: "utf8",
-    maxBuffer: 64 * 1024 * 1024,
-  })
+export function sourceFiles(root: string): string[] {
+  const listed = execFileSync(
+    "git",
+    [
+      "ls-files",
+      "-z",
+      "--cached",
+      "--others",
+      "--exclude-standard",
+      "--deduplicate",
+      "--",
+      "*.ts",
+      "*.tsx",
+      "*.json",
+    ],
+    { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
+  );
+  return listed
     .split("\0")
-    .filter((file) => file !== "" && existsSync(resolve(root, file)));
+    .filter(
+      (file) =>
+        file !== "" &&
+        !file.endsWith("/") &&
+        statSync(resolve(root, file), { throwIfNoEntry: false })?.isFile() === true,
+    );
 }
 
 /** The report of keys nothing reads, and of stale exceptions. */
@@ -1226,6 +1250,97 @@ export function checkEmptyStateFolders(
   return checkEach(folders, root, isCheckedFile, findEmptyStates);
 }
 
+/** An empty state let through, by its file (from the root) and its message's key. */
+export type PinnedEmptyState = { readonly file: string; readonly key: string };
+
+/**
+ * The empty states written by hand that `// empty state: <reason>` lets through, pinned (#2427):
+ * a new escape, or one of these going, fails the check until this list is updated in the same PR.
+ * So does a folder left with a stray file after its panels moved out. The reasons stay in the
+ * source's comments.
+ */
+export const EMPTY_STATES_LET_THROUGH: readonly PinnedEmptyState[] = [
+  { file: "apps/desktop/src/renderer/site/PagesPanel.tsx", key: "blog.noPosts" },
+  {
+    file: "apps/desktop/src/renderer/site/SearchResultCard.tsx",
+    key: "pageSettings.preview.noDescription",
+  },
+  { file: "apps/desktop/src/renderer/site/ShareCard.tsx", key: "pageSettings.preview.noImage" },
+  { file: "apps/desktop/src/renderer/start/QuickStartDialog.tsx", key: "quickStart.noType" },
+  { file: "apps/desktop/src/renderer/start/StartScreen.tsx", key: "site.start.noRecent" },
+  {
+    file: "apps/desktop/src/renderer/theme/studio/StudioOneOffColours.tsx",
+    key: "theme.studio.oneOff.none",
+  },
+  {
+    file: "apps/desktop/src/renderer/theme/studio/StudioOwnColours.tsx",
+    key: "theme.studio.own.none",
+  },
+];
+
+/**
+ * How the empty states let through in `found` differ from `pinned`: those let through that it
+ * doesn't list, and its entries no longer let through. Only entries in `folders` (paths from the
+ * root, as `found`'s are) count as gone, so a run over other folders isn't held to them.
+ */
+export function checkLetThrough(
+  found: readonly EmptyStateViolation[],
+  folders: readonly string[],
+  pinned: readonly PinnedEmptyState[] = EMPTY_STATES_LET_THROUGH,
+): { added: EmptyStateViolation[]; gone: PinnedEmptyState[] } {
+  const id = (each: PinnedEmptyState) => `${each.file}\0${each.key}`;
+  const escaped = found.filter((each) => each.escaped !== undefined);
+  const pinnedIds = new Set(pinned.map(id));
+  const foundIds = new Set(escaped.map(id));
+  const within = (file: string) =>
+    folders.some((folder) => file.startsWith(`${folder.replace(/\/+$/, "")}/`));
+  return {
+    added: escaped.filter((each) => !pinnedIds.has(id(each))),
+    gone: pinned
+      .filter((each) => within(each.file) && !foundIds.has(id(each)))
+      .map((each) => ({ file: each.file, key: each.key })),
+  };
+}
+
+/** The empty states let through that changed, for the terminal. */
+export function formatLetThrough(changed: ReturnType<typeof checkLetThrough>): string {
+  return [
+    "The empty states let through have changed (#2427). Update EMPTY_STATES_LET_THROUGH in tools/src/check-ui-strings.ts in the same PR, and say why in its description:",
+    ...changed.added.map(
+      (each) => `  added: ${each.file}:${each.line}  ${each.key}: ${each.escaped ?? ""}`,
+    ),
+    ...changed.gone.map((each) => `  gone: ${each.file}  ${each.key}`),
+  ].join("\n");
+}
+
+/** A folder option of `pnpm ui-strings`: its name, the folders given and the files its pass reads. */
+export type FolderOption = {
+  readonly option: string;
+  readonly folders: readonly string[];
+  readonly keep: (name: string) => boolean;
+};
+
+/**
+ * The folders that hold no file their option's pass reads, each as `<option> <folder>`. A folder
+ * that's gone throws, but one whose sources moved out would find nothing and pass, so the check
+ * refuses it (#2423, #2427).
+ */
+export function foldersWithNothingToCheck(options: readonly FolderOption[]): string[] {
+  return options.flatMap(({ option, folders, keep }) =>
+    folders
+      .filter((folder) => listFiles(folder, keep).length === 0)
+      .map((folder) => `${option} ${folder}`),
+  );
+}
+
+/** The folders with nothing to check, for the terminal. */
+export function formatFoldersWithNothingToCheck(bare: readonly string[]): string {
+  return [
+    `Nothing to check in ${bare.length} folder(s) given to pnpm ui-strings: each holds no file its pass reads. If the sources moved, point the option in package.json's ui-strings script at where they are now (#2427):`,
+    ...bare.map((each) => `  ${each}`),
+  ].join("\n");
+}
+
 /** One line per hand-written empty state, for the terminal. */
 export function formatEmptyStateViolations(violations: readonly EmptyStateViolation[]): string {
   return [
@@ -1332,9 +1447,27 @@ function main(): void {
   }
   if (folders.length === 0 || missing) {
     console.error(
-      "Usage: node tools/src/check-ui-strings.ts [--catalogue <folder>] [--no-title <folder>]... [--no-title-property <folder>]... [--class-rules <folder>]... [--empty-states <folder>]... <folder>...",
+      "Usage: node tools/src/check-ui-strings.ts [--catalogue <folder>] [--no-title <folder>]... [--no-title-property <folder>]... [--class-rules <folder>]... [--empty-states <folder>]... <folder>... Run it from the repository's root, as EMPTY_STATES_LET_THROUGH's paths are from there.",
     );
     process.exitCode = 2;
+    return;
+  }
+  // Before any pass reads a file, so a misconfigured folder shows whatever else fails (#2427).
+  const bare = foldersWithNothingToCheck([
+    {
+      option: "--catalogue",
+      folders: catalogue === undefined ? [] : [catalogue],
+      keep: isCatalogueFile,
+    },
+    { option: "--no-title", folders: titled, keep: isTitleCheckedFile },
+    { option: "--no-title-property", folders: titledProperties, keep: isTitleCheckedFile },
+    { option: "--class-rules", folders: classChecked, keep: isClassCheckedFile },
+    { option: "--empty-states", folders: emptyChecked, keep: isCheckedFile },
+    { option: "(folder)", folders, keep: isCheckedFile },
+  ]);
+  if (bare.length > 0) {
+    console.error(formatFoldersWithNothingToCheck(bare));
+    process.exitCode = 1;
     return;
   }
   const violations = checkFolders(folders, process.cwd());
@@ -1354,6 +1487,15 @@ function main(): void {
   const handWritten = empty.filter((violation) => violation.escaped === undefined);
   if (handWritten.length > 0) {
     console.error(formatEmptyStateViolations(handWritten));
+    process.exitCode = 1;
+    return;
+  }
+  const letThrough = checkLetThrough(
+    empty,
+    emptyChecked.map((folder) => repoPath(process.cwd(), resolve(folder))),
+  );
+  if (letThrough.added.length > 0 || letThrough.gone.length > 0) {
+    console.error(formatLetThrough(letThrough));
     process.exitCode = 1;
     return;
   }

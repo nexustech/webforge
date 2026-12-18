@@ -1,3 +1,4 @@
+import { reason } from "@webforge/i18n";
 import { createSite } from "@webforge/model";
 import { describe, expect, it, vi } from "vitest";
 import type { WindowContext } from "../editor/areas.js";
@@ -37,6 +38,17 @@ function setUp() {
 }
 
 describe("Help for this element (5.4b, UX-24)", () => {
+  it("says an element found nowhere isn't on the page, not that its kind has no help (#2251)", () => {
+    const { session, commands } = setUp();
+
+    session.select("nowhere");
+
+    expect(commands.get(COMMAND_IDS.helpForElement)).toMatchObject({
+      enabled: false,
+      disabledReason: reason("shell.disabled.notOnPage"),
+    });
+  });
+
   it("is off until one element is selected, then opens its page at its heading", async () => {
     const { session, commands, open } = setUp();
     const command = () => commands.get(COMMAND_IDS.helpForElement);

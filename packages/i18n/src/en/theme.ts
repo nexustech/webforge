@@ -199,6 +199,8 @@ export const theme = {
   "theme.studio.own.full":
     "A theme can have {count} colours of your own. Delete one to add another.",
   "theme.studio.own.add": "Add a Colour",
+  // Why Add a Colour is off (#2187).
+  "theme.studio.own.add.full": "Your colours are full: delete one to make room first.",
   "theme.studio.own.newName": "Colour {n}",
   "theme.studio.own.search": "Find a colour by name",
   "theme.studio.own.noMatch": "No colour has that name. Try another, or clear the search.",
@@ -408,6 +410,8 @@ export const theme = {
   "style.command.inSharedPart": "Part of the shared {region}: select the {region} to style it.",
   // A child item on a page (a List item, an FAQ's Question), styled through what holds it (#1815).
   "style.command.inParent": "Inside the {parent}: style the {parent} instead.",
+  // Style This and Apply Look on what has no look of its own, inside nothing that has one (#2187).
+  "style.command.none": "This has no style of its own: select a section or element that has one.",
   "style.title": "Style This {item}",
   "style.tabs": "What to show",
   "style.description":
@@ -441,6 +445,8 @@ export const theme = {
     "Every {item} without a look of its own follows the theme, on every page.",
   "style.apply": "Apply",
   "style.cancel": "Cancel",
+  // Why Apply and Cancel are off for a moment (#2187).
+  "style.applying": "Applying the style: wait for it to finish.",
   "style.history.this": "Styled {item}",
   "style.history.page": "Styled every {item} on this page",
   "style.history.site": "Styled every {item} on the site",

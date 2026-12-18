@@ -4,7 +4,7 @@ id: pages
 title: Pages and the menu
 summary: Add, rename, reorder and delete pages, set what the menu shows, and change each page's settings.
 related: [header-and-footer, links, site-settings, site-check, blog]
-updated: 2026-12-06
+updated: 2026-12-16
 ---
 
 # Pages and the menu
@@ -42,12 +42,12 @@ Click **…** beside a page, or right-click the page, for:
 - **Page Settings…:** see [below](#page-settings).
 - **Rename…:** the file name follows the new name, unless you've set the file name yourself. When it changes, **Keep the old address working** sends anyone who uses the old address on to the page. See [Keeping old addresses working](#keeping-old-addresses-working).
 - **Duplicate:** a copy, just after this page.
-- **Move Up · Move Down:** reorder the pages.
+- **Move Up · Move Down:** reorder the pages. At the top or bottom of the list, one is greyed out and says so.
 - **Move to Folder:** group pages under a folder, such as _services_. The page's address then becomes `services/plumbing.html`.
 - **Set as Home Page**.
 - **Hide in Menu:** takes the page off the menu, but keeps it on your site for links.
 - **Draft:** keeps the page in your site but off your website. See [Draft pages](#draft-pages).
-- **Delete…:** asks first, and says how many pages change, such as pages with links to it. You can undo it.
+- **Delete…:** asks first, and says how many pages change, such as pages with links to it. You can undo it. With **Ask before changes that reach beyond this page** in [Settings](settings.md#interface) off, it's **Delete**, and the page goes at once, with a message that offers **Undo**.
 
 The Home page and the Page not found page can't be deleted.
 

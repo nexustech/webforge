@@ -1,14 +1,7 @@
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
   Button,
   Check,
+  ConfirmDialog,
   Dialog,
   DialogCancel,
   DialogCloseButton,
@@ -24,7 +17,8 @@ import {
   ToggleGroupItem,
 } from "@webforge/editor-ui";
 import { reason, t } from "@webforge/i18n";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useState } from "react";
+import { useStore } from "zustand";
 import {
   AI_CLIENTS,
   type AiClientId,
@@ -39,19 +33,17 @@ import {
   UNCLAIMED_KEY_MS,
 } from "../../shared/ipc/mcp.js";
 import { type ShellKind, shellOf } from "../../shared/mcp-setup.js";
-import { reportFailure } from "../log.js";
+import { loadedOr } from "../editor/loaded.js";
 import { aiAppsChanged } from "./ai-apps-changed.js";
+import {
+  type AppStatus,
+  type Copied,
+  cannotListen,
+  createPairingState,
+  type Shown,
+  shownAppIn,
+} from "./pairing-state.js";
 import { UnaskedChoice } from "./UnaskedChoice.js";
-
-/** How often the dialog asks for the apps' status while open, so *Connected* follows them. */
-export const STATUS_EVERY_MS = 2_000;
-
-/**
- * How many statuses in a row, on with no address, before the dialog says nothing can connect: at
- * launch {appName} turns AI apps on without waiting, so the first may come while it's still
- * opening its port. One that a turning on answers counts as all of them: it has finished trying.
- */
-const NO_ADDRESS_POLLS = 2;
 
 export type AiAppsDialogProps = {
   readonly open: boolean;
@@ -74,8 +66,6 @@ export type AiAppsDialogProps = {
   readonly siteOpen?: boolean;
 };
 
-type AppStatus = McpStatus["apps"][number];
-
 /** An app's status in words. */
 const statusText = (app: AppStatus) =>
   app.connected
@@ -84,27 +74,9 @@ const statusText = (app: AppStatus) =>
       ? t("aiApps.status.idle")
       : t("aiApps.status.waiting");
 
-/** Which kind of app is added: one of `AI_CLIENTS` (#980), each with its own setup. */
-type Kind = AiClientId;
-
-const isKind = (value: string): value is Kind => AI_CLIENTS.some((client) => client.id === value);
-
-/** An app being added: its kind, and the name typed so far. */
-type Adding = { readonly kind: Kind; readonly name: string };
-
-/** A pairing just made: shown once, then gone. */
-type Shown = {
-  readonly id: string;
-  readonly kind: Kind;
-  readonly name: string;
-  readonly key: string;
-  readonly address: string;
-  /** When it was paired, in ms: its key works for {@link UNCLAIMED_KEY_MS} from then, unused. */
-  readonly pairedAt: number;
-};
-
-/** What a button copied: the key, the address, a command, or a setup step's command by its number. */
-type Copied = "key" | "address" | "command" | `step${number}`;
+/** Whether `value` is a kind of app that can be added: one of `AI_CLIENTS` (#980). */
+const isKind = (value: string): value is AiClientId =>
+  AI_CLIENTS.some((client) => client.id === value);
 
 /** `ms` as minutes and seconds, as a countdown shows it: "4:05". */
 const minutesAndSeconds = (ms: number) => {
@@ -388,156 +360,36 @@ export function AiAppsDialog({
   now: clock = Date.now,
   siteOpen = false,
 }: AiAppsDialogProps) {
-  const [status, setStatus] = useState<McpStatus | null>(null);
-  // Shown for as long as the dialog stays open, though main forgets it once it's been seen (S27).
-  const [moved, setMoved] = useState(false);
-  const [adding, setAdding] = useState<Adding | null>(null);
-  const [addError, setAddError] = useState<string | undefined>(undefined);
-  const [shown, setShown] = useState<Shown | null>(null);
-  const [copied, setCopied] = useState<Copied | null>(null);
-  // The time now, ticking each second while a new app's key waits, for its countdown (#1245).
-  const [now, setNow] = useState(clock);
-  const [removing, setRemoving] = useState<AppStatus | null>(null);
-  const [installed, setInstalled] = useState<McpInstallResult["status"] | null>(null);
-  // The address under the switch last copied (#1624): apart from a new app's panel, so copying it
-  // leaves the key's state alone, and a new address isn't shown as copied.
-  const [copiedLine, setCopiedLine] = useState<string | null>(null);
-  // How many turnings on or off main hasn't answered yet: a status polled meanwhile may have no
-  // address yet, so nothing says it can't listen until each has (a quick off and on again too).
-  const [switching, setSwitching] = useState(0);
-  // Statuses in a row that were on with no address (see {@link NO_ADDRESS_POLLS}).
-  const [withoutAddress, setWithoutAddress] = useState(0);
+  // Made once, with what the dialog is first drawn with (#2010): its area gives the same `mcp`, and
+  // a `notify` and copies that call the same window's toasts and clipboard, each time it draws it.
+  const [pairing] = useState(() =>
+    createPairingState({ mcp, copyText, copySecret, notify, changed: aiAppsChanged, clock }),
+  );
+  const loaded = useStore(pairing.state, (state) => state.status);
+  const moved = useStore(pairing.state, (state) => state.moved);
+  const adding = useStore(pairing.state, (state) => state.adding);
+  const addError = useStore(pairing.state, (state) => state.addError);
+  const shown = useStore(pairing.state, (state) => state.shown);
+  const copied = useStore(pairing.state, (state) => state.copied);
+  const now = useStore(pairing.state, (state) => state.now);
+  const removing = useStore(pairing.state, (state) => state.removing);
+  const installed = useStore(pairing.state, (state) => state.installed);
+  const copiedLine = useStore(pairing.state, (state) => state.copiedLine);
+  const notListening = useStore(pairing.state, cannotListen);
   const whichId = useId();
-  // Opened again: no *moved* note from last time, from its first frame (#990).
-  const [wasOpen, setWasOpen] = useState(open);
-  if (open !== wasOpen) {
-    setWasOpen(open);
-    if (open) {
-      setMoved(false);
-      setCopiedLine(null);
-      setWithoutAddress(0);
-    }
-  }
 
-  useEffect(() => {
-    if (!open) return;
-    let live = true;
-    const refresh = () => {
-      mcp.status().then(
-        (next: McpStatus | undefined) => {
-          if (!live) return;
-          setStatus(next ?? null);
-          setWithoutAddress((count) =>
-            next?.enabled === true && next.address === null ? count + 1 : 0,
-          );
-          if (next?.moved === true) {
-            setMoved(true);
-            void mcp
-              .seenMoved()
-              .catch((error: unknown) => reportFailure("aiApps.seenMoved", error));
-          }
-        },
-        () => {
-          if (live) notify(t("aiApps.failed"));
-        },
-      );
-    };
-    refresh();
-    const timer = setInterval(refresh, STATUS_EVERY_MS);
-    return () => {
-      live = false;
-      clearInterval(timer);
-    };
-  }, [open, mcp, notify]);
-  // Closed (or gone while open): the title bar's sign shows what changed here at once (#1615).
-  // Only on `open`, so a new `notify` or `mcp` while it's open doesn't send it.
-  useEffect(() => {
+  // Opened: read and polled while open, with no *moved* note from last time from its first frame
+  // (#990), so before it's painted. Closed (or gone while open): the title bar's sign shows what
+  // changed here at once (#1615).
+  useLayoutEffect(() => {
     if (!open) return undefined;
-    return aiAppsChanged;
-  }, [open]);
+    pairing.open();
+    return pairing.close;
+  }, [open, pairing]);
+  useEffect(() => pairing.dispose, [pairing]);
 
-  // The shown app as AI apps lists it now: none once its key ran out unused, or it was removed.
-  const shownApp = shown === null ? undefined : status?.apps.find((app) => app.id === shown.id);
-  const waiting = shownApp !== undefined && !shownApp.claimed;
-  useEffect(() => {
-    if (!waiting) return;
-    const timer = setInterval(() => setNow(clock()), 1_000);
-    return () => clearInterval(timer);
-  }, [waiting, clock]);
-
-  const act = (work: Promise<McpStatus>) => work.then(setStatus, () => notify(t("aiApps.failed")));
-
-  // An add under way, which another (Enter held down in the name, or Add pressed twice) leaves be:
-  // each would pair another app with a key of its own (#1744).
-  const addInFlight = useRef(false);
-  const add = async () => {
-    if (adding === null || addInFlight.current) return;
-    addInFlight.current = true;
-    const result = await mcp
-      .add(adding.name, adding.kind)
-      .catch(() => null)
-      .finally(() => {
-        addInFlight.current = false;
-      });
-    if (result === null) return notify(t("aiApps.failed"));
-    if (result.status !== "paired") return setAddError(t(`aiApps.add.failed.${result.status}`));
-    setAdding(null);
-    setAddError(undefined);
-    const pairedAt = clock();
-    setNow(pairedAt);
-    setShown({
-      id: result.app.id,
-      kind: adding.kind,
-      name: result.app.name,
-      key: result.key,
-      address: result.address,
-      pairedAt,
-    });
-    await act(mcp.status());
-  };
-
-  const copy = (what: Copied, text: string) => {
-    const copying = what === "key" ? copySecret(text) : copyText(text);
-    void copying.then(
-      () => setCopied(what),
-      () => notify(t("aiApps.failed")),
-    );
-  };
-
-  const copyLine = (address: string) => {
-    void copyText(address).then(
-      () => setCopiedLine(address),
-      () => notify(t("aiApps.failed")),
-    );
-  };
-
-  /**
-   * Switches the kind of app being added, offering its name for it: a name the person typed stays,
-   * and one offered for another kind is replaced.
-   */
-  const choose = (kind: Kind) => {
-    setAdding((current) => {
-      const name = current?.name ?? "";
-      const offered = name === "" || AI_CLIENTS.some((each) => each.defaultName() === name);
-      return { kind, name: offered ? clientOf(kind).defaultName() : name };
-    });
-    setAddError(undefined);
-  };
-
-  const install = (id: string) => {
-    void mcp.install(id).then(
-      (result: McpInstallResult | undefined) => setInstalled(result?.status ?? "failed"),
-      () => setInstalled("failed"),
-    );
-  };
-
-  const closeShown = () => {
-    // The key goes with the dialog's state: it is never shown again.
-    setShown(null);
-    setCopied(null);
-    setInstalled(null);
-  };
-
+  const status = loadedOr<McpStatus | null>(loaded, null);
+  const shownApp = shownAppIn(loaded, shown);
   const enabled = status?.enabled ?? false;
   return (
     <Dialog open={open} onOpenChange={(next) => (next ? undefined : onClose())}>
@@ -558,16 +410,7 @@ export function AiAppsDialog({
               label={t("aiApps.enabled")}
               hint={t("aiApps.enabledHint")}
               checked={enabled}
-              onChange={(checked) => {
-                setSwitching((count) => count + 1);
-                void act(
-                  mcp.setEnabled(checked).then((next) => {
-                    // Answered with no address: the port couldn't be had, nothing to wait for.
-                    setWithoutAddress(next.enabled && next.address === null ? NO_ADDRESS_POLLS : 0);
-                    return next;
-                  }),
-                ).finally(() => setSwitching((count) => count - 1));
-              }}
+              onChange={pairing.setEnabled}
             />
             {/* On: where apps reach it, or, with no address, that nothing can (#1624). */}
             {!enabled ? (
@@ -579,9 +422,9 @@ export function AiAppsDialog({
                 address={status.address}
                 moved={moved}
                 copied={copiedLine === status.address}
-                onCopy={() => copyLine(status.address ?? "")}
+                onCopy={() => pairing.copyLine(status.address ?? "")}
               />
-            ) : switching > 0 || withoutAddress < NO_ADDRESS_POLLS ? null : (
+            ) : !notListening ? null : (
               <p role="alert" className="text-sm">
                 {t("aiApps.notListening")}
               </p>
@@ -595,11 +438,11 @@ export function AiAppsDialog({
                   shell={shell}
                   copied={copied}
                   installed={installed}
-                  onCopy={copy}
-                  onInstall={() => install(shown.id)}
+                  onCopy={pairing.copy}
+                  onInstall={() => pairing.install(shown.id)}
                 />
                 <ShownState shown={shown} app={shownApp} now={now} />
-                <Button className="mt-2 block" onClick={closeShown}>
+                <Button className="mt-2 block" onClick={pairing.done}>
                   {t("aiApps.key.done")}
                 </Button>
               </section>
@@ -610,7 +453,7 @@ export function AiAppsDialog({
                 className="flex flex-col gap-2"
                 onSubmit={(event) => {
                   event.preventDefault();
-                  void add();
+                  pairing.add();
                 }}
               >
                 <p id={whichId} className="text-sm font-medium">
@@ -622,7 +465,7 @@ export function AiAppsDialog({
                   className="grid w-full grid-cols-2"
                   value={adding.kind}
                   onValueChange={(next) => {
-                    if (isKind(next)) choose(next);
+                    if (isKind(next)) pairing.choose(next);
                   }}
                 >
                   {AI_CLIENTS.map((client) => (
@@ -637,16 +480,13 @@ export function AiAppsDialog({
                   hint={t("aiApps.add.nameHint")}
                   value={adding.name}
                   maxLength={AI_APP_NAME_MAX}
-                  onChange={(name) => {
-                    setAdding({ kind: adding.kind, name });
-                    setAddError(undefined);
-                  }}
+                  onChange={pairing.rename}
                 />
                 <ErrorText message={addError} />
                 <p className="text-sm">{t("aiApps.add.shared")}</p>
                 {/* As a dialog's footer has them (#1444): Cancel, then Add, at the right. */}
                 <div className="flex justify-end gap-2">
-                  <DialogCancel onClick={() => setAdding(null)}>{t("aiApps.cancel")}</DialogCancel>
+                  <DialogCancel onClick={pairing.cancelAdd}>{t("aiApps.cancel")}</DialogCancel>
                   <Button type="submit">{t("aiApps.add.confirm")}</Button>
                 </div>
               </form>
@@ -663,7 +503,7 @@ export function AiAppsDialog({
                           <span className="font-medium">{app.name}</span>{" "}
                           <span className="text-sm text-muted-foreground">{statusText(app)}</span>
                         </span>
-                        <Button variant="outline" size="sm" onClick={() => setRemoving(app)}>
+                        <Button variant="outline" size="sm" onClick={() => pairing.askRemove(app)}>
                           {t("aiApps.remove", { name: app.name })}
                         </Button>
                       </div>
@@ -672,7 +512,7 @@ export function AiAppsDialog({
                           name={app.name}
                           until={app.unaskedUntil}
                           now={clock()}
-                          onChange={(minutes) => void act(mcp.setUnasked(app.id, minutes))}
+                          onChange={(minutes) => pairing.setUnasked(app.id, minutes)}
                         />
                       ) : null}
                     </li>
@@ -689,7 +529,7 @@ export function AiAppsDialog({
             <Button
               variant="outline"
               unavailable={!enabled && reason("aiApps.add.off")}
-              onClick={() => choose(DEFAULT_CLIENT)}
+              onClick={() => pairing.choose(DEFAULT_CLIENT)}
             >
               {t("aiApps.add")}
             </Button>
@@ -697,34 +537,17 @@ export function AiAppsDialog({
           <DialogCloseButton />
         </DialogFooter>
       </DialogContent>
-      <AlertDialog
+      <ConfirmDialog
         open={removing !== null}
-        onOpenChange={(next) => (next ? undefined : setRemoving(null))}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {t("aiApps.removeTitle", { name: removing?.name ?? "" })}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {t("aiApps.removeDescription", { name: removing?.name ?? "" })}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("aiApps.cancel")}</AlertDialogCancel>
-            {/* Outside Undo: the app is cut off, and its key gone for good. Red (#1445). */}
-            <AlertDialogAction
-              variant="destructive"
-              onClick={() => {
-                if (removing !== null) void act(mcp.remove(removing.id));
-                setRemoving(null);
-              }}
-            >
-              {t("aiApps.removeConfirm")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={t("aiApps.removeTitle", { name: removing?.name ?? "" })}
+        description={t("aiApps.removeDescription", { name: removing?.name ?? "" })}
+        confirm={t("aiApps.removeConfirm")}
+        cancel={t("aiApps.cancel")}
+        // Outside Undo: the app is cut off, and its key gone for good. Red (#1445).
+        destructive
+        onConfirm={pairing.remove}
+        onCancel={pairing.cancelRemove}
+      />
     </Dialog>
   );
 }

@@ -9,13 +9,16 @@ import { WebforgeError } from "@webforge/errors";
  *   define; treated as untrusted and never opened.
  * - `newer-format`: saved by a newer Webforge. `ProjectStore.open` now opens such files read-only
  *   instead (`info.newerFormat`); the code stays until the app's IPC reports read-only sites.
+ * - `older-format`: its site saved by a prerelease before the site format's floor (5.53), which the
+ *   app refuses as it opens, writing nothing.
  */
 export type ProjectFileErrorCode =
   | "not-found"
   | "not-a-project"
   | "corrupt"
   | "unexpected-schema"
-  | "newer-format";
+  | "newer-format"
+  | "older-format";
 
 /** A `.wforge` file that cannot be opened. The message is for developers; `code` says what. */
 export class ProjectFileError extends WebforgeError<ProjectFileErrorCode> {
@@ -51,5 +54,18 @@ export class StoreWriteError extends WebforgeError<StoreWriteErrorCode> {
 
   constructor(code: StoreWriteErrorCode, message: string, options?: ErrorOptions) {
     super(code, message, options);
+  }
+}
+
+/**
+ * A clean-up whose collection committed, and whose VACUUM then failed, such as on a full disk
+ * (#2255): what it collected is gone, but the space wasn't given back. Unlike a
+ * {@link StoreWriteError}, the file changed.
+ */
+export class VacuumFailedError extends WebforgeError<"vacuum-failed"> {
+  override readonly name = "VacuumFailedError";
+
+  constructor(options?: ErrorOptions) {
+    super("vacuum-failed", "The clean-up's VACUUM failed after its collection", options);
   }
 }

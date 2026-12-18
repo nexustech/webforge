@@ -10,9 +10,8 @@ import {
 import { siteLibrary } from "@webforge/site-components";
 import { describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
-import type { SiteWideAction } from "../shell/confirm-site-wide.js";
 import { insertBlog, insertPost } from "../site/index.js";
-import { sessionWith } from "../testing/fixtures.js";
+import { sessionWith, siteWideForTest, skippedNoticesForTest } from "../testing/fixtures.js";
 import {
   type FindActions,
   groupName,
@@ -54,23 +53,27 @@ function setUp(edit?: (draft: SiteDoc, about: PageId, shared: SharedSectionId) =
   };
   edit?.(site, about, shared);
   const session = sessionWith(site);
-  const asked: SiteWideAction[] = [];
-  const answer = { yes: true };
+  const siteWide = siteWideForTest();
   const actions: FindActions = {
     session,
     panels: { show: vi.fn() },
     settings: { show: vi.fn(async () => true) },
     pageSettings: { show: vi.fn() },
-    siteWide: {
-      confirmSiteWide: async (action) => {
-        asked.push(action);
-        return answer.yes;
-      },
-    },
+    siteWide,
   };
   const labels = () => session.history.entries().map((entry) => entry.label);
   const doc = () => session.history.document.getState();
-  return { session, actions, asked, answer, labels, doc, home: site.homePageId, about, shared };
+  return {
+    session,
+    actions,
+    asked: siteWide.asked,
+    siteWide,
+    labels,
+    doc,
+    home: site.homePageId,
+    about,
+    shared,
+  };
 }
 
 describe("replaceAll", () => {
@@ -102,9 +105,25 @@ describe("replaceAll", () => {
     ]);
   });
 
+  it("replaces at once with Ask before changes… off, saying so, and Undo brings it back (#2543)", async () => {
+    const { actions, asked, siteWide, doc, session } = setUp();
+    siteWide.askFirst = false;
+    const notices = skippedNoticesForTest(siteWide, session);
+    const before = doc();
+
+    expect(await replaceAll(actions, SMITH, "Smyth")).toBe(3);
+
+    expect(asked).toEqual([]);
+    expect(notices).toEqual([
+      "Replaced “Smith” with “Smyth” in 3 places · 2 pages of your site changed",
+    ]);
+    session.history.undo();
+    expect(doc()).toEqual(before);
+  });
+
   it("changes nothing when the question is cancelled, or nothing is found", async () => {
-    const { actions, answer, labels } = setUp();
-    answer.yes = false;
+    const { actions, siteWide, labels } = setUp();
+    siteWide.agree = false;
 
     expect(await replaceAll(actions, SMITH, "Smyth")).toBe(0);
     expect(await replaceAll(actions, { ...SMITH, query: "Jones" }, "Smyth")).toBe(0);

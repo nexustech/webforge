@@ -1,13 +1,13 @@
 import {
   Button,
-  cn,
   type FieldRenderer,
   type FieldRendererProps,
-  fieldControlClass,
+  Input,
+  Loading,
   Picker,
   type PickerItem,
 } from "@webforge/editor-ui";
-import { isMessageKey, type MessageKey, plural, t } from "@webforge/i18n";
+import { isMessageKey, type MessageKey, plural, reason, t } from "@webforge/i18n";
 import { type FontRef, fontRefSchema } from "@webforge/model";
 import { FONT_CATALOGUE, previewFileOf } from "@webforge/themes";
 import { DownloadIcon } from "lucide-react";
@@ -88,7 +88,9 @@ function listInstalled(
 async function downloaded(fonts: () => FontsApi, id: string) {
   try {
     return await fonts().download(id);
-  } catch {
+  } catch (error) {
+    // Logged by its kind, as Browse's is, so a failed download can be looked into (#2009).
+    reportFailure("fonts.download", error);
     return { status: "failed", reason: "unknown" } as const;
   }
 }
@@ -100,7 +102,9 @@ async function browsed(fonts: () => FontsApi): Promise<Browse> {
     return result.status === "listed"
       ? { status: "listed", fonts: result.fonts }
       : { status: "failed", reason: result.reason };
-  } catch {
+  } catch (error) {
+    // Logged by its kind, so a failed Browse can be looked into (#2009).
+    reportFailure("fonts.browse", error);
     return { status: "failed", reason: "unknown" };
   }
 }
@@ -116,7 +120,7 @@ async function browsed(fonts: () => FontsApi): Promise<Browse> {
 export function FontField({
   id,
   labelId,
-  disabled = false,
+  disabledReason,
   value,
   onChange,
   onCommit,
@@ -197,13 +201,11 @@ export function FontField({
     ...(toDownload.length === 0 ? [] : [t("fonts.category.toDownload")]),
   ];
   const browseLine =
-    browse.status === "loading"
-      ? t("fonts.browse.loading")
-      : browse.status === "failed"
-        ? t(browse.reason === "offline" ? "fonts.browse.offline" : "fonts.browse.failed")
-        : browse.status === "listed"
-          ? plural("fonts.browse.listed", toDownload.length)
-          : undefined;
+    browse.status === "failed"
+      ? t(browse.reason === "offline" ? "fonts.browse.offline" : "fonts.browse.failed")
+      : browse.status === "listed"
+        ? plural("fonts.browse.listed", toDownload.length)
+        : undefined;
   const busy = status !== null && "downloading" in status;
 
   return (
@@ -213,12 +215,14 @@ export function FontField({
         type="button"
         size="sm"
         variant="outline"
-        className="min-w-0 justify-start"
+        // Across the column: its tooltip's wrapper stretches there, and the button fills it.
+        place="min-w-0"
+        className="w-full min-w-0 justify-start"
         // "Headings, Inter": the field's label, then the font.
         aria-labelledby={`${labelId} ${actionId}`}
         aria-describedby={status === null ? undefined : statusId}
         aria-haspopup="dialog"
-        disabled={disabled || busy}
+        unavailable={disabledReason ?? (busy && reason("fonts.choose.downloading"))}
         onClick={() => {
           setStatus(null);
           setPicking(true);
@@ -284,9 +288,9 @@ export function FontField({
             <label htmlFor={sampleId} className="shrink-0 text-xs text-muted-foreground">
               {t("fonts.picker.sampleLabel")}
             </label>
-            <input
+            <Input
               id={sampleId}
-              className={cn(fieldControlClass, "h-7 w-40 text-xs")}
+              className="w-40 text-xs"
               value={sample}
               maxLength={80}
               onChange={(event) => setSample(event.currentTarget.value)}
@@ -296,11 +300,16 @@ export function FontField({
                 {t("fonts.browse")}
               </Button>
             ) : null}
-            {browseLine === undefined ? null : (
-              <span aria-live="polite" className="text-xs text-muted-foreground">
-                {browseLine}
-              </span>
-            )}
+            <Loading busy={browse.status === "loading"} className="items-start text-xs">
+              {t("fonts.browse.loading")}
+            </Loading>
+            {/* There and empty until there's a line, so the line is read out when it comes. */}
+            <span
+              aria-live="polite"
+              className={browseLine === undefined ? "sr-only" : "text-xs text-muted-foreground"}
+            >
+              {browseLine}
+            </span>
           </div>
         }
         onChoose={(item) => {

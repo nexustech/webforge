@@ -1,12 +1,19 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { LOADING_DELAY_MS, toast } from "@webforge/editor-ui";
+import { LOADING_DELAY_MS } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
+import { useState } from "react";
 import { DEFAULT_PREFERENCES } from "../../shared/ipc/prefs.js";
-import type { RecentSite } from "../../shared/ipc/project.js";
+import type { ProjectApi, RecentSite } from "../../shared/ipc/project.js";
 import type { TemplateSummary } from "../../shared/ipc/templates.js";
 import { LONG_NAMES } from "../testing/fixtures.js";
+import { storyPreloadApi } from "../testing/story-preload.js";
 import { endSiteOpening, siteChosen } from "./open-site.js";
 import { StartScreen, type StartScreenProps } from "./StartScreen.js";
+
+/** A story's arguments: the start screen's, with its site calls in place of the whole API. */
+type StoryArgs = Omit<StartScreenProps, "api"> & {
+  readonly project: Partial<ProjectApi>;
+};
 
 // The window with no site open (F-SITE-1, F-SITE-2, LF-10): start one, open one, try an example,
 // or pick a recent one (2.20, B6). The preload API's calls are stand-ins, so nothing opens.
@@ -26,7 +33,8 @@ const recent = (id: string, name: string, extra: Partial<RecentSite> = {}): Rece
   ...extra,
 });
 
-const project = (sites: readonly RecentSite[]): NonNullable<StartScreenProps["project"]> => ({
+/** The site calls a story's start screen makes, listing `sites`. */
+const project = (sites: readonly RecentSite[]): StoryArgs["project"] => ({
   create: async () => ({ status: "canceled" }),
   open: async () => ({ status: "canceled" }),
   openZip: async () => ({ status: "canceled" }),
@@ -57,9 +65,35 @@ const many = [
   recent("f", "Clarity Accounts", { folder: "Work" }),
 ];
 
+/** The preload API a story's start screen is given, with `calls` for its sites (#2008). */
+const storyApi = (calls: StoryArgs["project"], { crashed = false } = {}) =>
+  storyPreloadApi({
+    project: calls,
+    app: { hasCrashNotice: async () => crashed },
+    templates: { list: async () => [example] },
+    updates: { status: async () => ({ state: "idle" }) },
+    // AI apps, off, as on a first start (#1244).
+    mcp: { status: async () => ({ enabled: false, address: null, moved: false, apps: [] }) },
+  });
+
+/**
+ * A story's start screen, its preload API made once, as `main.tsx` gives one for the window's life:
+ * made again on each draw, the start screen's areas would register again and read again.
+ */
+function StoryStartScreen({
+  calls,
+  crashed = false,
+  ...props
+}: Omit<StartScreenProps, "api"> & {
+  readonly calls: StoryArgs["project"];
+  readonly crashed?: boolean;
+}) {
+  const [api] = useState(() => storyApi(calls, { crashed }));
+  return <StartScreen {...props} api={api} />;
+}
+
 const meta = {
   title: "Start/StartScreen",
-  component: StartScreen,
   // The whole window, as the app shows it: screenshotted at 1280×800 (e2e/visual).
   tags: ["full-window"],
   parameters: { layout: "fullscreen" },
@@ -72,33 +106,16 @@ const meta = {
       </div>
     ),
   ],
+  // Each story gives its site calls; the rest of the preload API is the stories' own (#2008).
+  render: ({ project: calls, ...args }) => <StoryStartScreen {...args} calls={calls} />,
   args: {
     info: { name: "Webforge", version: "1.0.0" },
-    app: {
-      onFlushRequest: () => () => undefined,
-      hasCrashNotice: async () => false,
-      markCrashNoticeSeen: async () => null,
-      openCrashReports: async () => null,
-    },
-    templates: { list: async () => [example] },
+    preferences: DEFAULT_PREFERENCES,
     restart: () => undefined,
     locale: "en-GB",
     project: project([]),
-    help: { open: async () => true },
-    updates: { status: async () => ({ state: "idle" }), onStatus: () => () => undefined },
-    // AI apps, off, as on a first start (#1244).
-    mcp: {
-      status: async () => ({ enabled: false, address: null, moved: false, apps: [] }),
-      setEnabled: async () => ({ enabled: false, address: null, moved: false, apps: [] }),
-      add: async () => ({ status: "off" }),
-      seenMoved: async () => undefined,
-      setUnasked: async () => ({ enabled: false, address: null, moved: false, apps: [] }),
-      install: async () => ({ status: "opened" }),
-      remove: async () => ({ enabled: false, address: null, moved: false, apps: [] }),
-    },
-    clipboard: { copyText: async () => null, copySecret: async () => null },
   },
-} satisfies Meta<typeof StartScreen>;
+} satisfies Meta<StoryArgs>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
@@ -213,6 +230,17 @@ export const OpeningElsewhere: Story = {
   },
 };
 
+/** Chooses a file with Open, which fails: why it can't be opened shows above the list. */
+async function chooseAFileThatFails(canvasElement: HTMLElement) {
+  const open = await waitFor(() =>
+    [...canvasElement.querySelectorAll<HTMLButtonElement>("aside button")].find(
+      (each) => each.textContent === t("site.start.open"),
+    ),
+  );
+  open.click();
+  await waitFor(() => canvasElement.querySelector('main [role="alert"]'));
+}
+
 /** A file that isn't a site, chosen with Open: why, and what to choose, above the list (#1167). */
 export const NotASite: Story = {
   args: {
@@ -221,15 +249,23 @@ export const NotASite: Story = {
       open: async () => ({ status: "failed", reason: "not-a-project" }),
     },
   },
-  play: async ({ canvasElement }) => {
-    const open = await waitFor(() =>
-      [...canvasElement.querySelectorAll<HTMLButtonElement>("aside button")].find(
-        (each) => each.textContent === t("site.start.open"),
-      ),
-    );
-    open.click();
-    await waitFor(() => canvasElement.querySelector('main [role="alert"]'));
+  play: ({ canvasElement }) => chooseAFileThatFails(canvasElement),
+};
+
+/**
+ * A site from an early version, before the site format's floor (5.53): what it was, and the
+ * release that still opens it, above the list, beside Choose Another File…. In the app's smallest
+ * window, 960 × 600, where the message wraps.
+ */
+export const FromAnEarlyVersion: Story = {
+  tags: ["short-window"],
+  args: {
+    project: {
+      ...project(many),
+      open: async () => ({ status: "failed", reason: "older-format" }),
+    },
   },
+  play: ({ canvasElement }) => chooseAFileThatFails(canvasElement),
 };
 
 /** The Help tab: the shortcuts sheet and Try an example. */
@@ -251,6 +287,34 @@ export const Help: Story = {
 };
 
 /**
+ * The recent sites can't be read (#1971, #2008): the welcome, its cards still the ways in, and a
+ * message saying so and what to do instead, in the app's smallest window.
+ */
+export const RecentListUnreadable: Story = {
+  tags: ["short-window"],
+  args: {
+    project: { ...project([]), listRecent: () => Promise.reject(new Error("Unreadable")) },
+  },
+  render: ({ project: calls, ...args }, { globals }) => (
+    <StoryStartScreen
+      {...args}
+      calls={calls}
+      preferences={{
+        ...DEFAULT_PREFERENCES,
+        theme: globals.theme === "light" ? "light" : "dark",
+      }}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      [...canvasElement.ownerDocument.querySelectorAll("[data-sonner-toast]")].find((each) =>
+        each.textContent?.includes(t("site.start.listUnreadableHere")),
+      ),
+    );
+  },
+};
+
+/**
  * A toast in the appearance the screen shows (#1970): the notice after a crash, which the start
  * screen shows itself and keeps until it's closed, with its close button drawn light on a light
  * screen. The person's appearance is the story's.
@@ -258,22 +322,15 @@ export const Help: Story = {
 export const Toast: Story = {
   // In the app's smallest window, where the PR's before and after are shown.
   tags: ["short-window"],
-  // Toasts are the page's: none stays for the next story.
-  beforeEach: () => () => {
-    toast.dismiss();
-  },
   args: {
     project: project([recent("a", "Rosa's Bakery"), recent("b", "Hightown Plumbing")]),
-    app: {
-      onFlushRequest: () => () => undefined,
-      hasCrashNotice: async () => true,
-      markCrashNoticeSeen: async () => null,
-      openCrashReports: async () => null,
-    },
   },
-  render: (args, { globals }) => (
-    <StartScreen
+  // Main says Webforge closed unexpectedly last time (#1733).
+  render: ({ project: calls, ...args }, { globals }) => (
+    <StoryStartScreen
       {...args}
+      calls={calls}
+      crashed
       preferences={{
         ...DEFAULT_PREFERENCES,
         theme: globals.theme === "light" ? "light" : "dark",

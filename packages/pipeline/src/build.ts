@@ -23,6 +23,7 @@ import {
   ENLARGE_ATTRIBUTE,
   highlightsSectionInView,
   mediaUsedBy,
+  postPicturesShownBy,
   type RenderedPage,
   type ResolvedImage,
   renderPage,
@@ -30,13 +31,21 @@ import {
   themeMoves,
   UnknownComponentError,
 } from "@webforge/site-components";
-import { fontFacesFor, themeShape, usesAccentFont } from "@webforge/themes";
+import { fontFacesFor, usesAccentFont } from "@webforge/themes";
 import { feedFiles, feedLinks, withBlogPages } from "./blog-pages.js";
 import { buildSiteCss, classCandidates, type SiteCssOptions, type StyleCompiler } from "./css.js";
 import { developerFiles } from "./developer-files.js";
-import { type BuildWarning, pagePrefix, pageRender } from "./export-context.js";
+import {
+  type BuildWarning,
+  type PageRenderFiles,
+  pagePrefix,
+  pageRender,
+  postsOf,
+  type RenderSite,
+  renderSiteOf,
+} from "./export-context.js";
 import { BODY_CLASS, iconLinks, pageDocument, type SiteIcon } from "./html.js";
-import { processImage, UndecodableImageError } from "./images.js";
+import { type ImageOriginal, pictureImage, processImage, UndecodableImageError } from "./images.js";
 import { htmlToMarkdown } from "./markdown.js";
 import { minifiedCss, minifiedHtml, minifiedJs } from "./minify.js";
 import { netlifyFormNames } from "./netlify-forms.js";
@@ -131,8 +140,6 @@ function ownCode(code: string | undefined): string | undefined {
     : `${trimmed}
 `;
 }
-
-export type { BuildWarning } from "./export-context.js";
 
 /** The output of a build: every file of the site by relative path, plus a report. */
 export type BuiltSite = {
@@ -235,7 +242,17 @@ type BuildRun = {
   /** Which of the site's own code goes in (#649): none in a preview and all otherwise, when left out. */
   readonly runsCode?: RunsCode | undefined;
   readonly host?: "netlify" | undefined;
+  /** A build for a picture of one page only, in a preview (#2129): see {@link PictureOnly}. */
+  readonly pictureOnly?: PictureOnly | undefined;
 };
+
+/**
+ * A preview's build for a picture of one page (#2129): a site's in the Recent list, a version's
+ * (#1561). Only `page` is written, with the Header, Footer and stylesheet it needs; its images go
+ * in as Media keeps them, not made into WebP and their sizes (`pictureImage`); no favicon or share
+ * picture. Never an export's or a publish's: {@link buildEvents} refuses it there.
+ */
+export type PictureOnly = { readonly page: string };
 
 const sha256 = (data: string | Uint8Array) => createHash("sha256").update(data).digest("hex");
 
@@ -294,81 +311,25 @@ function allNodes(site: SiteSnapshot): NodeDoc[] {
   ];
 }
 
-/**
- * Builds a self-contained static site from a snapshot (export pipeline stages 2–9): flat
- * `page.html` files with relative links (X1), readable CSS compiled from the classes used,
- * `webforge.js` only if needed, fonts, and responsive WebP + JPEG/PNG images (X2).
- *
- * Images and documents the snapshot names by hash are read through `resources.readMedia`, one at a
- * time; with `resources.imageCache`, an image encoded before isn't encoded again (R15). `options`
- * can cancel the build and follow its progress. `createPipeline` builds the same way, keeping what
- * it can between builds (3.1).
- */
-export async function buildSite(
-  snapshot: SiteSnapshot,
-  library: ComponentLibrary,
-  resources: PipelineResources,
-  options: BuildOptions = {},
-): Promise<BuiltSite> {
-  const events = buildEvents(snapshot, library, resources, {
-    mode: "export",
-    signal: options.signal,
-    output: options.output,
-    year: options.year,
-    runsCode: options.runsCode,
-    host: options.host,
-  });
-  for (;;) {
-    const next = await events.next();
-    if (next.done === true) return next.value;
-    options.onProgress?.(next.value);
-  }
-}
+/** Encodes the text files a build writes. */
+const text = new TextEncoder();
 
-/**
- * The build of {@link buildSite}, as the events it goes through, finishing with the site. With
- * `run.caches`, a page or stylesheet unchanged since the last build is taken from them.
- */
-export async function* buildEvents(
-  snapshot: SiteSnapshot,
-  library: ComponentLibrary,
-  resources: PipelineResources,
-  run: BuildRun,
-): AsyncGenerator<BuildEvent, BuiltSite> {
-  const { signal, caches } = run;
-  const minify = run.output?.minify === true;
-  const parsed = siteSnapshotSchema.safeParse(snapshot);
-  if (!parsed.success) {
-    throw new BuildError("invalid-site", parsed.error.message);
-  }
-  // The site's own code that may run (#649, S1 and S6): a preview runs none of it unless its caller
-  // says, as the editor doesn't, so a site file can't run a script in the person's browser unasked.
-  const runsCode = run.runsCode ?? (run.mode === "preview" ? RUNS_NO_CODE : RUNS_ALL_CODE);
-  // The thank-you page a form service sends visitors to (3.7), made if the site has none.
-  const onNetlify = run.host === "netlify";
-  // And the Blog's own pages, its list and each tag's (6.10b), written from its published posts.
-  const { site, thanksPage } = withThanksPage(
-    withBlogPages(withRunnableCode(parsed.data, runsCode), library),
-    library,
-    onNetlify,
-  );
-  // Each form's own name in Netlify Forms, for a build for Netlify (4.2).
-  const netlifyForms = onNetlify ? netlifyFormNames(site) : undefined;
-  // A page whose file Windows won't write (`con.html`, a folder `aux/`) stops the build before
-  // anything else, naming the page, so the person can rename it (R16).
-  const unwritable = site.pages.find((page) => page.path.split("/").some(isDeviceName));
-  if (unwritable !== undefined) {
-    throw new BuildError("reserved-name", "A page's name is one Windows keeps for a device", {
-      page: unwritable.title,
-    });
-  }
-  const text = new TextEncoder();
-  const files = new Map<string, Uint8Array>();
-  const warnings: BuildWarning[] = [];
+/** What each stage of a build writes to, and its cancelling (#1996). */
+type BuildState = {
+  /** The site's files, by path. */
+  readonly files: Map<string, Uint8Array>;
+  readonly warnings: BuildWarning[];
+  readonly signal: AbortSignal | undefined;
+};
 
-  // Google Analytics and its consent banner (3.8, B4), never in a preview: it would count the
-  // person's own visits.
-  const analytics = run.mode === "preview" ? undefined : site.analytics;
+/** What a site uses: its behaviours, and the Media and documents it shows or links to. */
+function collectUsed(
+  site: SiteSnapshot,
+  library: ComponentLibrary,
+  analytics: SiteSnapshot["analytics"],
+  /** A picture's build (#2129): only the posts its page shows, not every post's picture. */
+  forPicture: boolean,
+) {
   let behaviours: ReturnType<typeof behavioursUsedBy>;
   let mediaIds: Set<string>;
   let documentIds: Set<string>;
@@ -396,8 +357,11 @@ export async function* buildEvents(
     // The pictures of posts their Blog's design shows (6.10a).
     for (const id of site.pages.flatMap(itemPicturesShown)) mediaIds.add(id);
     // And every published post's picture, which Latest posts' cards and the Blog's own pages
-    // show whether or not its design does (6.10b).
-    for (const id of collectionPictures(site.collections)) mediaIds.add(id);
+    // show whether or not its design does (6.10b); for a picture, the posts its page lists.
+    const postPictures = forPicture
+      ? postPicturesShownBy(allNodes(site), library, postsOf(site.collections ?? []))
+      : collectionPictures(site.collections);
+    for (const id of postPictures) mediaIds.add(id);
     documentIds = documentsLinkedBy(allNodes(site), library);
     // Documents the navigation menu links to are exported too.
     for (const item of site.menu?.items.flatMap((entry) =>
@@ -413,9 +377,41 @@ export async function* buildEvents(
     }
     throw error;
   }
+  return { behaviours, mediaIds, documentIds };
+}
 
-  // Images first: pages need their sizes and file names. An image deleted from Media while a page
-  // still places it is left out there, with a warning, rather than failing the export (1.16).
+/** Makes an image's files and how pages place it; none if its original can't be read. */
+type MakeImage = (
+  item: MediaItem,
+  original: ImageOriginal,
+) => Promise<Awaited<ReturnType<typeof processImage>>>;
+
+/** The images a site's pages show, as the image stage made them. */
+type ImagesMade = {
+  readonly images: Map<string, ResolvedImage>;
+  /** The images gone from Media that a page still shows. */
+  readonly missing: Set<string>;
+  readonly icons: readonly SiteIcon[];
+  /** Each page's share picture's path, by the page's path. */
+  readonly shareImages: Map<string, string>;
+};
+
+/**
+ * The images stage (1.16, 3.4): each image a page shows, then the favicon set from Site Settings'
+ * icon and each page's share picture, a progress event before each. Images first, as pages need
+ * their sizes and file names. An image deleted from Media while a page still places it is left out
+ * there, with a warning, rather than failing the export.
+ */
+async function* imageStage(
+  state: BuildState,
+  site: SiteSnapshot,
+  mediaIds: ReadonlySet<string>,
+  resources: PipelineResources,
+  /** Makes each image's files: an export's sizes and WebP, or a picture's one file (#2129). */
+  makeImage: MakeImage = (item, original) =>
+    processImage(item, original, resources.codecs, { cache: resources.imageCache }),
+): AsyncGenerator<BuildEvent, ImagesMade> {
+  const { files, warnings, signal } = state;
   const images = new Map<string, ResolvedImage>();
   const missing = new Set<string>();
   const imageIds = [...mediaIds].sort();
@@ -432,16 +428,23 @@ export async function* buildEvents(
   ];
   const imagesTotal = imageIds.length + (site.icon === undefined ? 0 : 1) + shareIds.length;
   let imagesDone = 0;
-  for (const id of imageIds) {
+  /**
+   * One step of the stage: stops if cancelled, tells its progress, then makes `item`'s files with
+   * `make` as it decodes; nothing for an item gone from Media.
+   */
+  async function* step<T>(
+    item: MediaItem | undefined,
+    make: (item: MediaItem) => Promise<T>,
+  ): AsyncGenerator<BuildEvent, T | undefined> {
     stopIfCancelled(signal);
     yield { stage: "images", done: imagesDone++, total: imagesTotal };
-    const item = site.media.find((media) => media.id === id);
-    if (item === undefined) {
-      missing.add(id);
-      continue;
-    }
-    const processed = await decodingOf(item, () =>
-      processImage(item, originalOf(item), resources.codecs, { cache: resources.imageCache }),
+    return item === undefined ? undefined : await decodingOf(item, () => make(item));
+  }
+  const mediaById = new Map(site.media.map((item) => [item.id, item]));
+  for (const id of imageIds) {
+    const processed = yield* step(
+      site.media.find((media) => media.id === id),
+      (item) => makeImage(item, originalOf(item)),
     );
     if (processed === undefined) {
       missing.add(id);
@@ -463,18 +466,11 @@ export async function* buildEvents(
   }
 
   // The favicon set from Site Settings' icon, and each page's share picture (3.4).
-  const mediaById = new Map(site.media.map((item) => [item.id, item]));
   let icons: readonly SiteIcon[] = [];
   if (site.icon !== undefined) {
-    stopIfCancelled(signal);
-    yield { stage: "images", done: imagesDone++, total: imagesTotal };
-    const icon = mediaById.get(site.icon);
-    const made =
-      icon === undefined
-        ? undefined
-        : await decodingOf(icon, () =>
-            iconFiles(icon, originalOf(icon), resources.codecs, resources.imageCache),
-          );
+    const made = yield* step(mediaById.get(site.icon), (icon) =>
+      iconFiles(icon, originalOf(icon), resources.codecs, resources.imageCache),
+    );
     for (const file of made?.files ?? []) files.set(file.path, file.data);
     icons = made?.icons ?? [];
     // Deleted from Media since, or too small for the smallest icon: the site has no favicon.
@@ -486,15 +482,9 @@ export async function* buildEvents(
   }
   const shareFiles = new Map<string, string | undefined>();
   for (const id of shareIds) {
-    stopIfCancelled(signal);
-    yield { stage: "images", done: imagesDone++, total: imagesTotal };
-    const item = mediaById.get(id);
-    const made =
-      item === undefined
-        ? undefined
-        : await decodingOf(item, () =>
-            shareImageFile(item, originalOf(item), resources.codecs, resources.imageCache),
-          );
+    const made = yield* step(mediaById.get(id), (item) =>
+      shareImageFile(item, originalOf(item), resources.codecs, resources.imageCache),
+    );
     if (made !== undefined) files.set(made.path, made.data);
     shareFiles.set(id, made?.path);
   }
@@ -509,9 +499,20 @@ export async function* buildEvents(
       shareImages.set(page.path, path);
     }
   }
+  return { images, missing, icons, shareImages };
+}
 
-  // Documents pages link to, copied unchanged under their Media name (1.28). Documents nothing
-  // links to aren't exported; a link to one deleted from Media goes nowhere, with a warning.
+/**
+ * The documents pages link to, copied unchanged under their Media name (1.28), with their paths by
+ * id. Documents nothing links to aren't exported; a link to one deleted from Media goes nowhere.
+ */
+async function documentStage(
+  state: BuildState,
+  site: SiteSnapshot,
+  documentIds: ReadonlySet<string>,
+  resources: PipelineResources,
+): Promise<Map<string, string>> {
+  const { files, signal } = state;
   const documentPaths = new Map<string, string>();
   for (const id of [...documentIds].sort()) {
     stopIfCancelled(signal);
@@ -523,7 +524,21 @@ export async function* buildEvents(
     files.set(path, data);
     documentPaths.set(id, path);
   }
+  return documentPaths;
+}
 
+/**
+ * The site's scripts and its own code: webforge.js from the behaviours it uses, the files kept
+ * with it, and its custom.css and custom.js. Nothing is written yet, as the pages name them.
+ */
+async function codeStage(
+  state: BuildState,
+  site: SiteSnapshot,
+  behaviours: readonly (keyof typeof BEHAVIOUR_SCRIPTS)[],
+  minify: boolean,
+  resources: PipelineResources,
+) {
+  const { warnings, signal } = state;
   const readableScript =
     behaviours.length === 0
       ? undefined
@@ -569,85 +584,141 @@ export async function* buildEvents(
     const line = await scriptMistake(customJs);
     if (line !== undefined) warnings.push({ code: "custom-script", page: "", detail: `${line}` });
   }
-
-  // Render every page, then compile one stylesheet from all the classes they use.
-  /** Renders `page`'s regions: its Header, content and Footer, as `pageRender` sets them up. */
-  const renderFiles = {
-    images,
-    missing,
-    documentPaths,
+  return {
+    script,
+    scriptPath,
+    vendorFiles,
     bundled,
-    thanksPage,
-    cookieSettings: analytics?.consentBanner === true,
-    netlifyForms,
+    customCss,
+    customCssPath,
+    customJs,
+    customJsPath,
   };
+}
+
+/** One page as the render stage drew it, with its path's prefix to the site's root. */
+type DrawnPage = RenderedRegions & { readonly page: SitePage; readonly prefix: string };
+
+/**
+ * The page cache's key for every page of one build, before each page's own part (#1996): a hash of
+ * all a page's render reads but the page, the {@link RenderSite} and the files it's drawn with. A
+ * new field of either is in the key by being there; one of the files that isn't written into
+ * `keyed` won't compile.
+ */
+export function renderKeyOf(site: RenderSite, files: PageRenderFiles): string {
+  const keyed: Record<keyof PageRenderFiles, unknown> = {
+    images: [...files.images],
+    missing: [...files.missing],
+    documentPaths: [...files.documentPaths],
+    bundled: files.bundled,
+    thanksPage: files.thanksPage ?? null,
+    cookieSettings: files.cookieSettings,
+    // Forms are drawn for Netlify only in a build for it, each named across the site (4.2).
+    netlifyForms: files.netlifyForms === undefined ? null : [...files.netlifyForms],
+  };
+  return sha256(JSON.stringify({ site, files: keyed }));
+}
+
+/** What the render stage draws pages with, beyond the site and its components. */
+type RenderInputs = {
+  readonly files: PageRenderFiles;
+  /** The page cache of this kind of build, if it keeps one. */
+  readonly pageCache: Map<string, RenderedRegions> | undefined;
+  readonly preview: boolean;
+  /** The pages to render: the site's all, or a picture's one (#2129). */
+  readonly pages: readonly SitePage[];
+};
+
+/**
+ * The pages stage: each page's Header, content and Footer, drawn by the one static renderer, or
+ * taken from the page cache when nothing it reads has changed; with the regions to keep.
+ */
+async function* renderStage(
+  state: BuildState,
+  site: SiteSnapshot,
+  library: ComponentLibrary,
+  inputs: RenderInputs,
+): AsyncGenerator<
+  BuildEvent,
+  { readonly rendered: DrawnPage[]; readonly keptPages: Map<string, RenderedRegions> }
+> {
+  const { warnings, signal } = state;
+  const { pageCache, preview, files, pages } = inputs;
+  // What every page's render reads besides the page itself, once for the build (#1996).
+  const renderSite = renderSiteOf(site);
+  /** Renders `page`'s regions: its Header, content and Footer, as `pageRender` sets them up. */
   const render = (page: SitePage, prefix: string): RenderedRegions => {
-    const { context, regions, warnings: found } = pageRender(site, page, prefix, renderFiles);
+    const { context, regions, warnings: found } = pageRender(renderSite, page, prefix, files);
     // The one static renderer (ADR 0005), whose render functions the canvas draws with too.
     return { ...renderPage(regions, library, context), warnings: found };
   };
-  // Everything a page's render reads besides the page itself, hashed once for the page cache: the
-  // site without its pages' content and without Media, whose images and documents a page reaches
-  // only as they were resolved above, and of the theme only its shape: a render reads none of its
-  // colours or sizes, which the stylesheet sets (3.2). Not the site's own code either, which goes
-  // into each page's document after it is rendered (3.9). A new input of rendering must be added
-  // here.
-  const sharedKey =
-    caches === undefined
-      ? ""
-      : sha256(
-          JSON.stringify({
-            site: {
-              ...site,
-              // As this build has it: none in a preview, whose pages have no Cookie settings.
-              analytics,
-              theme: themeShape(site.theme),
-              media: undefined,
-              documents: undefined,
-              // But the files kept with it, which Custom Code is drawn pointing at.
-              code: bundled,
-              pages: site.pages.map((page) => ({ ...page, doc: undefined })),
-            },
-            images: [...images],
-            missing: [...missing],
-            documents: [...documentPaths],
-            // Forms are drawn for Netlify only in a build for it, each named across the site (4.2).
-            netlifyForms: netlifyForms === undefined ? null : [...netlifyForms],
-          }),
-        );
+  // No page cache (a picture's build, #2129): no keys to work out.
+  const sharedKey = pageCache === undefined ? "" : renderKeyOf(renderSite, files);
   // A page links to the others and its files `../` per folder up. The "Page not found" page is
   // served at any missing address, folders deep too, so its links start at the site's root, `/`
   // (F-ED-20): never the web address, so it works on whatever host serves it (a host's own
   // address before the domain points there too). Not in a preview, which serves the site below a
   // path of its own.
-  const rootPrefix = run.mode === "preview" ? "" : "/";
+  const rootPrefix = preview ? "" : "/";
   const prefixOf = (page: SitePage) => pagePrefix(page, rootPrefix);
   const keptPages = new Map<string, RenderedRegions>();
-  const pageCache = caches?.pages[run.mode === "preview" ? "preview" : "export"];
-  const rendered: (RenderedRegions & { readonly page: SitePage; readonly prefix: string })[] = [];
-  for (const [done, page] of site.pages.entries()) {
+  const rendered: DrawnPage[] = [];
+  for (const [done, page] of pages.entries()) {
     stopIfCancelled(signal);
-    yield { stage: "pages", done, total: site.pages.length };
+    yield { stage: "pages", done, total: pages.length };
     const prefix = prefixOf(page);
     const key =
-      caches === undefined ? undefined : sha256(`${sharedKey}\n${prefix}\n${JSON.stringify(page)}`);
+      pageCache === undefined
+        ? undefined
+        : sha256(`${sharedKey}\n${prefix}\n${JSON.stringify(page)}`);
     const regions = (key === undefined ? undefined : pageCache?.get(key)) ?? render(page, prefix);
     if (key !== undefined) keptPages.set(key, regions);
     warnings.push(...regions.warnings);
     rendered.push({ ...regions, page, prefix });
   }
+  return { rendered, keptPages };
+}
 
+/** What the page documents add to every page, or to some, beyond its regions. */
+type PageExtras = {
+  readonly backToTop: string;
+  readonly lightbox: string;
+  readonly consent: string | undefined;
+  /** Whether a page has an Image that opens larger, so it needs the lightbox. */
+  readonly enlarges: (entry: DrawnRegions) => boolean;
+};
+
+/** A page's drawn regions, which {@link PageExtras.enlarges} looks through. */
+type DrawnRegions = Pick<RenderedRegions, "header" | "main" | "footer">;
+
+/**
+ * The styles stage: one stylesheet compiled from the classes all the pages use, with the page
+ * extras' (back to top, lightbox, consent banner), written under its name.
+ */
+async function* styleStage(
+  state: BuildState,
+  site: SiteSnapshot,
+  rendered: readonly DrawnPage[],
+  options: {
+    readonly analytics: SiteSnapshot["analytics"];
+    readonly resources: PipelineResources;
+    readonly caches: BuildRun["caches"];
+    readonly preview: boolean;
+    readonly minify: boolean;
+  },
+): AsyncGenerator<
+  BuildEvent,
+  { readonly cssOptions: SiteCssOptions; readonly cssPath: string; readonly extras: PageExtras }
+> {
+  const { files, signal } = state;
+  const { analytics, resources, caches, preview, minify } = options;
   // The back-to-top button (F-CM-9) on the pages that show it, its classes compiled with theirs.
   const siteText = siteTextOf(site);
   const backToTop = backToTopHtml(siteText);
   // One single-picture lightbox on each page with an Image that opens larger, which they share
   // (#646), its classes compiled too.
   const lightbox = singleLightboxHtml(siteText);
-  const enlarges = (entry: {
-    readonly header: string;
-    readonly main: string;
-    readonly footer: string;
-  }) =>
+  const enlarges = (entry: DrawnRegions) =>
     [entry.header, entry.main, entry.footer].some((html) => html.includes(`${ENLARGE_ATTRIBUTE}=`));
   // The consent banner on every page, its classes compiled too (3.8).
   const consent = analytics === undefined ? undefined : consentBannerHtml(analytics, siteText);
@@ -679,14 +750,40 @@ export async function* buildEvents(
   const readableCss =
     caches === undefined
       ? await buildSiteCss(resources, cssOptions)
-      : await caches.styles.css(cssOptions, run.mode === "preview");
+      : await caches.styles.css(cssOptions, preview);
   const css = minify ? minifiedCss(readableCss) : readableCss;
   // A preview's stylesheet keeps one name (3.2), so a change to the styles alone leaves every page
   // as it was and the browser swaps the stylesheet in place; an export's is named by its content.
-  const cssPath =
-    run.mode === "preview" ? PREVIEW_STYLESHEET : `assets/css/site.${contentHash(css)}.css`;
+  const cssPath = preview ? PREVIEW_STYLESHEET : `assets/css/site.${contentHash(css)}.css`;
   files.set(cssPath, text.encode(css));
-  const year = run.year ?? new Date().getFullYear();
+  return { cssOptions, cssPath, extras: { backToTop, lightbox, consent, enlarges } };
+}
+
+/** Each page's document: its regions in the page, with its head, scripts and stylesheets. */
+async function pageFiles(
+  state: BuildState,
+  site: SiteSnapshot,
+  library: ComponentLibrary,
+  rendered: readonly DrawnPage[],
+  made: {
+    readonly cssPath: string;
+    readonly customCssPath: string | undefined;
+    readonly scriptPath: string | undefined;
+    readonly customJsPath: string | undefined;
+    readonly bundled: readonly BundledFile[];
+    readonly icons: readonly SiteIcon[];
+    readonly shareImages: ReadonlyMap<string, string>;
+    readonly images: ReadonlyMap<string, ResolvedImage>;
+    readonly extras: PageExtras;
+    readonly minify: boolean;
+    readonly year: number;
+  },
+): Promise<void> {
+  const { files, warnings } = state;
+  const { cssPath, customCssPath, scriptPath, customJsPath, bundled, icons, shareImages, images } =
+    made;
+  const { backToTop, lightbox, consent, enlarges } = made.extras;
+  const { minify, year } = made;
   for (const entry of rendered) {
     const page = {
       language: site.language,
@@ -750,11 +847,42 @@ export async function* buildEvents(
     }
     files.set(`${entry.page.path}.html`, text.encode(withYear(html, year)));
   }
+}
+
+/**
+ * The site's other files: robots.txt, the manifest and the sitemap, the redirects from old
+ * addresses, AI tools' copies, developer files, and the scripts and kept files. Gives the
+ * `.htaccess` rules for the redirects, if any.
+ */
+function extrasStage(
+  state: BuildState,
+  site: SiteSnapshot,
+  rendered: readonly DrawnPage[],
+  made: {
+    readonly icons: readonly SiteIcon[];
+    readonly cssOptions: SiteCssOptions;
+    readonly cssPath: string;
+    readonly script: string | undefined;
+    readonly scriptPath: string | undefined;
+    readonly vendorFiles: ReadonlyMap<string, Uint8Array>;
+    readonly customCss: string | undefined;
+    readonly customCssPath: string | undefined;
+    readonly customJs: string | undefined;
+    readonly customJsPath: string | undefined;
+    readonly preview: boolean;
+    readonly withDeveloperFiles: boolean;
+    readonly year: number;
+  },
+): string | undefined {
+  const { files } = state;
+  const { icons, cssOptions, cssPath, script, scriptPath, vendorFiles } = made;
+  const { customCss, customCssPath, customJs, customJsPath, preview, withDeveloperFiles, year } =
+    made;
   for (const [path, content] of siteFiles(site, icons)) files.set(path, text.encode(content));
   // Old addresses kept working (#862), never in a preview, which no one else reads. A file the
   // export made already (the thank-you page it adds, 3.7) keeps its place, in any case.
   let htaccess: string | undefined;
-  if (run.mode !== "preview") {
+  if (!preview) {
     const written = writtenRedirects(site, files.keys());
     if (written.length > 0) htaccess = htaccessRules(written);
     for (const [path, content] of redirectFiles(site, files.keys())) {
@@ -763,7 +891,7 @@ export async function* buildEvents(
   }
   // AI tools' copies (F-EX-5), when Site Settings ask for them and don't ask AI companies not to
   // train on the site (6.15); never in a preview, which no one else reads.
-  if (readableByAi(site) && run.mode !== "preview") {
+  if (readableByAi(site) && !preview) {
     files.set("llms.txt", text.encode(withYear(llmsTxt(site), year)));
     const readable = new Set(readablePages(site));
     for (const entry of rendered) {
@@ -775,7 +903,7 @@ export async function* buildEvents(
       files.set(`${entry.page.path}.md`, text.encode(markdown));
     }
   }
-  if (run.output?.developerFiles === true) {
+  if (withDeveloperFiles) {
     for (const [path, content] of developerFiles(site, cssOptions, cssPath)) {
       files.set(path, text.encode(content));
     }
@@ -791,10 +919,22 @@ export async function* buildEvents(
   if (customJs !== undefined && customJsPath !== undefined) {
     files.set(customJsPath, text.encode(customJs));
   }
+  return htaccess;
+}
+
+/** The fonts stage: only the fonts the theme uses, each checked against the catalogue. */
+async function* fontStage(
+  state: BuildState,
+  site: SiteSnapshot,
+  resources: PipelineResources,
+  caches: BuildRun["caches"],
+  candidates: readonly string[],
+): AsyncGenerator<BuildEvent, void> {
+  const { files, signal } = state;
   // Only the fonts the theme uses (2.2), each exactly the file the catalogue (or the download) lists.
   stopIfCancelled(signal);
   yield { stage: "fonts" };
-  const accent = usesAccentFont(cssOptions.candidates);
+  const accent = usesAccentFont(candidates);
   for (const face of fontFacesFor(site.theme, resources.fonts, { accent })) {
     const data = await resources.readFont(face);
     const checked = caches?.fonts.get(face.file);
@@ -811,6 +951,182 @@ export async function* buildEvents(
     if (data !== undefined) caches?.fonts.set(face.file, data);
     files.set(`assets/fonts/${face.file}`, data);
   }
+}
+
+/**
+ * Builds a self-contained static site from a snapshot (export pipeline stages 2–9): flat
+ * `page.html` files with relative links (X1), readable CSS compiled from the classes used,
+ * `webforge.js` only if needed, fonts, and responsive WebP + JPEG/PNG images (X2).
+ *
+ * Images and documents the snapshot names by hash are read through `resources.readMedia`, one at a
+ * time; with `resources.imageCache`, an image encoded before isn't encoded again (R15). `options`
+ * can cancel the build and follow its progress. `createPipeline` builds the same way, keeping what
+ * it can between builds (3.1).
+ */
+export async function buildSite(
+  snapshot: SiteSnapshot,
+  library: ComponentLibrary,
+  resources: PipelineResources,
+  options: BuildOptions = {},
+): Promise<BuiltSite> {
+  const events = buildEvents(snapshot, library, resources, {
+    mode: "export",
+    signal: options.signal,
+    output: options.output,
+    year: options.year,
+    runsCode: options.runsCode,
+    host: options.host,
+  });
+  for (;;) {
+    const next = await events.next();
+    if (next.done === true) return next.value;
+    options.onProgress?.(next.value);
+  }
+}
+
+/**
+ * The build of {@link buildSite}, as the events it goes through, finishing with the site. With
+ * `run.caches`, a page or stylesheet unchanged since the last build is taken from them.
+ */
+export async function* buildEvents(
+  snapshot: SiteSnapshot,
+  library: ComponentLibrary,
+  resources: PipelineResources,
+  run: BuildRun,
+): AsyncGenerator<BuildEvent, BuiltSite> {
+  const { signal, caches } = run;
+  const minify = run.output?.minify === true;
+  const parsed = siteSnapshotSchema.safeParse(snapshot);
+  if (!parsed.success) {
+    throw new BuildError("invalid-site", parsed.error.message);
+  }
+  const preview = run.mode === "preview";
+  const picture = run.pictureOnly;
+  if (picture !== undefined && !preview) {
+    throw new BuildError("invalid-site", "Only a preview builds a picture's page alone");
+  }
+  // The site's own code that may run (#649, S1 and S6): a preview runs none of it unless its caller
+  // says, as the editor doesn't, so a site file can't run a script in the person's browser unasked.
+  const runsCode = run.runsCode ?? (preview ? RUNS_NO_CODE : RUNS_ALL_CODE);
+  // The thank-you page a form service sends visitors to (3.7), made if the site has none.
+  const onNetlify = run.host === "netlify";
+  // And the Blog's own pages, its list and each tag's (6.10b), written from its published posts.
+  const { site, thanksPage } = withThanksPage(
+    withBlogPages(withRunnableCode(parsed.data, runsCode), library),
+    library,
+    onNetlify,
+  );
+  // Each form's own name in Netlify Forms, for a build for Netlify (4.2).
+  const netlifyForms = onNetlify ? netlifyFormNames(site) : undefined;
+  // A page whose file Windows won't write (`con.html`, a folder `aux/`) stops the build before
+  // anything else, naming the page, so the person can rename it (R16).
+  const unwritable = site.pages.find((page) => page.path.split("/").some(isDeviceName));
+  if (unwritable !== undefined) {
+    throw new BuildError("reserved-name", "A page's name is one Windows keeps for a device", {
+      page: unwritable.title,
+    });
+  }
+  const state: BuildState = {
+    files: new Map<string, Uint8Array>(),
+    warnings: [],
+    signal,
+  };
+  const { files, warnings } = state;
+
+  // Google Analytics and its consent banner (3.8, B4), never in a preview: it would count the
+  // person's own visits.
+  const analytics = preview ? undefined : site.analytics;
+  // A picture's build (#2129): the one page drawn, and what it uses.
+  const pages =
+    picture === undefined ? site.pages : site.pages.filter((page) => page.path === picture.page);
+  // A page the site doesn't have (a draft, left out): no picture, rather than one of nothing.
+  if (pages.length === 0) {
+    throw new BuildError("invalid-site", "The page to picture isn't one the site has");
+  }
+  const { behaviours, mediaIds, documentIds } = collectUsed(
+    { ...site, pages },
+    library,
+    analytics,
+    picture !== undefined,
+  );
+  // A picture's images as Media keeps them, and no favicon or share picture, which it doesn't show.
+  const { images, missing, icons, shareImages } = yield* imageStage(
+    state,
+    picture === undefined ? site : { ...site, icon: undefined, pages: [] },
+    mediaIds,
+    resources,
+    picture === undefined
+      ? undefined
+      : (item, original) => pictureImage(item, original, resources.codecs),
+  );
+  const documentPaths = await documentStage(state, site, documentIds, resources);
+  const {
+    script,
+    scriptPath,
+    vendorFiles,
+    bundled,
+    customCss,
+    customCssPath,
+    customJs,
+    customJsPath,
+  } = await codeStage(state, site, behaviours, minify, resources);
+
+  // The page cache of this kind of build, which this build's pages replace once it's done.
+  // Not a picture's, which renders one page: the preview's pages would go from it.
+  const pageCache =
+    picture === undefined ? caches?.pages[preview ? "preview" : "export"] : undefined;
+  // Render every page, then compile one stylesheet from all the classes they use.
+  const { rendered, keptPages } = yield* renderStage(state, site, library, {
+    files: {
+      images,
+      missing,
+      documentPaths,
+      bundled,
+      thanksPage,
+      cookieSettings: analytics?.consentBanner === true,
+      netlifyForms,
+    },
+    pageCache,
+    preview,
+    pages,
+  });
+  const { cssOptions, cssPath, extras } = yield* styleStage(state, site, rendered, {
+    analytics,
+    resources,
+    caches,
+    preview,
+    minify,
+  });
+  const year = run.year ?? new Date().getFullYear();
+  await pageFiles(state, site, library, rendered, {
+    cssPath,
+    customCssPath,
+    scriptPath,
+    customJsPath,
+    bundled,
+    icons,
+    shareImages,
+    images,
+    extras,
+    minify,
+    year,
+  });
+  const htaccess = extrasStage(state, site, rendered, {
+    icons,
+    cssOptions,
+    cssPath,
+    script,
+    scriptPath,
+    vendorFiles,
+    customCss,
+    customCssPath,
+    customJs,
+    customJsPath,
+    preview,
+    withDeveloperFiles: run.output?.developerFiles === true,
+    year,
+  });
+  yield* fontStage(state, site, resources, caches, cssOptions.candidates);
 
   // This build's pages replace the last one's, so the cache holds no page that's gone.
   if (pageCache !== undefined) {

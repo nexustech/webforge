@@ -1,4 +1,5 @@
 import type { DropMark } from "../canvas-engine.js";
+import { CHROME_COLOURS } from "./chrome-colours.js";
 import { COMPONENT, componentSelector, elementOf } from "./puck-dom.js";
 import { ensureStyle } from "./styles.js";
 
@@ -21,8 +22,8 @@ const MARKS_CSS = `
   padding: 2px 6px;
   box-sizing: border-box;
   border-radius: 3px;
-  background: var(--wf-primary, #0a6fb7);
-  color: var(--wf-primary-foreground, #fff);
+  background: var(--wf-primary, ${CHROME_COLOURS.primary});
+  color: var(--wf-primary-foreground, ${CHROME_COLOURS.primaryForeground});
   font: 600 11px/14px system-ui, sans-serif;
   white-space: nowrap;
   pointer-events: none;
@@ -32,7 +33,7 @@ const MARKS_CSS = `
 }
 .wf-mark-line {
   position: absolute;
-  background: var(--wf-primary, #0a6fb7);
+  background: var(--wf-primary, ${CHROME_COLOURS.primary});
   pointer-events: none;
   z-index: 2147483001;
 }

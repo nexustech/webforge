@@ -1,13 +1,6 @@
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
   Button,
+  ConfirmDialog,
   Dialog,
   DialogCancel,
   DialogContent,
@@ -19,72 +12,31 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  Loading,
 } from "@webforge/editor-ui";
-import { plural, reason, t } from "@webforge/i18n";
-import {
-  type FileTransferDestination,
-  type FileTransferTrust,
-  PUBLISH_DESTINATIONS_MAX,
-  type PublishDestination,
-} from "@webforge/model";
+import { type DisabledReasonText, plural, reason, t } from "@webforge/i18n";
+import { PUBLISH_DESTINATIONS_MAX, type PublishDestination } from "@webforge/model";
 import { ChevronDownIcon, EyeOffIcon } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
-import type {
-  ConnectionResult,
-  DestinationsFailure,
-  ListedDestination,
-  PublishApi,
-} from "../../shared/ipc/publish.js";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useStore } from "zustand";
+import type { ConnectionResult, ListedDestination, PublishApi } from "../../shared/ipc/publish.js";
+import { loadedOr } from "../editor/loaded.js";
 import { HelpButton } from "../help/index.js";
-import { reportFailure } from "../log.js";
 import {
-  connectionMessage,
-  FileTransferDestinationForm,
-  type FileTransferSaved,
-} from "./FileTransferDestinationForm.js";
-import { type FirstAnswer, FirstDestination, USUAL_FIRST_ANSWER } from "./FirstDestination.js";
-import {
-  type NetlifyAccount,
-  type NetlifyDestinationApi,
-  NetlifyDestinationForm,
-  type NetlifyFailure,
-  type NetlifySaved,
-  type NetlifySite,
-  netlifyFailureMessage,
-} from "./NetlifyDestinationForm.js";
-
-/** The person's words for why the destinations couldn't be read or changed. */
-function failureMessage(failure: DestinationsFailure): string {
-  return failure === "full"
-    ? t("publish.destinations.failed.full", { max: PUBLISH_DESTINATIONS_MAX })
-    : t(`publish.destinations.failed.${failure}`);
-}
-
-/** What saving a destination gives: as {@link PublishApi}'s `saveDestination` does. */
-type SaveResult = Awaited<ReturnType<PublishApi["saveDestination"]>>;
+  createDestinationsController,
+  type Editing,
+  type NetlifySaveCalls,
+} from "./destinations-controller.js";
+import { connectionMessage, FileTransferDestinationForm } from "./FileTransferDestinationForm.js";
+import { FirstDestination } from "./FirstDestination.js";
+import { type NetlifyDestinationApi, NetlifyDestinationForm } from "./NetlifyDestinationForm.js";
 
 /**
  * What the main process does for Netlify destinations (4.4b, 4.2's IPC): signing in and the
  * account's sites, as the Netlify dialog asks; a new site made; and a destination saved with the
  * sign-in it made, or the one saved for it.
  */
-export type NetlifyPublishApi = NetlifyDestinationApi & {
-  /** Makes a Netlify site in `account`, named `name` if it's free, else as Netlify names it. */
-  readonly createSite: (
-    account: NetlifyAccount,
-    name: string | undefined,
-  ) => Promise<
-    | { readonly status: "created"; readonly site: NetlifySite }
-    | { readonly status: "failed"; readonly reason: NetlifyFailure }
-  >;
-  /** Test connection for saved destination `id`: its sign-in still reaches its site. */
-  readonly testSaved: (id: string) => Promise<ConnectionResult>;
-  /** Saves a Netlify destination for `site`, with the sign-in just made or the one it has. */
-  readonly save: (
-    draft: { readonly id?: string; readonly name: string; readonly site: NetlifySite },
-    signIn: NetlifySaved["signIn"],
-  ) => Promise<SaveResult>;
-};
+export type NetlifyPublishApi = NetlifyDestinationApi & NetlifySaveCalls;
 
 /** What the main process does for the dialog: the site's destinations, and their tests. */
 export type PublishDialogApi = Pick<
@@ -114,9 +66,14 @@ export type PublishDialogProps = {
    * one's Publish becoming Republish; the open site is published when left out.
    */
   readonly republishing?: string;
+  /**
+   * Taken once, with `netlify`, `sessionId`, `notify`, `onSaved` and `onListed`, by the
+   * destinations controller made as the dialog is first drawn (#2010): a different one given later
+   * isn't used. In the app, what the controller uses from them doesn't change (`publish/area.ts`).
+   */
   readonly publish: PublishDialogApi;
-  /** Netlify destinations (4.4b): offered in Add Destination when given. */
-  readonly netlify?: NetlifyPublishApi;
+  /** Netlify destinations (4.4b): offered in Add Destination and on the first screen. */
+  readonly netlify: NetlifyPublishApi;
   /** The opening of the site this window was loaded for (R6). */
   readonly sessionId: () => string;
   /** Says what went wrong, in the window's toasts. */
@@ -126,7 +83,7 @@ export type PublishDialogProps = {
   /** A destination was saved: Site Settings may take its web address. */
   readonly onSaved: (destination: PublishDestination) => void;
   /** The site's destinations, each time the dialog reads them: as it opens, and after a change. */
-  readonly onListed?: ((destinations: readonly PublishDestination[]) => void) | undefined;
+  readonly onListed: (destinations: readonly PublishDestination[]) => void;
   /** Publishes the site to `destination` (4.5); the dialog closes as it starts. */
   readonly onPublish: (destination: PublishDestination) => void;
   readonly onClose: () => void;
@@ -140,15 +97,6 @@ const ADD_BUTTON = "[data-destination-add]";
  * and enabled, once the list has been read `after` times (a Save reads it again).
  */
 type ReturnTo = { readonly marks: readonly string[]; readonly after: number };
-
-/** A destination being added (none yet) or edited, and of which kind. */
-type Editing = {
-  readonly kind: PublishDestination["kind"];
-  readonly listed: ListedDestination | undefined;
-};
-
-/** Each destination's last test, by its id: running, or what it found. */
-type Tests = Readonly<Record<string, ConnectionResult | "testing">>;
 
 /**
  * What won't be on the website (#1512): how many elements aren't published, and **Show**, which
@@ -211,11 +159,22 @@ function focusPastUnpublished(event: Event): void {
 }
 
 /** The dialog's one primary (#1744): the Publish of the destination last published to. */
-const PRIMARY = "[data-publish-primary]:not(:disabled)";
+const PRIMARY = "[data-publish-primary]:not([aria-disabled='true'])";
 
-/** Whether a destination can be published to: its sign-in saved, and a Netlify one's site made (4.4b). */
-function ready({ destination, signIn }: ListedDestination): boolean {
-  return signIn === "saved" && (destination.kind !== "netlify" || destination.siteId !== undefined);
+/**
+ * Why a destination can't be published to, while it can't (#2187): its sign-in isn't saved here,
+ * or a Netlify one has no site made yet (4.4b).
+ */
+function publishRefusal({
+  destination,
+  signIn,
+}: ListedDestination): DisabledReasonText | undefined {
+  if (signIn === "changed") return reason("publish.run.passwordChanged");
+  if (signIn !== "saved") return reason("publish.run.signInFirst");
+  if (destination.kind === "netlify" && destination.siteId === undefined) {
+    return reason("publish.run.noNetlifySite");
+  }
+  return undefined;
 }
 
 /**
@@ -255,57 +214,48 @@ export function PublishDialog({
   onPublish,
   onClose,
 }: PublishDialogProps) {
-  // `undefined` while it's read; "unreadable" when it couldn't be, which shows neither the first-run
-  // cards nor Add, so a site's destinations aren't added again behind the error (#1014).
-  const [listed, setListed] = useState<readonly ListedDestination[] | "unreadable" | undefined>();
-  const [editing, setEditing] = useState<Editing | undefined>();
-  // The first screen's answer (#1750): kept while the dialog is open, so Back from a form finds it
-  // chosen, and the usual one again each time it opens (UR-10).
-  const [firstAnswer, setFirstAnswer] = useState<FirstAnswer>(USUAL_FIRST_ANSWER);
   const firstForm = useId();
-  useEffect(() => {
-    if (open) setFirstAnswer(USUAL_FIRST_ANSWER);
-  }, [open]);
-  // Where the focus goes back to as the form goes (#1456), and how many times the list was read.
+  // Where the focus goes back to as the form goes (#1456), once the list has been read so often.
   const returnTo = useRef<ReturnTo | undefined>(undefined);
-  const reads = useRef(0);
   const content = useRef<HTMLDivElement>(null);
   // Whether the focus is still where the dialog put it as it opened, to go to the primary once
   // the list is read (#1744), so Enter publishes there; not once the person has moved it.
   const focusPrimary = useRef(false);
-  const [removing, setRemoving] = useState<ListedDestination | undefined>();
-  const [tests, setTests] = useState<Tests>({});
-  // A Netlify save under way, which a second Save leaves be; and the site the last one made, which
-  // a retry with the same sign-in and name uses rather than making another on the account.
-  const netlifySaving = useRef(false);
-  const madeSite = useRef<{ readonly key: string; readonly site: NetlifySite }>(undefined);
-  // Raised to read the list again, after a change.
-  const [version, setVersion] = useState(0);
-  const reload = () => setVersion((last) => last + 1);
+  // Made once, with what the dialog is first drawn with (#2010): `notify` and `onListed` made anew
+  // on a drawing read nothing again, as #2007 made them once for the same reason.
+  const [destinations] = useState(() =>
+    createDestinationsController({
+      publish,
+      netlify,
+      sessionId,
+      notify,
+      onListed,
+      onSaved,
+    }),
+  );
+  const listed = useStore(destinations.state, (state) => state.listed);
+  const editing = useStore(destinations.state, (state) => state.editing);
+  const firstAnswer = useStore(destinations.state, (state) => state.firstAnswer);
+  const removing = useStore(destinations.state, (state) => state.removing);
+  const tests = useStore(destinations.state, (state) => state.tests);
+  const refused = useStore(destinations.state, (state) => state.refused);
+  const saved = useStore(destinations.state, (state) => state.saved);
 
   /** Draws `next`'s form in place of the list, the focus to come back to `from` after it. */
   const edit = (next: Editing, from: string) => {
     returnTo.current = { marks: [from, ADD_BUTTON], after: 0 };
-    setEditing(next);
+    destinations.edit(next);
   };
-  /** Back to the list after Back. */
-  // Why the destination being edited couldn't be saved (#1737): said in its form, by its buttons.
-  const [refused, setRefused] = useState<{ readonly message: string }>();
-  const refuse = (message: string) => setRefused({ message });
-  const leave = () => {
-    madeSite.current = undefined;
-    setRefused(undefined);
-    setEditing(undefined);
-  };
-  /** Back to the list after `saved` is saved: the focus to its row, once the list is read again. */
-  const leaveSaved = (saved: PublishDestination) => {
+
+  // Back to the list after a Save: the focus to its row, once the list is read again. A layout
+  // effect, declared first, so the one below finds it in the same commit as the form going.
+  useLayoutEffect(() => {
+    if (saved === undefined) return;
     returnTo.current = {
       marks: [`[data-destination-edit="${saved.id}"]`, ADD_BUTTON],
-      after: reads.current + 1,
+      after: saved.after,
     };
-    setEditing(undefined);
-    reload();
-  };
+  }, [saved]);
 
   // Back on the list, the focus returns to what opened the form (the row's Edit, the card, or Add),
   // or after a Save to the saved row. After the commit, so the form's going, which drops the focus
@@ -313,7 +263,17 @@ export function PublishDialog({
   // biome-ignore lint/correctness/useExhaustiveDependencies: tried again as the list is read.
   useEffect(() => {
     const target = returnTo.current;
-    if (editing !== undefined || target === undefined || reads.current < target.after) {
+    if (
+      editing !== undefined ||
+      target === undefined ||
+      destinations.state.getState().reads < target.after
+    ) {
+      return undefined;
+    }
+    // The list couldn't be read: neither the row nor Add is drawn, so it gives up, and a later read
+    // (a late save's, a removal's) doesn't move the focus the person has had since (#2474).
+    if (listed.status === "failed") {
+      returnTo.current = undefined;
       return undefined;
     }
     const later = setTimeout(() => {
@@ -331,7 +291,7 @@ export function PublishDialog({
   // The first list read after opening puts the focus on the primary, as the first destination's
   // card takes it (#1750): the dialog opened before the list was read. Enter then publishes there.
   useEffect(() => {
-    if (!focusPrimary.current || !Array.isArray(listed) || returnTo.current !== undefined) {
+    if (!focusPrimary.current || listed.status !== "ready" || returnTo.current !== undefined) {
       return undefined;
     }
     const later = setTimeout(() => {
@@ -341,157 +301,31 @@ export function PublishDialog({
     return () => clearTimeout(later);
   }, [listed]);
 
-  // Read afresh each time the dialog opens, and after each change.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new `version` reads it again.
+  // Read afresh each time the dialog opens, and after each change; a read it closes on, or that
+  // the dialog's going leaves, changes nothing.
   useEffect(() => {
     if (!open) return undefined;
-    let current = true;
-    publish.destinations(sessionId()).then(
-      (result) => {
-        if (!current) return;
-        reads.current += 1;
-        setListed(result.status === "listed" ? result.destinations : "unreadable");
-        if (result.status === "listed") {
-          onListed?.(result.destinations.map(({ destination }) => destination));
-        }
-        if (result.status === "failed") notify(failureMessage(result.reason));
-      },
-      () => {
-        if (!current) return;
-        setListed("unreadable");
-        notify(failureMessage("unknown"));
-      },
-    );
-    return () => {
-      current = false;
-    };
-  }, [open, version, publish, sessionId, notify, onListed]);
-
-  const testSaved = async (
-    id: string,
-    settings: FileTransferDestination,
-    trust: FileTransferTrust,
-  ): Promise<ConnectionResult> => {
-    const result = await publish.testSavedDestination(sessionId(), id, settings, trust);
-    return "status" in result ? { ok: false, code: "failed" } : result;
-  };
-
-  /** A Netlify destination's test: its sign-in still works, and its site is still there. */
-  const testNetlify = (id: string): Promise<ConnectionResult> =>
-    netlify === undefined ? Promise.resolve({ ok: false, code: "failed" }) : netlify.testSaved(id);
-
-  const test = async ({ destination, trust }: ListedDestination) => {
-    setTests((all) => ({ ...all, [destination.id]: "testing" }));
-    const result =
-      destination.kind === "file-transfer"
-        ? await testSaved(destination.id, destination.settings, trust)
-        : await testNetlify(destination.id);
-    setTests((all) => ({ ...all, [destination.id]: result }));
-  };
-
-  const save = async (saved: FileTransferSaved) => {
-    const id = editing?.listed?.destination.id;
-    const result = await publish.saveDestination(
-      sessionId(),
-      { ...(id === undefined ? {} : { id }), name: saved.name, settings: saved.destination },
-      saved.signIn,
-      saved.trust,
-    );
-    if (result.status === "saved") {
-      leaveSaved(result.destination);
-      onSaved(result.destination);
-      return;
-    }
-    refuse(
-      result.status === "sign-in-needed"
-        ? t("publish.destinations.signInNeeded")
-        : failureMessage(result.reason),
-    );
-  };
-
-  /** Saves a Netlify destination, making its new site first when it asks for one. */
-  const saveNetlify = (saved: NetlifySaved) => {
-    if (netlify === undefined || netlifySaving.current) return;
-    netlifySaving.current = true;
-    saveNetlifyNow(netlify, saved)
-      .catch((error: unknown) => {
-        reportFailure("publish.netlify.save", error);
-        refuse(failureMessage("unknown"));
-      })
-      .finally(() => {
-        netlifySaving.current = false;
-      });
-  };
-
-  const saveNetlifyNow = async (calls: NetlifyPublishApi, saved: NetlifySaved) => {
-    const id = editing?.listed?.destination.id;
-    const account: NetlifyAccount =
-      "handle" in saved.signIn ? { handle: saved.signIn.handle } : { saved: id ?? "" };
-    let site: NetlifySite;
-    let name = saved.name;
-    if ("create" in saved.site) {
-      const key = JSON.stringify([account, saved.site.create ?? null]);
-      let made = madeSite.current?.key === key ? madeSite.current.site : undefined;
-      if (made === undefined) {
-        const created = await calls.createSite(account, saved.site.create);
-        if (created.status === "failed") {
-          refuse(netlifyFailureMessage(created.reason));
-          return;
-        }
-        made = created.site;
-        madeSite.current = { key, site: made };
-      }
-      site = made;
-      // Left unnamed, as the new site was: listed by the name Netlify gave it.
-      if (saved.site.create === undefined && name === t("publish.netlify.defaultName")) {
-        name = made.name;
-      }
-    } else {
-      site = saved.site;
-    }
-    const result = await calls.save(
-      { ...(id === undefined ? {} : { id }), name, site },
-      saved.signIn,
-    );
-    if (result.status === "saved") {
-      madeSite.current = undefined;
-      leaveSaved(result.destination);
-      onSaved(result.destination);
-      return;
-    }
-    refuse(
-      result.status === "sign-in-needed"
-        ? t("publish.destinations.signInNeeded")
-        : failureMessage(result.reason),
-    );
-  };
-
-  const remove = async ({ destination }: ListedDestination) => {
-    setRemoving(undefined);
-    const result = await publish.removeDestination(sessionId(), destination.id);
-    if (result.status === "failed") notify(failureMessage(result.reason));
-    reload();
-  };
+    destinations.open();
+    return destinations.close;
+  }, [open, destinations]);
+  useEffect(() => destinations.dispose, [destinations]);
 
   const edited = editing?.listed;
   const editedSettings =
     edited?.destination.kind === "file-transfer" ? edited.destination.settings : undefined;
   const editedNetlify = edited?.destination.kind === "netlify" ? edited.destination : undefined;
+  // None yet (#1014): the first screen's cards in place of the list.
+  const none = listed.status === "ready" && listed.value.length === 0;
   // Why Add Destination is off, to the keyboard too (#1451): for the moment the list is read
   // (#2023), or at the limit. A list that can't be read hides it, and says so.
   const whyNotAdd =
-    listed === undefined
+    listed.status === "loading"
       ? reason("publish.destinations.add.reading")
-      : Array.isArray(listed) && listed.length >= PUBLISH_DESTINATIONS_MAX
+      : loadedOr(listed, []).length >= PUBLISH_DESTINATIONS_MAX
         ? reason("publish.destinations.failed.full", { max: PUBLISH_DESTINATIONS_MAX })
         : false;
 
-  // A Netlify destination is published to here only with 4.2's IPC.
-  const canEdit = ({ destination }: ListedDestination) =>
-    destination.kind !== "netlify" || netlify !== undefined;
-  const primaryId = Array.isArray(listed)
-    ? primaryOf(listed, (each) => canEdit(each) && ready(each))
-    : undefined;
+  const primaryId = primaryOf(loadedOr(listed, []), (each) => publishRefusal(each) === undefined);
 
   return (
     <>
@@ -518,9 +352,8 @@ export function PublishDialog({
           // Closed (from the form too, by Esc or the X), it opens on its list next time, with
           // nothing of the form kept: not as it closes, which would draw the list as it fades.
           onCloseAutoFocus={() => {
-            setEditing(undefined);
+            destinations.reset();
             returnTo.current = undefined;
-            madeSite.current = undefined;
           }}
         >
           {/*
@@ -528,7 +361,7 @@ export function PublishDialog({
             its own title, and Back to the list. Drawn only while it shows, so each time starts
             afresh: no key or trust from the last.
           */}
-          {editing?.kind === "netlify" && netlify !== undefined ? (
+          {editing?.kind === "netlify" ? (
             <NetlifyDestinationForm
               {...(editedNetlify === undefined || edited === undefined
                 ? {}
@@ -542,8 +375,8 @@ export function PublishDialog({
                   })}
               netlify={netlify}
               refused={refused}
-              onSave={saveNetlify}
-              onBack={leave}
+              onSave={destinations.saveNetlify}
+              onBack={destinations.leave}
             />
           ) : editing?.kind === "file-transfer" ? (
             <FileTransferDestinationForm
@@ -556,16 +389,12 @@ export function PublishDialog({
               testSaved={
                 edited === undefined
                   ? undefined
-                  : (settings, trust) => testSaved(edited.destination.id, settings, trust)
+                  : (settings, trust) =>
+                      destinations.testSaved(edited.destination.id, settings, trust)
               }
               refused={refused}
-              onSave={(saved) => {
-                save(saved).catch((error: unknown) => {
-                  reportFailure("publish.save", error);
-                  refuse(failureMessage("unknown"));
-                });
-              }}
-              onBack={leave}
+              onSave={destinations.save}
+              onBack={destinations.leave}
             />
           ) : (
             <>
@@ -588,20 +417,22 @@ export function PublishDialog({
                   onShow={onClose}
                 />
               )}
-              {listed === undefined ? (
-                <p role="status" className="text-sm text-muted-foreground">
-                  {t("publish.destinations.loading")}
-                </p>
-              ) : listed === "unreadable" ? (
+              <Loading busy={listed.status === "loading"} className="items-start">
+                {t("publish.destinations.loading")}
+              </Loading>
+              {listed.status === "loading" ? (
+                // The status that says it couldn't be read, there and empty while it's read: words
+                // put in a status already there are read out; a status added with them often isn't.
+                <p role="status" className="sr-only" />
+              ) : listed.status === "failed" ? (
                 <p role="status" className="text-sm text-destructive-text">
                   {t("publish.destinations.unreadable")}
                 </p>
-              ) : listed.length === 0 ? (
+              ) : none ? (
                 <FirstDestination
                   id={firstForm}
-                  netlify={netlify !== undefined}
                   chosen={firstAnswer}
-                  onChoose={setFirstAnswer}
+                  onChoose={destinations.chooseFirst}
                   onAdd={(kind) =>
                     // Back to its card, found by its answer (#1456).
                     edit({ kind, listed: undefined }, `input[type="radio"][value="${kind}"]`)
@@ -609,46 +440,28 @@ export function PublishDialog({
                 />
               ) : (
                 <ul className="space-y-2">
-                  {listed.map((each) => (
+                  {listed.value.map((each) => (
                     <DestinationRow
                       key={each.destination.id}
                       listed={each}
                       primary={each.destination.id === primaryId}
                       test={tests[each.destination.id]}
                       republish={republishing !== undefined}
-                      onTest={() => {
-                        test(each).catch((error: unknown) => {
-                          reportFailure("publish.test", error);
-                          setTests((all) => ({
-                            ...all,
-                            [each.destination.id]: { ok: false, code: "failed" },
-                          }));
-                        });
-                      }}
+                      onTest={() => destinations.test(each)}
                       onPublish={() => onPublish(each.destination)}
-                      canEdit={canEdit(each)}
                       onEdit={() =>
                         edit(
                           { kind: each.destination.kind, listed: each },
                           `[data-destination-edit="${each.destination.id}"]`,
                         )
                       }
-                      onRemove={() => setRemoving(each)}
+                      onRemove={() => destinations.askRemove(each)}
                     />
                   ))}
                 </ul>
               )}
               <DialogFooter>
-                {listed === "unreadable" || listed?.length === 0 ? null : netlify === undefined ? (
-                  <Button
-                    variant="outline"
-                    unavailable={whyNotAdd}
-                    data-destination-add=""
-                    onClick={() => edit({ kind: "file-transfer", listed: undefined }, ADD_BUTTON)}
-                  >
-                    {t("publish.destinations.addOne")}
-                  </Button>
-                ) : (
+                {listed.status === "failed" || none ? null : (
                   // Which kind of destination (4.4b): a web host with a control panel, or Netlify. The
                   // first one is chosen from cards instead (#1014).
                   <DropdownMenu>
@@ -676,7 +489,7 @@ export function PublishDialog({
                   </DropdownMenu>
                 )}
                 <DialogCancel onClick={onClose}>{t("publish.destinations.close")}</DialogCancel>
-                {Array.isArray(listed) && listed.length === 0 ? (
+                {none ? (
                   // Goes on with the first screen's chosen answer (#1750).
                   <Button type="submit" form={firstForm}>
                     {t("publish.first.next")}
@@ -689,32 +502,18 @@ export function PublishDialog({
           <HelpButton topic="publish" className="absolute top-2.5 right-9" />
         </DialogContent>
       </Dialog>
-      <AlertDialog
+      <ConfirmDialog
         open={removing !== undefined}
-        onOpenChange={(next) => (next ? undefined : setRemoving(undefined))}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {t("publish.destinations.removeTitle", { name: removing?.destination.name ?? "" })}
-            </AlertDialogTitle>
-            <AlertDialogDescription>{t("publish.destinations.removeBody")}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("publish.destinations.removeCancel")}</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              onClick={() => {
-                if (removing !== undefined) {
-                  remove(removing).catch(() => notify(failureMessage("unknown")));
-                }
-              }}
-            >
-              {t("publish.destinations.removeConfirm")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={t("publish.destinations.removeTitle", { name: removing?.destination.name ?? "" })}
+        description={t("publish.destinations.removeBody")}
+        confirm={t("publish.destinations.removeConfirm")}
+        cancel={t("publish.destinations.removeCancel")}
+        destructive
+        onConfirm={() => {
+          if (removing !== undefined) destinations.remove(removing);
+        }}
+        onCancel={destinations.cancelRemove}
+      />
     </>
   );
 }
@@ -725,7 +524,6 @@ function DestinationRow({
   test,
   primary,
   republish,
-  canEdit,
   onPublish,
   onTest,
   onEdit,
@@ -737,8 +535,6 @@ function DestinationRow({
   readonly primary: boolean;
   /** Its first action republishes a saved version, rather than publishing the site (4.6b). */
   readonly republish: boolean;
-  /** Whether it can be published, tested and edited here: a Netlify one needs 4.2's IPC. */
-  readonly canEdit: boolean;
   readonly onPublish: () => void;
   readonly onTest: () => void;
   readonly onEdit: () => void;
@@ -746,7 +542,7 @@ function DestinationRow({
 }) {
   const { destination, signIn } = listed;
   const { name } = destination;
-  const canPublish = ready(listed);
+  const refusal = publishRefusal(listed);
   return (
     <li className="flex flex-wrap items-start justify-between gap-3 rounded-md border border-border p-3">
       <div className="min-w-0 flex-1 basis-64 space-y-1 text-sm">
@@ -780,42 +576,40 @@ function DestinationRow({
         </p>
       </div>
       <div className="flex flex-wrap gap-2">
-        {canEdit && (
-          <>
-            <Button
-              size="sm"
-              variant={primary ? "default" : "secondary"}
-              data-publish-primary={primary ? "" : undefined}
-              aria-label={
-                republish
-                  ? t("publish.republish.button.label", { name })
-                  : t("publish.run.publish.label", { name })
-              }
-              disabled={!canPublish}
-              onClick={onPublish}
-            >
-              {republish ? t("publish.republish.button") : t("publish.run.publish")}
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              aria-label={t("publish.destinations.test.label", { name })}
-              disabled={!canPublish || test === "testing"}
-              onClick={onTest}
-            >
-              {t("publish.destinations.test")}
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              aria-label={t("publish.destinations.edit.label", { name })}
-              data-destination-edit={destination.id}
-              onClick={onEdit}
-            >
-              {t("publish.destinations.edit")}
-            </Button>
-          </>
-        )}
+        <Button
+          size="sm"
+          variant={primary ? "default" : "secondary"}
+          data-publish-primary={primary ? "" : undefined}
+          aria-label={
+            republish
+              ? t("publish.republish.button.label", { name })
+              : t("publish.run.publish.label", { name })
+          }
+          unavailable={refusal ?? false}
+          onClick={onPublish}
+        >
+          {republish ? t("publish.republish.button") : t("publish.run.publish")}
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          aria-label={t("publish.destinations.test.label", { name })}
+          unavailable={
+            refusal ?? (test === "testing" && reason("publish.destinations.testing.reason"))
+          }
+          onClick={onTest}
+        >
+          {t("publish.destinations.test")}
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          aria-label={t("publish.destinations.edit.label", { name })}
+          data-destination-edit={destination.id}
+          onClick={onEdit}
+        >
+          {t("publish.destinations.edit")}
+        </Button>
         <Button
           size="sm"
           variant="ghost"

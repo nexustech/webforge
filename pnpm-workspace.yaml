@@ -28,7 +28,13 @@ catalog:
   daisyui: 5.7.50
   react: 19.3.1
   react-dom: 19.3.1
+  # Bundles the benchmarks (bench/build.ts, #2226): the version vite brings, so one copy.
+  rolldown: 1.2.18
   tailwindcss: 4.3.5
+  typescript: 7.0.2
+  # One version for the three packages that build with it. 8.3.7 fixes GHSA-p4f5-76q4-ffq7
+  # (critical: a dev server reachable over the network runs code it's sent).
+  vite: 8.3.8
   vitest: 5.1.0
   zod: 4.6.7
 
@@ -120,10 +126,21 @@ overrides:
   # ask for: they package and rebuild the app, and the app doesn't ship tar (#1845). Drop it once
   # they take tar 8.
   "tar@>=7.5.22 <8.0.0": 7.5.21
+  # semver has a ReDoS in its range parsing (GHSA-rfgr-cjwv-66j6, moderate, 15 Dec 2026) before
+  # 5.7.3, 6.3.2 and 7.8.6 (#2530). The production audit reaches the 7.x copies through
+  # electron-updater and js-beautify > editorconfig; Babel, @electron/get and electron-builder's
+  # tiny-async-pool have the 6.x and 5.x ones. Each moves to its line's patched release.
+  # electron-updater and app-builder-lib ask for ~7.7.3, so 7.8.6 is outside their declared range:
+  # a minor release of the same API, and they only parse and compare versions. Every other path's
+  # range accepts its patched release. Drop these once the lockfile has none of the vulnerable
+  # versions without them.
+  "semver@<5.7.3": ^5.7.3
+  "semver@>=6.0.0 <6.3.2": ^6.3.2
+  "semver@>=7.0.0 <7.8.6": ^7.8.6
 
 # picomatch ≤4.0.7 has a high ReDoS advisory (GHSA-fc5q-39xc-vjpf) with no patched version, which
-# CI's dependency audit fails on. It is reached only through @webforge/test-utils > vitest > vite
-# (and vite's tinyglobby and fdir), which match the test files' globs: nothing the app or a site
+# CI's dependency audit fails on. It is reached only through test tooling (vitest > vite,
+# and vite's tinyglobby and fdir), which match the test files' globs: nothing the app or a site
 # ships loads it. Approved by the product owner (18 Nov). Remove this once picomatch is patched
 # (#1154).
 # Every entry here holds only while its package stays out of what the app ships: CI's Dependency

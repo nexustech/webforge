@@ -2,6 +2,21 @@ import { vi } from "vitest";
 import { setFailureLog } from "../log.js";
 import { setUsageLog } from "../usage.js";
 
+/**
+ * The failure log's contexts from now on, in order (`reportFailure`, #2596), so a test can say
+ * what was logged and how often; `stop` stops recording.
+ */
+export function failureContexts(): {
+  readonly logged: readonly string[];
+  readonly stop: () => void;
+} {
+  const logged: string[] = [];
+  setFailureLog(async (context) => {
+    logged.push(context);
+  });
+  return { logged, stop: () => setFailureLog(undefined) };
+}
+
 /** The console's methods a value could be written by. */
 const CONSOLE = ["log", "info", "warn", "error", "debug", "trace"] as const;
 

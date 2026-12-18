@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { COMMAND_IDS } from "./command-ids.js";
+import { COMMAND_IDS, type CommandId } from "./command-ids.js";
 import { type Command, createCommandRegistry } from "./commands.js";
 import { SheetGroups } from "./SheetGroups.js";
 
@@ -8,7 +8,7 @@ const noop = () => undefined;
 /** The editor's commands with keys, as the app registers them, on Windows or a Mac. */
 function commands(mac: boolean): readonly Command[] {
   const registry = createCommandRegistry({ mac });
-  const labels: readonly (readonly [string, string])[] = [
+  const labels: readonly (readonly [CommandId, string])[] = [
     [COMMAND_IDS.newSite, "New Site…"],
     [COMMAND_IDS.openSite, "Open Site…"],
     [COMMAND_IDS.exportSite, "Export Site…"],

@@ -1,0 +1,45 @@
+// #2441: e2e finds the editor's side panels in one place, `sidePanels(page)` in
+// `e2e/app/side-panels.ts`, which `editor(page)` gives as `.left`, `.right`, `.leftStrip` and
+// `.rightStrip`. About 40 copies of `page.getByRole("region", { name: LEFT_PANELS })` had built
+// up in specs and helpers before it, so the panels' names are refused everywhere else in e2e:
+// the `LEFT_PANELS` and `RIGHT_PANELS` constants (an aliased import or a re-export too), and "Left
+// panels" or "Right panels" in a string, template or regex. Playwright matches a role's name
+// ignoring case unless told otherwise, so a string or template that is only a panel's name (with
+// ", collapsed" for its strip) is refused in any case, "left panels" too; a regex is refused in
+// any case only with its `i` flag, so `/^Hide Right Panels$/`, another control's name, isn't, but
+// `/^Hide Right Panels$/i` is (#2456). So is the Panels menu's own item, named exactly "Left
+// Panels" or "Right Panels" (`PanelsMenu.tsx`): find it with a case-sensitive regex instead,
+// `getByRole("menuitemcheckbox", { name: /^Left Panels/ })`. A test's title or step is refused
+// only when it holds "Left panels" or "Right panels" as written, case and all ("hides the left
+// panels" isn't): reword it, or keep it with a `biome-ignore` that says why. Gets past it: a
+// concatenated string, a part of the name ("left panel"), a regex that spells the space or the
+// words otherwise (`/Left\s+panels/`, `/(?:Left|Right) panels/`), the constants by bracket
+// (`sel["RIGHT_PANELS"]`), a quoted re-export name, `export * from` and
+// `export { type RIGHT_PANELS }`.
+// biome.json leaves out `side-panels.ts`, `selectors.ts`, which defines them, and two files that
+// use the names themselves rather than to find the panels: `accessibility.spec.ts`, which compares
+// the focused region's name, and `small-window.spec.ts`, whose `layoutSeen` reads the page from
+// inside it.
+language js
+
+or {
+  `LEFT_PANELS`,
+  `RIGHT_PANELS`,
+  // The quotes or backticks are its first and last characters: a string that is only the name.
+  JsStringLiteralExpression() as $text where {
+    $text <: r"(?s)(?:.*\b(?:Left|Right) panels\b.*|.(?i:\s*(?:left|right) panels(?:, collapsed)?\s*).)"
+  },
+  JsTemplateExpression() as $text where {
+    $text <: r"(?s)(?:.*\b(?:Left|Right) panels\b.*|.(?i:\s*(?:left|right) panels(?:, collapsed)?\s*).)"
+  },
+  // As written, or in any case with its `i` flag: the flags follow the last slash.
+  JsRegexLiteralExpression() as $text where {
+    $text <: r"(?s)(?:/.*\b(?:Left|Right) panels\b.*/[a-z]*|/(?i:.*\b(?:left|right) panels\b.*)/[a-z]*i[a-z]*)"
+  },
+  or {
+    JsNamedImportSpecifier(),
+    JsExportNamedFromSpecifier()
+  } as $text where { $text <: r"(?s)\s*(?:LEFT|RIGHT)_PANELS\b.*" }
+} as $name where {
+  register_diagnostic(span=$name, message="Find the side panels with editor(page).left, .right, .leftStrip or .rightStrip (sidePanels(page) in e2e/app/side-panels.ts for a helper editor.ts imports), not by their names (#2441).")
+}

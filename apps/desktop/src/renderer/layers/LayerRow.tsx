@@ -1,10 +1,4 @@
-import {
-  cn,
-  fieldControlClass,
-  type MenuPoint,
-  menuPointOf,
-  WithTooltip,
-} from "@webforge/editor-ui";
+import { cn, Input, type MenuPoint, menuPointOf, WithTooltip } from "@webforge/editor-ui";
 import { reason, t } from "@webforge/i18n";
 import { LAYER_NAME_MAX } from "@webforge/model";
 import { ChevronRightIcon, Link2Icon, LockIcon, SparklesIcon, StickyNoteIcon } from "lucide-react";
@@ -265,14 +259,14 @@ function RenameField({
     }
   };
   return (
-    <input
+    <Input
       aria-label={t("layers.nameField", { item: layer.kind })}
       placeholder={layer.kind}
-      // biome-ignore lint/a11y/noAutofocus: renaming starts by typing the name.
+      // Renaming starts by typing the name.
       autoFocus
       maxLength={LAYER_NAME_MAX}
       value={value}
-      className={cn(fieldControlClass, "h-6 flex-1 px-1 text-xs")}
+      className="h-6 flex-1 px-1 text-xs"
       onFocus={(event) => event.currentTarget.select()}
       onChange={(event) => setValue(event.currentTarget.value)}
       onClick={(event) => event.stopPropagation()}

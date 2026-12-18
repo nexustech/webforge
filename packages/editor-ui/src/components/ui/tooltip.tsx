@@ -140,6 +140,8 @@ export function useTooltipRoot(whenCut: boolean) {
  *   remount the control, closing a menu it had open. Radix describes the wrapper by the tooltip, so
  *   the control gets the description itself while it's open, as a control under the trigger would,
  *   and for as long as it's disabled, when the keyboard can't reach it to open the tooltip.
+ * - `className`: the wrapper's (a `disableable` control's), placing it in its parent's layout as
+ *   the control would sit there (`self-start`, `ml-auto`, `w-full`, #2187).
  * - `whenCut`: only while its text is cut short, to show the whole of it.
  * - `tooltip` undefined, null, false or "": none for now, with its wrapper kept, so one that comes and goes
  *   (an unavailable button's reason, #1451) doesn't remount its control.
@@ -150,11 +152,13 @@ export function useTooltipRoot(whenCut: boolean) {
 export function WithTooltip({
   tooltip,
   disableable = false,
+  className,
   whenCut = false,
   children,
 }: {
   readonly tooltip: ReactNode | undefined;
   readonly disableable?: boolean;
+  readonly className?: string | undefined;
   readonly whenCut?: boolean;
   readonly children: ReactElement<{
     readonly "aria-describedby"?: string | undefined;
@@ -202,7 +206,7 @@ export function WithTooltip({
   return (
     <Tooltip {...root}>
       <TooltipTrigger asChild ref={trigger} data-tooltip-text={text}>
-        <span className="inline-flex">
+        <span className={cn("inline-flex", className)}>
           {cloneElement(children, {
             "aria-describedby": describedBy === "" ? undefined : describedBy,
           })}

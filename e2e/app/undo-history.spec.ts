@@ -1,8 +1,9 @@
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { ACTION_BAR_ACTION, ACTION_BAR_LABEL, SELECTED_COMPONENT } from "@webforge/engine/puck-dom";
-import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import { editor } from "./editor.js";
 import { chooseFromMenu, findMenuItem, hasMenuItem } from "./menus.js";
 import { clickSettled } from "./settled.js";
+import { expect, test } from "./test.js";
 
 // Undo History panel and Undo toasts (1.11, D3, D4): deleting shows "Deleted … · Undo"; jumping to
 // a step brings back the page and the selection of that moment (U3).
@@ -10,27 +11,19 @@ import { clickSettled } from "./settled.js";
 const STARTER_HEADING = "Welcome to our business";
 const STARTER_TEXT = "Tell visitors what you do and why they will love it.";
 
-let app: ElectronApplication;
+/** The test's window: the fixture's (test.ts), its canvas waited for. */
 let page: Page;
 
-test.beforeEach(async () => {
-  app = await launchDesktopApp();
-  page = await app.firstWindow();
+// The fixture's window, its app launched and closed for each test, and its canvas waited for, as
+// the site CSS changes the layout when it arrives and clicks need the final positions.
+test.beforeEach(async ({ page: window }) => {
+  page = window;
   // Undo History is the left column's second tab, after Add.
-  await page
-    .getByRole("region", { name: "Left panels" })
-    .getByRole("tab", { name: "Undo History" })
-    .click();
+  await editor(page).left.getByRole("tab", { name: "Undo History" }).click();
   await expect(canvas().locator("h1")).toHaveText(STARTER_HEADING);
-  // The site CSS changes the layout when it arrives; clicks need the final positions.
-  await waitForCanvas(page);
 });
 
-test.afterEach(async () => {
-  await app.close();
-});
-
-const canvas = () => page.frameLocator(".editor__canvas iframe");
+const canvas = () => editor(page).canvas;
 const history = () => page.getByRole("list", { name: "Undo History" });
 const step = (label: string) => history().getByRole("button", { name: label });
 /** The label of Puck's action bar, which names the selected element. */
@@ -68,7 +61,9 @@ test.describe("Undo History and Undo toasts", () => {
     await expect(selected()).toHaveText("Heading");
   });
 
-  test("Edit › Undo and Redo name the step they take back or make again (UI rules §8.3, #1739)", async () => {
+  test("Edit › Undo and Redo name the step they take back or make again (UI rules §8.3, #1739)", async ({
+    app,
+  }) => {
     // Nothing to undo yet: no item names a step. The title bar's bare Undo has its keys in its name
     // ("Undo Ctrl+Z"); macOS's menu bar lists it by its label, "Undo", and only once it's on. Undo
     // History is View's, but left out here too, should it move.

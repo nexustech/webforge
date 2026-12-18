@@ -62,7 +62,7 @@ const groupItemSchema = z.strictObject({
 });
 
 /** An item of the navigation menu. */
-export const menuItemSchema = z.discriminatedUnion("kind", [
+const menuItemSchema = z.discriminatedUnion("kind", [
   pageItemSchema,
   linkItemSchema,
   sectionItemSchema,

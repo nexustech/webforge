@@ -19,6 +19,7 @@ It writes a new family for the component, from the primitives below, and registe
 - `src/catalogue/price-list.stories.tsx` and `price-list.test.tsx`: a story and a test that render it with its defaults (the test with `renderComponent` from the test kit, see _Behaviours_);
 - `packages/i18n/src/en/components/priceList.ts`: its strings;
 - the family's lines in `src/catalogue/index.ts` and in the strings' `components/index.ts`;
+- for a section, its default content width (`narrow`) in `src/content-width.test.tsx`, which lists every section's;
 - the component on its help page: in the page's `components`, with a heading named after it and a line to word, for _Help for this element_;
 - `src/catalogue-data.json`, regenerated (`pnpm catalogue-data`).
 
@@ -47,8 +48,8 @@ Wrap an element's definition in `defineComponent`, and a section's in `defineSec
 - **Checked as the module loads:** `defineComponent` checks the conventions as the module loads, so a mistake fails every test that uses the library instead of reaching a site.
 
 ```tsx
-import { t } from "@webforge/i18n/components";
-import { contentWidthClass, defineSection } from "../frame.js";
+import { optionsOf, t } from "@webforge/i18n/components";
+import { contentWidthClass, defineSection, TITLE_FIELD } from "../frame.js";
 import { SectionTitle } from "../typography.js";
 
 const COLUMNS = ["two", "three"] as const;
@@ -61,15 +62,16 @@ const cards = defineSection({
   name: "cards",
   category: t("category.basic"),
   // Layout variants become a Style choice, "Layout", defaulting to the first.
-  variants: COLUMNS.map((value) => ({ label: t(`field.columns.${value}`), value })),
+  variants: optionsOf("field.columns.", COLUMNS),
   fields: {
-    title: { kind: "text", label: t("field.title"), inline: true },
+    // The title every section with a header has; TEXT_FIELD is its intro.
+    title: TITLE_FIELD,
     // A token per device (F-ED-4): only design tokens may differ per device.
     gap: {
       kind: "slider",
       label: t("field.gap"),
       responsive: true,
-      steps: ["small", "medium"].map((value) => ({ label: t(`field.gap.${value}`), value })),
+      steps: optionsOf("field.gap.", ["small", "medium"] as const),
     },
     // Every element of the library, those added later too.
     items: { kind: "slot", label: t("field.content"), accepts: "element" },
@@ -77,7 +79,8 @@ const cards = defineSection({
   },
   // Its content width (3.21): Narrow, Medium, Wide or Full, which defineSection adds.
   defaults: { title: t("starter.cardsTitle"), gap: "medium", contentWidth: "wide", items: [] },
-  // The frame's classes: its background and layout.
+  // The frame's classes: its background and layout. Without it, the page's background
+  // (`bg-base-100`); `() => ""` for none of its own.
   frame: () => "bg-base-100",
   // The inside of the frame. `values` and `slots` are typed by `fields`.
   render: ({ values, slots }) => {
@@ -107,7 +110,7 @@ Every section is defined with `defineSection` (`src/frame.tsx`), and `defineComp
   - **A Section at Medium on the page's colours** keeps its content where every Section's was before 3.21, so one saved then doesn't move: its column is 896 px with the padding inside it. It is still a band across the page, so its background spans the page as at every other width (#643). The padding is the column's (`paddedColumn` on `defineSection`, the column drawn with `sectionPadding` and `PADDED_COLUMN_CLASS`), and the canvas's padding grips and spacing overlay measure that column. Reversed (2.4), or at another width, its column sits inside the band's padding, as every other section's does.
   - **An Image** reads its Section's width from `SectionWidthContext`, for its `sizes`.
 - **Its padding and margin:** `PADDING_FIELD` and `MARGIN_FIELD` (1.32), added after its own fields. A section declaring either is refused. The canvas's spacing handles and the Edit panel's spacing fields work on every section alike.
-- **Its frame:** `<section class="site-<name> <frame classes> <padding> <margin>">` (with `data-theme` when reversed), with the padding from `SECTION_PADDING` (`px-4 py-16`) for the sides left unset. `frame` gives its background and layout classes from its values ("hero bg-base-200"); `frameAttributes` gives attributes its behaviour needs.
+- **Its frame:** `<section class="site-<name> <frame classes> <padding> <margin>">` (with `data-theme` when reversed), with the padding from `SECTION_PADDING` (`px-4 py-16`) for the sides left unset. `frame` gives its background and layout classes from its values ("hero bg-base-200"); without one, a section has the page's background, `bg-base-100` (#1997), and `() => ""` gives it none of its own. `frameAttributes` gives attributes its behaviour needs.
 - **Its inside:** `render` draws what goes in the frame.
 - **Elements:** an element takes `margin: MARGIN_FIELD` (from `frame.tsx`) and draws `marginClasses(values.margin)` itself.
 
@@ -142,6 +145,7 @@ Every section and element has the same _Appearance_ group (2.22, ST-1), first in
 `src/typography.tsx` is the one source of the catalogue's title, body-text and button classes, where the theme's type scale (2.3) lands. A test renders every component in each layout and fails on any other title, running-text or button classes.
 
 - **Titles:** `<SectionTitle>` (a section's h2), `size="page"` (the Hero's h1) or `size="small"` (h3), from `TITLE_CLASSES`. The Heading element uses the same classes. A level never skips one (#1922): in the section whose title is the page's h1, its small titles are h2, and a title in a Footer column is h2 (`level="h2"`, as `FooterColumnTitle` sets it). Only the tag changes, never the classes.
+- **A section's header:** `<SectionHeader title text align>` (#1997) draws its title and its intro (`SectionIntro`) under it, in a wrapper aligned `start` (the default), `centre` or `narrow` (centred at a readable width above a grid of cards), or `bare` in a column of the section's own. Its fields are `TITLE_FIELD` and `TEXT_FIELD` from `frame.tsx`. Every section with a title and an intro draws them with it, so a change to how they draw is one edit; a section with a title alone draws `<SectionTitle>`, and the Hero (the page's title) and Call to action (a larger lead) draw their own.
 - **Running text:** `<BodyText>` for paragraphs (`BODY_TEXT_CLASSES`), with a placing class if needed (`className="mt-4"`).
 - **Buttons:** `<ButtonLink label link context kind>` for a link drawn as a button (nothing when its label is empty), or `BUTTON_CLASSES` for other buttons: `primary`, `primarySmall`, `primaryLarge`, and the icon buttons `icon`, `iconSmall` and `menu`. Placing classes come after them (`` `${BUTTON_CLASSES.primary} hidden md:inline-flex` ``).
 
@@ -194,10 +198,16 @@ As the module loads:
 `FieldDef` in `src/schema.ts` lists the kinds. `FieldValue` says what `render` gets for each, and `StoredValue` what a site file stores. A field shared by several components is a constant with `as const satisfies FieldDef` (like `PADDING_FIELD`), so it keeps its kind and the components' values stay typed.
 
 - **Content:** `text` and `richtext`, which can be edited on the canvas with `inline`. `text` can also be bound to a Site Settings value with `bindable`.
-- **Media and links:** `media` (an image from Media, rendered with `Picture`) and `link` (rendered with `linkAttributes`).
+- **Media and links:** `media` and `link`.
+  - **`media`** is an image from Media. Write the field as `pictureField(t("field.image"))` (`src/picture.tsx`, #1642), under the component's own label.
+    - **A picture drawn as it is:** draw it with `<PlacedPicture placed={values.image} context={context} sizes="…" className="…" />`. It takes the alt text set for it, else Media's, and keeps an empty one empty, as a decorative picture's is. It draws nothing until a picture is placed, or once that picture has gone from Media.
+    - **A component that lays out the rest by whether there is a picture** (the Hero's gradient, Image & text's grid, the Buy button's link description): `const picture = pictureToDraw(values.image, context)` gives the picture and its alt text, or none, and `<Picture {...picture} sizes="…" />` draws it. Ask once: in the export, each ask for a picture that has gone from Media adds a warning to the report.
+    - **A component that draws more round it** (a space on the canvas until a picture is placed, alt text from a caption or a name, a link round it, as Image, Gallery and Logos do): `placedPicture(values.image, context)` finds its picture, or none, and `Picture` draws it.
+  - **`link`** is rendered with `linkAttributes`.
+- **Options labelled by key:** `optionsOf("field.columns.", COLUMNS)` (from `@webforge/i18n/components`, #2578) gives a select's options, a slider's steps or a section's layouts, each labelled by its key in the catalogue. The prefix ends in a dot, and a key the catalogue lacks doesn't compile. The editor's own option lists use it too.
 - **Icons and code:** `icon` (one of Lucide's icons by name, chosen in the icon picker and drawn as inline SVG) and `code` (code the person writes themselves, Custom code's HTML, edited in a monospace box, never on the canvas).
 - **Repeating content:** `list`, for repeating plain values.
-- **Bound to a value elsewhere:** a field's binding is stored in the element's `props.bindings`, not in the field. A `bindable` text field shows a Site Settings value (1.17); in a collection's design, a text field, or a `richtext` or `media` field marked `itemBindable`, shows a field of the item the page is (6.10a, ADR 0025). Render such a field with `boundText` or `boundImage` (`src/library.ts`), never by reading its value directly.
+- **Bound to a value elsewhere:** a field's binding is stored in the element's `props.bindings`, not in the field. A `bindable` text field shows a Site Settings value (1.17); in a collection's design, a text field, or a `richtext` or `media` field marked `itemBindable`, shows a field of the item the page is (6.10a, ADR 0025). Render such a field with `boundText` or `boundImage` (`src/bindings.ts`), never by reading its value directly.
 - **Containers:** `slot`, for elements inside. Give a slot `accepts: "element"` to take every element, or `allow` for a fixed set (an FAQ's questions).
   - **Laying out a slot's elements:** pass a class to the slot (`<Items className="grid md:grid-cols-3" />`). It goes on the element that holds them, Puck's drop zone on the canvas and a `<div>` in the export, so a grid lays them out alike in both. A class on an element around `<Items />` would reach only the drop zone on the canvas.
   - **Cards in rows:** use `CARD_ROWS` (`card-rows.ts`) rather than a grid. It wraps rows of cards a column wide each and centres a last row that isn't full, so one or two Pricing plans sit centred and a fourth feature under three is centred under them (#1372). Each card's width is on the slot's direct children, which on the canvas are Puck's wrappers. Add the column count and gap you need there, as a literal string, with the widths in the theme's spacing unit (`var(--spacing) * 12` for the two gaps of a `gap-6` row of three), never in rem: a theme's Spacing changes the gap, and a rem width then wraps three cards to two. On the canvas a slot whose class has `flex-wrap` takes drops both ways, as a grid does, where Puck would read a flex row as running left to right only.
@@ -220,8 +230,83 @@ As the module loads:
   - The items are components of their own with `place: "child"` (`pnpm new-component <Name> --place child --help-page <page>`).
   - The parent holds them in a slot that `allow`s just that type.
   - The Edit panel still edits them as a list, and each one gets a row in Layers.
+  - **What the section tells them:** `createItemsContext<Layout>(fallback)` (`src/section-items.tsx`, #1997) gives the provider the section wraps its items in, with its layout and its cards' hover effect (`hoverClasses(values)`), and the hook each item reads them with: `const [CardsItems, useCardsItems] = createItemsContext<CardsLayout>("cards");`.
+  - **What it's placed with:** `starterItems(type, idPrefix, props)` gives the starter items in its `defaults`, each with the id `<idPrefix>-<n>`, so a new section is edited rather than built. A stored site keeps those ids until the section is placed, so a list's prefix and count never change (`sections.golden.test.tsx` pins the defaults of the sections and elements there were when they took it). A preview's `sample` items use it too.
 - **A `list` field:** use this for short plain values, such as opening hours or a price list's lines.
   - Its items can only hold `text`, `select`, `toggle`, `slider`, `color` and `spacing` values (`ListItemFieldDef`), edited in the Edit panel's rows, not on the canvas.
+
+**A section with items, end to end:** a Cards section whose cards are laid out as a grid or a list, with a hover effect, placed with two cards. These lines are `src/section-items.example.tsx`; its test draws them, and fails when this page's copy differs. `pnpm new-component --place section` leaves items out on purpose: most sections start from a header, and add items like this when they need them.
+
+```tsx
+// Its words are the Features family's, to keep it short; a family of its own adds its strings
+// to a file of its own, as above.
+const CARDS_LAYOUTS = ["cards", "list"] as const;
+type CardsLayout = (typeof CARDS_LAYOUTS)[number];
+
+// What the section tells each card: its layout, and its cards' hover effect.
+const [CardsItems, useCardsItems] = createItemsContext<CardsLayout>("cards");
+
+/** A card, as its section's layout draws it. */
+function CardView({ title, text }: { readonly title: ReactNode; readonly text: ReactNode }) {
+  const { layout, hover } = useCardsItems();
+  return (
+    <div
+      className={`site-card rounded-box bg-base-200 p-6${layout === "list" ? " md:flex" : ""}${hover}`}
+    >
+      <SectionTitle size="small">{title}</SectionTitle>
+      <BodyText className="mt-2">{text}</BodyText>
+    </div>
+  );
+}
+
+const card = defineComponent({
+  label: t("element.feature"),
+  place: "child",
+  fields: { title: TITLE_FIELD, text: TEXT_FIELD },
+  defaults: { title: t("starter.featureTitle"), text: `<p>${t("starter.featureText")}</p>` },
+  render: ({ values }) => <CardView title={values.title} text={values.text} />,
+});
+
+const cards = defineSection({
+  label: t("section.features"),
+  name: "cards",
+  variants: optionsOf("field.featuresLayout.", CARDS_LAYOUTS),
+  fields: {
+    title: TITLE_FIELD,
+    text: TEXT_FIELD,
+    items: { kind: "slot", label: t("field.features"), allow: ["Card"] },
+    // Every card alike under the pointer.
+    ...CARD_HOVER_FIELDS,
+  },
+  defaults: {
+    contentWidth: "wide",
+    title: t("starter.featuresTitle"),
+    text: `<p>${t("starter.featuresText")}</p>`,
+    // Placed with two cards alike, ids card-0 and card-1.
+    items: starterItems(
+      "Card",
+      "card",
+      Array.from({ length: 2 }, () => ({
+        title: t("starter.featureTitle"),
+        text: `<p>${t("starter.featureText")}</p>`,
+      })),
+    ),
+  },
+  render: ({ values, slots }) => {
+    const Items = slots.items;
+    return (
+      <div className={`mx-auto ${contentWidthClass(values.contentWidth)} space-y-10`}>
+        <SectionHeader title={values.title} text={values.text} align="narrow" />
+        <CardsItems layout={values.variant} hover={hoverClasses(values)}>
+          <Items
+            className={values.variant === "list" ? "grid gap-4" : "grid gap-6 md:grid-cols-3"}
+          />
+        </CardsItems>
+      </div>
+    );
+  },
+});
+```
 
 ### Rendering
 
@@ -250,7 +335,7 @@ The field kinds are a closed vocabulary. A component almost always fits the kind
 
 ## The schema entry
 
-`@webforge/site-components/schema` (`src/schema.ts`) has the package's types only: `FieldDef`, `RenderContext`, `ComponentPlace`, the value types. It loads without React or Vite, in plain Node too, for tools that need what a component's fields are. A test in `tools/` imports it in Node and fails if anything from React or Vite comes with it, so keep it to types.
+`@webforge/site-components/schema` (`src/schema.ts`) has the package's types only: `FieldDef`, `RenderContext`, `ComponentPlace`, and a definition's values and render props (`DefaultsOf`, `ValuesOf`, `RenderPropsOf`). It loads without React or Vite, in plain Node too, for tools that need what a component's fields are. A test in `tools/` imports it in Node and fails if anything from React or Vite comes with it, so keep it to types.
 
 ## Stories
 

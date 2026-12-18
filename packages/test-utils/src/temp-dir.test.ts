@@ -1,4 +1,5 @@
 import { existsSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
@@ -77,5 +78,14 @@ describe("tempDirForFile (#1977)", () => {
 
   it("keeps what an earlier test left in it", () => {
     expect(existsSync(join(shared, "first.txt"))).toBe(true);
+  });
+});
+
+/** Linux's unit test jobs in CI, which keep tests' temporary files in memory (`ci.yml`). */
+const linuxCi = process.env.CI === "true" && process.env.RUNNER_OS === "Linux";
+
+describe("where tests' temporary folders are (#2316)", () => {
+  it.runIf(linuxCi)("are in memory on Linux CI, where the runner's disk can stall on fsync", () => {
+    expect(tmpdir().startsWith("/dev/shm/")).toBe(true);
   });
 });

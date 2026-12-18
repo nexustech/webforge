@@ -1,29 +1,20 @@
-import { mkdtempSync, readFileSync } from "node:fs";
-import { rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
-import { createSite, type PageId } from "@webforge/model";
-import { ProjectStore } from "@webforge/storage";
-import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import type { PageId, SiteDoc } from "@webforge/model";
+import { clickOnCanvas } from "./canvas-click.js";
+import { editor } from "./editor.js";
+import { CANVAS_FRAME } from "./selectors.js";
 import { exportFromEditor, stubFileDialogs } from "./sites.js";
+import { expect, test } from "./test.js";
 
 // Links (1.19, F-ED-18): a button links to a section on another page; renaming that page keeps
 // the exported link working, and the section gets its anchor.
 
+/** The test's own folder to export to. */
 let dir: string;
-let app: ElectronApplication;
-let page: Page;
 
-test.beforeEach(async () => {
-  dir = mkdtempSync(join(tmpdir(), "webforge-links-"));
-  const sitePath = join(dir, "Links.wforge");
-  const site = createSite({
-    name: "Links",
-    language: "en",
-    homeTitle: "Home",
-    notFoundTitle: "Not found",
-  });
+/** A Hero, a Section with a link in text and a button with a link, and an About page. */
+const linksSite = (site: SiteDoc) => {
   const home = site.pages[site.homePageId];
   if (home === undefined) throw new Error("no home page");
   home.doc.content.push({
@@ -67,29 +58,28 @@ test.beforeEach(async () => {
     },
   };
   site.pageOrder.splice(1, 0, about);
-  const store = ProjectStore.create(sitePath, { name: "Links" });
-  store.saveSite(site);
-  store.close();
-  app = await launchDesktopApp({ args: [sitePath] });
-  page = await app.firstWindow();
-  await waitForCanvas(page);
+};
+
+test.use({ siteFile: { name: "Links", build: linksSite } });
+
+// Each test takes the fixture's app and window (test.ts), launched and closed for it, and has a
+// folder of its own to export to.
+test.beforeEach(({ folder }) => {
+  // The fixture's folder (test.ts), removed once the app has closed (#2342).
+  dir = folder;
 });
 
-test.afterEach(async () => {
-  await app.close();
-  await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
-});
-
-const right = () => page.getByRole("region", { name: "Right panels" });
-
-test("links a button to a section, and the exported link follows a renamed page", async () => {
+test("links a button to a section, and the exported link follows a renamed page", async ({
+  app,
+  page,
+}) => {
+  const { right } = editor(page);
   // Select the Hero in Layers: no canvas geometry, whatever the zoom.
-  const left = page.getByRole("region", { name: "Left panels" });
-  await left.getByRole("treeitem", { name: /^Hero/ }).click();
-  await expect(right().getByRole("heading", { name: "Hero", exact: true })).toBeVisible();
+  await (await editor(page).layersRow("Hero")).click();
+  await expect(right.getByRole("heading", { name: "Hero", exact: true })).toBeVisible();
 
   // The first button's link: the Hero has a second button's too (HH-5).
-  await right()
+  await right
     .locator('[data-field="buttonLink"]')
     .getByRole("button", { name: "Add Link…" })
     .click();
@@ -97,11 +87,11 @@ test("links a button to a section, and the exported link follows a renamed page"
   await dialog.getByRole("combobox", { name: "Page" }).selectOption("About");
   await dialog.getByRole("combobox", { name: "Section" }).selectOption("Opening times");
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(right().getByText("About › Opening times")).toBeVisible();
+  await expect(right.getByText("About › Opening times")).toBeVisible();
 
   // Rename the page: its file name follows.
-  await right().getByRole("tab", { name: "Site" }).click();
-  await right()
+  await right.getByRole("tab", { name: "Site" }).click();
+  await right
     .getByRole("list", { name: "Pages" })
     .getByRole("button", { name: "Actions for “About”" })
     .click();
@@ -119,13 +109,15 @@ test("links a button to a section, and the exported link follows a renamed page"
   expect(readFileSync(join(folder, "our-story.html"), "utf8")).toContain('id="opening-times"');
 });
 
-test("follows no link on the canvas, from a click or Enter: the canvas stays on the page (#337)", async () => {
-  const canvas = page.frameLocator(".editor__canvas iframe");
+test("follows no link on the canvas, from a click or Enter: the canvas stays on the page (#337)", async ({
+  page,
+}) => {
+  const canvas = editor(page).canvas;
   const where = () =>
     page.evaluate(
-      () =>
-        document.querySelector<HTMLIFrameElement>(".editor__canvas iframe")?.contentWindow?.location
-          .href,
+      (frameSelector) =>
+        document.querySelector<HTMLIFrameElement>(frameSelector)?.contentWindow?.location.href,
+      CANVAS_FRAME,
     );
   const before = await where();
 
@@ -133,7 +125,7 @@ test("follows no link on the canvas, from a click or Enter: the canvas stays on 
   for (const name of ["Find us", "our cake shop"]) {
     const link = canvas.getByRole("link", { name });
     // Where a person clicks: on the element, which Puck's overlay covers.
-    await link.click({ force: true });
+    await clickOnCanvas(link);
     await link.focus();
     await page.keyboard.press("Enter");
     expect(await where(), name).toBe(before);

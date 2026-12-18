@@ -1,7 +1,9 @@
 import { CANVAS_EVEN_SECTIONS } from "@webforge/engine/puck-dom";
 import { DEFAULT_THEME } from "@webforge/model";
-import type { StyleResources } from "@webforge/pipeline";
-import * as pipeline from "@webforge/pipeline";
+import {
+  createStyleCompiler as createStyleCompilerMock,
+  type StyleResources,
+} from "@webforge/pipeline";
 import { loadNodeResources } from "@webforge/pipeline/node";
 import { scaledTestTimeout } from "@webforge/test-utils/vitest";
 import type { CatalogueFont } from "@webforge/themes";
@@ -18,7 +20,7 @@ vi.mock("@webforge/pipeline", async (original) => {
   const actual = await original<typeof import("@webforge/pipeline")>();
   return { ...actual, createStyleCompiler: vi.fn(actual.createStyleCompiler) };
 });
-const createStyleCompiler = vi.mocked(pipeline.createStyleCompiler);
+const createStyleCompiler = vi.mocked(createStyleCompilerMock);
 
 /** One job, in a worker of its own. */
 function compileCss(job: CompileCssJob, load: () => StyleResources | Promise<StyleResources>) {

@@ -3,32 +3,34 @@ import { join } from "node:path";
 import { BLANK_TEMPLATE_ID, TEMPLATE_IDS } from "@webforge/templates";
 import { readTemplates } from "@webforge/templates/node";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
-import type { IpcMain, IpcMainInvokeEvent } from "electron";
 import { describe, expect, it, vi } from "vitest";
-import { registerTemplatesHandlers } from "./templates-ipc.js";
+import { templatesChannels } from "../shared/ipc/templates.js";
+import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
+import { IPC_FAILED } from "./ipc.js";
+import { templatesFeature } from "./templates-ipc.js";
 
-type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => Promise<unknown>;
-
-/** The handler of `channel`, called as from a renderer that `trusted` says it trusts or not. */
-function invoker(channel: string, trusted = true) {
-  const registered = new Map<string, Handler>();
-  const ipc = {
-    handle: (name: string, handler: Handler) => registered.set(name, handler),
-  } as unknown as Pick<IpcMain, "handle">;
-  registerTemplatesHandlers(ipc, () => trusted, readTemplates);
-  return (...args: unknown[]) =>
-    registered.get(channel)?.({ senderFrame: { url: "app" } } as IpcMainInvokeEvent, ...args);
+/**
+ * New Site's list of templates, called as from the app's page, or from another frame when
+ * `trusted` is false (#1981).
+ */
+function invoker(trusted = true) {
+  const fake = fakeIpc();
+  templatesFeature({ templates: readTemplates }).register?.(fake.ipc, trustedSender);
+  return () =>
+    trusted
+      ? fake.invoke(templatesChannels.list)
+      : fake.invokeFrom("https://elsewhere.example/", templatesChannels.list);
 }
 
 /** The templates New Site lists: every one the app ships but Blank, which it offers on its own. */
 const LISTED = TEMPLATE_IDS.filter((id) => id !== BLANK_TEMPLATE_ID);
 
-describe("registerTemplatesHandlers (2.14a)", () => {
+describe("templatesFeature (2.14a)", () => {
   const tempDir = tempDirFactory("webforge-thumbnails-");
 
   it("lists the templates the app ships, without their content, with their thumbnails", async () => {
     const [cafe] = readTemplates();
-    const listed = (await invoker("templates:list")()) as { id: string }[];
+    const listed = (await invoker()()) as { id: string }[];
     expect(listed[0]).toEqual({
       id: "cafe",
       category: "food",
@@ -49,28 +51,22 @@ describe("registerTemplatesHandlers (2.14a)", () => {
   });
 
   it("leaves Blank out: New Site offers it on its own (2.15c)", async () => {
-    const listed = (await invoker("templates:list")()) as { id: string }[];
+    const listed = (await invoker()()) as { id: string }[];
     expect(listed.map((each) => each.id)).not.toContain("blank");
   });
 
   it("sends no thumbnail for a template without one (2.14b)", async () => {
-    const registered = new Map<string, Handler>();
-    const ipc = {
-      handle: (name: string, handler: Handler) => registered.set(name, handler),
-    } as unknown as Pick<IpcMain, "handle">;
-    registerTemplatesHandlers(
-      ipc,
-      () => true,
-      () => readTemplates().map((folder) => ({ ...folder, thumbnail: "/no/such/thumbnail.png" })),
-    );
-    const listed = await registered.get("templates:list")?.({
-      senderFrame: { url: "app" },
-    } as IpcMainInvokeEvent);
+    const fake = fakeIpc();
+    templatesFeature({
+      templates: () =>
+        readTemplates().map((folder) => ({ ...folder, thumbnail: "/no/such/thumbnail.png" })),
+    }).register?.(fake.ipc, trustedSender);
+    const listed = await fake.invoke(templatesChannels.list);
     expect(listed).toEqual(LISTED.map((id) => expect.objectContaining({ id, thumbnail: null })));
   });
 
   it("refuses a renderer it does not trust", async () => {
-    await expect(invoker("templates:list", false)()).rejects.toThrow();
+    await expect(invoker(false)()).rejects.toThrow(IPC_FAILED);
   });
 
   it("reads each thumbnail once, however often New Site lists them (#456 review)", async () => {
@@ -78,13 +74,9 @@ describe("registerTemplatesHandlers (2.14a)", () => {
     const thumbnail = join(dir, "thumbnail.png");
     writeFileSync(thumbnail, new Uint8Array([0x89, 0x50, 0x4e, 0x47]));
     const read = vi.fn(() => readTemplates().map((folder) => ({ ...folder, thumbnail })));
-    const registered = new Map<string, Handler>();
-    const ipc = {
-      handle: (name: string, handler: Handler) => registered.set(name, handler),
-    } as unknown as Pick<IpcMain, "handle">;
-    registerTemplatesHandlers(ipc, () => true, read);
-    const list = () =>
-      registered.get("templates:list")?.({ senderFrame: { url: "app" } } as IpcMainInvokeEvent);
+    const fake = fakeIpc();
+    templatesFeature({ templates: read }).register?.(fake.ipc, trustedSender);
+    const list = () => fake.invoke(templatesChannels.list);
 
     const first = await list();
     // Gone from disk: a second list that read it again would have no thumbnail.

@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { editor } from "./editor.js";
 
 /**
  * Sets `item` to Don't Publish from its row's eye in Layers (UX-23). The row is found by that eye,
@@ -6,9 +7,7 @@ import { expect, type Page } from "@playwright/test";
  * its buttons, so a pattern from the start of it also takes "Text 2" for "Text" (#1850).
  */
 export async function dontPublish(page: Page, item: string): Promise<void> {
-  const tree = page
-    .getByRole("region", { name: "Left panels" })
-    .getByRole("tree", { name: "Layers" });
+  const tree = editor(page).left.getByRole("tree", { name: "Layers" });
   const eye = (state: string) =>
     ({ name: `${state} Choose whether ${item} shows…`, exact: true }) as const;
   const row = tree

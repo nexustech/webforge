@@ -1,45 +1,34 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import { chromium, type ElectronApplication, expect, type Page, test } from "@playwright/test";
+import { chromium, type Page } from "@playwright/test";
 import { heroPhoto } from "@webforge/test-utils";
 import { unzipSync } from "fflate";
-import { launchDesktopApp, needsKeychain, waitForCanvas } from "./launch.js";
+import { editor, showUndoHistoryAtStart } from "./editor.js";
+import { needsKeychain, type WebforgeApp, waitForCanvas } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
+import { answerQuestion } from "./questions.js";
 import { openPreview, stubFileDialogs } from "./sites.js";
+import { expect, test } from "./test.js";
 
 // AI apps (F-AI-1, 4.9): off until the person lets them connect; an app paired in AI apps…
 // reaches the open site through the MCP server on this computer, with the key it was given, and
 // its changes are undo steps named after it. Removing it cuts it off. Claude Desktop connects
 // through the extension AI apps… writes for it (ADR 0021), with the key pasted into its settings.
 
-let app: ElectronApplication;
+// The Undo History panel shown as the app starts, before the canvas is waited for.
+test.use({ launch: { afterStart: showUndoHistoryAtStart } });
+
+/** The fixture's window (test.ts), its app launched and closed for each test. */
 let page: Page;
-/** Folders a test made, deleted once the app has closed and let go of the sites in them. */
-const folders: string[] = [];
 
-test.beforeEach(async () => {
-  app = await launchDesktopApp();
-  page = await app.firstWindow();
-  await page
-    .getByRole("region", { name: "Left panels" })
-    .getByRole("tab", { name: "Undo History" })
-    .click();
-  await waitForCanvas(page);
+test.beforeEach(({ page: window }) => {
+  page = window;
 });
 
-test.afterEach(async () => {
-  await app.close();
-  for (const folder of folders.splice(0)) {
-    await rm(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
-  }
-});
-
-const canvas = () => page.frameLocator(".editor__canvas iframe");
+const canvas = () => editor(page).canvas;
 const dialog = () => page.getByRole("dialog", { name: "AI Apps" });
 const step = (label: string) =>
   page.getByRole("list", { name: "Undo History" }).getByRole("button", { name: label });
@@ -124,7 +113,9 @@ async function briefStatusOnceDecided(
   return outcome;
 }
 
-test("an AI app paired in AI apps… changes the site, as undo steps named after it, until removed", async () => {
+test("an AI app paired in AI apps… changes the site, as undo steps named after it, until removed", async ({
+  app,
+}) => {
   needsKeychain(
     "an app's key is kept in the OS keychain, Windows' and macOS's (ADR 0006 §5, ADR 0021)",
   );
@@ -187,13 +178,20 @@ test("an AI app paired in AI apps… changes the site, as undo steps named after
   // Removed, it's cut off: its connection and its key.
   await chooseFromMenu(app, page, "File", "AI Apps…");
   await dialog().getByRole("button", { name: "Remove “Test client”" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
+  await answerQuestion(
+    page.getByRole("alertdialog"),
+    "Remove",
+    "The question “Remove Test client?”",
+  );
   await expect(dialog().getByText("No AI apps yet.")).toBeVisible();
   await expect(client.callTool({ name: "outline", arguments: {} })).rejects.toThrow();
   await expect(connect(address, key)).rejects.toThrow();
 });
 
-test("Claude Desktop connects through the extension AI apps… writes, with its key pasted in", async () => {
+test("Claude Desktop connects through the extension AI apps… writes, with its key pasted in", async ({
+  app,
+  folder,
+}) => {
   needsKeychain(
     "an app's key is kept in the OS keychain, Windows' and macOS's (ADR 0006 §5, ADR 0021)",
   );
@@ -228,68 +226,69 @@ test("Claude Desktop connects through the extension AI apps… writes, with its 
   expect(file).toMatch(/\.mcpb$/);
 
   // Installed as Claude Desktop installs it: unpacked, and run with the key pasted in.
-  const installed = mkdtempSync(join(tmpdir(), "webforge-e2e-extension-"));
-  try {
-    for (const [name, bytes] of Object.entries(unzipSync(readFileSync(file)))) {
-      mkdirSync(dirname(join(installed, name)), { recursive: true });
-      writeFileSync(join(installed, name), bytes);
+  const installed = join(folder, "extension");
+  mkdirSync(installed);
+  for (const [name, bytes] of Object.entries(unzipSync(readFileSync(file)))) {
+    mkdirSync(dirname(join(installed, name)), { recursive: true });
+    writeFileSync(join(installed, name), bytes);
+  }
+  const text = readFileSync(join(installed, "manifest.json"), "utf8");
+  // The key is the person's to paste: never in the file.
+  expect(text).not.toContain(key);
+  // What Claude Desktop runs: the manifest's command, with the folder and the key filled in.
+  const { mcp_config: config } = (
+    JSON.parse(text) as {
+      server: { mcp_config: { args: string[]; env: Record<string, string> } };
     }
-    const text = readFileSync(join(installed, "manifest.json"), "utf8");
-    // The key is the person's to paste: never in the file.
-    expect(text).not.toContain(key);
-    // What Claude Desktop runs: the manifest's command, with the folder and the key filled in.
-    const { mcp_config: config } = (
-      JSON.parse(text) as {
-        server: { mcp_config: { args: string[]; env: Record<string, string> } };
-      }
-    ).server;
-    const fill = (value: string) =>
-      // biome-ignore lint/suspicious/noTemplateCurlyInString: the manifest's placeholders, filled in as Claude Desktop does.
-      value.replaceAll("${__dirname}", installed).replaceAll("${user_config.key}", key);
-    const client = new Client({ name: "claude-ai", version: "1" });
-    await client.connect(
-      new StdioClientTransport({
-        // Claude Desktop's own Node.js; here, the one running the tests.
-        command: process.execPath,
-        args: config.args.map(fill),
-        env: Object.fromEntries(
-          Object.entries(config.env).map(([name, value]) => [name, fill(value)]),
-        ),
+  ).server;
+  const fill = (value: string) =>
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: the manifest's placeholders, filled in as Claude Desktop does.
+    value.replaceAll("${__dirname}", installed).replaceAll("${user_config.key}", key);
+  const client = new Client({ name: "claude-ai", version: "1" });
+  await client.connect(
+    new StdioClientTransport({
+      // Claude Desktop's own Node.js; here, the one running the tests.
+      command: process.execPath,
+      args: config.args.map(fill),
+      env: Object.fromEntries(
+        Object.entries(config.env).map(([name, value]) => [name, fill(value)]),
+      ),
+    }),
+  );
+  try {
+    const outline = answer(await client.callTool({ name: "outline", arguments: {} }));
+    const added = answer(
+      await client.callTool({
+        name: "addNode",
+        arguments: {
+          location: { kind: "page", pageId: outline.data?.homePageId },
+          type: "Hero",
+          values: { title: "Fresh bread every morning" },
+          index: 0,
+        },
       }),
     );
-    try {
-      const outline = answer(await client.callTool({ name: "outline", arguments: {} }));
-      const added = answer(
-        await client.callTool({
-          name: "addNode",
-          arguments: {
-            location: { kind: "page", pageId: outline.data?.homePageId },
-            type: "Hero",
-            values: { title: "Fresh bread every morning" },
-            index: 0,
-          },
-        }),
-      );
-      expect(added).toMatchObject({ status: "done", label: "AI (Claude Desktop): Added Hero" });
-      await expect(dialog().getByText("Connected", { exact: true })).toBeVisible();
-    } finally {
-      await client.close();
-    }
+    expect(added).toMatchObject({ status: "done", label: "AI (Claude Desktop): Added Hero" });
+    await expect(dialog().getByText("Connected", { exact: true })).toBeVisible();
   } finally {
-    rmSync(installed, { recursive: true, force: true });
+    await client.close();
   }
 
   // Removed, its extension goes with it.
   await shown.getByRole("button", { name: "Done" }).click();
   await dialog().getByRole("button", { name: "Remove “Claude Desktop”…" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
+  await answerQuestion(
+    page.getByRole("alertdialog"),
+    "Remove",
+    "The question “Remove Claude Desktop?”",
+  );
   await expect(dialog().getByText("No AI apps yet.")).toBeVisible();
   expect(existsSync(file)).toBe(false);
 });
 
 /** Adds "Another app" called `name` in AI apps…, turned on: its address and key. */
 /** Adds the app chosen in *Which app?* by `choice`, under the name offered, and shows its key. */
-async function addFromChoice(choice: string, name: string) {
+async function addFromChoice(app: WebforgeApp, choice: string, name: string) {
   await chooseFromMenu(app, page, "File", "AI Apps…");
   const allow = dialog().getByRole("checkbox", { name: "Let AI apps connect" });
   if (!(await allow.isChecked())) await allow.click();
@@ -302,7 +301,9 @@ async function addFromChoice(choice: string, name: string) {
   return shown;
 }
 
-test("VS Code installs through its link, which has no key: the key VS Code asks for connects it (5.13)", async () => {
+test("VS Code installs through its link, which has no key: the key VS Code asks for connects it (5.13)", async ({
+  app,
+}) => {
   needsKeychain(
     "an app's key is kept in the OS keychain, Windows' and macOS's (ADR 0006 §5, ADR 0021)",
   );
@@ -316,7 +317,7 @@ test("VS Code installs through its link, which has no key: the key VS Code asks 
       },
     });
   });
-  const shown = await addFromChoice("VS Code (GitHub Copilot)", "VS Code");
+  const shown = await addFromChoice(app, "VS Code (GitHub Copilot)", "VS Code");
   const [key] = await shown.locator("dd code").allTextContents();
   if (key === undefined) throw new Error("no key shown");
   await shown.getByRole("button", { name: "Install in VS Code" }).click();
@@ -342,11 +343,13 @@ test("VS Code installs through its link, which has no key: the key VS Code asks 
   await client.close();
 });
 
-test("Claude Code's command has no key: with the key in its variable, it connects (5.13)", async () => {
+test("Claude Code's command has no key: with the key in its variable, it connects (5.13)", async ({
+  app,
+}) => {
   needsKeychain(
     "an app's key is kept in the OS keychain, Windows' and macOS's (ADR 0006 §5, ADR 0021)",
   );
-  const shown = await addFromChoice("Claude Code", "Claude Code");
+  const shown = await addFromChoice(app, "Claude Code", "Claude Code");
   // Its three steps (#1245): the add command, the key command for this computer, then the key.
   const [command = "", keyCommand = "", key] = await shown.locator("ol code").allTextContents();
   if (key === undefined) throw new Error("no key shown");
@@ -365,7 +368,10 @@ test("Claude Code's command has no key: with the key in its variable, it connect
   await client.close();
 });
 
-async function pairAnotherApp(name: string): Promise<{ address: string; key: string }> {
+async function pairAnotherApp(
+  app: WebforgeApp,
+  name: string,
+): Promise<{ address: string; key: string }> {
   await chooseFromMenu(app, page, "File", "AI Apps…");
   const allow = dialog().getByRole("checkbox", { name: "Let AI apps connect" });
   if (!(await allow.isChecked())) await allow.click();
@@ -383,18 +389,19 @@ async function pairAnotherApp(name: string): Promise<{ address: string; key: str
   return { address, key };
 }
 
-test("an AI app's brief opens the quick start filled in; Create makes the site, closing it nothing (4.12a)", async () => {
+test("an AI app's brief opens the quick start filled in; Create makes the site, closing it nothing (4.12a)", async ({
+  app,
+  folder,
+}) => {
   // A brief left open for the request's 25 s, to answer `waiting` (#2032).
   test.setTimeout(120_000);
   needsKeychain(
     "an app's key is kept in the OS keychain, Windows' and macOS's (ADR 0006 §5, ADR 0021)",
   );
-  const { address, key } = await pairAnotherApp("Test client");
+  const { address, key } = await pairAnotherApp(app, "Test client");
   const client = await connect(address, key);
-  const dir = mkdtempSync(join(tmpdir(), "webforge-e2e-brief-"));
-  folders.push(dir);
   try {
-    await stubFileDialogs(app, join(dir, "Rapidfix.wforge"));
+    await stubFileDialogs(app, join(folder, "Rapidfix.wforge"));
     const brief = {
       businessType: "trades",
       businessKind: "AutoRepair",
@@ -461,16 +468,17 @@ test("an AI app's brief opens the quick start filled in; Create makes the site, 
   }
 });
 
-test("an AI app asks for images with its reason; the person chooses them in Add files (4.12b)", async () => {
+test("an AI app asks for images with its reason; the person chooses them in Add files (4.12b)", async ({
+  app,
+  folder,
+}) => {
   needsKeychain(
     "an app's key is kept in the OS keychain, Windows' and macOS's (ADR 0006 §5, ADR 0021)",
   );
-  const { address, key } = await pairAnotherApp("Test client");
+  const { address, key } = await pairAnotherApp(app, "Test client");
   const client = await connect(address, key);
-  const dir = mkdtempSync(join(tmpdir(), "webforge-e2e-media-"));
-  folders.push(dir);
   try {
-    const photo = join(dir, "Workshop.jpg");
+    const photo = join(folder, "Workshop.jpg");
     writeFileSync(photo, heroPhoto());
     await stubFileDialogs(app, photo);
     const asked = page.getByRole("alertdialog", {
@@ -483,7 +491,7 @@ test("an AI app asks for images with its reason; the person chooses them in Add 
       arguments: { reason: "Photos of your workshop" },
     });
     await expect(asked.getByText("Its reason: “Photos of your workshop”")).toBeVisible();
-    await asked.getByRole("button", { name: "Add Files…" }).click();
+    await answerQuestion(asked, "Add Files…", "The request for files");
     const added = answer(await request) as unknown as {
       status: string;
       data: { added: { id: string; fileName: string; kind: string }[] };
@@ -526,7 +534,7 @@ test("an AI app asks for images with its reason; the person chooses them in Add 
     await expect
       .poll(() => thumbnail.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth))
       .toBeGreaterThan(0);
-    await allowLogo.getByRole("button", { name: "Allow", exact: true }).click();
+    await answerQuestion(allowLogo, "Allow", "The question to allow the logo", { exact: true });
     expect(answer(await logo)).toMatchObject({ status: "done" });
     expect(answer(await client.callTool({ name: "settings", arguments: {} }))).toMatchObject({
       data: { general: { logo: added.data.added[0]?.id } },
@@ -538,7 +546,7 @@ test("an AI app asks for images with its reason; the person chooses them in Add 
       arguments: { reason: "Photos of your team" },
     });
     await expect(asked.getByText("Its reason: “Photos of your team”")).toBeVisible();
-    await asked.getByRole("button", { name: "Not Now" }).click();
+    await answerQuestion(asked, "Not Now", "The request for files");
     expect(answer(await notNow)).toMatchObject({ status: "declined" });
     expect(
       answer(await client.callTool({ name: "requestMedia", arguments: { reason: "Photos" } })),
@@ -551,18 +559,19 @@ test("an AI app asks for images with its reason; the person chooses them in Add 
   }
 });
 
-test("files chosen in Add files after an app's timeouts still reach it, through mediaStatus (#1252)", async () => {
+test("files chosen in Add files after an app's timeouts still reach it, through mediaStatus (#1252)", async ({
+  app,
+  folder,
+}) => {
   needsKeychain(
     "an app's key is kept in the OS keychain, Windows' and macOS's (ADR 0006 §5, ADR 0021)",
   );
   // Past main's 75 s for a command and a client's 60 s, as the trial's three minutes were.
   test.setTimeout(180_000);
-  const { address, key } = await pairAnotherApp("Test client");
+  const { address, key } = await pairAnotherApp(app, "Test client");
   const client = await connect(address, key);
-  const dir = mkdtempSync(join(tmpdir(), "webforge-e2e-media-"));
-  folders.push(dir);
   try {
-    const photo = join(dir, "Workshop.jpg");
+    const photo = join(folder, "Workshop.jpg");
     writeFileSync(photo, heroPhoto());
     // Add files stays open until the test closes it, as a person choosing pictures keeps it.
     await app.evaluate(({ dialog }, path) => {
@@ -584,7 +593,7 @@ test("files chosen in Add files after an app's timeouts still reach it, through 
       name: "requestMedia",
       arguments: { reason: "Photos of your workshop" },
     });
-    await asked.getByRole("button", { name: "Add Files…" }).click();
+    await answerQuestion(asked, "Add Files…", "The request for files");
     // Within the client's minute: waiting, with the request's id.
     const waiting = answer(await request) as unknown as {
       status: string;
@@ -646,15 +655,16 @@ const drawn = (site: Page, css: string) =>
     return { r, g, b };
   }, css);
 
-test("Rapidfix: an AI app builds a garage's site from a brief and one plan, with its refusals (4.12b, AIB-9)", async () => {
+test("Rapidfix: an AI app builds a garage's site from a brief and one plan, with its refusals (4.12b, AIB-9)", async ({
+  app,
+  folder,
+}) => {
   needsKeychain(
     "an app's key is kept in the OS keychain, Windows' and macOS's (ADR 0006 §5, ADR 0021)",
   );
   test.setTimeout(300_000);
-  const { address, key } = await pairAnotherApp("Test client");
+  const { address, key } = await pairAnotherApp(app, "Test client");
   const client = await connect(address, key);
-  const dir = mkdtempSync(join(tmpdir(), "webforge-e2e-rapidfix-"));
-  folders.push(dir);
   // The preview opens in the test's browser, not the person's.
   await app.evaluate(({ shell }) => {
     const opened: string[] = [];
@@ -667,7 +677,7 @@ test("Rapidfix: an AI app builds a garage's site from a brief and one plan, with
   });
   const browser = await chromium.launch();
   try {
-    await stubFileDialogs(app, join(dir, "Rapidfix.wforge"));
+    await stubFileDialogs(app, join(folder, "Rapidfix.wforge"));
 
     // The prompt the person starts from, with their description.
     const prompt = await client.getPrompt({
@@ -693,10 +703,7 @@ test("Rapidfix: an AI app builds a garage's site from a brief and one plan, with
       data: { created: true, name: RAPIDFIX.name },
     });
     await waitForCanvas(page);
-    await page
-      .getByRole("region", { name: "Left panels" })
-      .getByRole("tab", { name: "Undo History" })
-      .click();
+    await editor(page).left.getByRole("tab", { name: "Undo History" }).click();
 
     // 2. What it has: the pages, by title.
     const outline = answer(
@@ -768,7 +775,7 @@ test("Rapidfix: an AI app builds a garage's site from a brief and one plan, with
       "Sections and elements: 1 added, 3 changed, 0 moved, 3 removed.",
     );
     // Allow alone: a paired app's question also offers to let it work without asking (5.35).
-    await allow.getByRole("button", { name: "Allow", exact: true }).click();
+    await answerQuestion(allow, "Allow", "The question to allow the site's build", { exact: true });
     expect(answer(await build)).toEqual({
       status: "done",
       label: "AI (Test client): Build the Rapidfix site",

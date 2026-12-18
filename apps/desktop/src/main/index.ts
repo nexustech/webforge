@@ -1,7 +1,7 @@
 import { Worker } from "node:worker_threads";
 import * as electron from "electron";
 import { startApp } from "./app.js";
-import { startCrashReports } from "./crash-wiring.js";
+import { startCrashReports } from "./diagnostics/crash-wiring.js";
 import { setLogSink } from "./log.js";
 import { fileLogSink } from "./log-file.js";
 import { recoveryDialogs } from "./recovery-dialogs.js";

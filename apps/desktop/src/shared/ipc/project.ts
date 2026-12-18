@@ -1,7 +1,6 @@
 import {
   editorModeSchema,
   SITE_NAME_MAX,
-  type SiteDocumentChange,
   siteCheckIgnoredSchema,
   siteDocSchema,
   siteDocumentChangeSchema,
@@ -9,6 +8,8 @@ import {
 } from "@webforge/model";
 import { businessDetailsSchema, pageChoicesSchema, TEMPLATE_IDS } from "@webforge/templates";
 import { z } from "zod";
+import type { DomainApi } from "../ipc-api.js";
+import type { IpcEvent } from "../ipc-event.js";
 
 /**
  * Which opening of a site a renderer was loaded for (R6): a new random id each time a site is
@@ -43,6 +44,8 @@ const projectFailureReasonSchema = z.enum([
   "corrupt",
   "unexpected-schema",
   "newer-format",
+  /** A site saved by a prerelease before the site format's floor (5.53). */
+  "older-format",
   /** A site's ZIP (4.7) larger than a ZIP file holds. */
   "too-large",
   "unknown",
@@ -121,12 +124,36 @@ const readSiteResultSchema = z.discriminatedUnion("status", [
   z.strictObject({ status: z.literal("none") }),
   /** A new site without documents yet; the editor creates its first pages and commits them. */
   z.strictObject({ status: z.literal("empty") }),
-  /** The documents don't make a valid site, or use a newer site format. */
-  z.strictObject({ status: z.literal("failed"), reason: z.enum(["invalid", "newer-format"]) }),
+  /** The documents don't make a valid site, or use a newer site format, or one before the floor. */
+  z.strictObject({
+    status: z.literal("failed"),
+    reason: z.enum(["invalid", "newer-format", "older-format"]),
+  }),
 ]);
 
 /** Outcome of reading the open site's documents. */
 export type ReadSiteResult = z.infer<typeof readSiteResultSchema>;
+
+/**
+ * Why a call can't use the site it names (R6, #1988): none is open, or another has opened since the
+ * renderer loaded (`stale-session`), as when a hand-off replaced it. Declared once: a call that
+ * fails only for these, plus its own reasons, uses {@link siteFailure}, and longer lists spread
+ * these in.
+ */
+export const STALE_REASONS = ["no-site", "stale-session"] as const;
+
+/** One of {@link STALE_REASONS}. */
+export type StaleReason = (typeof STALE_REASONS)[number];
+
+/**
+ * The failed answer of a call about the open site: one of {@link STALE_REASONS}, then the call's
+ * own reasons `extra`, in that order, and no other.
+ */
+export const siteFailure = <const E extends readonly string[]>(...extra: E) =>
+  z.strictObject({
+    status: z.literal("failed"),
+    reason: z.enum([...STALE_REASONS, ...extra]),
+  });
 
 /**
  * Why saving changes failed: no site open, another site opened since the renderer loaded
@@ -135,8 +162,7 @@ export type ReadSiteResult = z.infer<typeof readSiteResultSchema>;
  * error.
  */
 export const COMMIT_FAILURES = [
-  "no-site",
-  "stale-session",
+  ...STALE_REASONS,
   "read-only",
   "invalid",
   "no-copy",
@@ -196,10 +222,7 @@ export type SiteUiChange = z.infer<typeof siteUiChangeSchema>;
 /** Outcome of remembering the editor state with the open site. */
 const uiStateResultSchema = z.discriminatedUnion("status", [
   z.strictObject({ status: z.literal("saved") }),
-  z.strictObject({
-    status: z.literal("failed"),
-    reason: z.enum(["no-site", "stale-session", "read-only", "unknown"]),
-  }),
+  siteFailure("read-only", "unknown"),
 ]);
 
 /** Outcome of remembering the editor state with the open site. */
@@ -284,21 +307,21 @@ export type NewSiteRequest = z.infer<typeof newSiteRequestSchema>;
 export const projectEvents = {
   chosen: { channel: "project:chosen", args: z.tuple([]) },
   asking: { channel: "project:asking", args: z.tuple([]) },
-} as const;
+} as const satisfies Record<string, IpcEvent>;
 
-/** The channel of one of {@link projectEvents}: all main may tell the window of an open (#1788). */
-export type ProjectEventChannel = (typeof projectEvents)[keyof typeof projectEvents]["channel"];
+/** One of {@link projectEvents}: all main may tell the window of an open (#1788). */
+export type ProjectEvent = (typeof projectEvents)[keyof typeof projectEvents];
 
 /** IPC channels of the `project` domain (`project:*`). */
 export const projectChannels = {
   /** Asks where to save a new site (save dialog in main), creates it and makes it current. */
-  createProject: {
+  create: {
     channel: "project:create",
     request: z.tuple([newSiteRequestSchema]),
     response: projectResultSchema,
   },
   /** Asks which site to open (open dialog in main) and makes it current. */
-  openProject: {
+  open: {
     channel: "project:open",
     request: z.tuple([]),
     response: projectResultSchema,
@@ -307,7 +330,7 @@ export const projectChannels = {
    * Saves a copy of the open site as a ZIP (4.7, F-SITE-5): its last changes first, then where
    * the person chooses in a save dialog. `canceled` once another site has opened (#663).
    */
-  saveSiteZip: {
+  saveZip: {
     channel: "project:save-zip",
     request: z.tuple([sessionIdSchema]),
     response: saveSiteZipResultSchema,
@@ -332,7 +355,7 @@ export const projectChannels = {
    * Asks which site's ZIP to open (open dialog in main), checks it, asks where to save it as a new
    * site (save dialog) and makes that current (4.7).
    */
-  openSiteZip: {
+  openZip: {
     channel: "project:open-zip",
     request: z.tuple([]),
     response: projectResultSchema,
@@ -351,13 +374,13 @@ export const projectChannels = {
    * and its canvas kept for the Recent list first, as before another site replaces it. Nothing for
    * an opening another has replaced (#663).
    */
-  closeProject: {
+  close: {
     channel: "project:close",
     request: z.tuple([sessionIdSchema]),
     response: z.null(),
   },
   /** The site that is open, or `null`. */
-  getCurrentProject: {
+  getCurrent: {
     channel: "project:get-current",
     request: z.tuple([]),
     response: projectSummarySchema.nullable(),
@@ -369,122 +392,88 @@ export const projectChannels = {
     response: readSiteResultSchema,
   },
   /**
-   * Saves changed documents of the open site in one transaction (autosave). The main process
-   * applies them to the site it holds and saves only if the result is a valid site.
+   * Saves changed documents of the open site in one transaction (autosave), if it is still the
+   * opening `sessionId` names. The main process applies them to the site it holds and saves only
+   * if the result is a valid site.
    */
-  commitSite: {
+  commit: {
     channel: "project:commit",
     request: z.tuple([sessionIdSchema, z.array(siteDocumentChangeSchema).max(10_000)]),
     response: commitResultSchema,
   },
-  /** The open site's editor state (Design or Content mode), or `null` without an open site. */
   /** The Recent list, most recently opened first. */
-  listRecentSites: {
+  listRecent: {
     channel: "project:list-recent",
     request: z.tuple([]),
     response: z.array(recentSiteSchema),
   },
   /** Opens a site from the Recent list by its id; a missing file is taken off the list. */
-  openRecentSite: {
+  openRecent: {
     channel: "project:open-recent",
     request: z.tuple([recentSiteIdSchema]),
     response: projectResultSchema,
   },
   /** Pins a site to the top of the Recent list, or unpins it (2.14b). */
-  pinRecentSite: {
+  pinRecent: {
     channel: "project:pin-recent",
     request: z.tuple([recentSiteIdSchema, z.boolean()]),
     response: z.null(),
   },
   /** Takes a site off the Recent list; its file is untouched. */
-  removeRecentSite: {
+  removeRecent: {
     channel: "project:remove-recent",
     request: z.tuple([recentSiteIdSchema]),
     response: z.null(),
   },
   /** Takes every site off the Recent list but the pinned ones (3.18, Clear Recent). */
-  clearRecentSites: {
+  clearRecent: {
     channel: "project:clear-recent",
     request: z.tuple([]),
     response: z.null(),
   },
+  /** The open site's editor state (Design or Content mode), or `null` without an open site. */
   getUiState: {
     channel: "project:get-ui-state",
     request: z.tuple([]),
     response: siteUiStateSchema.nullable(),
   },
-  /** Remembers the editor state with the open site. */
+  /**
+   * Remembers the editor state with the open site, if it is still the opening `sessionId` names.
+   */
   setUiState: {
     channel: "project:set-ui-state",
     request: z.tuple([sessionIdSchema, siteUiChangeSchema]),
     response: uiStateResultSchema,
   },
+} as const;
+
+/**
+ * The call `window.webforge.app`'s hand-written `onFlushRequest` makes (#1987): the window's answer
+ * to main, never a call of the renderer's own, so it's `internalChannels`' and not a method of the
+ * API. A `project:` call, as it answers for the open site.
+ */
+export const projectInternalChannels = {
   /** The renderer's answer to `app:flush`: every change is saved, the window may close. */
-  projectFlushed: {
+  flushed: {
     channel: "project:flushed",
     request: z.tuple([z.int().positive()]),
     response: z.null(),
   },
-  /** The renderer's answer to `app:site-picture`'s `draw`: whether the home page is drawn (#1175). */
-  sitePictureDrawn: {
-    channel: "project:site-picture-drawn",
-    request: z.tuple([z.int().positive(), z.boolean()]),
-    response: z.null(),
-  },
 } as const;
 
-/** `window.webforge.project`. */
-export interface ProjectApi {
-  /** Shows a save dialog, then creates the site New Site asked for there and opens it. */
-  create(request: NewSiteRequest): Promise<ProjectResult>;
-  /** Shows an open dialog, then opens the chosen site. */
-  open(): Promise<ProjectResult>;
-  /** Saves a copy of the site opened as `sessionId` as a ZIP, where the person chooses (4.7). */
-  saveZip(sessionId: string): Promise<SaveSiteZipResult>;
-  /** The copy the site opened as `sessionId` has from before an update (#1525), if any. */
-  keptCopy(sessionId: string): Promise<KeptCopyInfo>;
-  /** Saves that copy as a site file of its own, where the person chooses (#1525). */
-  saveKeptCopy(sessionId: string): Promise<SaveKeptCopyResult>;
-  /** Opens a site's ZIP the person chooses as a new site, saved where they choose (4.7). */
-  openZip(): Promise<ProjectResult>;
-  /**
-   * Calls `listener` each time the person has chosen a file in `create`'s, `open`'s or
-   * `openZip`'s dialog, before the site is made or opened (#1745); returns how to stop.
-   */
-  onChosen(listener: () => void): () => void;
-  /**
-   * Calls `listener` each time main asks the person something again before the site is made or
-   * opened (#1788): the window hides its notice until the next `onChosen`. Returns how to stop.
-   */
-  onAsking(listener: () => void): () => void;
-  /**
-   * The quick start's *Tell us about your business* for the site opened as `sessionId`, once
-   * (QS-7): `null` for another opening, or once taken.
-   */
-  takeBusinessAbout(sessionId: string): Promise<string | null>;
-  /** The site that is open, or `null`. */
-  getCurrent(): Promise<ProjectSummary | null>;
-  /** The open site's documents as one validated site. */
-  readSite(): Promise<ReadSiteResult>;
-  /**
-   * Saves changed documents of the open site, e.g. from `changedDocuments(previous, next)`, if it
-   * is still the opening `sessionId` names.
-   */
-  commit(sessionId: string, changes: readonly SiteDocumentChange[]): Promise<CommitResult>;
-  /** The open site's editor state (Design or Content mode), or `null` without an open site. */
-  getUiState(): Promise<SiteUiState | null>;
-  /** The start screen's Recent list. */
-  listRecent(): Promise<RecentSite[]>;
-  /** Opens a site from the Recent list. */
-  openRecent(id: string): Promise<ProjectResult>;
-  /** Pins a site to the top of the Recent list, or unpins it. */
-  pinRecent(id: string, pinned: boolean): Promise<null>;
-  /** Takes a site off the Recent list. */
-  removeRecent(id: string): Promise<null>;
-  /** Takes every unpinned site off the Recent list. */
-  clearRecent(): Promise<null>;
-  /** Closes the site opened as `sessionId`, saved first (File › Close Site, #1016). */
-  close(sessionId: string): Promise<null>;
-  /** Remembers the editor state with the open site, if it is still the opening `sessionId` names. */
-  setUiState(sessionId: string, change: SiteUiChange): Promise<UiStateResult>;
-}
+/** `window.webforge.project`. One method for each of its calls (#1987), and its events. */
+export type ProjectApi = DomainApi<
+  typeof projectChannels,
+  {
+    /**
+     * Calls `listener` each time the person has chosen a file in `create`'s, `open`'s or
+     * `openZip`'s dialog, before the site is made or opened (#1745); returns how to stop.
+     */
+    readonly onChosen: (listener: () => void) => () => void;
+    /**
+     * Calls `listener` each time main asks the person something again before the site is made or
+     * opened (#1788): the window hides its notice until the next `onChosen`. Returns how to stop.
+     */
+    readonly onAsking: (listener: () => void) => () => void;
+  }
+>;

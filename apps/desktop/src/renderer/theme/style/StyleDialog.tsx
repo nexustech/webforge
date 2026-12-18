@@ -8,28 +8,35 @@ import {
   TabsTrigger,
   UnsavedChanges,
 } from "@webforge/editor-ui";
-import { plural, t } from "@webforge/i18n";
+import { plural, reason, t } from "@webforge/i18n";
 import type { NodeDoc } from "@webforge/model";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
 import { lookChangeIn } from "../../clipboard/index.js";
+import { ItemCss } from "../../editor/editing/ItemCss.js";
+import type { ItemCssServices } from "../../editor/editing/ItemCssView.js";
 import type { EditorSession } from "../../editor/editor-session.js";
-import { ItemCss } from "../../editor/ItemCss.js";
-import type { ItemCssServices } from "../../editor/ItemCssView.js";
 import { useDocument, useUi } from "../../editor/use-document.js";
 import { type PreferencesStore, usePreferences } from "../../shell/preferences-store.js";
 import { PreviewStrip, StylingFrame } from "../StylingFrame.js";
+import type { ThemeAsks } from "../theme-edits.js";
 import { StyleGroups } from "./StyleGroups.js";
 import {
   applyStyle,
   cancelStyle,
   STYLE_SCOPES,
-  type StyleAsks,
   type StyleScope,
   styledItemIn,
 } from "./style-apply.js";
 import type { StyleDialogState } from "./style-state.js";
+
+/** The item drawn on a device, in the site's theme, by the canvas's CSS compiler. */
+export type StylePreviews = (
+  node: NodeDoc,
+  device: "desktop" | "mobile",
+  note: boolean,
+) => ReactNode;
 
 /** Props of {@link StyleDialog}. */
 export type StyleDialogProps = {
@@ -38,13 +45,11 @@ export type StyleDialogProps = {
   /** The editor level: Advanced mode adds the *CSS* tab (3.14). */
   readonly preferences: PreferencesStore;
   /** What applying asks with: D7 beyond the page, a theme's name. */
-  readonly asks?: StyleAsks | undefined;
-  /** The item drawn on a device, in the site's theme; none without a CSS compiler. */
-  readonly itemPreviews?:
-    | ((node: NodeDoc, device: "desktop" | "mobile", note: boolean) => ReactNode)
-    | undefined;
-  /** The *CSS* tab beside the groups in Advanced mode (3.14); none without it. */
-  readonly itemCss?: ItemCssServices | undefined;
+  readonly asks: ThemeAsks;
+  /** The item drawn on a device, in the site's theme, by the canvas's CSS compiler. */
+  readonly itemPreviews: StylePreviews;
+  /** The *CSS* tab beside the groups in Advanced mode (3.14). */
+  readonly itemCss: ItemCssServices;
 };
 
 /**
@@ -135,7 +140,7 @@ function OpenStyleDialog({
         preview={
           <PreviewStrip
             label={t("style.preview")}
-            draw={(device, first) => itemPreviews?.(node, device, first)}
+            draw={(device, first) => itemPreviews(node, device, first)}
           />
         }
         actions={
@@ -150,10 +155,12 @@ function OpenStyleDialog({
               onChange={(next) => state.setState({ scope: next })}
             />
             <div className="ml-auto flex gap-2">
-              <DialogCancel disabled={busy} onClick={cancel}>
+              {/* The way out is never off (#2187): while Apply works, a question of its own over
+                  the dialog, it waits, as Esc and the X do. */}
+              <DialogCancel onClick={() => (busy ? undefined : cancel())}>
                 {t("style.cancel")}
               </DialogCancel>
-              <Button disabled={busy} onClick={apply}>
+              <Button unavailable={busy && reason("style.applying")} onClick={apply}>
                 {t("style.apply")}
               </Button>
             </div>
@@ -164,7 +171,7 @@ function OpenStyleDialog({
         {/* The groups, as wide as the dialog: the Appearance fields, and 3.13b's groups in
             StyleGroups; in Advanced mode, the item's CSS in a tab beside them (3.14). */}
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-md border border-border">
-          {advanced && itemCss !== undefined ? (
+          {advanced ? (
             <Tabs defaultValue="style" className="min-h-0 flex-1">
               <TabsList aria-label={t("style.tabs")}>
                 <TabsTrigger value="style">{t("editPanel.style")}</TabsTrigger>

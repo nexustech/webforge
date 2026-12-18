@@ -1,20 +1,16 @@
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
   Button,
+  Check,
+  ConfirmDialog,
+  Loading,
   PasswordInput,
   Select,
   useUnsavedChanges,
 } from "@webforge/editor-ui";
 import { reason, t } from "@webforge/i18n";
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import type { AssistantApi, AssistantModel, AssistantStatus } from "../../shared/ipc/assistant.js";
+import { useLoaded } from "../editor/use-loaded.js";
 import { reportFailure } from "../log.js";
 import { errorKey } from "./error-actions.js";
 import { money } from "./money.js";
@@ -45,7 +41,6 @@ function labelOf(model: AssistantModel): string {
  */
 export function ModelSection({ status, api, onStatus }: ModelSectionProps) {
   const id = useId();
-  const [models, setModels] = useState<readonly AssistantModel[] | string | undefined>(undefined);
   const [pricey, setPricey] = useState<AssistantModel | undefined>(undefined);
   const [warning, setWarning] = useState(false);
   const [key, setKey] = useState("");
@@ -59,24 +54,18 @@ export function ModelSection({ status, api, onStatus }: ModelSectionProps) {
   // The list again whenever the provider, the sign-in, the key or what it may offer changes, never
   // the old provider's list in the meantime: main takes any id, so picking from it would save a
   // model the new provider doesn't have.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: main's list depends on `provider` and `allowing`, which the effect doesn't read.
-  useEffect(() => {
-    setModels(undefined);
-    if (!ready) return;
-    let current = true;
-    void api
-      .models()
-      .then((answer) => {
-        if (current) setModels(answer.status === "ok" ? answer.models : answer.status);
-      })
-      .catch((error: unknown) => {
-        reportFailure("assistant.models", error);
-        if (current) setModels("failed");
-      });
-    return () => {
-      current = false;
-    };
-  }, [api, ready, provider, allowing]);
+  const listed = useLoaded(ready ? [api, provider, allowing] : undefined, () => api.models(), {
+    context: "assistant.models",
+  });
+  // The provider's models, what went wrong, or nothing yet.
+  const models =
+    listed.status === "loading"
+      ? undefined
+      : listed.status === "failed"
+        ? "failed"
+        : listed.value.status === "ok"
+          ? listed.value.models
+          : listed.value.status;
   /** Changes a setting in main, keeping the status it answers. */
   const change = (settings: Parameters<AssistantApi["update"]>[0]) =>
     void api
@@ -95,7 +84,7 @@ export function ModelSection({ status, api, onStatus }: ModelSectionProps) {
       {!ready ? (
         <p className="m-0 text-xs text-muted-foreground">{t("assistant.model.signInFirst")}</p>
       ) : models === undefined ? (
-        <p className="m-0 text-xs text-muted-foreground">{t("assistant.loading")}</p>
+        <Loading className="items-start text-xs">{t("assistant.loading")}</Loading>
       ) : typeof models === "string" ? (
         <p role="alert" className="m-0 text-xs text-destructive-text">
           {t(errorKey(models, status.provider.kind))}
@@ -126,37 +115,21 @@ export function ModelSection({ status, api, onStatus }: ModelSectionProps) {
         <summary className="cursor-pointer">{t("assistant.model.advanced")}</summary>
         <div className="mt-2 flex flex-col gap-2">
           {/* AIA-5's Review before applying (6.9e): a reply's changes wait for Apply Changes. */}
-          <label className="flex items-start gap-2">
-            <input
-              type="checkbox"
-              checked={status.reviewBeforeApplying}
-              className="mt-0.5 accent-primary"
-              onChange={(event) => change({ reviewBeforeApplying: event.currentTarget.checked })}
-            />
-            <span className="flex flex-col">
-              {t("assistant.model.reviewBeforeApplying")}
-              <span className="text-muted-foreground">
-                {t("assistant.model.reviewBeforeApplyingHint")}
-              </span>
-            </span>
-          </label>
-          <label className="flex items-start gap-2">
-            <input
-              type="checkbox"
-              checked={status.allowRetainingModels}
-              className="mt-0.5 accent-primary"
-              onChange={(event) => {
-                if (event.currentTarget.checked) setWarning(true);
-                else change({ allowRetainingModels: false });
-              }}
-            />
-            <span className="flex flex-col">
-              {t("assistant.model.allowRetaining")}
-              <span className="text-muted-foreground">
-                {t("assistant.model.allowRetainingHint")}
-              </span>
-            </span>
-          </label>
+          <Check
+            label={t("assistant.model.reviewBeforeApplying")}
+            hint={t("assistant.model.reviewBeforeApplyingHint")}
+            checked={status.reviewBeforeApplying}
+            onChange={(checked) => change({ reviewBeforeApplying: checked })}
+          />
+          <Check
+            label={t("assistant.model.allowRetaining")}
+            hint={t("assistant.model.allowRetainingHint")}
+            checked={status.allowRetainingModels}
+            onChange={(checked) => {
+              if (checked) setWarning(true);
+              else change({ allowRetainingModels: false });
+            }}
+          />
           {status.provider.kind === "openrouter" ? (
             <form
               className="flex items-end gap-2"
@@ -201,52 +174,33 @@ export function ModelSection({ status, api, onStatus }: ModelSectionProps) {
           )}
         </div>
       </details>
-      <AlertDialog
+      <ConfirmDialog
         open={pricey !== undefined}
-        onOpenChange={(open) => open || setPricey(undefined)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("assistant.model.priceyTitle")}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t("assistant.model.priceyBody", {
-                model: pricey?.name ?? "",
-                cost: money(pricey?.perReplyUsd ?? 0),
-              })}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("assistant.model.cancel")}</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                if (pricey !== undefined) change({ modelId: pricey.id });
-                setPricey(undefined);
-              }}
-            >
-              {t("assistant.model.usePricey")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-      <AlertDialog open={warning} onOpenChange={setWarning}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("assistant.model.retainingTitle")}</AlertDialogTitle>
-            <AlertDialogDescription>{t("assistant.model.retainingBody")}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("assistant.model.cancel")}</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                change({ allowRetainingModels: true });
-                setWarning(false);
-              }}
-            >
-              {t("assistant.model.allowRetainingConfirm")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={t("assistant.model.priceyTitle")}
+        description={t("assistant.model.priceyBody", {
+          model: pricey?.name ?? "",
+          cost: money(pricey?.perReplyUsd ?? 0),
+        })}
+        confirm={t("assistant.model.usePricey")}
+        cancel={t("assistant.model.cancel")}
+        onConfirm={() => {
+          if (pricey !== undefined) change({ modelId: pricey.id });
+          setPricey(undefined);
+        }}
+        onCancel={() => setPricey(undefined)}
+      />
+      <ConfirmDialog
+        open={warning}
+        title={t("assistant.model.retainingTitle")}
+        description={t("assistant.model.retainingBody")}
+        confirm={t("assistant.model.allowRetainingConfirm")}
+        cancel={t("assistant.model.cancel")}
+        onConfirm={() => {
+          change({ allowRetainingModels: true });
+          setWarning(false);
+        }}
+        onCancel={() => setWarning(false)}
+      />
     </section>
   );
 }

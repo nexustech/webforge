@@ -1,5 +1,7 @@
 import type { Decorator, Meta, StoryObj } from "@storybook/react-vite";
-import { Dialog, DialogContent } from "@webforge/editor-ui";
+import { Dialog, DialogContent, LOADING_DELAY_MS } from "@webforge/editor-ui";
+import { t } from "@webforge/i18n";
+import { screen, waitFor } from "storybook/test";
 import { type NetlifyDestinationApi, NetlifyDestinationForm } from "./NetlifyDestinationForm.js";
 
 /** A Netlify account with two sites, the second with visitor access on. */
@@ -81,5 +83,22 @@ export const VisitorAccess: Story = {
       siteId: "7a1b2c3d-1111-4222-8333-444455556666",
       signedIn: true,
     },
+  },
+};
+
+/** The account's sites still being read, past the one delay: the shared loading line (#2009). */
+export const ReadingSites: Story = {
+  args: {
+    netlify: { ...netlify, sites: () => new Promise(() => undefined) },
+    editing: {
+      id: "c0ffee00-1111-4222-8333-444455556666",
+      name: "Rosa's Bakery on Netlify",
+      siteId: "3d3f0a5e-1111-4222-8333-444455556666",
+      signedIn: true,
+    },
+  },
+  play: async () => {
+    await new Promise((resolve) => setTimeout(resolve, LOADING_DELAY_MS));
+    await waitFor(() => screen.getByText(t("publish.netlify.loadingSites")));
   },
 };

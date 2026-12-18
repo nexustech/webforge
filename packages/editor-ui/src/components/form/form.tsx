@@ -2,24 +2,24 @@ import { t } from "@webforge/i18n";
 import { type ReactNode, useId } from "react";
 import { cn } from "../../lib/cn.js";
 import { Checkbox } from "../ui/checkbox.js";
+import { choiceChipClass } from "../ui/choice-chip.js";
 import { FileName } from "../ui/file-name.js";
 import { Input } from "../ui/input.js";
 import { Textarea } from "../ui/textarea.js";
 import { WithTooltip } from "../ui/tooltip.js";
-import { choiceChipClass } from "./choice-chip.js";
 
 /**
  * What a form control gets from its {@link Field}: the id its label points at, and what describes
  * it (the hint, then the error) and marks it invalid while there is an error.
  */
-export type FieldControlProps = {
+type FieldControlProps = {
   readonly id: string;
   readonly "aria-describedby"?: string;
   readonly "aria-invalid"?: true;
 };
 
 /** The DOM ids of a {@link Field}'s label, and of its hint and error while it shows them. */
-export type FieldIds = {
+type FieldIds = {
   readonly labelId: string;
   readonly hintId?: string;
   readonly errorId?: string;

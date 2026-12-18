@@ -47,7 +47,7 @@ export type ConfirmPicture = { readonly label: string; readonly mediaId: MediaId
  * How a change is to be allowed (5.35, UA-2): `unasked`, made without a question, as the app works
  * without asking; else asked, offering with `offerUnasked` to let the app work without asking.
  */
-export type ConfirmOptions = {
+type ConfirmOptions = {
   readonly unasked?: boolean;
   readonly offerUnasked?: (() => void) | undefined;
 };
@@ -151,5 +151,5 @@ export type CommandResult =
     }
   | { readonly status: Refusal; readonly message: string };
 
-/** A page, and an element on it, that a command changed. */
-type CommandTarget = { readonly pageId: string; readonly nodeId?: string };
+/** A page, and an element on it, that a command changes: a plan's and its result's (#1990). */
+export type CommandTarget = { readonly pageId: string; readonly nodeId?: string };

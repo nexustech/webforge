@@ -1,0 +1,647 @@
+import { join } from "node:path";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { Server } from "@modelcontextprotocol/sdk/server/index.js";
+import { tempDirFactory } from "@webforge/test-utils/vitest";
+import { describe, expect, it, vi } from "vitest";
+import type { AiRequest, AiResponse } from "../../shared/ipc/ai.js";
+import { createCredentialStore } from "../credential-store.js";
+import { reversingCipher } from "../credential-store.test-helper.js";
+import { createJsonStore } from "../json-store.js";
+import { siteChoices } from "../site/site-brief.js";
+import { aiAppsFileSchema, createAiApps, NO_AI_APPS } from "./ai-apps.js";
+import type { McpListener, McpListenerOptions } from "./mcp-listener.js";
+import { answerMainTool, createMcpService } from "./mcp-service.js";
+
+const tempDir = tempDirFactory("webforge-mcp-service-");
+
+/** A service with a fake listener, which takes `busy` ports as taken; the ports drawn in turn. */
+function setUp(
+  busy: readonly number[] = [],
+  drawn: readonly number[] = [50_001, 50_002],
+  refusal = "EADDRINUSE",
+) {
+  const dir = tempDir();
+  const apps = createAiApps(
+    createJsonStore(join(dir, "ai-apps.json"), aiAppsFileSchema, {
+      empty: NO_AI_APPS,
+      onDamaged: "move-aside",
+    }),
+    createCredentialStore(join(dir, "credentials.json"), reversingCipher()),
+  );
+  const listened: McpListenerOptions[] = [];
+  const disconnected: string[] = [];
+  let closed = 0;
+  const listen = vi.fn(async (options: McpListenerOptions): Promise<McpListener> => {
+    if (busy.includes(options.port)) throw Object.assign(new Error("taken"), { code: refusal });
+    listened.push(options);
+    return {
+      port: options.port,
+      connectedApps: () => [],
+      disconnect: async (id) => {
+        disconnected.push(id);
+      },
+      close: async () => {
+        closed += 1;
+      },
+    };
+  });
+  const ports = [...drawn];
+  const saveVersionBefore = vi.fn(async (_name: string): Promise<"saved" | "failed"> => "saved");
+  // The opening of the site open now, by its session id.
+  let opening: string | undefined = "session-1";
+  const ask = vi.fn(
+    async (_request: AiRequest, _appId?: string): Promise<AiResponse> => ({
+      status: "done",
+      data: {},
+    }),
+  );
+  const cancel = vi.fn((_appId: string) => undefined);
+  const changeStatus = vi.fn(
+    (_input: unknown, _appId: string): AiResponse => ({ status: "not-found", message: "none" }),
+  );
+  const clock = { time: 1_000_000 };
+  const briefs = {
+    ask: vi.fn(async () => ({ status: "declined", message: "closed" }) as const),
+    choices: () => ({ status: "done", data: siteChoices([]) }) as const,
+    status: vi.fn(() => ({ status: "not-found", message: "none" }) as const),
+  };
+  const service = createMcpService({
+    apps,
+    ask,
+    cancel,
+    changeStatus,
+    info: { name: "Webforge", version: "1" },
+    saveVersionBefore,
+    opening: () => opening,
+    briefs,
+    listen,
+    drawPort: () => ports.shift() ?? 59_999,
+    now: () => clock.time,
+  });
+  return {
+    apps,
+    service,
+    listen,
+    listened,
+    disconnected,
+    saveVersionBefore,
+    ask,
+    cancel,
+    changeStatus,
+    clock,
+    briefs,
+    closed: () => closed,
+    open: (session: string | undefined) => {
+      opening = session;
+    },
+  };
+}
+
+describe("the MCP service (4.9, ADR 0021)", () => {
+  it("listens on nothing while AI apps is off, as it is at first", async () => {
+    const { service, listen } = setUp();
+
+    await service.start();
+
+    expect(listen).not.toHaveBeenCalled();
+    expect(await service.status()).toEqual({
+      enabled: false,
+      port: null,
+      moved: false,
+      connected: [],
+      unasked: new Map(),
+    });
+  });
+
+  it("listens once on, on a port drawn once and remembered, and stops when off", async () => {
+    const first = setUp();
+    await first.service.setEnabled(true);
+    expect(await first.service.status()).toMatchObject({ enabled: true, port: 50_001 });
+    expect(await first.apps.port()).toBe(50_001);
+
+    await first.service.setEnabled(false);
+    expect(first.closed()).toBe(1);
+    expect(await first.service.status()).toMatchObject({ enabled: false, port: null });
+
+    // Webforge started again: the same port.
+    await first.service.setEnabled(true);
+    expect(first.listened.map(({ port }) => port)).toEqual([50_001, 50_001]);
+  });
+
+  it("draws another port only when the remembered one is taken, and says the apps must be added again", async () => {
+    const { apps, service } = setUp([50_001], [50_002]);
+    await apps.setPort(50_001);
+
+    await service.setEnabled(true);
+
+    expect(await service.status()).toMatchObject({ port: 50_002, moved: true });
+    expect(await apps.port()).toBe(50_002);
+  });
+
+  it("draws another port when Windows has reserved the remembered one (EACCES, 5.6)", async () => {
+    const { apps, service } = setUp([50_001], [50_002], "EACCES");
+    await apps.setPort(50_001);
+
+    await service.setEnabled(true);
+
+    expect(await service.status()).toMatchObject({ port: 50_002, moved: true });
+  });
+
+  it("revokes the keys of apps that connect directly when the port moves, and says so until seen (S27)", async () => {
+    const { apps, service } = setUp([50_001], [50_002]);
+    await apps.setPort(50_001);
+    const cursor = await service.add("Cursor", "other");
+    const claude = await service.add("Claude Desktop", "claude");
+    if (cursor.status !== "paired" || claude.status !== "paired") throw new Error("not paired");
+
+    await service.setEnabled(true);
+
+    // Cursor sent its key to whatever took the old port: it's gone, key and all. Claude Desktop's
+    // bridge checks it's Webforge before sending its key, so it stays.
+    expect((await service.list()).map(({ name }) => name)).toEqual(["Claude Desktop"]);
+    expect(await apps.authenticate(cursor.key)).toBeUndefined();
+    expect(await apps.authenticate(claude.key)).toMatchObject({ name: "Claude Desktop" });
+
+    // Kept in the file, past a restart, until the person has seen it.
+    await service.setEnabled(false);
+    await service.setEnabled(true);
+    expect((await service.status()).moved).toBe(true);
+    await service.seenMoved();
+    expect((await service.status()).moved).toBe(false);
+  });
+
+  it("starts listening as Webforge starts, if AI apps was left on", async () => {
+    const { apps, service } = setUp();
+    await apps.setEnabled(true);
+
+    await service.start();
+
+    expect((await service.status()).port).toBe(50_001);
+  });
+
+  it("cuts a removed app off at once", async () => {
+    const { apps, service, disconnected } = setUp();
+    await service.setEnabled(true);
+    const pairing = await service.add("Claude", "other");
+    if (pairing.status !== "paired") throw new Error("not paired");
+    const { app, key } = pairing;
+
+    await service.remove(app.id);
+
+    expect(disconnected).toEqual([app.id]);
+    expect(await service.list()).toEqual([]);
+    expect(await apps.authenticate(key)).toBeUndefined();
+  });
+
+  it("gives a paired app's proof to its bridge's challenge, and none for an app it doesn't list", async () => {
+    const { apps, service, listened } = setUp();
+    await service.setEnabled(true);
+    const pairing = await service.add("Claude Desktop", "claude");
+    if (pairing.status !== "paired") throw new Error("not paired");
+    const [options] = listened;
+    if (options === undefined) throw new Error("not listening");
+    const stored = vi.spyOn(apps, "proofOf");
+
+    expect(await options.proofOf(pairing.app.id)).toBe(pairing.proof);
+    expect(await service.proofOf(pairing.app.id)).toBe(pairing.proof);
+    // A made-up id never reaches the credential store.
+    stored.mockClear();
+    expect(await options.proofOf("6f1c1b8e-6a43-4f53-9a0b-4a4f8f3c2d11")).toBeNull();
+    expect(stored).not.toHaveBeenCalled();
+
+    await service.remove(pairing.app.id);
+    expect(await options.proofOf(pairing.app.id)).toBeNull();
+  });
+});
+
+/** A client on a new connection of `app` to what the service listens with. */
+async function connection(options: McpListenerOptions, app: { id: string; name: string }) {
+  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+  await options.serverFor(app).connect(serverSide);
+  const client = new Client({ name: "test", version: "1" });
+  await client.connect(clientSide);
+  return client;
+}
+
+describe("an app working without asking (5.35, UA-2)", () => {
+  const claude = { id: "1c2d3e4f-5a6b-4c7d-8e9f-a0b1c2d3e4f5", name: "Claude" };
+  const theme = { name: "setThemeTokens", arguments: { tokens: { spacing: "roomy" } } };
+  /** The commands the window was asked, as main sent them. */
+  const commandsAsked = (ask: ReturnType<typeof setUp>["ask"]) =>
+    ask.mock.calls.map(([request]) => request).filter((request) => request.kind === "command");
+
+  it("says so with the app's commands on the site open now, until its time runs out", async () => {
+    const { service, listened, ask, clock, saveVersionBefore } = setUp();
+    await service.setEnabled(true);
+    const [options] = listened;
+    if (options === undefined) throw new Error("not listening");
+    const client = await connection(options, claude);
+
+    await client.callTool(theme);
+    expect(commandsAsked(ask)[0]).toMatchObject({ appId: claude.id });
+    expect(commandsAsked(ask)[0]).not.toHaveProperty("unasked");
+
+    service.setUnasked(claude.id, 60);
+    expect((await service.status()).unasked).toEqual(new Map([[claude.id, 1_000_000 + 3_600_000]]));
+    await client.callTool(theme);
+    expect(commandsAsked(ask)[1]).toMatchObject({ appId: claude.id, unasked: true });
+    // The version before the app's first change is saved as ever.
+    expect(saveVersionBefore).toHaveBeenCalledOnce();
+
+    // A minute to go: still on. Then its hour is up, and it asks again.
+    clock.time += 59 * 60_000;
+    await client.callTool(theme);
+    expect(commandsAsked(ask)[2]).toMatchObject({ unasked: true });
+    clock.time += 60_000;
+    await client.callTool(theme);
+    expect(commandsAsked(ask)[3]).not.toHaveProperty("unasked");
+    expect((await service.status()).unasked.size).toBe(0);
+  });
+
+  it("ends when the site closes, and reopening it asks again", async () => {
+    const { service, listened, ask, open } = setUp();
+    await service.setEnabled(true);
+    const [options] = listened;
+    if (options === undefined) throw new Error("not listening");
+    const client = await connection(options, claude);
+    service.setUnasked(claude.id, 240);
+
+    open(undefined);
+    expect((await service.status()).unasked.size).toBe(0);
+    // The same site opened again is a new opening: it asks.
+    open("session-2");
+    await client.callTool(theme);
+    expect(commandsAsked(ask)[0]).not.toHaveProperty("unasked");
+    // Nothing is kept with no site open.
+    open(undefined);
+    service.setUnasked(claude.id, 60);
+    open("session-2");
+    expect((await service.status()).unasked.size).toBe(0);
+  });
+
+  it("ends when the person turns it off, or removes the app, and never for a query", async () => {
+    const { service, listened, ask } = setUp();
+    await service.setEnabled(true);
+    const [options] = listened;
+    if (options === undefined) throw new Error("not listening");
+    const client = await connection(options, claude);
+    service.setUnasked(claude.id, 60);
+    await client.callTool({ name: "outline", arguments: {} });
+    expect(ask.mock.calls[0]?.[0]).toEqual({ kind: "query", name: "outline", input: {} });
+
+    service.setUnasked(claude.id, null);
+    await client.callTool(theme);
+    expect(commandsAsked(ask)[0]).not.toHaveProperty("unasked");
+
+    service.setUnasked(claude.id, 60);
+    await service.remove(claude.id);
+    expect((await service.status()).unasked.size).toBe(0);
+  });
+});
+
+describe("an app giving up on a change waiting for the person (5.34, UA-1)", () => {
+  const claude = { id: "app-1", name: "Claude" };
+
+  it("closes the question when the app cancels its request or disconnects, never for a query", async () => {
+    const { service, listened, ask, cancel } = setUp();
+    await service.setEnabled(true);
+    const [options] = listened;
+    if (options === undefined) throw new Error("not listening");
+    // The window asks the person, and answers only once the app's question closes.
+    let close: (response: AiResponse) => void = () => undefined;
+    ask.mockImplementation(async (request) =>
+      request.kind === "query"
+        ? { status: "done", data: {} }
+        : new Promise<AiResponse>((resolve) => {
+            close = resolve;
+          }),
+    );
+
+    const client = await connection(options, claude);
+    const stop = new AbortController();
+    const asked = client.callTool(
+      { name: "setThemeTokens", arguments: { tokens: { spacing: "roomy" } } },
+      undefined,
+      { signal: stop.signal },
+    );
+    await vi.waitFor(() => expect(ask).toHaveBeenCalledOnce());
+    expect(cancel).not.toHaveBeenCalled();
+    stop.abort();
+    await expect(asked).rejects.toThrow();
+    await vi.waitFor(() => expect(cancel).toHaveBeenCalledExactlyOnceWith("app-1"));
+    close({ status: "busy", message: "closed unanswered" });
+
+    // Disconnecting gives up too.
+    const again = await connection(options, claude);
+    void again
+      .callTool({ name: "setThemeTokens", arguments: { tokens: { spacing: "roomy" } } })
+      .catch(() => undefined);
+    await vi.waitFor(() => expect(ask).toHaveBeenCalledTimes(2));
+    await again.close();
+    await vi.waitFor(() => expect(cancel).toHaveBeenCalledTimes(2));
+    close({ status: "busy", message: "closed unanswered" });
+
+    // A query waits on no one: giving up on it closes nothing.
+    const reader = await connection(options, claude);
+    await reader.callTool({ name: "outline", arguments: {} });
+    expect(cancel).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("the version before an AI app's changes (S20)", () => {
+  const claude = { id: "app-1", name: "Claude" };
+
+  it("is saved before an app's first command in each opening of the site, once however often it reconnects, and never for a query (S26)", async () => {
+    const { service, listened, saveVersionBefore, ask, open } = setUp();
+    await service.setEnabled(true);
+    const [options] = listened;
+    if (options === undefined) throw new Error("not listening");
+
+    const first = await connection(options, claude);
+    await first.callTool({ name: "outline", arguments: {} });
+    // Checking a theme change makes none (AS-6).
+    await first.callTool({ name: "checkThemeTokens", arguments: { tokens: { spacing: "roomy" } } });
+    expect(saveVersionBefore).not.toHaveBeenCalled();
+    await first.callTool({ name: "addPage", arguments: { title: "Menu" } });
+    await first.callTool({ name: "addPage", arguments: { title: "Team" } });
+    expect(saveVersionBefore).toHaveBeenCalledExactlyOnceWith("Before Claude's changes");
+    expect(ask).toHaveBeenCalledTimes(4);
+
+    // Reconnecting adds none: the app can't push its own version out with versions (S26).
+    for (let again = 0; again < 3; again++) {
+      const next = await connection(options, claude);
+      await next.callTool({ name: "addPage", arguments: { title: `Shop ${again}` } });
+    }
+    expect(saveVersionBefore).toHaveBeenCalledTimes(1);
+
+    // Another app has its own; another opening of the site, another for each.
+    const other = await connection(options, { id: "app-3", name: "Cursor" });
+    await other.callTool({ name: "addPage", arguments: { title: "Blog" } });
+    expect(saveVersionBefore).toHaveBeenLastCalledWith("Before Cursor's changes");
+    open("session-2");
+    const later = await connection(options, claude);
+    await later.callTool({ name: "addPage", arguments: { title: "News" } });
+    expect(saveVersionBefore).toHaveBeenCalledTimes(3);
+  });
+
+  it("saves none for a plan, valid or not: the person's Allow saves one, so an invalid plan saves nothing (S26)", async () => {
+    const { service, listened, saveVersionBefore, ask } = setUp();
+    await service.setEnabled(true);
+    const [options] = listened;
+    if (options === undefined) throw new Error("not listening");
+    const plan = {
+      title: "Build the site",
+      commands: [{ name: "addPage", input: { title: "Menu" } }],
+    };
+
+    const client = await connection(options, claude);
+    await client.callTool({ name: "plan", arguments: plan });
+    await client.callTool({ name: "plan", arguments: {} });
+    expect(saveVersionBefore).not.toHaveBeenCalled();
+    expect(ask).toHaveBeenCalled();
+    // A single command still takes the app's first version.
+    await client.callTool({ name: "addPage", arguments: { title: "Team" } });
+    expect(saveVersionBefore).toHaveBeenCalledOnce();
+  });
+
+  it("saves none with no site open, and tries again after one that wasn't saved", async () => {
+    const { service, listened, saveVersionBefore, open } = setUp();
+    open(undefined);
+    await service.setEnabled(true);
+    const [options] = listened;
+    if (options === undefined) throw new Error("not listening");
+    const client = await connection(options, claude);
+    await client.callTool({ name: "addPage", arguments: { title: "Team" } });
+    expect(saveVersionBefore).not.toHaveBeenCalled();
+
+    open("session-1");
+    saveVersionBefore.mockResolvedValueOnce("failed");
+    await client.callTool({ name: "addPage", arguments: { title: "Menu" } });
+    await client.callTool({ name: "addPage", arguments: { title: "News" } });
+    await client.callTool({ name: "addPage", arguments: { title: "Shop" } });
+    expect(saveVersionBefore).toHaveBeenCalledTimes(2);
+  });
+
+  it("isn't saved for a brief, which is the app's by its id, not its name (4.12a)", async () => {
+    const { service, listened, saveVersionBefore, briefs } = setUp();
+    await service.setEnabled(true);
+    const [options] = listened;
+    if (options === undefined) throw new Error("not listening");
+
+    // Removed and added again under the same name: another pairing, which can't read the first's.
+    const client = await connection(options, { id: "app-2", name: "Claude" });
+    await client.callTool({ name: "createSiteFromBrief", arguments: {} });
+    await client.callTool({ name: "briefStatus", arguments: { briefId: "brief-1" } });
+
+    expect(saveVersionBefore).not.toHaveBeenCalled();
+    expect(briefs.ask).toHaveBeenCalledWith(expect.anything(), "app-2", expect.anything());
+    expect(briefs.status).toHaveBeenCalledWith(expect.anything(), "app-2");
+  });
+
+  it("asks main's bridge what became of a change, by the app's id, saving nothing (#1364)", async () => {
+    const { service, listened, saveVersionBefore, changeStatus, ask } = setUp();
+    await service.setEnabled(true);
+    const [options] = listened;
+    if (options === undefined) throw new Error("not listening");
+
+    const client = await connection(options, { id: "app-2", name: "Claude" });
+    await client.callTool({ name: "changeStatus", arguments: { changeId: 3 } });
+
+    expect(changeStatus).toHaveBeenCalledWith({ changeId: 3 }, "app-2");
+    expect(ask).not.toHaveBeenCalled();
+    expect(saveVersionBefore).not.toHaveBeenCalled();
+  });
+
+  it("lets the command run when the version can't be saved", async () => {
+    const { service, listened, saveVersionBefore, ask } = setUp();
+    saveVersionBefore.mockResolvedValue("failed");
+    await service.setEnabled(true);
+    const [options] = listened;
+    if (options === undefined) throw new Error("not listening");
+
+    const client = await connection(options, claude);
+    const result = await client.callTool({ name: "addPage", arguments: { title: "Menu" } });
+
+    expect(result.isError).toBeUndefined();
+    expect(ask).toHaveBeenCalledOnce();
+  });
+});
+
+describe("main's own tools (4.12a)", () => {
+  const main = () => ({
+    briefs: {
+      ask: vi.fn(async (): Promise<AiResponse> => ({ status: "declined", message: "closed" })),
+      choices: vi.fn(() => ({ status: "done", data: siteChoices([]) }) as const),
+      status: vi.fn((): AiResponse => ({ status: "not-found", message: "none" })),
+    },
+    changeStatus: vi.fn((): AiResponse => ({ status: "not-found", message: "none" })),
+  });
+
+  it("answers each by its name", async () => {
+    const each = main();
+    const command = { kind: "command", input: {}, app: "Claude" } as const;
+
+    await answerMainTool(each, { ...command, name: "createSiteFromBrief" }, "app-1");
+    await answerMainTool(each, { kind: "query", name: "siteChoices", input: {} }, "app-1");
+    await answerMainTool(each, { kind: "query", name: "briefStatus", input: {} }, "app-1");
+    await answerMainTool(each, { kind: "query", name: "changeStatus", input: {} }, "app-1");
+
+    expect(each.briefs.ask).toHaveBeenCalledOnce();
+    expect(each.briefs.choices).toHaveBeenCalledOnce();
+    expect(each.briefs.status).toHaveBeenCalledWith({}, "app-1");
+    expect(each.changeStatus).toHaveBeenCalledWith({}, "app-1");
+  });
+
+  it("refuses a name it has no tool for, rather than starting a brief (#978)", async () => {
+    const each = main();
+
+    const answer = await answerMainTool(
+      each,
+      { kind: "command", name: "deleteSite", input: {}, app: "Claude" },
+      "app-1",
+    );
+
+    expect(answer).toEqual({ status: "invalid", message: "There is no such tool." });
+    expect(each.briefs.ask).not.toHaveBeenCalled();
+    expect(each.briefs.choices).not.toHaveBeenCalled();
+    expect(each.briefs.status).not.toHaveBeenCalled();
+    expect(each.changeStatus).not.toHaveBeenCalled();
+  });
+});
+
+describe("the assistant's connection to the tool layer (6.9b, ADR 0026 §1)", () => {
+  it("works with AI apps off, as Assistant, with the command layer's tools and Site Check alone", async () => {
+    const { service, listen, ask, saveVersionBefore } = setUp();
+    const before = vi.fn(async () => undefined);
+    const { client, close } = await service.connectAssistant(before);
+    expect(listen).not.toHaveBeenCalled();
+
+    const names = (await client.listTools()).tools.map((tool) => tool.name);
+    expect(names).toContain("addNode");
+    expect(names).toContain("outline");
+    expect(names).toContain("runSiteCheck");
+    for (const other of ["openPreview", "requestMedia", "createSiteFromBrief", "siteChoices"]) {
+      expect(names).not.toContain(other);
+    }
+    expect(await client.callTool({ name: "openPreview", arguments: {} })).toMatchObject({
+      isError: true,
+    });
+
+    // A command is the assistant's, its safety version left to it; a query and a plan take none.
+    ask.mockResolvedValueOnce({
+      status: "done",
+      label: "AI (Assistant): Added page 'Menu'",
+      entryId: "h1",
+      target: { pageId: "page-1" },
+    });
+    const added = await client.callTool({ name: "addPage", arguments: { title: "Menu" } });
+    expect(ask).toHaveBeenLastCalledWith(
+      { kind: "command", name: "addPage", input: { title: "Menu" }, app: "Assistant" },
+      "assistant",
+      expect.any(Function),
+    );
+    expect(added.content).toEqual([
+      {
+        type: "text",
+        text: JSON.stringify({
+          status: "done",
+          label: "AI (Assistant): Added page 'Menu'",
+          entryId: "h1",
+          target: { pageId: "page-1" },
+        }),
+      },
+    ]);
+    await client.callTool({ name: "outline", arguments: {} });
+    await client.callTool({ name: "plan", arguments: { steps: [] } });
+    expect(before).toHaveBeenCalledTimes(1);
+    expect(saveVersionBefore).not.toHaveBeenCalled();
+    await close();
+  });
+
+  it("sends a held reply's requests to its stage in the window (6.9e)", async () => {
+    const { service, ask } = setUp();
+    const stage = "5d1c2b3a-4f5e-4d6c-8b7a-9e8f7d6c5b4a";
+    const { client, close } = await service.connectAssistant(async () => undefined, stage);
+    await client.callTool({ name: "outline", arguments: {} });
+    await client.callTool({ name: "addPage", arguments: { title: "Menu" } });
+    expect(ask).toHaveBeenNthCalledWith(
+      1,
+      { kind: "query", name: "outline", input: {}, stage },
+      "assistant",
+      expect.any(Function),
+    );
+    expect(ask).toHaveBeenNthCalledWith(
+      2,
+      { kind: "command", name: "addPage", input: { title: "Menu" }, app: "Assistant", stage },
+      "assistant",
+      expect.any(Function),
+    );
+    await close();
+  });
+
+  it("closes its server when the client can't connect (#1028's review)", async () => {
+    const { service } = setUp();
+    const failed = new Error("no connection");
+    const connect = vi.spyOn(Client.prototype, "connect").mockRejectedValueOnce(failed);
+    const close = vi.spyOn(Server.prototype, "close");
+    try {
+      await expect(service.connectAssistant(async () => undefined)).rejects.toBe(failed);
+      expect(close).toHaveBeenCalledOnce();
+    } finally {
+      connect.mockRestore();
+      close.mockRestore();
+    }
+  });
+
+  it("never tells an AI app a command's undo step or what it changed", async () => {
+    const { service, listened, ask } = setUp();
+    await service.setEnabled(true);
+    const [options] = listened;
+    if (options === undefined) throw new Error("not listening");
+    ask.mockResolvedValueOnce({
+      status: "done",
+      label: "AI (Claude): Added page 'Menu'",
+      id: "page-1",
+      entryId: "h1",
+      target: { pageId: "page-1" },
+    });
+    const client = await connection(options, { id: "app-1", name: "Claude" });
+    const added = await client.callTool({ name: "addPage", arguments: { title: "Menu" } });
+    expect(added.content).toEqual([
+      {
+        type: "text",
+        text: JSON.stringify({
+          status: "done",
+          label: "AI (Claude): Added page 'Menu'",
+          id: "page-1",
+        }),
+      },
+    ]);
+  });
+
+  it("passes on what an AI app should tell the person: a picture's cleared alt text (#1371)", async () => {
+    const { service, listened, ask } = setUp();
+    await service.setEnabled(true);
+    const [options] = listened;
+    if (options === undefined) throw new Error("not listening");
+    const note = 'The new picture in "image" has no alt text.';
+    ask.mockResolvedValueOnce({
+      status: "done",
+      label: "AI (Claude): Edited Image image",
+      entryId: "h1",
+      note,
+    });
+    const client = await connection(options, { id: "app-1", name: "Claude" });
+    const set = await client.callTool({
+      name: "updateFields",
+      arguments: { location: { pageId: "page-1" }, nodeId: "logo", values: {} },
+    });
+    expect(set.content).toEqual([
+      {
+        type: "text",
+        text: JSON.stringify({ status: "done", label: "AI (Claude): Edited Image image", note }),
+      },
+    ]);
+  });
+});

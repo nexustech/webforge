@@ -1,27 +1,20 @@
 import { createFakeEngine } from "@webforge/test-utils/renderer";
 import { describe, expect, it, vi } from "vitest";
-import type { EditorContext } from "../editor/areas.js";
-import { createPreviewStore } from "../editor/edit-previews.js";
 import { createEngineHost } from "../editor/engine-host.js";
-import { createImagePickRequests } from "../editor/image-picks.js";
-import { registriesForTest, sessionWith } from "../testing/fixtures.js";
-import { fakePreloadApi } from "../testing/preload.js";
+import { SectionPreviews, SiteWide } from "../editor/window-services.js";
+import { editorContextForTest } from "../testing/editor-context.js";
+import { registriesForTest } from "../testing/fixtures.js";
+import { servicesForTest } from "../testing/services.js";
 import { addPanelArea } from "./area.js";
 
 function setUp() {
   const registries = registriesForTest();
   const engine = createEngineHost();
-  const ctx: EditorContext = {
+  const ctx = editorContextForTest({
     ...registries,
-    api: fakePreloadApi(),
-    session: sessionWith(),
+    ...servicesForTest([SiteWide, registries.siteWide], [SectionPreviews, () => null]),
     engine,
-    compileCss: async () => ({ status: "failed" }),
-    sectionPreviews: () => null,
-    editPreviews: createPreviewStore(),
-    dialogs: { nameSharedSection: vi.fn(), rename: vi.fn(), pickImage: vi.fn() },
-    imagePicks: createImagePickRequests(),
-  };
+  });
   const mount = () => {
     const canvas = createFakeEngine();
     const detach = engine.attach({

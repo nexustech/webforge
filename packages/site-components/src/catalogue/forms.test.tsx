@@ -7,7 +7,7 @@ import {
 } from "@webforge/model";
 import { describe, expect, it } from "vitest";
 import { pageOf } from "../component-test-kit.test-helper.js";
-import { EDITOR_RENDER_CONTEXT } from "../library.js";
+import { EDITOR_RENDER_CONTEXT } from "../render-context.js";
 import { renderNodesToHtml } from "../render-static.js";
 import type { RenderContext } from "../schema.js";
 import { createFieldNames, emailFieldName, fieldNameBase } from "./forms.js";

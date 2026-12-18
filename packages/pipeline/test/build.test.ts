@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { t } from "@webforge/i18n";
 import type {
   CollectionId,
   MediaId,
@@ -10,13 +11,19 @@ import type {
   SharedSectionId,
   SiteSnapshot,
 } from "@webforge/model";
-import { createSite, DEFAULT_THEME, newSharedCopy, siteToSnapshot } from "@webforge/model";
+import {
+  createSite,
+  DEFAULT_THEME,
+  newSharedCopy,
+  siteToSnapshot,
+  UNPUBLISHED_BADGE_CLASS,
+} from "@webforge/model";
 import { siteLibrary, siteSnapshotFor, starterLayout } from "@webforge/site-components";
 import { imagesWithoutSrc, sampleSite, withEntrancesOnly } from "@webforge/test-utils";
 import { scaledTestTimeout } from "@webforge/test-utils/vitest";
 import { transform } from "lightningcss";
 import { compile } from "tailwindcss";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { type BuildEvent, type BuiltSite, buildEvents, buildSite } from "../src/build.js";
 import { tailwindLoaders } from "../src/css.js";
 import { loadNodeResources } from "../src/node-resources.js";
@@ -37,6 +44,9 @@ beforeAll(async () => {
 }, scaledTestTimeout(60_000));
 
 const text = (site: BuiltSite, path: string) => new TextDecoder().decode(site.files.get(path));
+
+/** The canvas's *Not published* badge (#1512), by its class and its words: never in a page built. */
+const UNPUBLISHED_BADGE = [UNPUBLISHED_BADGE_CLASS, t("canvas.notPublished")] as const;
 const fileNamed = (site: BuiltSite, pattern: RegExp) =>
   [...site.files.keys()].find((path) => pattern.test(path)) ?? "";
 
@@ -224,6 +234,112 @@ describe("buildSite: self-contained output (X1, C8)", () => {
     expect(new TextDecoder().decode(webp?.slice(8, 12))).toBe("WEBP");
     expect(text(built, "index.html")).toContain('width="1600" height="1000"');
   });
+});
+
+/** `snapshot` built as a preview builds a picture of `page` (#2129). */
+async function pictureOf(snapshot: SiteSnapshot, page: string): Promise<BuiltSite> {
+  const events = buildEvents(snapshot, siteLibrary, resources, {
+    mode: "preview",
+    pictureOnly: { page },
+  });
+  for (;;) {
+    const next = await events.next();
+    if (next.done === true) return next.value;
+  }
+}
+
+describe("buildEvents: a picture's build (#2129)", () => {
+  it(
+    "writes the page drawn alone, its images as Media keeps them and none made into WebP",
+    async () => {
+      const site = sampleSite();
+      const picture = await pictureOf(site, "index");
+      const pages = [...picture.files.keys()].filter((path) => path.endsWith(".html"));
+      const images = [...picture.files.keys()].filter((path) => path.startsWith("assets/img/"));
+
+      expect(pages).toEqual(["index.html"]);
+      expect(images).toEqual(["assets/img/hero-1600.jpg"]);
+      // The original's bytes, not encoded again.
+      expect(picture.files.get("assets/img/hero-1600.jpg")).toEqual(
+        site.media.find((item) => item.id === "hero-photo")?.data,
+      );
+      expect(text(picture, "index.html")).toContain('src="assets/img/hero-1600.jpg"');
+      expect(text(picture, "index.html")).toContain('width="1600" height="1000"');
+      // The Header still links to the pages not written.
+      expect(text(picture, "index.html")).toContain('href="about.html"');
+    },
+    scaledTestTimeout(60_000),
+  );
+
+  it(
+    "leaves out a Don't publish element, with no badge, as the export does (#2592)",
+    async () => {
+      const site = sampleSite();
+      const [home, ...rest] = site.pages;
+      if (home === undefined) throw new Error("no home page");
+      const secret = {
+        type: "Heading",
+        props: { id: "secret", text: "Not yet announced", hidden: true },
+      };
+      const withSecret: SiteSnapshot = {
+        ...site,
+        pages: [{ ...home, doc: { ...home.doc, content: [...home.doc.content, secret] } }, ...rest],
+      };
+
+      const drawn = text(await pictureOf(withSecret, home.path), "index.html");
+
+      expect(drawn).not.toContain("Not yet announced");
+      for (const badge of UNPUBLISHED_BADGE) expect(drawn).not.toContain(badge);
+    },
+    scaledTestTimeout(60_000),
+  );
+
+  it(
+    "cuts a cropped image once, at its cropped size, and pictures no page the site lacks",
+    async () => {
+      const site = sampleSite();
+      const cropped: SiteSnapshot = {
+        ...site,
+        media: site.media.map((item) =>
+          item.id === "hero-photo"
+            ? { ...item, crop: { x: 0, y: 0, width: 0.5, height: 0.5 } }
+            : item,
+        ),
+      };
+      const picture = await pictureOf(cropped, "index");
+      const images = [...picture.files.keys()].filter((path) => path.startsWith("assets/img/"));
+
+      expect(images).toEqual(["assets/img/hero-800.jpg"]);
+      // A JPEG of its own, not the original's bytes.
+      expect(picture.files.get("assets/img/hero-800.jpg")?.subarray(0, 2)).toEqual(
+        new Uint8Array([0xff, 0xd8]),
+      );
+      expect(text(picture, "index.html")).toContain('width="800" height="500"');
+      // A page the site doesn't have, such as a draft left out: no picture of nothing.
+      await expect(pictureOf(site, "drafts/unseen")).rejects.toMatchObject({
+        code: "invalid-site",
+      });
+    },
+    scaledTestTimeout(60_000),
+  );
+
+  it(
+    "is never an export's or a publish's, which make each image WebP and a fallback",
+    async () => {
+      for (const mode of ["export", "publish"] as const) {
+        const events = buildEvents(sampleSite(), siteLibrary, resources, {
+          mode,
+          pictureOnly: { page: "index" },
+        });
+        await expect(events.next()).rejects.toMatchObject({ code: "invalid-site" });
+      }
+      // An export with no such option writes every size of each, as WebP and as JPEG.
+      expect(built.files.has("assets/img/hero-640.webp")).toBe(true);
+      expect(built.files.has("assets/img/hero-640.jpg")).toBe(true);
+      expect(built.files.has("about.html")).toBe(true);
+    },
+    scaledTestTimeout(60_000),
+  );
 });
 
 describe("buildSite: pages in folders", () => {
@@ -929,6 +1045,34 @@ describe("buildSite: checks (X5)", () => {
     expect(index).not.toContain("<img");
     expect([...built.files.keys()].some((path) => path.startsWith("assets/img/"))).toBe(false);
   });
+
+  it("warns once for each picture deleted from Media, however its component draws it (#1642)", async () => {
+    // A guard: a component that asks whether it has a picture before drawing it (a Buy button, for
+    // its link's description; Image & text, for its grid) asks Media once. Each ask for a picture
+    // gone from Media adds a warning, so asking twice would list it twice in the report.
+    const site = siteWith([
+      {
+        type: "BuyButton",
+        props: {
+          id: "b",
+          label: "Loaf",
+          link: "https://pay.example.com/loaf",
+          image: { mediaId: "gone-buy" },
+        },
+      },
+      {
+        type: "TextImage",
+        props: { id: "t", title: "Our bread", image: { mediaId: "gone-text" } },
+      },
+    ]);
+
+    const built = await buildSite(site, siteLibrary, resources);
+
+    expect(built.report.warnings.filter((warning) => warning.code === "missing-image")).toEqual([
+      { code: "missing-image", page: "index", detail: "gone-buy" },
+      { code: "missing-image", page: "index", detail: "gone-text" },
+    ]);
+  });
 });
 
 describe("buildSite: documents (1.28)", () => {
@@ -1377,6 +1521,91 @@ describe("buildSite: cancelled, followed, and reading bytes when needed (R15)", 
       expect(events.filter((event) => event.stage === "pages")).toEqual(
         sampleSite().pages.map((_page, done) => ({ stage: "pages", done, total: 3 })),
       );
+    },
+    scaledTestTimeout(60_000),
+  );
+
+  it(
+    "writes its files, and tells its events and warnings, in its stages' order (#1996)",
+    async () => {
+      // A site through every stage: an icon, a logo gone from Media, a share picture and one gone,
+      // the site's own CSS and a script with a mistake, a kept file whose bytes are missing and one
+      // whose bytes are there.
+      const base = sampleSite();
+      const site: SiteSnapshot = {
+        ...base,
+        icon: "hero-photo",
+        logo: "gone-logo",
+        pages: base.pages.map((page, index) =>
+          index === 0 ? { ...page, shareImage: "hero-photo" } : { ...page, shareImage: "gone" },
+        ),
+        code: {
+          css: ".promo { color: red; }",
+          js: "let x = ;",
+          head: "",
+          bodyEnd: "",
+          bundled: [
+            {
+              url: "https://cdn.example.com/w.js",
+              file: "w-11111111.js",
+              hash: "e".repeat(64),
+              mime: "text/javascript",
+            },
+            {
+              url: "https://cdn.example.com/kept.js",
+              file: "kept-22222222.js",
+              hash: "f".repeat(64),
+              mime: "text/javascript",
+            },
+          ],
+        },
+      };
+      const keptBytes = {
+        data: new TextEncoder().encode("window.kept = 1;"),
+        mime: "text/javascript",
+      };
+      const withKept = {
+        ...resources,
+        readMedia: async (hash: string) => (hash === "f".repeat(64) ? keptBytes : undefined),
+      };
+      const events: BuildEvent[] = [];
+      // The order the build writes its files in: `BuiltSite.files` comes sorted, so a stage that
+      // tells no event or warning (the documents, the extras) would move unseen without it. The spy
+      // sees every Map's writes in the build, each with its Map. Only the build's own files are
+      // kept, in the Map that got every path of `BuiltSite.files`: a kept file's bytes go into
+      // another Map at the code stage first (PR 2510's review). Each path's first write, its
+      // content hash taken out, so a change to a stylesheet doesn't count. It's restored in
+      // `finally`, even if the build throws.
+      const writes = new Map<Map<unknown, unknown>, Set<string>>();
+      const setOf = Map.prototype.set;
+      const set = vi.spyOn(Map.prototype, "set").mockImplementation(function (
+        this: Map<unknown, unknown>,
+        key: unknown,
+        value: unknown,
+      ) {
+        if (typeof key === "string") {
+          const keys = writes.get(this) ?? new Set<string>();
+          keys.add(key);
+          // With the real `set`, so the record isn't itself recorded.
+          setOf.call(writes, this, keys);
+        }
+        return setOf.call(this, key, value);
+      });
+
+      const built = await buildSite(site, siteLibrary, withKept, {
+        onProgress: (event) => events.push(event),
+      }).finally(() => set.mockRestore());
+      const own = [...writes.values()].find((keys) =>
+        [...built.files.keys()].every((path) => keys.has(path)),
+      );
+      if (own === undefined) throw new Error("No Map got every one of the build's files");
+
+      // Pinned before the build's stages were split out (#1996): a stage moved out of order fails.
+      expect({
+        events,
+        writes: [...own].map((path) => path.replace(/\.[0-9a-f]{10}\./, ".#.")),
+        warnings: built.report.warnings,
+      }).toMatchSnapshot();
     },
     scaledTestTimeout(60_000),
   );
@@ -1970,9 +2199,11 @@ describe("buildSite: draft pages and elements that aren't published (G37, UX-23,
       // Its menu item and the Button's link go, as a link to a page that isn't there does.
       expect(index).toContain('<a href="about.html">About us</a>');
       expect(index).not.toContain("winter");
-      // Not published: left out. Hidden while editing: on the canvas only, so exported.
+      // Not published: left out, with no badge. Hidden while editing: on the canvas only, so
+      // exported.
       expect(index).toContain("Welcome in");
       expect(index).not.toContain("Not yet announced");
+      for (const badge of UNPUBLISHED_BADGE) expect(index).not.toContain(badge);
       expect(index).toContain("Out of the way");
     },
     scaledTestTimeout(60_000),
@@ -2251,6 +2482,77 @@ describe("buildSite: a Blog's own pages and feed (6.10b)", () => {
         'src="../assets/img/post-photo-1600.jpg"',
       );
       expect(exported.report.warnings.filter((each) => each.code === "missing-image")).toEqual([]);
+    },
+    scaledTestTimeout(60_000),
+  );
+
+  it(
+    "reads, for a page's picture, only the pictures of the posts it lists (#2129)",
+    async () => {
+      const base = withBlog(4);
+      const [blog] = base.collections ?? [];
+      const hero = base.media.find((item) => item.id === "hero-photo");
+      if (blog === undefined || hero === undefined) throw new Error("no blog or photo");
+      // Each post a picture of its own, which only Latest posts' cards show.
+      const pictureOfPost = (pageId: string) => ({
+        kind: "image" as const,
+        mediaId: `photo-${pageId}` as MediaId,
+      });
+      const site: SiteSnapshot = {
+        ...base,
+        media: [
+          ...base.media,
+          ...blog.items.map((item) => ({
+            ...hero,
+            id: `photo-${item.pageId}`,
+            name: `photo-${item.pageId}`,
+          })),
+        ],
+        // The home page lists the newest three.
+        pages: base.pages.map((page) =>
+          page.path === "index"
+            ? {
+                ...page,
+                doc: {
+                  ...page.doc,
+                  content: [
+                    {
+                      type: "LatestPosts",
+                      props: { ...siteLibrary.components.LatestPosts?.defaults, id: "latest" },
+                    },
+                  ],
+                },
+              }
+            : page,
+        ),
+        collections: [
+          {
+            ...blog,
+            items: blog.items.map((item) => ({
+              ...item,
+              values: { ...item.values, picture: pictureOfPost(item.pageId) },
+            })),
+          },
+        ],
+      };
+      const postPictures = (built: BuiltSite) =>
+        [...built.files.keys()].filter((path) => path.startsWith("assets/img/photo-"));
+
+      expect(postPictures(await pictureOf(site, "index"))).toEqual([
+        "assets/img/photo-post-1-1600.jpg",
+        "assets/img/photo-post-2-1600.jpg",
+        "assets/img/photo-post-3-1600.jpg",
+      ]);
+      // A page that lists none reads none; the Blog's own first page, all four.
+      expect(postPictures(await pictureOf(site, "about"))).toEqual([]);
+      expect(postPictures(await pictureOf(site, "blog/index"))).toHaveLength(4);
+      // The export still has every post's picture, for the Blog's own pages.
+      const exported = await buildSite(site, siteLibrary, resources);
+      expect(
+        [...exported.files.keys()].filter((path) =>
+          /^assets\/img\/photo-post-4-\d+\.jpg$/.test(path),
+        ),
+      ).not.toEqual([]);
     },
     scaledTestTimeout(60_000),
   );

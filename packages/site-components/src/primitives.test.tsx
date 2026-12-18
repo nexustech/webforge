@@ -2,9 +2,10 @@ import type { NodeDoc } from "@webforge/model";
 import { describe, expect, it } from "vitest";
 import { DIALOG_FIELDS, DIALOG_TITLE_FIELDS, SECTION_APPEARANCE_ORDER } from "./appearance.js";
 import { siteLibrary } from "./catalogue/index.js";
+import { fieldsHiddenBy } from "./component-def.js";
 import { defineComponent } from "./define.js";
 import { COLORS_FIELD, defineSection, PADDING_FIELD } from "./frame.js";
-import { EDITOR_RENDER_CONTEXT, fieldsHiddenBy } from "./library.js";
+import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
 import { renderNodesToHtml } from "./render-static.js";
 import type { RenderContext } from "./schema.js";
 import {
@@ -128,7 +129,7 @@ describe("the section frame (2.19)", () => {
 
     // As Puck's drop zone holds them on the canvas, so the grid lays them out alike in both.
     expect(html).toMatch(
-      /^<section class="site-strip px-4 py-16"><div class="grid grid-cols-3"><div class="site-text/,
+      /^<section class="site-strip bg-base-100 px-4 py-16"><div class="grid grid-cols-3"><div class="site-text/,
     );
     expect(html.match(/class="site-text/g)).toHaveLength(2);
   });
@@ -168,6 +169,32 @@ describe("the section frame (2.19)", () => {
     expect(html).toBe(
       '<section class="site-band bg-base-200 px-4 py-16 mt-4" data-band=""><p>Inside</p></section>',
     );
+  });
+
+  it("gives a section without a frame of its own the page's background, and one set empty none (#1997)", () => {
+    const spec = {
+      label: "Band",
+      name: "band",
+      fields: {},
+      defaults: { contentWidth: "wide" },
+      render: () => <p>Inside</p>,
+    } as const;
+    const drawn = (band: ReturnType<typeof defineSection>) =>
+      renderNodesToHtml(
+        [{ type: "Band", props: { id: "b" } }],
+        { components: { Band: band } },
+        EDITOR_RENDER_CONTEXT,
+      );
+    const plain = defineSection(spec);
+    const bare = defineSection({ ...spec, frame: () => "" });
+
+    expect(drawn(plain)).toBe(
+      '<section class="site-band bg-base-100 px-4 py-16"><p>Inside</p></section>',
+    );
+    expect(drawn(bare)).toBe('<section class="site-band px-4 py-16"><p>Inside</p></section>');
+    // What Site Check's contrast and the colour field read a section's background by.
+    expect(plain.sectionGround?.({})).toBe("base-100");
+    expect(bare.sectionGround?.({})).toBeUndefined();
   });
 
   it("hides a section's frame and layout in a Footer column, where it draws its column form (#1334)", () => {

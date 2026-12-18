@@ -1,4 +1,5 @@
 import { createContext, type ReactNode, useContext, useSyncExternalStore } from "react";
+import type { CommandId } from "./command-ids.js";
 import type { Command, CommandRegistry } from "./commands.js";
 
 const CommandRegistryContext = createContext<CommandRegistry | null>(null);
@@ -30,6 +31,6 @@ export function useCommands(): readonly Command[] {
 }
 
 /** One registered command, or undefined; re-renders when it changes. */
-export function useCommand(id: string): Command | undefined {
+export function useCommand(id: CommandId): Command | undefined {
   return useCommands().find((command) => command.id === id);
 }

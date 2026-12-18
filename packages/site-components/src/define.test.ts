@@ -4,8 +4,9 @@ import { describe, expect, expectTypeOf, it } from "vitest";
 import { APPEARANCE_FIELDS, DIALOG_ELEMENT_FIELDS, DIALOG_FIELDS } from "./appearance.js";
 import { BEHAVIOUR_SCRIPTS } from "./behaviours.js";
 import { siteLibrary } from "./catalogue/index.js";
+import { type ComponentDef, fieldsHiddenBy } from "./component-def.js";
 import { type ComponentSpec, createLibrary, defineComponent } from "./define.js";
-import { type ComponentDef, EDITOR_RENDER_CONTEXT, fieldsHiddenBy } from "./library.js";
+import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
 import type { FieldDef } from "./schema.js";
 
 /**

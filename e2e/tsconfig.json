@@ -16,6 +16,8 @@
     "no-motion.ts",
     "processes.ts",
     "stall-watch.reporter.ts",
+    "windows-shell.ts",
+    "workflow-commands.ts",
     "playwright.config.ts",
     "playwright.packaged.config.ts",
     "playwright.perf.config.ts",

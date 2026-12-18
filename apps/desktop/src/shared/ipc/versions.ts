@@ -7,10 +7,11 @@ import {
   versionReasonSchema,
 } from "@webforge/model";
 import { z } from "zod";
-import { type PreviewPage, pagePathSchema } from "./preview.js";
-import type { ProjectResult } from "./project.js";
-import { projectResultSchema, sessionIdSchema } from "./project.js";
-import { type SiteContent, siteContentSchema } from "./site.js";
+import type { DomainApi } from "../ipc-api.js";
+import type { IpcEvent } from "../ipc-event.js";
+import { pagePathSchema } from "./preview.js";
+import { projectResultSchema, sessionIdSchema, siteFailure } from "./project.js";
+import { siteContentSchema } from "./site.js";
 
 /**
  * The reasons the renderer asks main to save a version for: the person's own, and the automatic
@@ -67,15 +68,12 @@ const versionSummarySchema = z.strictObject({
 /** A version as Version History lists it. */
 export type VersionSummary = z.infer<typeof versionSummarySchema>;
 
-/** Why a call about the open site's versions did nothing. */
-const failureSchema = z.strictObject({
-  status: z.literal("failed"),
-  /**
-   * No site is open, another opened since the renderer loaded (`stale-session`), the site is from
-   * a newer Webforge (`read-only`), or something else went wrong.
-   */
-  reason: z.enum(["no-site", "stale-session", "read-only", "unknown"]),
-});
+/**
+ * Why a call about the open site's versions did nothing: no site is open, another opened since the
+ * renderer loaded (`stale-session`), the site is from a newer Webforge (`read-only`), or something
+ * else went wrong.
+ */
+const failureSchema = siteFailure("read-only", "unknown");
 
 const listResultSchema = z.discriminatedUnion("status", [
   z.strictObject({
@@ -84,6 +82,11 @@ const listResultSchema = z.discriminatedUnion("status", [
     versions: z.array(versionSummarySchema),
     /** What all the versions keep that the site itself doesn't. */
     bytes: z.int().nonnegative(),
+    /**
+     * What Clean up would give back to the disk, when that's worth suggesting (#2247): the same
+     * measure as a close's VACUUM (`worthGivingBack`). Absent otherwise.
+     */
+    cleanUpFrees: z.int().positive().exactOptional(),
   }),
   failureSchema,
 ]);
@@ -150,10 +153,10 @@ const readSiteResultSchema = z.discriminatedUnion("status", [
   /** The version's site, migrated to this Webforge's site format. */
   z.strictObject({ status: z.literal("ok"), site: siteDocSchema }),
   z.strictObject({ status: z.literal("not-found") }),
-  /** Its documents don't make a valid site, or use a newer site format. */
+  /** Its documents don't make a valid site, or use a newer site format, or one before the floor. */
   z.strictObject({
     status: z.literal("unreadable"),
-    reason: z.enum(["invalid", "newer-format"]),
+    reason: z.enum(["invalid", "newer-format", "older-format"]),
   }),
   failureSchema,
 ]);
@@ -172,8 +175,8 @@ export type CleanUpVersionsResult = z.infer<typeof cleanUpResultSchema>;
 
 /** IPC channels of the `versions` domain (`versions:*`), on the open site (F-SITE-4, 4.6). */
 export const versionsChannels = {
-  /** The open site's versions, and the space they take. */
-  listVersions: {
+  /** The open site's versions, newest first, and the space they take. */
+  list: {
     channel: "versions:list",
     request: z.tuple([sessionIdSchema]),
     response: listResultSchema,
@@ -181,9 +184,9 @@ export const versionsChannels = {
   /**
    * Saves the site as a version, with a picture of the canvas, once main has asked the renderer to
    * save its last changes (ADR 0018 §3). An automatic one deletes the oldest automatic
-   * versions past the person's Versions kept.
+   * versions past the person's Versions kept. The renderer ends the canvas's edit first.
    */
-  saveVersion: {
+  save: {
     channel: "versions:save",
     request: z.tuple([
       sessionIdSchema,
@@ -195,16 +198,16 @@ export const versionsChannels = {
     response: saveResultSchema,
   },
   /**
-   * Renames a version or keeps it (#1484, #1494): one request for both. Neither changes the site,
-   * so neither is an undo step.
+   * Renames a version or keeps it (#1484, #1494): one request for both. An empty name puts back
+   * the version's own. Neither changes the site, so neither is an undo step.
    */
-  updateVersion: {
+  update: {
     channel: "versions:update",
     request: z.tuple([sessionIdSchema, z.uuid(), versionUpdateSchema]),
     response: updateResultSchema,
   },
   /** Deletes a version. */
-  deleteVersion: {
+  delete: {
     channel: "versions:delete",
     request: z.tuple([sessionIdSchema, z.uuid()]),
     response: deleteResultSchema,
@@ -214,7 +217,7 @@ export const versionsChannels = {
    * the free space back to the disk, however long that takes; saves wait meanwhile. Main asks the
    * renderer to save its last changes first.
    */
-  cleanUpVersions: {
+  cleanUp: {
     channel: "versions:clean-up",
     request: z.tuple([sessionIdSchema]),
     response: cleanUpResultSchema,
@@ -224,13 +227,13 @@ export const versionsChannels = {
    * screen as the export draws it, and gives the version it (#1561). Asked once main has said the
    * version is saved (`versionsEvents.saved`).
    */
-  addVersionPicture: {
+  addPicture: {
     channel: "versions:add-picture",
     request: z.tuple([sessionIdSchema, z.uuid(), siteContentSchema, pagePathSchema]),
     response: addPictureResultSchema,
   },
   /** A version's site, to preview or restore it in the editor. */
-  readVersionSite: {
+  readSite: {
     channel: "versions:read-site",
     request: z.tuple([sessionIdSchema, z.uuid()]),
     response: readSiteResultSchema,
@@ -241,7 +244,7 @@ export const versionsChannels = {
    * renderer words the name the save dialog offers ("Rosa's Bakery (Before the menu)"), so it
    * isn't the open site's own file.
    */
-  openVersionAsNewSite: {
+  openAsNewSite: {
     channel: "versions:open-as-new-site",
     request: z.tuple([sessionIdSchema, z.uuid(), z.string().trim().min(1).max(SITE_NAME_MAX)]),
     response: projectResultSchema,
@@ -256,37 +259,19 @@ export const versionsEvents = {
    * picture (`addVersionPicture`, #1561).
    */
   saved: { channel: "versions:saved", args: z.tuple([sessionIdSchema, z.uuid()]) },
-} as const;
+} as const satisfies Record<string, IpcEvent>;
 
-/** `window.webforge.versions`: Version History (F-SITE-4, 4.6). */
-export interface VersionsApi {
-  /** The open site's versions, newest first, and the space they take. */
-  list(sessionId: string): Promise<ListVersionsResult>;
-  /** Saves the site as a version, its last changes saved first; end the canvas's edit before. */
-  save(
-    sessionId: string,
-    version: { readonly name: string; readonly reason: z.infer<typeof requestedReasonSchema> },
-  ): Promise<SaveVersionResult>;
-  /** Renames version `id` (an empty name puts back its own), or keeps it or stops keeping it. */
-  update(sessionId: string, id: string, update: VersionUpdate): Promise<UpdateVersionResult>;
-  /** Deletes version `id`. */
-  delete(sessionId: string, id: string): Promise<DeleteVersionResult>;
-  /** Version `id`'s site, to preview or restore it. */
-  readSite(sessionId: string, id: string): Promise<ReadVersionSiteResult>;
-  /**
-   * Draws version `id`'s picture from `site`, the version's own, at `page`, and gives the version
-   * it (#1561): once main has said the version is saved (`onSaved`).
-   */
-  addPicture(
-    sessionId: string,
-    id: string,
-    site: SiteContent,
-    page: PreviewPage,
-  ): Promise<AddVersionPictureResult>;
-  /** Calls `listener` with each version main saves, by its opening and id (#1561). */
-  onSaved(listener: (sessionId: string, id: string) => void): () => void;
-  /** Clean up: removes what nothing needs any more and gives the space back to the disk. */
-  cleanUp(sessionId: string): Promise<CleanUpVersionsResult>;
-  /** Opens version `id` as a new site named `name`, which replaces the open one. */
-  openAsNewSite(sessionId: string, id: string, name: string): Promise<ProjectResult>;
-}
+/**
+ * `window.webforge.versions`: Version History (F-SITE-4, 4.6). One method for each of its calls
+ * (#1987).
+ */
+export type VersionsApi = DomainApi<
+  typeof versionsChannels,
+  {
+    /**
+     * Calls `listener` with each version main saves, by its opening and id (#1561), until the
+     * returned function is called.
+     */
+    readonly onSaved: (listener: (sessionId: string, id: string) => void) => () => void;
+  }
+>;

@@ -2,9 +2,9 @@ import { cn } from "../../lib/cn.js";
 import type { FieldRendererProps } from "../edit/field-spec.js";
 import { Button } from "../ui/button.js";
 import { Checkbox } from "../ui/checkbox.js";
+import { choiceChipClass } from "../ui/choice-chip.js";
 import { describedBy } from "../ui/field-control.js";
 import { Input } from "../ui/input.js";
-import { choiceChipClass } from "./choice-chip.js";
 import { ImageChoice } from "./form.js";
 
 // The renderers of the kinds only forms have (2.21), and a form's checkbox. Each draws its control
@@ -163,13 +163,12 @@ export function ImageChoiceField({
  * soon as it's used, so isn't a part of Settings. It holds no value, and Save keeps none. Named by
  * what it says, and described by the field's help; the field's label is beside it.
  */
-export function ActionField({ helpId, disabled = false, field }: FieldRendererProps<"action">) {
+export function ActionField({ helpId, disabledReason, field }: FieldRendererProps<"action">) {
   return (
     <Button
-      type="button"
       variant="outline"
       size="sm"
-      disabled={disabled}
+      unavailable={disabledReason ?? false}
       aria-describedby={describedBy(helpId)}
       onClick={field.run}
     >

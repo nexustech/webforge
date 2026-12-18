@@ -1,9 +1,11 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { cutText } from "./cut-text.js";
+import { editor } from "./editor.js";
 import { openBothColumns, sizeWindow } from "./fits.js";
-import { launchDesktopApp, type WebforgeApp } from "./launch.js";
+import type { WebforgeApp } from "./launch.js";
 import { LONG_PAGE as PAGE, LONG_SITE as SITE } from "./long-names.js";
 import { chooseFromMenu, openTitleBarMenu } from "./menus.js";
+import { expect, test } from "./test.js";
 
 // Long names in the smallest window and at 125% text (#1731, #1769; UI rules §8.4, §8.5): a site
 // and a page of 60 characters can be read whole in each place that shows them. Pages and Menu wrap
@@ -20,12 +22,13 @@ const ROUNDS = [
   { name: "1366 × 768 at 125%", width: 1366, height: 768, zoom: 1.25, twentyWhole: true },
 ] as const;
 
-let app: WebforgeApp;
+/** The fixture's window (test.ts), its app launched and closed for each test. */
 let page: Page;
 
-test.beforeAll(async () => {
-  app = await launchDesktopApp();
-  page = await app.firstWindow();
+// Each round's app named its site and its page, as a person does: in Site Settings, and from the
+// page's menu in Pages.
+test.beforeEach(async ({ app, page: window }) => {
+  page = window;
   // The site's name, in Site Settings.
   await chooseFromMenu(app, page, "Site", "Site Settings…");
   const settings = page.getByRole("dialog", { name: "Settings", exact: true });
@@ -33,10 +36,7 @@ test.beforeAll(async () => {
   await settings.getByRole("button", { name: "Save" }).click();
   await expect(settings).toHaveCount(0);
   // The page's, from its menu in Pages, the Site tab of the right column.
-  await page
-    .getByRole("region", { name: "Right panels" })
-    .getByRole("tab", { name: "Site" })
-    .click();
+  await editor(page).right.getByRole("tab", { name: "Site" }).click();
   await pages().getByRole("button", { name: "Actions for “My site”" }).click();
   await page.getByRole("menuitem", { name: "Rename…" }).click();
   // Typed once the field has the focus: the menu takes it back as it closes.
@@ -46,11 +46,34 @@ test.beforeAll(async () => {
   await expect(pages().getByRole("button", { name: new RegExp(`^${PAGE}`) })).toBeVisible();
 });
 
-test.afterAll(async () => {
-  await app.close();
-});
-
 const pages = () => page.getByRole("list", { name: "Pages" });
+
+/** The breadcrumb, whose line the canvas toolbar shares: the selection changes the room on it. */
+const trail = () => page.getByRole("navigation", { name: "Where the selection is" });
+
+/**
+ * Selects the page's first heading from Layers, the way each round does once its checks are past,
+ * and waits for the breadcrumb to show it.
+ */
+async function selectHeadingInLayers(): Promise<void> {
+  await (await editor(page).layersRow(/^Heading/)).click();
+  await expect(trail().locator("[aria-current='location']")).toHaveText("Heading");
+}
+
+/**
+ * The window as the round before `round` left it, when the rounds shared one app: at that round's
+ * size with both columns open, a heading selected, and the focus off the menus. The columns keep
+ * their widths as the window grows, so a round's layout depends on the one before it (#2375).
+ */
+async function asLeftBefore(app: WebforgeApp, round: number): Promise<void> {
+  const before = ROUNDS[round - 1];
+  if (before === undefined) return;
+  await asLeftBefore(app, round - 1);
+  await sizeWindow(app, page, before);
+  await openBothColumns(page);
+  await selectHeadingInLayers();
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+}
 
 /** The tooltip `target` shows on pointing at it, and then on the keyboard's focus. */
 async function tooltipOf(target: Locator): Promise<{ pointing: string; focus: string }> {
@@ -73,8 +96,9 @@ async function tooltipOf(target: Locator): Promise<{ pointing: string; focus: st
   return { pointing, focus };
 }
 
-for (const round of ROUNDS) {
-  test(`shows a long site's and page's names whole, at ${round.name}`, async () => {
+for (const [index, round] of ROUNDS.entries()) {
+  test(`shows a long site's and page's names whole, at ${round.name}`, async ({ app }) => {
+    await asLeftBefore(app, index);
     await sizeWindow(app, page, round);
     await openBothColumns(page);
 
@@ -91,9 +115,7 @@ for (const round of ROUNDS) {
     expect(await tooltipOf(box)).toEqual({ pointing: SITE, focus: SITE });
 
     // The breadcrumb's page step, cut at 12 rem: whole in its tooltip.
-    const step = page
-      .getByRole("navigation", { name: "Where the selection is" })
-      .getByRole("button", { name: PAGE });
+    const step = trail().getByRole("button", { name: PAGE });
     expect(await tooltipOf(step)).toEqual({ pointing: PAGE, focus: PAGE });
 
     // The page picker: 20 characters whole at least, the rest in its tooltip (#1769). Its text
@@ -113,7 +135,7 @@ for (const round of ROUNDS) {
     }
     expect(await tooltipOf(picker)).toEqual({ pointing: PAGE, focus: PAGE });
     // Desktop, Tablet and Mobile always stay, inside the toolbar, whatever the picker takes.
-    const toolbar = page.getByRole("toolbar", { name: "Canvas" });
+    const toolbar = editor(page).toolbar;
     const edges = await toolbar.evaluate((bar) => {
       const box = bar.getBoundingClientRect();
       return [...bar.querySelectorAll<HTMLElement>("[role='radio']")].map((radio) => {
@@ -125,15 +147,9 @@ for (const round of ROUNDS) {
 
     // With a heading selected, its toolbar takes most of the line: the page's step gives way
     // first, and the heading's keeps at least its first letter and the ellipsis.
-    await page
-      .getByRole("tree", { name: "Layers" })
-      .getByRole("treeitem", { name: /^Heading/ })
-      .first()
-      .click();
-    const trail = page.getByRole("navigation", { name: "Where the selection is" });
-    const selected = trail.locator("[aria-current='location']");
-    await expect(selected).toHaveText("Heading");
-    for (const shown of [trail.getByRole("button", { name: PAGE }), selected]) {
+    await selectHeadingInLayers();
+    const selected = trail().locator("[aria-current='location']");
+    for (const shown of [trail().getByRole("button", { name: PAGE }), selected]) {
       expect((await shown.boundingBox())?.width ?? 0, "a step's width").toBeGreaterThanOrEqual(20);
     }
 

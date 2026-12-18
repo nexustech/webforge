@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { userEvent, within } from "storybook/test";
 import type { Layer } from "../editor/layers.js";
+import { canvasPointerForTest } from "../testing/fixtures.js";
 import { LayersPanel, type LayersPanelActions } from "./LayersPanel.js";
 
 const layer = (id: string, kind: string, extra: Partial<Layer> = {}): Layer => ({
@@ -43,6 +44,7 @@ const meta = {
     ],
     selectedId: "t1",
     actions,
+    canvas: canvasPointerForTest(),
   },
   // In a panel-sized frame, as in the left column.
   render: (args) => (

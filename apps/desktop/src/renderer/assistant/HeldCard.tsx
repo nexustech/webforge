@@ -1,5 +1,5 @@
 import { Button } from "@webforge/editor-ui";
-import { plural, t } from "@webforge/i18n";
+import { plural, reason, t } from "@webforge/i18n";
 import { useId } from "react";
 
 /** A change the reply holds: what it would do, and where (ADR 0026 §7's `HeldChange`). */
@@ -83,10 +83,19 @@ export function HeldCard({ held, links, outcome, applying, onApply, onDiscard }:
         </div>
       )}
       <div className="flex flex-wrap justify-end gap-2">
-        <Button size="sm" variant="ghost" disabled={applying} onClick={onDiscard}>
+        <Button
+          size="sm"
+          variant="ghost"
+          unavailable={applying && reason("assistant.held.applying.reason")}
+          onClick={onDiscard}
+        >
           {t("assistant.held.discard")}
         </Button>
-        <Button size="sm" disabled={applying} onClick={onApply}>
+        <Button
+          size="sm"
+          unavailable={applying && reason("assistant.held.applying.reason")}
+          onClick={onApply}
+        >
           {applying ? t("assistant.held.applying") : t("assistant.held.apply")}
         </Button>
       </div>

@@ -131,6 +131,14 @@ describe("the issue", () => {
     expect(LABELS).toEqual(["type/bug", "found-by/ci"]);
   });
 
+  it("asks for a quarantine in the form of the test's kind, as `pnpm quarantines` counts (#2473)", () => {
+    const body = issueBody("Unit tests (windows-latest, 1/3)");
+
+    expect(body).toContain("`test.fixme` with this issue's number for a Playwright test");
+    expect(body).toContain("`it.skip`/`it.skipIf` under a `// Quarantined … (#N)` comment");
+    expect(body).toContain("its entry in `QUARANTINED_SCREENSHOTS` for a story's screenshot");
+  });
+
   it("quotes the job's name in its marker, so one name can't match another's", () => {
     expect(jobMarker('a "b"')).toBe('<!-- nightly-failure job="a \\"b\\"" -->');
     expect(jobMarker("app-10").includes(jobMarker("app-1"))).toBe(false);

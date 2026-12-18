@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { reason } from "@webforge/i18n";
 import type { NodeDoc } from "@webforge/model";
 import { afterEach, describe, expect, it } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
@@ -112,5 +113,16 @@ describe("notes on elements (UX-17, #868)", () => {
     expect(commands.get(COMMAND_IDS.note)?.enabled).toBe(false);
     remove();
     expect(commands.get(COMMAND_IDS.note)).toBeUndefined();
+  });
+
+  it("says an element selected but found nowhere isn't on the page (#2251)", () => {
+    const { session, commands } = setUp();
+
+    act(() => session.select("nowhere"));
+
+    expect(commands.get(COMMAND_IDS.note)).toMatchObject({
+      enabled: false,
+      disabledReason: reason("shell.disabled.notOnPage"),
+    });
   });
 });

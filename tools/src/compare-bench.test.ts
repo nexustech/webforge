@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
+import { benchResultSchema } from "@webforge/tools/lib/bench-result";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   compareFromArgs,
@@ -8,6 +9,7 @@ import {
   DEFAULT_THRESHOLD,
   formatComparison,
   parseThresholds,
+  ranBundled,
   readRun,
   slower,
 } from "./compare-bench.js";
@@ -96,12 +98,16 @@ describe("compareFromArgs: the command line CI runs", () => {
     dir = tempDir();
   });
 
-  /** A results folder `name` with `medians`, as `pnpm bench` writes them. */
-  const results = (name: string, medians: Record<string, number>) => {
+  /**
+   * A results folder `name` with `medians`, as `pnpm bench` writes them: with the marker of a
+   * bundled run (#2226) unless `bundled` is false, as a run from before the bundling has none.
+   */
+  const results = (name: string, medians: Record<string, number>, bundled = true) => {
     const folder = join(dir, name);
     mkdirSync(folder);
     for (const [bench, p50] of Object.entries(medians)) {
-      writeFileSync(join(folder, `${bench}.json`), JSON.stringify({ latency: { p50, mean: p50 } }));
+      const result = { latency: { p50, mean: p50 }, ...(bundled ? { bundled: true } : {}) };
+      writeFileSync(join(folder, `${bench}.json`), JSON.stringify(result));
     }
     return folder;
   };
@@ -127,6 +133,71 @@ describe("compareFromArgs: the command line CI runs", () => {
     // A thresholds file that isn't there leaves the default.
     expect(compareFromArgs(["--thresholds", join(dir, "none.json"), ...args]).ok).toBe(false);
   });
+
+  it("gates two runs from before the bundling as it did", () => {
+    const base = [
+      results("base-1", { commit: 10 }, false),
+      results("base-2", { commit: 10 }, false),
+    ];
+    const head = [
+      results("head-1", { commit: 14 }, false),
+      results("head-2", { commit: 14 }, false),
+    ];
+    expect(compareFromArgs(["--base", ...base, "--head", ...head]).ok).toBe(false);
+  });
+
+  // Each round's [base, head], bundled or not (#2226).
+  const mixed = (first: [boolean, boolean], second: [boolean, boolean]) =>
+    compareFromArgs([
+      "--base",
+      results("base-1", { commit: 21 }, first[0]),
+      results("base-2", { commit: 21 }, second[0]),
+      "--head",
+      results("head-1", { commit: 10 }, first[1]),
+      results("head-2", { commit: 10 }, second[1]),
+    ]);
+
+  it("times a base through the runner against a bundled head, the change that bundles them, with a warning", () => {
+    const warning =
+      "Not gated: the base's benchmarks ran through vitest's module runner and the head's " +
+      "bundled, the change that bundles them (#2226, ADR 0022 decision 5).";
+    expect(mixed([false, true], [false, true])).toEqual({
+      ok: true,
+      report: `${warning}\n\ntimed     commit                   best 10.0 ms against 21.0 ms, rounds ×0.48 ×0.48`,
+      warning,
+    });
+  });
+
+  it.each<[string, [boolean, boolean], [boolean, boolean], string]>([
+    [
+      "a bundled base, a head through the runner",
+      [true, false],
+      [true, false],
+      "bundled, the head's through vitest's module runner",
+    ],
+    [
+      "rounds that differ within one side",
+      [true, true],
+      [false, true],
+      "partly bundled, the head's bundled",
+    ],
+  ])("fails %s, saying why", (_, first, second, how) => {
+    const outcome = mixed(first, second);
+    expect(outcome.ok).toBe(false);
+    expect(outcome.report).toContain(`Not comparable: the base's benchmarks ran ${how}.`);
+    expect(outcome.warning).toBeUndefined();
+  });
+});
+
+describe("benchResultSchema", () => {
+  it("keeps vitest's other figures, latency's too, for measure.ts to write back (#2539)", () => {
+    const result = {
+      latency: { p50: 1, mean: 1.1, p99: 3, min: 0.9, samplesCount: 40 },
+      throughput: { mean: 900 },
+      period: 1,
+    };
+    expect(benchResultSchema.parse(result)).toEqual(result);
+  });
 });
 
 describe("readRun", () => {
@@ -150,5 +221,19 @@ describe("readRun", () => {
         ["history-jump", 3.3],
       ]),
     );
+  });
+
+  it("says a run ran bundled only if every result does (#2226)", () => {
+    const result = (bundled: boolean) =>
+      JSON.stringify({ latency: { mean: 1 }, ...(bundled ? { bundled: true } : {}) });
+    writeFileSync(join(dir, "a.json"), result(true));
+    expect(ranBundled(dir)).toBe(true);
+    // A result left by an older run in the same folder.
+    writeFileSync(join(dir, "b.json"), result(false));
+    expect(ranBundled(dir)).toBe(false);
+  });
+
+  it("says a folder with no results didn't run bundled", () => {
+    expect(ranBundled(dir)).toBe(false);
   });
 });

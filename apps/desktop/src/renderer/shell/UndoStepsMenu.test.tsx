@@ -2,12 +2,13 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TooltipProvider } from "@webforge/editor-ui";
+import { reason } from "@webforge/i18n";
 import { afterEach, describe, expect, it } from "vitest";
 import { undoEntry } from "../editor/undo-entry.js";
 import { sessionWith } from "../testing/fixtures.js";
 import { CommandRegistryProvider } from "./command-context.js";
 import { COMMAND_IDS } from "./command-ids.js";
-import { createCommandRegistry } from "./commands.js";
+import { availability, createCommandRegistry } from "./commands.js";
 import { UndoStepsMenu } from "./UndoStepsMenu.js";
 
 afterEach(cleanup);
@@ -24,13 +25,18 @@ function setUp(count: number) {
   registry.register({
     id: COMMAND_IDS.undo,
     label: "Undo",
-    enabled: session.history.state.getState().canUndo,
+    ...availability(
+      session.history.state.getState().canUndo ? undefined : reason("editor.undo.none"),
+    ),
     run: () => {
       session.history.undo();
     },
   });
   session.history.state.subscribe((state) =>
-    registry.update(COMMAND_IDS.undo, { enabled: state.canUndo }),
+    registry.update(
+      COMMAND_IDS.undo,
+      availability(state.canUndo ? undefined : reason("editor.undo.none")),
+    ),
   );
   render(
     <CommandRegistryProvider registry={registry}>
@@ -93,6 +99,7 @@ describe("UndoStepsMenu (UX-16)", () => {
   it("is off with nothing to undo", () => {
     const { arrow } = setUp(0);
 
-    expect(arrow()).toHaveProperty("disabled", true);
+    // Off, saying why, and still in the keyboard's reach (#2187).
+    expect(arrow().getAttribute("aria-disabled")).toBe("true");
   });
 });

@@ -1,4 +1,4 @@
-import { Button, fieldControlClass, PasswordInput, useUnsavedChanges } from "@webforge/editor-ui";
+import { Button, Input, PasswordInput, useUnsavedChanges } from "@webforge/editor-ui";
 import { reason, t } from "@webforge/i18n";
 import { useId, useState } from "react";
 import type { AssistantApi, AssistantStatus } from "../../shared/ipc/assistant.js";
@@ -120,11 +120,10 @@ export function ProviderSection({ status, api, onStatus }: ProviderSectionProps)
         >
           <label className="flex flex-1 flex-col gap-1 text-xs">
             {t("assistant.provider.address")}
-            <input
+            <Input
               type="url"
               value={address}
               placeholder={t("assistant.provider.addressPlaceholder")}
-              className={fieldControlClass}
               onChange={(event) => setAddress(event.currentTarget.value)}
             />
           </label>
@@ -176,10 +175,9 @@ export function ProviderSection({ status, api, onStatus }: ProviderSectionProps)
           >
             <label className="flex flex-1 flex-col gap-1 text-xs">
               {t("assistant.signIn.codeField")}
-              <input
+              <Input
                 value={code}
                 autoComplete="off"
-                className={fieldControlClass}
                 onChange={(event) => setCode(event.currentTarget.value)}
               />
             </label>

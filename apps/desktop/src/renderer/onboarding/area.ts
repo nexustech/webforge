@@ -34,7 +34,12 @@ export const onboardingArea: Area<WindowContext> = {
     showing.setState(tour.stage.getState() !== "closed", true);
     const tips = createTips(preferences, () => tour.stage.getState() !== "closed");
     const Cards = () => createElement(TourCards, { tour, help: api.help });
-    const Tip = () => createElement(TipCard, { tips, session });
+    const Tip = () => {
+      const shown = tips.shown.useOpen();
+      return shown === null
+        ? null
+        : createElement(TipCard, { tip: shown.value, dismiss: tips.dismiss, session });
+    };
     const removers = disposers(
       commands.register({
         id: COMMAND_IDS.tour,

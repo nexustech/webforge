@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { VacuumFailedError } from "@webforge/storage";
 import { heroPhoto } from "@webforge/test-utils";
 import { scaledTestTimeout, tempDirFactory } from "@webforge/test-utils/vitest";
 import { describe, expect, it, vi } from "vitest";
@@ -157,6 +158,12 @@ describe("createWriterJobs", () => {
     });
     expect(jobs.cleanUp("site.wforge")).toEqual({ status: "failed" });
     expect(writer.close).toHaveBeenCalledTimes(4);
+    // A VACUUM that failed after the collection committed says the collection did (#2255).
+    writer.cleanUp.mockImplementationOnce(() => {
+      throw new VacuumFailedError({ cause: new Error("disk full") });
+    });
+    expect(jobs.cleanUp("site.wforge")).toEqual({ status: "failed", collected: true });
+    expect(writer.close).toHaveBeenCalledTimes(5);
     const unopenable = createWriterJobs(() => {
       throw new Error("gone");
     });

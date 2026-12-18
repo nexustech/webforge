@@ -1,6 +1,7 @@
 import { PAGE_TITLE_MAX } from "@webforge/model";
 import { TEMPLATE_CATEGORIES, TEMPLATE_IDS } from "@webforge/templates";
 import { z } from "zod";
+import type { ApiOf } from "../ipc-api.js";
 
 /**
  * A template as the New Site dialog lists it (2.14a): its id (its name and description are
@@ -40,15 +41,12 @@ export type TemplateSummary = z.infer<typeof templateSummarySchema>;
 /** IPC channels of the `templates` domain (`templates:*`). Each one's arguments are checked. */
 export const templatesChannels = {
   /** The templates the app ships, in the order New Site shows them. */
-  listTemplates: {
+  list: {
     channel: "templates:list",
     request: z.tuple([]),
     response: z.array(templateSummarySchema).max(100),
   },
 } as const;
 
-/** `window.webforge.templates`. */
-export interface TemplatesApi {
-  /** The templates the app ships (2.14a), for the New Site dialog. */
-  list(): Promise<TemplateSummary[]>;
-}
+/** `window.webforge.templates`. One method for each of its calls (#1987). */
+export type TemplatesApi = ApiOf<typeof templatesChannels>;

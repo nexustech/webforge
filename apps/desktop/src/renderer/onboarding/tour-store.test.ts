@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_PREFERENCES, type OnboardingPreferences } from "../../shared/ipc/prefs.js";
 import type { EditorUsage } from "../../shared/usage.js";
-import { createPreferencesStore } from "../shell/preferences-store.js";
+import { preferencesForTest } from "../testing/fixtures.js";
 import { setUsageLog } from "../usage.js";
 import { TOUR_STEPS } from "./tour-steps.js";
 import { createTour } from "./tour-store.js";
@@ -10,9 +10,8 @@ import { createTour } from "./tour-store.js";
 
 /** The tour on preferences whose tour is `tour`, and those preferences. */
 function tourWith(tour: OnboardingPreferences["tour"]) {
-  const preferences = createPreferencesStore({
+  const preferences = preferencesForTest({
     preferences: {
-      ...DEFAULT_PREFERENCES,
       onboarding: { ...DEFAULT_PREFERENCES.onboarding, tour },
     },
   });

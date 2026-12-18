@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { FieldRendererProps } from "@webforge/editor-ui";
+import { type FieldRendererProps, fieldOff } from "@webforge/editor-ui";
 import { atLevel } from "@webforge/editor-ui/simple-mode";
+import { reason } from "@webforge/i18n";
 import { hexToOklch } from "@webforge/themes";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ThemeColorField } from "./ThemeColorField.js";
@@ -12,14 +13,15 @@ afterEach(cleanup);
 const BLUE = hexToOklch("#1f6feb");
 
 /**
- * The field showing `value`, with `warnings` and `more` of its spec, at the editor's `level`, and
- * what it reports.
+ * The field showing `value`, with `warnings` and `more` of its spec, at the editor's `level`,
+ * `disabled` or not, and what it reports.
  */
 function setUp(
   value: unknown = BLUE,
   warnings: readonly string[] = [],
   more: Pick<FieldRendererProps<"themeColor">["field"], "code" | "suggestion"> = {},
   level: "simple" | "advanced" = "simple",
+  disabled = false,
 ) {
   const onChange = vi.fn();
   const onCommit = vi.fn();
@@ -30,6 +32,7 @@ function setUp(
     value,
     onChange,
     onCommit,
+    ...fieldOff(disabled ? reason("shell.disabled.layoutLocked") : undefined),
   };
   render(
     <>
@@ -141,14 +144,26 @@ describe("a theme colour's field (2.3a)", () => {
       suggestion: { value: darker, label: "Use a darker shade" },
     });
 
-    const button = screen.getByRole("button", { name: "Use a darker shade" });
-    // Which colour's shade, when several colours offer one in the same words.
-    expect(button.getAttribute("aria-describedby")).toBeTruthy();
-    expect(screen.getByRole("button", { description: "Brand" })).toBe(button);
+    // Named for its colour too, as several colours offer one in the same words (UI rules §8.3).
+    const button = screen.getByRole("button", { name: "Use a darker shade Brand" });
     await user.click(button);
 
     // As it is, the colour whose contrast was checked.
     expect(onChange).toHaveBeenCalledWith(darker);
     expect(onCommit).toHaveBeenCalledOnce();
+  });
+
+  it("offers no shade while the field can't be changed: the warning stays (#2140)", () => {
+    const darker = { l: 0.42, c: 0.19, h: 259 };
+    setUp(
+      BLUE,
+      ["Brand is hard to read on Surface"],
+      { suggestion: { value: darker, label: "Use a darker shade" } },
+      "simple",
+      true,
+    );
+
+    expect(screen.queryByRole("button", { name: /shade/ })).toBeNull();
+    expect(screen.getByText("Brand is hard to read on Surface")).toBeTruthy();
   });
 });

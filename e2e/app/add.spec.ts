@@ -1,29 +1,26 @@
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { DRAWER_ITEM } from "@webforge/engine/puck-dom";
-import { below, drag } from "./drag.js";
-import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import { clickOnCanvas } from "./canvas-click.js";
+import { below, boxOf, drag } from "./drag.js";
+import { editor } from "./editor.js";
+import { CANVAS_FRAME } from "./selectors.js";
+import { expect, test } from "./test.js";
 
 // Add panel (1.13, F-ED-1): sections and elements added by click or drag, each one "Added …"
 // step; never the Header, Footer or an FAQ's questions; the canvas's + opens it at its place;
 // hidden in Content mode.
 
-let app: ElectronApplication;
 let page: Page;
 
-test.beforeEach(async () => {
-  app = await launchDesktopApp();
-  page = await app.firstWindow();
-  await waitForCanvas(page);
+// The fixture's window (test.ts), its app launched and closed for each test, the canvas waited for.
+test.beforeEach(({ page: window }) => {
+  page = window;
 });
 
-test.afterEach(async () => {
-  await app.close();
-});
-
-const canvas = () => page.frameLocator(".editor__canvas iframe");
-const left = () => page.getByRole("region", { name: "Left panels" });
+const canvas = () => editor(page).canvas;
+const left = () => editor(page).left;
 const item = (name: string) => left().getByRole("button", { name, exact: true });
-const steps = () => page.locator(".undo-history__step");
+const steps = () => editor(page).undoSteps;
 
 test("adds sections and elements by click, never the Header, Footer or a question", async () => {
   await expect(left().getByRole("tab", { name: "Add" })).toHaveAttribute("aria-selected", "true");
@@ -66,7 +63,7 @@ test("the canvas's + opens Add at its place, even with the left panels hidden", 
   const box = await section.boundingBox();
   if (box === null) throw new Error("Section not visible");
   // The Section's bottom padding selects the Section itself.
-  await section.click({ force: true, position: { x: 10, y: box.height - 4 } });
+  await clickOnCanvas(section, { position: { x: 10, y: box.height - 4 } });
 
   await canvas().getByRole("button", { name: "Add a section here" }).click();
   // The place note is one status; the search's empty state, empty for now, is another (#1741).
@@ -98,6 +95,46 @@ test("drags a section onto the page, as one step; nothing offers the Header, Foo
   await left().getByRole("tab", { name: "Undo History" }).click();
   await expect(steps()).toHaveText(["Added Hero", "Opened page"]);
 });
+
+// A right-click's menu on an item the canvas can drag in (#1975): a right-click (and on macOS a
+// Ctrl+click, a press of the main button) opens the menu, and a move to the page then drops nothing.
+for (const how of ["a right-click", "a Ctrl+click on macOS"] as const) {
+  test(`${how} on an item opens its menu, and moving to the page then adds nothing`, async () => {
+    test.skip(how !== "a right-click" && process.platform !== "darwin", "macOS's own gesture");
+    const hero = await boxOf(item("Hero"), "Hero's item");
+    await page.mouse.move(hero.x + hero.width / 2, hero.y + hero.height / 2);
+    if (how === "a right-click") {
+      await page.mouse.down({ button: "right" });
+      await page.mouse.up({ button: "right" });
+    } else {
+      await page.keyboard.down("Control");
+      await page.mouse.down();
+      await page.mouse.up();
+      await page.keyboard.up("Control");
+    }
+    const menu = page.getByRole("menu", { name: "Hero" });
+    await expect(menu.getByRole("menuitem", { name: "Add to Favourites" })).toBeVisible();
+
+    // Where a drag from the item would drop: over the page, pressed and let go there.
+    const drop = await below(canvas().locator(".site-section"));
+    await page.mouse.move(drop.x, drop.y, { steps: 10 });
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect(menu).toHaveCount(0);
+    // Gone, having faded: the focus stays on the page pressed, not taken back to the item, and
+    // still does two frames later, past the closing menu's own handling as its content goes.
+    await expect(page.locator(CANVAS_FRAME)).toBeFocused();
+    await page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    );
+    await expect(page.locator(CANVAS_FRAME)).toBeFocused();
+    await expect(item("Hero")).not.toBeFocused();
+
+    await expect(canvas().locator(".site-hero")).toHaveCount(0);
+    await left().getByRole("tab", { name: "Undo History" }).click();
+    await expect(steps()).toHaveText(["Opened page"]);
+  });
+}
 
 test("is hidden in Content mode", async () => {
   await page.getByRole("radio", { name: "Content", exact: true }).click();

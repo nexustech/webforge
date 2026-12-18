@@ -77,8 +77,6 @@ export const publish = {
   "publish.first.none.description":
     "What kind of host works, and other ways to put your website online.",
   "publish.destinations.add": "Add Destination",
-  // Opening the dialog itself, where Netlify isn't offered: "…", as it asks first (#1445).
-  "publish.destinations.addOne": "Add Destination…",
   "publish.destinations.close": "Close",
   "publish.destinations.where": "{host} · {folder}",
   "publish.destinations.netlifySite": "Netlify: {url}",
@@ -92,6 +90,12 @@ export const publish = {
   "publish.destinations.test": "Test Connection",
   "publish.destinations.test.label": "Test the connection to “{name}”",
   "publish.destinations.testing": "Testing…",
+  // Why Publish and Test Connection are off (#2187).
+  "publish.destinations.testing.reason": "Testing the connection: wait for it to finish.",
+  "publish.run.signInFirst": "No password saved here: edit the destination to add one first.",
+  "publish.run.passwordChanged":
+    "Its host changed since the password was saved: edit the destination to type it again.",
+  "publish.run.noNetlifySite": "No Netlify site yet: edit the destination to make one first.",
   "publish.destinations.edit": "Edit…",
   "publish.destinations.edit.label": "Edit “{name}”…",
   "publish.destinations.remove": "Remove…",
@@ -114,6 +118,8 @@ export const publish = {
     "This computer can't keep passwords safely, so {appName} can't save one. Unlock your system's keyring (on Linux, GNOME Keyring or KWallet), then try again.",
   "publish.destinations.failed.bad-key": "Choose the private key file again.",
   "publish.destinations.failed.full": "{max} destinations already: remove one to add another.",
+  "publish.destinations.failed.duplicate":
+    "This destination is already in the list. Go back to the list to publish to it.",
   "publish.destinations.failed.unknown": "The destinations couldn't be changed. Try again.",
   // Problems the form words itself.
   "publish.fileTransfer.error.host": "Use the host's name, such as ftp.example.com.",
@@ -163,6 +169,7 @@ export const publish = {
   "publish.netlify.connect": "Connect",
   // Why Connect is off, with no token pasted (#1677).
   "publish.netlify.connect.noToken": "No token yet: paste yours first.",
+  "publish.netlify.signingIn": "Signing in to Netlify: finish it in your browser first.",
   "publish.netlify.signIn": "Sign In with Netlify",
   "publish.netlify.connecting": "Connecting to Netlify…",
   "publish.netlify.waitingBrowser":

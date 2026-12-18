@@ -3,7 +3,15 @@
 import { render } from "@testing-library/react";
 import { reason } from "@webforge/i18n";
 import { describe, expect, it } from "vitest";
-import { DisabledReason, LabelWithReason, reasonRow, tipWithReason } from "./disabled-reason.js";
+import {
+  DisabledReason,
+  LabelWithReason,
+  menuItemOff,
+  plainMenuItemOff,
+  reasonRow,
+  reasonsShown,
+  tipWithReason,
+} from "./disabled-reason.js";
 
 const PASTE = reason("edit.pasteStyle.nothingCopied");
 const PASTE_GROUP = reason("editPanel.group.paste.nothing");
@@ -67,5 +75,85 @@ describe("reasonRow", () => {
       className: "h-auto min-h-6 py-0.5",
       "aria-description": PASTE,
     });
+  });
+
+  it("describes a row whose run shows the reason elsewhere, one line tall (#2187)", () => {
+    expect(reasonRow(PASTE, false)).toEqual({ "aria-description": PASTE });
+  });
+});
+
+describe("reasonsShown (#2187; product owner, 9 Dec 2026)", () => {
+  type Row = { readonly reason?: typeof PASTE; readonly separated?: boolean };
+  const shown = (rows: readonly Row[]) =>
+    reasonsShown(
+      rows,
+      (row) => row.reason,
+      (row) => row.separated === true,
+    );
+
+  it("shows a run's shared reason once, under its last row", () => {
+    expect(shown([{ reason: PASTE }, { reason: PASTE }, { reason: PASTE }])).toEqual([
+      false,
+      false,
+      true,
+    ]);
+  });
+
+  it("ends a run at another reason, an available row or a separator", () => {
+    expect(
+      shown([
+        { reason: PASTE },
+        { reason: PASTE_GROUP },
+        { reason: PASTE_GROUP },
+        {},
+        { reason: PASTE_GROUP },
+        { reason: PASTE_GROUP, separated: true },
+      ]),
+    ).toEqual([true, false, true, false, true, true]);
+  });
+});
+
+describe("menuItemOff (#2251)", () => {
+  it("leaves an available item as it is", () => {
+    expect(menuItemOff({}, "row")).toEqual({ className: "row" });
+    expect(menuItemOff({ unavailable: false }, "row")).toEqual({ className: "row" });
+  });
+
+  it("turns an item off with its reason: described by it, its row grown for the reason's line", () => {
+    expect(menuItemOff({ unavailable: PASTE }, "row")).toEqual({
+      disabled: true,
+      "aria-description": PASTE,
+      className: `row ${reasonRow(PASTE).className}`,
+    });
+  });
+
+  it("lets the caller's classes win over the reason's row", () => {
+    expect(menuItemOff({ unavailable: PASTE }, "h-6", "h-8").className).toBe("min-h-6 py-0.5 h-8");
+  });
+
+  it("keeps the description, not the taller row, where another item of its run shows the reason", () => {
+    expect(menuItemOff({ unavailable: PASTE, reasonShown: false }, "row")).toEqual({
+      disabled: true,
+      "aria-description": PASTE,
+      className: "row",
+    });
+  });
+});
+
+describe("plainMenuItemOff (UR-15, #2251)", () => {
+  it("leaves a reason shown in a line to menuItemOff", () => {
+    expect(plainMenuItemOff({ unavailable: PASTE }, "row")).toEqual(
+      menuItemOff({ unavailable: PASTE }, "row"),
+    );
+    expect(plainMenuItemOff({ reasonAs: "tooltip" }, "row")).toEqual({ className: "row" });
+  });
+
+  it("keeps an item whose tooltip says why focusable: aria-disabled, and choosing it does nothing", () => {
+    const off = plainMenuItemOff({ unavailable: PASTE, reasonAs: "tooltip" }, "row");
+    expect(off).not.toHaveProperty("disabled");
+    expect(off["aria-disabled"]).toBe(true);
+    const event = new Event("menu.itemSelect", { cancelable: true });
+    off.onSelect?.(event);
+    expect(event.defaultPrevented).toBe(true);
   });
 });

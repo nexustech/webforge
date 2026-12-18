@@ -3,8 +3,6 @@ export const canvas = {
   "editor.canvas": "Page",
   // The page's frame, as a screen reader names it (5.5).
   "canvas.frame": "Page you're editing: {site}",
-  // The home page drawn for a moment as the site is left, for its picture in Recent sites (#1175).
-  "canvas.sitePicture": "Your home page, for its card in Recent sites",
   // The canvas ran into an error (R3): it shows this instead, and the panels keep working.
   "canvas.error.message": "Something went wrong showing this page. Your work is saved.",
   "canvas.error.reload": "Reload Page",
@@ -12,6 +10,12 @@ export const canvas = {
   "canvas.addFirstSection": "Add Your First Section…",
   // Over the canvas until the site's styles and fonts arrive (#1013), so it never shows unstyled.
   "canvas.opening": "Opening your site…",
+  // Over the canvas instead once its styles are late or have failed after every try (#2595), so it
+  // never shows unstyled: "yet" is true either way, as a try may still be running. Try again asks
+  // for them once more.
+  "canvas.stylesFailed.message":
+    "This page can't be shown with its theme yet, but your work is saved. Try again, or close the site and open it again.",
+  "canvas.stylesFailed.retry": "Try Again",
   // Quick actions on the selected element (1.12).
   "canvas.moveUp": "Move up",
   "canvas.moveDown": "Move down",
@@ -197,6 +201,9 @@ export const canvas = {
   "editPanel.resetField": "Reset to Default",
   "editPanel.resetToLook": "Reset to Theme's Look",
   "editPanel.resetGroup": "Reset Group to Default",
+  // Why Reset is off: there's nothing to put back (#2251).
+  "editPanel.resetField.same": "Already the default.",
+  "editPanel.resetToLook.same": "Already the theme's look.",
   // An option group's header, on hover (SP-7): "Copy Spacing", "Paste Spacing", "Reset Spacing".
   "editPanel.group.copy": "Copy {group}",
   "editPanel.group.paste": "Paste {group}",
@@ -305,6 +312,8 @@ export const canvas = {
   // The CSS classes field's suggestions, browser and warning (#276).
   "editPanel.classes.suggestions": "Suggested classes",
   "editPanel.classes.browse": "Browse Classes…",
+  // Why Browse Classes is off until the stylesheet's classes have been read (#2187).
+  "editPanel.classes.browse.reading": "Reading the stylesheet's classes: wait a moment.",
   "editPanel.classes.browseTitle": "Browse Classes",
   "editPanel.classes.browseDescription":
     "Double-click a class, or press Enter, to add it to this element.",
@@ -343,6 +352,9 @@ export const canvas = {
   // one row's name, as its row shows it, so each row's buttons are told apart (#1934).
   "editPanel.list.add": "Add {item}",
   "editPanel.list.moveUp": "Move “{name}” up",
+  // A list item's Move Up at the top, and Move Down at the foot (#2187).
+  "editPanel.list.first": "Already first.",
+  "editPanel.list.last": "Already last.",
   "editPanel.list.moveDown": "Move “{name}” down",
   "editPanel.list.delete": "Delete “{name}”",
   "editPanel.list.untitled": "{item} {number}",

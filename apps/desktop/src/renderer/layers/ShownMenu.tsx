@@ -7,7 +7,6 @@ import {
   DropdownMenuTrigger,
   LabelWithReason,
   QUIET_CONTROL_CLASSES,
-  reasonRow,
   tipWithReason,
   WithTooltip,
 } from "@webforge/editor-ui";
@@ -125,8 +124,7 @@ export function ShownMenu({
             <DropdownMenuRadioItem
               key={choice.shown}
               value={choice.shown}
-              disabled={why(choice.shown) !== undefined}
-              {...reasonRow(why(choice.shown))}
+              unavailable={why(choice.shown)}
             >
               <choice.Icon aria-hidden className="size-3.5" />
               <LabelWithReason name={t(choice.label)} reason={why(choice.shown)} />

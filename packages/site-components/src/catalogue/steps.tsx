@@ -1,15 +1,16 @@
-import { t } from "@webforge/i18n/components";
-import { createContext, type ReactNode, useContext } from "react";
+import { optionsOf, t } from "@webforge/i18n/components";
+import type { ReactNode } from "react";
+import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
-import { contentWidthClass, defineSection } from "../frame.js";
-import type { ComponentDef } from "../library.js";
-import { BodyText, SectionIntro, SectionTitle } from "../typography.js";
+import { contentWidthClass, defineSection, TEXT_FIELD, TITLE_FIELD } from "../frame.js";
+import { createItemsContext, starterItems } from "../section-items.js";
+import { BodyText, SectionHeader, SectionTitle } from "../typography.js";
 
 const STEPS_LAYOUTS = ["steps", "timeline"] as const;
 type StepsLayout = (typeof STEPS_LAYOUTS)[number];
 
 /** The layout of the Steps section a step is in, which draws it. */
-const StepsLayoutContext = createContext<StepsLayout>("steps");
+const [StepsItems, useStepsItems] = createItemsContext<StepsLayout>("steps");
 
 /** The starter steps: how most small businesses take on a job. */
 const STARTER_STEPS = [
@@ -40,36 +41,32 @@ const steps = defineSection({
   label: t("section.steps"),
   name: "steps",
   category: t("category.features"),
-  variants: STEPS_LAYOUTS.map((value) => ({ label: t(`field.stepsLayout.${value}`), value })),
+  variants: optionsOf("field.stepsLayout.", STEPS_LAYOUTS),
   fields: {
-    title: { kind: "text", label: t("field.title"), inline: true },
-    text: { kind: "richtext", label: t("field.text"), inline: true },
+    title: TITLE_FIELD,
+    text: TEXT_FIELD,
     items: { kind: "slot", label: t("field.steps"), allow: ["Step"] },
   },
   defaults: {
     contentWidth: "wide",
     title: t("starter.stepsTitle"),
     text: `<p>${t("starter.stepsText")}</p>`,
-    items: STARTER_STEPS.map((step, index) => ({
-      type: "Step",
-      // Placing the section gives every step an id of its own.
-      props: { id: `step-${index}`, title: t(step.title), text: `<p>${t(step.text)}</p>` },
-    })),
+    items: starterItems(
+      "Step",
+      "step",
+      STARTER_STEPS.map((step) => ({ title: t(step.title), text: `<p>${t(step.text)}</p>` })),
+    ),
   },
-  frame: () => "bg-base-100",
   render: ({ values, slots }) => {
     const Items = slots.items;
     const layout = values.variant;
     return (
-      <StepsLayoutContext value={layout}>
+      <StepsItems layout={layout}>
         <div className={`mx-auto ${contentWidthClass(values.contentWidth)} space-y-10`}>
-          <div className="mx-auto max-w-3xl text-center">
-            <SectionTitle>{values.title}</SectionTitle>
-            <SectionIntro className="mt-4">{values.text}</SectionIntro>
-          </div>
+          <SectionHeader title={values.title} text={values.text} align="narrow" />
           <Items as="ol" className={LIST_CLASSES[layout]} />
         </div>
-      </StepsLayoutContext>
+      </StepsItems>
     );
   },
 });
@@ -84,7 +81,7 @@ function StepView({
   readonly text: ReactNode;
   readonly date: ReactNode;
 }) {
-  const layout = useContext(StepsLayoutContext);
+  const { layout } = useStepsItems();
   if (layout === "timeline") {
     // A line with a dot at the step: down its start on Mobile, along its top from Tablet up. The
     // line and the dot only show where the step is, so they need no contrast with the page.
@@ -113,8 +110,8 @@ const step = defineComponent({
   label: t("element.step"),
   place: "child",
   fields: {
-    title: { kind: "text", label: t("field.title"), inline: true },
-    text: { kind: "richtext", label: t("field.text"), inline: true },
+    title: TITLE_FIELD,
+    text: TEXT_FIELD,
     date: {
       kind: "text",
       label: t("field.stepDate"),

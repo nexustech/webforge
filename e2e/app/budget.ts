@@ -1,5 +1,6 @@
 import type { ElectronApplication } from "@playwright/test";
-import { test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { appendStepSummary, workflowCommand } from "../workflow-commands.js";
 
 // Time in tests (ADR 0014, #446, #489). Opening a site in under 3 s (spec/02, F-SITE-1) is the
 // product's target, checked by `pnpm e2e:perf` on a quiet machine. Every other run shares its
@@ -13,6 +14,10 @@ import { test } from "@playwright/test";
 // Nothing is retried. A runner slower than CI's usual ones gets a larger CPU budget, by as much as
 // it is slower at a fixed piece of work timed in the same run ({@link calibrate}, #677): one slow
 // runner failed every opening on it, though nothing had changed.
+//
+// The performance suite's figures (`pnpm e2e:perf`, `e2e/perf/`) are held to their budgets through
+// {@link holdToBudget}: they gate on Windows and Linux, and are reported only on macOS (#2386),
+// whose runner's speed varies twofold within half an hour.
 
 /** How long a test waits for what a timed operation shows: far past any budget it checks. */
 export const OPEN_WAIT = 30_000;
@@ -427,4 +432,112 @@ export function expectMedianWithin(
   if (median > budgetMs) {
     throw new Error(`${what}: the median took ${median} ms, over its ${budgetMs} ms`);
   }
+}
+
+/**
+ * `value` to a tenth: a time from `performance.now()` comes with a float's tail, and a box's length
+ * is compared and told to a tenth of a pixel (`settled.ts`).
+ */
+export const tenth = (value: number): number => Math.round(value * 10) / 10;
+
+/**
+ * Whether a performance figure over its budget fails its test on `platform` (#2386): on Windows
+ * and Linux it does, and on macOS it's reported only. The same commit's timings on macOS' runner
+ * varied twofold within half an hour (689, 469 and 357 ms for one click), so a fixed budget there
+ * fails on the runner, not the app; Windows is where targets are set and checked.
+ */
+const budgetGates = (platform: string): boolean => platform !== "darwin";
+
+/** What {@link holdToBudget} makes of a figure. */
+export type BudgetVerdict = {
+  /** The line printed for every figure. */
+  readonly line: string;
+  /** For a figure over its budget: its note ({@link reportOverBudget}). */
+  readonly over?: string;
+  /** Whether a figure over its budget fails the test here. */
+  readonly gates: boolean;
+  /** What a failure says: the figure's name, and `detail` if given. */
+  readonly message: string;
+};
+
+/**
+ * Judges `measured` against `budget` on `platform` (by default this one's): over it when it's not
+ * under. A figure that isn't a finite number of 0 or more is a broken measurement, not a figure,
+ * and throws, so it fails on every system.
+ */
+export function budgetVerdict(
+  measured: number,
+  budget: number,
+  what: string,
+  {
+    platform = process.platform,
+    detail,
+  }: { readonly platform?: string; readonly detail?: string | undefined } = {},
+): BudgetVerdict {
+  if (!Number.isFinite(measured) || measured < 0) {
+    throw new Error(`${what}: ${measured} isn't a measurement`);
+  }
+  const gates = budgetGates(platform);
+  // To a tenth, unless that rounds a figure within its budget up to it: then to a hundredth, down.
+  const shown =
+    measured < budget && tenth(measured) >= budget
+      ? Math.floor(measured * 100) / 100
+      : tenth(measured);
+  const more = detail === undefined ? "" : `\n${detail}`;
+  const line = `[budget] ${what}: ${shown}, under ${budget} wanted`;
+  const message = `${what}${more}`;
+  if (measured < budget) return { line, gates, message };
+  const where = gates ? "" : "; reported only on macOS (#2386)";
+  return {
+    line,
+    gates,
+    message,
+    over: `${what}: ${shown}, over its budget of under ${budget}${where}${more}`,
+  };
+}
+
+/** A note as a GitHub Actions warning, which the run's summary page shows. */
+export function overBudgetWarning(description: string): string {
+  return workflowCommand("warning", "Over budget", description);
+}
+
+/**
+ * Notes a figure over its budget, for a figure reported rather than failed, or before it fails:
+ * - in the test's report, as an `over budget` annotation;
+ * - in the job's log, as `Over budget: …`, since the list reporter doesn't show annotations;
+ * - on GitHub Actions, as a warning on the run's summary page, and as a line of the job's summary,
+ *   so a miss that fails nothing (on macOS, #2386) is seen without reading the log.
+ */
+export function reportOverBudget(description: string): void {
+  test.info().annotations.push({ type: "over budget", description });
+  console.log(`Over budget: ${description}`);
+  if (process.env.GITHUB_ACTIONS !== "true") return;
+  // A retry's miss says so, so it can be told from the first try's.
+  const { retry } = test.info();
+  const tried = retry > 0 ? ` (retry ${retry})` : "";
+  console.log(overBudgetWarning(`${description}${tried}`));
+  const [first] = description.split("\n");
+  appendStepSummary(`- Over budget (${process.platform}${tried}): ${first}`);
+}
+
+/**
+ * Holds a performance figure to its budget: `measured` must be under `budget`. `what` names it,
+ * with its unit ("undo p95 (ms)"), and `detail`, if given, says more about a miss (each opening's
+ * steps). The figure is always printed, on one line, and one over its budget is reported
+ * ({@link reportOverBudget}). Where the budget gates ({@link budgetVerdict}), it fails the
+ * test softly too, at its end, so every figure after it is still measured and recorded; on macOS
+ * it doesn't fail. A check of what the app did (a page loaded, an Undo undid) is a plain `expect`,
+ * which fails everywhere. A figure reported only, on every system (cold-start's, the commit's end
+ * to end, the first unasked change's), goes to {@link reportOverBudget} instead.
+ */
+export function holdToBudget(
+  measured: number,
+  budget: number,
+  what: string,
+  detail?: string,
+): void {
+  const verdict = budgetVerdict(measured, budget, what, { detail });
+  console.log(verdict.line);
+  if (verdict.over !== undefined) reportOverBudget(verdict.over);
+  if (verdict.gates) expect.soft(measured, verdict.message).toBeLessThan(budget);
 }

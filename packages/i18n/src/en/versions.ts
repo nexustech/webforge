@@ -14,11 +14,17 @@ export const versions = {
   "versionHistory.list": "Versions",
   // Clean up (P3).
   "versionHistory.cleanUp": "Clean Up",
+  // Why the panel's buttons are off for a moment (#2187).
+  "versionHistory.busy": "Working on a version: wait for it to finish.",
   "versionHistory.cleanUpHelp":
     "Removes what nothing in the site, its versions or Undo needs, and gives the space back to your disk.",
   "versionHistory.cleaningUp": "Cleaning up the site's file… Changes are saved once it's done.",
   "versionHistory.cleanedUp": "Cleaned up: {size} given back to your disk.",
   "versionHistory.nothingToCleanUp": "Cleaned up: there was nothing more to give back.",
+  // Suggested when the site's file holds space Clean Up would give back (#2247).
+  "versionHistory.cleanUpSuggested":
+    "{size} of this site's file isn't used any more. Clean Up gives it back to your disk.",
+  "versionHistory.cleanUpSuggestedDismiss": "Don't suggest this again for now",
   "versionHistory.cleanUpFailed":
     "{appName} couldn't clean up the site's file. Try again, or free some space on the disk first.",
   "versionHistory.actions": "More for “{name}”",
@@ -54,6 +60,8 @@ export const versions = {
     "This site was made with a newer {appName}, so versions can't be saved in it here: update {appName} to save one.",
   // Restore.
   "versionHistory.restore": "Restore…",
+  // Restore with Ask before changes… off (#2543): it acts at once, so no "…" (T8).
+  "versionHistory.restoreAtOnce": "Restore",
   "versionHistory.restore.title": "Restore “{name}”?",
   "versionHistory.restore.description":
     "Every page goes back to how it was on {date}. {appName} saves a version of the site as it is now first, and you can undo the restore.",
@@ -65,6 +73,9 @@ export const versions = {
   "versionHistory.unreadable.gone": "That version is no longer in this site. Choose another one.",
   "versionHistory.unreadable.newer":
     "That version was saved by a newer {appName}, so this one can't open it. Update {appName}, then try again.",
+  // A version saved by a prerelease before the site format's floor (5.53).
+  "versionHistory.unreadable.older":
+    "That version was saved by an earlier {appName}, so this one can't show, restore or publish it. Choose another one.",
   "versionHistory.unreadable.invalid": "That version can't be read. Choose another one.",
   "versionHistory.restore.notSaved":
     "{appName} couldn't save a version of the site as it is now, so nothing was restored. Free some space on the disk, then try again.",

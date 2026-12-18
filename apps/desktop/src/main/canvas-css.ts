@@ -1,7 +1,7 @@
+import { errorCode } from "@webforge/errors";
 import type { Theme, ThemeTokens } from "@webforge/model";
 import type { CatalogueFont } from "@webforge/themes";
-import type { IpcMain } from "electron";
-import type { ItemHtmlRequest } from "../shared/export-worker-protocol.js";
+import type { ItemHtmlRequest, JobOf } from "../shared/export-worker-protocol.js";
 import type {
   CanvasCssRequest,
   CanvasCssResult,
@@ -9,8 +9,11 @@ import type {
   ClassCssResult,
   ItemHtmlResult,
 } from "../shared/ipc/canvas.js";
+import { canvasChannels } from "../shared/ipc/canvas.js";
 import type { AppFeature } from "./app-feature.js";
-import { registerIpcHandler } from "./ipc.js";
+import { registerDomain } from "./ipc.js";
+import { log } from "./log.js";
+import type { JobFailure } from "./worker-channel.js";
 import type { WorkerProcess } from "./worker-process.js";
 import { createWorkerRequests } from "./worker-requests.js";
 
@@ -32,8 +35,55 @@ export type CanvasStyles = {
   readonly start: () => void;
 };
 
-/** How long one job may take before it counts as failed (a cold start loads the pipeline). */
-const COMPILE_TIMEOUT_MS = 60_000;
+/** Why a canvas compile failed: the channel's reason, the worker's answer, or the fonts' list. */
+type CompileFailure = JobFailure | "css-failed" | "families-failed";
+
+/**
+ * Whether a compile that failed as `reason` may pass if sent again (#2595). A worker that exited,
+ * couldn't start or be reached, ran out of time or sent a message that isn't the channel's is
+ * replaced by the next job: a message another kind of job's answer broke fails every job waiting
+ * on that worker, the canvas's too. The downloaded fonts are listed again. The worker's own
+ * `unexpected` too: the compile catches its own failures (`css-failed`), so a job that throws past
+ * it is the process's fault, not the site's. Not an invalid job, the compile's own failure, or a
+ * channel closed as the app quits, which fail the same way each time.
+ */
+function worthRetrying(reason: CompileFailure): boolean {
+  return (
+    reason.startsWith("worker-exit-") ||
+    reason === "worker-start-failed" ||
+    reason === "worker-unreachable" ||
+    reason === "timeout" ||
+    reason === "invalid-worker-message" ||
+    reason === "unexpected" ||
+    reason === "families-failed"
+  );
+}
+
+/** Logs a failed canvas compile, its reason and no more (standards §4), and says so to the canvas. */
+function compileFailed(reason: CompileFailure, code?: string): CanvasCssResult {
+  // The Add panel's and Theme Studio's previews compile the same way: a site's styles, not only the
+  // canvas's.
+  log.warn("Webforge could not compile a site's styles", { job: "compile-css", reason, code });
+  return { status: "failed", retry: worthRetrying(reason) };
+}
+
+/**
+ * How long a compile may take before it counts as failed, and its worker is stopped (#2595): the
+ * canvas's, and the Add panel's and Theme Studio's previews, which compile the same way. Compiles go
+ * to the worker one at a time, each timed from when it's sent, so a burst of previews counts no
+ * time waiting behind each other, and none can make the canvas's run out. Jobs of other kinds still
+ * run beside a compile, and can add to its time. The other jobs keep
+ * {@link JOB_TIMEOUT_MS}. A cold start loads the pipeline: on Windows CI the slowest of 693
+ * openings, from Create to the canvas styled with the worker started cold, took 2.2 s (`pnpm
+ * ci-openings`, 16–17 Dec 2026), and openings on a loaded developer's machine up to 8.4 s
+ * (`e2e/app/budget.ts`). A timeout replaces the worker, so the next try starts cold again: this
+ * leaves a slow machine's cold start room, over twice that, while a hung worker is replaced in time
+ * for the canvas's next try to show the page well before a person gives up (it was 60 s).
+ */
+const COMPILE_TIMEOUT_MS = 20_000;
+
+/** How long any other job may take before it counts as failed, and its worker is stopped. */
+const JOB_TIMEOUT_MS = 60_000;
 
 /**
  * The canvas's styles, from one long-lived utility process (see {@link createWorkerRequests}), so
@@ -44,23 +94,41 @@ const COMPILE_TIMEOUT_MS = 60_000;
  */
 export function createCanvasStyles(
   startWorker: () => WorkerProcess,
-  timeoutMs = COMPILE_TIMEOUT_MS,
+  timeoutMs = JOB_TIMEOUT_MS,
   families?: (theme: ThemeTokens) => Promise<CatalogueFont[]>,
 ): CanvasStyles {
   const request = createWorkerRequests<
     "compile-css" | "class-catalogue" | "class-css" | "item-html"
   >(startWorker, timeoutMs);
+  // The compile last sent or waiting its turn, until it ends (see COMPILE_TIMEOUT_MS). `run`
+  // answers a failure rather than rejecting, but a rejection would still pass the turn on, never
+  // stopping every compile after it.
+  let compiling: Promise<unknown> | undefined;
+  const compileInTurn = (job: JobOf<"compile-css">) => {
+    const send = () => request.run(job, Math.min(timeoutMs, COMPILE_TIMEOUT_MS));
+    const turn = compiling === undefined ? send() : compiling.then(send, send);
+    compiling = turn;
+    const ended = () => {
+      if (compiling === turn) compiling = undefined;
+    };
+    void turn.then(ended, ended);
+    return turn;
+  };
   return {
     start: request.start,
     compileCss: async (css) => {
-      const outcome = await request({
-        type: "compile-css",
-        ...css,
-        families: families === undefined ? [] : await families(css.theme),
-      });
-      return outcome?.type === "css"
+      let used: CatalogueFont[];
+      try {
+        used = families === undefined ? [] : await families(css.theme);
+      } catch (error) {
+        return compileFailed("families-failed", errorCode(error));
+      }
+      const result = await compileInTurn({ type: "compile-css", ...css, families: used });
+      if (!result.ok) return compileFailed(result.reason);
+      const { outcome } = result;
+      return outcome.type === "css"
         ? { status: "compiled", css: outcome.css, bodyClass: outcome.bodyClass }
-        : { status: "failed" };
+        : compileFailed(outcome.type);
     },
     classCatalogue: async (theme) => {
       const outcome = await request({ type: "class-catalogue", theme });
@@ -88,28 +156,31 @@ export function createCanvasStyles(
   };
 }
 
-/** Registers the canvas IPC calls. */
-export function registerCanvasHandlers(
-  ipc: Pick<IpcMain, "handle">,
-  isTrustedSender: (senderUrl: string) => boolean,
-  styles: CanvasStyles,
-): void {
-  registerIpcHandler(ipc, "compileCanvasCss", isTrustedSender, styles.compileCss);
-  registerIpcHandler(ipc, "classCatalogue", isTrustedSender, styles.classCatalogue);
-  registerIpcHandler(ipc, "classCss", isTrustedSender, styles.classCss);
-  registerIpcHandler(ipc, "itemHtml", isTrustedSender, styles.itemHtml);
-}
+/** What the canvas's styles work with (#2003). */
+export type CanvasStylesDeps = {
+  readonly styles: CanvasStyles;
+  /** Whether a site is open, so the worker starts as the window opens with one (#894). */
+  readonly hasSite: () => boolean;
+};
 
 /**
- * The canvas's styles as a feature (1.12, #985): its calls, and its worker started as the window
- * opens with a site, while the editor loads (#894). Never for the start screen, which may never
- * open a site.
+ * The canvas's styles as a feature (1.12, #985, #2003): its calls, and its worker started as the
+ * window opens with a site, while the editor loads (#894). Never for the start screen, which may
+ * never open a site.
  */
-export function canvasStylesFeature(styles: CanvasStyles, hasSite: () => boolean): AppFeature {
+export function canvasStylesFeature(deps: CanvasStylesDeps): AppFeature {
   return {
-    register: (ipc, isTrustedSender) => registerCanvasHandlers(ipc, isTrustedSender, styles),
+    register(ipc, isTrustedSender) {
+      const { styles } = deps;
+      registerDomain(ipc, isTrustedSender, canvasChannels, {
+        compileCss: styles.compileCss,
+        classCatalogue: styles.classCatalogue,
+        classCss: styles.classCss,
+        itemHtml: styles.itemHtml,
+      });
+    },
     started: () => {
-      if (hasSite()) styles.start();
+      if (deps.hasSite()) deps.styles.start();
     },
   };
 }

@@ -66,6 +66,8 @@ export const ERROR_EXCEPTIONS: Readonly<Partial<Record<ComponentMessageKey, stri
   "itemCss.failed": "Webforge tries again itself, after the next change, as it says.",
   "publish.destinations.failed.full":
     "A disabled reason, in UR-11's form: `reasons.ts` holds it (PR 1790).",
+  "storage.notSaved":
+    "The title bar's short save status: its tooltip, description and popover give the message with its next step (#2447).",
   "site.start.missing":
     "A recent site's card's short status, with its Remove button beside it on the card.",
   "diagnostics.field.quickStart.cancelled": "A row's name in Diagnostics, not a message.",

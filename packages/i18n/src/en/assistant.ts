@@ -138,6 +138,9 @@ export const assistant = {
   // The panel (6.9c, UX-28).
   "assistant.panel": "Assistant",
   "assistant.loading": "Loading…",
+  // Assistant settings' status couldn't be read as it opened (#2009): no button there tries again.
+  "assistant.settings.unreadable":
+    "The assistant's settings couldn't be read. Close this window and open it again.",
   "assistant.off": "The assistant is off. Set it up to ask it to change your site.",
   "assistant.setUp": "Set Up the Assistant…",
   "assistant.reconsent":
@@ -146,6 +149,11 @@ export const assistant = {
   "assistant.newConversation": "New Conversation",
   // Why New Conversation is off before anything is said (#1677).
   "assistant.newConversation.empty": "This conversation is new already.",
+  // Why the panel's buttons are off for a moment (#2187).
+  "assistant.replying.reason": "The assistant is replying: wait for it, or stop it.",
+  "assistant.answering.reason": "Your answer is on its way: wait for the assistant to take it.",
+  "assistant.send.empty": "Nothing to send: type a message first.",
+  "assistant.held.applying.reason": "Applying the changes: wait for them to be made.",
   "assistant.message": "Message the assistant",
   "assistant.messagePlaceholder": "Ask for a change, such as “Make the Hero's title shorter”",
   "assistant.send": "Send",

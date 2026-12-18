@@ -16,7 +16,9 @@ import {
   DEFAULT_THEME,
   type ImageMeta,
   type MediaId,
+  OLDEST_SITE_FORMAT,
   pageDocumentId,
+  type SiteDocumentChange,
   siteDocuments,
 } from "@webforge/model";
 import {
@@ -25,20 +27,30 @@ import {
   ReadOnlyProjectError,
   readSiteZip,
   SiteFileWriter,
+  type StoredBlob,
 } from "@webforge/storage";
 import { TEMPLATES_DIR } from "@webforge/templates/node";
 import { heroPhoto } from "@webforge/test-utils";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
-import type { IpcMain } from "electron";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
+import { projectChannels } from "../shared/ipc/project.js";
 import { writerOutcome } from "../shared/storage-writer-protocol.js";
 import { createWriterJobs } from "../worker/writer-jobs.js";
+import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import type { NewSiteTarget } from "./new-site.js";
-import { createOpenQueue } from "./open-queue.js";
-import { registerProjectHandlers } from "./project-ipc.js";
-import { CLEAN_UP_WAIT_MS, type ProjectSession, type SiteStoreAccess } from "./project-session.js";
-import { scoped, sessionForTest } from "./project-session.test-helper.js";
-import { findProjectArgument, withProjectExtension } from "./site-paths.js";
+import { projectFeature } from "./project-ipc.js";
+import {
+  type BoundToSite,
+  bindToSite,
+  CLEAN_UP_WAIT_MS,
+  type ProjectSession,
+  type SessionSite,
+  type SiteOperations,
+  type SiteStoreAccess,
+} from "./project-session.js";
+import { projectDepsForTest, scoped, sessionForTest } from "./project-session.test-helper.js";
+import { findProjectArgument, withProjectExtension } from "./site/site-paths.js";
+import type { SiteStore } from "./site/site-store.js";
 import { createStorageWriter, type StorageWriter } from "./storage-writer.js";
 import { inlineStorageWriter } from "./storage-writer.test-helper.js";
 import { createStoreGate } from "./store-gate.js";
@@ -455,6 +467,27 @@ describe("ProjectSession", () => {
     expect(close).toHaveBeenCalled();
   });
 
+  it("refuses a site saved before the format's floor in words, writing nothing to it (5.53)", async () => {
+    const path = join(dir, "early.wforge");
+    const made = ProjectStore.create(path, { name: "Early" });
+    made.saveSite(site);
+    const stored = made.readDocument("site");
+    made.commit([
+      {
+        type: "put",
+        id: "site",
+        kind: "site",
+        content: { ...(stored?.content as object), formatVersion: OLDEST_SITE_FORMAT - 1 },
+      },
+    ]);
+    made.close();
+    const before = readFileSync(path);
+
+    expect(await session.open(path)).toEqual({ status: "failed", reason: "older-format" });
+    expect(session.current()).toBeNull();
+    expect(readFileSync(path).equals(before)).toBe(true);
+  });
+
   it("reports other errors as unknown without logging the path", async () => {
     const folder = join(dir, "a-folder.wforge");
     mkdirSync(folder);
@@ -495,28 +528,21 @@ describe("ProjectSession sessions (R6, #239)", () => {
   });
 
   it("refuses a late save from a renderer loaded for the site a hand-off replaced", async () => {
-    const handlers = new Map<string, (event: unknown, ...args: unknown[]) => Promise<unknown>>();
-    const ipc = {
-      handle: (
-        channel: string,
-        handler: (event: unknown, ...args: unknown[]) => Promise<unknown>,
-      ) => handlers.set(channel, handler),
-    } as unknown as Pick<IpcMain, "handle">;
-    registerProjectHandlers(
-      ipc,
-      () => true,
-      session,
-      {
-        chooseNewProjectPath: async () => undefined,
-        chooseProjectToOpen: async () => undefined,
-        chooseSiteZipToSave: async () => undefined,
-        chooseKeptCopyToSave: async () => undefined,
-        chooseSiteZipToOpen: async () => undefined,
-      },
-      { queue: createOpenQueue() },
-    );
-    const commit = (sessionId: string, changes: unknown) =>
-      handlers.get("project:commit")?.({ senderFrame: { url: "app" } }, sessionId, changes);
+    const fake = fakeIpc();
+    projectFeature(
+      projectDepsForTest({
+        session: session,
+        dialogs: {
+          chooseNewProjectPath: async () => undefined,
+          chooseProjectToOpen: async () => undefined,
+          chooseSiteZipToSave: async () => undefined,
+          chooseKeptCopyToSave: async () => undefined,
+          chooseSiteZipToOpen: async () => undefined,
+        },
+      }),
+    ).register?.(fake.ipc, trustedSender);
+    const commit = (sessionId: string, changes: SiteDocumentChange[]) =>
+      fake.invoke(projectChannels.commit, sessionId, changes);
     const a = join(dir, "a.wforge");
     const fromA = idOf(await session.create(a));
     expect(await commit(fromA, changedDocuments(undefined, site))).toEqual({ status: "saved" });
@@ -526,7 +552,9 @@ describe("ProjectSession sessions (R6, #239)", () => {
     await session.create(b);
     const page = site.pages[site.homePageId];
     if (page === undefined) throw new Error("no home page");
-    const late = [{ type: "put", id: pageDocumentId(page.id), kind: "page", content: page }];
+    const late: SiteDocumentChange[] = [
+      { type: "put", id: pageDocumentId(page.id), kind: "page", content: page },
+    ];
 
     expect(await commit(fromA, late)).toEqual({ status: "failed", reason: "stale-session" });
     expect(await session.readSite()).toEqual({ status: "empty" });
@@ -1032,6 +1060,116 @@ describe("ProjectSession storeCopiedMedia (1.25)", () => {
     await answered.close();
   });
 
+  it("moves the suggestion's mark after a Clean up whose collection committed, and only then (#2255)", async () => {
+    const cases = [
+      [{ status: "cleaned", blobs: 0, bytes: 0, assets: 0, vacuumed: true, freedBytes: 0 }, true],
+      // Its VACUUM failed after the collection committed: nothing of this sitting is left over.
+      [{ status: "failed", collected: true }, true],
+      // Its collection failed and rolled back: this sitting's leftovers are still there.
+      [{ status: "failed" }, false],
+    ] as const;
+    for (const [index, [answer, moves]] of cases.entries()) {
+      const inline = inlineStorageWriter();
+      const answering: StorageWriter = {
+        ...inline,
+        ask: async (type, request) =>
+          type === "clean-up" ? writerOutcome(type, answer) : inline.ask(type, request),
+      };
+      let made: ProjectStore | undefined;
+      const watched = sessionForTest(
+        {},
+        {
+          writer: answering,
+          createStore: (path, name) => {
+            made = ProjectStore.create(path, { name });
+            return made;
+          },
+        },
+      );
+      await watched.create(join(dir, `Mark ${index}.wforge`));
+      if (made === undefined) throw new Error("No store made");
+      const noted = vi.spyOn(made, "noteCleanedUp");
+
+      await watched.cleanUp(watched.current()?.sessionId ?? "");
+
+      expect(noted, JSON.stringify(answer)).toHaveBeenCalledTimes(moves ? 1 : 0);
+      await watched.close();
+    }
+  });
+
+  it("measures what Clean up would give back keeping what Clean up keeps (#2255)", async () => {
+    const inline = inlineStorageWriter();
+    const cleanUpKeeps: string[][] = [];
+    const recording: StorageWriter = {
+      ...inline,
+      ask: async (type, request) => {
+        if (type === "clean-up" && "keep" in request) cleanUpKeeps.push([...(request.keep ?? [])]);
+        return inline.ask(type, request);
+      },
+    };
+    let made: ProjectStore | undefined;
+    const watched = sessionForTest(
+      {},
+      {
+        writer: recording,
+        createStore: (path, name) => {
+          made = ProjectStore.create(path, { name });
+          return made;
+        },
+      },
+    );
+    await watched.create(join(dir, "Same keep.wforge"));
+    if (made === undefined) throw new Error("No store made");
+    const measured = vi.spyOn(made, "reclaimable");
+    // Something Undo can bring back, which both keep.
+    const code = new TextEncoder().encode("window.kept = 1;");
+    const stored = await scoped(watched).storeBlobs([{ data: code, mime: "text/javascript" }]);
+    expect(stored.status).toBe("stored");
+    const sessionId = watched.current()?.sessionId ?? "";
+
+    await watched.forSession(sessionId).listVersions();
+    await watched.cleanUp(sessionId);
+
+    const [listKeep] = measured.mock.calls.at(-1) ?? [];
+    expect([...(listKeep ?? [])].sort()).toEqual([...(cleanUpKeeps[0] ?? [])].sort());
+    expect(cleanUpKeeps[0]?.length).toBeGreaterThan(0);
+    await watched.close();
+  });
+
+  it("tells the close's clean-up when the opening saved a change, and only then (#2247, #661)", async () => {
+    const inline = inlineStorageWriter();
+    const closes: unknown[] = [];
+    const recording: StorageWriter = {
+      ...inline,
+      ask: async (type, request) => {
+        if (type === "clean-up") closes.push(request);
+        return inline.ask(type, request);
+      },
+    };
+    const watched = sessionForTest({}, { writer: recording });
+    const path = join(dir, "Edited.wforge");
+    await watched.create(path);
+    await watched.close();
+    await watched.open(path);
+    const edit = createSite({
+      name: "Edited",
+      language: "en",
+      homeTitle: "Home",
+      notFoundTitle: "Not found",
+    });
+    await watched.commit(changedDocuments(undefined, edit), watched.current()?.sessionId);
+    await watched.close();
+    // Opened again, unedited: nothing to tell.
+    await watched.open(path);
+    await watched.close();
+
+    expect(closes).toEqual([
+      { sitePath: path },
+      { sitePath: path, edited: true },
+      { sitePath: path },
+    ]);
+  });
+
   it("lets the site's writer only prepare outside the writer's turn, at run time too (R13b, #1989)", async () => {
     const inline = inlineStorageWriter();
     const asked: string[] = [];
@@ -1104,6 +1242,7 @@ describe("ProjectSession storeCopiedMedia (1.25)", () => {
       createdAt: "2026-11-01T10:00:00.000Z",
       readOnly: true,
       newerFormat: true,
+      olderSiteFormat: false,
     });
     const fresh = { ...photo, id: "fresh" as MediaId };
     expect(await scoped(session).storeCopiedMedia(fresh, () => bytes)).toEqual({
@@ -1413,5 +1552,56 @@ describe("ProjectSession and the store gate (R13b)", () => {
       copy.close();
     }
     expect(readdirSync(dir).filter((name) => name.endsWith(".tmp"))).toEqual([]);
+  });
+});
+
+describe("the site's operations, written once (#2418)", () => {
+  it("are each the call's own arguments and answer, without the site", () => {
+    type Bound = BoundToSite<{
+      readonly op: (site: SiteStore, count: number, name: string) => Promise<boolean>;
+      readonly none: (site: SiteStore) => string;
+    }>;
+
+    expectTypeOf<Bound["op"]>().toEqualTypeOf<(count: number, name: string) => Promise<boolean>>();
+    expectTypeOf<Bound["none"]>().toEqualTypeOf<() => string>();
+    // A readonly rest parameter, which the table's `satisfies` lets through, is bound too.
+    expectTypeOf<
+      BoundToSite<{
+        readonly rest: (site: SiteStore, ...names: readonly string[]) => number;
+      }>["rest"]
+    >().toEqualTypeOf<(...names: readonly string[]) => number>();
+    // An operation of something else than a site is no call of one.
+    expectTypeOf<
+      BoundToSite<{ readonly odd: (count: number) => string }>["odd"]
+    >().toEqualTypeOf<never>();
+    // As the session's are, from their own modules.
+    expectTypeOf<SessionSite["readMedia"]>().toEqualTypeOf<
+      (hash: string) => Promise<StoredBlob | undefined>
+    >();
+    expectTypeOf<SessionSite["saveSiteZip"]>().parameters.toEqualTypeOf<[path: string]>();
+  });
+
+  it("refuses an operation whose first argument isn't the site, where it's listed", () => {
+    const listed = {
+      readMedia: (site: SiteStore, hash: string) => `${String(site)}${hash}`,
+      // @ts-expect-error A number isn't a site: the table refuses it, rather than giving `never`.
+      wrong: (count: number) => count,
+    } as const satisfies SiteOperations;
+
+    expect(Object.keys(listed)).toEqual(["readMedia", "wrong"]);
+  });
+
+  it("are called with the site, then the call's own arguments", () => {
+    const site = { name: "site" } as unknown as SiteStore;
+    const operations = {
+      two: (on: SiteStore, first: number, second: string) => ({ on, first, second }),
+      none: (on: SiteStore) => on,
+    } as const satisfies SiteOperations;
+
+    const bound = bindToSite(operations, site);
+
+    expect(bound.two(1, "b")).toEqual({ on: site, first: 1, second: "b" });
+    expect(bound.none()).toBe(site);
+    expect(Object.keys(bound)).toEqual(["two", "none"]);
   });
 });

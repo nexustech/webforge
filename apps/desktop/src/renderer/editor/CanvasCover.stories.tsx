@@ -1,9 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { t } from "@webforge/i18n";
+import { expect, within } from "storybook/test";
 import { CanvasCover } from "./CanvasCover.js";
+import { createSiteCssStatus } from "./site-css.js";
 
 // The canvas's cover (#1013, #1167): over the canvas while a site opens, saying so once it has
-// taken more than half a second.
+// taken more than half a second, and saying so if the site's styles fail for good (#2595).
 
 const meta = {
   title: "Editor/CanvasCover",
@@ -15,7 +17,7 @@ const meta = {
       </div>
     ),
   ],
-  args: { engine: null },
+  args: { engine: null, status: createSiteCssStatus() },
 } satisfies Meta<typeof CanvasCover>;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -28,5 +30,36 @@ export const Opening: Story = {
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
     throw new Error("The cover never said the site is opening");
+  },
+};
+
+/**
+ * The site's styles late or failed after every try (#2595): what went wrong, and Try Again, filling
+ * a page as large as the app's smallest window (960 × 600).
+ */
+export const StylesFailed: Story = {
+  tags: ["short-window"],
+  decorators: [
+    (Story) => (
+      <div style={{ position: "relative", height: "100vh" }}>
+        <Story />
+      </div>
+    ),
+  ],
+  args: {
+    status: (() => {
+      const status = createSiteCssStatus();
+      status.failed.setState(true, true);
+      return status;
+    })(),
+  },
+  // Try Again itself is tried in CanvasCover.test.tsx: a click here would leave its focus ring on the
+  // screenshot.
+  play: async ({ canvasElement }) => {
+    const cover = within(canvasElement);
+    await expect(cover.getByRole("alert")).toHaveTextContent(t("canvas.stylesFailed.message"));
+    await expect(
+      cover.getByRole("button", { name: t("canvas.stylesFailed.retry") }),
+    ).toBeInTheDocument();
   },
 };

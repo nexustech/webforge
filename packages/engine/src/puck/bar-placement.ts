@@ -1,4 +1,5 @@
 import { canvasScroller, visibleSideways } from "./canvas-scroll.js";
+import { oncePerTurn } from "./once-per-turn.js";
 import { COMPONENT } from "./puck-dom.js";
 
 /** A box in the canvas's view, as `getBoundingClientRect` gives it. */
@@ -229,7 +230,6 @@ export function followPlacement(
   /** The texts' lines in the page's coordinates, until the page changes. */
   let own: readonly Box[] | undefined;
   let parent: readonly Box[] | undefined;
-  let pending = false;
   let stopped = false;
   /**
    * The narrowest the page has been at the frame's width now: with its scrollbar, once it has had
@@ -252,7 +252,6 @@ export function followPlacement(
   const inView = (lines: readonly Box[]) => moved(lines, -view.scrollX, -view.scrollY);
 
   const place = () => {
-    pending = false;
     if (stopped) return;
     const root = doc.documentElement;
     let now = bar.getBoundingClientRect();
@@ -313,11 +312,7 @@ export function followPlacement(
     shift = still ? { x: 0, y: 0 } : next;
     bar.style.transform = still ? "" : `translate(${next.x}px, ${next.y}px)`;
   };
-  const schedule = () => {
-    if (pending) return;
-    pending = true;
-    queueMicrotask(place);
-  };
+  const schedule = oncePerTurn(place);
   /** The page changed: its texts' lines are read again when next needed. */
   const changed = () => {
     own = undefined;

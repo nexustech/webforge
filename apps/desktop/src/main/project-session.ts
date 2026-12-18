@@ -2,8 +2,6 @@ import { randomUUID } from "node:crypto";
 import { basename, extname } from "node:path";
 import { t } from "@webforge/i18n/main";
 import {
-  type ExportChoices,
-  type MediaMeta,
   type SiteDoc,
   type SiteDocumentChange,
   SiteFormatError,
@@ -21,16 +19,12 @@ import {
   type StoredBlob,
   type StoredFormats,
   type VersionManifest,
-  type VersionUpdate,
 } from "@webforge/storage";
+import type { StaleReason } from "../shared/ipc/project.js";
 import type {
-  AddVersionPictureResult,
   CleanUpVersionsResult,
-  DeleteVersionResult,
   ListVersionsResult,
   ReadVersionSiteResult,
-  SaveVersionResult,
-  UpdateVersionResult,
 } from "../shared/ipc/versions.js";
 import type {
   CommitResult,
@@ -38,7 +32,6 @@ import type {
   ProjectResult,
   ProjectSummary,
   ReadSiteResult,
-  SaveSiteZipResult,
   SiteUiChange,
   SiteUiState,
   UiStateResult,
@@ -52,21 +45,12 @@ import {
 import { KeepCopyError } from "./backups.js";
 import { localDay, takeDailyVersion } from "./daily-version.js";
 import { setUiState, uiState } from "./editor-state.js";
-import { exportChoices, setExportChoices } from "./export-choices.js";
+import { exportChoices, setExportChoices } from "./export/export-choices.js";
 import { log, logFailure } from "./log.js";
 import { type NewSiteFill, newSiteImporter } from "./new-site.js";
-import {
-  type ImportFileResult,
-  type ImportSource,
-  importFile,
-  readMedia,
-  type StoreAssetResult,
-  type StoreBlobsResult,
-  storeBlobs,
-  storeCopiedMedia,
-} from "./site-media.js";
-import { samePath, withProjectExtension } from "./site-paths.js";
-import { type SiteStore, type StaleReason, storeFailure } from "./site-store.js";
+import { importFile, readMedia, storeBlobs, storeCopiedMedia } from "./site/site-media.js";
+import { samePath, withProjectExtension } from "./site/site-paths.js";
+import { type SiteStore, storeFailure } from "./site/site-store.js";
 import {
   addVersionPicture,
   deleteVersion,
@@ -74,60 +58,98 @@ import {
   readVersionSite,
   saveVersion,
   updateVersion,
-  type VersionPackageResult,
-  type VersionToSave,
   versionPackage,
-} from "./site-versions.js";
-import { saveSiteZip } from "./site-zip.js";
+} from "./site/site-versions.js";
+import { saveSiteZip } from "./site/site-zip.js";
 import { timeStep, timeStepLater, writeTimer } from "./step-timings.js";
 import type { StorageWriter } from "./storage-writer.js";
 import { createStoreGate, type GateKind, type StoreGate } from "./store-gate.js";
+
+/** Operations of a site: each its module's function of the site, then the call's own arguments. */
+export type SiteOperations = Readonly<
+  Record<string, (site: SiteStore, ...args: never[]) => unknown>
+>;
+
+/**
+ * The open site's operations that need nothing but the site (A13), each its own module's function
+ * of the site and the call's arguments. {@link SessionSite} has each without the site, and
+ * {@link ProjectSession.forSession} binds each to the site of an opening, so an operation is added
+ * here once (#2418). One that needs more of the session, or does more, is written out in both.
+ */
+const SITE_OPERATIONS = {
+  /** The bytes of a Media file in the site, by hash; never a site document. */
+  readMedia,
+  /** Imports a file as Media item `mediaId`'s asset (1.16, R13b). */
+  importFile,
+  /** Stores a pasted Media item's bytes, unless the site has them (1.25). */
+  storeCopiedMedia,
+  /** Stores files' bytes for the site's code, all or none (Download and bundle, 3.9). */
+  storeBlobs,
+  /** What the person chose for the site's last export (3.3); the defaults once it isn't open. */
+  exportChoices,
+  /** Remembers the person's export choices with the site; nothing once it isn't open. */
+  setExportChoices,
+  /** Saves a copy of the site as a ZIP at `path` (4.7); `canceled` once it isn't open. */
+  saveSiteZip,
+  /** Saves the site's file as it is as a version (4.6). */
+  saveVersion,
+  /** Renames a version or keeps it (#1484, #1494). */
+  updateVersion,
+  /** Gives a version its picture, drawn after it was saved (#1561). */
+  addVersionPicture,
+  /** Deletes a version (4.6). */
+  deleteVersion,
+  /** A version as a site of its own, to open as a new site (4.6, P5). */
+  versionPackage,
+} as const satisfies SiteOperations;
+
+/**
+ * `operations` as the calls of one site: each without its first argument, the site. One whose
+ * first argument isn't a site is `never`, though {@link SITE_OPERATIONS} refuses one first.
+ */
+export type BoundToSite<Operations> = {
+  readonly [Name in keyof Operations]: Operations[Name] extends (
+    site: SiteStore,
+    ...args: infer Args extends readonly unknown[]
+  ) => infer Answer
+    ? (...args: Args) => Answer
+    : never;
+};
+
+/** Each of `operations`, called with `site` before the call's own arguments. */
+export function bindToSite<Operations extends SiteOperations>(
+  operations: Operations,
+  site: SiteStore,
+): BoundToSite<Operations> {
+  const bound = Object.entries(operations).map(([name, operation]) => [
+    name,
+    (...args: never[]) => operation(site, ...args),
+  ]);
+  // `Object.fromEntries` can't give a mapped type its keys: each entry is the operation of its
+  // name, bound to the site, as `bindToSite`'s test holds.
+  return Object.fromEntries(bound) as BoundToSite<Operations>;
+}
 
 /**
  * The open site as one renderer's call may read or change it (R6, #663):
  * {@link ProjectSession.forSession}, the only way to its Media, its export choices and its copy as
  * a ZIP. Each method checks the session again, so a call that waited (for a dialog, the clipboard,
  * or an export) while a hand-off replaced the site reads and changes nothing in the new one. Each is
- * an operation of its own module on {@link ProjectSession.site} (A13).
+ * an operation of its own module on {@link ProjectSession.site} (A13): {@link SITE_OPERATIONS},
+ * and the four written out here.
  */
-export type SessionSite = {
+export type SessionSite = BoundToSite<typeof SITE_OPERATIONS> & {
   /** The open site, or `null`. */
   current(): ProjectSummary | null;
   /** Why the call can't use the open site now (see {@link ProjectSession.staleReason}). */
   staleReason(): StaleReason | undefined;
-  /** The bytes of a Media file in the site, by hash; never a site document. */
-  readMedia(hash: string): Promise<StoredBlob | undefined>;
-  /** Imports a file as Media item `mediaId`'s asset (1.16, R13b). */
-  importFile(mediaId: string, fileName: string, source: ImportSource): Promise<ImportFileResult>;
-  /** Stores a pasted Media item's bytes, unless the site has them (1.25). */
-  storeCopiedMedia(
-    item: MediaMeta,
-    read: () => Uint8Array | undefined,
-  ): Promise<StoreAssetResult | { readonly status: "missing" }>;
-  /** Stores files' bytes for the site's code, all or none (Download and bundle, 3.9). */
-  storeBlobs(
-    files: readonly { readonly data: Uint8Array; readonly mime: string }[],
-  ): Promise<StoreBlobsResult>;
-  /** What the person chose for the site's last export (3.3); the defaults once it isn't open. */
-  exportChoices(): Promise<ExportChoices>;
-  /** Remembers the person's export choices with the site; nothing once it isn't open. */
-  setExportChoices(choices: ExportChoices): Promise<void>;
-  /** Saves a copy of the site as a ZIP at `path` (4.7); `canceled` once it isn't open. */
-  saveSiteZip(path: string): Promise<SaveSiteZipResult>;
-  /** The site's versions and the space they take (4.6). */
+  /** The site's versions and the space they take (4.6); with the session's own clean-up. */
   listVersions(): Promise<ListVersionsResult>;
-  /** Saves the site's file as it is as a version (4.6). */
-  saveVersion(version: VersionToSave): Promise<SaveVersionResult>;
-  /** Renames a version or keeps it (#1484, #1494). */
-  updateVersion(id: string, update: VersionUpdate): Promise<UpdateVersionResult>;
-  /** Gives a version its picture, drawn after it was saved (#1561). */
-  addVersionPicture(id: string, picture: Uint8Array): Promise<AddVersionPictureResult>;
-  /** Deletes a version (4.6). */
-  deleteVersion(id: string): Promise<DeleteVersionResult>;
-  /** A version's site, to preview or restore it (4.6). */
+  /**
+   * A version's site, to preview or restore it (4.6); its Media is kept for Undo and Redo once
+   * read.
+   */
   readVersionSite(id: string): Promise<ReadVersionSiteResult>;
-  /** A version as a site of its own, to open as a new site (4.6, P5). */
-  versionPackage(id: string): Promise<VersionPackageResult>;
 };
 
 const FAILURE_REASONS = {
@@ -136,6 +158,7 @@ const FAILURE_REASONS = {
   corrupt: "corrupt",
   "unexpected-schema": "unexpected-schema",
   "newer-format": "newer-format",
+  "older-format": "older-format",
 } as const satisfies Record<ProjectFileErrorCode, ProjectFailureReason>;
 
 function summarise(store: ProjectStore, path: string, sessionId: string): ProjectSummary {
@@ -202,7 +225,7 @@ export type ProjectSessionEvents = {
 };
 
 /** How long closing the site waits for work on it before closing anyway (R13b). */
-const CLOSE_WAIT_MS = 5_000;
+export const CLOSE_WAIT_MS = 5_000;
 
 /**
  * How long the storage writer may clean a closing site's file up before it is stopped, so a writer
@@ -211,6 +234,21 @@ const CLOSE_WAIT_MS = 5_000;
  * VACUUMs only a file small enough to finish well inside this.
  */
 export const CLEAN_UP_WAIT_MS = 5_000;
+
+/**
+ * After a clean-up whose collection committed, `store`'s new mark for Clean up's suggestion
+ * (#2255): nothing this sitting left is unreferenced any more, and a VACUUM may have numbered the
+ * blobs afresh. Not after a collection that failed: this sitting's leftovers are still there, and
+ * must stay above the mark, uncounted. A mark it can't read is logged, never the clean-up's own
+ * result lost to it.
+ */
+function noteCleanedUp(store: ProjectStore): void {
+  try {
+    store.noteCleanedUp();
+  } catch (error) {
+    logFailure("Webforge could not note where a clean-up left a site file", error);
+  }
+}
 
 /** What a {@link ProjectSession} is made with, injectable for tests. */
 export type ProjectSessionOptions = {
@@ -241,6 +279,12 @@ export type ProjectSessionOptions = {
    * in tests too, or the inline writer of `storage-writer.test-helper.ts` (`sessionForTest`).
    */
   readonly writer: StorageWriter;
+  /**
+   * How long a closing site's clean-up may run before the writer is stopped:
+   * {@link CLEAN_UP_WAIT_MS}, unless a test gives it longer (#2244), so it checks the clean-up's
+   * work and not the machine's speed.
+   */
+  readonly cleanUpWaitMs?: number;
 };
 
 /**
@@ -264,6 +308,7 @@ export class ProjectSession {
   readonly #createStore: (path: string, name: string) => ProjectStore;
   readonly #stageStore: (path: string, name: string) => StagedProject;
   readonly #writer: StorageWriter;
+  readonly #cleanUpWaitMs: number;
   readonly #dailyVersion: ProjectSessionOptions["dailyVersion"];
   /** The opening and day the daily version was last looked for: one look a day, not a commit. */
   #dailyChecked: string | undefined;
@@ -284,6 +329,11 @@ export class ProjectSession {
   #openReach: "pending" | "taken" | "lost" = "pending";
   /** Manifests held for later (4.5's publish), whose blobs a clean-up keeps; see {@link holdManifest}. */
   readonly #held = new Set<VersionManifest>();
+  /**
+   * Whether this opening saved a change: its close may then give back space a clean-up left free,
+   * since it writes the file anyway (#2247). An unedited close writes nothing (#661).
+   */
+  #edited = false;
 
   constructor(events: ProjectSessionEvents, options: ProjectSessionOptions) {
     this.#listeners = [events];
@@ -314,6 +364,7 @@ export class ProjectSession {
     this.#stageStore =
       options.stageStore ?? ((path, name) => ProjectStore.stage(path, { name, timed: timeStep }));
     this.#writer = options.writer;
+    this.#cleanUpWaitMs = options.cleanUpWaitMs ?? CLEAN_UP_WAIT_MS;
     this.#dailyVersion = options.dailyVersion;
   }
 
@@ -381,20 +432,10 @@ export class ProjectSession {
   forSession(sessionId: string): SessionSite {
     const site = this.site(sessionId);
     return {
+      ...bindToSite(SITE_OPERATIONS, site),
       current: () => this.current(),
       staleReason: () => site.staleReason(),
-      readMedia: (hash) => readMedia(site, hash),
-      importFile: (mediaId, fileName, source) => importFile(site, mediaId, fileName, source),
-      storeCopiedMedia: (item, read) => storeCopiedMedia(site, item, read),
-      storeBlobs: (files) => storeBlobs(site, files),
-      exportChoices: () => exportChoices(site),
-      setExportChoices: (choices) => setExportChoices(site, choices),
-      saveSiteZip: (path) => saveSiteZip(site, path),
-      listVersions: () => listVersions(site),
-      saveVersion: (version) => saveVersion(site, version),
-      updateVersion: (id, update) => updateVersion(site, id, update),
-      addVersionPicture: (id, picture) => addVersionPicture(site, id, picture),
-      deleteVersion: (id) => deleteVersion(site, id),
+      listVersions: () => listVersions(site, (store) => this.#cleanUpKeep(store)),
       readVersionSite: async (id) => {
         const read = await readVersionSite(site, id);
         // Restored, Undo and Redo can bring its pages back, with what they name.
@@ -403,7 +444,6 @@ export class ProjectSession {
         }
         return read;
       },
-      versionPackage: (id) => versionPackage(site, id),
     };
   }
 
@@ -438,6 +478,7 @@ export class ProjectSession {
       },
       writerTurn: (work, none) =>
         this.#gate.run("exclusive", async () => {
+          // Asked once the gate lets it in, not only before (R13b): a hand-off may have come first.
           const reason = this.#staleFor(sessionId);
           const path = this.#path;
           if (reason !== undefined || path === undefined) return none(reason ?? "no-site");
@@ -475,6 +516,7 @@ export class ProjectSession {
     none: (reason: StaleReason) => T,
   ): Promise<T> {
     return this.#gate.run(kind, () => {
+      // Asked once the gate lets it in, not only before (R13b): a hand-off may have come first.
       const reason = this.#staleFor(sessionId);
       const store = this.#store;
       return reason !== undefined || store === undefined ? none(reason ?? "no-site") : work(store);
@@ -559,6 +601,12 @@ export class ProjectSession {
         store.close();
         throw new ProjectFileError("newer-format", "The site comes from a newer Webforge");
       }
+      // A site saved before the floor (5.53) is refused before anything can write to it; the
+      // message names the release that still opens it.
+      if (store.info.olderSiteFormat) {
+        store.close();
+        throw new ProjectFileError("older-format", "The site comes from an early Webforge");
+      }
       return store;
     });
   }
@@ -612,6 +660,11 @@ export class ProjectSession {
           return storeFailure(error, "Webforge could not save the site");
         }
         this.#site = next.data;
+        // Only a commit of the site's documents sets it: it's what leaves pages behind as garbage
+        // and rewrites the file. Renaming or keeping a version changes a row in place, and saving or
+        // deleting one leaves its garbage for the close's collection, which VACUUMs after removing
+        // it anyway.
+        this.#edited = true;
         this.#tell("committed");
         return { status: "saved" };
       },
@@ -655,6 +708,7 @@ export class ProjectSession {
     }
     const store = this.#store;
     const path = this.#path;
+    const edited = this.#edited;
     if (store !== undefined) this.#tell("closed");
     store?.close();
     this.#store = undefined;
@@ -664,8 +718,9 @@ export class ProjectSession {
     this.#undoable = new Set();
     this.#openReach = "pending";
     this.#held.clear();
+    this.#edited = false;
     if (store !== undefined && path !== undefined && !store.info.readOnly) {
-      await this.#cleanUp(path);
+      await this.#cleanUp(path, edited);
     }
   }
 
@@ -690,6 +745,7 @@ export class ProjectSession {
    */
   cleanUp(sessionId: string): Promise<CleanUpVersionsResult> {
     return this.#gate.run("exclusive", async (): Promise<CleanUpVersionsResult> => {
+      // Asked once the gate lets it in, not only before (R13b): a hand-off may have come first.
       const stale = this.#staleFor(sessionId);
       const store = this.#store;
       const path = this.#path;
@@ -697,18 +753,8 @@ export class ProjectSession {
         return { status: "failed", reason: stale ?? "no-site" };
       }
       if (store.info.readOnly) return { status: "failed", reason: "read-only" };
-      const keep = new Set<string>();
-      try {
-        this.#takeOpenReach(store);
-        if (this.#openReach === "lost") return { status: "failed", reason: "unknown" };
-        for (const hash of this.#undoable) keep.add(hash);
-        for (const manifest of this.#held) {
-          for (const hash of store.blobsReachedBy(manifest)) keep.add(hash);
-        }
-      } catch (error) {
-        logFailure("Webforge could not tell what a clean-up of a site must keep", error);
-        return { status: "failed", reason: "unknown" };
-      }
+      const keep = this.#cleanUpKeep(store);
+      if (keep === undefined) return { status: "failed", reason: "unknown" };
       const writing = {};
       this.#writing = writing;
       try {
@@ -719,13 +765,36 @@ export class ProjectSession {
         });
         if (cleaned.status === "failed") {
           log.error("Webforge could not clean up a site file");
+          if (cleaned.collected === true) noteCleanedUp(store);
           return { status: "failed", reason: "unknown" };
         }
+        noteCleanedUp(store);
         return { status: "cleaned", freedBytes: cleaned.freedBytes };
       } finally {
         if (this.#writing === writing) this.#writing = undefined;
       }
     });
+  }
+
+  /**
+   * What a clean-up of the open site keeps though nothing in the file names it: what Undo can
+   * bring back ({@link #undoable}) and what the held manifests reach. `undefined` when that can't
+   * be known, and then nothing is cleaned up. Inside the gate only.
+   */
+  #cleanUpKeep(store: ProjectStore): ReadonlySet<string> | undefined {
+    const keep = new Set<string>();
+    try {
+      this.#takeOpenReach(store);
+      if (this.#openReach === "lost") return undefined;
+      for (const hash of this.#undoable) keep.add(hash);
+      for (const manifest of this.#held) {
+        for (const hash of store.blobsReachedBy(manifest)) keep.add(hash);
+      }
+      return keep;
+    } catch (error) {
+      logFailure("Webforge could not tell what a clean-up of a site must keep", error);
+      return undefined;
+    }
   }
 
   /**
@@ -743,14 +812,20 @@ export class ProjectSession {
     }
   }
 
-  /** Has the storage writer clean the file at `path` up, for {@link CLEAN_UP_WAIT_MS} at most. */
-  async #cleanUp(path: string): Promise<void> {
+  /**
+   * Has the storage writer clean the file at `path` up, for {@link CLEAN_UP_WAIT_MS} at most (or the
+   * session's `cleanUpWaitMs`).
+   */
+  async #cleanUp(path: string, edited: boolean): Promise<void> {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const late = new Promise<"late">((resolve) => {
-      timer = setTimeout(() => resolve("late"), CLEAN_UP_WAIT_MS);
+      timer = setTimeout(() => resolve("late"), this.#cleanUpWaitMs);
     });
     try {
-      const cleaned = await Promise.race([this.#writer.ask("clean-up", { sitePath: path }), late]);
+      const cleaned = await Promise.race([
+        this.#writer.ask("clean-up", { sitePath: path, ...(edited ? { edited } : {}) }),
+        late,
+      ]);
       if (cleaned === "late") {
         await this.#writer.stop();
         log.error("Webforge stopped the storage writer: cleaning up a site file took too long");

@@ -65,6 +65,8 @@ export function commandHost(
         ...asked,
         // An app's change is one undo step, as any edit: the ordinary button, not red (#1445).
         destructive: false,
+        // An app's question is never skipped: the person's preference is for their own changes (UA-2).
+        skippable: false,
         ...(pictures === undefined
           ? {}
           : { pictures: shownPictures(session.history.document.getState(), pictures) }),

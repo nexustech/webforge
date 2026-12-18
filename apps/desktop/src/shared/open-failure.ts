@@ -1,4 +1,5 @@
 import { t } from "@webforge/i18n/main";
+import { OLDER_SITES_RELEASE } from "@webforge/model";
 import type { ProjectFailureReason } from "./ipc-contract.js";
 
 /** What the user is told when a site can't be opened or created. */
@@ -11,6 +12,8 @@ export function openFailureMessage(reason: ProjectFailureReason): string {
       return t("site.openFailed.damaged");
     case "newer-format":
       return t("site.openFailed.newer");
+    case "older-format":
+      return t("site.openFailed.older", { release: OLDER_SITES_RELEASE });
     case "not-found":
       return t("site.openFailed.missing");
     case "too-large":

@@ -3,7 +3,7 @@ import { type NodeDoc, nodeDocSchema, withoutUnsafeKeys } from "./documents.js";
 import { newId, type SharedSectionId, sharedSectionIdSchema } from "./ids.js";
 import { isRecord } from "./is-record.js";
 import { type MediaMeta, mediaMetaSchema } from "./media.js";
-import { MIGRATIONS, type MigrateOptions, migrateSiteWith, type RawSite } from "./migrations.js";
+import { type MigrateOptions, migrateSiteWith, type RawSite, SITE_CHAIN } from "./migrations.js";
 import { isChildList } from "./node-tree.js";
 import { SITE_FORMAT_VERSION } from "./site-doc.js";
 
@@ -58,18 +58,21 @@ export type ReadClipboardPayload =
   | { readonly status: "elements"; readonly elements: CopiedElements }
   /** Copied in a newer build, whose format this one can't read. */
   | { readonly status: "newer-format" }
+  /** Copied in a prerelease before this build's floor (5.53), which it no longer reads. */
+  | { readonly status: "older-format" }
   /** Not copied elements, or not valid ones. */
   | { readonly status: "invalid" };
 
 /**
  * The copied elements in `raw`, read from the system clipboard, where any program can put data in
  * Webforge's format: brought from the format they were copied in up to this build's, through the
- * site migration chain (ADR 0012), then validated. Elements copied in a newer build are refused.
+ * site migration chain (ADR 0012), then validated. Elements copied in a newer build, or in a
+ * prerelease before this build's floor, are refused.
  * Never throws. `chain` is this build's, unless a test gives another.
  */
 export function readClipboardPayload(
   raw: unknown,
-  chain: MigrateOptions = { migrations: MIGRATIONS, currentVersion: SITE_FORMAT_VERSION },
+  chain: MigrateOptions = SITE_CHAIN,
 ): ReadClipboardPayload {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return { status: "invalid" };
   const { formatVersion, ...rest } = raw as Record<string, unknown>;
@@ -78,10 +81,25 @@ export function readClipboardPayload(
     return { status: "invalid" };
   }
   if (version > chain.currentVersion) return { status: "newer-format" };
+  if (chain.oldestVersion !== undefined && version < chain.oldestVersion) {
+    // Said only of what looks like copied elements: anything else isn't elements to paste.
+    return looksLikeElements(rest) ? { status: "older-format" } : { status: "invalid" };
+  }
   const parsed = copiedElementsSchema.safeParse(
     version === chain.currentVersion ? rest : migratedElements(rest, version, chain),
   );
   return parsed.success ? { status: "elements", elements: parsed.data } : { status: "invalid" };
+}
+
+/** Whether `copied` holds elements, in any format: nodes, each with a type, and a Media list. */
+function looksLikeElements(copied: Record<string, unknown>): boolean {
+  const { nodes, media } = copied;
+  return (
+    Array.isArray(nodes) &&
+    nodes.length > 0 &&
+    nodes.every((node) => isRecord(node) && typeof node.type === "string") &&
+    Array.isArray(media)
+  );
 }
 
 /** The page of the site that carries copied elements through the migration chain. */

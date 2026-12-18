@@ -4,7 +4,7 @@ id: assistant
 title: The assistant
 summary: Ask {appName}'s built-in assistant to change your site, and check, keep or undo what it changed.
 related: [settings, undo-and-history, version-history, ai-apps, what-you-get]
-updated: 2026-12-09
+updated: 2026-12-16
 status: partial
 ---
 
@@ -147,3 +147,5 @@ If a message can't be sent, or a reply stops part way, the panel says why, and a
 - **Add Credit on OpenRouter** opens OpenRouter's page in your browser when your account there has run out of credit. With your own server, the message says the server refused, and its account is the place to look.
 
 Only the last reply's problem has buttons. While the assistant is still replying, use **Stop**.
+
+If Settings › Assistant can't read the assistant's settings as it opens, it says so: close it and open it again.

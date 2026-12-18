@@ -1,7 +1,7 @@
-import { LOADING_DELAY_MS } from "@webforge/editor-ui";
+import { LOADING_DELAY_MS, toast } from "@webforge/editor-ui";
 import { formatFileSize, t } from "@webforge/i18n";
 import { restoreSite, type SiteDoc, VERSION_NAME_MAX } from "@webforge/model";
-import { siteContentFor, siteWithCleanRichText } from "@webforge/site-components";
+import { siteWithCleanRichText } from "@webforge/site-components";
 import type { PreviewApi } from "../../shared/ipc/preview.js";
 import type { ProjectFailureReason } from "../../shared/ipc/project.js";
 import type {
@@ -10,31 +10,16 @@ import type {
   VersionsApi,
   VersionUpdate,
 } from "../../shared/ipc/versions.js";
+import { callMain } from "../call-main.js";
+import { LABEL_ONLY, skippedAnnouncement } from "../editor/ask-first.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import type { VersionToRepublish } from "../editor/publish-requests.js";
 import type { EditorSelection } from "../editor/selection.js";
 import type { VersionActions, VersionList } from "../editor/version-history.js";
-import { reportFailure } from "../log.js";
-import { previewPageOf } from "../preview/index.js";
+import { contentToDraw } from "../preview/index.js";
 import { openSiteWith } from "../start/index.js";
 import { fit, newSiteName, savedName, versionName } from "./version-words.js";
-
-/** What the person is told: a toast in the app. */
-/** What a notice says next, and its button, if it has one (#1740). */
-type NoticeNext = {
-  readonly description: string;
-  readonly action?: { readonly label: string; readonly onClick: () => void };
-};
-
-type VersionNotices = {
-  readonly success: (message: string, next?: NoticeNext) => void;
-  readonly error: (message: string) => void;
-  /**
-   * Says something is under way until the returned function is called; with `after`, only once it
-   * has gone on that long (#1745), so quicker work shows nothing flash past.
-   */
-  readonly working: (message: string, options?: { readonly after?: number }) => () => void;
-};
+import { workingNotice } from "./working-notice.js";
 
 /** After the next frame is drawn, or at once where nothing is drawn, as in tests without a page. */
 const nextFrame = () =>
@@ -52,7 +37,6 @@ export type VersionActionsDeps = {
   readonly sessionId: () => string;
   readonly session: Pick<EditorSession, "flush" | "edit" | "history" | "ui" | "library">;
   readonly list: VersionList;
-  readonly notify: VersionNotices;
   /** Starts the window over with the site a version opened as (as New Site does). */
   readonly restart: () => void;
   /** Asks Publish to republish a version: its destinations open, to choose where (4.6b). */
@@ -70,7 +54,7 @@ const fitted = (name: string) => fit(name, VERSION_NAME_MAX).trim();
  * version holds what the person sees; main saves the last changes before it saves a version.
  */
 export function createVersionActions(deps: VersionActionsDeps): VersionActions {
-  const { versions, preview, sessionId, session, list, notify, restart, republish } = deps;
+  const { versions, preview, sessionId, session, list, restart, republish } = deps;
   // The version before this opening's first unasked theme change, once asked for: a later change
   // waits for it, so the version never holds a change made while it saved.
   let themeVersion: Promise<boolean> | undefined;
@@ -81,32 +65,26 @@ export function createVersionActions(deps: VersionActionsDeps): VersionActions {
     reason: RequestedVersionReason,
   ): Promise<string | undefined> => {
     session.flush();
-    try {
-      const result = await versions.save(sessionId(), { name: fitted(name), reason });
-      if (result.status === "saved") {
-        void list.refresh();
-        return undefined;
-      }
-      // A version from moments ago holds the site from before this burst of changes.
-      if (result.status === "skipped") return undefined;
-      return result.reason === "read-only"
-        ? t("versionHistory.readOnly")
-        : t("versionHistory.saveFailed");
-    } catch (error) {
-      reportFailure("versions.save", error);
-      return t("versionHistory.saveFailed");
+    // Logged only: what's said depends on what was saving (a version, or the site before a restore).
+    const result = await callMain(
+      () => versions.save(sessionId(), { name: fitted(name), reason }),
+      { context: "versions.save" },
+    );
+    if (result === undefined) return t("versionHistory.saveFailed");
+    if (result.status === "saved") {
+      void list.refresh();
+      return undefined;
     }
+    // A version from moments ago holds the site from before this burst of changes.
+    if (result.status === "skipped") return undefined;
+    return result.reason === "read-only"
+      ? t("versionHistory.readOnly")
+      : t("versionHistory.saveFailed");
   };
 
   /** Version `id`'s site as main reads it; none if the call failed, which is logged. */
-  const readSite = async (id: string) => {
-    try {
-      return await versions.readSite(sessionId(), id);
-    } catch (error) {
-      reportFailure("versions.readSite", error);
-      return undefined;
-    }
-  };
+  const readSite = (id: string) =>
+    callMain(() => versions.readSite(sessionId(), id), { context: "versions.readSite" });
 
   /**
    * Version `version`'s site, its rich text as this Webforge stores it, never a version's own
@@ -115,16 +93,18 @@ export function createVersionActions(deps: VersionActionsDeps): VersionActions {
   const siteOf = async (version: VersionSummary): Promise<SiteDoc | undefined> => {
     const read = await readSite(version.id);
     if (read === undefined) {
-      notify.error(t("versionHistory.unreadable.invalid"));
+      toast.error(t("versionHistory.unreadable.invalid"));
       return undefined;
     }
     if (read.status === "ok") return siteWithCleanRichText(read.site, session.library);
-    notify.error(
+    toast.error(
       read.status === "not-found"
         ? t("versionHistory.unreadable.gone")
         : read.status === "unreadable" && read.reason === "newer-format"
           ? t("versionHistory.unreadable.newer")
-          : t("versionHistory.unreadable.invalid"),
+          : read.status === "unreadable" && read.reason === "older-format"
+            ? t("versionHistory.unreadable.older")
+            : t("versionHistory.unreadable.invalid"),
     );
     return undefined;
   };
@@ -141,34 +121,32 @@ export function createVersionActions(deps: VersionActionsDeps): VersionActions {
    * shows: no notice. A read-only site says so as its other changes do.
    */
   const change = async (version: VersionSummary, update: VersionUpdate): Promise<boolean> => {
-    try {
-      const result = await versions.update(sessionId(), version.id, update);
-      void list.refresh();
-      if (result.status !== "failed") return true;
-      notify.error(
-        t(
-          result.reason === "read-only"
-            ? "versionHistory.readOnly.change"
-            : "versionHistory.updateFailed",
-        ),
-      );
-      return false;
-    } catch (error) {
-      reportFailure("versions.update", error);
-      notify.error(t("versionHistory.updateFailed"));
-      return false;
-    }
+    const result = await callMain(() => versions.update(sessionId(), version.id, update), {
+      context: "versions.update",
+      failed: t("versionHistory.updateFailed"),
+    });
+    if (result === undefined) return false;
+    void list.refresh();
+    if (result.status !== "failed") return true;
+    toast.error(
+      t(
+        result.reason === "read-only"
+          ? "versionHistory.readOnly.change"
+          : "versionHistory.updateFailed",
+      ),
+    );
+    return false;
   };
 
   return {
     async save(name) {
       const failure = await saveFor(name, "manual");
       if (failure !== undefined) {
-        notify.error(failure);
+        toast.error(failure);
         return false;
       }
       // It worked, and where the version is now (#1740).
-      notify.success(t("versionHistory.saved", { name: fitted(name) }), {
+      toast.success(t("versionHistory.saved", { name: fitted(name) }), {
         description: t("versionHistory.savedNext"),
         action: { label: t("versionHistory.savedOpen"), onClick: deps.showHistory },
       });
@@ -179,20 +157,15 @@ export function createVersionActions(deps: VersionActionsDeps): VersionActions {
       // Quietly: the version is saved, and a version without a picture is listed as before.
       const read = await readSite(id);
       if (read?.status !== "ok") return false;
-      try {
-        const site = siteWithCleanRichText(read.site, session.library);
-        const page = previewPageOf(site, pageId);
-        const added = await versions.addPicture(
-          sessionId(),
-          id,
-          siteContentFor(site, session.library),
-          page,
-        );
-        if (added.status !== "added") return false;
-      } catch (error) {
-        reportFailure("versions.addPicture", error);
-        return false;
-      }
+      const added = await callMain(
+        async () => {
+          const site = siteWithCleanRichText(read.site, session.library);
+          const { content, page } = contentToDraw(site, session.library, pageId);
+          return versions.addPicture(sessionId(), id, content, page);
+        },
+        { context: "versions.addPicture" },
+      );
+      if (added?.status !== "added") return false;
       void list.refresh();
       return true;
     },
@@ -200,27 +173,24 @@ export function createVersionActions(deps: VersionActionsDeps): VersionActions {
     async preview(version) {
       const site = await siteOf(version);
       if (site === undefined) return false;
-      const page = previewPageOf(site, session.ui.getState().pageId);
-      try {
-        if (
-          (await preview.openVersion(sessionId(), siteContentFor(site, session.library), page)) ===
-          "opened"
-        ) {
-          return true;
-        }
-      } catch (error) {
-        reportFailure("versions.preview", error);
-      }
-      notify.error(t("versionHistory.previewFailed"));
+      const { content, page } = contentToDraw(site, session.library, session.ui.getState().pageId);
+      const failed = t("versionHistory.previewFailed");
+      const opened = await callMain(() => preview.openVersion(sessionId(), content, page), {
+        context: "versions.preview",
+        failed,
+      });
+      if (opened === "opened") return true;
+      // Answered that it didn't open; a failed call has been said.
+      if (opened !== undefined) toast.error(failed);
       return false;
     },
 
-    async restore(version) {
+    async restore(version, { unasked = false } = {}) {
       const name = versionName(version);
       session.flush();
       // Said once it takes over a second (#1745). It can't be stopped: it reads the version, saves
       // the site as it is, then swaps it in one step, seconds at most on a large site.
-      const done = notify.working(t("versionHistory.restoring", { name }), {
+      const done = workingNotice(t("versionHistory.restoring", { name }), {
         after: LOADING_DELAY_MS,
       });
       try {
@@ -228,21 +198,23 @@ export function createVersionActions(deps: VersionActionsDeps): VersionActions {
         if (read === undefined) return false;
         // The site as it is now, so the restore can be gone back on even past Undo History.
         if ((await saveFor("", "before-restore")) !== undefined) {
-          notify.error(t("versionHistory.restore.notSaved"));
+          toast.error(t("versionHistory.restore.notSaved"));
           return false;
         }
-        session.edit(
-          "root",
-          t("versionHistory.history.restored", { name }),
-          (draft) => restoreSite(draft, read),
-          { selectionAfter: selectionIn(read), apply: true },
-        );
+        const label = t("versionHistory.history.restored", { name });
+        session.edit("root", label, (draft) => restoreSite(draft, read), {
+          selectionAfter: selectionIn(read),
+          apply: true,
+          // Not asked (#2543): its notice is the step's own label, with Undo, which says what the
+          // success's "Undo puts the site back" would have.
+          ...(unasked ? { announce: skippedAnnouncement(label, LABEL_ONLY) } : {}),
+        });
         // Once the site is swapped and its page drawn, the notice gives way to the result.
         await nextFrame();
       } finally {
         done();
       }
-      notify.success(t("versionHistory.restored", { name }));
+      if (!unasked) toast.success(t("versionHistory.restored", { name }));
       return true;
     },
 
@@ -265,21 +237,20 @@ export function createVersionActions(deps: VersionActionsDeps): VersionActions {
 
     async remove(version) {
       const name = versionName(version);
-      try {
-        const result = await versions.delete(sessionId(), version.id);
-        void list.refresh();
-        if (result.status === "failed") {
-          notify.error(t("versionHistory.deleteFailed"));
-          return false;
-        }
-        // One already gone is as the person wanted.
-        notify.success(t("versionHistory.deleted", { name }));
-        return true;
-      } catch (error) {
-        reportFailure("versions.delete", error);
-        notify.error(t("versionHistory.deleteFailed"));
+      const failed = t("versionHistory.deleteFailed");
+      const result = await callMain(() => versions.delete(sessionId(), version.id), {
+        context: "versions.delete",
+        failed,
+      });
+      if (result === undefined) return false;
+      void list.refresh();
+      if (result.status === "failed") {
+        toast.error(failed);
         return false;
       }
+      // One already gone is as the person wanted.
+      toast.success(t("versionHistory.deleted", { name }));
+      return true;
     },
 
     async openAsNewSite(version) {
@@ -300,32 +271,32 @@ export function createVersionActions(deps: VersionActionsDeps): VersionActions {
       );
       if (message === undefined) return;
       // A version deleted meanwhile is said as Version History says it.
-      notify.error(failed === "not-found" ? t("versionHistory.openFailed.gone") : message);
+      toast.error(failed === "not-found" ? t("versionHistory.openFailed.gone") : message);
     },
 
     async cleanUp() {
       session.flush();
-      const done = notify.working(t("versionHistory.cleaningUp"));
+      const done = workingNotice(t("versionHistory.cleaningUp"));
       try {
-        const result = await versions.cleanUp(sessionId());
+        const result = await callMain(() => versions.cleanUp(sessionId()), {
+          context: "versions.cleanUp",
+          failed: t("versionHistory.cleanUpFailed"),
+        });
+        if (result === undefined) return false;
         if (result.status === "failed") {
-          notify.error(
+          toast.error(
             result.reason === "read-only"
               ? t("versionHistory.readOnly")
               : t("versionHistory.cleanUpFailed"),
           );
           return false;
         }
-        notify.success(
+        toast.success(
           result.freedBytes > 0
             ? t("versionHistory.cleanedUp", { size: formatFileSize(result.freedBytes) })
             : t("versionHistory.nothingToCleanUp"),
         );
         return true;
-      } catch (error) {
-        reportFailure("versions.cleanUp", error);
-        notify.error(t("versionHistory.cleanUpFailed"));
-        return false;
       } finally {
         done();
         void list.refresh();

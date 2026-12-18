@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setFlagsFromString } from "node:v8";
@@ -8,9 +9,10 @@ import { scaledTestTimeout, tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, beforeAll, describe, expect, expectTypeOf, it, vi } from "vitest";
 import { MAX_MEDIA_BYTES } from "../shared/ipc/media.js";
 import type { CleanUpOutcome, PrepareOutcome } from "../shared/storage-writer-protocol.js";
+import { log } from "./log.js";
 import { ProjectSession } from "./project-session.js";
 import { scoped } from "./project-session.test-helper.js";
-import type { SiteStore } from "./site-store.js";
+import type { SiteStore } from "./site/site-store.js";
 import { createStorageWriter, type StorageWriter, type WriterThread } from "./storage-writer.js";
 import { inlineStorageWriter } from "./storage-writer.test-helper.js";
 
@@ -358,6 +360,17 @@ describe("the storage writer thread (R13b)", () => {
     threads.push(thread);
     return thread;
   };
+  /** {@link startThread}, keeping each message the main thread posts to the writer in `posted`. */
+  const recordedThread = (posted: unknown[]) => () => {
+    const thread = startThread();
+    const post = thread.postMessage.bind(thread);
+    return Object.assign(thread, {
+      postMessage: (message: unknown, transfer?: readonly ArrayBuffer[]) => {
+        posted.push(message);
+        post(message, transfer);
+      },
+    });
+  };
 
   /** A 50 MB PNG: a real header claiming 2000 × 1500, then filler. */
   function bigPng(): Uint8Array {
@@ -383,18 +396,26 @@ describe("the storage writer thread (R13b)", () => {
   });
 
   it(
-    "stores a 50 MB image without keeping the main thread busy",
-    async () => {
+    "imports a 50 MB image by sending the writer its path, never its bytes, nor hashing it here",
+    async ({ annotate }) => {
       const dir = tempDir();
       const sitePath = join(dir, "Large.wforge");
       ProjectStore.create(sitePath, { name: "Large" }).close();
       const photo = join(dir, "poster.png");
-      writeFileSync(photo, bigPng());
-      const session = new ProjectSession({}, { writer: createStorageWriter(startThread) });
+      const png = bigPng();
+      writeFileSync(photo, png);
+      const posted: unknown[] = [];
+      const session = new ProjectSession(
+        {},
+        { writer: createStorageWriter(recordedThread(posted)) },
+      );
       // Opening the site starts the writer thread, before the import.
       await session.open(sitePath);
       try {
-        await expectQuickImport(session, photo);
+        const { hashing, busy } = await expectQuickImport(session, photo, png, posted);
+        await annotate(
+          `The import took ${busy} ms of this thread; hashing the image ${hashing} ms.`,
+        );
       } finally {
         await session.close();
       }
@@ -402,22 +423,38 @@ describe("the storage writer thread (R13b)", () => {
     scaledTestTimeout(60_000),
   );
 
+  /**
+   * A site's file holding 120 MB that nothing names any more, as undone imports leave behind: its
+   * close collects the garbage, then VACUUMs the file. Its path, and its size before.
+   */
+  function clutteredSite(): { readonly sitePath: string; readonly before: number } {
+    const sitePath = join(tempDir(), "Cluttered.wforge");
+    const store = ProjectStore.create(sitePath, { name: "Cluttered" });
+    // One buffer, filled afresh for each: 120 MB of garbage left on this thread would be collected
+    // while the close is measured.
+    const blob = new Uint8Array(10 * 1024 * 1024);
+    for (let index = 0; index < 12; index += 1) {
+      store.putBlob(blob.fill(index + 1), "image/png");
+    }
+    store.close();
+    return { sitePath, before: statSync(sitePath).size };
+  }
+
+  /**
+   * A session on the storage writer thread whose clean-up may take a minute (#2244). On a busy
+   * machine it takes longer than the app's 5 s, which would stop it and leave the file for the next
+   * close. These tests check what the clean-up does, not how fast: the close ends as soon as it
+   * answers, so a long wait costs nothing when it passes, and it stays well inside each test's
+   * timeout.
+   */
+  const threadSession = (cleanUpWaitMs = scaledTestTimeout(60_000)) =>
+    new ProjectSession({}, { writer: createStorageWriter(startThread), cleanUpWaitMs });
+
   it(
     "cleans a closing site's file up without keeping the main thread busy (#664)",
     async () => {
-      const sitePath = join(tempDir(), "Cluttered.wforge");
-      const store = ProjectStore.create(sitePath, { name: "Cluttered" });
-      // 120 MB that nothing names any more, as undone imports leave behind: garbage collection, then
-      // a VACUUM that rewrites the file.
-      // One buffer, filled afresh for each: 120 MB of garbage left on this thread would be collected
-      // while the close is measured.
-      const blob = new Uint8Array(10 * 1024 * 1024);
-      for (let index = 0; index < 12; index += 1) {
-        store.putBlob(blob.fill(index + 1), "image/png");
-      }
-      store.close();
-      const before = statSync(sitePath).size;
-      const session = new ProjectSession({}, { writer: createStorageWriter(startThread) });
+      const { sitePath, before } = clutteredSite();
+      const session = threadSession();
       await session.open(sitePath);
 
       const cpu = process.threadCpuUsage();
@@ -425,7 +462,7 @@ describe("the storage writer thread (R13b)", () => {
       const { user, system } = process.threadCpuUsage(cpu);
 
       // As for an import: this thread's CPU time, which an IPC call would wait behind. Scaled to the
-      // run's load as a timeout is (ADR 0014): a busy machine's switching costs this thread CPU time
+      // run's workers as a timeout is (ADR 0014): a busy machine's switching costs this thread CPU time
       // too, and a full local run read 109 ms once (#1147). A VACUUM here would still take seconds.
       expect((user + system) / 1000).toBeLessThan(scaledTestTimeout(MAIN_THREAD_BUDGET_MS));
       expect(statSync(sitePath).size).toBeLessThan(before / 10);
@@ -434,33 +471,103 @@ describe("the storage writer thread (R13b)", () => {
     scaledTestTimeout(120_000),
   );
 
+  it(
+    "leaves a site's file as it was when its clean-up runs out of time, for the next close (#2244)",
+    async () => {
+      const { sitePath, before } = clutteredSite();
+      const error = vi.spyOn(log, "error");
+      try {
+        // Too short for any clean-up: the writer is stopped before it starts.
+        const hurried = threadSession(1);
+        await hurried.open(sitePath);
+        await hurried.close();
+        expect(error).toHaveBeenCalledWith(
+          "Webforge stopped the storage writer: cleaning up a site file took too long",
+        );
+        expect(statSync(sitePath).size).toBe(before);
+      } finally {
+        error.mockRestore();
+      }
+
+      // The next close, with time enough, cleans it up from the start.
+      const session = threadSession();
+      await session.open(sitePath);
+      await session.close();
+      expect(statSync(sitePath).size).toBeLessThan(before / 10);
+      ProjectStore.open(sitePath).close();
+    },
+    scaledTestTimeout(120_000),
+  );
+
   /**
-   * The most CPU time this thread may spend on an import or a close (#664, #1052). Windows counts a
-   * thread's CPU time in ticks of 15.6 ms, so a quiet run reads 0, 16, 31 or 47 ms, and a busy one a
-   * tick more: 50 ms failed under load. Doing the work here instead costs far more: hashing the
-   * 50 MB image alone takes 280–313 ms of this thread, and a VACUUM of the file seconds.
+   * The most CPU time this thread may spend on a close (#664, #1052). Windows counts a thread's CPU
+   * time in ticks of 15.6 ms, so a quiet run reads 0, 16, 31 or 47 ms, and a busy one a tick more:
+   * 50 ms failed under load. A VACUUM of the file here instead takes seconds. An import's check
+   * is of its messages, and of its time against hashing the image here, with this as its floor
+   * (#2458).
    */
   const MAIN_THREAD_BUDGET_MS = 100;
 
-  /** Imports `photo`, checking the main thread is never held up for long. */
-  async function expectQuickImport(session: ProjectSession, photo: string) {
-    // The CPU time this thread spent while the import ran, which an IPC call would wait behind: a
-    // total under the budget means no single hold-up reached it. CPU time rather than wall or
-    // event-loop time, which a loaded machine stretches (CI runs test files side by side). It
-    // doesn't count waiting for the disk, so the import also writes nothing on this thread: its
-    // bytes, asset and fingerprint are all the writer's (SiteFileWriter).
+  /** Whether `value` holds bytes anywhere: a typed array, a buffer, or either array buffer. */
+  const holdsBytes = (value: unknown): boolean =>
+    value instanceof ArrayBuffer ||
+    value instanceof SharedArrayBuffer ||
+    ArrayBuffer.isView(value) ||
+    (typeof value === "object" && value !== null && Object.values(value).some(holdsBytes));
+
+  /** What `work` gives, and this thread's CPU time, in ms, that it takes. */
+  const timed = async <T>(work: () => T | Promise<T>): Promise<{ value: T; ms: number }> => {
     const before = process.threadCpuUsage();
-    const result = await scoped(session).importFile("poster", "poster.png", { path: photo });
+    const value = await work();
     const { user, system } = process.threadCpuUsage(before);
-    const busy = (user + system) / 1000;
+    return { value, ms: (user + system) / 1000 };
+  };
+
+  /**
+   * Imports `photo`, whose bytes are `png`, checking the main thread sends the writer thread its
+   * path and never its bytes, and spends less of its own CPU time than hashing them takes, where
+   * that's slow. `posted` is what the main thread has sent the writer thread so far. Gives the
+   * import's CPU time and the hash's, in ms.
+   */
+  async function expectQuickImport(
+    session: ProjectSession,
+    photo: string,
+    png: Uint8Array,
+    posted: unknown[],
+  ): Promise<{ readonly hashing: number; readonly busy: number }> {
+    // The writer thread reads, checks and hashes the file (#2458). Two checks hold what this thread
+    // doesn't do. No message to the writer carries the bytes, so this thread never sends them. And
+    // the import costs this thread less than three quarters of what hashing the image does, timed
+    // just before it on the bytes already in memory, so no garbage of its own is collected during
+    // the import. Load stretches the hash and the import alike, so that's no fixed bound to flake
+    // on. On a CPU without SHA extensions the hash takes 204–407 ms, the more under load, and
+    // this catches a thread that hashes the image for its own use, as a lookup of a file already
+    // stored might. With SHA extensions, as CI's runners have, the hash takes a few tens of ms,
+    // and the bound is the close's {@link MAIN_THREAD_BUDGET_MS} instead, unscaled: a hash here
+    // is caught wherever hashing costs more than about 100 ms. A bare read costs far less than a
+    // hash, so it isn't caught. CPU time rather than wall or event-loop time: an import read
+    // 0–47 ms on Windows, whose CPU time counts in ticks of 15.6 ms, and 109 ms once in a full
+    // local run.
+    const hashing = await timed(() => createHash("sha256").update(png).digest());
+    const sentBefore = posted.length;
+    const { value: result, ms: busy } = await timed(() =>
+      scoped(session).importFile("poster", "poster.png", { path: photo }),
+    );
+    const sent = posted.slice(sentBefore);
 
     expect(result).toMatchObject({
       status: "stored",
       size: MAX_MEDIA_BYTES,
       media: { kind: "image", mimeType: "image/png", width: 2000, height: 1500 },
     });
-    expect(busy).toBeLessThan(MAIN_THREAD_BUDGET_MS);
+    expect(sent).toContainEqual(
+      expect.objectContaining({ type: "prepare", source: { path: photo } }),
+    );
+    expect(sent.filter(holdsBytes)).toEqual([]);
+    expect(busy).toBeLessThan(Math.max(hashing.ms * 0.75, MAIN_THREAD_BUDGET_MS));
     const blob = await scoped(session).readMedia(result.status === "stored" ? result.hash : "");
-    expect(blob?.data.byteLength).toBe(MAX_MEDIA_BYTES);
+    // `png` stays referenced until here, so its 50 MB isn't collected during the import.
+    expect(blob?.data.byteLength).toBe(png.byteLength);
+    return { hashing: hashing.ms, busy };
   }
 });

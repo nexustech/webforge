@@ -1,21 +1,11 @@
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import {
-  chromium,
-  type ElectronApplication,
-  expect,
-  type FrameLocator,
-  type Page,
-  test,
-} from "@playwright/test";
+import type { FrameLocator, Page } from "@playwright/test";
 import { COMPONENT_DROP_ZONE } from "@webforge/engine/puck-dom";
-import { createSite, type NodeDoc } from "@webforge/model";
-import { ProjectStore } from "@webforge/storage";
+import type { NodeDoc } from "@webforge/model";
 import { boxOf, drag } from "./drag.js";
+import { editor } from "./editor.js";
 import { sizeWindow } from "./fits.js";
-import { launchDesktopApp, removeWhenFree, waitForCanvas } from "./launch.js";
-import { openPreview } from "./sites.js";
+import { openPreview, previewAddress } from "./sites.js";
+import { expect, test } from "./test.js";
 
 // Columns' Line up and Last column first (CP-14, #1544): lined up on the canvas as in Preview,
 // where Puck's wrapper sits between the grid and each column, and drawn last first on the devices
@@ -73,42 +63,33 @@ const ordered: NodeDoc = {
   },
 };
 
-let dir: string;
-let app: ElectronApplication;
 let page: Page;
 
-test.beforeEach(async () => {
-  dir = mkdtempSync(join(tmpdir(), "webforge-columns-"));
-  const sitePath = join(dir, "Columns.wforge");
-  const site = createSite({
+// A Section of the three lined-up Columns and the ordered one, opened by the fixture (test.ts).
+test.use({
+  siteFile: {
     name: "Columns",
-    language: "en",
-    homeTitle: "Home",
-    notFoundTitle: "x",
-  });
-  site.pages[site.homePageId]?.doc.content.push({
-    type: "Section",
-    props: {
-      id: "section",
-      contentWidth: "medium",
-      content: [linedUp("top"), linedUp("middle"), linedUp("bottom"), ordered],
+    build: (site) => {
+      site.pages[site.homePageId]?.doc.content.push({
+        type: "Section",
+        props: {
+          id: "section",
+          contentWidth: "medium",
+          content: [linedUp("top"), linedUp("middle"), linedUp("bottom"), ordered],
+        },
+      });
     },
-  });
-  const store = ProjectStore.create(sitePath, { name: "Columns" });
-  store.saveSite(site);
-  store.close();
-  app = await launchDesktopApp({ args: [sitePath] });
-  page = await app.firstWindow();
-  await waitForCanvas(page);
+  },
+});
+
+// The fixture's app and window, launched and closed for each test, the canvas waited for; the
+// window at 1366 × 768.
+test.beforeEach(async ({ app, page: window }) => {
+  page = window;
   await sizeWindow(app, page, { width: 1366, height: 768 });
 });
 
-test.afterEach(async () => {
-  await app.close();
-  void removeWhenFree(dir);
-});
-
-const canvas = () => page.frameLocator(".editor__canvas iframe");
+const canvas = () => editor(page).canvas;
 
 /** Each Columns' columns' tops and bottoms, in page order, by the text each column starts with. */
 function columnBoxes(root: Page | FrameLocator) {
@@ -152,46 +133,34 @@ function expectLinedUp(boxes: Awaited<ReturnType<typeof columnBoxes>>, where: st
   expect.soft(Math.abs(b.short.bottom - b.tall.bottom), `${where}, Bottom`).toBeLessThanOrEqual(1);
 }
 
-/** The address Preview opens in the default browser, caught instead. */
-async function previewAddress(): Promise<string> {
-  await app.evaluate(({ shell }) => {
-    const opened: string[] = [];
-    Object.assign(globalThis, { opened });
-    Object.assign(shell, {
-      openExternal: async (url: string) => {
-        opened.push(url);
-      },
-    });
-  });
-  const opened = () =>
-    app.evaluate(() => (globalThis as unknown as { opened: string[] }).opened.slice());
-  await page.getByRole("banner").getByRole("button", { name: "Preview", exact: true }).click();
-  await expect.poll(opened).toHaveLength(1);
-  return (await opened())[0] ?? "";
-}
-
 /** Shows the canvas as `device`. */
 const showAs = (device: "Desktop" | "Mobile") =>
   page.getByRole("toolbar", { name: "Canvas" }).getByRole("radio", { name: device }).click();
 
-test("lines the columns up at the top, in the middle and at the bottom, on the canvas as in Preview (#1544)", async () => {
+test("lines the columns up at the top, in the middle and at the bottom, on the canvas as in Preview (#1544)", async ({
+  app,
+  browser,
+}) => {
   await expect(canvas().getByText("Short bottom")).toBeVisible();
   expectLinedUp(await columnBoxes(canvas()), "the canvas");
 
-  const browser = await chromium.launch();
+  const preview = await browser.newContext({ viewport: { width: 1024, height: 800 } });
   try {
-    const site = await browser.newPage({ viewport: { width: 1024, height: 800 } });
-    await openPreview(site, await previewAddress());
+    const site = await preview.newPage();
+    await openPreview(site, await previewAddress(app, page));
     expectLinedUp(await columnBoxes(site), "Preview");
   } finally {
-    await browser.close();
+    await preview.close();
   }
 });
 
-test("draws the columns last first on Mobile once set there, keeping their order for dragging (#1544)", async () => {
+test("draws the columns last first on Mobile once set there, keeping their order for dragging (#1544)", async ({
+  app,
+  browser,
+}) => {
   test.setTimeout(150_000);
-  const left = page.getByRole("region", { name: "Left panels" });
-  const right = page.getByRole("region", { name: "Right panels" });
+  const left = editor(page).left;
+  const right = editor(page).right;
   // The fourth Columns, which says which column is which.
   await left
     .getByRole("treeitem", { name: /^Columns/ })
@@ -204,9 +173,7 @@ test("draws the columns last first on Mobile once set there, keeping their order
     .getByLabel("Mobile", { exact: true })
     .click();
   await left.getByRole("tab", { name: "Undo History", exact: true }).click();
-  await expect(page.locator(".undo-history__step").first()).toHaveText(
-    /^Changed Columns last column first/,
-  );
+  await expect(editor(page).undoSteps.first()).toHaveText(/^Changed Columns last column first/);
 
   /** The ordered Columns' columns: by their text, as drawn, and in their saved order. */
   const ordered = async () => {
@@ -228,17 +195,17 @@ test("draws the columns last first on Mobile once set there, keeping their order
   expect((await ordered()).saved).toEqual(["Column 1 of 2", "Column 2 of 2"]);
 
   // In Preview at a phone's width, the same.
-  const browser = await chromium.launch();
+  const preview = await browser.newContext({ viewport: { width: 390, height: 800 } });
   try {
-    const site = await browser.newPage({ viewport: { width: 390, height: 800 } });
-    await openPreview(site, await previewAddress());
+    const site = await preview.newPage();
+    await openPreview(site, await previewAddress(app, page));
     const boxes = (await columnBoxes(site))[3] ?? [];
     expect(
       [...boxes].sort((a, b) => a.top - b.top).map((box) => box.text),
       "Preview at 390 px",
     ).toEqual(["Column 2 of 2", "Column 1 of 2"]);
   } finally {
-    await browser.close();
+    await preview.close();
   }
 
   // The Spacer dragged from the column drawn second into the one drawn first lands there, under

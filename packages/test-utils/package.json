@@ -9,6 +9,7 @@
     "./renderer": "./src/renderer.ts",
     "./sources": "./src/sources.ts",
     "./sftp": "./src/sftp-server.ts",
+    "./electron": "./src/electron.ts",
     "./vitest": "./src/vitest.ts"
   },
   "devDependencies": {
@@ -19,6 +20,7 @@
   "dependencies": {
     "@webforge/engine": "workspace:*",
     "@webforge/model": "workspace:*",
+    "@webforge/test-run": "workspace:*",
     "ssh2": "1.17.0",
     "vitest": "catalog:"
   }

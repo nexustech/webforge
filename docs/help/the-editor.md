@@ -4,7 +4,7 @@ id: the-editor
 title: The editor
 summary: Where everything is in the editor window, and its modes and views.
 related: [editing-on-the-page, add-panel, layers, edit-panel, keyboard-shortcuts]
-updated: 2026-12-05
+updated: 2026-12-10
 ---
 
 # The editor
@@ -36,7 +36,7 @@ A dialog you've changed something in doesn't throw your changes away by accident
 
 Before a site is open, on the start screen, the title bar has only the menus, **New** and **Open**. **File › Close Site** goes back there, the site saved.
 
-A button or menu item you can't use at the moment is greyed out, and most say why: hover over the button, or look under the item in a menu or in the command search, after a small ⓘ mark. Each says what's stopping it, then what to do: "No style copied: copy one first." under Paste Style, for example, or "Nothing selected: select an element first." under the Edit menu's Duplicate, Delete and moves. Where there's nothing to do, it says why alone: Undo says "Nothing to undo." A button in a box you fill in, such as **Save Key**, says what to type first.
+A button, option or menu item you can't use at the moment is greyed out, and says why: hover over the button or move to it with **Tab**, or look under the item in a menu or in the command search, after a small ⓘ mark. Each says what's stopping it, then what to do: "No style copied: copy one first." under Paste Style, for example. Where there's nothing to do, it says why alone: Undo says "Nothing to undo." A button in a box you fill in, such as **Save Key**, says what to type first. When several items in a row of a menu are greyed out for the same reason, it's said once, under the last of them: with nothing selected, "Nothing selected: select an element first." comes once under Copy, though Cut is greyed out too.
 
 ## Moving the panels
 
@@ -110,7 +110,7 @@ The zoom above changes only the page on the canvas. To make all of {appName} big
 
 - **Zoom In Interface** (Ctrl+Alt+=)
 - **Zoom Out Interface** (Ctrl+Alt+Minus)
-- **Reset Interface Zoom** (Ctrl+Alt+0), back to 100%
+- **Reset Interface Zoom** (Ctrl+Alt+0), back to 100%. It's in the menu once the zoom has changed.
 
 On a Mac, use Cmd+Option. On some keyboards Ctrl+Alt with a key types a character instead, such as } on a German keyboard: use the View menu there. It goes from 80% to 150%, and {appName} remembers it next time you open it. It never changes your site, or how it looks to visitors.
 

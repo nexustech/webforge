@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { reason } from "@webforge/i18n";
 import { z } from "zod";
+import { LOADING_DELAY_MS } from "../ui/loading.js";
 import { FormDialog } from "./form-dialog.js";
 import type { FormSpec, FormValues } from "./form-spec.js";
 
@@ -54,7 +55,8 @@ const meta = {
     confirm: "Add Device",
     spec: device,
     initial: { name: "", width: "" },
-    onSave: () => undefined,
+    // A save that waits on nothing, unless a story's waits on main.
+    onSave: (): void | Promise<unknown> => undefined,
     onCancel: () => undefined,
   },
   // A dialog is drawn outside the story's root: give it a window's room.
@@ -151,5 +153,27 @@ export const MoreOptionsInvalid: Story = {
   args: { ...MoreOptions.args, initial: { host: "", user: "", folder: "", redirects: false } },
   play: ({ canvasElement }) => {
     canvasElement.ownerDocument.querySelector<HTMLButtonElement>("button[type=submit]")?.click();
+  },
+};
+
+/**
+ * A save that waits on main past the one delay (#2522): Save shows it's busy, the spinner over its
+ * words, keeping its width so nothing in the footer moves; a second press sends nothing.
+ */
+export const Saving: Story = {
+  args: {
+    initial: { name: "Kiosk", width: "1080" },
+    onSave: () => new Promise<void>(() => undefined),
+  },
+  play: async ({ canvasElement }) => {
+    const save = () =>
+      canvasElement.ownerDocument.querySelector<HTMLButtonElement>("button[type=submit]");
+    save()?.click();
+    await new Promise((resolve) => setTimeout(resolve, LOADING_DELAY_MS));
+    for (let tries = 0; tries < 50; tries++) {
+      if (save()?.getAttribute("aria-busy") === "true") return;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    throw new Error("Save never showed it's busy");
   },
 };

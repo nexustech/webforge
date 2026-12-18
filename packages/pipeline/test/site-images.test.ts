@@ -8,6 +8,7 @@ import { type BuildEvent, type BuiltSite, buildSite } from "../src/build.js";
 import { createMemoryImageCache } from "../src/memory-image-cache.js";
 import { loadNodeResources } from "../src/node-resources.js";
 import type { PipelineResources } from "../src/resources.js";
+import { headerOf } from "./built-header.js";
 
 // Timeouts (#1052): these tests load the pipeline's Node resources (Tailwind, the image codecs, the
 // fonts) and build sites with them, which takes seconds alone and several times that on a busy
@@ -85,7 +86,7 @@ describe("buildSite: the Header's logo (HF-1, 5.37)", () => {
       expect(written.some((path) => path.endsWith(".webp"))).toBe(true);
       expect(written.some((path) => /\.(jpg|png)$/.test(path))).toBe(true);
       for (const page of ["index.html", "about.html"]) {
-        const header = /<header[\s\S]*?<\/header>/.exec(text(out, page))?.[0] ?? "";
+        const header = headerOf(out, page) ?? "";
         expect(header).toContain('<source type="image/webp"');
         // In place of the name, by default: the name is its description.
         expect(header).toMatch(/<img [^>]*alt="[^"]+"/);
@@ -113,9 +114,7 @@ describe("buildSite: a logo deleted from Media (HF-1)", () => {
       expect(out.report.warnings.filter((each) => each.code !== "form-unset")).toEqual([
         { code: "missing-logo", page: "", detail: "gone" },
       ]);
-      expect(/<header[\s\S]*?<\/header>/.exec(text(out, "index.html"))?.[0]).toContain(
-        "Rosa&#x27;s Bakery</a>",
-      );
+      expect(headerOf(out, "index.html")).toContain("Rosa&#x27;s Bakery</a>");
     },
     scaledTestTimeout(120_000),
   );
@@ -149,7 +148,7 @@ describe("buildSite: the logo for dark backgrounds (HH-2)", () => {
       expect(written.some((path) => path.endsWith(".webp"))).toBe(true);
       expect(written.some((path) => /\.(jpg|png)$/.test(path))).toBe(true);
       for (const page of ["index.html", "about.html"]) {
-        const header = /<header[\s\S]*?<\/header>/.exec(text(out, page))?.[0] ?? "";
+        const header = headerOf(out, page) ?? "";
         expect(header).toMatch(/<source type="image\/webp" srcSet="assets\/img\/light/i);
         expect(header).toMatch(/<img [^>]*src="assets\/img\/light[^"]*\.(jpg|png)"/);
         expect(header).not.toContain("assets/img/hero");
@@ -167,9 +166,7 @@ describe("buildSite: the logo for dark backgrounds (HH-2)", () => {
       expect(out.report.warnings.filter((each) => each.code !== "form-unset")).toEqual([
         { code: "missing-logo-on-dark", page: "", detail: "gone" },
       ]);
-      expect(/<header[\s\S]*?<\/header>/.exec(text(out, "index.html"))?.[0]).toMatch(
-        /<img [^>]*src="assets\/img\/hero/,
-      );
+      expect(headerOf(out, "index.html")).toMatch(/<img [^>]*src="assets\/img\/hero/);
     },
     scaledTestTimeout(120_000),
   );

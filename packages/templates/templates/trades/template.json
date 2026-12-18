@@ -3,7 +3,7 @@
   "category": "trades",
   "example": true,
   "site": {
-    "formatVersion": 7,
+    "formatVersion": 25,
     "settings": {
       "general": {
         "name": "Brightside Electrical",
@@ -14,6 +14,9 @@
         "profiles": []
       },
       "contact": {
+        "email": "hello@example.com",
+        "phone": "+44 1632 960 789",
+        "address": "Unit 3, Canal Works, Leeds LS11 5QR",
         "openingHours": [
           {
             "days": ["mon", "tue", "wed", "thu", "fri"],
@@ -26,9 +29,6 @@
             "closes": "13:00"
           }
         ],
-        "email": "hello@example.com",
-        "phone": "+44 1632 960 789",
-        "address": "Unit 3, Canal Works, Leeds LS11 5QR",
         "openingHoursNote": "For emergencies out of hours, ring and leave a message: we'll call you back."
       },
       "search": {
@@ -39,9 +39,6 @@
         "consentBanner": true
       },
       "forms": {},
-      "publish": {
-        "destinations": []
-      },
       "allowedExternalUrls": []
     },
     "theme": {
@@ -251,6 +248,7 @@
           "h": 27
         }
       },
+      "ownColors": [],
       "fonts": {
         "heading": {
           "family": "Bebas Neue",
@@ -258,6 +256,10 @@
         },
         "body": {
           "family": "Roboto",
+          "fallback": "sans-serif"
+        },
+        "accent": {
+          "family": "Bebas Neue",
           "fallback": "sans-serif"
         }
       },
@@ -451,7 +453,9 @@
                 },
                 "image": {
                   "mediaId": "trades-hero"
-                }
+                },
+                "overlay": "70",
+                "overlayColor": "neutral"
               }
             },
             {
@@ -1057,7 +1061,8 @@
                       "text": "<p>It may have moved or been renamed. Use the menu above to find what you're looking for.</p>"
                     }
                   }
-                ]
+                ],
+                "contentWidth": "medium"
               }
             }
           ]
@@ -1085,36 +1090,37 @@
       "items": [
         {
           "id": "menu-home",
+          "hidden": false,
           "kind": "page",
-          "pageId": "trades-home",
-          "hidden": false
+          "pageId": "trades-home"
         },
         {
           "id": "menu-services",
+          "hidden": false,
           "kind": "page",
-          "pageId": "trades-services",
-          "hidden": false
+          "pageId": "trades-services"
         },
         {
           "id": "menu-work",
+          "hidden": false,
           "kind": "page",
-          "pageId": "trades-work",
-          "hidden": false
+          "pageId": "trades-work"
         },
         {
           "id": "menu-about",
+          "hidden": false,
           "kind": "page",
-          "pageId": "trades-about",
-          "hidden": false
+          "pageId": "trades-about"
         },
         {
           "id": "menu-contact",
+          "hidden": true,
           "kind": "page",
-          "pageId": "trades-contact",
-          "hidden": true
+          "pageId": "trades-contact"
         }
       ]
     },
-    "sharedSections": {}
+    "sharedSections": {},
+    "collections": {}
   }
 }

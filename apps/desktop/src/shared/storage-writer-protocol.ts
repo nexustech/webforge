@@ -107,6 +107,8 @@ const cleanUpRequestSchema = z.strictObject({
   sitePath: z.string().min(1),
   keep: z.array(hashSchema).max(1_000_000).exactOptional(),
   vacuum: z.enum(["bounded", "always"]).exactOptional(),
+  /** The site was changed this opening, so a close may give back space left free (#2247). */
+  edited: z.boolean().exactOptional(),
 });
 
 /**
@@ -171,7 +173,11 @@ const cleanUpOutcomeSchema = z.discriminatedUnion("status", [
     /** How many bytes the file gave back to the disk. */
     freedBytes: z.number().int().nonnegative(),
   }),
-  z.strictObject({ status: z.literal("failed") }),
+  /**
+   * Not cleaned. `collected` when its collection committed and only the VACUUM after it failed
+   * (a full disk, #2255): nothing it would remove is left, but the space wasn't given back.
+   */
+  z.strictObject({ status: z.literal("failed"), collected: z.literal(true).exactOptional() }),
 ]);
 
 /** See {@link cleanUpOutcomeSchema}. */

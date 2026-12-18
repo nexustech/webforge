@@ -1,6 +1,7 @@
 import type { CanvasAction, CanvasEngine } from "@webforge/engine";
 import type { MessageKey } from "@webforge/i18n";
 import { reason, t } from "@webforge/i18n";
+import { COMMAND_IDS, type CommandId } from "../shell/command-ids.js";
 import { availability, type CommandRegistry, type MenuId } from "../shell/commands.js";
 import { disposers } from "./disposers.js";
 
@@ -9,75 +10,75 @@ import { disposers } from "./disposers.js";
  * them. Their keys are Bootstrap Studio's, from the shortcut standard (F-ED-27).
  */
 const CANVAS_COMMANDS: readonly {
-  readonly id: string;
+  readonly id: CommandId;
   readonly action: CanvasAction;
   readonly label: MessageKey;
   readonly menu?: MenuId;
 }[] = [
   {
-    id: "edit.duplicate",
+    id: COMMAND_IDS.duplicate,
     action: "duplicate",
     label: "canvas.duplicate",
     menu: "edit",
   },
   {
-    id: "edit.delete",
+    id: COMMAND_IDS.delete,
     action: "delete",
     label: "canvas.delete",
     menu: "edit",
   },
   {
-    id: "edit.moveUp",
+    id: COMMAND_IDS.moveUp,
     action: "moveUp",
     label: "canvas.moveUp.command",
     menu: "edit",
   },
   {
-    id: "edit.moveDown",
+    id: COMMAND_IDS.moveDown,
     action: "moveDown",
     label: "canvas.moveDown.command",
     menu: "edit",
   },
   {
-    id: "edit.editText",
+    id: COMMAND_IDS.editText,
     action: "editText",
     label: "canvas.editText",
     menu: "edit",
   },
   {
-    id: "edit.clearText",
+    id: COMMAND_IDS.clearText,
     action: "clearText",
     label: "canvas.clearText",
   },
   {
-    id: "edit.selectParent",
+    id: COMMAND_IDS.selectParent,
     action: "selectParent",
     label: "canvas.selectParent",
     menu: "edit",
   },
   {
-    id: "edit.selectChild",
+    id: COMMAND_IDS.selectChild,
     action: "selectChild",
     label: "canvas.selectChild",
     menu: "edit",
   },
   {
-    id: "edit.selectPreviousSibling",
+    id: COMMAND_IDS.selectPreviousSibling,
     action: "selectPreviousSibling",
     label: "canvas.selectPreviousSibling",
   },
   {
-    id: "edit.selectNextSibling",
+    id: COMMAND_IDS.selectNextSibling,
     action: "selectNextSibling",
     label: "canvas.selectNextSibling",
   },
   {
-    id: "edit.selectPrevious",
+    id: COMMAND_IDS.selectPrevious,
     action: "selectPrevious",
     label: "canvas.selectPrevious",
   },
   {
-    id: "edit.selectNext",
+    id: COMMAND_IDS.selectNext,
     action: "selectNext",
     label: "canvas.selectNext",
   },
@@ -114,6 +115,16 @@ const CHANGES_LAYOUT: ReadonlySet<CanvasAction> = new Set([
   "moveDown",
 ]);
 
+/** What the canvas's commands take besides the registry. */
+export type CanvasCommandsDeps = {
+  /** The canvas engine, which performs each action on its selected element. */
+  readonly engine: CanvasEngine;
+  /** Records the canvas's pending edits first. */
+  readonly beforeAction: () => void;
+  /** Duplicates, deletes or moves every element selected, while several are (1.31). */
+  readonly bulk: (action: BulkCanvasAction) => void;
+};
+
 /**
  * Registers the canvas's keyboard actions as commands, so the Edit menu, the command box and their
  * shortcuts all reach them: arrows select, Mod+arrows walk the page's tree (parent, child,
@@ -127,9 +138,7 @@ const CHANGES_LAYOUT: ReadonlySet<CanvasAction> = new Set([
  */
 export function registerCanvasCommands(
   registry: CommandRegistry,
-  engine: CanvasEngine,
-  beforeAction: () => void,
-  bulk?: (action: BulkCanvasAction) => void,
+  { engine, beforeAction, bulk }: CanvasCommandsDeps,
 ): {
   readonly remove: () => void;
   readonly setHasSelection: (selected: boolean) => void;
@@ -144,21 +153,17 @@ export function registerCanvasCommands(
     for (const command of CANVAS_COMMANDS) {
       if (NEEDS_SELECTION.has(command.action)) {
         const layout = CHANGES_LAYOUT.has(command.action);
-        const one =
-          ONE_ELEMENT.has(command.action) || (isBulk(command.action) && bulk === undefined);
-        // Why it's off, for the Edit menu, the command box and the Layers toolbar (#1010). Text
-        // with several selected says nothing: no one step makes it work.
+        const one = ONE_ELEMENT.has(command.action);
+        // Why it's off, for the Edit menu, the command box and the Layers toolbar (#1010): with
+        // several selected, one that acts on one element asks for one (#2187).
         const why = !selected
           ? reason("shell.disabled.noSelection")
           : layout && locked
             ? reason("shell.disabled.layoutLocked")
-            : undefined;
-        registry.update(
-          command.id,
-          why === undefined && one && several
-            ? { enabled: false, disabledReason: undefined }
-            : availability(why),
-        );
+            : one && several
+              ? reason("shell.disabled.several")
+              : undefined;
+        registry.update(command.id, availability(why));
       }
     }
   };
@@ -173,7 +178,7 @@ export function registerCanvasCommands(
         ),
         run: () => {
           beforeAction();
-          if (several && bulk !== undefined && isBulk(command.action)) {
+          if (several && isBulk(command.action)) {
             bulk(command.action);
             return;
           }

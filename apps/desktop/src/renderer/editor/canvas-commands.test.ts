@@ -1,13 +1,25 @@
 import { isMac } from "@webforge/editor-ui";
 import { createFakeEngine } from "@webforge/test-utils/renderer";
 import { describe, expect, it, vi } from "vitest";
+import { COMMAND_IDS, type CommandId } from "../shell/command-ids.js";
 import { createCommandRegistry } from "../shell/commands.js";
-import { registerCanvasCommands } from "./canvas-commands.js";
+import { type CanvasCommandsDeps, registerCanvasCommands } from "./canvas-commands.js";
+
+/** What the canvas's commands are registered with, as the editor gives it, on `engine`. */
+const depsFor = (
+  engine: CanvasCommandsDeps["engine"],
+  deps: Partial<CanvasCommandsDeps> = {},
+): CanvasCommandsDeps => ({
+  engine,
+  beforeAction: () => undefined,
+  bulk: () => undefined,
+  ...deps,
+});
 
 describe("registerCanvasCommands", () => {
   it("registers the keyboard actions with their shortcuts, the edits in the Edit menu", () => {
     const registry = createCommandRegistry();
-    registerCanvasCommands(registry, createFakeEngine(), () => undefined);
+    registerCanvasCommands(registry, depsFor(createFakeEngine()));
 
     expect(
       registry.list().map((command) => [command.id, command.shortcut, command.menu ?? null]),
@@ -54,7 +66,7 @@ describe("registerCanvasCommands", () => {
   it("deletes with Backspace an element that has no text of its own, unless the layout is locked", () => {
     const registry = createCommandRegistry();
     const engine = createFakeEngine();
-    const commands = registerCanvasCommands(registry, engine, () => undefined);
+    const commands = registerCanvasCommands(registry, depsFor(engine));
     commands.setHasSelection(true);
 
     // A Heading: its text is emptied and edited.
@@ -79,7 +91,7 @@ describe("registerCanvasCommands", () => {
     const registry = createCommandRegistry();
     const engine = createFakeEngine();
     const beforeAction = vi.fn();
-    const commands = registerCanvasCommands(registry, engine, beforeAction);
+    const commands = registerCanvasCommands(registry, depsFor(engine, { beforeAction }));
     commands.setHasSelection(true);
 
     registry.run("edit.delete");
@@ -88,33 +100,42 @@ describe("registerCanvasCommands", () => {
     expect(engine.perform).toHaveBeenCalledWith("delete");
   });
 
-  it("turns the edits of one element off while several are selected (1.31)", () => {
+  it("turns the edits of one element off while several are selected, the rest going to bulk (1.31)", () => {
     const registry = createCommandRegistry();
-    const commands = registerCanvasCommands(registry, createFakeEngine(), () => undefined);
+    const commands = registerCanvasCommands(registry, depsFor(createFakeEngine()));
     commands.setHasSelection(true);
 
     commands.setSeveral(true);
-    const enabled = (id: string) => registry.get(id)?.enabled;
+    const enabled = (id: CommandId) => registry.get(id)?.enabled;
     expect(
-      ["edit.duplicate", "edit.delete", "edit.moveUp", "edit.editText", "edit.clearText"].map(
-        enabled,
-      ),
-    ).toEqual([false, false, false, false, false]);
+      [
+        COMMAND_IDS.duplicate,
+        COMMAND_IDS.delete,
+        COMMAND_IDS.moveUp,
+        COMMAND_IDS.editText,
+        COMMAND_IDS.clearText,
+      ].map(enabled),
+    ).toEqual([true, true, true, false, false]);
     // Walking the page's tree selects from the one shown, ending the multi-selection.
     expect(enabled("edit.selectParent")).toBe(true);
     commands.setSeveral(false);
-    expect(enabled("edit.delete")).toBe(true);
+    expect(enabled(COMMAND_IDS.editText)).toBe(true);
   });
 
   it("gives duplicate, delete and the moves to `bulk` while several are selected (1.31)", () => {
     const registry = createCommandRegistry();
     const engine = createFakeEngine();
     const bulk = vi.fn();
-    const commands = registerCanvasCommands(registry, engine, () => undefined, bulk);
+    const commands = registerCanvasCommands(registry, depsFor(engine, { bulk }));
     commands.setHasSelection(true);
 
     commands.setSeveral(true);
-    for (const id of ["edit.duplicate", "edit.delete", "edit.moveUp", "edit.moveDown"]) {
+    for (const id of [
+      COMMAND_IDS.duplicate,
+      COMMAND_IDS.delete,
+      COMMAND_IDS.moveUp,
+      COMMAND_IDS.moveDown,
+    ]) {
       expect(registry.run(id)).toBe(true);
     }
     // Text is one element's.
@@ -127,13 +148,16 @@ describe("registerCanvasCommands", () => {
   it("turns duplicate, delete and moves off while Content mode locks the layout (M3)", () => {
     const registry = createCommandRegistry();
     const engine = createFakeEngine();
-    const commands = registerCanvasCommands(registry, engine, () => undefined);
+    const commands = registerCanvasCommands(registry, depsFor(engine));
     commands.setHasSelection(true);
 
     commands.setLayoutLocked(true);
-    const enabled = ["edit.duplicate", "edit.delete", "edit.moveUp", "edit.moveDown"].map(
-      (id) => registry.get(id)?.enabled,
-    );
+    const enabled = [
+      COMMAND_IDS.duplicate,
+      COMMAND_IDS.delete,
+      COMMAND_IDS.moveUp,
+      COMMAND_IDS.moveDown,
+    ].map((id) => registry.get(id)?.enabled);
     expect(enabled).toEqual([false, false, false, false]);
     expect(registry.run("edit.selectNext")).toBe(true);
     // Moving the selection and editing text are no layout changes.
@@ -147,7 +171,7 @@ describe("registerCanvasCommands", () => {
   it("enables the edits only while something is selected; selecting always works", () => {
     const registry = createCommandRegistry();
     const engine = createFakeEngine();
-    const commands = registerCanvasCommands(registry, engine, () => undefined);
+    const commands = registerCanvasCommands(registry, depsFor(engine));
 
     expect(registry.run("edit.duplicate")).toBe(false);
     expect(registry.run("edit.selectNext")).toBe(true);
@@ -163,8 +187,8 @@ describe("registerCanvasCommands", () => {
   it("says why an edit is off, for the Edit menu and the Layers toolbar (#1010)", () => {
     const registry = createCommandRegistry();
     const engine = createFakeEngine();
-    const commands = registerCanvasCommands(registry, engine, () => undefined);
-    const reason = (id: string) => registry.get(id)?.disabledReason;
+    const commands = registerCanvasCommands(registry, depsFor(engine));
+    const reason = (id: CommandId) => registry.get(id)?.disabledReason;
 
     expect(reason("edit.duplicate")).toBe("Nothing selected: select an element first.");
     expect(reason("edit.selectNext")).toBeUndefined();
@@ -175,11 +199,11 @@ describe("registerCanvasCommands", () => {
       "The layout is locked in Content mode: switch to Design mode to change it.",
     );
     expect(reason("edit.editText")).toBeUndefined();
-    // Several selected: text is off, with no one step that turns it on to name.
+    // Several selected: text is off, asking for one (#2187).
     commands.setLayoutLocked(false);
     commands.setSeveral(true);
     expect(registry.get("edit.editText")?.enabled).toBe(false);
-    expect(reason("edit.editText")).toBeUndefined();
+    expect(reason("edit.editText")).toBe("More than one selected: select just one first.");
     commands.setHasSelection(false);
     expect(reason("edit.editText")).toBe("Nothing selected: select an element first.");
   });

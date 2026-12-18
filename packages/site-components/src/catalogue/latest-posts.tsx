@@ -1,11 +1,15 @@
-import { t } from "@webforge/i18n/components";
-import { listPath, type SiteCollectionItem } from "@webforge/model";
+import { optionsOf, t } from "@webforge/i18n/components";
+import { listPath, type SiteCollection, type SiteCollectionItem } from "@webforge/model";
 import { use } from "react";
+import { dateText, stringValue } from "../bindings.js";
 import { CARD_ROWS } from "../card-rows.js";
-import { contentWidthClass, defineSection } from "../frame.js";
-import { type ComponentDef, dateText, stringValue } from "../library.js";
+import type { ComponentDef } from "../component-def.js";
+import { contentWidthClass, defineSection, TITLE_FIELD } from "../frame.js";
 import type { RenderContext } from "../schema.js";
 import { PageHeadingHere, SectionTitle } from "../typography.js";
+
+/** Latest posts' key in the library: a page's node of it has this type. */
+export const LATEST_POSTS = "LatestPosts";
 
 /** How many posts a Latest posts section shows. */
 const COUNTS = ["3", "6", "9", "12"] as const;
@@ -30,6 +34,33 @@ function listingOf(values: Readonly<Record<string, unknown>>): Listing {
     ...(typeof page === "number" && Number.isInteger(page) && page >= 1 ? { page } : {}),
     ...(tag === "" ? {} : { tag }),
   };
+}
+
+/**
+ * The posts a Latest posts section with `values` (its defaults included) lists of `collection`:
+ * `tagged`, those of its tag, if any, and `shown`, those this page of them shows. The section draws
+ * them, and a picture's build reads only their pictures (#2129).
+ */
+export function postsListed(
+  values: Readonly<Record<string, unknown>>,
+  collection: SiteCollection,
+): { tagged: readonly SiteCollectionItem[]; shown: readonly SiteCollectionItem[] } {
+  const listing = listingOf(values);
+  const tagged =
+    listing.tag === undefined
+      ? collection.items
+      : collection.items.filter((item) => {
+          const tags = item.values.tags;
+          return tags?.kind === "tags" && tags.tags.some((tag) => tag.path === listing.tag);
+        });
+  const page = listing.page;
+  const shown =
+    page === undefined
+      ? listing.tag === undefined
+        ? tagged.slice(0, Number(values.count))
+        : tagged
+      : tagged.slice((page - 1) * POSTS_PER_PAGE, page * POSTS_PER_PAGE);
+  return { tagged, shown };
 }
 
 /** A post's picture, date, title and summary, as the section's options show them. */
@@ -101,9 +132,9 @@ const latestPosts = defineSection({
   label: t("section.latestPosts"),
   name: "latest-posts",
   category: t("category.blog"),
-  variants: LAYOUTS.map((value) => ({ label: t(`field.latestPostsLayout.${value}`), value })),
+  variants: optionsOf("field.latestPostsLayout.", LAYOUTS),
   fields: {
-    title: { kind: "text", label: t("field.title"), inline: true },
+    title: TITLE_FIELD,
     count: {
       kind: "select",
       label: t("field.latestPostsCount"),
@@ -123,7 +154,6 @@ const latestPosts = defineSection({
     allPosts: true,
     contentWidth: "wide",
   },
-  frame: () => "bg-base-100",
   render: ({ values, context }) => {
     // Props the export's own pages set beside the fields (6.10b): which collection, page and tag.
     const stored: Readonly<Record<string, unknown>> = values;
@@ -146,20 +176,8 @@ const latestPosts = defineSection({
       );
     }
     const listing = listingOf(stored);
-    const tagged =
-      listing.tag === undefined
-        ? collection.items
-        : collection.items.filter((item) => {
-            const tags = item.values.tags;
-            return tags?.kind === "tags" && tags.tags.some((tag) => tag.path === listing.tag);
-          });
     const page = listing.page;
-    const shown =
-      page === undefined
-        ? listing.tag === undefined
-          ? tagged.slice(0, Number(values.count))
-          : tagged
-        : tagged.slice((page - 1) * POSTS_PER_PAGE, page * POSTS_PER_PAGE);
+    const { tagged, shown } = postsListed(stored, collection);
     const layout = values.variant === "list" ? "list" : "cards";
     const pages = Math.max(1, Math.ceil(tagged.length / POSTS_PER_PAGE));
     const pageLink = (n: number) => context.link(listPath(collection.folder, n));
@@ -217,5 +235,5 @@ const latestPosts = defineSection({
 
 /** The Latest posts family. */
 export const latestPostsComponents: Readonly<Record<string, ComponentDef>> = {
-  LatestPosts: latestPosts,
+  [LATEST_POSTS]: latestPosts,
 };

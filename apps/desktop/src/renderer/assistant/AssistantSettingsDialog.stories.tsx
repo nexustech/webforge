@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { createFakeAssistant, FAKE_STATUS } from "../testing/fake-assistant.js";
+import { screen, userEvent } from "storybook/test";
+import { createFakeAssistant, FAKE_MODEL, FAKE_STATUS } from "../testing/fake-assistant.js";
 import { AssistantSettingsDialog } from "./AssistantSettingsDialog.js";
 
 // The assistant's settings (6.9c, AIA-6, AIA-8), opened from Settings › Assistant, on 6.9a's
@@ -8,11 +9,14 @@ const meta = { title: "Dialogs/Assistant Settings", tags: ["full-window"] } sati
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+/** One opening of the dialog, the same for each draw of the story. */
+const OPENING = {};
+
 /** Off: Turn On… shows the consent first. */
 export const Off: Story = {
   render: () => (
     <AssistantSettingsDialog
-      open
+      opened={OPENING}
       onOpenChange={() => undefined}
       api={createFakeAssistant({
         status: { ...FAKE_STATUS, enabled: false, consentVersion: null },
@@ -25,7 +29,7 @@ export const Off: Story = {
 export const On: Story = {
   render: () => (
     <AssistantSettingsDialog
-      open
+      opened={OPENING}
       onOpenChange={() => undefined}
       api={createFakeAssistant({
         status: {
@@ -41,11 +45,74 @@ export const On: Story = {
 export const SignedOut: Story = {
   render: () => (
     <AssistantSettingsDialog
-      open
+      opened={OPENING}
       onOpenChange={() => undefined}
       api={createFakeAssistant({
         status: { ...FAKE_STATUS, provider: { kind: "openrouter", signedIn: false } },
       })}
     />
   ),
+};
+
+/** On, with Advanced open: review before applying, and models that may keep requests (#2140). */
+export const Advanced: Story = {
+  render: () => (
+    <AssistantSettingsDialog
+      opened={OPENING}
+      onOpenChange={() => undefined}
+      api={createFakeAssistant({ status: { ...FAKE_STATUS, reviewBeforeApplying: true } })}
+    />
+  ),
+  play: async () => {
+    await userEvent.click(await screen.findByText("Advanced"));
+    await screen.findByRole("checkbox", { name: /Review/ });
+  },
+};
+
+/** Choosing a costlier model asks first, saying about what a reply costs (AIA-8). */
+export const CostlierModel: Story = {
+  render: () => (
+    <AssistantSettingsDialog
+      opened={OPENING}
+      onOpenChange={() => undefined}
+      api={createFakeAssistant({
+        models: [
+          FAKE_MODEL,
+          {
+            ...FAKE_MODEL,
+            id: "example/model-large",
+            name: "Example Large",
+            tested: false,
+            perReplyUsd: 2.5,
+            pricey: true,
+          },
+        ],
+      })}
+    />
+  ),
+  play: async () => {
+    await userEvent.selectOptions(
+      await screen.findByRole("combobox", { name: "The model that answers" }),
+      "example/model-large",
+    );
+    await screen.findByRole("alertdialog", { name: "Use a Costlier Model?" });
+  },
+};
+
+/** Allowing models that may keep requests asks first, with the warning (AIA-7). */
+export const ModelsThatKeepRequests: Story = {
+  render: () => (
+    <AssistantSettingsDialog
+      opened={OPENING}
+      onOpenChange={() => undefined}
+      api={createFakeAssistant()}
+    />
+  ),
+  play: async () => {
+    await userEvent.click(await screen.findByText("Advanced"));
+    await userEvent.click(
+      await screen.findByRole("checkbox", { name: /Allow models that may keep requests/ }),
+    );
+    await screen.findByRole("alertdialog", { name: "Allow Models That May Keep Requests?" });
+  },
 };

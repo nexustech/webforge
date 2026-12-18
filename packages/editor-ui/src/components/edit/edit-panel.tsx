@@ -40,6 +40,7 @@ export function hasBuiltInRenderer(kind: FieldKind): boolean {
  */
 export function EditPanel({
   heading,
+  kind,
   headingAside,
   fields,
   onChange,
@@ -202,10 +203,12 @@ export function EditPanel({
           />
         </div>
         <Tabs
-          // Keyed by the element's type: the tab stays while moving between elements of one type, and
-          // another type starts on its first tab with fields. Also by whether there's a Style tab, so
-          // one that goes (*Style this…* off for this one of the type) doesn't leave a blank panel.
-          key={`${heading}${contentOnly ? ":content" : ""}${styled ? "" : ":unstyled"}`}
+          // Keyed by the item's kind: the tab stays while moving between items of one kind, and
+          // another kind starts on its first tab with fields. Not by the heading, which a built-in
+          // theme's first change renames, losing the place and the focus (#2434). Also by whether
+          // there's a Style tab, so one that goes (*Style this…* off for this one of the type) doesn't
+          // leave a blank panel.
+          key={`${kind}${contentOnly ? ":content" : ""}${styled ? "" : ":unstyled"}`}
           defaultValue={
             contentOnly || single || content.length > 0
               ? "content"

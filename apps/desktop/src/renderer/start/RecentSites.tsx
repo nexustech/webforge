@@ -2,7 +2,7 @@ import {
   Button,
   cn,
   FileName,
-  fieldControlClass,
+  Input,
   LiveEmptyState,
   Loading,
   WithTooltip,
@@ -88,14 +88,14 @@ export function RecentSites({
           className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
           aria-hidden
         />
-        <input
+        <Input
           id={searchId}
           type="search"
           aria-label={t("site.start.search")}
           placeholder={t("site.start.search")}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          className={cn(fieldControlClass, "h-10 pl-9 text-base")}
+          className="h-10 pl-9 text-base"
         />
       </div>
       <LiveEmptyState empty={shown.length === 0}>

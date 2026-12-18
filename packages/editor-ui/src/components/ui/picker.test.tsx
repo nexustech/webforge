@@ -95,7 +95,9 @@ describe("Picker (UX-15)", () => {
     expect(
       screen.getAllByText("Nothing matches “places zzz”. Try other words, or clear the search."),
     ).toHaveLength(2);
-    expect(screen.getByRole("button", { name: "Choose" })).toHaveProperty("disabled", true);
+    expect(screen.getByRole("button", { name: "Choose" }).getAttribute("aria-disabled")).toBe(
+      "true",
+    );
   });
 
   it("shows one category at a time", async () => {

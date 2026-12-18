@@ -7,6 +7,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   EmptyState,
+  LabelWithReason,
+  type MenuDialogHandlers,
+  moveReasons,
   RowActions,
   type RowMenu,
   useMenuDialog,
@@ -236,7 +239,7 @@ export function MenuPanel({ site, linkContext, actions }: MenuPanelProps) {
           groups={groups}
           actions={actions}
           onEdit={() => menuDialog.choose({ kind: "edit", id: item.id })}
-          onCloseAutoFocus={menuDialog.onCloseAutoFocus}
+          menuDialog={menuDialog}
           menu={rowMenus.of(item.id)}
         />
       </li>
@@ -247,7 +250,7 @@ export function MenuPanel({ site, linkContext, actions }: MenuPanelProps) {
     <section aria-label={t("menu.title")} className="flex flex-col">
       <div className="flex h-7 shrink-0 items-center justify-between pr-1 pl-2">
         <h2 className="text-xs font-medium text-muted-foreground">{t("menu.title")}</h2>
-        <DropdownMenu modal={false}>
+        <DropdownMenu modal={false} onOpenChange={menuDialog.onOpenChange}>
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
@@ -359,8 +362,8 @@ type ItemMenuProps = {
   readonly groups: readonly GroupItem[];
   readonly actions: MenuPanelActions;
   readonly onEdit: () => void;
-  /** Decides where focus goes as the menu closes (to the dialog it opened, if any). */
-  readonly onCloseAutoFocus: (event: Event) => void;
+  /** Opens the dialog chosen once the menu has closed, and where the focus goes then. */
+  readonly menuDialog: MenuDialogHandlers;
   /** The row's right-click menu. */
   readonly menu: RowMenu;
 };
@@ -369,14 +372,16 @@ type ItemMenuProps = {
  * The "…" menu of one item: its button always shown, quietly, and its items on a right-click on the
  * row too (#1446).
  */
-function ItemMenu({ row, name, groups, actions, onEdit, onCloseAutoFocus, menu }: ItemMenuProps) {
+function ItemMenu({ row, name, groups, actions, onEdit, menuDialog, menu }: ItemMenuProps) {
   const { item } = row;
   const id = item.id;
+  // Why Move Up or Down is off, at an end of its list (#2251).
+  const { up: upOff, down: downOff } = moveReasons(row.index === 0, row.index === row.siblings - 1);
   return (
     <RowActions
       label={t("menu.actions", { name })}
       menu={menu}
-      onCloseAutoFocus={onCloseAutoFocus}
+      menuDialog={menuDialog}
       items={() => (
         <>
           <DropdownMenuItem onSelect={onEdit}>
@@ -394,16 +399,16 @@ function ItemMenu({ row, name, groups, actions, onEdit, onCloseAutoFocus, menu }
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem
-            disabled={row.index === 0}
+            unavailable={upOff}
             onSelect={() => actions.move(id, { group: row.group, index: row.index - 1 })}
           >
-            {t("menu.moveUp")}
+            <LabelWithReason name={t("menu.moveUp")} reason={upOff} />
           </DropdownMenuItem>
           <DropdownMenuItem
-            disabled={row.index === row.siblings - 1}
+            unavailable={downOff}
             onSelect={() => actions.move(id, { group: row.group, index: row.index + 1 })}
           >
-            {t("menu.moveDown")}
+            <LabelWithReason name={t("menu.moveDown")} reason={downOff} />
           </DropdownMenuItem>
           {item.kind !== "group" &&
             groups

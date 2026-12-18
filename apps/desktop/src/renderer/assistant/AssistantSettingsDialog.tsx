@@ -7,7 +7,8 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  fieldControlClass,
+  Input,
+  Loading,
   UnsavedChanges,
 } from "@webforge/editor-ui";
 import { reason, t } from "@webforge/i18n";
@@ -17,7 +18,9 @@ import {
   type AssistantApi,
   type AssistantStatus,
 } from "../../shared/ipc/assistant.js";
+import { type Loaded, loadedOr } from "../editor/loaded.js";
 import { reportFailure } from "../log.js";
+import { useOpeningState } from "../shell/command-dialog.js";
 import { AppConsentDialog, reachOf } from "./Consent.js";
 import { ModelSection } from "./ModelSection.js";
 import { MonthReadout } from "./MonthReadout.js";
@@ -28,7 +31,12 @@ const LIMIT = { min: 1, max: 1000 } as const;
 
 /** Props of {@link AssistantSettingsDialog}. */
 export type AssistantSettingsDialogProps = {
-  readonly open: boolean;
+  /**
+   * This opening, a new one each time it's opened, or `null` while it's closed: open while it's
+   * one, and what an action's answer is kept in, so one that comes after a close says nothing in
+   * the next (#2528).
+   */
+  readonly opened: object | null;
   readonly onOpenChange: (open: boolean) => void;
   readonly api: Pick<
     AssistantApi,
@@ -45,31 +53,39 @@ export type AssistantSettingsDialogProps = {
 };
 
 /**
- * The app's assistant status, loaded as the dialog opens and kept by main's `status` events while
- * it's open. Forgotten as it closes: events go unheard meanwhile, so a later opening loads it anew
- * (#1005 review).
+ * The app's assistant status, loaded as the dialog opens and kept by main's `status` events and
+ * its actions' answers while it's open, in this opening only (#2528). Forgotten as it closes:
+ * events go unheard meanwhile, so a later opening loads it anew (#1005 review), and an action
+ * answered after the close sets nothing in it. `failed` if it can't be read and nothing has said
+ * it (#2009): not "Loading…" for good.
  */
-function useStatus(api: AssistantSettingsDialogProps["api"], open: boolean) {
-  const [status, setStatus] = useState<AssistantStatus | undefined>(undefined);
+function useStatus(api: AssistantSettingsDialogProps["api"], opened: object | null) {
+  const [status, setStatus] = useOpeningState<Loaded<AssistantStatus>>(opened);
   useEffect(() => {
-    if (!open) return;
+    if (opened === null) return;
+    // StrictMode runs this twice for one opening: the first run's read sets nothing after.
     let current = true;
     const stop = api.onEvent((event) => {
-      if (event.type === "status" && current) setStatus(event.status);
+      if (event.type === "status" && current) setStatus({ status: "ready", value: event.status });
     });
     void api
       .status()
       .then((loaded) => {
-        if (current) setStatus((now) => now ?? loaded);
+        if (current)
+          setStatus((now) => (now?.status === "ready" ? now : { status: "ready", value: loaded }));
       })
-      .catch((error: unknown) => reportFailure("assistant.settings", error));
+      .catch((error: unknown) => {
+        reportFailure("assistant.settings", error);
+        if (current) setStatus((now) => (now?.status === "ready" ? now : { status: "failed" }));
+      });
     return () => {
       current = false;
       stop();
-      setStatus(undefined);
     };
-  }, [api, open]);
-  return [status, setStatus] as const;
+  }, [api, opened, setStatus]);
+  // What an action answered, kept in the opening the action started in.
+  const keep = (value: AssistantStatus) => setStatus({ status: "ready", value });
+  return [status ?? { status: "loading" }, keep] as const;
 }
 
 /**
@@ -78,8 +94,14 @@ function useStatus(api: AssistantSettingsDialogProps["api"], open: boolean) {
  * signing in ({@link ProviderSection}); and the monthly limit, with this month's spend. Each acts at once in main, as AI apps' dialog does, so it isn't a part of
  * Settings, which saves on Save. *Turn Off* deletes the key from this computer.
  */
-export function AssistantSettingsDialog({ open, onOpenChange, api }: AssistantSettingsDialogProps) {
-  const [status, setStatus] = useStatus(api, open);
+export function AssistantSettingsDialog({
+  opened,
+  onOpenChange,
+  api,
+}: AssistantSettingsDialogProps) {
+  const open = opened !== null;
+  const [loaded, setStatus] = useStatus(api, opened);
+  const status = loadedOr<AssistantStatus | undefined>(loaded, undefined);
   const [asking, setAsking] = useState(false);
   const [limit, setLimit] = useState("");
   const id = useId();
@@ -98,8 +120,12 @@ export function AssistantSettingsDialog({ open, onOpenChange, api }: AssistantSe
           <DialogTitle>{t("assistant.settings.title")}</DialogTitle>
           <DialogDescription>{t("assistant.settings.description")}</DialogDescription>
         </DialogHeader>
-        {status === undefined ? (
-          <p className="m-0 text-sm text-muted-foreground">{t("assistant.loading")}</p>
+        {loaded.status === "loading" ? (
+          <Loading>{t("assistant.loading")}</Loading>
+        ) : status === undefined ? (
+          <p role="alert" className="m-0 text-sm text-destructive-text">
+            {t("assistant.settings.unreadable")}
+          </p>
         ) : (
           <div className="flex flex-col gap-4 text-sm">
             <section aria-labelledby={`${id}-on`} className="flex flex-wrap items-center gap-2">
@@ -143,7 +169,7 @@ export function AssistantSettingsDialog({ open, onOpenChange, api }: AssistantSe
               >
                 <label className="flex flex-col gap-1 text-xs">
                   {t("assistant.settings.limitField")}
-                  <input
+                  <Input
                     type="number"
                     inputMode="decimal"
                     min={LIMIT.min}
@@ -152,7 +178,7 @@ export function AssistantSettingsDialog({ open, onOpenChange, api }: AssistantSe
                     value={limit}
                     placeholder={String(status.month.limitUsd)}
                     aria-describedby={`${id}-limit-hint`}
-                    className={`${fieldControlClass} w-28`}
+                    className="w-28"
                     onChange={(event) => setLimit(event.currentTarget.value)}
                   />
                 </label>

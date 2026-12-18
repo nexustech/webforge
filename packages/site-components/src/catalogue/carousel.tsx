@@ -1,8 +1,9 @@
-import { t } from "@webforge/i18n/components";
+import { optionsOf, t } from "@webforge/i18n/components";
+import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
-import { MARGIN_FIELD, marginClasses } from "../frame.js";
-import type { ComponentDef } from "../library.js";
-import { Picture } from "../picture.js";
+import { MARGIN_FIELD, marginClasses, PLAIN_TEXT_FIELD } from "../frame.js";
+import { PlacedPicture, pictureField } from "../picture.js";
+import { starterItems } from "../section-items.js";
 import { StrokeIcon } from "../stroke-icon.js";
 import { BUTTON_CLASSES, LEAD_TEXT_CLASSES } from "../typography.js";
 
@@ -27,7 +28,7 @@ const PLAY_ICON = "M7 4v16l13-8z";
 const carousel = defineComponent({
   label: t("element.carousel"),
   category: t("category.media"),
-  variants: CAROUSEL_LAYOUTS.map((value) => ({ label: t(`field.carouselLayout.${value}`), value })),
+  variants: optionsOf("field.carouselLayout.", CAROUSEL_LAYOUTS),
   fields: {
     label: { kind: "text", label: t("field.carouselLabel") },
     slides: { kind: "slot", label: t("field.slides"), allow: ["CarouselSlide"] },
@@ -41,17 +42,19 @@ const carousel = defineComponent({
       kind: "select",
       label: t("field.interval"),
       optionGroup: AUTOPLAY_GROUP,
-      options: INTERVALS.map((value) => ({ label: t(`field.interval.${value}`), value })),
+      options: optionsOf("field.interval.", INTERVALS),
     },
     margin: MARGIN_FIELD,
   },
   defaults: { label: t("starter.carouselLabel"), slides: [], autoplay: false, interval: "7" },
   // Its previews show slides to see its look against (#1450): three, each saying what it's for.
   sample: {
-    slides: Array.from({ length: 3 }, (_, at) => ({
-      type: "CarouselSlide",
-      props: { id: `sample-slide-${at + 1}`, text: t("starter.slideText"), name: "" },
-    })),
+    slides: starterItems(
+      "CarouselSlide",
+      "sample-slide",
+      Array.from({ length: 3 }, () => ({ text: t("starter.slideText"), name: "" })),
+      1,
+    ),
   },
   behaviours: ["carousel"],
   render: ({ values, slots, context }) => {
@@ -138,27 +141,23 @@ const carouselSlide = defineComponent({
   label: t("element.carouselSlide"),
   place: "child",
   fields: {
-    image: { kind: "media", label: t("field.image") },
-    text: { kind: "text", label: t("field.text"), inline: true },
+    image: pictureField(t("field.image")),
+    text: PLAIN_TEXT_FIELD,
     name: { kind: "text", label: t("field.slideName"), inline: true },
   },
   defaults: { text: t("starter.slideText"), name: "" },
   render: ({ values, context }) => {
-    const placed = values.image;
-    const image = placed === undefined ? null : context.image(placed.mediaId);
     // The slide's place in the strip, which the script names "slide, 2 of 5" (role="group"); the
     // figure inside it fills it. A <figure> with a caption may not take that role (#1156).
     return (
       <div className="site-carousel-slide flex shrink-0 basis-full snap-start group-data-[layout=logos]/carousel:basis-1/2 md:group-data-[layout=logos]/carousel:basis-1/4">
         <figure className="flex w-full flex-col items-center gap-4 text-center group-data-[layout=logos]/carousel:justify-center">
-          {image !== null && (
-            <Picture
-              image={image}
-              alt={placed?.alt ?? image.alt}
-              sizes="(min-width: 768px) 50vw, 100vw"
-              className="h-auto w-full rounded-box object-cover group-data-[layout=images]/carousel:aspect-video group-data-[layout=logos]/carousel:max-h-16 group-data-[layout=logos]/carousel:w-auto group-data-[layout=logos]/carousel:rounded-none group-data-[layout=logos]/carousel:object-contain group-data-[layout=testimonials]/carousel:size-16 group-data-[layout=testimonials]/carousel:rounded-full"
-            />
-          )}
+          <PlacedPicture
+            placed={values.image}
+            context={context}
+            sizes="(min-width: 768px) 50vw, 100vw"
+            className="h-auto w-full rounded-box object-cover group-data-[layout=images]/carousel:aspect-video group-data-[layout=logos]/carousel:max-h-16 group-data-[layout=logos]/carousel:w-auto group-data-[layout=logos]/carousel:rounded-none group-data-[layout=logos]/carousel:object-contain group-data-[layout=testimonials]/carousel:size-16 group-data-[layout=testimonials]/carousel:rounded-full"
+          />
           <p
             className={`max-w-2xl ${LEAD_TEXT_CLASSES} group-data-[layout=images]/carousel:text-base group-data-[layout=logos]/carousel:hidden group-data-[layout=testimonials]/carousel:text-xl group-data-[layout=testimonials]/carousel:italic`}
           >

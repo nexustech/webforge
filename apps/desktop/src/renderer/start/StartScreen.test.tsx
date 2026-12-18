@@ -12,7 +12,9 @@ import type { NewSiteRequest } from "../../shared/ipc/project.js";
 import type { TemplateSummary } from "../../shared/ipc/templates.js";
 import type { UpdateStatus } from "../../shared/ipc/updates.js";
 import type { ProjectResult, RecentSite } from "../../shared/ipc-contract.js";
+import { FAKE_STATUS } from "../testing/fake-assistant.js";
 import { LONG_NAMES } from "../testing/fixtures.js";
+import { fakePreloadApi } from "../testing/preload.js";
 import { endSiteOpening, siteChosen } from "./open-site.js";
 import { StartScreen } from "./StartScreen.js";
 
@@ -88,7 +90,7 @@ const mcp = {
   status: vi.fn(async () => ({ enabled: false, address: null, moved: false, apps: [] })),
   setEnabled: vi.fn(async () => ({ enabled: false, address: null, moved: false, apps: [] })),
   add: vi.fn(async () => ({ status: "off" as const })),
-  seenMoved: vi.fn(async () => undefined),
+  seenMoved: vi.fn(async () => null),
   setUnasked: vi.fn(async () => ({ enabled: false, address: null, moved: false, apps: [] })),
   install: vi.fn(async () => ({ status: "opened" as const })),
   remove: vi.fn(async () => ({ enabled: false, address: null, moved: false, apps: [] })),
@@ -102,6 +104,10 @@ const crashNotice = {
   markCrashNoticeSeen: vi.fn(async () => null),
   openCrashReports: vi.fn(async () => null),
 };
+
+/** Whether the assistant is on, so the quick start asks about the business (QS-7): off, unless a test says otherwise. */
+let assistantEnabled = false;
+const assistant = { status: vi.fn(async () => ({ ...FAKE_STATUS, enabled: assistantEnabled })) };
 
 /** The Help window, as the start screen opens it (5.4b). */
 const helpWindow = { open: vi.fn(async () => true) };
@@ -123,17 +129,21 @@ async function render(
     root.render(
       <StartScreen
         info={info}
-        project={project}
-        templates={{ list: templates }}
-        app={{ onFlushRequest: flushRequests, ...crashNotice }}
+        preferences={DEFAULT_PREFERENCES}
+        api={fakePreloadApi({
+          project,
+          templates: { list: templates },
+          app: { onFlushRequest: flushRequests, ...crashNotice },
+          help: helpWindow,
+          prefs,
+          updates,
+          mcp,
+          clipboard,
+          assistant,
+          ...(ai === undefined ? {} : { ai }),
+        })}
         restart={restart}
         locale="en-GB"
-        help={helpWindow}
-        prefs={prefs}
-        updates={updates}
-        mcp={mcp}
-        clipboard={clipboard}
-        {...(ai === undefined ? {} : { ai })}
       />,
     ),
   );
@@ -331,7 +341,7 @@ describe("StartScreen", () => {
   });
 
   it("asks about the business while the assistant is on, and sends it with the site (QS-7)", async () => {
-    vi.stubGlobal("webforge", { assistant: { status: async () => ({ enabled: true }) } });
+    assistantEnabled = true;
     try {
       const project = api([]);
       await render(project);
@@ -354,7 +364,7 @@ describe("StartScreen", () => {
         expect.objectContaining({ about: "Sourdough and rye, baked in Leeds." }),
       );
     } finally {
-      vi.unstubAllGlobals();
+      assistantEnabled = false;
     }
   });
 
@@ -473,6 +483,29 @@ describe("StartScreen", () => {
     expect(document.activeElement?.textContent).toBe("Choose Another File…");
   });
 
+  it("moves no focus on a later change when the list read again after a failed open couldn't be read (#2008)", async () => {
+    const project = api([bakery, florist], { status: "failed", reason: "not-found" });
+    project.listRecent
+      .mockResolvedValueOnce([bakery, florist])
+      // Read again after the open: it can't be, so the list keeps what it showed.
+      .mockRejectedValueOnce(new Error("Unreadable"))
+      // Read again after the pin: the missing site has gone by then.
+      .mockResolvedValue([florist]);
+    await render(project);
+
+    const card = button("Rosa's Bakery");
+    card?.focus();
+    await act(async () => card?.click());
+    expect(button("Rosa's Bakery")).toBeDefined();
+
+    // Later, with the focus nowhere, a change unrelated to that open: it moves no focus.
+    (document.activeElement as HTMLElement | null)?.blur();
+    const pin = container.querySelector<HTMLButtonElement>('[aria-label="Pin “Florist”"]');
+    await act(async () => pin?.click());
+    expect(button("Rosa's Bakery")).toBeUndefined();
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it("hides an earlier message while a site opens, so the notice covers none of it (#1745)", async () => {
     const project = api([bakery], { status: "failed", reason: "newer-format" });
     await render(project);
@@ -546,6 +579,16 @@ describe("StartScreen", () => {
       "The list of recent sites couldn't be changed. Try again.",
     );
     expect(pin?.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("names the release that opens a site from an early version (5.53)", async () => {
+    await render(api([bakery], { status: "failed", reason: "older-format" }));
+
+    await act(async () => button("Rosa's Bakery")?.click());
+
+    expect(container.querySelector('main section [role="alert"] p')?.textContent).toBe(
+      "This site was saved by an early version of Webforge, which this one can't open. In Webforge 0.6.0, open it and choose Save a Copy as ZIP…, then choose Open Site from ZIP… here.",
+    );
   });
 
   it("says why a site couldn't be opened", async () => {

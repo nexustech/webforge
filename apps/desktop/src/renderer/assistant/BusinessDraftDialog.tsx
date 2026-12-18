@@ -1,6 +1,5 @@
 import {
   Button,
-  cn,
   Dialog,
   DialogCancel,
   DialogContent,
@@ -8,8 +7,8 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  fieldControlClass,
   ScrollArea,
+  Textarea,
   UnsavedChanges,
 } from "@webforge/editor-ui";
 import { plural, t } from "@webforge/i18n";
@@ -118,14 +117,14 @@ export function BusinessDraftDialog(props: BusinessDraftDialogProps) {
                       </span>
                     ) : null}
                   </span>
-                  <textarea
+                  <Textarea
                     id={`${id}-${index}`}
                     aria-describedby={
                       props.examples?.[index] === true ? `${id}-${index}-example` : undefined
                     }
                     value={words[index]}
                     rows={text.rich ? 4 : 2}
-                    className={cn(fieldControlClass, "h-auto resize-y py-1")}
+                    className="h-auto resize-y"
                     onChange={(event) => {
                       const value = event.currentTarget.value;
                       setEdited((current) => ({

@@ -1,6 +1,15 @@
+import type { DisabledReasonText } from "@webforge/i18n";
 import { EllipsisIcon } from "lucide-react";
-import { type MouseEvent, type ReactNode, useRef, useState } from "react";
+import {
+  type MouseEvent,
+  type ReactNode,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react";
 import { cn } from "../../lib/cn.js";
+import type { MenuDialogHandlers } from "../form/use-menu-dialog.js";
 import { Button } from "./button.js";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "./dropdown-menu.js";
 
@@ -130,9 +139,13 @@ export type RowActionsProps = {
   readonly items: () => ReactNode;
   /** The row's right-click menu, from {@link useRowMenus}; without it, only the button opens one. */
   readonly menu?: RowMenu;
-  /** The menus' `onCloseAutoFocus`, such as {@link useMenuDialog}'s for items opening dialogs. */
-  readonly onCloseAutoFocus?: (event: Event) => void;
-  readonly disabled?: boolean;
+  /**
+   * A {@link useMenuDialog}'s, for items opening dialogs: the "…" menu reports its opening, and both
+   * menus their close (#2397).
+   */
+  readonly menuDialog?: MenuDialogHandlers;
+  /** Why its button is off, while it is (UR-11, #2187); it stays in the keyboard's reach. */
+  readonly unavailable?: false | DisabledReasonText;
   /** Where the button sits on its row; by default at the row's top right corner. */
   readonly className?: string;
 };
@@ -146,24 +159,28 @@ export function RowActions({
   label,
   items,
   menu,
-  onCloseAutoFocus,
-  disabled,
+  menuDialog,
+  unavailable,
   className = "absolute top-0 right-0.5",
 }: RowActionsProps) {
+  const onCloseAutoFocus = menuDialog?.onCloseAutoFocus;
   return (
-    // Placed by a wrapper: the trigger gives the button `disabled`, so its tooltip's wrapper would
-    // sit in the row's flow under an absolute button.
+    // Placed by a wrapper: an unavailable button has a tooltip's wrapper, which would sit in the
+    // row's flow under an absolute button.
     <span className={cn("flex", className)}>
       {/* Not modal: a modal menu hides the rest of the window from screen readers while its
           buttons stay focusable (axe: aria-hidden-focus), and a row's small menu needs no trap. */}
-      <DropdownMenu modal={false}>
+      <DropdownMenu
+        modal={false}
+        {...(menuDialog === undefined ? {} : { onOpenChange: menuDialog.onOpenChange })}
+      >
         <DropdownMenuTrigger asChild>
           <Button
             variant="ghost"
             size="icon-sm"
             aria-label={label}
             tooltip={label}
-            {...(disabled === undefined ? {} : { disabled })}
+            {...(unavailable === undefined ? {} : { unavailable })}
             className={QUIET_CONTROL_CLASSES}
           >
             <EllipsisIcon />
@@ -174,30 +191,87 @@ export function RowActions({
         </DropdownMenuContent>
       </DropdownMenu>
       {menu !== undefined && (
-        <DropdownMenu
-          modal={false}
-          open={menu.at !== null}
-          onOpenChange={(open) => {
-            if (!open) menu.close();
-          }}
-        >
-          <MenuPointTrigger at={menu.at} />
-          {/* Named as its button is: the point it opens from has no name to lend it. */}
-          <DropdownMenuContent
-            align="start"
-            aria-label={label}
-            aria-labelledby={undefined}
-            onCloseAutoFocus={(event) => {
-              onCloseAutoFocus?.(event);
-              if (event.defaultPrevented) return;
-              event.preventDefault();
-              menu.restoreFocus();
-            }}
-          >
-            <RowItems render={items} />
-          </DropdownMenuContent>
-        </DropdownMenu>
+        // Named as its button is: the point it opens from has no name to lend it.
+        <PointMenu
+          menu={menu}
+          label={label}
+          items={items}
+          {...(menuDialog === undefined ? {} : { menuDialog })}
+        />
       )}
     </span>
+  );
+}
+
+/** Props of {@link PointMenu}. */
+export type PointMenuProps = {
+  /** Its opener, from {@link useRowMenus}: the thing right-clicked gets `menu.onContextMenu`. */
+  readonly menu: RowMenu;
+  /** The menu's name: the point it opens from has none to lend it. */
+  readonly label: string;
+  /** Its items, called only while it's open. */
+  readonly items: () => ReactNode;
+  /**
+   * A {@link useMenuDialog}'s, for items opening dialogs: each opening, a new point, is reported,
+   * as Radix reports none for a menu opened by its `open` prop, and so is the close (#2397).
+   */
+  readonly menuDialog?: MenuDialogHandlers;
+};
+
+/**
+ * Whether something took the focus as the menu closed: a field clicked, another menu's button.
+ * When it closes from inside (an item chosen, Escape), its content has gone by now, and the focus
+ * with it, to the page's body: nothing else has it (#1975).
+ */
+function focusTaken(event: Event): boolean {
+  const content = event.currentTarget;
+  const document = (content instanceof Node ? content.ownerDocument : null) ?? globalThis.document;
+  const active = document.activeElement;
+  return (
+    active !== null &&
+    active !== document.body &&
+    !(content instanceof Node && content.contains(active))
+  );
+}
+
+/**
+ * The right-click menu of something with no "…" button (#1975): the Add panel's items, the Edit
+ * panel's groups and fields. It opens at the pointer, or below the thing from the keyboard
+ * (Shift+F10, the Menu key), as a `DropdownMenu`, so it closes as every other menu does
+ * (`useMenuClosing`, #689). It gives the focus back to what had it, unless a press or the focus
+ * outside closed it, which keeps the focus where it went. A row with a "…" button uses
+ * {@link RowActions}, which draws this for its right-click.
+ */
+export function PointMenu({ menu, label, items, menuDialog }: PointMenuProps) {
+  const opened = useEffectEvent(() => menuDialog?.onOpenChange(true));
+  useEffect(() => {
+    if (menu.at !== null) opened();
+  }, [menu.at]);
+  return (
+    <DropdownMenu
+      modal={false}
+      open={menu.at !== null}
+      onOpenChange={(open) => {
+        if (!open) menu.close();
+      }}
+    >
+      <MenuPointTrigger at={menu.at} />
+      <DropdownMenuContent
+        align="start"
+        aria-label={label}
+        aria-labelledby={undefined}
+        onCloseAutoFocus={(event) => {
+          menuDialog?.onCloseAutoFocus(event);
+          if (event.defaultPrevented) return;
+          event.preventDefault();
+          // Closed by a press or the focus elsewhere, which keeps it: a field clicked, or another
+          // menu's button, whose menu would close as the focus left it (#1975).
+          if (focusTaken(event)) return;
+          menu.restoreFocus();
+        }}
+      >
+        <RowItems render={items} />
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

@@ -16,7 +16,7 @@ import data from "./recipes.json" with { type: "json" };
  * `t("recipe.<id>")`; `title` is the page's own, as a template's pages are written. Its sections
  * take the site's theme like any other, and link nowhere, so they fit any template.
  */
-export const pageRecipeSchema = z.strictObject({
+const pageRecipeSchema = z.strictObject({
   id: z.string().regex(/^[a-z]+(?:-[a-z]+)*$/),
   category: z.enum(TEMPLATE_CATEGORIES),
   title: z.string().min(1).max(PAGE_TITLE_MAX),

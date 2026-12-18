@@ -1,26 +1,21 @@
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
   Button,
+  ConfirmDialog,
   DropdownMenuItem,
   DropdownMenuSeparator,
   EmptyState,
+  Loading,
   RowActions,
   useMenuDialog,
   useRowMenus,
 } from "@webforge/editor-ui";
-import { formatFileSize, t } from "@webforge/i18n";
+import { formatFileSize, reason, t } from "@webforge/i18n";
 import { VERSION_NAME_MAX } from "@webforge/model";
-import { BrushCleaningIcon, HistoryIcon, SaveIcon } from "lucide-react";
+import { BrushCleaningIcon, HistoryIcon, InfoIcon, SaveIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 import { mediaImageUrl } from "../../shared/ipc/media.js";
 import type { VersionSummary } from "../../shared/ipc/versions.js";
+import { type AskFirst, useAsksFirst } from "../editor/ask-first.js";
 import type { VersionActions, VersionListState } from "../editor/version-history.js";
 import { reportFailure } from "../log.js";
 import { NameDialog } from "../shell/NameDialog.js";
@@ -35,6 +30,13 @@ export type VersionHistoryPanelProps = {
   >;
   /** Save Version…: asks for the version's name. */
   readonly onSave: () => void;
+  /** Stops suggesting Clean up for this opening (#2247). */
+  readonly onDismissCleanUp: () => void;
+  /**
+   * The person's *Ask before changes…* (#2543): off, Restore is made at once, with a notice that
+   * offers Undo. Delete always asks: Undo can't bring a version back.
+   */
+  readonly askFirst: AskFirst;
   /** How dates are written; the computer's way when left out. */
   readonly locale?: string;
 };
@@ -59,7 +61,17 @@ type MenuChoice =
  * and Delete…, Restore and Delete asked about first. Beside Undo History in the left column's
  * bottom (A21), with the space the versions use.
  */
-export function VersionHistoryPanel({ state, actions, onSave, locale }: VersionHistoryPanelProps) {
+export function VersionHistoryPanel({
+  state,
+  actions,
+  onSave,
+  onDismissCleanUp,
+  askFirst,
+  locale,
+}: VersionHistoryPanelProps) {
+  // Whether Restore asks first (#2543), which its "…" says (T8).
+  const asks = useAsksFirst(askFirst);
+  const listing = state.status === "ready" ? state.value : undefined;
   const [asked, setAsked] = useState<Asked | null>(null);
   // The version being renamed, kept while its dialog closes so its lines stay as they were.
   const [renaming, setRenaming] = useState<{
@@ -71,15 +83,8 @@ export function VersionHistoryPanel({ state, actions, onSave, locale }: VersionH
   // What an empty name puts back, said before and once it's empty.
   const saved = renaming === null ? "" : savedName(renaming.version);
   const [busy, setBusy] = useState(false);
-  // A right-click on a version opens its "…" menu's items at the pointer (#1446).
-  const rowMenus = useRowMenus();
-  // Opened once the menu has closed, so the dialog keeps the focus.
-  const menuDialog = useMenuDialog<MenuChoice>((choice) => {
-    if (choice.kind === "republish") actions.republish(choice.version);
-    else if (choice.kind === "rename") setRenaming({ version: choice.version, open: true });
-    else setAsked(choice);
-  });
-
+  // Why its buttons are off while one works (#2187).
+  const off = busy && reason("versionHistory.busy");
   const run = (work: () => Promise<unknown>) => {
     setBusy(true);
     // Each action says itself what went wrong; the panel only waits for it, and logs a failure
@@ -88,6 +93,17 @@ export function VersionHistoryPanel({ state, actions, onSave, locale }: VersionH
       .catch((error: unknown) => reportFailure("versions.action", error))
       .then(() => setBusy(false));
   };
+  // A right-click on a version opens its "…" menu's items at the pointer (#1446).
+  const rowMenus = useRowMenus();
+  // Opened once the menu has closed, so the dialog keeps the focus.
+  const menuDialog = useMenuDialog<MenuChoice>((choice) => {
+    if (choice.kind === "republish") actions.republish(choice.version);
+    else if (choice.kind === "rename") setRenaming({ version: choice.version, open: true });
+    else if (choice.kind === "restore" && !askFirst.asks()) {
+      // Not asked, as the person chose: its notice offers Undo.
+      run(() => actions.restore(choice.version, { unasked: true }));
+    } else setAsked(choice);
+  });
   const answer = () => {
     const question = asked;
     setAsked(null);
@@ -102,24 +118,49 @@ export function VersionHistoryPanel({ state, actions, onSave, locale }: VersionH
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center justify-end gap-2 border-b px-2 py-1.5">
-        <Button variant="outline" size="sm" onClick={onSave} disabled={busy}>
+        <Button variant="outline" size="sm" onClick={onSave} unavailable={off}>
           <SaveIcon aria-hidden />
           {t("versionHistory.save")}
         </Button>
       </div>
+      {listing?.cleanUpFrees !== undefined ? (
+        // What Clean up would give back, once it's worth it (#2247): a suggestion, so it can go.
+        <div className="flex items-start gap-2 border-b px-2 py-1.5">
+          <InfoIcon aria-hidden className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
+          <p className="m-0 min-w-0 flex-1 text-xs" role="status">
+            {t("versionHistory.cleanUpSuggested", { size: formatFileSize(listing.cleanUpFrees) })}
+          </p>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t("versionHistory.cleanUpSuggestedDismiss")}
+            tooltip={t("versionHistory.cleanUpSuggestedDismiss")}
+            onClick={onDismissCleanUp}
+          >
+            <XIcon aria-hidden />
+          </Button>
+        </div>
+      ) : null}
       {/* A plain scroller: ScrollArea's table-like content box would stop long names being cut short. */}
       <div className="min-h-0 flex-1 overflow-y-auto">
-        {state.status !== "ready" ? (
-          <p className="m-0 p-3 text-xs text-muted-foreground" role="status">
-            {state.status === "loading"
-              ? t("versionHistory.loading")
-              : t("versionHistory.loadFailed")}
+        <Loading busy={state.status === "loading"} className="items-start p-3 text-xs">
+          {t("versionHistory.loading")}
+        </Loading>
+        {listing === undefined ? (
+          // There and empty while they're found, so its words are read out when they come.
+          <p
+            className={
+              state.status === "failed" ? "m-0 p-3 text-xs text-muted-foreground" : "sr-only"
+            }
+            role="status"
+          >
+            {state.status === "failed" ? t("versionHistory.loadFailed") : null}
           </p>
-        ) : state.versions.length === 0 ? (
+        ) : listing.versions.length === 0 ? (
           <EmptyState icon={HistoryIcon}>{t("versionHistory.empty")}</EmptyState>
         ) : (
           <ol aria-label={t("versionHistory.list")} className="flex flex-col gap-0.5 p-1">
-            {state.versions.map((version) => {
+            {listing.versions.map((version) => {
               const name = versionName(version);
               const published = versionPublished(version, locale);
               return (
@@ -159,8 +200,8 @@ export function VersionHistoryPanel({ state, actions, onSave, locale }: VersionH
                   <RowActions
                     label={t("versionHistory.actions", { name })}
                     menu={rowMenus.of(version.id)}
-                    onCloseAutoFocus={menuDialog.onCloseAutoFocus}
-                    disabled={busy}
+                    menuDialog={menuDialog}
+                    unavailable={off}
                     className=""
                     items={() => (
                       <>
@@ -170,7 +211,7 @@ export function VersionHistoryPanel({ state, actions, onSave, locale }: VersionH
                         <DropdownMenuItem
                           onSelect={() => menuDialog.choose({ kind: "restore", version })}
                         >
-                          {t("versionHistory.restore")}
+                          {t(asks ? "versionHistory.restore" : "versionHistory.restoreAtOnce")}
                         </DropdownMenuItem>
                         <DropdownMenuItem
                           onSelect={() => menuDialog.choose({ kind: "republish", version })}
@@ -219,12 +260,12 @@ export function VersionHistoryPanel({ state, actions, onSave, locale }: VersionH
           </ol>
         )}
       </div>
-      {state.status === "ready" ? (
+      {listing !== undefined ? (
         // The space the versions use, and Clean up (P3).
         <div className="flex items-center justify-between gap-2 border-t px-2 py-1.5">
           <span className="truncate text-xs text-muted-foreground">
-            {state.versions.length > 0
-              ? t("versionHistory.space", { size: formatFileSize(state.bytes) })
+            {listing.versions.length > 0
+              ? t("versionHistory.space", { size: formatFileSize(listing.bytes) })
               : null}
           </span>
           <Button
@@ -232,7 +273,7 @@ export function VersionHistoryPanel({ state, actions, onSave, locale }: VersionH
             size="sm"
             tooltip={t("versionHistory.cleanUpHelp")}
             onClick={() => run(() => actions.cleanUp())}
-            disabled={busy}
+            unavailable={off}
           >
             <BrushCleaningIcon aria-hidden />
             {t("versionHistory.cleanUp")}
@@ -261,48 +302,33 @@ export function VersionHistoryPanel({ state, actions, onSave, locale }: VersionH
           onCancel={closeRename}
         />
       )}
-      <AlertDialog
-        open={asked !== null}
-        onOpenChange={(open) => {
-          if (!open) setAsked(null);
-        }}
-      >
-        {asked === null ? null : (
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>
-                {t(
-                  asked.kind === "restore"
-                    ? "versionHistory.restore.title"
-                    : "versionHistory.delete.title",
-                  { name: versionName(asked.version) },
-                )}
-              </AlertDialogTitle>
-              <AlertDialogDescription>
-                {t(
-                  asked.kind === "restore"
-                    ? "versionHistory.restore.description"
-                    : "versionHistory.delete.description",
-                  { date: versionDate(asked.version, locale) },
-                )}
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>{t("versionHistory.cancel")}</AlertDialogCancel>
-              <AlertDialogAction
-                variant={asked.kind === "delete" ? "destructive" : "default"}
-                onClick={answer}
-              >
-                {t(
-                  asked.kind === "restore"
-                    ? "versionHistory.restore.confirm"
-                    : "versionHistory.delete.confirm",
-                )}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        )}
-      </AlertDialog>
+      {asked === null ? null : (
+        <ConfirmDialog
+          open
+          title={t(
+            asked.kind === "restore"
+              ? "versionHistory.restore.title"
+              : "versionHistory.delete.title",
+            { name: versionName(asked.version) },
+          )}
+          description={t(
+            asked.kind === "restore"
+              ? "versionHistory.restore.description"
+              : "versionHistory.delete.description",
+            { date: versionDate(asked.version, locale) },
+          )}
+          confirm={t(
+            asked.kind === "restore"
+              ? "versionHistory.restore.confirm"
+              : "versionHistory.delete.confirm",
+          )}
+          cancel={t("versionHistory.cancel")}
+          destructive={asked.kind === "delete"}
+          onConfirm={answer}
+          onCancel={() => setAsked(null)}
+          dontAskAgain={asked.kind === "restore" ? askFirst.dontAskAgain : undefined}
+        />
+      )}
     </div>
   );
 }

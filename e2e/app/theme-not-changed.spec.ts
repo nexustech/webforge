@@ -1,28 +1,24 @@
-import { type ElectronApplication, expect, type Locator, type Page, test } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { UNTIL_SAVED } from "./budget.js";
-import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import { editor } from "./editor.js";
 import { chooseFromMenu } from "./menus.js";
 import { settled } from "./settled.js";
+import { expect, test } from "./test.js";
 
 // A theme change cancelled at its question says so (#614): an Escape meant to close Theme Studio
 // answers "Switch to the theme …?" first, which has Cancel focused. The note says "Not changed",
 // and the canvas stays as it was. A look in Sections and elements asks nothing (M1): it applies at once, and
 // a notice says how far it reached, announced, which Ctrl/Cmd+Z takes back from the keyboard.
 
-let app: ElectronApplication;
 let page: Page;
 
-test.beforeEach(async () => {
-  app = await launchDesktopApp();
-  page = await app.firstWindow();
-  await waitForCanvas(page);
+// The fixture's window (test.ts), its app launched on a new site and closed for each test, the
+// canvas waited for.
+test.beforeEach(({ page: window }) => {
+  page = window;
 });
 
-test.afterEach(async () => {
-  await app.close();
-});
-
-const canvas = () => page.frameLocator(".editor__canvas iframe");
+const canvas = () => editor(page).canvas;
 const studio = () => page.getByRole("dialog", { name: "Theme Studio" });
 
 /**
@@ -45,7 +41,7 @@ async function ownsEscape(dialog: Locator): Promise<void> {
 
 /** Adds a Features, and returns it on the canvas with its background colour as drawn. */
 async function addFeatures() {
-  const left = page.getByRole("region", { name: "Left panels" });
+  const left = editor(page).left;
   await left.getByRole("tab", { name: "Add" }).click();
   await left.getByRole("button", { name: "Features", exact: true }).click();
   const features = canvas().locator(".site-features").first();
@@ -55,7 +51,9 @@ async function addFeatures() {
   return { features, background };
 }
 
-test("a theme cancelled at its question with Escape says “Not changed” and goes back (#614)", async () => {
+test("a theme cancelled at its question with Escape says “Not changed” and goes back (#614)", async ({
+  app,
+}) => {
   const { background } = await addFeatures();
   const before = await background();
 
@@ -84,7 +82,9 @@ test("a theme cancelled at its question with Escape says “Not changed” and g
   expect(await background()).toBe(before);
 });
 
-test("a look applies at once, unasked, announced with Undo, and Ctrl+Z takes it back (M1)", async () => {
+test("a look applies at once, unasked, announced with Undo, and Ctrl+Z takes it back (M1)", async ({
+  app,
+}) => {
   const { features, background } = await addFeatures();
   const before = await background();
 

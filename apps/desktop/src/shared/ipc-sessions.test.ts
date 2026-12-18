@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { z } from "zod";
 import { sessionIdSchema } from "./ipc/project.js";
-import { ipcContract } from "./ipc-contract.js";
+import { allChannels } from "./ipc-contract.js";
 
 // Every channel that reads or changes the open site names the opening of it the renderer was
 // loaded for, as its first argument (R6, #663): main refuses a call whose site a hand-off has
@@ -143,8 +143,8 @@ const OTHER_CHANNELS: Readonly<Record<string, string>> = {
   "project:remove-recent": "the Recent list, the app's",
   "project:clear-recent": "the Recent list, the app's",
   "project:flushed": "the window's answer to main's flush before it closes",
-  "project:site-picture-drawn":
-    "the window's answer to main's request to draw the home page for its picture as it closes",
+  "preview:site-picture-content":
+    "the window's answer to main's request for the home page to picture as it closes, naming its opening inside the answer, which main checks is still open (#2129)",
   "site:cancel-export": "cancels whichever export is under way",
   "templates:list": "the app's templates",
   "themes:list": "My themes, the app's",
@@ -169,7 +169,7 @@ const OTHER_CHANNELS: Readonly<Record<string, string>> = {
   "netlify:sign-in-with-token": "checks a pasted Netlify token, nothing of the site",
 };
 
-const channels = Object.values(ipcContract);
+const channels = allChannels;
 
 describe("the open site's channels (R6, #663)", () => {
   it("lists every channel once, as the site's or another's", () => {

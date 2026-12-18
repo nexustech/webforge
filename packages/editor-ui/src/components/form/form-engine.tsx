@@ -5,7 +5,12 @@ import { cn } from "../../lib/cn.js";
 import { BoxField } from "../edit/box-field.js";
 import { ChoiceField } from "../edit/choice-field.js";
 import { drawField, useFieldRenderers } from "../edit/field-context.js";
-import type { FieldKind, FieldRendererProps, FieldRenderers } from "../edit/field-spec.js";
+import {
+  type FieldKind,
+  type FieldRendererProps,
+  type FieldRenderers,
+  fieldOff,
+} from "../edit/field-spec.js";
 import { ListField } from "../edit/list-field.js";
 import { PLAIN_RENDERERS } from "../edit/plain-renderers.js";
 import { Button } from "../ui/button.js";
@@ -142,7 +147,11 @@ export function Form<V extends FormValues, Out>({
   useEffect(() => {
     if (attempts === 0) return undefined;
     const frame = requestAnimationFrame(() => {
-      root.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+      const marked = root.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+      // With none marked, the problems no field shows are where the person looks (#2612).
+      if (marked) marked.focus();
+      else
+        root.current?.querySelector("[data-form-problems]")?.scrollIntoView?.({ block: "nearest" });
     });
     return () => cancelAnimationFrame(frame);
   }, [attempts]);
@@ -260,10 +269,10 @@ export function Form<V extends FormValues, Out>({
       </div>
     );
   };
-  const unplaced = unplacedIssues(fields, issues);
+  const unplaced = unplacedIssues(fields, form.values, issues);
   const general =
     unplaced.length === 0 ? null : (
-      <div role="alert" className="grid gap-0.5">
+      <div role="alert" data-form-problems className="grid gap-0.5">
         {unplaced.map((issue) => (
           <ErrorText key={`${issue.path.join(".")} ${issue.message}`} message={issue.message} />
         ))}
@@ -551,7 +560,7 @@ function FormFieldRow({
       field.kind as FieldKind,
       {
         ...props,
-        ...(field.disabled === true ? { disabled: true } : {}),
+        ...fieldOff(field.disabledReason),
         ...(itemErrors === undefined ? {} : { itemErrors }),
         field,
         value,

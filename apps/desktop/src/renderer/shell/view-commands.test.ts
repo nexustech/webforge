@@ -1,10 +1,10 @@
 import type { Viewport } from "@webforge/engine";
 import { describe, expect, it } from "vitest";
 import { createStore } from "zustand/vanilla";
+import { preferencesForTest } from "../testing/fixtures.js";
 import { createCanvasView, zoomStep } from "./canvas-view.js";
 import { COMMAND_IDS } from "./command-ids.js";
 import { createCommandRegistry, matchesShortcut } from "./commands.js";
-import { createPreferencesStore } from "./preferences-store.js";
 import {
   registerInterfaceZoomCommands,
   registerViewCommands,
@@ -81,7 +81,7 @@ describe("registerViewCommands (F-ED-27)", () => {
 describe("registerViewOptionCommands (#857)", () => {
   const setUp = (mac = false) => {
     const registry = createCommandRegistry({ mac });
-    const preferences = createPreferencesStore();
+    const preferences = preferencesForTest();
     const remove = registerViewOptionCommands(registry, preferences);
     const canvas = () => preferences.getState().preferences.canvas;
     const shown = () => registry.list().map(({ label, menu, shortcut }) => [label, menu, shortcut]);
@@ -143,15 +143,11 @@ describe("registerViewOptionCommands (#857)", () => {
 describe("registerInterfaceZoomCommands", () => {
   const setUp = (mac = false) => {
     const registry = createCommandRegistry({ mac });
-    const saved: unknown[] = [];
-    const preferences = createPreferencesStore(
-      {},
-      { preferences: async (change) => saved.push(change) },
-    );
+    const preferences = preferencesForTest();
     const remove = registerInterfaceZoomCommands(registry, preferences);
     const zoom = () => preferences.getState().preferences.interfaceZoom;
     const enabled = () => registry.list().map(({ label, enabled }) => [label, enabled]);
-    return { registry, preferences, remove, zoom, enabled, saved };
+    return { registry, preferences, remove, zoom, enabled, saved: preferences.saved };
   };
 
   it("lists Zoom In, Zoom Out and Reset in the View menu, with the standard's keys", () => {
@@ -186,20 +182,25 @@ describe("registerInterfaceZoomCommands", () => {
     ]);
   });
 
-  it("resets to 100%, and is turned off at 100%", () => {
-    const { registry, zoom, enabled } = setUp();
+  it("resets to 100%, and is left out of the menus at 100%, its keys doing nothing (#2187)", () => {
+    const { registry, zoom, enabled, saved } = setUp();
+    const reset = () => registry.get(COMMAND_IDS.interfaceZoomReset);
+    // Never off with a reason: hidden instead ("Hide Reset at 100%", product owner).
     expect(enabled()).toEqual([
       ["Zoom In Interface", true],
       ["Zoom Out Interface", true],
-      ["Reset Interface Zoom", false],
+      ["Reset Interface Zoom", true],
     ]);
+    expect(reset()?.hidden).toBe(true);
+    expect(registry.run(COMMAND_IDS.interfaceZoomReset)).toBe(true);
+    expect(saved).toEqual([]);
 
     registry.run(COMMAND_IDS.interfaceZoomOut);
-    expect(enabled()).toContainEqual(["Reset Interface Zoom", true]);
+    expect(reset()?.hidden).toBe(false);
     registry.run(COMMAND_IDS.interfaceZoomReset);
 
     expect(zoom()).toBe(1);
-    expect(enabled()).toContainEqual(["Reset Interface Zoom", false]);
+    expect(reset()?.hidden).toBe(true);
   });
 
   it("stops at 150% and 80%, each turned off at its limit", () => {

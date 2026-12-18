@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type Browser, chromium, expect, type Page, test } from "@playwright/test";
+import { reportOverBudget, tenth } from "../app/budget.js";
 import {
   closingWithin,
   desktopDir,
@@ -15,6 +16,7 @@ import {
 } from "../app/launch.js";
 import { stubFileDialogs } from "../app/sites.js";
 import { createFromTemplate, TEMPLATES } from "../app/templates.js";
+import { closeAsAPerson } from "../cdp-app.js";
 
 // A cold start to an editable canvas (architecture §10, #891): Webforge launched with a site file,
 // as a double-click does, timed from the launch to the canvas showing the site with its CSS, with
@@ -22,9 +24,9 @@ import { createFromTemplate, TEMPLATES } from "../app/templates.js";
 // stages come from the line a perf build logs (main/startup-timing.ts); the editor's from its own
 // marks and Chromium's paint and navigation timings, read once the canvas is styled.
 //
-// Started without Playwright's Electron launcher, which holds Electron's `ready` back until it has
-// attached through the inspector, and slows the main process: here Webforge runs as it does for a
-// person, with only Chromium's DevTools port open (on this computer only) to read the editor.
+// Started without Playwright's Electron launcher, whose inspector attached to the main process
+// slows it: here Webforge runs as it does for a person, with only Chromium's DevTools port open (on
+// this computer only) to read the editor.
 //
 // Launches without a site are timed too, to the start screen's first render (#896): what someone
 // opening Webforge from its icon waits for.
@@ -143,9 +145,6 @@ function watchOutput(child: ChildProcess) {
   };
 }
 
-/** `ms` to a tenth of a millisecond. */
-const tenths = (ms: number) => Math.round(ms * 10) / 10;
-
 /** The main process's line: when it started (ms since the epoch), and each stage after that. */
 function mainStages(line: string, launchedAt: number): Stages {
   const values = new Map(
@@ -156,10 +155,10 @@ function mainStages(line: string, launchedAt: number): Stages {
   );
   const origin = values.get("origin");
   if (origin === undefined || Number.isNaN(origin)) throw new Error(`No origin in ${line}`);
-  const stages: Stages = { processStart: tenths(origin - launchedAt) };
+  const stages: Stages = { processStart: tenth(origin - launchedAt) };
   for (const [name, stage] of Object.entries(MAIN_STAGES)) {
     const at = values.get(name);
-    if (at !== undefined && !Number.isNaN(at)) stages[stage] = tenths(origin + at - launchedAt);
+    if (at !== undefined && !Number.isNaN(at)) stages[stage] = tenth(origin + at - launchedAt);
   }
   return stages;
 }
@@ -184,9 +183,9 @@ async function rendererStages(page: Page, launchedAt: number): Promise<Stages> {
     };
   });
   const { origin, ...marks } = timeline;
-  const stages: Stages = { navigationStart: tenths(origin - launchedAt) };
+  const stages: Stages = { navigationStart: tenth(origin - launchedAt) };
   for (const [stage, at] of Object.entries(marks) as [Stage, number | undefined][]) {
-    if (at !== undefined) stages[stage] = tenths(origin + at - launchedAt);
+    if (at !== undefined) stages[stage] = tenth(origin + at - launchedAt);
   }
   return stages;
 }
@@ -212,16 +211,19 @@ async function timeLaunch(userData: string, { site = true } = {}): Promise<Stage
   const output = watchOutput(child);
   let browser: Browser | undefined;
   let page: Page | undefined;
-  // Closed as the person closes it, so the profile keeps what Chromium writes on the way out.
+  // Closed as the person closes it, so the profile keeps what Chromium writes on the way out. The
+  // times are taken before this, so how it closes doesn't change them. A launch that never showed
+  // its window, or has exited, isn't closed so: its own error stands, and closingWithin's time
+  // limit ends it.
   const app = closingWithin({
     process: () => child,
     close: async () => {
       const exited = once(child, "exit");
-      await page
-        ?.evaluate(() => {
-          setTimeout(() => window.close(), 0);
-        })
-        .catch(() => undefined);
+      if (page !== undefined && child.exitCode === null && child.signalCode === null) {
+        await closeAsAPerson(child).catch((error: unknown) => {
+          console.log(`[cold start] not closed as a person: ${String(error)}`);
+        });
+      }
       await exited;
     },
   });
@@ -258,7 +260,7 @@ function median(values: readonly number[]): number {
   const middle = Math.floor(sorted.length / 2);
   return sorted.length % 2 === 1
     ? (sorted[middle] ?? 0)
-    : tenths(((sorted[middle - 1] ?? 0) + (sorted[middle] ?? 0)) / 2);
+    : tenth(((sorted[middle - 1] ?? 0) + (sorted[middle] ?? 0)) / 2);
 }
 
 /** Each stage's step: its time after the stage it is timed from, or after the launch. */
@@ -267,7 +269,7 @@ function steps(stages: Stages): Stages {
   for (const [stage, , from] of STAGES) {
     const at = stages[stage];
     const start = from === undefined ? 0 : stages[from];
-    if (at !== undefined && start !== undefined) timed[stage] = tenths(at - start);
+    if (at !== undefined && start !== undefined) timed[stage] = tenth(at - start);
   }
   return timed;
 }
@@ -369,12 +371,11 @@ test(`a cold start reaches an editable canvas of a 5-page site (§10, ${BUDGET_M
   // Recorded, not failed yet: the review measured 5–8 s from launch to a styled canvas, so failing
   // here would turn the nightly job red until the start-up chores (#892–#896) land, and hide the
   // other budgets' misses meanwhile. Each of them is measured with this check; once they bring it
-  // under the budget, this becomes an `expect`.
+  // under the budget, this becomes a `holdToBudget` (`app/budget.ts`).
   const editable = later.median.canvasStyled ?? Number.POSITIVE_INFINITY;
   if (editable >= BUDGET_MS || (first.canvasStyled ?? Number.POSITIVE_INFINITY) >= BUDGET_MS) {
-    const description = `An editable canvas ${Math.round(first.canvasStyled ?? 0)} ms after the first launch, ${Math.round(editable)} ms (median) after later ones; §10's budget is ${BUDGET_MS} ms`;
-    // In the report, and in the job's log, which the list reporter doesn't show annotations in.
-    test.info().annotations.push({ type: "over budget", description });
-    console.log(`Over budget: ${description}`);
+    reportOverBudget(
+      `An editable canvas ${Math.round(first.canvasStyled ?? 0)} ms after the first launch, ${Math.round(editable)} ms (median) after later ones; §10's budget is ${BUDGET_MS} ms`,
+    );
   }
 });

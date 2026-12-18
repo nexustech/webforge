@@ -1,6 +1,5 @@
 import {
   Button,
-  cn,
   Dialog,
   DialogCancel,
   DialogContent,
@@ -8,7 +7,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  fieldControlClass,
+  Textarea,
   UnsavedChanges,
 } from "@webforge/editor-ui";
 import { reason, t } from "@webforge/i18n";
@@ -84,12 +83,12 @@ export function DraftDialog(props: DraftDialogProps) {
             <label htmlFor={`${id}-text`} className="text-xs font-semibold">
               {props.label}
             </label>
-            <textarea
+            <Textarea
               id={`${id}-text`}
               value={text}
               maxLength={props.maxLength}
               rows={3}
-              className={cn(fieldControlClass, "h-auto resize-none py-1")}
+              className="h-auto"
               onChange={(event) => setEdited({ of: draft, text: event.currentTarget.value })}
             />
             {props.preview?.(text)}

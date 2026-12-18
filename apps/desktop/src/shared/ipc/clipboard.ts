@@ -1,12 +1,8 @@
-import {
-  type CopiedElements,
-  copiedElementsSchema,
-  mediaMetaSchema,
-  webUrlSchema,
-} from "@webforge/model";
+import { copiedElementsSchema, mediaMetaSchema, webUrlSchema } from "@webforge/model";
 import { z } from "zod";
+import type { ApiOf } from "../ipc-api.js";
 import { rejectedFileSchema } from "./media.js";
-import { sessionIdSchema } from "./project.js";
+import { sessionIdSchema, siteFailure } from "./project.js";
 
 /**
  * The most bytes of copied text read as a web address (F-ED-16): far more than a video's address,
@@ -17,11 +13,8 @@ export const MAX_ADDRESS_BYTES = 2048;
 /** Outcome of a copy: the elements are on the system clipboard, with their images kept aside. */
 const writeResultSchema = z.discriminatedUnion("status", [
   z.strictObject({ status: z.literal("copied") }),
-  z.strictObject({
-    status: z.literal("failed"),
-    /** `stale-session`: another site opened since the renderer loaded (R6). */
-    reason: z.enum(["no-site", "stale-session", "unknown"]),
-  }),
+  // `stale-session`: another site opened since the renderer loaded (R6).
+  siteFailure("unknown"),
 ]);
 
 /** Outcome of a copy. */
@@ -56,11 +49,9 @@ const readResultSchema = z.discriminatedUnion("status", [
   z.strictObject({ status: z.literal("address"), address: webUrlSchema.max(MAX_ADDRESS_BYTES) }),
   /** The clipboard holds nothing Webforge can paste (nothing, text, or another app's data). */
   z.strictObject({ status: z.literal("empty") }),
-  z.strictObject({
-    status: z.literal("failed"),
-    // `newer-format`: copied in a newer build, whose site format this one can't read (ADR 0012).
-    reason: z.enum(["no-site", "stale-session", "read-only", "newer-format", "unknown"]),
-  }),
+  // `newer-format`: copied in a newer build, whose site format this one can't read (ADR 0012).
+  // `older-format`: copied in a prerelease before the site format's floor (5.53).
+  siteFailure("read-only", "newer-format", "older-format", "unknown"),
 ]);
 
 /** Outcome of reading the clipboard. */
@@ -69,16 +60,17 @@ export type ClipboardReadResult = z.infer<typeof readResultSchema>;
 /** IPC channels of the `clipboard` domain (`clipboard:*`). */
 export const clipboardChannels = {
   /** Puts copied elements on the system clipboard, keeping their images for a later paste. */
-  writeClipboard: {
+  write: {
     channel: "clipboard:write",
     request: z.tuple([sessionIdSchema, copiedElementsSchema]),
     response: writeResultSchema,
   },
   /**
    * What the system clipboard holds for a paste: Webforge's elements, their images stored in the
-   * open site; else image files or an image, imported into it; else a copied web address.
+   * open site; else image files or an image, imported into it; else a copied web address. Images
+   * go into the open site only if it is still the opening `sessionId` names.
    */
-  readClipboard: {
+  read: {
     channel: "clipboard:read",
     request: z.tuple([sessionIdSchema]),
     response: readResultSchema,
@@ -104,17 +96,5 @@ export const clipboardChannels = {
   },
 } as const;
 
-/** `window.webforge.clipboard`. */
-export interface ClipboardApi {
-  /** Copies elements (F-ED-16), to paste on any page of this site or another one opened later. */
-  write(sessionId: string, elements: CopiedElements): Promise<ClipboardWriteResult>;
-  /**
-   * Reads copied elements, image files, an image or a web address for a paste; images it imports go
-   * into the open site only if it is still the opening `sessionId` names.
-   */
-  read(sessionId: string): Promise<ClipboardReadResult>;
-  /** Puts `text` on the system clipboard. */
-  copyText(text: string): Promise<null>;
-  /** Puts a secret on the system clipboard, out of its history, for a minute. */
-  copySecret(secret: string): Promise<null>;
-}
+/** `window.webforge.clipboard`. One method for each of its calls (#1987). */
+export type ClipboardApi = ApiOf<typeof clipboardChannels>;

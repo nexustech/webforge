@@ -38,13 +38,115 @@ export function DisabledReason({
  * one (`menuStyles.row` is 24 px), and described by the reason, which is read after its name. Give
  * a row that shows a {@link LabelWithReason} these too.
  */
-export function reasonRow(reason: DisabledReasonText | undefined): {
+export function reasonRow(
+  reason: DisabledReasonText | undefined,
+  /** Whether the row shows it, or another row of its run does ({@link reasonsShown}). */
+  shown = true,
+): {
   readonly className?: string;
   readonly "aria-description"?: string;
 } {
-  return reason === undefined
-    ? {}
-    : { className: "h-auto min-h-6 py-0.5", "aria-description": reason };
+  if (reason === undefined) return {};
+  return shown
+    ? { className: "h-auto min-h-6 py-0.5", "aria-description": reason }
+    : { "aria-description": reason };
+}
+
+/**
+ * Whether a menu item can be chosen (#2251, UR-11), as a `Button`'s `unavailable` says: available,
+ * or off with its reason. The item's label shows the reason (`LabelWithReason`, `CommandLabel`);
+ * its row is off, described by the reason, and grows for the reason's line where it shows.
+ */
+export type MenuItemAvailability = {
+  /** Why it's off, from `reason()`, or `false` (or nothing) while it's available. */
+  readonly unavailable?: false | DisabledReasonText | undefined;
+  /** Whether its row shows the reason, or another row of its run does ({@link reasonsShown}). */
+  readonly reasonShown?: boolean | undefined;
+};
+
+/**
+ * A menu item has no `disabled` of its own (#2251): it's off through `unavailable`, with its reason,
+ * so it can't be off without one, as a `Button` can't (#2187).
+ */
+export type NoDisabled = { readonly disabled?: never };
+
+/**
+ * A plain menu item's {@link MenuItemAvailability}, with where its reason shows: in a line under it
+ * (the default), or in a tooltip (UR-15, the Edit panel's Resets, #2251). Off with a tooltip, the
+ * item stays focusable: the arrow keys and the pointer reach it and open its tooltip, choosing it
+ * does nothing and the menu stays open, and it's described by the reason (`aria-describedby`, from
+ * {@link MenuItemTip}).
+ */
+export type PlainMenuItemAvailability = MenuItemAvailability & {
+  readonly reasonAs?: "line" | "tooltip" | undefined;
+};
+
+/** Greyed out while it's off and focusable, highlighted or not (UR-15). */
+const OFF_FOCUSABLE = "aria-disabled:text-disabled aria-disabled:data-[highlighted]:text-disabled";
+
+/** Choosing an item that's off and focusable: nothing, with the menu left open (UR-15). */
+const keepOpen = (event: Event) => event.preventDefault();
+
+/**
+ * The props a menu item gives its Radix item from its {@link MenuItemAvailability}: off with its
+ * reason, never off without one. Its classes are the item's own (`base`), then the reason's row,
+ * then the caller's (`className`), which win.
+ */
+export function menuItemOff(
+  { unavailable, reasonShown = true }: MenuItemAvailability,
+  base: string,
+  className?: string,
+): {
+  readonly disabled?: true;
+  readonly className: string;
+  readonly "aria-description"?: string;
+} {
+  if (unavailable === undefined || unavailable === false) return { className: cn(base, className) };
+  const row = reasonRow(unavailable, reasonShown);
+  return { disabled: true, ...row, className: cn(base, row.className, className) };
+}
+
+/**
+ * {@link menuItemOff} for a plain item, which can say why in a tooltip instead (UR-15): then it's
+ * `aria-disabled` rather than Radix's `disabled`, so it keeps the focus, and choosing it does
+ * nothing, with the menu left open.
+ */
+export function plainMenuItemOff(
+  availability: PlainMenuItemAvailability,
+  base: string,
+  className?: string,
+): ReturnType<typeof menuItemOff> & {
+  readonly "aria-disabled"?: true;
+  readonly onSelect?: (event: Event) => void;
+} {
+  const { unavailable, reasonAs } = availability;
+  if (reasonAs !== "tooltip" || unavailable === undefined || unavailable === false) {
+    return menuItemOff(availability, base, className);
+  }
+  return {
+    "aria-disabled": true,
+    onSelect: keepOpen,
+    className: cn(base, OFF_FOCUSABLE, className),
+  };
+}
+
+/**
+ * Which of a menu's rows show their reason (#2187; product owner, 9 Dec 2026): a run of rows in a
+ * row sharing one reason shows it once, under the last, so a menu with nothing selected keeps its
+ * height; each row of the run is still described by it ({@link reasonRow}). A row whose reason
+ * differs, an available row and a separator (`startsGroup`) each end a run.
+ */
+export function reasonsShown<T>(
+  rows: readonly T[],
+  reasonOf: (row: T) => DisabledReasonText | undefined,
+  startsGroup: (row: T) => boolean = () => false,
+): boolean[] {
+  return rows.map((row, index) => {
+    const reason = reasonOf(row);
+    if (reason === undefined) return false;
+    const next = rows[index + 1];
+    return next === undefined || startsGroup(next) || reasonOf(next) !== reason;
+  });
 }
 
 /**
@@ -55,11 +157,14 @@ export function reasonRow(reason: DisabledReasonText | undefined): {
 export function LabelWithReason({
   name,
   reason,
+  shown = true,
 }: {
   readonly name: ReactNode;
   readonly reason: DisabledReasonText | undefined;
+  /** Whether it shows the reason, or another row of its run does ({@link reasonsShown}). */
+  readonly shown?: boolean;
 }) {
-  if (reason === undefined) return name;
+  if (reason === undefined || !shown) return name;
   return (
     // No gap: a menu at its height limit in a 640 px window has no room for one (#1714).
     <span className="flex min-w-0 flex-col">

@@ -109,6 +109,8 @@ const UI_PAIRS: Readonly<Record<string, readonly string[]>> = {
   info: ["titlebar"],
   publish: ["titlebar"],
   "save-status": ["titlebar"],
+  // A failed save's mark in the title bar, at rest and under the pointer (#2447).
+  "destructive-text": ["titlebar", "hover@titlebar"],
   // The canvas's outlines sit on the user's page, white by default: hover and selection in the
   // accent, Show outlines and the columns' in the grid's magenta (LF-1).
   primary: ["page"],

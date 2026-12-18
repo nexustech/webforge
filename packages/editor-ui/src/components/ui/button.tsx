@@ -25,7 +25,7 @@ export const buttonVariants = cva(
         secondary:
           "bg-secondary text-secondary-foreground hover:bg-secondary/80 disabled:bg-muted aria-disabled:bg-muted aria-disabled:hover:bg-muted",
         ghost: "hover:bg-hover aria-disabled:hover:bg-transparent",
-        link: "text-info underline-offset-4 hover:underline",
+        link: "text-info underline-offset-4 hover:underline aria-disabled:hover:no-underline",
       },
       size: {
         default: "h-7 px-2.5",
@@ -39,14 +39,19 @@ export const buttonVariants = cva(
 );
 
 /** Props of {@link Button}. `asChild` renders the child element with the button's styles. */
-export type ButtonProps = Omit<ComponentProps<"button">, "title"> &
+export type ButtonProps = Omit<ComponentProps<"button">, "title" | "disabled"> &
   VariantProps<typeof buttonVariants> & {
     readonly asChild?: boolean;
+    /**
+     * Never: a button that's off says why, with {@link ButtonProps.unavailable} (#2187, UR-11). A
+     * bare `disabled` would turn it off with no reason, and out of the keyboard's reach too.
+     */
+    readonly disabled?: never;
     /**
      * What the button does, shown on hover and on keyboard focus, available or not (#1011). The
      * browser's `title` is slow, unstyled and never shown on focus, so a button has none. It
      * doesn't name the button: an icon-only one still needs its `aria-label`. Keep it (and
-     * `disabled`) given or not for good: adding or dropping either one remounts the button.
+     * `unavailable`) given or not for good: adding or dropping either one remounts the button.
      */
     readonly tooltip?: ReactNode;
     /**
@@ -61,6 +66,12 @@ export type ButtonProps = Omit<ComponentProps<"button">, "title"> &
      * coming and going keeps the button's tooltip wrapper.
      */
     readonly unavailable?: false | DisabledReasonText;
+    /**
+     * Where the button sits in its parent's layout (`self-start`, `ml-auto`, `w-full`): on its
+     * tooltip's wrapper while it has one (given `unavailable`), which takes its place in the
+     * layout, else on the button (#2187). Classes in `className` style the button inside it.
+     */
+    readonly place?: string;
   };
 
 /** The keys that press a button or open a menu from its trigger. */
@@ -75,6 +86,7 @@ export function Button({
   type = "button",
   tooltip,
   unavailable,
+  place,
   onClick,
   onPointerDown,
   onKeyDown,
@@ -88,7 +100,13 @@ export function Button({
       data-slot="button"
       // Its kind, for the footer rule's check (#1444): `default` when none is given.
       data-variant={variant ?? "default"}
-      className={cn(buttonVariants({ variant, size, className }))}
+      className={cn(
+        buttonVariants({
+          variant,
+          size,
+          className: unavailable === undefined ? cn(place, className) : className,
+        }),
+      )}
       {...(asChild ? {} : { type })}
       {...props}
       {...(unavailable === undefined ? {} : { "aria-disabled": off !== undefined })}
@@ -116,7 +134,8 @@ export function Button({
     <WithTooltip
       // What it does, then why it's off (UR-11), as every control's tooltip says it.
       tooltip={tipWithReason(tooltip, off)}
-      disableable={props.disabled !== undefined || unavailable !== undefined}
+      disableable={unavailable !== undefined}
+      {...(unavailable === undefined ? {} : { className: place })}
     >
       {button}
     </WithTooltip>

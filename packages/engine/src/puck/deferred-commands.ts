@@ -1,3 +1,4 @@
+import { runEach, throwAfter } from "@webforge/errors";
 import type { HistoryCommandHandler } from "../canvas-engine.js";
 
 /** What {@link deferredCommands} returns to the engine. */
@@ -9,7 +10,11 @@ export type DeferredCommands = {
    * split, which must not leave the last keystrokes out of the step before it).
    */
   whenSent(action: () => void): void;
-  /** An edit was just recorded: commands held back run now, in order. */
+  /**
+   * An edit was just recorded: commands held back run now, in order. Those held on the wait
+   * current when it was called (any that join it before the check runs too); one held back while
+   * they run waits for its own edit, or its timeout (#2460).
+   */
   edited(): void;
   /** Drops commands still held back (the canvas goes away). */
   dispose(): void;
@@ -41,9 +46,14 @@ export function deferredCommands(
       return;
     }
     clearTimeout(waiting.timer);
+    // The actions held so far: one held back while these run waits for its own send.
     const { actions } = waiting;
     waiting = null;
-    for (const action of actions) action();
+    // Each runs even if one before it throws (a split, say, or a `runNow` that throws), so a save
+    // waiting behind it still goes ahead (#2437). The canvas's own `runNow` never throws: it reports
+    // its handlers' errors itself (#2461). Their errors are thrown once all have run, never
+    // swallowed: the first now, each further one on a tick of its own.
+    throwAfter(runEach(actions, (action) => action()));
   };
   /** Holds `action` back if keystrokes are on their way; true if it did. */
   const holdBack = (action: () => void): boolean => {
@@ -68,9 +78,13 @@ export function deferredCommands(
       if (!holdBack(action)) action();
     },
     edited() {
-      if (waiting === null) return;
+      // The wait this edit is for. Two edits in one tick queue two microtasks: the first runs the
+      // wait, and an action in it may hold a new one back for its own send. The second is still
+      // for the wait that ran, so it leaves the new one to its own edit or its timeout (#2460).
+      const forWait = waiting;
+      if (forWait === null) return;
       queueMicrotask(() => {
-        if (settled()) runWaiting();
+        if (waiting === forWait && settled()) runWaiting();
       });
     },
     dispose() {

@@ -5,7 +5,7 @@ import { openFailureMessage } from "../shared/open-failure.js";
 import type { AppLifecycle } from "./app-lifecycle.js";
 import type { OpenQueue } from "./open-queue.js";
 import type { PreferencesStore } from "./preferences.js";
-import { samePath } from "./site-paths.js";
+import { samePath } from "./site/site-paths.js";
 
 /** Options of {@link createHandOff}. */
 export type HandOffOptions = {

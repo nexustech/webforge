@@ -1,7 +1,8 @@
 import type { NodeDoc } from "@webforge/model";
 import { describe, expect, it } from "vitest";
 import { siteLibrary } from "./catalogue/index.js";
-import { EDITOR_RENDER_CONTEXT, withLook } from "./library.js";
+import { textStylesOf, withLook } from "./looks.js";
+import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
 import { renderNodesToHtml } from "./render-static.js";
 
 // Each kind's look from the theme (3.12, CT-1), under what an element sets itself.
@@ -55,5 +56,61 @@ describe("the export with looks (3.12, CT-1)", () => {
     expect(draw([button()], {} as typeof looks)).toBe(
       renderNodesToHtml([button()], siteLibrary, EDITOR_RENDER_CONTEXT),
     );
+  });
+});
+
+describe("textStylesOf (1.37)", () => {
+  it("is a Heading's level by its size, a Text's body, and nothing for a component without text", () => {
+    expect(
+      textStylesOf({ type: "Heading", props: { id: "h", size: "large" } }, siteLibrary),
+    ).toEqual(["h1"]);
+    // Its default size, medium, when it has none.
+    expect(textStylesOf({ type: "Heading", props: { id: "h" } }, siteLibrary)).toEqual(["h2"]);
+    expect(textStylesOf({ type: "Text", props: { id: "t" } }, siteLibrary)).toEqual(["body"]);
+    expect(textStylesOf({ type: "Section", props: { id: "s" } }, siteLibrary)).toEqual([]);
+    expect(textStylesOf({ type: "Nothing", props: { id: "n" } }, siteLibrary)).toEqual([]);
+  });
+
+  it("gives each device's style when a value differs by device", () => {
+    const library = {
+      components: {
+        Title: {
+          label: "Title",
+          fields: {},
+          defaults: {},
+          render: () => null,
+          textStyle: (values: Readonly<Record<string, unknown>>) =>
+            values.big === true ? ("h1" as const) : ("h4" as const),
+        },
+      },
+    };
+    const node = {
+      type: "Title",
+      props: { id: "t", big: { $responsive: { desktop: true, mobile: false } } },
+    };
+
+    expect(textStylesOf(node, library)).toEqual(["h1", "h4"]);
+  });
+
+  it("reads a value the element doesn't set from its kind's look (3.12)", () => {
+    const library = {
+      components: {
+        Title: {
+          label: "Title",
+          fields: {},
+          defaults: { lookSize: "default" },
+          render: () => null,
+          textStyle: (values: Readonly<Record<string, unknown>>) =>
+            values.lookSize === "h1" ? ("h1" as const) : ("body" as const),
+        },
+      },
+    };
+    const looks = { Title: { lookSize: "h1" } };
+
+    expect(textStylesOf({ type: "Title", props: { id: "t" } }, library, looks)).toEqual(["h1"]);
+    // Its own value wins.
+    expect(
+      textStylesOf({ type: "Title", props: { id: "t", lookSize: "body" } }, library, looks),
+    ).toEqual(["body"]);
   });
 });

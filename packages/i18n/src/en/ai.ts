@@ -82,6 +82,8 @@ export const ai = {
   "ai.away.showPage": "Show “{page}”",
   "ai.away.everyPage": "Every page",
   "ai.away.undoAll": "Undo All of {app}'s Changes",
+  // Why the other Undo All buttons are off while one undoes (#2187).
+  "ai.away.undoing": "Undoing changes: wait for it to finish.",
   "ai.away.noVersion": "No version from before {app}'s changes was found. Open Version History.",
   "ai.away.failed": "{appName} couldn't put the site back. Try again, or use Version History.",
   "ai.away.keep": "Keep",

@@ -2,9 +2,12 @@
 export const storage = {
   "storage.saved": "Saved",
   "storage.saving": "Saving…",
+  "storage.notSaved": "Not saved",
   "storage.saveFailed": "Not saved. {appName} will try again.",
   "storage.saveFailed.noCopy":
     "Not saved: {appName} couldn't keep a copy of this site as the older version saved it. Freeing some space on the disk may help. {appName} will try again.",
+  "storage.saveFailed.notOpen":
+    "Your last changes weren't saved: another site was opened in its place. Open this site again to carry on.",
   "storage.recovery.title": "Site File Damaged",
   "storage.recovery.message": "This site file is damaged and can't be opened.",
   "storage.recovery.detail":

@@ -8,6 +8,6 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /** As the area registers it, on a new site's starter page. */
-export const Layers: Story = panelStory((panels, session, { preferences }) =>
-  registerLayersPanel(panels, session, { preferences }),
+export const Layers: Story = panelStory((panels, session, { preferences, canvas }) =>
+  registerLayersPanel(panels, session, { preferences, canvas }),
 );

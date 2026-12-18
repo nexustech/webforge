@@ -6,6 +6,7 @@ import type {
   Viewport,
 } from "@webforge/engine";
 import {
+  COALESCE_WINDOW_MS,
   type CommitOptions,
   createHistoryManager,
   type HistoryEntry,
@@ -41,8 +42,15 @@ export type EditKind = EngineEditKind;
  * How a step asks for its Undo toast (`EditOptions.announce`): not at all, with its label (`true`),
  * in its own words, or in its own words in place of the toast with the same `id`, still showing or
  * not: one notice for a run of changes to one thing (Theme Studio's look for Button, M1).
+ *
+ * `unasked`: a change made without the question D7 would have asked, as the person chose (#2543).
+ * Its notice stays longer, and closes as soon as another step comes after it, so its Undo never
+ * undoes a later change too.
  */
-export type Announcement = boolean | string | { readonly message: string; readonly id: string };
+export type Announcement =
+  | boolean
+  | string
+  | { readonly message: string; readonly id: string; readonly unasked?: true };
 
 /** Called for each new history entry (not for edits that merge into the current one). */
 type EntryListener = (
@@ -104,6 +112,13 @@ export type EditorSession = {
   cancelGesture(): boolean;
   onEntryAdded(listener: EntryListener): Unsubscribe;
   /**
+   * Announces the next step made in this task as `announce` says, given its label, in place of its
+   * own: for a change whose question was skipped (#2543), which its caller makes as the question
+   * would have let it. Dropped at the end of the task if no step came, so it never names a later,
+   * unrelated change.
+   */
+  announceNext(announce: (label: string) => Announcement): void;
+  /**
    * Says the owner wrote `after` in place of `before` in a piece of the site's code (#649): a
    * Custom Code element's code, a part of Settings' Custom Code or its allowed addresses, each
    * written in its own field. Only those fields call it, never a command that copies, pastes,
@@ -141,6 +156,13 @@ export type EditorSession = {
   held(): boolean;
   /** How the canvas ends its edit in progress on {@link flush} ({@link connectEngine}). */
   onFlush(flush: () => void): Unsubscribe;
+  /**
+   * Settles once the rich text being typed on the canvas has all reached the document, so a save
+   * that follows keeps the last keystrokes the editor held back (#2430). At once without a canvas.
+   */
+  sendHeldText(): Promise<void>;
+  /** How the canvas sends its held rich text on {@link sendHeldText} ({@link connectEngine}). */
+  onSendHeldText(send: () => Promise<void>): Unsubscribe;
   /**
    * Undoes back to step `entryId`, that step included, in one jump (UX-16: the title bar's list
    * of steps), after the canvas's edit in progress; a gesture in progress is dropped first, as
@@ -195,13 +217,26 @@ export function createEditorSession(
     const { entries, cursor } = history.state.getState();
     return entries[cursor - 1];
   };
-  /** Runs `change` and reports the entry it added, if any. */
-  const reporting = (kind: EditKind, change: () => void, announced: Announcement = false) => {
+  /** What announces the next step instead of its own words ({@link EditorSession.announceNext}). */
+  let next: { readonly announce: (label: string) => Announcement } | undefined;
+  /**
+   * Runs `change` and reports the entry it added, if any. Only an edit takes what `next` announces:
+   * a gesture it ends first is a step of its own (#2543).
+   */
+  const reporting = (
+    kind: EditKind,
+    change: () => void,
+    announced: Announcement = false,
+    takesNext = false,
+  ) => {
     const before = currentEntry();
     change();
     const entry = currentEntry();
     if (entry !== undefined && entry.id !== before?.id) {
-      for (const listener of listeners) listener(entry, kind, announced);
+      const taken = takesNext ? next : undefined;
+      if (taken !== undefined) next = undefined;
+      const announcement = taken === undefined ? announced : taken.announce(entry.label);
+      for (const listener of listeners) listener(entry, kind, announcement);
     }
   };
   /**
@@ -219,6 +254,8 @@ export function createEditorSession(
   const flushCanvas = () => {
     flushes.emit();
   };
+  /** Each connected canvas's way to send its held rich text ({@link EditorSession.sendHeldText}). */
+  const textSenders = new Set<() => Promise<void>>();
   /** What holds outside changes, each released once ({@link EditorSession.hold}). */
   const holds = new Set<object>();
   /** A canvas edit or another gesture can't wait for a gesture to end: it ends it as it is. */
@@ -234,7 +271,7 @@ export function createEditorSession(
     edit(kind, label, recipe, options) {
       commitGesture();
       const { apply, announce, ...runOptions } = options ?? {};
-      reporting(kind, () => history.run(label, recipe, runOptions), announce ?? false);
+      reporting(kind, () => history.run(label, recipe, runOptions), announce ?? false, true);
       if (apply === true && runOptions.selectionAfter !== undefined) {
         setSelection(runOptions.selectionAfter);
       }
@@ -265,6 +302,13 @@ export function createEditorSession(
       return () => {
         listeners.delete(listener);
       };
+    },
+    announceNext(announce) {
+      const armed = { announce };
+      next = armed;
+      setTimeout(() => {
+        if (next === armed) next = undefined;
+      }, 0);
     },
     codeWritten(before, after) {
       if (before === after) return;
@@ -309,6 +353,15 @@ export function createEditorSession(
     onFlush(flush) {
       return flushes.add(flush);
     },
+    async sendHeldText() {
+      await Promise.all([...textSenders].map((send) => send()));
+    },
+    onSendHeldText(send) {
+      textSenders.add(send);
+      return () => {
+        textSenders.delete(send);
+      };
+    },
     undoTo(entryId) {
       flushCanvas();
       if (gesture?.active === true) gesture.cancel();
@@ -349,7 +402,7 @@ export const TEXT_SESSION_GRACE_MS = 300;
  * history's coalescing window. Timed by the keystrokes (the engine's `typingPauseMs`), as Puck's
  * text can arrive much later than it was typed on a busy computer (#307).
  */
-export const TYPING_PAUSE_MS = 1000;
+export const TYPING_PAUSE_MS = COALESCE_WINDOW_MS;
 
 /** A canvas engine connected to an {@link EditorSession}; see {@link connectEngine}. */
 export type EngineConnection = {
@@ -390,8 +443,27 @@ export function connectEngine(engine: CanvasEngine, session: EditorSession): Eng
 
   const pageDoc = (site: SiteDoc, pageId: PageId): PageDoc | undefined => site.pages[pageId]?.doc;
 
+  /**
+   * Saves waiting for the engine's held rich text ({@link EditorSession.sendHeldText}). A canvas
+   * that goes meanwhile drops what its engine holds back, so its disconnect lets them go ahead.
+   */
+  const sending = new Set<() => void>();
+  const sendHeldText = () =>
+    new Promise<void>((resolve) => {
+      const sent = () => {
+        sending.delete(sent);
+        resolve();
+      };
+      sending.add(sent);
+      engine.whenTextSent(sent);
+    });
+
   const unsubscribers = disposers(
     session.onFlush(() => flush()),
+    session.onSendHeldText(sendHeldText),
+    () => {
+      for (const sent of [...sending]) sent();
+    },
     engine.onUserEdit((edit) => {
       const { pageId, viewport } = ui.getState();
       const page = pageDoc(history.document.getState(), pageId);

@@ -4,7 +4,7 @@ id: styling
 title: Styling
 summary: Change how a section or element looks, and give the same look to others like it.
 related: [edit-panel, themes, sections, elements]
-updated: 2026-12-08
+updated: 2026-12-16
 ---
 
 # Styling
@@ -103,6 +103,6 @@ Each choice says how many other items it changes. Choosing one, or pressing Esca
 ## Copy and paste a look
 
 - **Copy Style** (Ctrl+Alt+C) and **Paste Style** (Ctrl+Alt+V) copy one item's Style settings onto another of the same kind.
-- **Apply Look to Every ‹item› on This Page**, or **on the Site**, gives the selected item's look to every other item of its kind (**Apply Look to All Like It on This Page**, or **on the Site**, where the item has no kind's name to give), in the Header, the Footer, shared sections and a [blog](blog.md)'s design too. {appName} asks first when other pages would change. The blog's design changes once, for every post.
+- **Apply Look to Every ‹item› on This Page**, or **on the Site**, gives the selected item's look to every other item of its kind (**Apply Look to All Like It on This Page**, or **on the Site**, where the item has no kind's name to give), in the Header, the Footer, shared sections and a [blog](blog.md)'s design too. {appName} asks first when other pages would change, unless **Ask before changes that reach beyond this page** in [Settings](settings.md#interface) is off. The blog's design changes once, for every post.
 
 These are on the right-click menu and in **Edit › Style**. On a Mac, use Cmd instead of Ctrl.
