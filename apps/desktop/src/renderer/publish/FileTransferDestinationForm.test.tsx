@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Dialog, DialogContent } from "@webforge/editor-ui";
 import type { FileTransferDestination, FileTransferTrust } from "@webforge/model";
@@ -624,4 +624,56 @@ describe("a file-transfer publish destination (4.3, F-PB-1, B5)", () => {
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(onSave).not.toHaveBeenCalled();
   });
+});
+
+describe("the file-transfer form's lists, each value labelled by its key (#2586)", () => {
+  /** A select's options, as value and words. */
+  const choices = (select: HTMLElement) =>
+    [...select.querySelectorAll("option")].map((option) => [option.value, option.textContent]);
+
+  it("offers the control panels and the connections, in order", () => {
+    setUp();
+    expect(choices(field("Control panel"))).toEqual([
+      ["cpanel", "cPanel"],
+      ["plesk", "Plesk"],
+      ["other", "Another, or I don't know"],
+    ]);
+    expect(choices(field("Connection"))).toEqual([
+      ["ftps", "FTPS (encrypted)"],
+      ["sftp", "SFTP (encrypted)"],
+      ["ftp", "FTP (not encrypted)"],
+    ]);
+  });
+
+  it.each([
+    ["password", "A password"],
+    ["key", "A private key file"],
+  ] as const)(
+    "offers a password or a private key file to sign in over SFTP, %s as %s",
+    (signIn, words) => {
+      setUp(
+        {
+          protocol: "sftp",
+          host: "sftp.rosasbakery.co.uk",
+          user: "rosa",
+          folder: "/site",
+          signIn,
+        },
+        fakePublish(),
+        { hostKey: HOST_KEY },
+      );
+      const group = screen.getByRole("radiogroup", { name: "Sign in with" });
+      // Each radio found by its words is the group's radio in that place, and a destination's
+      // `signIn` picks the radio with its words: the value, order and words of each.
+      const named = ["A password", "A private key file"].map((name) =>
+        within(group).getByRole("radio", { name }),
+      );
+      expect(within(group).getAllByRole("radio")).toEqual(named);
+      expect(
+        named
+          .filter((radio) => radio.getAttribute("aria-checked") === "true")
+          .map((radio) => radio.textContent),
+      ).toEqual([words]);
+    },
+  );
 });

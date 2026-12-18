@@ -7,6 +7,7 @@ import {
   type FormSpec,
 } from "@webforge/editor-ui";
 import { reason, t } from "@webforge/i18n";
+import { optionsOf } from "@webforge/i18n/components";
 import {
   DEFAULT_PORTS,
   DESTINATION_NAME_MAX,
@@ -303,10 +304,7 @@ function fieldsFor(
             name: "signIn",
             label: t("publish.fileTransfer.signIn"),
             path: "signIn.keyHandle",
-            options: (["password", "key"] as const).map((value) => ({
-              value,
-              label: t(`publish.fileTransfer.signIn.${value}`),
-            })),
+            options: optionsOf("publish.fileTransfer.signIn.", ["password", "key"]),
           } as const,
         ]
       : []),
@@ -316,10 +314,7 @@ function fieldsFor(
       name: "preset",
       label: t("publish.fileTransfer.preset"),
       help: t("publish.fileTransfer.preset.help"),
-      options: PRESETS.map((value) => ({
-        value,
-        label: t(`publish.fileTransfer.preset.${value}`),
-      })),
+      options: optionsOf("publish.fileTransfer.preset.", PRESETS),
       more: true,
     },
     {
@@ -327,10 +322,7 @@ function fieldsFor(
       name: "protocol",
       label: t("publish.fileTransfer.protocol"),
       path: "destination.protocol",
-      options: (["ftps", "sftp", "ftp"] as const).map((value) => ({
-        value,
-        label: t(`publish.fileTransfer.protocol.${value}`),
-      })),
+      options: optionsOf("publish.fileTransfer.protocol.", ["ftps", "sftp", "ftp"]),
       more: true,
     },
     {

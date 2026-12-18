@@ -48,6 +48,13 @@ describe("optionsOf (#1975, #2578)", () => {
     ]);
   });
 
+  it("takes numbers as values, keeping them numbers (#2586)", () => {
+    expect(optionsOf("theme.studio.weight.", [400, 700] as const)).toEqual([
+      { label: "Regular", value: 400 },
+      { label: "Bold", value: 700 },
+    ]);
+  });
+
   it("takes only keys the catalogue has, from a prefix ending in a dot", () => {
     // Types only: each of these would label an option with a key that isn't there.
     const wrong = () => [
@@ -57,6 +64,8 @@ describe("optionsOf (#1975, #2578)", () => {
       optionsOf("field.look.nothing.", ["normal"] as const),
       // @ts-expect-error: a prefix without its dot, which `pnpm ui-strings` wouldn't count.
       optionsOf("field.look.case", [".normal"] as const),
+      // @ts-expect-error: a number with no key under the prefix.
+      optionsOf("theme.studio.weight.", [450] as const),
     ];
     expect(wrong).toBeTypeOf("function");
   });

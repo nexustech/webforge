@@ -16,6 +16,7 @@ import {
   useUnsavedChanges,
 } from "@webforge/editor-ui";
 import { plural, reason, t } from "@webforge/i18n";
+import { optionsOf } from "@webforge/i18n/components";
 import { DEFAULT_THEME, SITE_NAME_MAX } from "@webforge/model";
 import { TEMPLATE_CATEGORIES, type TemplateCategory, type TemplateId } from "@webforge/templates";
 import { FileIcon } from "lucide-react";
@@ -192,10 +193,7 @@ function NewSiteBody({ templates, onCreate, onCancel }: Omit<NewSiteDialogProps,
                   <Select
                     id={sortId}
                     className="w-auto"
-                    options={SORTS.map((each) => ({
-                      value: each,
-                      label: t(`newSite.sort.${each}`),
-                    }))}
+                    options={optionsOf("newSite.sort.", SORTS)}
                     value={sort}
                     onChange={(event) =>
                       setSort(SORTS.find((each) => each === event.target.value) ?? "name")
