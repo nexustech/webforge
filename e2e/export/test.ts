@@ -128,7 +128,8 @@ export const test = base.extend<
       );
       await use(undefined);
     },
-    // Its own limit: listing (up to 30 s), Edge's first page (20 s), and listing again (30 s).
+    // Its own limit: Edge's first page (20 s), with the count's listing (up to 30 s) alongside, then
+    // a listing on a page that didn't come (30 s), and closing the page's context.
     { scope: "worker", auto: true, timeout: 90_000 },
   ],
   motion: [false, { option: true }],

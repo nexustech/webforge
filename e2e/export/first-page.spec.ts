@@ -1,6 +1,7 @@
 import {
   browserCount,
   checkFirstPage,
+  commandOutput,
   type FirstPageTools,
   firstPageWithin,
   type Listed,
@@ -58,7 +59,7 @@ test("fails with what's running, warned on the job and in its summary, when the 
   const { fake, reported, summaries } = tools();
   const failed = firstPageWithin(never(), options(fake));
   await expect(failed).rejects.toThrow(
-    "export-msedge's browser opened no page within 0.05 s of its launch, before any test (#2563). " +
+    "export-msedge's browser opened no page within 0.05 s, before any test (#2563). " +
       "WebKit's processes and Playwright.exe still running: " +
       "WebKitWebProcess.exe (201, started 2026-12-17T16:21:17.9+00:00), Playwright.exe (202, started when, unknown). " +
       "Its browsers' processes: WebKit 1, Playwright.exe 1, Edge 2, Chromium 0, Firefox 0.",
@@ -83,7 +84,7 @@ test("says none of WebKit's processes was running when none was", async () => {
 test("says the processes couldn't be listed, never that none was running, when the listing fails", async () => {
   const { fake, reported } = tools([]);
   await expect(firstPageWithin(never(), options(fake))).rejects.toThrow(
-    "export-msedge's browser opened no page within 0.05 s of its launch, before any test (#2563). " +
+    "export-msedge's browser opened no page within 0.05 s, before any test (#2563). " +
       "Which of WebKit's processes were still running isn't known: the processes couldn't be listed.",
   );
   expect(reported[0]).not.toContain("none");
@@ -171,6 +172,34 @@ test("opens Edge's first page in a real browser, and counts the processes on Win
   }
   // The first page's context is closed: only the test's own is left.
   expect(browser.contexts()).toHaveLength(contexts);
+});
+
+test("applies the limit to Edge's first page in a real browser, closing nothing it didn't open", async ({
+  browser,
+}) => {
+  const newContext = browser.newContext.bind(browser);
+  // A first page that never comes, as Edge's didn't: its context never opens.
+  browser.newContext = never;
+  try {
+    const { fake, summaries } = tools();
+    await expect(
+      checkFirstPage(browser, { ...options(fake), edge: true, onCi: false }),
+    ).rejects.toThrow("export-msedge's browser opened no page within 0.05 s, before any test");
+    expect(summaries).toHaveLength(1);
+  } finally {
+    browser.newContext = newContext;
+  }
+});
+
+test("gives no lines from a listing stopped for taking too long, and keeps a full one that ends with an error", async () => {
+  const printsThenHangs =
+    "console.log('201,1,,WebKitWebProcess.exe'); setInterval(() => {}, 1000);";
+  await expect(
+    commandOutput(process.execPath, ["-e", printsThenHangs], 1_000),
+  ).resolves.toMatchObject({ text: "" });
+  const printsThenFails = "console.log('201,1,,WebKitWebProcess.exe'); process.exitCode = 3;";
+  const { text } = await commandOutput(process.execPath, ["-e", printsThenFails]);
+  expect(text.trim()).toBe("201,1,,WebKitWebProcess.exe");
 });
 
 test("checks each worker's browser as it launches, before any test: Edge's first page only", () => {

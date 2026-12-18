@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import type { Browser } from "@playwright/test";
+import type { Browser, Page } from "@playwright/test";
 import { appendStepSummary, workflowCommand } from "./workflow-commands.js";
 
 /**
@@ -17,21 +17,31 @@ export type Listed = {
 const COMMAND_LIMIT_MS = 30_000;
 
 /**
- * Runs `file` with `args`: what it printed ("" if it failed or ran too long), and its own id.
+ * Runs `file` with `args`: what it printed, and its own id. A run stopped for taking longer than
+ * `limitMs` gives "", never the lines it printed before it was stopped: a part of a list would
+ * read as processes not running (#2563). One that ends with an error code keeps what it printed.
  */
-function output(file: string, args: readonly string[]): Promise<{ text: string; id?: number }> {
+export function commandOutput(
+  file: string,
+  args: readonly string[],
+  limitMs = COMMAND_LIMIT_MS,
+): Promise<{ text: string; id?: number }> {
   return new Promise((resolve) => {
     const run = execFile(
       file,
       args,
       {
-        timeout: COMMAND_LIMIT_MS,
+        timeout: limitMs,
         killSignal: "SIGKILL",
         windowsHide: true,
         // The C locale's dates and names, which `ps`' `lstart` is read as.
         env: { ...process.env, LC_ALL: "C" },
       },
-      (_error, stdout) => resolve({ text: String(stdout), ...(run.pid ? { id: run.pid } : {}) }),
+      (error, stdout) =>
+        resolve({
+          text: error?.killed || error?.signal ? "" : String(stdout),
+          ...(run.pid ? { id: run.pid } : {}),
+        }),
     );
   });
 }
@@ -43,13 +53,13 @@ function output(file: string, args: readonly string[]): Promise<{ text: string; 
 export async function listProcesses(): Promise<readonly Listed[]> {
   const windows = process.platform === "win32";
   const { text, id: listing } = windows
-    ? await output("powershell.exe", [
+    ? await commandOutput("powershell.exe", [
         "-NoProfile",
         "-Command",
         "Get-CimInstance Win32_Process | ForEach-Object { \"$($_.ProcessId),$($_.ParentProcessId),$(if ($_.CreationDate) { $_.CreationDate.ToString('o') }),$($_.Name)\" }",
       ])
     : // `lstart` is five words: "Thu Dec 11 05:00:00 2026".
-      await output("ps", ["-A", "-o", "pid=,ppid=,lstart=,comm="]);
+      await commandOutput("ps", ["-A", "-o", "pid=,ppid=,lstart=,comm="]);
   return text
     .split(/\r?\n/)
     .map((line) => {
@@ -94,7 +104,7 @@ export function descendants(
  */
 export async function killTree(id: number, listed?: readonly Listed[]): Promise<void> {
   if (process.platform === "win32") {
-    await output("taskkill", ["/PID", String(id), "/T", "/F"]);
+    await commandOutput("taskkill", ["/PID", String(id), "/T", "/F"]);
     return;
   }
   const under = descendants(listed ?? (await listProcesses()), id);
@@ -469,9 +479,10 @@ function webkitLeft(listed: readonly Listed[]): readonly Listed[] {
  * uses it (#2563). Once, on Windows CI, Edge's first page never came after a launch slow from its
  * start, and its first test timed out setting it up. If it doesn't come in time, this lists the
  * processes, names any WebKit process or `Playwright.exe` still running, with when each started, in
- * a warning on the job and its summary, and fails, saying so: nothing launches the browser again,
+ * a warning on the job and its summary, and fails, saying so. This check launches nothing again,
  * as that would be a retry, which #1892's rule doesn't allow for this (the coordinating session, 18
- * Dec 2026). A first page that fails, rather than hanging, fails with its own error.
+ * Dec 2026); Playwright's next worker, and the retry it refuses, launch Edge as after any failure.
+ * A first page that fails, rather than hanging, fails with its own error.
  */
 export async function firstPageWithin(
   opening: Promise<unknown>,
@@ -494,7 +505,7 @@ export async function firstPageWithin(
     .map((each) => `${each.name} (${each.id}, started ${each.started || "when, unknown"})`)
     .join(", ");
   const message =
-    `${name}'s browser opened no page within ${limitMs / 1000} s of its launch, before any test (#2563). ` +
+    `${name}'s browser opened no page within ${limitMs / 1000} s, before any test (#2563). ` +
     (listed.length === 0
       ? `Which of WebKit's processes were still running isn't known: ${NOT_LISTED}.`
       : `WebKit's processes and Playwright.exe still running: ${left || "none"}. ` +
@@ -504,16 +515,10 @@ export async function firstPageWithin(
   throw new Error(message);
 }
 
-/**
- * A page in a new context of `browser`, then both closed, as each test's set-up does first: the
- * page's address, `about:blank`.
- */
-async function openFirstPage(browser: Browser): Promise<string> {
+/** A page in a new context of `browser`, as each test's set-up opens first. */
+async function openFirstPage(browser: Browser): Promise<Page> {
   const context = await browser.newContext();
-  const page = await context.newPage();
-  const address = page.url();
-  await context.close();
-  return address;
+  return context.newPage();
 }
 
 /**
@@ -521,7 +526,8 @@ async function openFirstPage(browser: Browser): Promise<string> {
  * (`onCi`), it says how many of the browsers' processes are running ({@link browserCount}). For Edge
  * (`edge`), whose first page once never came, it opens a first page within `limitMs`, or fails
  * saying what was running ({@link firstPageWithin}): the first page's address, or `undefined` for
- * another browser, whose first page isn't checked.
+ * another browser, whose first page isn't checked. Only the opening is timed: the count is taken
+ * alongside it, and the page's context is closed after.
  */
 export async function checkFirstPage(
   browser: Browser,
@@ -534,13 +540,22 @@ export async function checkFirstPage(
   },
 ): Promise<string | undefined> {
   const { name, tools } = options;
-  if (options.onCi) {
-    tools.report(
-      `${name}'s browser launched (#2563); the browsers' processes running: ${browserCount(await tools.list())}.`,
-    );
+  const counted = options.onCi
+    ? tools.list().then((listed) => {
+        tools.report(
+          `${name}'s browser launched (#2563); the browsers' processes running: ${browserCount(listed)}.`,
+        );
+      })
+    : Promise.resolve();
+  try {
+    if (!options.edge) return undefined;
+    const opening = openFirstPage(browser);
+    await firstPageWithin(opening, { name, limitMs: options.limitMs, tools });
+    const page = await opening;
+    const address = page.url();
+    await page.context().close();
+    return address;
+  } finally {
+    await counted;
   }
-  if (!options.edge) return undefined;
-  const opening = openFirstPage(browser);
-  await firstPageWithin(opening, { name, limitMs: options.limitMs, tools });
-  return opening;
 }
