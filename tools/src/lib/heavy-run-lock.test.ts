@@ -1,8 +1,8 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { tempDirFactory } from "@webforge/test-utils/vitest";
-import { afterEach, describe, expect, it } from "vitest";
+import { scaledTestTimeout, tempDirFactory } from "@webforge/test-utils/vitest";
+import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 import {
   type Claimant,
   claim,
@@ -590,19 +590,35 @@ describe("a port that accepts connections but never answers", () => {
   const other: HeavyRun = { run: "e2e", worktree: "/home/sam/stream-a", started: undefined };
   // Longer than a claim's three tries at a silent port (about half a second here).
   const GRACE = 1_500;
+  // Each wait below runs past the grace, claim by claim, so its time grows with the machine's load.
+  const LONG = { timeout: scaledTestTimeout(30_000) };
+
+  /**
+   * What a wait tells, each with how long after `started` (#2620). Whether "it hasn't answered"
+   * comes first depends on the load: it's told only if a claim of the silent port ends within the
+   * grace, and a claim's three tries take longer on a busy machine. So `past` leaves it out.
+   */
+  const notices = () => {
+    const started = Date.now();
+    const told: { readonly waiting: Waiting; readonly after: number }[] = [];
+    return {
+      onWait: (waiting: Waiting) => told.push({ waiting, after: Date.now() - started }),
+      past: () => told.filter((each) => each.waiting.kind !== "unanswered"),
+      last: () => told.at(-1)?.waiting,
+    };
+  };
 
   it("is a minute's grace by default", () => {
     expect(UNKNOWN_PORT_GRACE_MS).toBe(60_000);
   });
 
-  it("is skipped once it has been silent past the grace and the scan is clear", async () => {
+  it("is skipped once it has been silent past the grace and the scan is clear", LONG, async () => {
     const [first = 0, second = 0] = await freePorts(2);
     await server(first, undefined);
-    const told: Waiting[] = [];
-    const started = Date.now();
+    const told = notices();
     const lock = await waitAndClaim(claimant("check"), {
       ports: [first, second],
-      onWait: (each) => told.push(each),
+      onWait: told.onWait,
       pollMs: 20,
       answerMs: 50,
       unknownGraceMs: GRACE,
@@ -610,14 +626,11 @@ describe("a port that accepts connections but never answers", () => {
     });
     locks.push(lock);
     expect(lock.port).toBe(second);
-    expect(Date.now() - started).toBeGreaterThanOrEqual(GRACE);
-    expect(told).toEqual([
-      { kind: "unanswered", port: first },
-      { kind: "skipping", port: first },
-    ]);
+    expect(told.past().map((each) => each.waiting)).toEqual([{ kind: "skipping", port: first }]);
+    expect(told.past()[0]?.after).toBeGreaterThanOrEqual(GRACE);
   });
 
-  it("is skipped past the grace with no scan, as nothing shows a run", async () => {
+  it("is skipped past the grace with no scan, as nothing shows a run", LONG, async () => {
     const [first = 0, second = 0] = await freePorts(2);
     await server(first, undefined);
     const lock = await waitAndClaim(claimant("check"), {
@@ -631,18 +644,19 @@ describe("a port that accepts connections but never answers", () => {
     expect(lock.port).toBe(second);
   });
 
-  it("is waited on, past the grace too, while the scan finds a heavy run", {
-    timeout: 30_000,
-  }, async () => {
+  it("is waited on, past the grace too, while the scan finds a heavy run", LONG, async () => {
     const [first = 0, second = 0] = await freePorts(2);
     await server(first, undefined);
     let busy = true;
-    const told: Waiting[] = [];
+    // A failed check below would leave the wait going: it ends with the test.
+    onTestFinished(() => {
+      busy = false;
+    });
+    const told = notices();
     let lock: Lock | undefined;
-    const started = Date.now();
     const waiting = waitAndClaim(claimant("check"), {
       ports: [first, second],
-      onWait: (each) => told.push(each),
+      onWait: told.onWait,
       pollMs: 20,
       answerMs: 50,
       unknownGraceMs: GRACE,
@@ -656,21 +670,17 @@ describe("a port that accepts connections but never answers", () => {
     // The grace is first seen as past when a claim of the silent port ends, and only then does the
     // scan find the run: waited for, not a fixed time, since on a busy machine each claim's three
     // tries take longer than the half second they take here (#2620).
-    await expect
-      .poll(() => told, { timeout: 20_000 })
-      .toContainEqual({ kind: "running", runs: [other] });
-    expect(Date.now() - started).toBeGreaterThanOrEqual(GRACE);
+    await expect.poll(() => told.past().length, { timeout: 20_000 }).toBeGreaterThan(0);
+    // Waited on, not skipped, and only once the grace was past.
+    expect(told.past().map((each) => each.waiting)).toEqual([{ kind: "running", runs: [other] }]);
+    expect(told.past()[0]?.after).toBeGreaterThanOrEqual(GRACE);
     expect(lock).toBeUndefined();
-    expect(told).toEqual([
-      { kind: "unanswered", port: first },
-      { kind: "running", runs: [other] },
-    ]);
     busy = false;
     expect((await waiting).port).toBe(second);
-    expect(told.at(-1)).toEqual({ kind: "skipping", port: first });
+    expect(told.last()).toEqual({ kind: "skipping", port: first });
   });
 
-  it("makes a claimer that holds another port let go only within the grace", async () => {
+  it("makes a claimer that holds another port let go only within the grace", LONG, async () => {
     const [first = 0, second = 0] = await freePorts(2);
     await server(second, undefined);
     // Within the grace, a claim that gets the first port lets go of it.
