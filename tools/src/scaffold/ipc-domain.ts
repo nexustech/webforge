@@ -61,6 +61,10 @@ export function ipcDomainPlanFor(root: string, names: Names, reach: IpcReach | u
   const contract = `${shared}/ipc/${domain}.ts`;
   if (existsSync(join(root, contract)))
     throw new Error(`${contract} exists already: pick another name`);
+  // Its handlers go in a folder of main's of their own (#2005), never one that holds something else.
+  const handlers = `apps/desktop/src/main/${domain}`;
+  if (existsSync(join(root, handlers)))
+    throw new Error(`${handlers} exists already: pick another name`);
   if (featureNamed(root, domain))
     throw new Error(`APP_FEATURE_ORDER has ${domain} already: pick another name`);
   const channel = `${domain}:status`;

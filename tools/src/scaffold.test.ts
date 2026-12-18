@@ -521,6 +521,10 @@ describe("scaffold's refusals", () => {
     expect(() => planFor("ipc-domain", "Clipboard", { root: REPO, reach: APP })).toThrow(
       /exists already/,
     );
+    // A folder of main's with no contract of its own keeps its name: the handlers would go in it.
+    expect(() => planFor("ipc-domain", "Mcpb", { root: REPO, reach: APP })).toThrow(
+      /src\/main\/mcpb exists already/,
+    );
     // A feature with no contract of its own keeps its name too: the features are keyed by it.
     for (const taken of ["Usage", "Backups"]) {
       expect(() => planFor("ipc-domain", taken, { root: REPO, reach: APP }), taken).toThrow(
