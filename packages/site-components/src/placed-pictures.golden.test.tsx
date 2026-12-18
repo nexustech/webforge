@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { renderComponent } from "./component-test-kit.test-helper.js";
-import { EDITOR_RENDER_CONTEXT } from "./library.js";
+import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
 import type { RenderContext, ResolvedImage } from "./schema.js";
 
 // What the six components that draw a media field's picture with the shared pieces give, in each

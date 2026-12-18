@@ -1,7 +1,7 @@
 import { t } from "@webforge/i18n/components";
 import type { LayoutDoc, PageDoc } from "@webforge/model";
+import type { ComponentLibrary } from "../component-def.js";
 import { createLibrary } from "../define.js";
-import type { ComponentLibrary } from "../library.js";
 import { accordionComponents } from "./accordion.js";
 import { announcementBarComponents } from "./announcement-bar.js";
 import { basicComponents } from "./basic.js";

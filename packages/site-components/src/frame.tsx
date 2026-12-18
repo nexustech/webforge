@@ -18,9 +18,10 @@ import {
   backgroundClasses,
   SectionBackground,
 } from "./background.js";
+import { boxClasses } from "./box-classes.js";
 import { FramedOrColumn } from "./column-form.js";
+import type { ComponentDef } from "./component-def.js";
 import { type ComponentSpec, defineFramedSection } from "./define.js";
-import { boxClasses, type ComponentDef } from "./library.js";
 import {
   ENTRANCE_FIELD_NAMES,
   entranceAttributes,

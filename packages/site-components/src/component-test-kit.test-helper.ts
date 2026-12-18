@@ -3,7 +3,7 @@ import { Window } from "happy-dom";
 import { afterEach } from "vitest";
 import { BEHAVIOUR_SCRIPTS } from "./behaviours.js";
 import { siteLibrary } from "./catalogue/index.js";
-import { EDITOR_RENDER_CONTEXT } from "./library.js";
+import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
 import { renderNodesToHtml } from "./render-static.js";
 import type { BehaviourName, RenderContext } from "./schema.js";
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { siteLibrary } from "./catalogue/index.js";
 import { renderComponent } from "./component-test-kit.test-helper.js";
-import { EDITOR_RENDER_CONTEXT } from "./library.js";
+import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
 import type { FieldDef, RenderContext, ResolvedImage } from "./schema.js";
 
 // An element's inner shadow (the Appearance dialog's toggle) replaces its outer one, by drawing

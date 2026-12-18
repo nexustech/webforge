@@ -1,6 +1,7 @@
 import { t } from "@webforge/i18n/components";
+import { linkAttributes, linkValue } from "../bindings.js";
+import type { ComponentDef } from "../component-def.js";
 import { contentWidthClass, defineSection } from "../frame.js";
-import { type ComponentDef, linkAttributes, linkValue } from "../library.js";
 import { StrokeIcon } from "../stroke-icon.js";
 import { BUTTON_CLASSES } from "../typography.js";
 

@@ -1,6 +1,6 @@
-import { appendFileSync } from "node:fs";
 import type { ElectronApplication } from "@playwright/test";
 import { expect, test } from "@playwright/test";
+import { appendStepSummary, workflowCommand } from "../workflow-commands.js";
 
 // Time in tests (ADR 0014, #446, #489). Opening a site in under 3 s (spec/02, F-SITE-1) is the
 // product's target, checked by `pnpm e2e:perf` on a quiet machine. Every other run shares its
@@ -496,16 +496,9 @@ export function budgetVerdict(
   };
 }
 
-/**
- * A note as a GitHub Actions warning, which the run's summary page shows: its `%`, carriage
- * returns and line breaks escaped, as the workflow command needs.
- */
+/** A note as a GitHub Actions warning, which the run's summary page shows. */
 export function overBudgetWarning(description: string): string {
-  const escaped = description
-    .replaceAll("%", "%25")
-    .replaceAll("\r", "%0D")
-    .replaceAll("\n", "%0A");
-  return `::warning title=Over budget::${escaped}`;
+  return workflowCommand("warning", "Over budget", description);
 }
 
 /**
@@ -523,11 +516,8 @@ export function reportOverBudget(description: string): void {
   const { retry } = test.info();
   const tried = retry > 0 ? ` (retry ${retry})` : "";
   console.log(overBudgetWarning(`${description}${tried}`));
-  const summary = process.env.GITHUB_STEP_SUMMARY;
   const [first] = description.split("\n");
-  if (summary !== undefined && summary !== "") {
-    appendFileSync(summary, `- Over budget (${process.platform}${tried}): ${first}\n`);
-  }
+  appendStepSummary(`- Over budget (${process.platform}${tried}): ${first}`);
 }
 
 /**

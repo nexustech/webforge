@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import page from "../../../docs/components.md?raw";
-import { EDITOR_RENDER_CONTEXT } from "./library.js";
+import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
 import { renderNodesToHtml } from "./render-static.js";
 import { cardsComponents } from "./section-items.example.js";
 import source from "./section-items.example.tsx?raw";

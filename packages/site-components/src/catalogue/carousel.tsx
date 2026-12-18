@@ -1,7 +1,7 @@
 import { optionsOf, t } from "@webforge/i18n/components";
+import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
 import { MARGIN_FIELD, marginClasses, PLAIN_TEXT_FIELD } from "../frame.js";
-import type { ComponentDef } from "../library.js";
 import { PlacedPicture, pictureField } from "../picture.js";
 import { starterItems } from "../section-items.js";
 import { StrokeIcon } from "../stroke-icon.js";

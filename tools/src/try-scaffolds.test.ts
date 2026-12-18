@@ -187,7 +187,7 @@ describe("ci.yml's scaffolds", () => {
     "tools/src/lib/text-edits.ts",
     // What the code they write imports, or new-component reads.
     "packages/site-components/src/frame.tsx",
-    "packages/site-components/src/library.ts",
+    "packages/site-components/src/component-def.ts",
     "packages/site-components/src/component-test-kit.test-helper.ts",
     "packages/site-components/src/catalogue/accordion.tsx",
     "packages/i18n/src/en/components/basic.ts",

@@ -38,7 +38,9 @@ export const bookingsPanelArea: Area<EditorContext> = {
 ```
 
 - **`register(ctx)` returns how to remove what it registered.** `connectAreas(areas, ctx, services)` registers a list in order, each area with its `use` of the window's services, and removes it in reverse.
+- **An area is declared only in its folder's `area.ts`** (#2012), and the composition root imports each from `./<folder>/area.js`. What it does stays in the file that does it, and `area.ts` names it: `start/area.ts` declares Close Site, Save a Copy as ZIP, the kept copy and the startup notices, whose work is `start/close-site.ts`', `connectKeptCopy` and the like. A Biome plugin, `tools/biome/area-in-area-file.grit`, fails the lint at an `Area<…>` declared anywhere else in the renderer, tests and stories aside. The start screen's own `ShellArea`s (`shellArea`, `siteCommandsArea`) are declared where `start-areas.ts` takes them without the editor (#896).
 - **The composition root,** `renderer/areas.ts`, lists every area in order. Menus, the command box and each panel slot list what is registered in the order it registers, so an area's place in its list is its place there.
+- **Where an area's files live:** in its folder, beside its `area.ts`. The selected element's own toolbars (Heading, List, Header, Columns, Footer) are `toolbars/`; the Undo History panel is `undo-history/`. `editor/` keeps the editor's session, the canvas and the area framework, with what several areas share (#2012). The Edit panel's host, its fields and the CSS tab are `editor/editing/`, not `edit-panel/`: Theme draws them too (the Style dialog and the studio's components), and `edit-panel/area.tsx` uses Theme's index, so in an area of their own the two areas would need each other (`check-area-cycles.ts`). `edit-panel/` keeps the area that places them in the window.
 - **The context** (`editor/areas.ts`) holds what an area registers into and works on:
   - every context: `api`, `session`, `commands`, `panels`, `preferences`, and `use` for the services;
   - the editor's: `toolbars`, `engine`, `compileCss` (`api`'s, the one way the site's CSS is compiled: a test fakes `api`), `editPreviews`, `imagePicks` (the Edit panel's image picker, opened from the canvas), `dialogs` (`pickImage`, which opens it), and `overlays` (what the area draws over the canvas: see [Editor overlays](#editor-overlays));
@@ -353,7 +355,7 @@ No UI text is hard-coded (`pnpm ui-strings` checks): every string goes through `
   - `panels.ts`: add, element-menu, layers, links, menu, site;
   - `site.ts`: clipboard, code-trust, media, site-settings, start;
   - `canvas.ts`: edit-panel, shared-sections;
-  - `shell.ts`: preview, settings, undo-history (whose panel title, from before it was an area, is in `panels.ts`);
+  - `shell.ts`: preview, settings, toolbars, undo-history (whose panel title, from before it was an area, is in `panels.ts`);
   - their own: export (`export.ts`), storage (`storage.ts`);
   - none of their own: fields (the colour field's are in `components/shared.ts`), perf.
 

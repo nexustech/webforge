@@ -1,9 +1,9 @@
 import { optionsOf, t } from "@webforge/i18n/components";
 import type { ReactNode } from "react";
 import { CARD_ROWS } from "../card-rows.js";
+import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
 import { contentWidthClass, defineSection, TEXT_FIELD, TITLE_FIELD } from "../frame.js";
-import type { ComponentDef } from "../library.js";
 import { createItemsContext, starterItems } from "../section-items.js";
 import { SectionHeader } from "../typography.js";
 

@@ -2,6 +2,7 @@ import { optionsOf, t } from "@webforge/i18n/components";
 import type { ReactNode } from "react";
 import { gradientLayerClasses } from "../appearance.js";
 import { overlayLayer } from "../background.js";
+import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
 import { Disclosure } from "../disclosure.js";
 import {
@@ -14,7 +15,6 @@ import {
   TEXT_FIELD,
   TITLE_FIELD,
 } from "../frame.js";
-import type { ComponentDef } from "../library.js";
 import { Picture, pictureField, pictureToDraw } from "../picture.js";
 import { createItemsContext, starterItems } from "../section-items.js";
 import { BodyText, ButtonLink, SectionHeader, SectionLead, SectionTitle } from "../typography.js";

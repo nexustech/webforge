@@ -2,9 +2,10 @@ import type { NodeDoc } from "@webforge/model";
 import { describe, expect, it } from "vitest";
 import { DIALOG_FIELDS, DIALOG_TITLE_FIELDS, SECTION_APPEARANCE_ORDER } from "./appearance.js";
 import { siteLibrary } from "./catalogue/index.js";
+import { fieldsHiddenBy } from "./component-def.js";
 import { defineComponent } from "./define.js";
 import { COLORS_FIELD, defineSection, PADDING_FIELD } from "./frame.js";
-import { EDITOR_RENDER_CONTEXT, fieldsHiddenBy } from "./library.js";
+import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
 import { renderNodesToHtml } from "./render-static.js";
 import type { RenderContext } from "./schema.js";
 import {

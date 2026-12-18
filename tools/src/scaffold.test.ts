@@ -53,7 +53,7 @@ const LAYERS = ["apps/desktop/src/renderer/layers/area.ts", "packages/i18n/src/e
 
 /** A kind of field's. */
 const FIELD_KIND = [
-  "apps/desktop/src/renderer/editor/edit-panel-fields.ts",
+  "apps/desktop/src/renderer/editor/editing/edit-panel-fields.ts",
   "apps/desktop/src/renderer/fields/field-kinds.ts",
   "apps/desktop/src/renderer/media/field-kind-files.test.ts",
   "packages/editor-ui/src/components/form/form-engine.stories.tsx",
@@ -372,7 +372,7 @@ describe("scaffold", () => {
     expect(read(root, "packages/site-components/src/field-values.ts")).toContain(
       '      case "rating":\n        return z.string().max(MAX_TEXT_LENGTH);\n      case "richtext":',
     );
-    expect(read(root, "apps/desktop/src/renderer/editor/edit-panel-fields.ts")).toContain(
+    expect(read(root, "apps/desktop/src/renderer/editor/editing/edit-panel-fields.ts")).toContain(
       '    case "rating":\n      return { kind: "rating", label };',
     );
     expect(read(root, "apps/desktop/src/renderer/fields/field-kinds.ts")).toContain(
