@@ -8,7 +8,7 @@ import { COMMAND_FAMILIES, COMMAND_IDS, type CommandId, commandFamilyOf } from "
 /**
  * Commands the summary doesn't count (BD-1). It counts every command, a new one as soon as it's in
  * `COMMAND_IDS`, so none can be missed; these few were never counted. Adding one here, or counting
- * one of these, is the product owner's decision, as `main/usage-commands.test.ts` says.
+ * one of these, is the product owner's decision, as `main/usage/usage-commands.test.ts` says.
  */
 export const UNCOUNTED: ReadonlySet<CommandId> = new Set<CommandId>([
   // Opens a folder of the app's own: nothing about how the editor is used.
@@ -36,7 +36,7 @@ export function usageCommandOf(id: string): string | undefined {
   return COUNTED.has(id) ? id : commandFamilyOf(id);
 }
 
-// What main counts by these names (main/usage.ts), here so Help › Diagnostics… can word each one
+// What main counts by these names (main/usage/usage.ts), here so Help › Diagnostics… can word each one
 // (#1447): written once, for both processes.
 
 /** How a new site was made: empty, from a template, through the quick start, or from a brief. */

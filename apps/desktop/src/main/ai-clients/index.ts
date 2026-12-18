@@ -1,6 +1,6 @@
 import { claudeDesktop } from "../../shared/ai-clients/claude-desktop.js";
 import { vsCode } from "../../shared/ai-clients/vscode.js";
-import type { ClaudeExtensions } from "../claude-extension.js";
+import type { ClaudeExtensions } from "../ai-apps/claude-extension.js";
 import { claudeDesktopInstall } from "./claude-desktop.js";
 import type { ClientInstalls } from "./types.js";
 import { vsCodeInstall } from "./vscode.js";

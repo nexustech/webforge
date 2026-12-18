@@ -2,7 +2,7 @@ import {
   type UsageLists,
   type UsageSummaryData,
   usageSummarySchema,
-} from "../main/usage-summary.js";
+} from "../main/usage/usage-summary.js";
 import { USAGE_COMMANDS } from "../shared/usage.js";
 
 // The beta's reports added up (5.42, BD-3, research/product/22 §2): the usage summaries testers

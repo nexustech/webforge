@@ -13,7 +13,7 @@ import type { createCodeTrust } from "./code-trust.js";
 import type { createNativeDialogs } from "./dialogs.js";
 import type { createFlushOnClose } from "./flush-on-close.js";
 import type { createMainWindows } from "./main-window.js";
-import { mediaFeature } from "./media-feature.js";
+import { mediaFeature } from "./media/media-feature.js";
 import type { createMyThemes } from "./my-themes.js";
 import { preferencesFeature } from "./preferences.js";
 import type { ProjectSession } from "./project-session.js";
@@ -28,7 +28,7 @@ import type { createTemplatesFeature } from "./templates-ipc.js";
 import { myThemesFeature } from "./themes-ipc.js";
 import { codeTrustFeature } from "./trust-ipc.js";
 import type { createUpdates } from "./updates-ipc.js";
-import { usageFeatureFor } from "./usage-feature.js";
+import { usageFeatureFor } from "./usage/usage-feature.js";
 
 // The app's features (A12), apart from `startApp` (#2365): a domain added here, by hand or by
 // `pnpm scaffold ipc-domain`, leaves `app.ts` the size it is.

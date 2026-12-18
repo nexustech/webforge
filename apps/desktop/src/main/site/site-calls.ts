@@ -1,8 +1,8 @@
 import type { Net } from "electron";
 import type { AppFeature, CallsFeature } from "../app-feature.js";
-import { bundleNetworkFor, resolveHost } from "../bundle-download.js";
-import { bundleFeature } from "../bundle-ipc.js";
-import { electronBundleFetch } from "../bundle-net.js";
+import { bundleNetworkFor, resolveHost } from "../bundle/bundle-download.js";
+import { bundleFeature } from "../bundle/bundle-ipc.js";
+import { electronBundleFetch } from "../bundle/bundle-net.js";
 import type { ElementClipboard } from "../clipboard.js";
 import { clipboardFeature } from "../clipboard-ipc.js";
 import { filePostsParts, postsFeature } from "../posts-ipc.js";

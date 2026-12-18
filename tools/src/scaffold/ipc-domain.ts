@@ -22,7 +22,7 @@ const APP_FEATURES = "apps/desktop/src/main/app-features.ts";
 
 /**
  * Whether `name` is a feature's already in {@link APP_FEATURES}' `APP_FEATURE_ORDER`: a feature
- * with no contract of its own (`backups`, `usage`) has a name a domain can't take, as the
+ * with no contract of its own (`backups`, `preferences`) has a name a domain can't take, as the
  * features are keyed by it.
  */
 function featureNamed(root: string, name: string): boolean {

@@ -1,4 +1,4 @@
-import type { startCrashReports } from "./crash-wiring.js";
+import type { startCrashReports } from "./diagnostics/crash-wiring.js";
 import type { E2eDialog } from "./e2e-dialogs.js";
 import type { RecoveryDialogs } from "./recovery.js";
 import type { WriterThread } from "./storage-writer.js";
