@@ -33,7 +33,7 @@ afterEach(() => {
   delete document.documentElement.dataset.theme;
 });
 
-const compileCss = vi.fn(async () => ({ status: "failed" as const }));
+const compileCss = vi.fn(async () => ({ status: "failed" as const, retry: false }));
 
 const savePreferences = vi.fn(async (change: PreferencesChange) =>
   applyPreferencesChange(DEFAULT_PREFERENCES, change),

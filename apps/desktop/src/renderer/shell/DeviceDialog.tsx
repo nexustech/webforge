@@ -33,18 +33,14 @@ const SPEC: FormSpec<DeviceValues, NewDevice> = {
   },
   schema: newDeviceSchema,
   toModel: ({ name, width, height }) => ({ name, width: sizeOf(width), height: sizeOf(height) }),
-  // Save off, saying why, until there's a name no longer than a device's may be and both sizes are
-  // in range (#1756). The field takes no more than that, but a name can come pasted or kept.
-  holdSave: (values, problems) => {
+  // Save off, saying why, until there's a name and both sizes are in range (#1756). A name too long
+  // (pasted or kept) is said by the form, from the schema's limit (#2231).
+  holdSave: (_values, problems) => {
     const first = problems[0];
     if (first === undefined) return false;
-    if (first.path[0] !== "name") return reason("canvasToolbar.addDevice.held.size", DEVICE_SIZE);
-    return values.name.trim().length > DEVICE_NAME_MAX
-      ? reason("form.held.tooLong", {
-          label: t("canvasToolbar.addDevice.name"),
-          max: DEVICE_NAME_MAX,
-        })
-      : reason("form.held.noName");
+    return first.path[0] === "name"
+      ? reason("form.held.noName")
+      : reason("canvasToolbar.addDevice.held.size", DEVICE_SIZE);
   },
 };
 

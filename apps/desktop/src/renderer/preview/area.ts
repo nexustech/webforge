@@ -43,7 +43,6 @@ export const previewArea: Area<WindowContext> = {
       api: api.preview,
       sessionId: siteSession,
       phone,
-      notify: (message) => toast.error(message),
       // With what the page leaves out, it waits to be closed (#1512): the browser came to the front,
       // so it would be gone before the person looked back. One at a time: the next Preview's
       // replaces it, or takes it away when its page leaves nothing out, so no old count stays up.
@@ -61,7 +60,6 @@ export const previewArea: Area<WindowContext> = {
           action: { label: t("canvas.show"), onClick: leftOut.show },
         });
       },
-      saved: (message, description) => toast.success(message, { description }),
       // The device the canvas shows: Desktop's is the canvas's own width (PH2-18).
       width: () => widthOf(session.ui.getState().viewport, canvasView.getState().size?.width),
       confirmCode: (site) => codeTrust.confirm(site),
