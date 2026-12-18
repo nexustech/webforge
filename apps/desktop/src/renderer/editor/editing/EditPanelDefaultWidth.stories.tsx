@@ -4,11 +4,11 @@ import type { SiteDoc } from "@webforge/model";
 import { siteLibrary } from "@webforge/site-components";
 import { useState } from "react";
 import { userEvent, within } from "storybook/test";
-import { starterSite } from "../../shared/starter-site.js";
-import { fieldRenderers } from "../fields/index.js";
-import { preferencesForTest } from "../testing/fixtures.js";
-import { dialogStory } from "../testing/stories.js";
-import { storyPreloadApi } from "../testing/story-preload.js";
+import { starterSite } from "../../../shared/starter-site.js";
+import { fieldRenderers } from "../../fields/index.js";
+import { preferencesForTest } from "../../testing/fixtures.js";
+import { dialogStory } from "../../testing/stories.js";
+import { storyPreloadApi } from "../../testing/story-preload.js";
 import { EditPanelHost } from "./EditPanelHost.js";
 
 // The Edit panel at the default layout's width (#1007): 300 px, the right column's own. A Hero's

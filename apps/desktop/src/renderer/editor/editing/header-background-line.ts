@@ -3,7 +3,7 @@ import { t } from "@webforge/i18n";
 import { expandSharedCopies, type PageId, type SiteDoc } from "@webforge/model";
 import { shownHeaderIn } from "@webforge/site-components";
 import { CATALOGUE, kindIn } from "@webforge/site-components/catalogue-data";
-import { canvasLayout } from "./shared-layout.js";
+import { canvasLayout } from "../shared-layout.js";
 
 /** What a Hero that opens its page says of the Header's **Background** (HH-1). */
 export type HeaderBackgroundLine = {

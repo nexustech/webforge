@@ -3,11 +3,11 @@ import { FieldRenderersProvider } from "@webforge/editor-ui";
 import type { NodeDoc, SiteDoc } from "@webforge/model";
 import { useState } from "react";
 import { userEvent, within } from "storybook/test";
-import { starterSite } from "../../shared/starter-site.js";
-import { fieldRenderers } from "../fields/index.js";
-import { preferencesForTest } from "../testing/fixtures.js";
-import { dialogStory } from "../testing/stories.js";
-import { storyPreloadApi } from "../testing/story-preload.js";
+import { starterSite } from "../../../shared/starter-site.js";
+import { fieldRenderers } from "../../fields/index.js";
+import { preferencesForTest } from "../../testing/fixtures.js";
+import { dialogStory } from "../../testing/stories.js";
+import { storyPreloadApi } from "../../testing/story-preload.js";
 import { EditPanelHost } from "./EditPanelHost.js";
 
 // The Edit panel's Style tab on a Heading (2.22, ST-1): the Appearance group every section and

@@ -1,5 +1,5 @@
 import { type Breakpoint, isResponsiveValue, type Responsive } from "@webforge/model";
-import { valueAt, withoutOverride, withValueAt } from "./responsive-value.js";
+import { valueAt, withoutOverride, withValueAt } from "../responsive-value.js";
 
 /**
  * What a field's stored value becomes when its *Reset* is chosen on `breakpoint` (UX-13): a value

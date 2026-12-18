@@ -2,14 +2,14 @@ import { EditPanel, type GroupAction, useEditorLevel } from "@webforge/editor-ui
 import { t } from "@webforge/i18n";
 import { menuLinksToSections as linksToSections } from "@webforge/site-components";
 import { type ReactNode, useEffect, useMemo } from "react";
+import type { EditorSession } from "../editor-session.js";
+import { breakpointOf, DEVICES } from "../responsive-value.js";
+import { useDocument, useUi } from "../use-document.js";
 import { createEditPanelController } from "./edit-panel-controller.js";
 import { type DialogGroups, fieldsFor, panelSlice, sameSlice } from "./edit-panel-fields.js";
-import type { EditorSession } from "./editor-session.js";
 import { headerBackgroundField, headerBackgroundLine, sameLine } from "./header-background-line.js";
 import { ItemCss } from "./ItemCss.js";
 import type { ItemCssServices } from "./ItemCssView.js";
-import { breakpointOf, DEVICES } from "./responsive-value.js";
-import { useDocument, useUi } from "./use-document.js";
 
 /** Props of {@link EditPanelHost}. */
 export type EditPanelHostProps = {
