@@ -70,7 +70,7 @@ type Manifest = {
   readonly user_config: Readonly<Record<string, { readonly required?: boolean }>>;
 };
 
-/** Whether `manifest` passes the MCPB manifest schema, version 0.3 (`./mcpb/README.md`). */
+/** Whether `manifest` passes the MCPB manifest schema, version 0.3 (`../mcpb/README.md`). */
 function validManifest(manifest: unknown) {
   const schema: unknown = JSON.parse(
     readFileSync(new URL("../mcpb/manifest-v0.3.schema.json", import.meta.url), "utf8"),
