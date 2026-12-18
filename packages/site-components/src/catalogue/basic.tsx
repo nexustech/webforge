@@ -19,7 +19,7 @@ import {
   entranceBehaviours,
   entranceClasses,
 } from "../motion.js";
-import { responsiveClasses } from "../responsive-classes.js";
+import { responsiveClasses } from "../responsive-value-classes.js";
 import { BODY_TEXT_CLASSES, TITLE_CLASSES } from "../typography.js";
 
 const SIZES = ["large", "medium", "small"] as const;

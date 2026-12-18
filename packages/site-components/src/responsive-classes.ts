@@ -1,9 +1,4 @@
-import {
-  type Breakpoint,
-  isResponsiveValue,
-  type Responsive,
-  resolveResponsive,
-} from "@webforge/model";
+import type { Breakpoint } from "@webforge/model";
 
 // The classes of a value set per device (F-ED-4), written once (#1999): the devices, the variants
 // that pick them out, and the two ways a value's classes are given them.
@@ -103,26 +98,4 @@ export function rangeClasses(devices: readonly DeviceClasses[]): string[] {
     start = index + 1;
   }
   return parts;
-}
-
-/**
- * The classes for a value that may differ per device (F-ED-4), mobile first: the Mobile value's
- * classes as they are, then Tablet's with `md:` and Desktop's with `lg:` where they differ from the
- * device before. A plain value gives its classes alone. `classesFor` maps one value to its
- * classes, e.g. a padding token to `py-16`; it must give every value classes of its own
- * (`space-y-0` for none, not nothing), so a larger device can undo a smaller one's.
- */
-export function responsiveClasses<T>(
-  value: Responsive<T>,
-  classesFor: (value: T) => string,
-): string {
-  if (!isResponsiveValue(value)) {
-    return classesFor(value);
-  }
-  return mobileFirstClasses(
-    DEVICES.map((device) => {
-      const classes = classesFor(resolveResponsive(value, device));
-      return { device, classes: classes.split(/\s+/).filter((name) => name !== ""), same: classes };
-    }),
-  ).join(" ");
 }

@@ -6,7 +6,7 @@ import { APPEARANCE_FIELDS, appearanceBoxClasses } from "./appearance.js";
 import { boxClasses } from "./box-classes.js";
 import { COLUMN_LAYOUT_CLASS, COLUMN_LAYOUTS } from "./catalogue/column-layouts.js";
 import { SECTION_PADDING } from "./frame.js";
-import { responsiveClasses } from "./responsive-classes.js";
+import { responsiveClasses } from "./responsive-value-classes.js";
 
 /** Every class an `@source inline("…")` pattern stands for, its `{a,b}` groups expanded. */
 function expand(pattern: string): string[] {

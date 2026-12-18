@@ -14,8 +14,8 @@ import {
   mobileFirstClasses,
   PREFIX_DEVICES,
   rangeClasses,
-  responsiveClasses,
 } from "./responsive-classes.js";
+import { responsiveClasses } from "./responsive-value-classes.js";
 
 /** Tailwind spacing units of each token (C4): padding and margin have scales of their own. */
 const BOX_UNITS: Readonly<Record<"p" | "m", Readonly<Record<SpacingToken, number>>>> = {

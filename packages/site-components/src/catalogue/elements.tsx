@@ -26,7 +26,7 @@ import {
 import { Picture, pictureRatio, placedPicture } from "../picture.js";
 import { opensLarger, PICTURE_LINK_FIELD, pictureLinkAttributes } from "../picture-link.js";
 import { PREVIEW_ATTRIBUTE } from "../previews.js";
-import { responsiveClasses } from "../responsive-classes.js";
+import { responsiveClasses } from "../responsive-value-classes.js";
 import type { FieldDef, ResolvedImage } from "../schema.js";
 import { starterItems } from "../section-items.js";
 import { SocialLogo, socialName } from "../social-icons.js";
