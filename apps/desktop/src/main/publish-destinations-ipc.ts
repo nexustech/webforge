@@ -23,7 +23,7 @@ import { registerDomain } from "./ipc.js";
 import { logFailure } from "./log.js";
 import { type KeyFiles, signInOf } from "./publish-ipc.js";
 import type { PublishSecrets } from "./publish-secrets.js";
-import { type SiteStore, storeFailure } from "./site-store.js";
+import { type SiteStore, storeFailure } from "./site/site-store.js";
 
 /** What the destinations' calls are made with; fakes in tests. */
 export type DestinationsDeps = {

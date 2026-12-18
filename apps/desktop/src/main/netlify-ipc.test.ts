@@ -13,7 +13,7 @@ import { netlifyApiFor, OTHER, ROSAS } from "./netlify.test-helper.js";
 import { createNetlifySignIns } from "./netlify-auth.js";
 import { netlifyFeature } from "./netlify-ipc.js";
 import { createPublishSecrets } from "./publish-secrets.js";
-import type { SiteStore } from "./site-store.js";
+import type { SiteStore } from "./site/site-store.js";
 
 const SESSION = "0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f";
 const OPERATION = "5d6e7f80-1a2b-4c3d-8e4f-5a6b7c8d9e0f";

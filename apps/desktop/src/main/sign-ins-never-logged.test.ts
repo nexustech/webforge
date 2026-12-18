@@ -8,7 +8,7 @@ import { publishChannels } from "../shared/ipc/publish.js";
 import type { IpcEntry } from "../shared/ipc-api.js";
 import { createCredentialStore } from "./credential-store.js";
 import { reversingCipher } from "./credential-store.test-helper.js";
-import type { ExportRunner } from "./export-worker-client.js";
+import type { ExportRunner } from "./export/export-worker-client.js";
 import { fakeIpc } from "./fake-ipc.test-helper.js";
 import { loggedLines, MARKER } from "./log-capture.test-helper.js";
 import { netlifyApiFor, ROSAS } from "./netlify.test-helper.js";
@@ -19,8 +19,8 @@ import { createKeyFiles, publishCallsFeature } from "./publish-ipc.js";
 import { publishRunFeature } from "./publish-run.js";
 import { LIVE, publishableSite } from "./publish-run.test-helper.js";
 import { createPublishSecrets } from "./publish-secrets.js";
-import type { SiteStore } from "./site-store.js";
-import { saveVersion } from "./site-versions.js";
+import type { SiteStore } from "./site/site-store.js";
+import { saveVersion } from "./site/site-versions.js";
 
 // Every publish and netlify handler carries a sign-in (#2357, ADR 0018 §1): a password, a key's
 // passphrase and the key, a Netlify token. None may reach a log line, an answer or an event. Three
