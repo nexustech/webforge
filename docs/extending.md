@@ -355,7 +355,7 @@ No UI text is hard-coded (`pnpm ui-strings` checks): every string goes through `
   - `panels.ts`: add, element-menu, layers, links, menu, site;
   - `site.ts`: clipboard, code-trust, media, site-settings, start;
   - `canvas.ts`: edit-panel, shared-sections;
-  - `shell.ts`: preview, settings, undo-history (whose panel title, from before it was an area, is in `panels.ts`);
+  - `shell.ts`: preview, settings, toolbars, undo-history (whose panel title, from before it was an area, is in `panels.ts`);
   - their own: export (`export.ts`), storage (`storage.ts`);
   - none of their own: fields (the colour field's are in `components/shared.ts`), perf.
 
