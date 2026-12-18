@@ -1,11 +1,11 @@
-import type { BundleResult } from "../shared/ipc/site.js";
-import { siteChannels } from "../shared/ipc/site.js";
-import type { CallsFeature } from "./app-feature.js";
+import type { BundleResult } from "../../shared/ipc/site.js";
+import { siteChannels } from "../../shared/ipc/site.js";
+import type { CallsFeature } from "../app-feature.js";
+import { registerDomain } from "../ipc.js";
+import { log } from "../log.js";
+import type { ProjectSession } from "../project-session.js";
+import { staleFailure, withSite } from "../with-site.js";
 import { type BundleNetwork, downloadForBundle } from "./bundle-download.js";
-import { registerDomain } from "./ipc.js";
-import { log } from "./log.js";
-import type { ProjectSession } from "./project-session.js";
-import { staleFailure, withSite } from "./with-site.js";
 
 /** `url`'s host, the one part of a download the log may name; nothing when it has none. */
 function hostOf(url: string): string | undefined {

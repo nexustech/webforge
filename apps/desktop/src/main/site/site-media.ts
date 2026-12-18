@@ -6,7 +6,7 @@ import type {
   PreparedImport,
   PrepareOutcome,
 } from "../../shared/storage-writer-protocol.js";
-import { BUNDLE_MIME_TYPES } from "../bundle-download.js";
+import { BUNDLE_MIME_TYPES } from "../bundle/bundle-download.js";
 import { log } from "../log.js";
 import type { SiteStore } from "./site-store.js";
 

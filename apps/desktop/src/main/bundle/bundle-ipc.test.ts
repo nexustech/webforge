@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { siteChannels } from "../shared/ipc/site.js";
+import { siteChannels } from "../../shared/ipc/site.js";
+import { fakeIpc, trustedSender } from "../fake-ipc.test-helper.js";
+import { setLogSink } from "../log.js";
+import type { ProjectSession } from "../project-session.js";
+import type { StoreBlobsResult } from "../site/site-media.js";
 import type { BundleFetch, BundleNetwork } from "./bundle-download.js";
 import { bundleFeature } from "./bundle-ipc.js";
-import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
-import { setLogSink } from "./log.js";
-import type { ProjectSession } from "./project-session.js";
-import type { StoreBlobsResult } from "./site/site-media.js";
 
 const SESSION = "9b2f6c1e-4d3a-4f7b-8e21-5c6d7a8b9c0d";
 const WIDGET = "https://cdn.example.com/widget.js?key=secret123";

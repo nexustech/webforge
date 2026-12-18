@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import { lookup } from "node:dns/promises";
 import { BlockList, isIP } from "node:net";
-import { BUNDLE_MAX_NESTED } from "../shared/ipc/site.js";
-import { e2eSwitch } from "./e2e-hooks.js";
+import { BUNDLE_MAX_NESTED } from "../../shared/ipc/site.js";
+import { e2eSwitch } from "../e2e-hooks.js";
 
 /**
  * Download and bundle (C8, 3.9): a file the site's code loads from another website, fetched once on
