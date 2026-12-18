@@ -106,12 +106,12 @@ export default {
       name: "main-preview-not-to-site",
       severity: "error",
       comment:
-        "main/'s folders import one way (#2005): site/ draws through preview/ and export/, so preview/ never imports site/. Its tests may take site/'s test helpers.",
-      from: {
-        path: "^apps/desktop/src/main/preview/",
-        pathNot: "\\.test(-helper)?\\.ts$",
+        "main/'s folders import one way (#2005): site/ draws through preview/ and export/, so preview/ never imports site/. Only site/'s test helpers are open to it, for preview's tests.",
+      from: { path: "^apps/desktop/src/main/preview/" },
+      to: {
+        path: "^apps/desktop/src/main/site/",
+        pathNot: "\\.test-helper\\.ts$",
       },
-      to: { path: "^apps/desktop/src/main/site/" },
     },
     {
       name: "main-export-not-to-preview",
