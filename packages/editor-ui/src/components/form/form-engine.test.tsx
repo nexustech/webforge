@@ -1147,6 +1147,264 @@ describe("FormDialog (2.21, B4)", () => {
   });
 });
 
+describe("a list item's problem as its field is left (UR-3, #2617)", () => {
+  type Links = { readonly links: readonly { id: string; name: string; url: string }[] };
+  // Each link needs a name and a web address; `own` is a problem about the list itself.
+  const linksSpec = (own?: string): FormSpec<Links, Links> => ({
+    fields: [
+      {
+        kind: "list",
+        name: "links",
+        label: "Links",
+        itemLabel: "Link",
+        addLabel: "Add Link",
+        removeLabel: (name) => `Remove ${name}`,
+        newItem: () => ({ name: "", url: "" }),
+        itemFields: [
+          { kind: "text", name: "name", label: "Name" },
+          { kind: "text", name: "url", label: "Address" },
+        ],
+      },
+    ],
+    schema: {
+      "~standard": {
+        validate: (value) => {
+          const links = (value as Links).links;
+          const issues = [
+            ...(own === undefined ? [] : [{ path: ["links"], message: own }]),
+            ...links.flatMap((link, index) => [
+              ...(link.name === "" ? [{ path: ["links", index, "name"], message: "Name it" }] : []),
+              ...(link.url.startsWith("https://")
+                ? []
+                : [{ path: ["links", index, "url"], message: "Use a web address" }]),
+            ]),
+          ];
+          return issues.length === 0 ? { value: value as Links } : { issues };
+        },
+      },
+    },
+    toModel: (values) => values,
+  });
+  const shop = { id: "a", name: "Shop", url: "https://shop.example" };
+  const blog = { id: "b", name: "Blog", url: "blog" };
+
+  const setUpLinks = (links: Links["links"], own?: string) => {
+    render(
+      <FormDialog
+        open
+        title="Links"
+        confirm="Save"
+        spec={linksSpec(own)}
+        initial={{ links }}
+        onSave={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    return userEvent.setup({ delay: null });
+  };
+  const openRow = async (user: ReturnType<typeof userEvent.setup>, id: string) => {
+    const row = document.querySelector<HTMLElement>(`[data-list-row="${id}"]`);
+    if (row === null) throw new Error(`No row ${id}`);
+    await user.click(row);
+  };
+
+  it("shows a changed field's problem as the focus leaves it for the next in its item", async () => {
+    const user = setUpLinks([shop]);
+    await openRow(user, "a");
+    const address = screen.getByLabelText("Address");
+    await user.clear(address);
+    await user.type(address, "shop");
+    expect(screen.queryByText("Use a web address")).toBeNull();
+
+    // Back to its name, in the same item: the focus is still in the list. Left by a press, it
+    // shows once the press is over.
+    await user.click(screen.getByLabelText("Name"));
+
+    expect(await screen.findByText("Use a web address")).toBeTruthy();
+    expect(address.getAttribute("aria-invalid")).toBe("true");
+  });
+
+  it("shows nothing for an item's field that started wrong and is left unchanged", async () => {
+    const user = setUpLinks([shop, blog]);
+    await openRow(user, "b");
+    await user.click(screen.getByLabelText("Address"));
+    await user.tab();
+
+    expect(screen.queryByText("Use a web address")).toBeNull();
+  });
+
+  it("shows a new item's empty field once it's left, and none of its fields not reached", async () => {
+    const user = setUpLinks([shop]);
+    await user.click(screen.getByRole("button", { name: "Add Link" }));
+    expect(screen.queryByText("Name it")).toBeNull();
+
+    await user.click(screen.getByLabelText("Name"));
+    await user.click(screen.getByRole("dialog"));
+
+    expect(await screen.findByText("Name it")).toBeTruthy();
+    expect(screen.queryByText("Use a web address")).toBeNull();
+  });
+
+  it("doesn't count an item moved as changed: its fields that started wrong stay quiet", async () => {
+    const user = setUpLinks([shop, blog]);
+    await user.click(screen.getByRole("button", { name: /Move .*Blog.* up/ }));
+    await openRow(user, "b");
+    await user.click(screen.getByLabelText("Address"));
+    await user.tab();
+
+    expect(screen.queryByText("Use a web address")).toBeNull();
+  });
+
+  it("shows a problem about a whole item once one of its fields is changed and left", async () => {
+    type Hours = { readonly hours: readonly { id: string; opens: string; closes: string }[] };
+    const hoursSpec: FormSpec<Hours, Hours> = {
+      fields: [
+        {
+          kind: "list",
+          name: "hours",
+          label: "Opening hours",
+          itemLabel: "Hours",
+          addLabel: "Add Hours",
+          removeLabel: (name) => `Remove ${name}`,
+          itemFields: [
+            { kind: "text", name: "opens", label: "Opens" },
+            { kind: "text", name: "closes", label: "Closes" },
+          ],
+        },
+      ],
+      schema: {
+        "~standard": {
+          validate: (value) => {
+            const [first] = (value as Hours).hours;
+            return first !== undefined && first.opens >= first.closes
+              ? { issues: [{ path: ["hours", 0], message: "These hours overlap" }] }
+              : { value: value as Hours };
+          },
+        },
+      },
+      toModel: (values) => values,
+    };
+    render(
+      <FormDialog
+        open
+        title="Hours"
+        confirm="Save"
+        spec={hoursSpec}
+        initial={{ hours: [{ id: "a", opens: "09:00", closes: "17:00" }] }}
+        onSave={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    const user = userEvent.setup({ delay: null });
+    await openRow(user, "a");
+    const opens = screen.getByLabelText("Opens");
+    await user.clear(opens);
+    await user.type(opens, "18:00");
+    expect(screen.queryByText("These hours overlap")).toBeNull();
+
+    await user.click(screen.getByLabelText("Closes"));
+
+    expect(await screen.findByText("These hours overlap")).toBeTruthy();
+  });
+
+  it("keeps open what the click that left an item opened, then opens the first at fault on Save", async () => {
+    const user = setUpLinks([shop, { id: "c", name: "Cafe", url: "https://cafe.example" }]);
+    const expanded = () =>
+      [...document.querySelectorAll<HTMLElement>("[data-list-row]")].map((row) => [
+        row.dataset.listRow,
+        row.getAttribute("aria-expanded"),
+      ]);
+    await openRow(user, "a");
+    const address = screen.getByLabelText("Address");
+    await user.clear(address);
+    await user.type(address, "shop");
+
+    // Left by a press on another item's row: that item opens, and the one left stays closed,
+    // its problem under its row.
+    await openRow(user, "c");
+    expect(await screen.findByText("Use a web address")).toBeTruthy();
+    expect(expanded()).toEqual([
+      ["a", "false"],
+      ["c", "true"],
+    ]);
+
+    // A Save shows every problem: the first item at fault opens, its problem by its field.
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(expanded()).toEqual([
+      ["a", "true"],
+      ["c", "false"],
+    ]);
+    expect(screen.getByLabelText("Address").getAttribute("aria-invalid")).toBe("true");
+  });
+
+  it("shows a choice's problem in an item as it's made, with no leaving", async () => {
+    type Plans = { readonly plans: readonly { id: string; size: string }[] };
+    const plansSpec: FormSpec<Plans, Plans> = {
+      fields: [
+        {
+          kind: "list",
+          name: "plans",
+          label: "Plans",
+          itemLabel: "Plan",
+          addLabel: "Add Plan",
+          removeLabel: (name) => `Remove ${name}`,
+          itemFields: [
+            {
+              kind: "select",
+              name: "size",
+              label: "Size",
+              options: [
+                { label: "Small", value: "s" },
+                { label: "Large", value: "l" },
+              ],
+            },
+          ],
+        },
+      ],
+      schema: {
+        "~standard": {
+          validate: (value) =>
+            (value as Plans).plans.some((plan) => plan.size === "l")
+              ? { issues: [{ path: ["plans", 0, "size"], message: "Large isn't offered yet" }] }
+              : { value: value as Plans },
+        },
+      },
+      toModel: (values) => values,
+    };
+    render(
+      <FormDialog
+        open
+        title="Plans"
+        confirm="Save"
+        spec={plansSpec}
+        initial={{ plans: [{ id: "a", size: "s" }] }}
+        onSave={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    const user = userEvent.setup({ delay: null });
+    await openRow(user, "a");
+    const size = screen.getByRole("combobox", { name: "Size" });
+    await user.selectOptions(size, "l");
+
+    expect(await screen.findByText("Large isn't offered yet")).toBeTruthy();
+    expect(size).toBe(document.activeElement);
+  });
+
+  it("brings a problem about the list itself into view after a Save, as it can't be focused", async () => {
+    const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
+    onTestFinished(() => scrolled.mockRestore());
+    const user = setUpLinks([shop], "Too many links");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(screen.getByText("Too many links")).toBeTruthy();
+    expect(document.querySelectorAll('[aria-invalid="true"]')).toHaveLength(0);
+    await waitFor(() => expect(scrolled).toHaveBeenCalled());
+    const brought = scrolled.mock.contexts.at(-1) as Element;
+    expect(brought.getAttribute("data-field")).toBe("links");
+  });
+});
+
 describe("FormPane (#1456)", () => {
   /** The pane as a step of another dialog, whose Esc closes it. */
   const setUpPane = () => {

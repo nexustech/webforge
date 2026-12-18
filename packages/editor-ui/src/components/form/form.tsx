@@ -86,7 +86,13 @@ export function Field({
     error === undefined ? undefined : errorId,
   ].filter((part) => part !== undefined);
   return (
-    <div data-field={name} className="grid gap-1">
+    <div
+      data-field={name}
+      // A field showing a problem, which a form brings into view after a Save when it can't be
+      // focused, as a list's own can't (#2617).
+      {...(error === undefined ? {} : { "data-field-problem": "" })}
+      className="grid gap-1"
+    >
       {label === undefined ? null : (
         <label id={labelId} htmlFor={id} className="text-xs text-muted-foreground">
           {optional ? optionalLabel(label) : label}

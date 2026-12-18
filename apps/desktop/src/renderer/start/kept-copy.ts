@@ -64,9 +64,8 @@ function registerKeptCopyCommand(
 }
 
 /**
- * Save the Copy from Before the Update…, in the File menu only while the open site has such a copy
- * (rare, so never greyed out on every site): looked for as the window starts, and offered in a
- * toast when one is kept as this site is first changed.
+ * Looks for the open site's kept copy as the window starts, and again when one is kept: registers
+ * its command once there is one, and toasts about one kept now. Returns what stops both.
  */
 export function connectKeptCopy({ api, commands }: Pick<WindowContext, "api" | "commands">) {
   let command: ReturnType<typeof registerKeptCopyCommand> | undefined;
