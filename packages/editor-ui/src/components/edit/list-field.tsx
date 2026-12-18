@@ -278,7 +278,14 @@ export function ListField({
                       const subId = `${contentId}-${sub.name}`;
                       const problem = problems?.[sub.name];
                       return (
-                        <div key={sub.name} className="flex flex-col gap-1">
+                        // Which item's field this is, for a form that hears the focus leave it
+                        // (#2617).
+                        <div
+                          key={sub.name}
+                          data-list-item={entry.id}
+                          data-item-field={sub.name}
+                          className="flex flex-col gap-1"
+                        >
                           <label
                             id={`${subId}-label`}
                             htmlFor={subId}
