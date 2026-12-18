@@ -25,7 +25,7 @@ The **Custom Code** element, in the Add panel's **Advanced** group, places your 
 - **Stylesheet (custom.css):** CSS of your own. The [Stylesheet panel](stylesheet.md) edits it with suggestions, and shows it on the page as you type.
 - **Script (custom.js):** JavaScript of your own. It never runs in the editor.
 - **HTML in every page's head**, and **HTML at the end of every page**.
-- **Allowed outside addresses:** your website loads nothing from other websites, so it works from any folder or host. If your code must load a file from another website, add that website's `https://` address here. One that doesn't start with `https://` is marked when you save, with what to change. Otherwise [Site Check](site-check.md) lists the file as a Must fix, and can keep a copy of it with your site instead.
+- **Allowed outside addresses:** your website loads nothing from other websites, so it works from any folder or host. If your code must load a file from another website, add that website's `https://` address here. Otherwise [Site Check](site-check.md) lists the file as a Must fix, and can keep a copy of it with your site instead. An address that isn't a web address starting with `https://` is marked when you save, with what to change.
 
 ## Code from somewhere else
 

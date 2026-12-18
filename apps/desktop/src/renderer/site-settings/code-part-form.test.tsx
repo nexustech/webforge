@@ -3,18 +3,12 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { FormDialog } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
+import { describedText } from "@webforge/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { sessionWith } from "../testing/fixtures.js";
 import { codeSpec, toCodeForm } from "./code-part.js";
 
 afterEach(cleanup);
-
-/** The text of what `element` is described by. */
-const describedText = (element: HTMLElement) =>
-  (element.getAttribute("aria-describedby") ?? "")
-    .split(" ")
-    .map((id) => document.getElementById(id)?.textContent ?? "")
-    .join(" ");
 
 describe("Custom Code's allowed addresses (#2612)", () => {
   it("marks an address that isn't one, after Save, and focuses it", async () => {

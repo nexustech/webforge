@@ -189,6 +189,7 @@ describe("a field's problems (2.21)", () => {
         { path: ["allowed", 5, "url"], message: "Past the end" },
         { path: ["allowed", 0, "colour"], message: "No such field" },
         { path: ["allowed", "footer.copyright"], message: "A record's key" },
+        { path: ["allowed", "1"], message: "A position as text" },
       ];
       expect(unplacedIssues([list("url", "note")], { allowed: items }, nowhere)).toEqual(nowhere);
     });

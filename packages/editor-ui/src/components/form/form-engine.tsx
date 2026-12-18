@@ -147,7 +147,11 @@ export function Form<V extends FormValues, Out>({
   useEffect(() => {
     if (attempts === 0) return undefined;
     const frame = requestAnimationFrame(() => {
-      root.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+      const marked = root.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+      // With none marked, the problems no field shows are where the person looks (#2612).
+      if (marked) marked.focus();
+      else
+        root.current?.querySelector("[data-form-problems]")?.scrollIntoView?.({ block: "nearest" });
     });
     return () => cancelAnimationFrame(frame);
   }, [attempts]);
@@ -268,7 +272,7 @@ export function Form<V extends FormValues, Out>({
   const unplaced = unplacedIssues(fields, form.values, issues);
   const general =
     unplaced.length === 0 ? null : (
-      <div role="alert" className="grid gap-0.5">
+      <div role="alert" data-form-problems className="grid gap-0.5">
         {unplaced.map((issue) => (
           <ErrorText key={`${issue.path.join(".")} ${issue.message}`} message={issue.message} />
         ))}

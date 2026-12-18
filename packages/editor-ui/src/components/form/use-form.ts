@@ -155,6 +155,10 @@ export function issueOf(field: FormField, issues: readonly FormIssue[]): string 
 const namingField = (message: string, label: string) =>
   message === t("form.error.empty") ? t("form.error.emptyNamed", { label }) : message;
 
+/** The keys of `field`'s path in the form's values: none for a field at the root (`""`). */
+const fieldKeys = (field: FormField) =>
+  (field.path ?? field.name).split(".").filter((part) => part !== "");
+
 /** Where a list's item shows `issue`, if it does: the item, and the field of it that shows it. */
 type ItemPlace = { readonly item: ListItem; readonly name: string; readonly label: string };
 
@@ -171,7 +175,7 @@ function itemPlaceOf(
   issue: FormIssue,
 ): ItemPlace | undefined {
   if (field.kind !== "list") return undefined;
-  const own = (field.path ?? field.name).split(".").filter((part) => part !== "");
+  const own = fieldKeys(field);
   const keys = issue.path;
   if (!own.every((part, at) => String(keys[at]) === part)) return undefined;
   const index = keys[own.length];
@@ -197,7 +201,7 @@ export function itemIssuesOf(
   items: readonly ListItem[],
   issues: readonly FormIssue[],
 ): Readonly<Record<string, Readonly<Record<string, string>>>> {
-  const own = (field.path ?? field.name).split(".").filter((part) => part !== "").length;
+  const own = fieldKeys(field).length;
   const found: Record<string, Record<string, string>> = {};
   const fieldsFirst = [
     ...issues.filter((issue) => issue.path.length > own + 1),
@@ -216,9 +220,10 @@ export function itemIssuesOf(
 
 /** Whether `field` shows `issue`: as its own, or a list's at one of its items ({@link itemPlaceOf}). */
 function shows(field: FormField, values: FormValues, issue: FormIssue): boolean {
-  if (!concerns(field, issue)) return false;
-  if (field.kind !== "list" || patternOf(issue.path) === (field.path ?? field.name)) return true;
-  return itemPlaceOf(field, itemsOf(values[field.name]), issue) !== undefined;
+  return (
+    issueOf(field, [issue]) !== undefined ||
+    itemPlaceOf(field, itemsOf(values[field.name]), issue) !== undefined
+  );
 }
 
 /**

@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import userEvent from "@testing-library/user-event";
 import { reason, t } from "@webforge/i18n";
 import { useState } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { z } from "zod";
 import { Dialog, DialogContent } from "../ui/dialog.js";
 import { FormDialog, FormPane } from "./form-dialog.js";
@@ -857,6 +857,8 @@ describe("FormDialog (2.21, B4)", () => {
       toModel: (values) => values,
     };
     const onSave = vi.fn();
+    const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
+    onTestFinished(() => scrolled.mockRestore());
     render(
       <FormDialog
         open
@@ -873,7 +875,12 @@ describe("FormDialog (2.21, B4)", () => {
     expect(onSave).not.toHaveBeenCalled();
     const said = screen.getAllByRole("alert").map((alert) => alert.textContent);
     expect(said).toContain(t("ui.form.fixErrors"));
-    expect(said).toContain("These hours overlap");
+    // Once, above the fields: it doesn't say which of the item's fields, so none is marked.
+    expect(said.filter((text) => text === "These hours overlap")).toHaveLength(1);
+    expect(document.querySelectorAll('[aria-invalid="true"]')).toHaveLength(0);
+    // With nothing to focus, Save brings the problems above the fields into view.
+    await waitFor(() => expect(scrolled).toHaveBeenCalled());
+    expect(scrolled.mock.contexts.at(-1)).toHaveProperty("textContent", "These hours overlap");
   });
 
   it("keeps a held Save off, saying why, until the values can be saved (#1756)", async () => {
