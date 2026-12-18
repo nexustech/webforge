@@ -45,6 +45,57 @@ const settings: FormSpec<FormValues, unknown> = {
   toModel: (values) => values,
 };
 
+/**
+ * Opening hours, a list whose items have two fields, as Site Settings' are. Its check finds the
+ * first two sets of hours overlapping: a problem about the items themselves, not either field.
+ */
+const hours: FormSpec<FormValues, unknown> = {
+  fields: [
+    {
+      kind: "list",
+      name: "hours",
+      label: "Opening hours",
+      itemLabel: "Hours",
+      addLabel: "Add Hours",
+      removeLabel: (name) => `Delete ${name}`,
+      itemFields: [
+        { kind: "text", name: "days", label: "Days" },
+        { kind: "text", name: "times", label: "Times" },
+      ],
+    },
+  ],
+  schema: z.object({ hours: z.array(z.object({ days: z.string(), times: z.string() })) }),
+  check: () => [{ path: ["hours", 1], message: "These hours overlap the ones above." }],
+  toModel: (values) => values,
+};
+
+/** Links to the business's profiles elsewhere, each a name and a web address, as Site Settings' are. */
+const profiles: FormSpec<FormValues, unknown> = {
+  fields: [
+    {
+      kind: "list",
+      name: "profiles",
+      label: "Social profiles",
+      itemLabel: "Profile",
+      addLabel: "Add Profile",
+      removeLabel: (name) => `Delete ${name}`,
+      itemFields: [
+        { kind: "text", name: "name", label: "Name" },
+        { kind: "text", name: "url", label: "Address" },
+      ],
+    },
+  ],
+  schema: z.object({
+    profiles: z.array(
+      z.object({
+        name: z.string(),
+        url: z.string().startsWith("https://", "Use a web address starting with https://."),
+      }),
+    ),
+  }),
+  toModel: (values) => values,
+};
+
 const meta = {
   title: "Base/FormDialog",
   component: FormDialog,
@@ -99,6 +150,59 @@ export const InvalidOnSave: Story = {
     },
     groupsLabel: "Site Settings sections",
     size: "lg",
+  },
+  play: ({ canvasElement }) => {
+    canvasElement.ownerDocument.querySelector<HTMLButtonElement>("button[type=submit]")?.click();
+  },
+};
+
+/**
+ * A list item's address changed and left for its name, in the same item: its problem shows under
+ * it, before any Save, as a field's does (UR-3, #2617).
+ */
+export const ItemInvalidOnLeaving: Story = {
+  args: {
+    title: "Social Profiles",
+    description: "Where the business is, elsewhere on the web.",
+    confirm: "Save",
+    spec: profiles,
+    initial: {
+      profiles: [{ id: "shop", name: "Shop", url: "https://shop.example" }],
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const document = canvasElement.ownerDocument;
+    document.querySelector<HTMLButtonElement>('[data-list-row="shop"]')?.click();
+    // A frame later, once the item has opened.
+    await new Promise((done) => requestAnimationFrame(done));
+    const address = document.querySelector<HTMLInputElement>('[data-item-field="url"] input');
+    const name = document.querySelector<HTMLInputElement>('[data-item-field="name"] input');
+    if (address === null || name === null) throw new Error("No profile's fields");
+    // As typing does: the value, then the event React listens for.
+    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+    set?.call(address, "shop.example");
+    address.dispatchEvent(new Event("input", { bubbles: true }));
+    // Then left for its name, as Shift+Tab does.
+    address.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: name }));
+  },
+};
+
+/**
+ * A refused Save whose problem is about a list's item, not one of its fields: it shows above the
+ * fields, and the footer says what to fix (#2612, #2617).
+ */
+export const ItemProblemOnSave: Story = {
+  args: {
+    title: "Opening Hours",
+    description: "When the business is open, on the site's Contact section.",
+    confirm: "Save",
+    spec: hours,
+    initial: {
+      hours: [
+        { id: "weekdays", days: "Monday to Friday", times: "9am to 5pm" },
+        { id: "friday", days: "Friday", times: "4pm to 8pm" },
+      ],
+    },
   },
   play: ({ canvasElement }) => {
     canvasElement.ownerDocument.querySelector<HTMLButtonElement>("button[type=submit]")?.click();
