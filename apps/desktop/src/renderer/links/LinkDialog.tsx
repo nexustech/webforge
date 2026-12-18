@@ -127,8 +127,10 @@ function linkSchema(asksLabel: boolean): FormSchema<LinkOutput> {
             }
             const own = MESSAGES[pathKey(issue.path)];
             const tooLong = issue.code === "too_big";
+            // Zod's issue as it is, its code and limit with it, so the form can say "too long"
+            // from the limit (#2231).
             return {
-              path: issue.path,
+              ...issue,
               message: own === undefined || tooLong ? issue.message : t(own),
             };
           }),
@@ -375,17 +377,11 @@ function linkSpec(
     // Another page has other sections: its top first.
     adjust: (next, previous) => (next.pageId === previous.pageId ? next : { ...next, section: "" }),
     // Save off, saying why, until the link can be made (#1756).
-    holdSave: (values, problems) => {
+    // A label or a subject too long is said by the form, from the schema's limit (#2231).
+    holdSave: (_values, problems) => {
       const first = problems[0];
       if (first === undefined) return false;
-      // Too long is said as such, not as a link not made yet: a label or a subject it opened with.
       const key = pathKey(first.path);
-      if (key === "label" && values.label.trim().length > MENU_LABEL_MAX) {
-        return reason("form.held.tooLong", { label: t("link.label"), max: MENU_LABEL_MAX });
-      }
-      if (key === "link.subject" && values.subject.trim().length > EMAIL_SUBJECT_MAX) {
-        return reason("form.held.tooLong", { label: t("link.subject"), max: EMAIL_SUBJECT_MAX });
-      }
       const held: Readonly<Partial<Record<string, (typeof HELD)[keyof typeof HELD]>>> = HELD;
       return reason(held[key] ?? "link.held.other");
     },

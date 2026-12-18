@@ -60,7 +60,12 @@ export type {
   FormSpec,
   FormValues,
 } from "./components/form/form-spec.js";
-export { type FormState, useForm } from "./components/form/use-form.js";
+export {
+  checkForm,
+  type FormState,
+  optionalAsSaid,
+  useForm,
+} from "./components/form/use-form.js";
 export {
   type MenuDialogHandlers,
   useMenuDialog,

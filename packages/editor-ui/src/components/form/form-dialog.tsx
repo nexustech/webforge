@@ -17,7 +17,7 @@ import {
 import { LoadingSpinner, useShownAfterDelay } from "../ui/loading.js";
 import { Form } from "./form-engine.js";
 import type { FormSpec, FormValues } from "./form-spec.js";
-import { useForm } from "./use-form.js";
+import { heldTooLong, useForm } from "./use-form.js";
 
 /** Props of {@link FormDialog}. */
 export type FormDialogProps<V extends FormValues, Out> = {
@@ -260,8 +260,13 @@ function FormDialogBody<V extends FormValues, Out>({
   const saving = useRef(false);
   const [underWay, setUnderWay] = useState(false);
   const busy = useShownAfterDelay(underWay);
-  // Why Save is held, if the form holds it: `false` while it can save.
-  const held = spec.holdSave?.(form.values, form.problems);
+  // Why Save is held, if the form holds it: `false` while it can save. A text too long is said
+  // alike in every such form, from the schema's limit (#2231); the rest is the form's own.
+  const held =
+    spec.holdSave === undefined
+      ? undefined
+      : (heldTooLong(spec, form.values, form.problems) ??
+        spec.holdSave(form.values, form.problems));
   const refusal =
     refusedFor !== undefined && sameJson(refusedFor.values, form.values)
       ? refusedFor.refusal.message
