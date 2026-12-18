@@ -113,7 +113,7 @@ export type ComponentDef = {
   /**
    * The pictures it draws behind its content (#670): a section's background image (2.26), which
    * {@link defineSection} adds, and a Hero's image in its background layout. Text on one isn't
-   * measured for contrast, as a picture's colours can't be known ({@link drawsPictureBehind}).
+   * measured for contrast, as a picture's colours can't be known (`drawsPictureBehind`, `picture-behind.ts`).
    */
   readonly pictureBehind?: readonly PictureBehind[];
   /**
