@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import userEvent from "@testing-library/user-event";
 import { reason, t } from "@webforge/i18n";
 import { useState } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { z } from "zod";
 import { Dialog, DialogContent } from "../ui/dialog.js";
 import { FormDialog, FormPane } from "./form-dialog.js";
@@ -829,6 +829,58 @@ describe("FormDialog (2.21, B4)", () => {
       await waitFor(() => expect(document.activeElement, how).toBe(name));
       cleanup();
     }
+  });
+
+  it("marks every problem a refused Save points to, one about a whole item too (#2612)", async () => {
+    type Hours = { readonly hours: readonly { id: string; opens: string; closes: string }[] };
+    // A problem about the item itself, which has two fields: it doesn't say which.
+    const hoursSpec: FormSpec<Hours, Hours> = {
+      fields: [
+        {
+          kind: "list",
+          name: "hours",
+          label: "Opening hours",
+          itemLabel: "Hours",
+          addLabel: "Add Hours",
+          removeLabel: (name) => `Remove ${name}`,
+          itemFields: [
+            { kind: "text", name: "opens", label: "Opens" },
+            { kind: "text", name: "closes", label: "Closes" },
+          ],
+        },
+      ],
+      schema: {
+        "~standard": {
+          validate: () => ({ issues: [{ path: ["hours", 0], message: "These hours overlap" }] }),
+        },
+      },
+      toModel: (values) => values,
+    };
+    const onSave = vi.fn();
+    const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
+    onTestFinished(() => scrolled.mockRestore());
+    render(
+      <FormDialog
+        open
+        title="Contact"
+        confirm="Save"
+        spec={hoursSpec}
+        initial={{ hours: [{ id: "a", opens: "09:00", closes: "17:00" }] }}
+        onSave={onSave}
+        onCancel={vi.fn()}
+      />,
+    );
+    await userEvent.setup({ delay: null }).click(screen.getByRole("button", { name: "Save" }));
+
+    expect(onSave).not.toHaveBeenCalled();
+    const said = screen.getAllByRole("alert").map((alert) => alert.textContent);
+    expect(said).toContain(t("ui.form.fixErrors"));
+    // Once, above the fields: it doesn't say which of the item's fields, so none is marked.
+    expect(said.filter((text) => text === "These hours overlap")).toHaveLength(1);
+    expect(document.querySelectorAll('[aria-invalid="true"]')).toHaveLength(0);
+    // With nothing to focus, Save brings the problems above the fields into view.
+    await waitFor(() => expect(scrolled).toHaveBeenCalled());
+    expect(scrolled.mock.contexts.at(-1)).toHaveProperty("textContent", "These hours overlap");
   });
 
   it("says a text too long itself, from the schema's limit, before the form's own reason (#2231)", async () => {
