@@ -207,7 +207,10 @@ export function Form<V extends FormValues, Out>({
       error={issueOf(field, issues)}
       reserveError={form.spec.reserveErrorRoom === true && field.kind !== "toggle"}
       {...(field.kind === "list"
-        ? { itemErrors: itemIssuesOf(field, itemsOf(form.values[field.name]), issues) }
+        ? {
+            itemErrors: itemIssuesOf(field, itemsOf(form.values[field.name]), issues),
+            problemsRevealed: form.attempts,
+          }
         : {})}
       renderers={renderers}
       // As the field says now, where it says: that can follow other fields. Else as first found.
@@ -217,13 +220,15 @@ export function Form<V extends FormValues, Out>({
         form.change(field.name, value);
         if (!TYPED[field.kind as FieldKind]) form.leave(field.name);
         // An item's field chosen whole, as a plain one's is, counts as left at once (#2617).
-        const edit = field.kind === "list" ? (value as ListChange) : undefined;
-        const sub =
-          edit?.type === "edit" && field.kind === "list"
-            ? field.itemFields.find((each) => each.name === edit.name)
-            : undefined;
-        if (edit?.type === "edit" && sub !== undefined && !TYPED[sub.kind as FieldKind]) {
-          form.leaveItem(field.name, edit.id, edit.name);
+        if (field.kind === "list") {
+          const edit = value as ListChange;
+          const sub =
+            edit.type === "edit"
+              ? field.itemFields.find((each) => each.name === edit.name)
+              : undefined;
+          if (edit.type === "edit" && sub !== undefined && !TYPED[sub.kind as FieldKind]) {
+            form.leaveItem(field.name, edit.id, edit.name);
+          }
         }
       }}
       onLeave={() => leave(field.name)}
@@ -548,6 +553,7 @@ function FormFieldRow({
   error,
   reserveError,
   itemErrors,
+  problemsRevealed,
   renderers,
   optional,
   onChange,
@@ -562,6 +568,7 @@ function FormFieldRow({
   readonly error: string | undefined;
   readonly reserveError: boolean;
   readonly itemErrors?: FieldRendererProps["itemErrors"];
+  readonly problemsRevealed?: number;
   readonly renderers: FieldRenderers;
   /** Whether it may be left empty, which its label says ({@link optionalOf}). */
   readonly optional: boolean;
@@ -585,6 +592,7 @@ function FormFieldRow({
         ...props,
         ...fieldOff(field.disabledReason),
         ...(itemErrors === undefined ? {} : { itemErrors }),
+        ...(problemsRevealed === undefined ? {} : { problemsRevealed }),
         field,
         value,
         onChange,

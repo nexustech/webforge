@@ -1307,6 +1307,90 @@ describe("a list item's problem as its field is left (UR-3, #2617)", () => {
     expect(await screen.findByText("These hours overlap")).toBeTruthy();
   });
 
+  it("keeps open what the click that left an item opened, then opens the first at fault on Save", async () => {
+    const user = setUpLinks([shop, { id: "c", name: "Cafe", url: "https://cafe.example" }]);
+    const expanded = () =>
+      [...document.querySelectorAll<HTMLElement>("[data-list-row]")].map((row) => [
+        row.dataset.listRow,
+        row.getAttribute("aria-expanded"),
+      ]);
+    await openRow(user, "a");
+    const address = screen.getByLabelText("Address");
+    await user.clear(address);
+    await user.type(address, "shop");
+
+    // Left by a press on another item's row: that item opens, and the one left stays closed,
+    // its problem under its row.
+    await openRow(user, "c");
+    expect(await screen.findByText("Use a web address")).toBeTruthy();
+    expect(expanded()).toEqual([
+      ["a", "false"],
+      ["c", "true"],
+    ]);
+
+    // A Save shows every problem: the first item at fault opens, its problem by its field.
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(expanded()).toEqual([
+      ["a", "true"],
+      ["c", "false"],
+    ]);
+    expect(screen.getByLabelText("Address").getAttribute("aria-invalid")).toBe("true");
+  });
+
+  it("shows a choice's problem in an item as it's made, with no leaving", async () => {
+    type Plans = { readonly plans: readonly { id: string; size: string }[] };
+    const plansSpec: FormSpec<Plans, Plans> = {
+      fields: [
+        {
+          kind: "list",
+          name: "plans",
+          label: "Plans",
+          itemLabel: "Plan",
+          addLabel: "Add Plan",
+          removeLabel: (name) => `Remove ${name}`,
+          itemFields: [
+            {
+              kind: "select",
+              name: "size",
+              label: "Size",
+              options: [
+                { label: "Small", value: "s" },
+                { label: "Large", value: "l" },
+              ],
+            },
+          ],
+        },
+      ],
+      schema: {
+        "~standard": {
+          validate: (value) =>
+            (value as Plans).plans.some((plan) => plan.size === "l")
+              ? { issues: [{ path: ["plans", 0, "size"], message: "Large isn't offered yet" }] }
+              : { value: value as Plans },
+        },
+      },
+      toModel: (values) => values,
+    };
+    render(
+      <FormDialog
+        open
+        title="Plans"
+        confirm="Save"
+        spec={plansSpec}
+        initial={{ plans: [{ id: "a", size: "s" }] }}
+        onSave={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    const user = userEvent.setup({ delay: null });
+    await openRow(user, "a");
+    const size = screen.getByRole("combobox", { name: "Size" });
+    await user.selectOptions(size, "l");
+
+    expect(await screen.findByText("Large isn't offered yet")).toBeTruthy();
+    expect(size).toBe(document.activeElement);
+  });
+
   it("brings a problem about the list itself into view after a Save, as it can't be focused", async () => {
     const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
     onTestFinished(() => scrolled.mockRestore());

@@ -237,6 +237,12 @@ export type FieldRendererProps<K extends FieldKind = FieldKind> = FieldAvailabil
    */
   readonly itemErrors?: Readonly<Record<string, Readonly<Record<string, string>>>>;
   /**
+   * How many times its form has shown every problem (a Save, or a check before an action): as it
+   * changes, a list opens its first item at fault. A problem shown as a field is left opens
+   * nothing, or it would undo the click that left it (#2617).
+   */
+  readonly problemsRevealed?: number;
+  /**
    * The name of the field it draws, where the Edit panel draws one: a renderer that measures by
    * it (a colour field, whose text colours are checked on a gradient's two ends, CT-13).
    */

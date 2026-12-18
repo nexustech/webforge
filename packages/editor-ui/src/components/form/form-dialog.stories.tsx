@@ -179,11 +179,12 @@ export const ItemInvalidOnLeaving: Story = {
     const name = document.querySelector<HTMLInputElement>('[data-item-field="name"] input');
     if (address === null || name === null) throw new Error("No profile's fields");
     // As typing does: the value, then the event React listens for.
+    address.focus();
     const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
     set?.call(address, "shop.example");
     address.dispatchEvent(new Event("input", { bubbles: true }));
     // Then left for its name, as Shift+Tab does.
-    address.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: name }));
+    name.focus();
   },
 };
 

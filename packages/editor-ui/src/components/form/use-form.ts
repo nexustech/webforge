@@ -16,9 +16,10 @@ export type FormState<V extends FormValues, Out> = Pick<FormActions, "validate">
   readonly fields: readonly FormField[];
   /**
    * The problems to show now (UR-3, #1756): those of the fields the person has changed and then
-   * left, a list item's field included (#2617), as they are now, so each clears as it's corrected; after a Save, all of them, and after
-   * a `validate`, those it counts. Never one on a key of a field still being typed in, nor one of
-   * a field that started wrong and hasn't been changed.
+   * left, a list item's field included (#2617), as they are now, so each clears as it's
+   * corrected; after a Save, all of them, and after a `validate`, those it counts. Never one on a
+   * key of a field still being typed in, nor one of a field that started wrong and hasn't been
+   * changed.
    */
   readonly issues: readonly FormIssue[];
   /** Every problem the values have now, shown or not: why a held Save is off (`holdSave`). */
@@ -390,7 +391,8 @@ export function useForm<V extends FormValues, Out>(
   initial: V,
 ): FormState<V, Out> {
   // `touched`: the fields whose value changed; `left`: those of them the focus has since left.
-  // `leftItems`: the list items' fields left once changed, or in an item added ({@link itemFieldKey}).
+  // `leftItems`: the list items' fields left once changed, or in an item added
+  // ({@link itemFieldKey}).
   const [{ values, left, leftItems }, setState] = useState({
     values: initial,
     touched: new Set<string>(),
