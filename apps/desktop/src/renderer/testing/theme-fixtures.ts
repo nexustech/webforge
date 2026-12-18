@@ -1,6 +1,6 @@
 import { createStore } from "zustand/vanilla";
 import type { OwnTheme } from "../../shared/ipc/themes.js";
-import type { ItemCssServices } from "../editor/ItemCssView.js";
+import type { ItemCssServices } from "../editor/editing/ItemCssView.js";
 import { createOwnThemes, type OwnThemes } from "../editor/own-themes.js";
 import type { PreferencesStore } from "../shell/preferences-store.js";
 import type { ThemePanelDeps } from "../theme/register-theme-panel.js";

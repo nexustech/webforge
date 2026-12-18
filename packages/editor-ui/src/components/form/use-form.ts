@@ -186,57 +186,64 @@ export function issueOf(field: FormField, issues: readonly FormIssue[]): string 
 const namingField = (message: string, label: string) =>
   message === t("form.error.empty") ? t("form.error.emptyNamed", { label }) : message;
 
+/** The keys of `field`'s path in the form's values: none for a field at the root (`""`). */
+const fieldKeys = (field: FormField) =>
+  (field.path ?? field.name).split(".").filter((part) => part !== "");
+
 /** An item's field that a problem's path names: the item's position, the field's name and label. */
-type ItemFieldAt = {
-  readonly index: number;
-  readonly name: string;
-  readonly label: string | undefined;
-};
+type ItemFieldAt = { readonly index: number; readonly name: string; readonly label: string };
 
 /**
  * The item field of `field`, a list, that `path` names: `social.profiles.2.url` is the third
- * item's `url`. Undefined for a path outside the list, or about the list or an item as a whole.
+ * item's `url`. A path about the item itself (`allowedExternalUrls.0`, a list of plain values,
+ * #2612) names its field when it has only one; an item of several fields doesn't say which, so
+ * it names none. Undefined too for a path outside the list, about the list itself, or at a field
+ * an item doesn't have: such a problem shows above the form's fields ({@link unplacedIssues}).
  * One reading, for the field that shows a problem and the Save that names it (#2231).
  */
 export function itemFieldAt(
   field: FormField,
   path: readonly PropertyKey[],
 ): ItemFieldAt | undefined {
-  const own = (field.path ?? field.name).split(".").filter((part) => part !== "");
+  if (field.kind !== "list") return undefined;
+  const own = fieldKeys(field);
   const index = path[own.length];
-  const name = path[own.length + 1];
-  if (
-    typeof index !== "number" ||
-    name === undefined ||
-    !own.every((part, at) => String(path[at]) === part)
-  ) {
+  if (typeof index !== "number" || !own.every((part, at) => String(path[at]) === part)) {
     return undefined;
   }
-  const label =
-    field.kind === "list"
-      ? field.itemFields.find((each) => each.name === String(name))?.label
-      : undefined;
-  return { index, name: String(name), label };
+  const name = path[own.length + 1];
+  const [only, ...others] = field.itemFields;
+  const sub =
+    name === undefined
+      ? others.length === 0
+        ? only
+        : undefined
+      : field.itemFields.find((each) => each.name === String(name));
+  return sub === undefined ? undefined : { index, name: sub.name, label: sub.label };
 }
 
 /**
  * A list field's problems by item, as its renderer shows them: by the item's id, then the field's
- * name ({@link itemFieldAt}). Its first problem each.
+ * name ({@link itemFieldAt}). Its first problem each; a field's own before one about its item.
  */
 export function itemIssuesOf(
   field: FormField,
   items: readonly ListItem[],
   issues: readonly FormIssue[],
 ): Readonly<Record<string, Readonly<Record<string, string>>>> {
+  const own = fieldKeys(field).length;
   const found: Record<string, Record<string, string>> = {};
-  for (const issue of issues) {
+  const fieldsFirst = [
+    ...issues.filter((issue) => issue.path.length > own + 1),
+    ...issues.filter((issue) => issue.path.length <= own + 1),
+  ];
+  for (const issue of fieldsFirst) {
     const at = itemFieldAt(field, issue.path);
     const item = at === undefined ? undefined : items[at.index];
     if (at === undefined || item === undefined) continue;
     const byField = found[item.id] ?? {};
     // An item's empty field names itself too, as a form's does.
-    byField[at.name] ??=
-      at.label === undefined ? issue.message : namingField(issue.message, at.label);
+    byField[at.name] ??= namingField(issue.message, at.label);
     found[item.id] = byField;
   }
   return found;
@@ -264,9 +271,22 @@ export function heldTooLong<V extends FormValues>(
     : reason("form.held.tooLong", { label, max: first.maxLength });
 }
 
-/** The problems in `issues` that none of `fields` shows, which the form shows above them. */
-export const unplacedIssues = (fields: readonly FormField[], issues: readonly FormIssue[]) =>
-  issues.filter((issue) => !fields.some((field) => concerns(field, issue)));
+/** Whether `field` shows `issue`: as its own, or at an item's field ({@link itemFieldAt}). */
+function shows(field: FormField, values: FormValues, issue: FormIssue): boolean {
+  if (issueOf(field, [issue]) !== undefined) return true;
+  const at = itemFieldAt(field, issue.path);
+  return at !== undefined && itemsOf(values[field.name])[at.index] !== undefined;
+}
+
+/**
+ * The problems in `issues` that none of `fields` shows, which the form shows above them: so a Save
+ * that says "Fix the ones marked" always has one marked (#2612), whatever path a check gives.
+ */
+export const unplacedIssues = (
+  fields: readonly FormField[],
+  values: FormValues,
+  issues: readonly FormIssue[],
+) => issues.filter((issue) => !fields.some((field) => shows(field, values, issue)));
 
 /** The groups of the fields whose values differ between `before` and `after`, in the form's order. */
 export function changedGroups<V extends FormValues>(

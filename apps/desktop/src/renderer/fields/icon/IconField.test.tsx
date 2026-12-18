@@ -6,7 +6,7 @@ import { reason } from "@webforge/i18n";
 import type { NodeDoc } from "@webforge/model";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../../shared/starter-site.js";
-import { EditPanelHost } from "../../editor/EditPanelHost.js";
+import { EditPanelHost } from "../../editor/editing/EditPanelHost.js";
 import { currentPage } from "../../editor/editor-session.js";
 import { sessionWith } from "../../testing/fixtures.js";
 import { IconField } from "./IconField.js";

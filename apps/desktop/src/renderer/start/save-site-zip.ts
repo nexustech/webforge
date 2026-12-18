@@ -2,10 +2,8 @@ import { toast } from "@webforge/editor-ui";
 import { reason, t } from "@webforge/i18n";
 import type { SaveSiteZipResult } from "../../shared/ipc-contract.js";
 import { callMain } from "../call-main.js";
-import type { Area, WindowContext } from "../editor/areas.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { availability, type CommandRegistry } from "../shell/commands.js";
-import { siteSession } from "../storage/index.js";
 
 /** What the person is told once a copy is saved, or why it wasn't. */
 function tell(result: SaveSiteZipResult): void {
@@ -52,11 +50,3 @@ export function registerSaveSiteZipCommand(
     run,
   });
 }
-
-/** Save a Copy as ZIP…, after Export in the File menu. */
-export const saveSiteZipArea: Area<WindowContext> = {
-  id: "saveSiteZip",
-  register: ({ api, commands }) =>
-    // A copy of the site this page was loaded for (R6, #663).
-    registerSaveSiteZipCommand(commands, () => api.project.saveZip(siteSession())),
-};

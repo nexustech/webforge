@@ -7,7 +7,7 @@ import {
   type SiteDoc,
 } from "@webforge/model";
 import { useEffect, useRef, useState } from "react";
-import { ADVANCED_FIELDS, advancedFieldLabel } from "../editor/advanced-fields.js";
+import { ADVANCED_FIELDS, advancedFieldLabel } from "../editor/editing/advanced-fields.js";
 import { currentPage, type EditorSession, textSessionKey } from "../editor/editor-session.js";
 import { changedLabel, labelFor } from "../editor/labels.js";
 import { applyAnchor, type LinkFieldChange } from "../editor/link-change.js";

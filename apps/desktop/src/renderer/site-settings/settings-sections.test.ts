@@ -214,3 +214,50 @@ describe("Site Settings' Ask AI companies not to train on this site (6.15, CC-9)
     });
   });
 });
+
+describe("Site Settings' lists, each value labelled by its key (#2586)", () => {
+  const fields = () => {
+    const settings = defaultSiteSettings("Rosa's Bakery", "en");
+    const spec = siteSettingsSpec(settings, { images: [], imageUrl: () => "" });
+    const values = toSettingsForm(settings);
+    return typeof spec.fields === "function" ? spec.fields(values) : spec.fields;
+  };
+
+  it("lists the business types after Not chosen", () => {
+    const field = fields().find((each) => each.name === "businessType");
+    expect(
+      field?.kind === "select" ? field.options.map((option) => [option.value, option.label]) : [],
+    ).toEqual([
+      ["", "Not chosen"],
+      ["food", "Food and drink"],
+      ["beauty", "Beauty"],
+      ["trades", "Trades"],
+      ["services", "Services"],
+      ["creative", "Creative"],
+      ["shop", "Shop"],
+      ["personal", "Personal"],
+    ]);
+  });
+
+  it("lists the social networks, Other last", () => {
+    const profiles = fields().find((each) => each.name === "profiles");
+    const network =
+      profiles?.kind === "list"
+        ? profiles.itemFields.find((each) => each.name === "network")
+        : undefined;
+    expect(
+      network?.kind === "select"
+        ? network.options.map((option) => [option.value, option.label])
+        : [],
+    ).toEqual([
+      ["facebook", "Facebook"],
+      ["instagram", "Instagram"],
+      ["x", "X"],
+      ["linkedin", "LinkedIn"],
+      ["youtube", "YouTube"],
+      ["tiktok", "TikTok"],
+      ["github", "GitHub"],
+      ["custom", "Other"],
+    ]);
+  });
+});

@@ -2,7 +2,7 @@ import { toast } from "@webforge/editor-ui";
 import { reason, t } from "@webforge/i18n";
 import type { KeptCopyInfo, SaveKeptCopyResult } from "../../shared/ipc/project.js";
 import { callMain } from "../call-main.js";
-import type { Area, WindowContext } from "../editor/areas.js";
+import type { WindowContext } from "../editor/areas.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { availability, type CommandRegistry } from "../shell/commands.js";
 import { siteSession } from "../storage/index.js";
@@ -68,34 +68,31 @@ function registerKeptCopyCommand(
  * (rare, so never greyed out on every site): looked for as the window starts, and offered in a
  * toast when one is kept as this site is first changed.
  */
-export const keptCopyArea: Area<WindowContext> = {
-  id: "keptCopy",
-  register: ({ api, commands }) => {
-    let command: ReturnType<typeof registerKeptCopyCommand> | undefined;
-    let stopped = false;
-    /** Offers the copy, if the site has one: in the File menu, and when `announce`, in a toast. */
-    const offer = async (announce: boolean) => {
-      // The copy of the site this page was loaded for (R6, #663).
-      const kept = await api.project.keptCopy(siteSession());
-      if (stopped || kept.status !== "kept") return;
-      command ??= registerKeptCopyCommand(commands, () => api.project.saveKeptCopy(siteSession()));
-      const offered = command;
-      if (announce) {
-        toast(keptMessage(kept), {
-          description: t("site.keptCopy.keptDescription"),
-          action: { label: t("site.keptCopy.save"), onClick: () => void offered.run() },
-        });
-      }
-    };
-    // Only logged: looking for the copy is the window's own work, which nobody is waiting on.
-    const offerLogged = (announce: boolean) =>
-      void callMain(() => offer(announce), { context: "site.keptCopy" });
-    offerLogged(false);
-    const stop = api.app.onCopyKept(() => offerLogged(true));
-    return () => {
-      stopped = true;
-      stop();
-      command?.dispose();
-    };
-  },
-};
+export function connectKeptCopy({ api, commands }: Pick<WindowContext, "api" | "commands">) {
+  let command: ReturnType<typeof registerKeptCopyCommand> | undefined;
+  let stopped = false;
+  /** Offers the copy, if the site has one: in the File menu, and when `announce`, in a toast. */
+  const offer = async (announce: boolean) => {
+    // The copy of the site this page was loaded for (R6, #663).
+    const kept = await api.project.keptCopy(siteSession());
+    if (stopped || kept.status !== "kept") return;
+    command ??= registerKeptCopyCommand(commands, () => api.project.saveKeptCopy(siteSession()));
+    const offered = command;
+    if (announce) {
+      toast(keptMessage(kept), {
+        description: t("site.keptCopy.keptDescription"),
+        action: { label: t("site.keptCopy.save"), onClick: () => void offered.run() },
+      });
+    }
+  };
+  // Only logged: looking for the copy is the window's own work, which nobody is waiting on.
+  const offerLogged = (announce: boolean) =>
+    void callMain(() => offer(announce), { context: "site.keptCopy" });
+  offerLogged(false);
+  const stop = api.app.onCopyKept(() => offerLogged(true));
+  return () => {
+    stopped = true;
+    stop();
+    command?.dispose();
+  };
+}

@@ -222,3 +222,16 @@ describe("arrangeTemplates (UX-29)", () => {
     expect(arranged("shop", "name")).toEqual([]);
   });
 });
+
+describe("NewSiteDialog's sort order (#2586)", () => {
+  it("sorts the templates by name or by business type", async () => {
+    await render();
+    const sort = [...document.querySelectorAll<HTMLSelectElement>("select")].find(
+      (each) => each.labels?.[0]?.textContent === "Sort",
+    );
+    expect([...(sort?.options ?? [])].map((option) => [option.value, option.textContent])).toEqual([
+      ["name", "Name"],
+      ["category", "Business type"],
+    ]);
+  });
+});

@@ -1,12 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { Crumb } from "../editor/breadcrumbs.js";
 import { BREADCRUMB_LINE_CLASS, BreadcrumbSteps } from "../editor/CanvasBreadcrumbs.js";
-import { ColumnsTools } from "../editor/ColumnsToolbar.js";
-import { FooterTools } from "../editor/FooterToolbar.js";
-import { MobileMenuToggle } from "../editor/HeaderToolbar.js";
-import { HeadingLevelToolbar } from "../editor/HeadingToolbar.js";
-import { ListItemsToolbar } from "../editor/ListToolbar.js";
 import { LONG_NAMES } from "../testing/fixtures.js";
+import { ColumnsTools } from "../toolbars/ColumnsToolbar.js";
+import { FooterTools } from "../toolbars/FooterToolbar.js";
+import { MobileMenuToggle } from "../toolbars/HeaderToolbar.js";
+import { HeadingLevelToolbar } from "../toolbars/HeadingToolbar.js";
+import { ListItemsToolbar } from "../toolbars/ListToolbar.js";
 import { ElementToolbarRow } from "./ElementToolbarRow.js";
 
 /** The steps to the selected element: the page, its Section and the element. */

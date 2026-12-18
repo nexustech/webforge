@@ -6,7 +6,7 @@ import { templatesChannels } from "../shared/ipc/templates.js";
 import type { AppFeature, CallsFeature } from "./app-feature.js";
 import { registerDomain } from "./ipc.js";
 import { shippedTemplateReader, type TemplateReader } from "./new-site.js";
-import type { BriefTemplate } from "./site-brief.js";
+import type { BriefTemplate } from "./site/site-brief.js";
 
 /**
  * What New Site shows of a template (2.14a): never its content, which only main reads, but its
