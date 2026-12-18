@@ -526,7 +526,7 @@ describe("scaffold's refusals", () => {
       /src\/main\/mcpb exists already/,
     );
     // A feature with no contract of its own keeps its name too: the features are keyed by it.
-    for (const taken of ["Usage", "Backups"]) {
+    for (const taken of ["Preferences", "Backups"]) {
       expect(() => planFor("ipc-domain", taken, { root: REPO, reach: APP }), taken).toThrow(
         /APP_FEATURE_ORDER has \w+ already/,
       );
