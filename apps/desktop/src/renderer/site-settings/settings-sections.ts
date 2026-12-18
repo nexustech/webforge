@@ -308,10 +308,7 @@ function sections(media: SettingsMedia): readonly SettingsSection[] {
           width: "md",
           options: [
             { label: t("site.settings.businessType.none"), value: "" },
-            ...BUSINESS_TYPES.map((type) => ({
-              label: t(`template.category.${type}`),
-              value: type,
-            })),
+            ...optionsOf("template.category.", BUSINESS_TYPES),
           ],
         },
         // Its schema.org type, beside it (3.15, SEO-1).
@@ -374,10 +371,7 @@ function sections(media: SettingsMedia): readonly SettingsSection[] {
               kind: "select",
               name: "network",
               label: t("site.settings.network"),
-              options: SOCIAL_NETWORKS.map((network) => ({
-                label: t(`site.settings.network.${network}`),
-                value: network,
-              })),
+              options: optionsOf("site.settings.network.", SOCIAL_NETWORKS),
             },
             {
               kind: "text",
