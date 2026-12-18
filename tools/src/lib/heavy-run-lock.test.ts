@@ -670,9 +670,11 @@ describe("a port that accepts connections but never answers", () => {
     // The grace is first seen as past when a claim of the silent port ends, and only then does the
     // scan find the run: waited for, not a fixed time, since on a busy machine each claim's three
     // tries take longer than the half second they take here (#2620).
-    await expect.poll(() => told.past().length, { timeout: 20_000 }).toBeGreaterThan(0);
-    // Waited on, not skipped, and only once the grace was past.
-    expect(told.past().map((each) => each.waiting)).toEqual([{ kind: "running", runs: [other] }]);
+    // Waited on, not skipped: a timeout says what it was told instead (anti-pattern 20).
+    await expect
+      .poll(() => told.past().map((each) => each.waiting), { timeout: 20_000 })
+      .toEqual([{ kind: "running", runs: [other] }]);
+    // And only once the grace was past.
     expect(told.past()[0]?.after).toBeGreaterThanOrEqual(GRACE);
     expect(lock).toBeUndefined();
     busy = false;
@@ -722,7 +724,7 @@ describe("a port that accepts connections but never answers", () => {
     ]);
   });
 
-  it("stops the claim when it's the only port: every port is unusable", async () => {
+  it("stops the claim when it's the only port: every port is unusable", LONG, async () => {
     const port = await freePort();
     await server(port, undefined);
     const waiting = waitAndClaim(claimant("check"), {
