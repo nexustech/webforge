@@ -7,7 +7,7 @@ import { BEHAVIOUR_SCRIPTS } from "../behaviours.js";
 import { siteLibrary } from "../catalogue/index.js";
 import { openWindow, runBehaviour } from "../component-test-kit.test-helper.js";
 import { consentBannerHtml } from "../consent-banner.js";
-import { EDITOR_RENDER_CONTEXT } from "../library.js";
+import { EDITOR_RENDER_CONTEXT } from "../render-context.js";
 import { renderNodesToHtml } from "../render-static.js";
 
 describe("security review export-1: an element's Advanced attributes and the consent banner", () => {

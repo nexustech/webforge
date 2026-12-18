@@ -5,7 +5,7 @@ import {
   type SiteCollection,
 } from "@webforge/model";
 import { siteLibrary } from "../catalogue/index.js";
-import { EDITOR_RENDER_CONTEXT } from "../library.js";
+import { EDITOR_RENDER_CONTEXT } from "../render-context.js";
 import { renderNodesToHtml, renderPage } from "../render-static.js";
 import type { RenderContext, ResolvedImage } from "../schema.js";
 

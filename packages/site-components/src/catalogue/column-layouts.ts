@@ -1,6 +1,6 @@
 import { type Breakpoint, type Responsive, resolveResponsive } from "@webforge/model";
 import { createContext } from "react";
-import { responsiveClasses } from "../library.js";
+import { responsiveClasses } from "../responsive-classes.js";
 
 /** The fewest and the most columns a Columns element has (2.17's toolbar adds and removes them). */
 export const MIN_COLUMNS = 1;

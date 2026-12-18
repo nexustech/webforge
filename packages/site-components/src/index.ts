@@ -1,3 +1,4 @@
+export { withAdvanced } from "./advanced.js";
 export {
   APPEARANCE_FIELDS,
   APPEARANCE_GROUP,
@@ -13,6 +14,13 @@ export {
   sectionOverlay,
 } from "./background.js";
 export { BEHAVIOUR_SCRIPTS } from "./behaviours.js";
+export { boundText, linkValue, textValue, withSampleLinks } from "./bindings.js";
+export {
+  BOX_CLASS_SAFELIST,
+  boxPxRules,
+  boxTokenPixels,
+  underHeaderPxClasses,
+} from "./box-classes.js";
 export { ABOVE_THE_HEADER } from "./catalogue/announcement-bar.js";
 export type { ColumnLayout } from "./catalogue/column-layouts.js";
 export {
@@ -39,6 +47,8 @@ export {
   MAX_FOOTER_COLUMNS,
 } from "./catalogue/layout.js";
 export { hasElementRoot } from "./column-form.js";
+export type { ComponentDef, ComponentLibrary, ThemeControl } from "./component-def.js";
+export { fieldsHiddenBy, libraryFields } from "./component-def.js";
 export { consentBannerHtml } from "./consent-banner.js";
 export { videoEmbed } from "./embed.js";
 export { acceptsFieldValue, MAX_TEXT_LENGTH } from "./field-values.js";
@@ -46,33 +56,9 @@ export { boxFieldClasses, marginClasses, sectionPadding } from "./frame.js";
 export { secondOfOne } from "./held-once.js";
 export { ICON_NAMES, iconNameOf, isIconName, LucideIcon } from "./icons.js";
 export { belowHeaderOf, joinedHeaderOf } from "./joined-header.js";
-export type {
-  ComponentDef,
-  ComponentLibrary,
-  ThemeControl,
-} from "./library.js";
-export {
-  BOX_CLASS_SAFELIST,
-  boundText,
-  boxPxRules,
-  boxTokenPixels,
-  drawsPictureBehind,
-  EDITOR_RENDER_CONTEXT,
-  fieldsHiddenBy,
-  holdsOverfullSlot,
-  libraryFields,
-  linkValue,
-  overfillsSlots,
-  slotComponent,
-  textStylesOf,
-  textValue,
-  underHeaderPxClasses,
-  withAdvanced,
-  withLook,
-  withSampleLinks,
-} from "./library.js";
 export { ENLARGE_ATTRIBUTE, singleLightboxHtml } from "./lightbox.js";
 export { hrefFor } from "./links.js";
+export { textStylesOf, withLook } from "./looks.js";
 export { pageHeadings } from "./main-heading.js";
 export {
   entranceClasses,
@@ -92,7 +78,9 @@ export {
   pageLinksFor,
 } from "./navigation.js";
 export { partnersOf, shownValueOf } from "./partner-fields.js";
+export { drawsPictureBehind } from "./picture-behind.js";
 export { type EditPreviews, PREVIEW_ATTRIBUTE, samePreviews } from "./previews.js";
+export { EDITOR_RENDER_CONTEXT } from "./render-context.js";
 export type { RenderedPage } from "./render-static.js";
 export {
   behavioursUsedBy,
@@ -122,5 +110,6 @@ export type {
 } from "./schema.js";
 export { shownHeaderIn } from "./shown-header.js";
 export { siteContentFor, siteSnapshotFor } from "./site-content.js";
+export { holdsOverfullSlot, overfillsSlots, slotComponent } from "./slots.js";
 export { siteWithCleanRichText, withCleanRichText } from "./stored-rich-text.js";
 export { TEXT_COLOUR_FIELDS } from "./text-colour-fields.js";

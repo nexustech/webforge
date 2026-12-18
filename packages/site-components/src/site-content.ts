@@ -11,7 +11,7 @@ import {
   type SiteSnapshot,
   siteToSnapshot,
 } from "@webforge/model";
-import type { ComponentLibrary } from "./library.js";
+import type { ComponentLibrary } from "./component-def.js";
 import { documentsLinkedBy, mediaUsedBy } from "./render-static.js";
 
 /**

@@ -1,6 +1,11 @@
 import type { Breakpoint } from "@webforge/model";
 import { describe, expect, it } from "vitest";
-import { type DeviceClasses, mobileFirstClasses, rangeClasses } from "./responsive-classes.js";
+import {
+  type DeviceClasses,
+  mobileFirstClasses,
+  rangeClasses,
+  responsiveClasses,
+} from "./responsive-classes.js";
 
 /** Mobile's, Tablet's and Desktop's classes, each compared by its names joined. */
 const devices = (mobile: string, tablet: string, desktop: string): DeviceClasses[] =>
@@ -59,5 +64,23 @@ describe("rangeClasses (#1999)", () => {
     expect(rangeClasses(devices("", "py-24", "py-24"))).toEqual(["md:py-24"]);
     expect(rangeClasses(devices("py-8", "", "py-8"))).toEqual(["max-md:py-8", "lg:py-8"]);
     expect(rangeClasses(devices("", "", ""))).toEqual([]);
+  });
+});
+
+describe("responsiveClasses", () => {
+  it("responsiveClasses gives a plain value's classes alone", () => {
+    expect(responsiveClasses<string>("small", (value) => `py-${value}`)).toBe("py-small");
+  });
+
+  it("responsiveClasses builds mobile-first classes, prefixed only where a device differs", () => {
+    // Mobile falls back to Tablet, then Desktop.
+    const classes = (value: string | undefined) => (value === "large" ? "py-24" : "py-8");
+
+    expect(
+      responsiveClasses<string>({ $responsive: { desktop: "large", mobile: "small" } }, classes),
+    ).toBe("py-8 md:py-24");
+    expect(
+      responsiveClasses<string>({ $responsive: { desktop: "small", tablet: "large" } }, classes),
+    ).toBe("py-24 lg:py-8");
   });
 });

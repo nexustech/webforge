@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { siteLibrary } from "./catalogue/index.js";
 import { renderComponent } from "./component-test-kit.test-helper.js";
-import { EDITOR_RENDER_CONTEXT } from "./library.js";
+import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
 import type { RenderContext } from "./schema.js";
 
 // Every section in the catalogue, in each of its layouts, as placed (its defaults, starter items

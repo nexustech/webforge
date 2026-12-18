@@ -16,15 +16,10 @@ import {
   DIALOG_FIELDS,
 } from "./appearance.js";
 import { BEHAVIOUR_SCRIPTS } from "./behaviours.js";
+import { textValue } from "./bindings.js";
+import type { ComponentDef, ComponentLibrary, ComponentRenderProps } from "./component-def.js";
 import type { BusinessFact } from "./component-facts.js";
 import { isIconName } from "./icons.js";
-import {
-  type ComponentDef,
-  type ComponentLibrary,
-  type ComponentRenderProps,
-  slotComponent,
-  textValue,
-} from "./library.js";
 import type {
   BehaviourName,
   ComponentPlace,
@@ -34,6 +29,7 @@ import type {
   RenderPropsOf,
   ValuesOf,
 } from "./schema.js";
+import { slotComponent } from "./slots.js";
 import { PageHeadingHere, SectionTitleAppearance } from "./typography.js";
 
 /**

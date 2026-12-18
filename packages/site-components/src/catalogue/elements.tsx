@@ -2,19 +2,14 @@ import { componentReason, optionsOf, t } from "@webforge/i18n/components";
 import { type Breakpoint, hasLink, type Responsive, resolveResponsive } from "@webforge/model";
 import { createContext, type ReactNode, useContext } from "react";
 import { whereOwnColour } from "../appearance.js";
+import { boundImage, linkAttributes } from "../bindings.js";
+import { colorClass } from "../color-class.js";
 import { FooterColumnContext } from "../column-form.js";
+import type { ComponentDef } from "../component-def.js";
 import { defineComponent, LOOK_TARGET } from "../define.js";
 import { MARGIN_FIELD, marginClasses, PLAIN_TEXT_FIELD, SectionWidthContext } from "../frame.js";
-import { FOOTER_COLUMN } from "../hidden-fields.js";
+import { FOOTER_COLUMN, onAnyDevice } from "../hidden-fields.js";
 import { isIconName, LucideIcon } from "../icons.js";
-import {
-  boundImage,
-  type ComponentDef,
-  colorClass,
-  linkAttributes,
-  onAnyDevice,
-  responsiveClasses,
-} from "../library.js";
 import { ENLARGE_ATTRIBUTE } from "../lightbox.js";
 import { LOGO_HEIGHTS, LOGO_SIZES } from "../logo-sizes.js";
 import {
@@ -31,6 +26,7 @@ import {
 import { Picture, pictureRatio, placedPicture } from "../picture.js";
 import { opensLarger, PICTURE_LINK_FIELD, pictureLinkAttributes } from "../picture-link.js";
 import { PREVIEW_ATTRIBUTE } from "../previews.js";
+import { responsiveClasses } from "../responsive-classes.js";
 import type { FieldDef, ResolvedImage } from "../schema.js";
 import { starterItems } from "../section-items.js";
 import { SocialLogo, socialName } from "../social-icons.js";

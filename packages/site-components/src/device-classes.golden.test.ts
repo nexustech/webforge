@@ -1,7 +1,8 @@
 import type { BoxValue } from "@webforge/model";
 import { describe, expect, it } from "vitest";
 import { perDevice } from "./appearance.js";
-import { boxClasses, responsiveClasses } from "./library.js";
+import { boxClasses } from "./box-classes.js";
+import { responsiveClasses } from "./responsive-classes.js";
 
 // The classes a value set per device gives (#1999), over a grid of values: a change to how they're
 // built must leave every line as it was.

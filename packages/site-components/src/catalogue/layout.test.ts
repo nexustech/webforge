@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fieldsHiddenBy } from "../library.js";
+import { fieldsHiddenBy } from "../component-def.js";
 import { siteLibrary } from "./index.js";
 
 describe("the Header's Highlight the section in view (5.10b, GA10-1)", () => {

@@ -17,7 +17,7 @@ import {
   hiddenFieldsOf,
   hideableFieldsOf,
 } from "./catalogue-data.js";
-import type { ComponentDef } from "./library.js";
+import type { ComponentDef } from "./component-def.js";
 
 /** The styling fields every section and element has: the Appearance group's and the dialog's. */
 const STYLING = { ...APPEARANCE_FIELDS, ...DIALOG_FIELDS };

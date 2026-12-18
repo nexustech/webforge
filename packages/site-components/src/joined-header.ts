@@ -1,7 +1,8 @@
 import type { NodeDoc } from "@webforge/model";
 import { appearanceColourClasses, backgroundColoursOf, hasOwnBackground } from "./appearance.js";
 import { backgroundText, hasBackground, overlayOf } from "./background.js";
-import { type ComponentLibrary, withLook } from "./library.js";
+import type { ComponentLibrary } from "./component-def.js";
+import { withLook } from "./looks.js";
 import { drawsPictureBehind } from "./picture-behind.js";
 import type { DarkGrounds, JoinedHeader, RenderContext } from "./schema.js";
 

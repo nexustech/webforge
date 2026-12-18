@@ -1,7 +1,8 @@
 import type { NodeDoc } from "@webforge/model";
 import { describe, expect, it } from "vitest";
+import { withSampleLinks } from "./bindings.js";
 import { siteLibrary } from "./catalogue/index.js";
-import { EDITOR_RENDER_CONTEXT, withSampleLinks } from "./library.js";
+import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
 import { renderNodesToHtml } from "./render-static.js";
 import type { RenderContext } from "./schema.js";
 

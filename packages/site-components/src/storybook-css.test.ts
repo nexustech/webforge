@@ -3,9 +3,10 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import sourcesCss from "../.storybook/sources.css?raw";
 import { APPEARANCE_FIELDS, appearanceBoxClasses } from "./appearance.js";
+import { boxClasses } from "./box-classes.js";
 import { COLUMN_LAYOUT_CLASS, COLUMN_LAYOUTS } from "./catalogue/column-layouts.js";
 import { SECTION_PADDING } from "./frame.js";
-import { boxClasses, responsiveClasses } from "./library.js";
+import { responsiveClasses } from "./responsive-classes.js";
 
 /** Every class an `@source inline("…")` pattern stands for, its `{a,b}` groups expanded. */
 function expand(pattern: string): string[] {

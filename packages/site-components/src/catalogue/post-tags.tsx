@@ -1,7 +1,7 @@
 import { t } from "@webforge/i18n/components";
+import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
 import { MARGIN_FIELD, marginClasses } from "../frame.js";
-import type { ComponentDef } from "../library.js";
 
 /**
  * Post tags (6.10b): the tags of the post the page is, each a link to the page listing its posts
