@@ -2,8 +2,8 @@ import { clipboardChannels } from "../shared/ipc/clipboard.js";
 import type { CallsFeature } from "./app-feature.js";
 import type { ElementClipboard } from "./clipboard.js";
 import { registerDomain } from "./ipc.js";
-import { importMediaFiles } from "./media-import.js";
-import { importFilesAt } from "./media-ipc.js";
+import { importMediaFiles } from "./media/media-import.js";
+import { importFilesAt } from "./media/media-ipc.js";
 import type { ProjectSession } from "./project-session.js";
 import { staleFailure, withSite } from "./with-site.js";
 

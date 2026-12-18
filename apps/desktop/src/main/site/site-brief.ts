@@ -14,7 +14,7 @@ import {
   type SiteBrief,
   siteBriefSchema,
 } from "../../shared/ipc/ai.js";
-import type { AiWindow } from "../ai-ipc.js";
+import type { AiWindow } from "../ai-apps/ai-ipc.js";
 import { registerDomain } from "../ipc.js";
 import { businessKindKey, categoryKey, templateNameKey } from "../main-strings.js";
 import { sendEvent } from "../send-event.js";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { UsageLists, UsageSummaryData } from "../main/usage-summary.js";
+import type { UsageLists, UsageSummaryData } from "../main/usage/usage-summary.js";
 import { USAGE_COMMANDS } from "../shared/usage.js";
 import {
   formatTotals,

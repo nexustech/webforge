@@ -8,7 +8,7 @@ import type {
 } from "../../shared/ipc/assistant.js";
 import type { AssistantService } from "../assistant-ipc.js";
 import { logFailure } from "../log.js";
-import { recordUsage } from "../usage.js";
+import { recordUsage } from "../usage/usage.js";
 import type {
   AssistantHeld,
   AssistantHeldOptions,

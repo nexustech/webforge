@@ -1,4 +1,4 @@
-import type { ClaudeExtensions } from "../claude-extension.js";
+import type { ClaudeExtensions } from "../ai-apps/claude-extension.js";
 import type { ClientInstall } from "./types.js";
 
 /**

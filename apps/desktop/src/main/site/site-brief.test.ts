@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ANSWER_WITHIN_MS, aiInternalChannels, type BriefOutcome } from "../../shared/ipc/ai.js";
-import type { AiWindow } from "../ai-ipc.js";
+import type { AiWindow } from "../ai-apps/ai-ipc.js";
 import { fakeIpc, trustedSender } from "../fake-ipc.test-helper.js";
 import { type BriefTemplate, briefProblem, createSiteBriefs, siteChoices } from "./site-brief.js";
 

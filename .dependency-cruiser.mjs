@@ -122,6 +122,41 @@ export default {
       to: { path: "^apps/desktop/src/main/preview/" },
     },
     {
+      name: "main-usage-not-to-features",
+      severity: "error",
+      comment:
+        "main/'s folders import one way (#2005): the features count their use through usage/, so usage/ imports none of them. Its tests may: usage-never-recorded.test.ts reads what each records.",
+      from: {
+        path: "^apps/desktop/src/main/usage/",
+        pathNot: "\\.test\\.ts$",
+      },
+      to: { path: "^apps/desktop/src/main/(ai-apps|assistant|export|media|preview|publish)/" },
+    },
+    {
+      name: "main-ai-apps-not-to-assistant",
+      severity: "error",
+      comment:
+        "main/'s folders import one way (#2005): the assistant's tests check it against the AI apps' MCP server, so ai-apps/ never imports assistant/.",
+      from: { path: "^apps/desktop/src/main/ai-apps/" },
+      to: { path: "^apps/desktop/src/main/assistant/" },
+    },
+    {
+      name: "main-site-not-to-media",
+      severity: "error",
+      comment:
+        "main/'s folders import one way (#2005): media/ stores an import through site/'s site-media, so site/ never imports media/.",
+      from: { path: "^apps/desktop/src/main/site/" },
+      to: { path: "^apps/desktop/src/main/media/" },
+    },
+    {
+      name: "main-export-not-to-publish",
+      severity: "error",
+      comment:
+        "main/'s folders import one way (#2005): publish/ builds the site through export/'s worker, so export/ never imports publish/.",
+      from: { path: "^apps/desktop/src/main/export/" },
+      to: { path: "^apps/desktop/src/main/publish/" },
+    },
+    {
       name: "no-electron-remote",
       severity: "error",
       comment: "@electron/remote is banned; use the typed preload API.",
@@ -311,7 +346,9 @@ export default {
         path: "^apps/desktop/src/",
         pathNot: [
           "\\.test\\.tsx?$",
-          "^apps/desktop/src/main/(app|publish-secrets|ai-apps|publish-destinations-ipc)\\.ts$",
+          "^apps/desktop/src/main/app\\.ts$",
+          "^apps/desktop/src/main/publish/(publish-secrets|publish-destinations-ipc)\\.ts$",
+          "^apps/desktop/src/main/ai-apps/ai-apps\\.ts$",
           "^apps/desktop/src/main/assistant/(assistant-service|assistant-providers|assistant-keys|endpoint)\\.ts$",
         ],
       },

@@ -2,7 +2,7 @@ import { assistantChannels } from "../shared/ipc/assistant.js";
 import type { ImplOf } from "../shared/ipc-api.js";
 import type { CallsFeature } from "./app-feature.js";
 import { registerDomain } from "./ipc.js";
-import { recordUsage } from "./usage.js";
+import { recordUsage } from "./usage/usage.js";
 
 /**
  * What main does for the `assistant` domain (ADR 0026 §7): a handler for each of the panel's calls,

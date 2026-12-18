@@ -24,7 +24,7 @@ import { nameWords } from "./diagnostic-names.js";
 
 /**
  * Every name the usage summary counts by, for each count (#1447): the same lists main counts from
- * (`main/usage-summary.ts`), so a name added to one without words fails here.
+ * (`main/usage/usage-summary.ts`), so a name added to one without words fails here.
  */
 const NAMES: readonly (readonly [DiagnosticCount, readonly string[]])[] = [
   ["sites.started", SITE_STARTS],
