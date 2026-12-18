@@ -4,14 +4,14 @@ import type { App, BrowserWindow, Menu, Session, Shell, WebContents } from "elec
 import { appChannels, appEvents } from "../shared/ipc/app.js";
 import type { AppFeature, CallsFeature } from "./app-feature.js";
 import { applicationMenu, runMenuCommand } from "./app-menu.js";
+import { reportFeature } from "./diagnostics/report-ipc.js";
+import type { ReportCalls } from "./diagnostics/report-problem.js";
 import { failureLogFeature } from "./failure-ipc.js";
 import { guidesFeature } from "./guides.js";
 import { helpFeature } from "./help-ipc.js";
 import type { HelpWindows } from "./help-window.js";
 import { registerDomain } from "./ipc.js";
 import { licenceFiles, licencesFeature } from "./licences.js";
-import { reportFeature } from "./report-ipc.js";
-import type { ReportCalls } from "./report-problem.js";
 import { sendEvent } from "./send-event.js";
 import { spellCheckFeature } from "./spellcheck.js";
 
@@ -107,7 +107,7 @@ export function appCallsFeature(deps: AppCallsDeps): AppFeature {
         helpFeature({ help: deps.helpWindows, openExternal }),
         reportFeature({
           calls: () => {
-            report ??= import("./report-problem.js").then((loaded) =>
+            report ??= import("./diagnostics/report-problem.js").then((loaded) =>
               loaded.createReportCalls({
                 ...loaded.reportParts(deps.mainWindow, deps.reportDialogs),
                 version: deps.app.getVersion(),

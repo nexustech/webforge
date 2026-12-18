@@ -1,7 +1,10 @@
 import { optionsOf, t } from "@webforge/i18n/components";
 import { itemBindingOf, PADDED_COLUMN_CLASS } from "@webforge/model";
 import { use } from "react";
+import { boundText } from "../bindings.js";
+import { colorClass } from "../color-class.js";
 import { FooterColumnContext } from "../column-form.js";
+import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
 import {
   contentWidthClass,
@@ -10,13 +13,13 @@ import {
   marginClasses,
   sectionPadding,
 } from "../frame.js";
-import { boundText, type ComponentDef, colorClass, responsiveClasses } from "../library.js";
 import {
   ENTRANCE_FIELDS,
   entranceAttributes,
   entranceBehaviours,
   entranceClasses,
 } from "../motion.js";
+import { responsiveClasses } from "../responsive-value-classes.js";
 import { BODY_TEXT_CLASSES, TITLE_CLASSES } from "../typography.js";
 
 const SIZES = ["large", "medium", "small"] as const;

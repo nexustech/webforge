@@ -77,7 +77,7 @@ Enforced in CI by dependency-cruiser (`pnpm deps`). The main rules are below; `.
 - **Only `packages/engine` imports Puck.** **Only `editor-ui` + renderer import shadcn/ui.**
 - Renderer code never imports Node built-ins or `electron` (only the typed `window.webforge` preload API), and nor do the packages it uses (`model`, `history`, `engine`, `site-components`, `themes`, `editor-ui`, `i18n`, `commands`, `site-check`, `help`). It never imports `pipeline`, `storage` or `publish`. Main and preload never import React.
 - The build worker (`apps/desktop/src/worker/`) imports nothing of `main/` (`worker-not-to-main`); what both need is in `shared/`.
-- A publish secret reaches the keychain's credential store only through `main/publish-secrets.ts` (and `ai-apps.ts`, for its own MCP keys), tied to where it was typed for (`publish-secrets-only-through-publish-secrets`, S2, S38).
+- A publish secret reaches the keychain's credential store only through `main/publish/publish-secrets.ts` (and `main/ai-apps/ai-apps.ts`, for its own MCP keys), tied to where it was typed for (`publish-secrets-only-through-publish-secrets`, S2, S38).
 - A renderer area (`renderer/<area>/`) uses another only through that area's `index.ts`, and `editor/` imports no area ([extending](../docs/extending.md#areas-and-the-composition-root)).
 - Packages never import an app, and import other packages only through their entry point (`@webforge/<name>`). `test-utils` is for tests only.
 - `site-components` must not import editor packages. Its components must render with `renderToStaticMarkup` without browser globals.

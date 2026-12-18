@@ -1,8 +1,8 @@
 import { t } from "@webforge/i18n/components";
 import { httpsAddress } from "@webforge/model";
+import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
 import { MARGIN_FIELD, marginClasses } from "../frame.js";
-import type { ComponentDef } from "../library.js";
 import {
   ENTRANCE_FIELDS,
   entranceAttributes,

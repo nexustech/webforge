@@ -2,10 +2,11 @@ import stylesheets from "virtual:webforge-theme-css";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { type NodeDoc, pastedCopies, type ThemeTokens } from "@webforge/model";
 import { CURATED_THEMES_A, CURATED_THEMES_B, CURATED_THEMES_C } from "@webforge/themes";
+import { withSampleLinks } from "./bindings.js";
 import { ABOVE_THE_HEADER } from "./catalogue/announcement-bar.js";
 import { BELOW_THE_FOOTER } from "./catalogue/contact-buttons.js";
 import { siteLibrary, starterLayout } from "./catalogue/index.js";
-import { EDITOR_RENDER_CONTEXT, withSampleLinks } from "./library.js";
+import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
 import { renderNodesToHtml } from "./render-static.js";
 import type { RenderContext } from "./schema.js";
 

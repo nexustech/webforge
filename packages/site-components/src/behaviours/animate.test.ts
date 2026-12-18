@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { siteLibrary } from "../catalogue/index.js";
 import { openWindow, runBehaviour } from "../component-test-kit.test-helper.js";
-import { EDITOR_RENDER_CONTEXT } from "../library.js";
+import { EDITOR_RENDER_CONTEXT } from "../render-context.js";
 import { renderNodesToHtml } from "../render-static.js";
 
 // The "animate" behaviour (2.12, F-DS-5) on a page of three sections with an entrance: the first

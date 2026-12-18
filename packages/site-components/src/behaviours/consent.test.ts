@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { siteLibrary } from "../catalogue/index.js";
 import { openWindow, runBehaviour } from "../component-test-kit.test-helper.js";
 import { consentBannerHtml } from "../consent-banner.js";
-import { EDITOR_RENDER_CONTEXT } from "../library.js";
+import { EDITOR_RENDER_CONTEXT } from "../render-context.js";
 import { renderNodesToHtml } from "../render-static.js";
 
 // The "consent" behaviour (3.8, B4, B7): Google Analytics behind the consent banner, with a Video

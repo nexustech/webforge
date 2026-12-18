@@ -2,7 +2,7 @@ import { t } from "@webforge/i18n/main";
 import type { Net, Shell } from "electron";
 import { ASSISTANT_APP_ID } from "../shared/ipc/ai.js";
 import { type AssistantEvent, assistantEvents } from "../shared/ipc/assistant.js";
-import type { AiAppsFeature } from "./ai-apps-feature.js";
+import type { AiAppsFeature } from "./ai-apps/ai-apps-feature.js";
 import type { AppFeature } from "./app-feature.js";
 import {
   type AssistantServiceOptions,

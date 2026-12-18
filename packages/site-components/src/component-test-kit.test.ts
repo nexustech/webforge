@@ -6,7 +6,7 @@ import {
   renderComponent,
   runBehaviour,
 } from "./component-test-kit.test-helper.js";
-import { EDITOR_RENDER_CONTEXT } from "./library.js";
+import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
 import { renderNodesToHtml } from "./render-static.js";
 
 // The site components' test kit (#1982).

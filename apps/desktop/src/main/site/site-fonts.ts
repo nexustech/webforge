@@ -4,7 +4,7 @@ import { type CatalogueFont, FONT_CATALOGUE, fontFacesFor } from "@webforge/them
 import type { App, Net } from "electron";
 import type { ExportJob } from "../../shared/export-worker-protocol.js";
 import type { AppFeature } from "../app-feature.js";
-import { electronBundleFetch } from "../bundle-net.js";
+import { electronBundleFetch } from "../bundle/bundle-net.js";
 import { e2eSwitch } from "../e2e-hooks.js";
 import {
   createFontLibrary,

@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { AiAppsFeatureDeps } from "./ai-apps-feature.js";
+import type { AiAppsFeatureDeps } from "./ai-apps/ai-apps-feature.js";
 import { type AiFeaturesDeps, aiFeatures } from "./ai-features.js";
 import type { AssistantFeatureDeps } from "./assistant-feature.js";
 
@@ -8,7 +8,7 @@ const made = vi.hoisted(() => ({
   aiApps: undefined as AiAppsFeatureDeps | undefined,
   assistant: undefined as AssistantFeatureDeps | undefined,
 }));
-vi.mock("./ai-apps-feature.js", () => ({
+vi.mock("./ai-apps/ai-apps-feature.js", () => ({
   aiAppsFeature: (deps: AiAppsFeatureDeps) => {
     made.aiApps = deps;
     return { close: async () => undefined };

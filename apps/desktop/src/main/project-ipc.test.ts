@@ -14,7 +14,7 @@ import { createOpenQueue } from "./open-queue.js";
 import { type ProjectDeps, type ProjectDialogs, projectFeature } from "./project-ipc.js";
 import type { ProjectSession } from "./project-session.js";
 import { projectDepsForTest } from "./project-session.test-helper.js";
-import { setUsageSink, type UsageEvent } from "./usage.js";
+import { setUsageSink, type UsageEvent } from "./usage/usage.js";
 
 const tempDir = tempDirFactory();
 const project = {

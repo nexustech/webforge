@@ -2,6 +2,7 @@ import { optionsOf, t } from "@webforge/i18n/components";
 import { type SiteText, siteTextFor } from "@webforge/i18n/site-text";
 import { httpsAddress, type NodeDoc, newsletterUnset } from "@webforge/model";
 import { createContext, type ReactNode, useContext } from "react";
+import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
 import { FooterColumnTitle } from "../footer-column.js";
 import {
@@ -23,7 +24,6 @@ import {
   TEXT_FIELD,
   TITLE_FIELD,
 } from "../frame.js";
-import type { ComponentDef } from "../library.js";
 import {
   ENTRANCE_FIELDS,
   entranceAttributes,

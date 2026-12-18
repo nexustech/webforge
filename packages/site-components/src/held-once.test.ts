@@ -2,7 +2,7 @@ import type { NodeDoc } from "@webforge/model";
 import { describe, expect, it } from "vitest";
 import { siteLibrary } from "./catalogue/index.js";
 import { secondOfOne } from "./held-once.js";
-import { overfillsSlots } from "./library.js";
+import { overfillsSlots } from "./slots.js";
 
 const fieldsOf = (type: string) => siteLibrary.components[type]?.fields;
 const menu = (id: string): NodeDoc => ({ type: "MenuLinks", props: { id } });

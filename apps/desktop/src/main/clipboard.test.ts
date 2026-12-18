@@ -23,7 +23,7 @@ import {
   systemClipboard,
   webAddress,
 } from "./clipboard.js";
-import type { ImportFile } from "./media-import.js";
+import type { ImportFile } from "./media/media-import.js";
 
 const bytes = new Uint8Array([0xff, 0xd8, 0xff, 7]);
 const photo: ImageMeta = {

@@ -11,7 +11,7 @@ import type { SiteContent } from "../../shared/ipc/site.js";
 import type { AppFeature } from "../app-feature.js";
 import { registerDomain } from "../ipc.js";
 import { log, logFailure } from "../log.js";
-import { recordUsage } from "../usage.js";
+import { recordUsage } from "../usage/usage.js";
 import type { CaptureKind, PageCapture } from "./page-capture.js";
 import { isCurrent, type PreviewDeps, pageUrl } from "./preview-deps.js";
 import { buildOnce, createDrawing, type RenderOptions } from "./preview-drawing.js";
