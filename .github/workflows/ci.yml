@@ -221,7 +221,7 @@ jobs:
           # dialog-fit's specs and folder, small-window.spec.ts), which measure the window's own
           # buttons, on the left on macOS (#1549, #2307). Unit tests and snapshots don't count.
           # tools/src/ci-macos-paths.test.ts checks paths against it.
-          macos_paths='^apps/desktop/(src/(main|preload|shared|worker)/|src/renderer/(public/|(main\.tsx|index\.html|editor-start\.tsx|error-reporting\.ts)$)|electron-builder\.yml$|electron\.vite\.config\.ts$|build/|branding/|scripts/|package\.json$)|^\.github/workflows/ci\.yml$|^e2e/(packaged/|app/dialog-fit/|(app/(launch|test|fits)\.ts|app/(dialog-fit(-checks)?|small-window)\.spec\.ts|processes\.ts|cdp-app\.ts|playwright\.packaged\.config\.ts)$)'
+          macos_paths='^apps/desktop/(src/(main|preload|shared|worker)/|src/renderer/(public/|(main\.tsx|index\.html|editor-start\.tsx|error-reporting\.ts)$)|electron-builder\.yml$|electron\.vite\.config\.ts$|build/|branding/|scripts/|package\.json$)|^\.github/workflows/ci\.yml$|^e2e/(packaged/|app/dialog-fit/|(app/(launch|test|fits)\.ts|app/(dialog-fit(-checks)?|small-window)\.spec\.ts|processes\.ts|cdp-app\.ts|app-output\.ts|playwright\.packaged\.config\.ts)$)'
           code=$(grep -Ev '(\.test\.tsx?|\.test-helper\.ts|\.snap)$|/__snapshots__/' <<< "$files" || true)
           if grep -Eq "$macos_paths" <<< "$code"; then
             macos=true

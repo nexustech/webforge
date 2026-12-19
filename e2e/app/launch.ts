@@ -12,7 +12,6 @@ import { rm } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { StringDecoder } from "node:string_decoder";
 import {
   type BrowserContext,
   type ElectronApplication,
@@ -25,6 +24,7 @@ import {
   test,
 } from "@playwright/test";
 import { ProjectStore } from "@webforge/storage";
+import { answerWithin, outputTail, runningTest, sayingInError } from "../app-output.js";
 import { addNoMotionSheet, NO_MOTION_SHEET } from "../no-motion.js";
 import { CANVAS_FRAME } from "./selectors.js";
 
@@ -194,15 +194,6 @@ const START_ALLOWANCE_MS = 60_000;
 
 /** How much of {@link START_ALLOWANCE_MS} each test has used. */
 const startTimeAdded = new WeakMap<TestInfo, number>();
-
-/** The test running, or its hook; undefined outside a test. */
-function runningTest(): TestInfo | undefined {
-  try {
-    return test.info();
-  } catch {
-    return undefined;
-  }
-}
 
 /**
  * Runs `work`, a step of the app's start, without its time counting against the running test's
@@ -462,26 +453,6 @@ const STARTUP_MARK = "webforge:";
 /** How long main has to answer for its start-up marks before it's taken as maybe blocked. */
 const STAGES_TIMEOUT_MS = 3_000;
 
-/** How much of main's output a launch keeps, its last characters, to say what it last wrote. */
-const OUTPUT_TAIL = 4_000;
-
-/**
- * What `child` has written to stdout and stderr since the launch returned (what it wrote before
- * that isn't kept), its last {@link OUTPUT_TAIL} characters: main's `console.info` goes to stdout,
- * its errors to stderr. Each stream is decoded as a whole, so a character split between chunks
- * reads as one.
- */
-function outputTail(child: ChildProcess): () => string {
-  let tail = "";
-  for (const stream of [child.stdout, child.stderr]) {
-    const decoder = new StringDecoder("utf8");
-    stream?.on("data", (data: Buffer) => {
-      tail = `${tail}${decoder.write(data)}`.slice(-OUTPUT_TAIL);
-    });
-  }
-  return () => tail;
-}
-
 /**
  * The start-up stages main has reached (`markStartup`: main-entry, will-finish-launching, ready,
  * ipc-registered, site-opened, window-created), each with its time since the process started, in
@@ -489,16 +460,6 @@ function outputTail(child: ChildProcess): () => string {
  * event loop may be blocked, or a loaded runner only slow to answer.
  */
 export async function startupStages(app: Pick<ElectronApplication, "evaluate">): Promise<string> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const blocked = new Promise<string>((resolve) => {
-    timer = setTimeout(
-      () =>
-        resolve(
-          `main didn't answer within ${STAGES_TIMEOUT_MS} ms (its event loop may be blocked)`,
-        ),
-      STAGES_TIMEOUT_MS,
-    );
-  });
   const marks = app
     .evaluate(
       (_electron, prefix) =>
@@ -512,29 +473,11 @@ export async function startupStages(app: Pick<ElectronApplication, "evaluate">):
       (reached) => (reached.length === 0 ? "no stage marked yet" : reached.join(", ")),
       (error: unknown) => `main couldn't be asked: ${String(error)}`,
     );
-  try {
-    return await Promise.race([marks, blocked]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-/**
- * `error` with `said` added to its message and stack, so a CI log shows it, and `said` attached to
- * the running test as `name`.
- */
-async function sayingInError(error: Error, name: string, said: string): Promise<Error> {
-  // Never in the way of the error: an attach can fail once the test has timed out.
-  await runningTest()
-    ?.attach(name, { body: said, contentType: "text/plain" })
-    .catch(() => undefined);
-  // The stack too: Playwright's reporter prints the message as the stack has it.
-  const before = error.message;
-  error.message = `${before}\n${said}`;
-  // A function, so a `$&` or `$'` in main's output is taken as text, not a pattern.
-  const after = error.message;
-  if (error.stack?.includes(before)) error.stack = error.stack.replace(before, () => after);
-  return error;
+  return answerWithin(
+    marks,
+    STAGES_TIMEOUT_MS,
+    `main didn't answer within ${STAGES_TIMEOUT_MS} ms (its event loop may be blocked)`,
+  );
 }
 
 /** What main has written, by its window's context, for {@link waitForCanvas} (#2595). */

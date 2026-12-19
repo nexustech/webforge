@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
+import { mainLogPath } from "../app-output.js";
 import { editor } from "./editor.js";
 import { userDataOf, type WebforgeApp } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
@@ -23,11 +24,15 @@ async function savedOrFailed(app: WebforgeApp, page: Page, name: string): Promis
   if (await saved.isVisible()) return;
   // Webforge's user data, the fixture's (test.ts): its log names the step of a drawing that took
   // too long (#1508).
-  const userData = await userDataOf(app);
-  const log = join(userData, "logs", "main.log");
-  const steps = existsSync(log) ? readFileSync(log, "utf8").match(/timeout-[a-z]+/g) : null;
+  const log = mainLogPath(await userDataOf(app));
+  const steps =
+    log === undefined
+      ? "main's log isn't in the user data folder on this system"
+      : ((existsSync(log) ? readFileSync(log, "utf8").match(/timeout-[a-z]+/g) : null)?.join(
+          ", ",
+        ) ?? "no step logged");
   throw new Error(
-    `The app couldn't save ${name}: ${await failed.first().textContent()} (took too long: ${steps?.join(", ") ?? "no step logged"})`,
+    `The app couldn't save ${name}: ${await failed.first().textContent()} (took too long: ${steps})`,
   );
 }
 

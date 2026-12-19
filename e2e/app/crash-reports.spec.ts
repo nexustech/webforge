@@ -1,5 +1,6 @@
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
+import { crashReportFiles } from "../app-output.js";
 import { APP_START_TIMEOUT_MS, type WebforgeApp } from "./launch.js";
 import type { RendererWindow } from "./sites.js";
 import { expect, test as fixture, writeSite } from "./test.js";
@@ -62,13 +63,12 @@ function wholeness(text: string): string {
 
 /** The single report that appears, checked to hold none of the site's text or paths. */
 async function onlyReport(): Promise<{ name: string; report: Record<string, unknown> }> {
-  const reportsDir = join(userData, "crash-reports");
-  const reports = () =>
-    existsSync(reportsDir) ? readdirSync(reportsDir).filter((name) => name.endsWith(".json")) : [];
+  const reports = () => crashReportFiles(userData);
   await expect.poll(reports, { timeout: 20_000 }).toHaveLength(1);
-  const [name = ""] = reports();
+  const [path = ""] = reports();
+  const name = basename(path);
   // The finished report, not just its file.
-  const read = () => readFileSync(join(reportsDir, name), "utf8");
+  const read = () => readFileSync(path, "utf8");
   await expect.poll(() => wholeness(read()), { timeout: 20_000 }).toBe("whole");
   const text = read();
   expect(text).not.toContain("4711");
