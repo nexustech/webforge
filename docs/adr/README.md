@@ -26,7 +26,7 @@ Decisions made **during implementation** are recorded here, one file per decisio
 | [0018](0018-publishing-from-a-version.md)      | Publishing: the worker publishes a version, destinations beside the site                                   | Accepted                          |
 | [0019](0019-code-trust.md)                     | Code trust: the owner confirms code from someone else's site file                                          | Accepted; amended by 0028         |
 | [0020](0020-storage-format-2.md)               | Storage format 2: what a version records, and the first schema migration                                   | Accepted                          |
-| [0021](0021-mcp-transport.md)                  | AI apps reach Webforge over loopback HTTP, and Claude Desktop through a bundled extension                  | Accepted                          |
+| [0021](0021-mcp-transport.md)                  | AI apps reach Webforge over loopback HTTP, and Claude Desktop through a bundled extension                  | Accepted; amended 2026-12-19      |
 | [0022](0022-benchmarks.md)                     | Benchmarks: compared with `main` in one CI job                                                             | Accepted                          |
 | [0023](0023-app-scheme-and-canvas-boundary.md) | The editor's own scheme, and what may run in the canvas                                                    | Accepted; amended by 0028         |
 | [0024](0024-update-feed-and-channels.md)       | Updates: GitHub Releases as the feed, with Beta and Stable channels                                        | Accepted                          |
