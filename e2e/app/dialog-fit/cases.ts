@@ -71,17 +71,7 @@ export type KnownFault = {
   readonly change?: string;
 };
 
-export const KNOWN_FAULTS: readonly KnownFault[] = [
-  // With nothing selected, the Edit menu's height limit is the room below the title bar, not below
-  // the menu's top, so it runs 0.3 px past the window (#2552). Seen once "Publish: first
-  // destination" started the app again mid-round, on Windows and Linux; macOS's menus are its own.
-  {
-    case: "the Edit menu, Undo naming a long step",
-    rule: 2,
-    issue: 2552,
-    rounds: ["1366 × 768 at 125%, Dark"],
-  },
-];
+export const KNOWN_FAULTS: readonly KnownFault[] = [];
 
 /** Whether an AI app's key can be kept: Windows' and macOS's keychains (ADR 0006 §5, ADR 0021). */
 
