@@ -37,9 +37,9 @@ gh pr list --base main --json number,title,isDraft,headRefOid,autoMergeRequest,l
 
 - **Ready, green, auto-merge off:** each needs a review, a re-check, or arming. Run `merge-review` on it. The pinned issue **Stuck pull requests** lists the same.
 - **Armed:** check each has someone watching for its merge, and that none is CLEAN and green but unmerged (re-arm it: `--disable-auto`, then `--auto --squash`).
-- **Merged while you were away:** check none skipped its review, that each finishing PR's issue has its `Actual days` comment, and tell the stream a merge unblocks. A merge doesn't wake an idle session.
+- **Merged while you were away:** check none skipped its review, that each finishing PR's issue has its `Actual days` comment, archive each item's session whose clean-up is done, and start the session of any item a merge unblocks (_While running_). A merge doesn't wake an idle session.
 
-### 5. Read where each stream stands
+### 5. Read where each item's session stands
 
 - List the sessions you started or coordinate, and read each one's latest events rather than waiting for a notice.
 - Read the state note in memory, if a stop left one, and the dated items it holds (a quarantine due, a skip to lift). Delete it once everything in it is picked up.
@@ -55,10 +55,11 @@ Merges since the last report, what is waiting on them, and nothing else. If the 
 - **The owner on a phone** can't open the other sessions and sees no buttons: message the streams for them, read their transcripts to report, and write any question and its choices in plain text.
 - **A session outside the streams that opens PRs** is told the routine: its PR number to you once ready, and no auto-merge turned on by itself.
 - **Report merges together** in the next status, not one by one.
+- **Each item gets a fresh session** (`CLAUDE.md`, _Working the plan_). Start it with a short brief: the issue, "run `/item-plan`, then `/ship-pr`", and any PR in flight on the same files. Never hand an item to a session that has had one. When the item's session reports its PR merged, `Actual days` posted and its clean-up done, check those three, archive the session (never delete it), and start the stream's next item.
 
 ## Before a restart
 
 1. Arm what is reviewed and green.
-2. Ask each stream to commit, stop its watchers, and write where it is on its issue.
+2. Ask each item's session to commit, stop its watchers, and write where it is on its issue.
 3. Stop your own background tasks, then **check nothing is left**: stopping a background script leaves its wait loops and `pnpm` runs going on Windows. Look at the processes and run `pnpm machine-busy` before saying you're clear.
-4. Write one state note in memory: what to re-arm, each stream's open work, and any date something falls due.
+4. Write one state note in memory: what to re-arm, each item's session and its open work, and any date something falls due.
