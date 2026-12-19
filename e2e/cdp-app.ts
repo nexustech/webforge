@@ -1,5 +1,9 @@
 import { type ChildProcess, spawn } from "node:child_process";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { StringDecoder } from "node:string_decoder";
 import { type Browser, chromium, expect, type Page } from "@playwright/test";
+import { outputTail, sayingInError } from "./app-output.js";
 import { preparedPowerShell } from "./windows-shell.js";
 
 // A built Webforge started for a test and driven over DevTools (#1977): the packaged app's specs
@@ -7,38 +11,81 @@ import { preparedPowerShell } from "./windows-shell.js";
 // reach. `perf/cold-start.perf.ts` starts dev Electron with its own watcher of both streams, as it
 // also times the start-up line on stdout.
 
-/** Resolves with the DevTools address Chromium prints to stderr as it starts. */
-async function devToolsUrl(child: ChildProcess): Promise<string> {
+/**
+ * Resolves with the DevTools address Chromium prints to stderr as it starts. It listens rather
+ * than reading the stream with `for await`, whose end destroys the stream: a later write by main
+ * to stderr then meets a closed pipe, and Node's EPIPE is an uncaught exception, which ends main
+ * (#2628). {@link outputTail} goes on reading it.
+ */
+function devToolsUrl(child: ChildProcess): Promise<string> {
   const stderr = child.stderr;
-  if (stderr === null) throw new Error("The app was started without a stderr pipe");
-  let output = "";
-  stderr.setEncoding("utf8");
-  for await (const chunk of stderr) {
-    output += String(chunk);
-    const match = /DevTools listening on (ws:\/\/\S+)/.exec(output);
-    if (match?.[1] !== undefined) return match[1];
-  }
-  throw new Error(`The app exited before DevTools started:\n${output}`);
+  if (stderr === null)
+    return Promise.reject(new Error("The app was started without a stderr pipe"));
+  return new Promise((resolve, reject) => {
+    const decoder = new StringDecoder("utf8");
+    let output = "";
+    const done = () => {
+      stderr.off("data", read);
+      stderr.off("close", closed);
+    };
+    const read = (data: Buffer) => {
+      output += decoder.write(data);
+      const match = /DevTools listening on (ws:\/\/\S+)/.exec(output);
+      if (match?.[1] === undefined) return;
+      done();
+      resolve(match[1]);
+    };
+    const closed = () => {
+      done();
+      reject(new Error(`The app exited before DevTools started:\n${output}`));
+    };
+    stderr.on("data", read);
+    stderr.on("close", closed);
+  });
 }
 
 /** A built Webforge started for a test, and the browser connected to it over DevTools. */
-export type CdpApp = { readonly child: ChildProcess; readonly browser: Browser };
+export type CdpApp = {
+  readonly child: ChildProcess;
+  readonly browser: Browser;
+  /** What main has written to stderr, its last part (#2628). */
+  readonly output: () => string;
+  /** When it was started, by `performance.now()`, and how long after that DevTools was up. */
+  readonly startedAt: number;
+  readonly devToolsAfterMs: number;
+  /** The user data folder it was given (`--user-data-dir=`), where its log and crash reports go. */
+  readonly userData: string | undefined;
+};
+
+const USER_DATA_ARG = "--user-data-dir=";
 
 /**
  * Starts the built Webforge at `executable` with `args`, DevTools on a port Chromium picks (0), and
- * connects to it. `env` is added to the test's own. If it can't connect, the app is stopped.
+ * connects to it. `env` is added to the test's own. Its stderr is read for as long as it runs. If
+ * it can't connect, the app is stopped.
  */
 export async function startOverCdp(
   executable: string,
   args: readonly string[],
   env: NodeJS.ProcessEnv = {},
 ): Promise<CdpApp> {
+  const startedAt = performance.now();
   const child = spawn(executable, [...args, "--remote-debugging-port=0"], {
     stdio: ["ignore", "ignore", "pipe"],
     env: { ...process.env, ...env },
   });
+  const output = outputTail(child);
   try {
-    return { child, browser: await chromium.connectOverCDP(await devToolsUrl(child)) };
+    const url = await devToolsUrl(child);
+    const devToolsAfterMs = Math.round(performance.now() - startedAt);
+    return {
+      child,
+      browser: await chromium.connectOverCDP(url),
+      output,
+      startedAt,
+      devToolsAfterMs,
+      userData: args.find((arg) => arg.startsWith(USER_DATA_ARG))?.slice(USER_DATA_ARG.length),
+    };
   } catch (error) {
     child.kill();
     throw error;
@@ -46,13 +93,108 @@ export async function startOverCdp(
 }
 
 /** The app's one window, once its preload has given it `window.webforge`. */
-export async function appWindow(browser: Browser): Promise<Page> {
-  const pages = () => browser.contexts().flatMap((context) => context.pages());
-  await expect.poll(() => pages().length).toBe(1);
+export async function appWindow(app: CdpApp): Promise<Page> {
+  const pages = () => app.browser.contexts().flatMap((context) => context.pages());
+  try {
+    await expect.poll(() => pages().length).toBe(1);
+  } catch (error) {
+    if (!(error instanceof Error)) throw error;
+    throw await sayingInError(error, "start-up", await howFarItGot(app));
+  }
   const [page] = pages();
   if (page === undefined) throw new Error("Webforge has no window");
   await page.waitForFunction(() => "webforge" in window);
   return page;
+}
+
+/** How many of main's last log lines a failed wait shows. */
+const LOG_LINES = 20;
+
+/** How long the browser has to list its targets before it's taken as not answering. */
+const TARGETS_TIMEOUT_MS = 3_000;
+
+/**
+ * Where a launch whose window didn't come had got to (#2628): whether its process still runs,
+ * whether its browser is connected and what targets it has, what main wrote to stderr, the last
+ * lines of its log and its crash reports. One window that didn't come in 5 s, in about 400 runs,
+ * said only "Received: 0", which a slow window and an app that had ended both give.
+ */
+async function howFarItGot(app: CdpApp): Promise<string> {
+  const { child, browser } = app;
+  const written = app.output().trim();
+  return [
+    `This launch: DevTools after ${app.devToolsAfterMs} ms, no window ${Math.round(performance.now() - app.startedAt)} ms after it started`,
+    `Its process: ${processState(child)}`,
+    `Its browser: ${browser.isConnected() ? `connected, ${await targets(browser)}` : "disconnected"}`,
+    `main's stderr, its last part: ${written === "" ? "(nothing)" : `\n${written}`}`,
+    `main.log, its last ${LOG_LINES} lines: ${logTail(app.userData)}`,
+    `Crash reports: ${crashReports(app.userData)}`,
+  ].join("\n");
+}
+
+function processState(child: ChildProcess): string {
+  if (child.exitCode !== null) return `exited with code ${child.exitCode}`;
+  if (child.signalCode !== null) return `ended by ${child.signalCode}`;
+  return "running";
+}
+
+/** The browser's targets as DevTools has them, each with its type, whether attached, and its URL. */
+async function targets(browser: Browser): Promise<string> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<string>((resolve) => {
+    timer = setTimeout(
+      () => resolve(`no answer within ${TARGETS_TIMEOUT_MS} ms`),
+      TARGETS_TIMEOUT_MS,
+    );
+  });
+  const listed = (async () => {
+    const session = await browser.newBrowserCDPSession();
+    const { targetInfos } = await session.send("Target.getTargets");
+    await session.detach().catch(() => undefined);
+    if (targetInfos.length === 0) return "no targets";
+    return targetInfos
+      .map((info) => `${info.type} (${info.attached ? "attached" : "not attached"}) ${info.url}`)
+      .join("; ");
+  })().catch((error: unknown) => `its targets couldn't be listed: ${String(error)}`);
+  try {
+    return await Promise.race([listed, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** The last {@link LOG_LINES} lines of main's log in `userData` (Electron's logs folder there). */
+function logTail(userData: string | undefined): string {
+  if (userData === undefined) return "(no user data folder given)";
+  const log = join(userData, "logs", "main.log");
+  if (!existsSync(log)) return "(none)";
+  const lines = readFileSync(log, "utf8").trimEnd().split(/\r?\n/);
+  return `\n${lines.slice(-LOG_LINES).join("\n")}`;
+}
+
+/**
+ * The crash reports in `userData` (main's `crash-reports` folder), each with its process, kind,
+ * error name and first stack frame: an uncaught exception in main ends the app and writes one.
+ */
+function crashReports(userData: string | undefined): string {
+  if (userData === undefined) return "(no user data folder given)";
+  const dir = join(userData, "crash-reports");
+  const names = existsSync(dir) ? readdirSync(dir).filter((name) => name.endsWith(".json")) : [];
+  if (names.length === 0) return "(none)";
+  return names
+    .map((name) => {
+      try {
+        const report = JSON.parse(readFileSync(join(dir, name), "utf8")) as {
+          process?: string;
+          kind?: string;
+          error?: { name?: string; stack?: readonly string[] };
+        };
+        return `\n${name}: ${report.process} ${report.kind} ${report.error?.name ?? ""} ${report.error?.stack?.[0] ?? ""}`;
+      } catch {
+        return `\n${name}: (unreadable)`;
+      }
+    })
+    .join("");
 }
 
 /**

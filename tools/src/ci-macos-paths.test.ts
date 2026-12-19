@@ -38,6 +38,7 @@ describe("ci.yml's macos_paths", () => {
     "e2e/app/test.ts",
     "e2e/processes.ts",
     "e2e/cdp-app.ts",
+    "e2e/app-output.ts",
     "e2e/playwright.packaged.config.ts",
     "e2e/packaged/packaged-app.spec.ts",
     // The screen-fit checks, which measure macOS's traffic lights (#2307).

@@ -261,10 +261,11 @@ test("the packaged app opens a .wforge passed on the command line", async () => 
   const path = join(siteDir, "Packaged check.wforge");
   ProjectStore.create(path, { name: "Packaged check" }).close();
 
-  ({ child, browser } = await startOverCdp(executable, [path, `--user-data-dir=${userData}`], {
+  const app = await startOverCdp(executable, [path, `--user-data-dir=${userData}`], {
     WEBFORGE_E2E_DIALOGS: dialogAnswers,
-  }));
-  page = await appWindow(browser);
+  });
+  ({ child, browser } = app);
+  page = await appWindow(app);
   // Fully loaded, so a later load event is a reload.
   await page.waitForLoadState("load");
 
