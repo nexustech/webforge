@@ -1,7 +1,8 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
+import { crashReportFiles, mainLogPath } from "../app-output.js";
 import { OPEN_WAIT } from "./budget.js";
 import {
   APP_START_TIMEOUT_MS,
@@ -54,12 +55,13 @@ test.afterEach(async () => {
   // error's name and frames, never its message, and main's log, which names a refused or failed
   // call by its channel, show what failed (a read, or the editor's code).
   if (testInfo.status !== testInfo.expectedStatus) {
-    const reports = join(dir, "user-data", "crash-reports");
-    for (const name of existsSync(reports) ? readdirSync(reports) : []) {
-      console.log(`Crash report ${name}:\n${readFileSync(join(reports, name), "utf8")}`);
+    for (const report of crashReportFiles(join(dir, "user-data"))) {
+      console.log(`Crash report ${basename(report)}:\n${readFileSync(report, "utf8")}`);
     }
-    const mainLog = join(dir, "user-data", "logs", "main.log");
-    if (existsSync(mainLog)) console.log(`Main's log:\n${readFileSync(mainLog, "utf8")}`);
+    const mainLog = mainLogPath(join(dir, "user-data"));
+    if (mainLog !== undefined && existsSync(mainLog)) {
+      console.log(`Main's log:\n${readFileSync(mainLog, "utf8")}`);
+    }
   }
   await app?.close();
   app = undefined;

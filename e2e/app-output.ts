@@ -1,5 +1,8 @@
 import type { ChildProcess } from "node:child_process";
+import { existsSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 import { StringDecoder } from "node:string_decoder";
+import { setTimeout as answerLate } from "node:timers/promises";
 import { type TestInfo, test } from "@playwright/test";
 
 // What a launched Webforge has written, and errors that say it: shared by the app's launcher
@@ -33,6 +36,36 @@ export function outputTail(child: ChildProcess): () => string {
     });
   }
   return () => tail;
+}
+
+/**
+ * What `work` gives, or `late` if it hasn't answered within `ms`: for a question put to an app
+ * that may not answer, such as a main process whose event loop is blocked. The timer never keeps
+ * the test's process alive.
+ */
+export function answerWithin<T>(work: Promise<T>, ms: number, late: T): Promise<T> {
+  return Promise.race([work, answerLate(ms, late, { ref: false })]);
+}
+
+/**
+ * Main's log in the user data folder `userData`, where Electron's logs folder is on Windows and
+ * Linux (`main.log`, as `log-file.ts` names it); undefined on macOS, whose logs folder is
+ * `~/Library/Logs`, whatever the user data folder.
+ */
+export function mainLogPath(
+  userData: string,
+  platform: NodeJS.Platform = process.platform,
+): string | undefined {
+  return platform === "darwin" ? undefined : join(userData, "logs", "main.log");
+}
+
+/** The crash reports main has written in the user data folder `userData`, as paths. */
+export function crashReportFiles(userData: string): string[] {
+  const dir = join(userData, "crash-reports");
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir)
+    .filter((name) => name.endsWith(".json"))
+    .map((name) => join(dir, name));
 }
 
 /**

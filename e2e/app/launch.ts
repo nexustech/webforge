@@ -24,7 +24,7 @@ import {
   test,
 } from "@playwright/test";
 import { ProjectStore } from "@webforge/storage";
-import { outputTail, runningTest, sayingInError } from "../app-output.js";
+import { answerWithin, outputTail, runningTest, sayingInError } from "../app-output.js";
 import { addNoMotionSheet, NO_MOTION_SHEET } from "../no-motion.js";
 import { CANVAS_FRAME } from "./selectors.js";
 
@@ -460,16 +460,6 @@ const STAGES_TIMEOUT_MS = 3_000;
  * event loop may be blocked, or a loaded runner only slow to answer.
  */
 export async function startupStages(app: Pick<ElectronApplication, "evaluate">): Promise<string> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const blocked = new Promise<string>((resolve) => {
-    timer = setTimeout(
-      () =>
-        resolve(
-          `main didn't answer within ${STAGES_TIMEOUT_MS} ms (its event loop may be blocked)`,
-        ),
-      STAGES_TIMEOUT_MS,
-    );
-  });
   const marks = app
     .evaluate(
       (_electron, prefix) =>
@@ -483,11 +473,11 @@ export async function startupStages(app: Pick<ElectronApplication, "evaluate">):
       (reached) => (reached.length === 0 ? "no stage marked yet" : reached.join(", ")),
       (error: unknown) => `main couldn't be asked: ${String(error)}`,
     );
-  try {
-    return await Promise.race([marks, blocked]);
-  } finally {
-    clearTimeout(timer);
-  }
+  return answerWithin(
+    marks,
+    STAGES_TIMEOUT_MS,
+    `main didn't answer within ${STAGES_TIMEOUT_MS} ms (its event loop may be blocked)`,
+  );
 }
 
 /** What main has written, by its window's context, for {@link waitForCanvas} (#2595). */

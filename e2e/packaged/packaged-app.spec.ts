@@ -261,7 +261,7 @@ test("the packaged app opens a .wforge passed on the command line", async () => 
   const path = join(siteDir, "Packaged check.wforge");
   ProjectStore.create(path, { name: "Packaged check" }).close();
 
-  const app = await startOverCdp(executable, [path, `--user-data-dir=${userData}`], {
+  const app = await startOverCdp(executable, userData, [path], {
     WEBFORGE_E2E_DIALOGS: dialogAnswers,
   });
   ({ child, browser } = app);

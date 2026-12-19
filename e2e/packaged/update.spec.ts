@@ -133,7 +133,8 @@ async function serve(dir: string): Promise<string> {
 async function launch(env: NodeJS.ProcessEnv = {}): Promise<Page> {
   const app = await startOverCdp(
     join(installDir, "Webforge.exe"),
-    [`--user-data-dir=${join(workDir, "user-data")}`],
+    join(workDir, "user-data"),
+    [],
     env,
   );
   ({ child, browser } = app);
