@@ -2,7 +2,7 @@
  * The glossary's avoided words (`research/product/01-terminology.md`, UI rules §8.3 "One thing, one
  * name"), written once for what reads them (#1736, #1933):
  * - `pnpm ui-strings` fails one in the string catalogue, where a message has no
- *   `// words: <reason>` comment above it (`tools/src/check-ui-strings.ts`);
+ *   `// words: <reason>` comment above it (`tools/src/ui-strings/avoided-words.ts`);
  * - `pnpm help-check` fails one in a help page's prose, but those `help: false` leaves out and the
  *   exceptions it lists with their reasons (`tools/src/check-help.ts`);
  * - the help's search finds a page by the glossary's word when the query has the avoided one
