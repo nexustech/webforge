@@ -57,7 +57,7 @@ async function endReachesLastItem(menu: Locator, message?: string): Promise<void
   await page.keyboard.press("End");
   const last = menu.locator('[role="menuitem"]:not([data-disabled])').last();
   await expect(last, message).toBeFocused();
-  await expect.poll(() => sightIn(last, menu), { message }).toBe("in sight");
+  await expect.poll(() => sightIn(last, menu), message).toBe("in sight");
 }
 
 /** Opens View and chooses Show or Hide Bottom Panel, which starts View's menu fading out. */
@@ -303,8 +303,10 @@ test("shows View as the zoom fits.ts sets draws it: Reset Interface Zoom at 125%
 test("keeps Edit, with nothing selected, inside the smallest window at 125% and 150% text, scrolling to its last item (#2552)", async ({
   app,
 }) => {
-  // Folded into the Menu button there, Edit opens to the side, moved up to fit, and is drawn at
-  // the nearest whole device pixel: 1 px of room keeps that inside the window (#2552).
+  // The issue's acceptance at these sizes: Edit, folded into the Menu button, sits inside the window
+  // and below the title bar, and its last item can be reached (#2552). Here it's capped at the title
+  // bar's edge, a whole device pixel, so the rounding never shows: the check that fails without the
+  // 1 px of room is dialog-fit's round at 1366 × 768 and 125%.
   const edit = page.getByRole("menu", { name: "Edit" });
   for (const zoom of [1.25, 1.5]) {
     await sizeWindow(app, page, { width: 960, height: 600, zoom });
