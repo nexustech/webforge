@@ -1,16 +1,13 @@
-import { join } from "node:path";
-import { pathToFileURL } from "node:url";
 import type { Page } from "@playwright/test";
-import { LOGO_ON_DARK_SITE_DIR } from "./exported-site.js";
-import { expect, test } from "./test.js";
+import { LOGO_ON_DARK_SITE } from "./sites/logo-on-dark.js";
+import { expect, openSite, test } from "./test.js";
 
 // Site Settings' logo for dark backgrounds (HH-2) on an exported site, opened from disk: the Header
 // joined to a Hero's picture under a dark overlay shows it, and swaps it for the logo as it turns
 // solid in the page's light colours once scrolled; on a light section, only the logo. Each picture
 // has WebP with a fallback.
 
-const open = (page: Page, file = "index.html") =>
-  page.goto(pathToFileURL(join(LOGO_ON_DARK_SITE_DIR, file)).href);
+const open = (page: Page, file = "index.html") => openSite(page, LOGO_ON_DARK_SITE, file);
 
 /** The Header's logos: each one's file, whether it shows, and what it says. */
 function logos(page: Page) {

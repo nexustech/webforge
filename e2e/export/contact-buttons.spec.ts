@@ -1,8 +1,6 @@
-import { join } from "node:path";
-import { pathToFileURL } from "node:url";
 import type { Page } from "@playwright/test";
-import { CONTACT_BUTTONS_SITE_DIR } from "./exported-site.js";
-import { expect, test } from "./test.js";
+import { CONTACT_BUTTONS_SITE } from "./sites/contact-buttons.js";
+import { expect, openSite, test } from "./test.js";
 
 // Contact buttons (6.16d) on an exported site, opened from disk: they stay at the bottom left of
 // the screen, and the end of the page scrolls clear of them, so they never cover the Footer.
@@ -12,7 +10,7 @@ const buttons = (page: Page) => page.getByRole("navigation", { name: "Contact us
 /** Opens `file` on a phone's screen. */
 async function open(page: Page, file: string): Promise<void> {
   await page.setViewportSize({ width: 375, height: 667 });
-  await page.goto(pathToFileURL(join(CONTACT_BUTTONS_SITE_DIR, file)).href);
+  await openSite(page, CONTACT_BUTTONS_SITE, file);
 }
 
 /** Answers the cookie banner, which covers the buttons until the visitor chooses. */

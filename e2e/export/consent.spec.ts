@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
-import { themedPageUrl } from "./exported-site.js";
-import { expect, test } from "./test.js";
+import { THEMED_SITE } from "./sites/themed.js";
+import { expect, openSite, test } from "./test.js";
 
 // Google Analytics' consent banner (3.8, B4, B7) on the themed export (export.setup.ts), opened
 // from disk with the network blocked: the banner asks, nothing reaches Google before or after
@@ -19,7 +19,7 @@ test.beforeEach(async ({ context }) => {
 test("asks before counting, never counts from disk, and Accept all loads the embeds (3.8)", async ({
   page,
 }) => {
-  await page.goto(themedPageUrl("about.html"));
+  await openSite(page, THEMED_SITE, "about.html");
   const banner = page.getByRole("region", { name: "Cookies" });
 
   await expect(banner).toBeVisible();
@@ -46,7 +46,7 @@ test("asks before counting, never counts from disk, and Accept all loads the emb
 });
 
 test("Decline hides the banner and loads nothing (3.8)", async ({ page }) => {
-  await page.goto(themedPageUrl("about.html"));
+  await openSite(page, THEMED_SITE, "about.html");
   const banner = page.getByRole("region", { name: "Cookies" });
 
   await banner.getByRole("button", { name: "Decline" }).click();
