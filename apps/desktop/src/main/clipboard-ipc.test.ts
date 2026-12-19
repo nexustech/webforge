@@ -33,13 +33,9 @@ function handlers(
   clipboard: ElementClipboard,
   session: ClipboardDeps["session"],
   writeText: (text: string) => void = vi.fn(),
-  copySecret: (secret: string) => Promise<void> = vi.fn(async () => undefined),
 ) {
   const fake = fakeIpc();
-  clipboardFeature({ clipboard, session, writeText, copySecret }).register?.(
-    fake.ipc,
-    trustedSender,
-  );
+  clipboardFeature({ clipboard, session, writeText }).register?.(fake.ipc, trustedSender);
   return fake;
 }
 
@@ -75,16 +71,6 @@ describe("clipboardFeature (1.25)", () => {
     expect(await invoke(clipboardChannels.copyText, ".p-4 { padding: 1rem; }")).toBeNull();
     expect(writeText).toHaveBeenCalledWith(".p-4 { padding: 1rem; }");
     await expect(invokeRaw(clipboardChannels.copyText, 42)).rejects.toThrow(IPC_FAILED);
-  });
-
-  it("copies a secret, an AI app's key, through the secret clipboard (4.9)", async () => {
-    const copySecret = vi.fn(async () => undefined);
-    const { invoke } = handlers(clipboard(), session, vi.fn(), copySecret);
-
-    expect(await invoke(clipboardChannels.copySecret, "k".repeat(43))).toBeNull();
-    expect(copySecret).toHaveBeenCalledWith("k".repeat(43));
-    await expect(invoke(clipboardChannels.copySecret, "")).rejects.toThrow(IPC_FAILED);
-    await expect(invoke(clipboardChannels.copySecret, "k".repeat(257))).rejects.toThrow(IPC_FAILED);
   });
 
   it("refuses a renderer loaded for a site another one has replaced (R6)", async () => {

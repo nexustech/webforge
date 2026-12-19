@@ -3,7 +3,7 @@ import type { AiClient } from "./types.js";
 
 /**
  * Claude Desktop (4.9): through Webforge's extension, which Claude Desktop installs and which
- * checks it's Webforge it talks to before it sends the key (ADR 0021). Main writes the extension
+ * checks it's Webforge it talks to before it sends anything (ADR 0021). Main writes the extension
  * (`main/ai-clients/claude-desktop.ts`).
  */
 export const claudeDesktop = {
@@ -14,11 +14,7 @@ export const claudeDesktop = {
   hint: () => t("aiApps.client.claude.hint"),
   steps: {
     title: () => t("aiApps.client.claude.steps"),
-    items: () => [
-      t("aiApps.client.claude.step1"),
-      t("aiApps.client.claude.step2"),
-      t("aiApps.client.claude.step3"),
-    ],
+    items: () => [t("aiApps.client.claude.step1"), t("aiApps.client.claude.step2")],
   },
   install: {
     label: () => t("aiApps.client.claude.install"),

@@ -7,7 +7,7 @@ import { configFromEnv } from "./config.js";
 
 const config = configFromEnv(process.env);
 if (config === undefined) {
-  // The manifest Webforge wrote sets every setting but the key: this isn't Webforge's extension.
+  // The manifest Webforge wrote sets every setting: this isn't Webforge's extension.
   process.exitCode = 1;
 } else {
   await runBridge({ input: process.stdin, output: process.stdout, config });
