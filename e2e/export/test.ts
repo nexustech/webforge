@@ -221,11 +221,16 @@ export const test = base.extend<
     async ({ context }, use, testInfo) => {
       let left: OutsideRequest[] = [];
       const allowed: ((request: OutsideRequest) => boolean)[] = [];
+      // The served sites this test's pages have asked for: still the site itself once the test has
+      // closed its server, while a page may yet ask it for a late image or font.
+      const own = new Set<string>();
       await context.route(NOT_A_FILE, async (route) => {
         const url = route.request().url();
+        const { origin } = new URL(url);
         // A site the worker serves is the site itself. Any other address on this computer is
         // blocked too: a visitor's has no dev server at localhost:5173.
-        if (isServedOrigin(new URL(url).origin)) {
+        if (isServedOrigin(origin)) own.add(origin);
+        if (own.has(origin)) {
           await route.fallback();
           return;
         }
@@ -248,6 +253,9 @@ export const test = base.extend<
           take(match);
         },
       });
+      // Its pages close first, so nothing they ask for later is blocked without being counted:
+      // Playwright closes them only with the context, after every test fixture has ended.
+      await Promise.all(context.pages().map((page) => page.close()));
       const unexpected = left.map(({ method, url }) => `${method} ${url}`);
       if (testInfo.status === "passed") {
         expect(unexpected, "requests that left the computer").toEqual([]);

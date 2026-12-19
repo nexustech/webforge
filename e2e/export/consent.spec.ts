@@ -7,11 +7,10 @@ import { expect, openSite, test } from "./test.js";
 // reaches Google before or after (a page from disk is never counted), and Accept all loads the
 // page's video.
 
-/** Where the page's embeds come from, which Accept all loads: its video's player and its map. */
-const EMBEDS = ["https://www.youtube-nocookie.com", "https://www.google.com"];
-
-/** A request for one of the page's embeds. */
-const embed = ({ url }: { readonly url: string }) => EMBEDS.includes(new URL(url).origin);
+/** A request for one of the page's embeds, which Accept all loads: its video's player or its map. */
+const embed = ({ url }: { readonly url: string }) =>
+  url.startsWith("https://www.youtube-nocookie.com/embed/") ||
+  url.startsWith("https://www.google.com/maps");
 
 test("asks before counting, never counts from disk, and Accept all loads the embeds (3.8)", async ({
   page,
