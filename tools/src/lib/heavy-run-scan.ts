@@ -498,7 +498,7 @@ export const systemExec: Exec = (command, args) =>
   });
 
 /** {@link ExecSync} on this machine, never through a shell. */
-export const systemExecSync: ExecSync = (command, args) => {
+const systemExecSync: ExecSync = (command, args) => {
   const result = spawnSync(command, args, {
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,
@@ -521,7 +521,7 @@ export const WINDOWS_LIST =
   "[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($_.CommandLine))}else{$null}}}," +
   "@{n='Started';e={$_.CreationDate.ToUniversalTime().ToString('o')}} | ConvertTo-Json -Compress";
 
-export const POSIX_LIST = ["-A", "-ww", "-o", "pid=,ppid=,etime=,command="] as const;
+const POSIX_LIST = ["-A", "-ww", "-o", "pid=,ppid=,etime=,command="] as const;
 
 /** Every process on the machine. */
 export async function listProcesses(

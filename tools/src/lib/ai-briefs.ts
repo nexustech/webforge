@@ -169,13 +169,13 @@ export function autoScore(brief: Brief, pages: readonly ExportedPage[]): AutoSco
 }
 
 /** Which way the site was built, and the output cap each model call had. */
-export const runLabelSchema = z.strictObject({
+const runLabelSchema = z.strictObject({
   brief: z.string().min(1),
   path: z.enum(["assistant", "app"]),
   /** The `max_tokens` each model call was given: 4096 is the assistant's own cap. */
   maxTokens: z.int().positive(),
 });
-export type RunLabel = z.infer<typeof runLabelSchema>;
+type RunLabel = z.infer<typeof runLabelSchema>;
 
 /** One brief's score, as `ai-briefs score` appends it to `scores.jsonl`: numbers and marks only. */
 export const scoreRowSchema = runLabelSchema.extend({
@@ -227,7 +227,7 @@ export function siteCheckLevels(answer: string): Record<string, number> | null {
 }
 
 /** A run's first line: which brief, path and cap, the app's commit, and which model where. */
-export const runHeaderSchema = runLabelSchema.extend({
+const runHeaderSchema = runLabelSchema.extend({
   kind: z.literal("run"),
   commit: z.string(),
   at: z.string(),
@@ -238,7 +238,7 @@ export const runHeaderSchema = runLabelSchema.extend({
 export type RunHeader = z.infer<typeof runHeaderSchema>;
 
 /** How the AI-app path's loop ended, as its last line. */
-export const loopLineSchema = z.strictObject({
+const loopLineSchema = z.strictObject({
   kind: z.literal("loop"),
   stop: z.string(),
   modelCalls: z.int().nonnegative(),

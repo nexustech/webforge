@@ -32,6 +32,10 @@
       // The configs name their CI reporters by path (stall-watch.reporter.ts, #2043).
       "entry": ["export/*.setup.ts", "perf/*.perf.ts", "*.reporter.ts"]
     },
+    // Each subpath tools/package.json exports (./lib/*, ./scaffold/*, ./ui-strings/* and the rest)
+    // is an entry, and so is each script a package.json script runs. Without this, an export left
+    // behind when a check or a scaffold changes would go unseen (#2646).
+    "tools": { "includeEntryExports": true },
     "bench": {
       // Imported by @webforge/storage, which the bundles inline; kept external, since it finds its
       // native file from its own path, so bench/dist/ resolves it from here (#2226).
