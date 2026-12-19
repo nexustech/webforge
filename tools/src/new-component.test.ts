@@ -266,18 +266,18 @@ describe("newComponent", () => {
   it("refuses a type another family defines, writing nothing", () => {
     const at = repository();
     writeFileSync(
-      join(at, "packages/site-components/src/catalogue/sections.tsx"),
-      "export const sectionsComponents: Readonly<Record<string, ComponentDef>> = {\n  Hero: hero,\n  Faq: faq,\n};\n",
+      join(at, "packages/site-components/src/catalogue/faq.tsx"),
+      "export const faqComponents: Readonly<Record<string, ComponentDef>> = {\n  Faq: faq,\n  FaqItem: faqItem,\n};\n",
     );
     const before = readFileSync(
       join(at, "packages/site-components/src/catalogue/index.ts"),
       "utf8",
     );
 
-    expect(() => newComponent(request({ type: "Hero" }), at, NO_STEPS)).toThrow(
-      "The catalogue has a Hero already",
+    expect(() => newComponent(request({ type: "FaqItem" }), at, NO_STEPS)).toThrow(
+      "The catalogue has a FaqItem already",
     );
-    expect(existsSync(join(at, "packages/site-components/src/catalogue/hero.tsx"))).toBe(false);
+    expect(existsSync(join(at, "packages/site-components/src/catalogue/faq-item.tsx"))).toBe(false);
     expect(readFileSync(join(at, "packages/site-components/src/catalogue/index.ts"), "utf8")).toBe(
       before,
     );

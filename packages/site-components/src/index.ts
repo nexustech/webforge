@@ -30,6 +30,8 @@ export {
   MIN_COLUMNS,
 } from "./catalogue/column-layouts.js";
 export { BELOW_THE_FOOTER } from "./catalogue/contact-buttons.js";
+export { inFooterColumn, MAX_FOOTER_COLUMNS } from "./catalogue/footer.js";
+export { FOOTER_PRESETS, type FooterPreset, footerPreset } from "./catalogue/footer-presets.js";
 export { serviceFormLabel } from "./catalogue/forms.js";
 export {
   FIRST_SCREEN_CLASSES,
@@ -39,13 +41,6 @@ export {
   starterPage,
 } from "./catalogue/index.js";
 export { POSTS_PER_PAGE } from "./catalogue/latest-posts.js";
-export {
-  FOOTER_PRESETS,
-  type FooterPreset,
-  footerPreset,
-  inFooterColumn,
-  MAX_FOOTER_COLUMNS,
-} from "./catalogue/layout.js";
 export { hasElementRoot } from "./column-form.js";
 export type { ComponentDef, ComponentLibrary, ThemeControl } from "./component-def.js";
 export { fieldsHiddenBy, libraryFields } from "./component-def.js";

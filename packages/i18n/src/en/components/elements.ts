@@ -1,6 +1,7 @@
 /**
- * The elements family (`catalogue/elements.tsx`): Image, Button, Spacer, Divider, Columns and
- * List.
+ * The basic elements, each in its module in `catalogue/`: Image (`image.tsx`), Button (`button.tsx`),
+ * Spacer and Divider (`elements.tsx`), Columns (`columns.tsx`), List (`list.tsx`), Icon (`icon.tsx`)
+ * and Social links (`social-links.tsx`).
  */
 export const elements = {
   "element.image": "Image",
