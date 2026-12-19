@@ -1,6 +1,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { basename } from "node:path";
+import { StringDecoder } from "node:string_decoder";
 import { type Browser, chromium, expect, type Page } from "@playwright/test";
 import {
   answerWithin,
@@ -18,32 +19,45 @@ import { preparedPowerShell } from "./windows-shell.js";
 // also times the start-up line on stdout.
 
 /**
- * Resolves with the DevTools address Chromium prints to stderr as it starts, looking for it in
- * `output`, the tail {@link outputTail} keeps of `child`'s stderr. It only listens: reading the
- * stream with `for await`, as it once did, destroys it when the loop ends, so a later write by main
- * to stderr meets a closed pipe, and Node's EPIPE is an uncaught exception, which ends main (#2628).
+ * Resolves with the DevTools address Chromium prints to stderr as it starts: the whole line, from
+ * what `child` has written so far, kept until it's found. It only listens, and {@link outputTail}
+ * goes on reading the stream: reading it with `for await`, as this once did, destroys it when the
+ * loop ends, so a later write by main to stderr meets a closed pipe, and Node's EPIPE is an
+ * uncaught exception, which ends main (#2628). `app/cdp-app.spec.ts` holds it to that.
  */
-async function devToolsUrl(child: ChildProcess, output: () => string): Promise<string> {
+export async function devToolsUrl(child: ChildProcess): Promise<string> {
   const stderr = child.stderr;
   if (stderr === null) throw new Error("The app was started without a stderr pipe");
   return new Promise((resolve, reject) => {
+    const decoder = new StringDecoder("utf8");
+    let written = "";
     const done = () => {
       stderr.off("data", read);
       stderr.off("close", closed);
+      stderr.off("error", failed);
     };
-    // After outputTail's own listener, which was added first, so the tail has this chunk.
-    const read = () => {
-      const match = /DevTools listening on (ws:\/\/\S+)/.exec(output());
+    const read = (data: Buffer) => {
+      written += decoder.write(data);
+      const match = /DevTools listening on (ws:\/\/\S+)\r?\n/.exec(written);
       if (match?.[1] === undefined) return;
       done();
       resolve(match[1]);
     };
     const closed = () => {
       done();
-      reject(new Error(`The app exited before DevTools started:\n${output()}`));
+      reject(new Error(`The app exited before DevTools started:\n${written}`));
+    };
+    const failed = (error: Error) => {
+      done();
+      reject(
+        new Error(
+          `The app's stderr failed before DevTools started (${error.message}):\n${written}`,
+        ),
+      );
     };
     stderr.on("data", read);
     stderr.on("close", closed);
+    stderr.on("error", failed);
   });
 }
 
@@ -74,7 +88,7 @@ export async function startOverCdp(
   );
   const output = outputTail(child);
   try {
-    const url = await devToolsUrl(child, output);
+    const url = await devToolsUrl(child);
     const devToolsAfter = Math.round(performance.now() - startedAt);
     const browser = await chromium.connectOverCDP(url);
     const howFarItGot = async () => {

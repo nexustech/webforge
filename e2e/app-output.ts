@@ -25,7 +25,8 @@ const OUTPUT_TAIL = 4_000;
  * What `child` writes to stdout and stderr from now on (what it wrote before isn't kept), its last
  * {@link OUTPUT_TAIL} characters: main's `console.info` goes to stdout, its errors to stderr. Each
  * stream is decoded as a whole, so a character split between chunks reads as one. Reading keeps
- * each pipe open for as long as `child` runs, so its writes never meet a closed pipe (#2628).
+ * each pipe open for as long as `child` runs, so its writes never meet a closed pipe (#2628). A
+ * stream's error, as a pipe can give when the app is ended, is kept in the tail, never thrown.
  */
 export function outputTail(child: ChildProcess): () => string {
   let tail = "";
@@ -33,6 +34,9 @@ export function outputTail(child: ChildProcess): () => string {
     const decoder = new StringDecoder("utf8");
     stream?.on("data", (data: Buffer) => {
       tail = `${tail}${decoder.write(data)}`.slice(-OUTPUT_TAIL);
+    });
+    stream?.on("error", (error: Error) => {
+      tail = `${tail}\n(stream error: ${error.message})`.slice(-OUTPUT_TAIL);
     });
   }
   return () => tail;
