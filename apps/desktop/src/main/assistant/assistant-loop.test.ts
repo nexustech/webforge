@@ -381,6 +381,23 @@ describe("the assistant's loop (6.9b, ADR 0026 §1, §5)", () => {
     expect(Date.now() - started).toBeLessThan(1_000);
   });
 
+  it("ends the wait for a slow server's first chunk at once on Stop (#2650's review)", async () => {
+    const stop = new AbortController();
+    setTimeout(() => stop.abort(), 10);
+    const started = Date.now();
+    const stopped = await reply(
+      [{ text: "Done.", startAfterMs: 30_000 }],
+      {},
+      {
+        idleMs: 20_000,
+        endpoint: { baseUrl: "http://192.168.1.101:1234/v1", firstChunkMs: 60_000 },
+        signal: stop.signal,
+      },
+    );
+    expect(stopped.outcome).toMatchObject({ status: "done", stop: "stopped" });
+    expect(Date.now() - started).toBeLessThan(1_000);
+  });
+
   it("makes no further call once its site isn't the open one (#1046's review)", async () => {
     let open = true;
     const { outcome, called, bodies } = await reply(
