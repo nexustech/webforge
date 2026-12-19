@@ -1,7 +1,7 @@
 import { THEMED_SITE } from "./sites/themed.js";
 import { expect, openSite, test } from "./test.js";
 
-// The fixture site exported in a theme of its own (#423, export.setup.ts): square, large, outline
+// The fixture site exported in a theme of its own (#423, sites/themed.ts): square, large, outline
 // buttons, strong shadows and links underlined only on hover, each as the browser draws it.
 
 test("draws its buttons, shadows and links as the theme says (#423)", async ({ page }) => {

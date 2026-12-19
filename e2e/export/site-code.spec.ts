@@ -1,7 +1,7 @@
 import { THEMED_SITE } from "./sites/themed.js";
 import { expect, openSite, test } from "./test.js";
 
-// The site's own code (F-ED-15, 3.9), in the themed fixture site (export.setup.ts): its stylesheet,
+// The site's own code (F-ED-15, 3.9), in the themed fixture site (sites/themed.ts): its stylesheet,
 // script and HTML for the head and body of every page, as a browser runs them from disk.
 
 test("runs the site's own stylesheet, script and page HTML from disk (3.9)", async ({ page }) => {

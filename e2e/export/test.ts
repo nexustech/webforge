@@ -26,6 +26,7 @@ import {
   TCP_READ_LIMIT_MS,
   watchFailedRequests,
 } from "./failure-report.js";
+import { isServedOrigin } from "./served-site.js";
 import type { SiteFolder } from "./sites/site.js";
 
 /** The exported site's tests' options (#1493). */
@@ -62,6 +63,37 @@ export function firstPagesOfThisWorker(): readonly (string | undefined)[] {
   return firstPages;
 }
 
+/** A request a test's page made to an address outside the computer, which was blocked (#1983). */
+type OutsideRequest = { readonly url: string; readonly method: string };
+
+/**
+ * The requests a test's pages made to addresses outside the computer (#1983). Each is blocked, and
+ * any the test hasn't taken fails it once it has ended: an exported site works with nothing from
+ * elsewhere (X1, C8).
+ */
+export type OutsideRequests = {
+  /** Those made so far that the test hasn't taken or allowed. */
+  seen(): readonly OutsideRequest[];
+  /**
+   * Takes those `match` accepts, every one by default, and returns them: the test expected them (a
+   * video's player, once its button is pressed; a form sent to its service), so they don't fail it.
+   */
+  take(match?: (request: OutsideRequest) => boolean): OutsideRequest[];
+  /**
+   * Allows those `match` accepts for the rest of the test, made or not, then or later: requests a
+   * test permits but can't count on (Accept all loads every embed, but a browser asks for an embed
+   * out of view only once it's scrolled to).
+   */
+  allow(match: (request: OutsideRequest) => boolean): void;
+};
+
+/**
+ * Every address but a file, `data:`, `blob:` or `about:`, which no test blocks. A RegExp, so the
+ * browser's driver matches it itself: a page from disk and its files, most of the traffic, never
+ * come to the test's process.
+ */
+const NOT_A_FILE = /^(?!(?:file|data|blob|about):)/;
+
 /** Whether a test is running: Playwright's `test.info()` answers only inside one (#2563). */
 function inTest(): boolean {
   try {
@@ -77,7 +109,11 @@ function inTest(): boolean {
  * import `test` from here, never from `@playwright/test` (biome.json says so).
  */
 export const test = base.extend<
-  MotionOptions & { readonly noMotion: undefined; readonly failureReport: undefined },
+  MotionOptions & {
+    readonly noMotion: undefined;
+    readonly failureReport: undefined;
+    readonly outsideRequests: OutsideRequests;
+  },
   { readonly browserClosesInTime: undefined; readonly firstPageInTime: undefined }
 >({
   // A worker's browser closes within BROWSER_CLOSE_LIMIT_MS, or its processes are killed (#2043).
@@ -174,6 +210,66 @@ export const test = base.extend<
       console.log(`${testInfo.title}:\n${report}`);
     },
     { auto: true, timeout: TCP_READ_LIMIT_MS + 15_000 },
+  ],
+  // Every test blocks what would leave the computer, and fails if a page asked for any it didn't
+  // take (#1983): before, four specs each blocked it in their own way and the rest didn't at all.
+  // A spec that routes for itself (consent-served's stand-in for Google) answers first, as
+  // Playwright tries the newest route first. After failureReport, so it ends first: a test this
+  // fails still gets that report. A test that failed for another reason has them attached and in
+  // its output, as that report leaves addresses outside the computer out.
+  outsideRequests: [
+    async ({ context }, use, testInfo) => {
+      let left: OutsideRequest[] = [];
+      const allowed: ((request: OutsideRequest) => boolean)[] = [];
+      // The served sites this test's pages have asked for: still the site itself once the test has
+      // closed its server, while a page may yet ask it for a late image or font.
+      const own = new Set<string>();
+      await context.route(NOT_A_FILE, async (route) => {
+        const url = route.request().url();
+        const { origin } = new URL(url);
+        // A site the worker serves is the site itself. Any other address on this computer is
+        // blocked too: a visitor's has no dev server at localhost:5173.
+        if (isServedOrigin(origin)) own.add(origin);
+        if (own.has(origin)) {
+          await route.fallback();
+          return;
+        }
+        const request = { url, method: route.request().method() };
+        if (!allowed.some((match) => match(request))) left.push(request);
+        // A request made as the test ends can reach here as its page closes, when aborting it
+        // throws: the request is recorded, and there's nothing left to stop.
+        await route.abort().catch(() => undefined);
+      });
+      const take = (match: (request: OutsideRequest) => boolean = () => true) => {
+        const taken = left.filter(match);
+        left = left.filter((request) => !match(request));
+        return taken;
+      };
+      await use({
+        seen: () => [...left],
+        take,
+        allow: (match) => {
+          allowed.push(match);
+          take(match);
+        },
+      });
+      // Its pages close first, so nothing they ask for later is blocked without being counted:
+      // Playwright closes them only with the context, after every test fixture has ended.
+      await Promise.all(context.pages().map((page) => page.close()));
+      const unexpected = left.map(({ method, url }) => `${method} ${url}`);
+      if (testInfo.status === "passed") {
+        expect(unexpected, "requests that left the computer").toEqual([]);
+      } else if (unexpected.length > 0) {
+        // Failed already, for its own reason: these may be why.
+        const body = unexpected.join("\n");
+        await testInfo.attach("requests that left the computer", {
+          body,
+          contentType: "text/plain",
+        });
+        console.log(`${testInfo.title}: requests that left the computer, blocked:\n${body}`);
+      }
+    },
+    { auto: true },
   ],
 });
 

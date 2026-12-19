@@ -2,24 +2,15 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
-import type { BrowserContext, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { priceList } from "@webforge/test-utils";
 import { ended } from "./exported-site.js";
 import { FIXTURE_SITE } from "./sites/fixture.js";
 import { expect, openSite, test } from "./test.js";
 
 // The exported fixture site, opened from disk (file://) in Chromium, Firefox and WebKit with the
-// network blocked (X1, C8): it must look and work right without any server or external request.
-
-let externalRequests: string[] = [];
-
-async function blockNetwork(context: BrowserContext): Promise<void> {
-  externalRequests = [];
-  await context.route(/^(?!file:)/, async (route) => {
-    externalRequests.push(route.request().url());
-    await route.abort();
-  });
-}
+// network blocked (X1, C8; `outsideRequests`, export/test.ts): it must look and work right without
+// any server or external request.
 
 /** The Header's navigation (the Footer's is another). */
 const mainNavigation = (page: Page) => page.getByRole("navigation", { name: "Main navigation" });
@@ -80,14 +71,9 @@ async function wheelDown(page: Page, by: number): Promise<void> {
 }
 
 async function open(page: Page, name: string, anchor = ""): Promise<void> {
-  await blockNetwork(page.context());
   await openSite(page, FIXTURE_SITE, name, anchor);
   await page.waitForLoadState("load");
 }
-
-test.afterEach(() => {
-  expect(externalRequests, "requests that left the computer").toEqual([]);
-});
 
 test.describe("exported site from disk", () => {
   test("draws a section's background image from the export folder, behind its text (2.26)", async ({
@@ -737,9 +723,7 @@ test.describe("exported site from disk", () => {
     test("opens at a link into a tab not chosen first, with that tab chosen (#395 review)", async ({
       page,
     }) => {
-      await blockNetwork(page.context());
-      await openSite(page, FIXTURE_SITE, "thanks.html", "#tab-next-collect");
-      await page.waitForLoadState("load");
+      await open(page, "thanks.html", "#tab-next-collect");
 
       await expect(tab(page, "Collecting")).toHaveAttribute("aria-selected", "true");
       await expect(page.getByText("Come to the shop from 9 am.")).toBeInViewport();
@@ -1297,13 +1281,14 @@ test.describe("exported site from disk", () => {
   test("loads a video only when the visitor plays it, and a map only when asked (F-CM-4, 2.8)", async ({
     page,
     browserName,
+    outsideRequests,
   }) => {
     await open(page, "about.html");
     const video = page.locator(".site-video");
     const map = page.locator(".site-map");
     await expect(video.getByText("YouTube may set cookies once it loads.")).toBeVisible();
     await expect(page.locator("iframe")).toHaveCount(0);
-    expect(externalRequests).toEqual([]);
+    expect(outsideRequests.seen()).toEqual([]);
 
     // With the network blocked, Chromium commits its error page into the player's frame, in another
     // process; Firefox and WebKit commit nothing there.
@@ -1352,24 +1337,24 @@ test.describe("exported site from disk", () => {
     }
     // The click is the one request that leaves the computer, to the privacy-enhanced player.
     await expect
-      .poll(() => externalRequests.map((url) => new URL(url).origin))
+      .poll(() => outsideRequests.seen().map(({ url }) => new URL(url).origin))
       .toContain("https://www.youtube-nocookie.com");
     expect(
-      externalRequests.every((url) => url.startsWith("https://www.youtube-nocookie.com/")),
+      outsideRequests
+        .take()
+        .every(({ url }) => url.startsWith("https://www.youtube-nocookie.com/")),
     ).toBe(true);
     await expect(map.locator("iframe")).toHaveCount(0);
-    externalRequests = [];
 
     await map.getByRole("button", { name: "Show the map from Google Maps" }).click();
     await expect(map.locator("iframe")).toHaveAttribute(
       "src",
       /^https:\/\/www\.google\.com\/maps\?q=1%20High%20Street/,
     );
-    await expect.poll(() => externalRequests.length).toBeGreaterThan(0);
-    expect(externalRequests.every((url) => url.startsWith("https://www.google.com/maps"))).toBe(
-      true,
-    );
-    externalRequests = [];
+    await expect.poll(() => outsideRequests.seen().length).toBeGreaterThan(0);
+    expect(
+      outsideRequests.take().every(({ url }) => url.startsWith("https://www.google.com/maps")),
+    ).toBe(true);
   });
 
   test("posts the contact form and the newsletter signup plainly to their services (2.8)", async ({
@@ -1398,7 +1383,6 @@ test.describe("exported site from disk", () => {
     // The browser checks the required fields itself: an empty form sends nothing.
     await contact.getByRole("button", { name: "Send message" }).click();
     await expect(contact.getByLabel("Name")).toBeFocused();
-    expect(externalRequests).toEqual([]);
   });
 
   test("opens an FAQ answer with the keyboard", async ({ page }) => {

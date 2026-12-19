@@ -128,11 +128,17 @@ This builds the app in perf mode (`electron-vite build --mode perf`, which adds 
 
 ### The exported site's fixture sites (#1983)
 
-Each fixture site is a module of `export/sites/`, which exports one `FixtureSite`: its setup's title, its folder (`siteDir("<name>")`, under `WEBFORGE_EXPORTED_SITE_DIR`, which is the root of them all) and its `build()`. `export/sites/index.ts` lists them, and `export.setup.ts` empties each one's folder and builds it, in that order. Adding a site is a module and its line in the list. The fixture site (`fixture/`) and its themed copy (`themed/`) are exported in one opening of the app, so `sites/fixture.ts` builds both; the others go through the export pipeline alone (`exportThroughPipeline`).
+Each fixture site is a module of `export/sites/`, which exports one `FixtureSite`: its setup's title, its folder (`siteDir("<name>")`, under `WEBFORGE_EXPORTED_SITE_DIR`, which is the root of them all) and its `build(dir)`. `export/sites/index.ts` lists them, and `export.setup.ts` empties each one's folder and builds it, in that order. Adding a site is a module and its line in the list. The fixture site (`fixture/`) and its themed copy (`themed/`) are exported in one opening of the app, so `sites/fixture.ts` builds both; the others go through the export pipeline alone (`exportThroughPipeline`).
 
 A build loads the app's launch, the site's store and the pipeline only when it runs, with `import()`: the specs import the site modules for their folders, and CI's Firefox and WebKit job runs them in Playwright's container without the setup.
 
 A spec opens a page with `openSite(page, SITE, "about.html", "#hash")` from `export/test.ts`, and takes a page's `file://` address from `siteUrl(SITE, file)`; a served spec serves `SITE.dir` (`served-site.ts`).
+
+### Nothing leaves the computer (#1983)
+
+Every export test blocks each request that would leave the computer: anything but `file:`, `data:`, `blob:` and `about:` addresses and the sites the worker serves (`serveSite` lets its own origin through while it's open). Any other address on the computer is blocked too: a dev server's `localhost:5173` left in a site is one a visitor's computer wouldn't answer. It's `outsideRequests` in `export/test.ts`, an automatic fixture, so a spec does nothing to have it. A request a page made and the test didn't take fails the test once it has ended, naming each one ("requests that left the computer"); a test that has failed already has them attached and in its output instead, as its failure report leaves addresses outside the computer out.
+
+A test that expects a request takes it: `outsideRequests.take(match)` returns the requests `match` accepts (every one, with no `match`) and clears them, and `outsideRequests.seen()` lists those not taken yet, for `expect.poll`. The video and map buttons (`exported-site.spec.ts`) and a form sent to its service (`forms.spec.ts`) take theirs. `outsideRequests.allow(match)` permits requests for the rest of the test, made or not: Accept all loads every embed (`consent.spec.ts`), but a browser asks for one out of view only once it's scrolled to. A spec that routes requests itself, as `consent-served.spec.ts` answers for Google, is tried first, since Playwright tries the newest route first. `network.spec.ts` checks the block: a test it doesn't fail is a failure.
 
 ### Motion is off (#1493)
 
