@@ -4,8 +4,9 @@ import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import type { BrowserContext, Page } from "@playwright/test";
 import { priceList } from "@webforge/test-utils";
-import { EXPORTED_SITE_DIR, ended, exportedPageUrl } from "./exported-site.js";
-import { expect, test } from "./test.js";
+import { ended } from "./exported-site.js";
+import { FIXTURE_SITE } from "./sites/fixture.js";
+import { expect, openSite, test } from "./test.js";
 
 // The exported fixture site, opened from disk (file://) in Chromium, Firefox and WebKit with the
 // network blocked (X1, C8): it must look and work right without any server or external request.
@@ -80,7 +81,7 @@ async function wheelDown(page: Page, by: number): Promise<void> {
 
 async function open(page: Page, name: string, anchor = ""): Promise<void> {
   await blockNetwork(page.context());
-  await page.goto(`${exportedPageUrl(name)}${anchor}`);
+  await openSite(page, FIXTURE_SITE, name, anchor);
   await page.waitForLoadState("load");
 }
 
@@ -201,7 +202,7 @@ test.describe("exported site from disk", () => {
       );
       expect(width, href).toBeGreaterThan(0);
     }
-    expect(existsSync(join(EXPORTED_SITE_DIR, "assets", "img", "hero-share.jpg"))).toBe(true);
+    expect(existsSync(join(FIXTURE_SITE.dir, "assets", "img", "hero-share.jpg"))).toBe(true);
   });
 
   test("shows Site Settings' logo beside the name, from the export folder, one line high on phones (HF-1)", async ({
@@ -341,7 +342,7 @@ test.describe("exported site from disk", () => {
     await expect(page).toHaveURL(/\/about\.html$/);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("About Rosa's Bakery");
     // On Netlify, a real redirect: forced past the page at the old address.
-    const rules = readFileSync(join(EXPORTED_SITE_DIR, "_redirects"), "utf8");
+    const rules = readFileSync(join(FIXTURE_SITE.dir, "_redirects"), "utf8");
     expect(rules).toContain("/our-story.html /about.html 301!");
     expect(rules).toContain("/our-story /about.html 301!");
   });
@@ -453,7 +454,7 @@ test.describe("exported site from disk", () => {
       await open(page, "index.html");
       const header = page.locator("header.site-header");
 
-      await page.goto(`${exportedPageUrl("index.html")}#questions`);
+      await openSite(page, FIXTURE_SITE, "index.html", "#questions");
 
       const height = (await header.boundingBox())?.height ?? 0;
       const target = page.locator("#questions");
@@ -480,7 +481,7 @@ test.describe("exported site from disk", () => {
       for (const link of await questions.all())
         await expect(link).not.toHaveAttribute("aria-current");
 
-      await page.goto(`${exportedPageUrl("index.html")}#questions`);
+      await openSite(page, FIXTURE_SITE, "index.html", "#questions");
       for (const link of await questions.all()) {
         await expect(link).toHaveAttribute("aria-current", "location");
       }
@@ -737,7 +738,7 @@ test.describe("exported site from disk", () => {
       page,
     }) => {
       await blockNetwork(page.context());
-      await page.goto(`${exportedPageUrl("thanks.html")}#tab-next-collect`);
+      await openSite(page, FIXTURE_SITE, "thanks.html", "#tab-next-collect");
       await page.waitForLoadState("load");
 
       await expect(tab(page, "Collecting")).toHaveAttribute("aria-selected", "true");
@@ -1285,7 +1286,7 @@ test.describe("exported site from disk", () => {
 
       await wheelDown(page, 400);
       expect(Math.round((await header.boundingBox())?.y ?? -1)).toBe(0);
-      await page.goto(`${exportedPageUrl("index.html")}#questions`);
+      await openSite(page, FIXTURE_SITE, "index.html", "#questions");
       const height = (await header.boundingBox())?.height ?? 0;
       await expect
         .poll(async () => (await page.locator("#questions").boundingBox())?.y ?? 0)

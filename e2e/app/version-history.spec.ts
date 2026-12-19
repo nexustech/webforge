@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
-import type { PageId } from "@webforge/model";
+import { type PageId, UNPUBLISHED_BADGE_CLASS } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { UNTIL_SAVED } from "./budget.js";
 import { editor } from "./editor.js";
@@ -159,7 +159,7 @@ test("a version's picture is the page alone, without the canvas's marks (#1561)"
   const canvas = editor(page).canvas;
   await canvas.getByText("Fresh bread daily").click();
   await expect(canvas.locator('.wf-outline[data-state="selected"]')).toHaveCount(1);
-  await expect(canvas.locator(".wf-unpublished")).toHaveCount(1);
+  await expect(canvas.locator(`.${UNPUBLISHED_BADGE_CLASS}`)).toHaveCount(1);
   const outline = await canvas
     .locator("html")
     .evaluate((root) => getComputedStyle(root).getPropertyValue("--wf-outline-color").trim());

@@ -1,5 +1,5 @@
-import { EXPORTED_SITE_DIR } from "./exported-site.js";
 import { type ServedSite, serveSite } from "./served-site.js";
+import { FIXTURE_SITE } from "./sites/fixture.js";
 import { expect, test } from "./test.js";
 
 // The "Page not found" page (F-ED-20, 3.5) of the fixture export (export.setup.ts), served over
@@ -9,7 +9,7 @@ import { expect, test } from "./test.js";
 let served: ServedSite;
 
 test.beforeAll(async () => {
-  served = await serveSite(EXPORTED_SITE_DIR);
+  served = await serveSite(FIXTURE_SITE.dir);
 });
 
 test.afterAll(async () => {

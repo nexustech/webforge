@@ -9,6 +9,7 @@ import {
   RICH_TEXT,
   SELECTED_OUTLINE,
 } from "@webforge/engine/puck-dom";
+import { UNPUBLISHED_BADGE_CLASS } from "@webforge/model";
 import { clickOnCanvas, scrollCanvas, settledFit } from "./canvas-click.js";
 import { placeCaret } from "./caret.js";
 import { dontPublish } from "./dont-publish.js";
@@ -282,7 +283,7 @@ test.describe("keyboard and floating add", () => {
     await page.keyboard.press("ControlOrMeta+/");
     await expect(steps().first()).toHaveText("Kept Heading off your website");
 
-    const badge = canvas().locator(".wf-unpublished");
+    const badge = canvas().locator(`.${UNPUBLISHED_BADGE_CLASS}`);
     await expect(badge).toHaveCount(1);
     const label = badge.getByRole("button", { name: "Not published: left out of your website" });
     await expect(label).toBeVisible();

@@ -1,8 +1,6 @@
-import { join } from "node:path";
-import { pathToFileURL } from "node:url";
 import type { Page } from "@playwright/test";
-import { HERO_HEIGHT_SITE_DIR } from "./exported-site.js";
-import { expect, test } from "./test.js";
+import { HERO_HEIGHT_SITE } from "./sites/hero-height.js";
+import { expect, openSite, test } from "./test.js";
 
 // A Whole screen Hero (HH-4) on an exported site, opened from disk: it fills the window under a
 // Header with its own band, and the whole window with the Header joined to it. With an Announcement
@@ -48,7 +46,7 @@ const settled = (page: Page) => {
 
 /** Opens the exported page in `folder`, once it has stopped moving. */
 const open = async (page: Page, folder: string) => {
-  await page.goto(pathToFileURL(join(HERO_HEIGHT_SITE_DIR, folder, "index.html")).href);
+  await openSite(page, HERO_HEIGHT_SITE, `${folder}/index.html`);
   await settled(page);
 };
 

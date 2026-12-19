@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { UNPUBLISHED_BADGE_CLASS } from "@webforge/model";
 import { dontPublish } from "./dont-publish.js";
 import { editor } from "./editor.js";
 import { expect, test } from "./test.js";
@@ -31,7 +32,7 @@ const editPanel = () => editor(page).right;
 
 /** The badges the canvas shows: one inside an element left out is hidden by its CSS. */
 const shownBadges = () =>
-  canvas().locator(".wf-unpublished").filter({ visible: true }).getByRole("button", {
+  canvas().locator(`.${UNPUBLISHED_BADGE_CLASS}`).filter({ visible: true }).getByRole("button", {
     name: "Not published: left out of your website",
   });
 
@@ -125,7 +126,7 @@ test("Show selects the element from another page, and in Content mode, without s
   await expect(canvas().locator("h1[data-webforge-hidden]")).toBeVisible();
   await expect(editPanel().getByRole("heading", { name: "Heading", exact: true })).toBeVisible();
   // Content mode: the badge stays, without its Show, so the heading stays left out.
-  const badge = canvas().locator(".wf-unpublished");
+  const badge = canvas().locator(`.${UNPUBLISHED_BADGE_CLASS}`);
   await expect(badge).toHaveCount(1);
   await expect(badge.getByRole("button", { name: "Show", exact: true })).toHaveCount(0);
 

@@ -1,5 +1,6 @@
-import { NO_BANNER_SITE_DIR, THEMED_SITE_DIR } from "./exported-site.js";
 import { type ServedSite, serveSite } from "./served-site.js";
+import { NO_BANNER_SITE } from "./sites/no-banner.js";
+import { THEMED_SITE } from "./sites/themed.js";
 import { expect, test } from "./test.js";
 
 // Changing one's mind about cookies (#539, B7) on the themed export (export.setup.ts), served over
@@ -11,7 +12,7 @@ let served: ServedSite;
 let origin = "";
 
 test.beforeAll(async () => {
-  served = await serveSite(THEMED_SITE_DIR);
+  served = await serveSite(THEMED_SITE.dir);
   origin = served.origin;
 });
 
@@ -67,7 +68,7 @@ test("with the banner off, counts each visit without cookies: analytics storage 
   context,
   page,
 }) => {
-  const site = await serveSite(NO_BANNER_SITE_DIR);
+  const site = await serveSite(NO_BANNER_SITE.dir);
   try {
     const google: string[] = [];
     await context.route("**/*", async (route) => {

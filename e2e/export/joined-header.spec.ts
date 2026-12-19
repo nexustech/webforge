@@ -1,15 +1,12 @@
-import { join } from "node:path";
-import { pathToFileURL } from "node:url";
 import type { Page } from "@playwright/test";
-import { JOINED_SITE_DIR } from "./exported-site.js";
-import { expect, test } from "./test.js";
+import { JOINED_SITE } from "./sites/joined.js";
+import { expect, openSite, test } from "./test.js";
 
 // The Header joined to each page's first section (HH-1) on an exported site, opened from disk: on
 // the Hero's picture with room under it, solid in the page's colours once scrolled, and its phone
 // menu's panel solid; without the script, its CSS still keeps the Hero's title clear of the menu.
 
-const open = (page: Page, file = "index.html") =>
-  page.goto(pathToFileURL(join(JOINED_SITE_DIR, file)).href);
+const open = (page: Page, file = "index.html") => openSite(page, JOINED_SITE, file);
 
 /**
  * `colours` as the page draws them, `r g b a` each: browsers write the same colour differently

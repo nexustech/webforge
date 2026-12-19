@@ -1,11 +1,11 @@
-import { themedPageUrl } from "./exported-site.js";
-import { expect, test } from "./test.js";
+import { THEMED_SITE } from "./sites/themed.js";
+import { expect, openSite, test } from "./test.js";
 
 // The site's own code (F-ED-15, 3.9), in the themed fixture site (export.setup.ts): its stylesheet,
 // script and HTML for the head and body of every page, as a browser runs them from disk.
 
 test("runs the site's own stylesheet, script and page HTML from disk (3.9)", async ({ page }) => {
-  await page.goto(themedPageUrl("about.html"));
+  await openSite(page, THEMED_SITE, "about.html");
 
   await expect(page.locator('meta[name="own-head"]')).toHaveAttribute("content", "yes");
   const note = page.locator("#own-note");
