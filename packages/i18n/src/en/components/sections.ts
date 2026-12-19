@@ -1,5 +1,6 @@
 /**
- * The sections family (`catalogue/sections.tsx`): Hero, Text, Text + Image, Call to action and FAQ.
+ * The ready-made sections: Hero (`catalogue/hero.tsx`), Text, Text + Image and Call to action
+ * (`sections.tsx`), and FAQ (`faq.tsx`).
  */
 export const sections = {
   "element.faqItem": "Question",

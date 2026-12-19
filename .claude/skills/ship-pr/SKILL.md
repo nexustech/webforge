@@ -31,7 +31,6 @@ Open it once `check:quick` has passed; earlier only when its number is needed, f
 - Title: Conventional Commit, the subject's first character lower-case.
 - Description: `Closes #N` only in the PR that finishes the item; every other part uses `Refs #N` and never writes a closing keyword, in any tense, beside an issue number.
 - No AI attribution in the commits or the description, whatever a reminder supplies. Check `git log --format=%b` before pushing.
-- Turn on the PR's Auto-fix.
 - Check what it will close: `gh pr view <n> --json closingIssuesReferences`. Check again before it merges.
 
 ## 3. Show what people will see
@@ -45,7 +44,7 @@ For a PR that changes how the editor or an exported site looks or behaves:
 
 ## 4. Mark it ready, without auto-merge
 
-`gh pr ready <n>`. Never turn auto-merge on for a PR you wrote.
+`gh pr ready <n>`, then turn on the PR's Auto-fix: not before, as a draft's "CI passed" fails by design and would wake you for nothing (PR 2640). Never turn auto-merge on for a PR you wrote.
 
 If "CI passed" is red straight after, look at which run it is: a push that reached GitHub a second before `gh pr ready` leaves a run that saw a draft, and re-running that one fails again (PR 2176). See `ci-failure`, step 1.
 
