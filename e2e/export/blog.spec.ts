@@ -1,15 +1,14 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
-import { BLOG_SITE_DIR } from "./exported-site.js";
-import { expect, test } from "./test.js";
+import { BLOG_SITE } from "./sites/blog.js";
+import { expect, siteUrl, test } from "./test.js";
 
 // A Blog (6.10a, 6.10b, ADR 0025) on an exported site, opened from disk: a post in the Blog's
 // folder inside its design, and the Blog's own pages and feed, which the export writes.
 
-const file = (...path: string[]) => pathToFileURL(join(BLOG_SITE_DIR, ...path)).href;
+const file = (...path: string[]) => siteUrl(BLOG_SITE, join(...path));
 const post = file("blog", "spring-opening.html");
 
 /** No accessibility problems axe can find on the page shown. */
@@ -116,13 +115,13 @@ test("links its feed from every page, and the feed lists the post at its whole a
     "href",
     "blog/feed.xml",
   );
-  const feed = readFileSync(join(BLOG_SITE_DIR, "blog", "feed.xml"), "utf8");
+  const feed = readFileSync(join(BLOG_SITE.dir, "blog", "feed.xml"), "utf8");
   expect(feed).toContain("<link>https://rosas.example/blog/spring-opening.html</link>");
   expect(feed).toContain("<pubDate>Tue, 10 Nov 2026 00:00:00 GMT</pubDate>");
 });
 
 test("describes the post to search engines as a BlogPosting, from its fields (5.14, CC-6)", () => {
-  const html = readFileSync(join(BLOG_SITE_DIR, "blog", "spring-opening.html"), "utf8");
+  const html = readFileSync(join(BLOG_SITE.dir, "blog", "spring-opening.html"), "utf8");
   // Readable, as the rest of the page is.
   const scripts = [
     ...html.matchAll(/<script type="application\/ld\+json">\n([\s\S]*?)\n<\/script>/g),
@@ -142,5 +141,5 @@ test("describes the post to search engines as a BlogPosting, from its fields (5.
   });
   // Its picture is a file the export wrote, at that address once the site is published.
   const image = String(data.image).slice("https://rosas.example/".length);
-  expect(existsSync(join(BLOG_SITE_DIR, image)), image).toBe(true);
+  expect(existsSync(join(BLOG_SITE.dir, image)), image).toBe(true);
 });

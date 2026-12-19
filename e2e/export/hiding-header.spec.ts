@@ -1,15 +1,11 @@
-import { join } from "node:path";
-import { pathToFileURL } from "node:url";
 import type { Page } from "@playwright/test";
-import { HIDING_HEADER_SITE_DIR } from "./exported-site.js";
-import { expect, test } from "./test.js";
+import { HIDING_HEADER_SITE } from "./sites/hiding-header.js";
+import { expect, openSite, test } from "./test.js";
 
 // A Header that hides on the way down (HH-7) on an exported site, opened from disk: out of view as
 // the visitor scrolls down, back as they scroll up, at once for a visitor who asks for less motion,
 // and simply sticky without the script.
 
-const url = (page: string, anchor = "") =>
-  `${pathToFileURL(join(HIDING_HEADER_SITE_DIR, page)).href}${anchor}`;
 const header = (page: Page) => page.locator("header.site-header");
 
 /** Where the Header's bottom edge is now: 0 or less once it has slid out of view. */
@@ -42,7 +38,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("hides on the way down, and comes back on the way up and at the top", async ({ page }) => {
-  await page.goto(url("index.html"));
+  await openSite(page, HIDING_HEADER_SITE, "index.html");
   await expect(header(page)).not.toHaveAttribute("data-hidden");
 
   await wheel(page, 500);
@@ -65,7 +61,7 @@ test.describe("for a visitor who asks for less motion", () => {
   test.use({ reducedMotion: "reduce" });
 
   test("goes and comes back without sliding", async ({ page }) => {
-    await page.goto(url("index.html"));
+    await openSite(page, HIDING_HEADER_SITE, "index.html");
     expect(
       await header(page).evaluate((element) => getComputedStyle(element).transitionProperty),
     ).toBe("none");
@@ -81,7 +77,7 @@ test.describe("without JavaScript", () => {
   test.use({ javaScriptEnabled: false });
 
   test("stays at the top, as a sticky Header does", async ({ page }) => {
-    await page.goto(url("index.html"));
+    await openSite(page, HIDING_HEADER_SITE, "index.html");
     await wheel(page, 500);
     await expect(header(page)).not.toHaveAttribute("data-hidden");
     expect(await header(page).evaluate((element) => element.getBoundingClientRect().top)).toBe(0);
@@ -90,7 +86,7 @@ test.describe("without JavaScript", () => {
 
 test("stays in view while the phone menu is open", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 700 });
-  await page.goto(url("index.html"));
+  await openSite(page, HIDING_HEADER_SITE, "index.html");
   const menu = header(page).locator("details.site-menu");
   await menu.locator(":scope > summary").click();
   await expect(menu).toHaveAttribute("open", "");
@@ -101,7 +97,7 @@ test("stays in view while the phone menu is open", async ({ page }) => {
 });
 
 test("keeps an anchor's section in view, not under the Header", async ({ page }) => {
-  await page.goto(url("index.html", "#questions"));
+  await openSite(page, HIDING_HEADER_SITE, "index.html", "#questions");
   const target = page.locator("#questions");
   await expect(target).toBeInViewport();
   // Below the Header where it shows, and in view where it has slid away.

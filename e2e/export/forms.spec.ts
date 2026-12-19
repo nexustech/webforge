@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
-import { themedPageUrl } from "./exported-site.js";
-import { expect, test } from "./test.js";
+import { THEMED_SITE } from "./sites/themed.js";
+import { expect, openSite, test } from "./test.js";
 
 // Forms (3.7, B3, B6) on the themed export (export.setup.ts), which sends to Web3Forms with the
 // site's web address: opened from disk with the network blocked, nothing leaves the computer until
@@ -18,7 +18,7 @@ test.beforeEach(async ({ context }) => {
 
 /** About's Contact form, the consent banner out of its way, filled in. */
 async function filledContactForm(page: Page) {
-  await page.goto(themedPageUrl("about.html"));
+  await openSite(page, THEMED_SITE, "about.html");
   await page
     .getByRole("region", { name: "Cookies" })
     .getByRole("button", { name: "Decline" })
@@ -33,7 +33,7 @@ async function filledContactForm(page: Page) {
 test("sends to the service with its own honeypot, and its thank-you page's address (3.7)", async ({
   page,
 }) => {
-  await page.goto(themedPageUrl("about.html"));
+  await openSite(page, THEMED_SITE, "about.html");
   const form = page.getByRole("form", { name: "Contact form" });
 
   await expect(form).toHaveAttribute("action", "https://api.web3forms.com/submit");
@@ -46,7 +46,7 @@ test("sends to the service with its own honeypot, and its thank-you page's addre
   expect(requests).toEqual([]);
 
   // The thank-you page the export made, with the site's Header and Footer.
-  await page.goto(themedPageUrl("thank-you.html"));
+  await openSite(page, THEMED_SITE, "thank-you.html");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Thank you");
   await page.getByRole("link", { name: "Back to the home page" }).click();
   await expect(page).toHaveURL(/\/index\.html$/);
