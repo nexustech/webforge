@@ -13,7 +13,7 @@ import {
 } from "../motion.js";
 import { Picture, pictureField, pictureToDraw } from "../picture.js";
 import { BUTTON_CLASSES } from "../typography.js";
-import { ALIGNMENT_FIELD, BUTTON_ALIGN_CLASS, ITEMS_ALIGN_CLASS } from "./elements.js";
+import { ALIGNMENT_FIELD, BUTTON_ALIGN_CLASS, ITEMS_ALIGN_CLASS } from "./button.js";
 
 /**
  * A Buy button (F-CM-2, M1): what's for sale, its price, an image of it if there is one, and a

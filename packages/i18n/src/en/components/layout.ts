@@ -1,5 +1,6 @@
 /**
- * The layout family (`catalogue/layout.tsx`): the shared Header and Footer (2.6).
+ * The shared Header and Footer (2.6): `catalogue/header.tsx`, `header-navigation.tsx`, `footer.tsx`
+ * and `footer-presets.ts`.
  */
 export const layout = {
   "layout.header": "Header",
