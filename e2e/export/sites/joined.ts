@@ -3,13 +3,12 @@ import { sampleSite } from "@webforge/test-utils";
 import { exportThroughPipeline, type FixtureSite, siteDir } from "./site.js";
 
 /**
- * The fixture's home and About pages with the Header joined to each page's
- * first section (HH-1).
+ * The fixture's home and About pages with the Header joined to each page's first section (HH-1).
  */
 export const JOINED_SITE: FixtureSite = {
   title: "export a site whose Header joins each page's first section (HH-1)",
   dir: siteDir("joined"),
-  async build() {
+  async build(dir) {
     const sample = sampleSite();
     // Its pages without their files, through the pipeline alone: only the Header and the first
     // section matter here. The home page opens with a Hero whose text is over its picture, on
@@ -49,7 +48,7 @@ export const JOINED_SITE: FixtureSite = {
               },
         ),
       },
-      JOINED_SITE.dir,
+      dir,
     );
     expect(pages).toEqual(expect.arrayContaining(["index.html", "about.html"]));
   },

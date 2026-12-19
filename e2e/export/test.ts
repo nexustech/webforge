@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { test as base, expect, type Page, type Response } from "@playwright/test";
+import { test as base, expect, type Page } from "@playwright/test";
 import { addNoMotionSheet, NO_MOTION_SITE_SHEET } from "../no-motion.js";
 import {
   browserProcesses,
@@ -179,20 +179,20 @@ export const test = base.extend<
 
 export { expect };
 
-/**
- * The `file://` address of `file` (`about.html`, `blog/index.html`) in `site`'s folder, and `hash`
- * (`#questions`) after it.
- */
-export function siteUrl(site: SiteFolder, file: string, hash = ""): string {
-  return `${pathToFileURL(join(site.dir, file)).href}${hash}`;
+/** The `file://` address of `file` (`about.html`, `blog/index.html`) in `site`'s folder. */
+export function siteUrl(site: SiteFolder, file: string): string {
+  return pathToFileURL(join(site.dir, file)).href;
 }
 
-/** Opens `file` of `site` from disk, as a visitor opens an exported site, once it has loaded. */
-export function openSite(
+/**
+ * Opens `file` of `site` from disk, at `hash` (`#questions`) if one is given, as a visitor opens an
+ * exported site, once it has loaded.
+ */
+export async function openSite(
   page: Page,
   site: SiteFolder,
   file: string,
   hash = "",
-): Promise<Response | null> {
-  return page.goto(siteUrl(site, file, hash));
+): Promise<void> {
+  await page.goto(`${siteUrl(site, file)}${hash}`);
 }

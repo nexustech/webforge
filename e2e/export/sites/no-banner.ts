@@ -3,14 +3,11 @@ import type { NodeDoc } from "@webforge/model";
 import { sampleSite } from "@webforge/test-utils";
 import { exportThroughPipeline, type FixtureSite, siteDir } from "./site.js";
 
-/**
- * A one-page site with Google Analytics and the consent banner turned off
- * (#650).
- */
+/** A one-page site with Google Analytics and the consent banner turned off (#650). */
 export const NO_BANNER_SITE: FixtureSite = {
   title: "export a site whose owner turned the consent banner off (#650)",
   dir: siteDir("no-banner"),
-  async build() {
+  async build(dir) {
     const sample = sampleSite();
     const [home] = sample.pages;
     if (home === undefined) throw new Error("The fixture site has no pages");
@@ -24,7 +21,7 @@ export const NO_BANNER_SITE: FixtureSite = {
         pages: [{ ...home, doc: { root: { props: {} }, content: [heading] } }],
         analytics: { measurementId: "G-ABC123DEF4", consentBanner: false },
       },
-      NO_BANNER_SITE.dir,
+      dir,
     );
     expect(pages).toContain("index.html");
   },

@@ -3,14 +3,11 @@ import type { NodeDoc } from "@webforge/model";
 import { sampleSite } from "@webforge/test-utils";
 import { exportThroughPipeline, type FixtureSite, siteDir } from "./site.js";
 
-/**
- * The fixture's home and About pages with an Announcement bar above the
- * Header (6.4).
- */
+/** The fixture's home and About pages with an Announcement bar above the Header (6.4). */
 export const ANNOUNCEMENT_SITE: FixtureSite = {
   title: "export a site with an Announcement bar above the Header (6.4)",
   dir: siteDir("announcement"),
-  async build() {
+  async build(dir) {
     const sample = sampleSite();
     // Its pages without their files, through the pipeline alone: only the bar matters here. Its last
     // day is far off, so it shows until a test sets the clock past it.
@@ -31,7 +28,7 @@ export const ANNOUNCEMENT_SITE: FixtureSite = {
         documents: [],
         layout: { ...sample.layout, header: [bar, ...sample.layout.header] },
       },
-      ANNOUNCEMENT_SITE.dir,
+      dir,
     );
     expect(pages).toEqual(expect.arrayContaining(["index.html", "about.html"]));
   },

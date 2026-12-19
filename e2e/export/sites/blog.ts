@@ -3,13 +3,11 @@ import type { CollectionId, MediaId, MenuItemId, NodeDoc } from "@webforge/model
 import { sampleSite } from "@webforge/test-utils";
 import { exportThroughPipeline, type FixtureSite, siteDir } from "./site.js";
 
-/**
- * The fixture's pages with a Blog's post (6.10a).
- */
+/** The fixture's pages with a Blog's post (6.10a). */
 export const BLOG_SITE: FixtureSite = {
   title: "export a site with a Blog's post, its own pages and its feed (6.10a, 6.10b)",
   dir: siteDir("blog"),
-  async build() {
+  async build(dir) {
     const sample = sampleSite();
     // A post as siteToSnapshot gives it: the Blog's design around its own text, its fields'
     // values, in the Blog's folder; the sample's menu doesn't list it. With a web address, so the
@@ -93,7 +91,7 @@ export const BLOG_SITE: FixtureSite = {
           },
         ],
       },
-      BLOG_SITE.dir,
+      dir,
     );
     expect(pages).toEqual(
       expect.arrayContaining([

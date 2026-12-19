@@ -2,13 +2,11 @@ import { expect } from "@playwright/test";
 import { sampleSite } from "@webforge/test-utils";
 import { exportThroughPipeline, type FixtureSite, siteDir } from "./site.js";
 
-/**
- * The fixture's pages with a Header that hides on the way down (HH-7).
- */
+/** The fixture's pages with a Header that hides on the way down (HH-7). */
 export const HIDING_HEADER_SITE: FixtureSite = {
   title: "export a site whose Header hides on the way down (HH-7)",
   dir: siteDir("hiding-header"),
-  async build() {
+  async build(dir) {
     const sample = sampleSite();
     // Its pages without their files, through the pipeline alone: only the Header matters here.
     const pages = await exportThroughPipeline(
@@ -25,7 +23,7 @@ export const HIDING_HEADER_SITE: FixtureSite = {
           ),
         },
       },
-      HIDING_HEADER_SITE.dir,
+      dir,
     );
     expect(pages).toEqual(expect.arrayContaining(["index.html", "about.html"]));
   },

@@ -3,13 +3,12 @@ import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { BLOG_SITE } from "./sites/blog.js";
-import { expect, siteUrl, test } from "./test.js";
+import { expect, openSite, test } from "./test.js";
 
 // A Blog (6.10a, 6.10b, ADR 0025) on an exported site, opened from disk: a post in the Blog's
 // folder inside its design, and the Blog's own pages and feed, which the export writes.
 
-const file = (...path: string[]) => siteUrl(BLOG_SITE, join(...path));
-const post = file("blog", "spring-opening.html");
+const post = "blog/spring-opening.html";
 
 /** No accessibility problems axe can find on the page shown. */
 async function passesAxe(page: Page) {
@@ -20,7 +19,7 @@ async function passesAxe(page: Page) {
 test("shows the post inside its Blog's design: its title, date, picture and tags", async ({
   page,
 }) => {
-  await page.goto(post);
+  await openSite(page, BLOG_SITE, post);
 
   await expect(page.getByRole("heading", { name: "Spring opening" })).toBeVisible();
   await expect(page.locator("time[datetime='2026-11-10']")).toHaveText("10 November 2026");
@@ -37,7 +36,7 @@ test("shows the post inside its Blog's design: its title, date, picture and tags
 });
 
 test("links back to the Home page, one folder up, and isn't in the menu", async ({ page }) => {
-  await page.goto(post);
+  await openSite(page, BLOG_SITE, post);
 
   await expect(page.locator("nav").getByRole("link", { name: "Spring opening" })).toHaveCount(0);
   await page.getByRole("link", { name: "Back to Home" }).click();
@@ -49,7 +48,7 @@ test("shares the post by its whole address only, with plain links and no script 
 }) => {
   const requests: string[] = [];
   page.on("request", (request) => requests.push(request.url()));
-  await page.goto(post);
+  await openSite(page, BLOG_SITE, post);
 
   const address = encodeURIComponent("https://rosas.example/blog/spring-opening.html");
   await expect(page.getByText("Share this post")).toBeVisible();
@@ -72,7 +71,7 @@ test("shares the post by its whole address only, with plain links and no script 
 });
 
 test("goes from a post's tag to the tag's page, and from there to the post", async ({ page }) => {
-  await page.goto(post);
+  await openSite(page, BLOG_SITE, post);
 
   await page
     .getByRole("list", { name: "Tags" })
@@ -88,7 +87,7 @@ test("goes from a post's tag to the tag's page, and from there to the post", asy
 test("lists the Blog's posts on its own page, with the site's Header and Footer", async ({
   page,
 }) => {
-  await page.goto(file("blog", "index.html"));
+  await openSite(page, BLOG_SITE, "blog/index.html");
 
   await expect(page.getByRole("heading", { name: "Blog", level: 1 })).toBeVisible();
   await expect(page.getByText("Doors open at nine.")).toBeVisible();
@@ -99,7 +98,7 @@ test("lists the Blog's posts on its own page, with the site's Header and Footer"
 test("goes from the menu to the Blog's own page, from a post in its folder too (#940)", async ({
   page,
 }) => {
-  await page.goto(post);
+  await openSite(page, BLOG_SITE, post);
 
   await page.locator("nav").getByRole("link", { name: "News" }).first().click();
   await expect(page).toHaveURL(/\/blog\/index\.html$/);
@@ -109,7 +108,7 @@ test("goes from the menu to the Blog's own page, from a post in its folder too (
 test("links its feed from every page, and the feed lists the post at its whole address", async ({
   page,
 }) => {
-  await page.goto(file("index.html"));
+  await openSite(page, BLOG_SITE, "index.html");
 
   await expect(page.locator('link[rel="alternate"][type="application/rss+xml"]')).toHaveAttribute(
     "href",

@@ -3,15 +3,12 @@ import type { NodeDoc } from "@webforge/model";
 import { sampleSite } from "@webforge/test-utils";
 import { exportThroughPipeline, type FixtureSite, siteDir } from "./site.js";
 
-/**
- * A home page of Heroes with their text over a picture, each with its own
- * Overlay (HH-3).
- */
+/** A home page of Heroes with their text over a picture, each with its own Overlay (HH-3). */
 export const HERO_OVERLAY_SITE: FixtureSite = {
   title:
     "export a page of Heroes over a picture, with their Overlay, text place and buttons (HH-3, HH-5, HH-6)",
   dir: siteDir("hero-overlay"),
-  async build() {
+  async build(dir) {
     const sample = sampleSite();
     const [home] = sample.pages;
     if (home === undefined) throw new Error("The fixture site has no pages");
@@ -88,7 +85,7 @@ export const HERO_OVERLAY_SITE: FixtureSite = {
           },
         ],
       },
-      HERO_OVERLAY_SITE.dir,
+      dir,
     );
     expect(pages).toContain("index.html");
   },

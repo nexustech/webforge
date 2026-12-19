@@ -5,14 +5,14 @@ import { sampleSite } from "@webforge/test-utils";
 import { exportThroughPipeline, type FixtureSite, siteDir } from "./site.js";
 
 /**
- * A home page opening with a Whole screen Hero (HH-4), under a Header with
- * its own band (`own/`) and joined to it (`joined/`).
+ * A home page opening with a Whole screen Hero (HH-4), under a Header with its own band (`own/`)
+ * and joined to it (`joined/`).
  */
 export const HERO_HEIGHT_SITE: FixtureSite = {
   title:
     "export a page opening with a Whole screen Hero, under the Header and joined, with a bar above (HH-4, #1489)",
   dir: siteDir("hero-height"),
-  async build() {
+  async build(dir) {
     const sample = sampleSite();
     const [home] = sample.pages;
     const [header, ...rest] = sample.layout.header;
@@ -69,7 +69,7 @@ export const HERO_HEIGHT_SITE: FixtureSite = {
           },
           pages: [{ ...home, doc: { root: { props: {} }, content } }],
         },
-        join(HERO_HEIGHT_SITE.dir, folder),
+        join(dir, folder),
       );
       expect(pages).toContain("index.html");
     }

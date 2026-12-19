@@ -1,4 +1,4 @@
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -236,12 +236,11 @@ function fixtureSnapshot(): SiteSnapshot {
 export const FIXTURE_SITE: FixtureSite = {
   title: "export the fixture site from the app",
   dir: siteDir("fixture"),
-  alsoWrites: [THEMED_SITE],
-  build: () => exportFromApp(fixtureSnapshot()),
+  build: (dir) => exportFromApp(fixtureSnapshot(), dir),
 };
 
-/** Exports `site` into the fixture's folder, and its themed copy into its own, from the app. */
-async function exportFromApp(site: SiteSnapshot): Promise<void> {
+/** Exports `site` into `dir`, and its themed copy into its own folder, from the app. */
+async function exportFromApp(site: SiteSnapshot, dir: string): Promise<void> {
   // Loaded only when the build runs, not when a spec imports this module for its folder: the
   // Firefox and WebKit job runs the specs in Playwright's container without the setup
   // (`--no-deps`), with no Electron to launch and no SQLite built for the store (#1983).
@@ -250,8 +249,8 @@ async function exportFromApp(site: SiteSnapshot): Promise<void> {
     import("../../app/sites.js"),
     import("@webforge/storage"),
   ]);
-  const dir = mkdtempSync(join(tmpdir(), "webforge-e2e-fixture-"));
-  const sitePath = join(dir, "Fixture.wforge");
+  const projectDir = mkdtempSync(join(tmpdir(), "webforge-e2e-fixture-"));
+  const sitePath = join(projectDir, "Fixture.wforge");
   const store = ProjectStore.create(sitePath, { name: "Fixture" });
   /** The fixture's own bytes: sampleSite carries every file's. */
   const bytes = (item: { readonly data?: Uint8Array | undefined }) => {
@@ -295,7 +294,7 @@ async function exportFromApp(site: SiteSnapshot): Promise<void> {
   try {
     const page = await app.firstWindow();
     await page.waitForLoadState("domcontentloaded");
-    await stubFileDialogs(app, FIXTURE_SITE.dir);
+    await stubFileDialogs(app, dir);
     await page.evaluate(
       async (texts) => {
         const { project, trust } = (window as unknown as ExportingWindow).webforge;
@@ -316,7 +315,8 @@ async function exportFromApp(site: SiteSnapshot): Promise<void> {
     // on purpose (3.7).
     expect(result).toMatchObject({ status: "exported", pages: 4, warningCount: 1 });
 
-    // Again in a theme of its own, into its own folder.
+    // Again in a theme of its own, into its own folder, which the setup leaves to this build.
+    rmSync(THEMED_SITE.dir, { recursive: true, force: true });
     await stubFileDialogs(app, THEMED_SITE.dir);
     const again = await page.evaluate(exportFromPage, {
       snapshot: { ...themed(site), media: [], documents: [] },
@@ -329,6 +329,6 @@ async function exportFromApp(site: SiteSnapshot): Promise<void> {
     expect(again).toMatchObject({ status: "exported", pages: 5, warningCount: 1 });
   } finally {
     await app.close();
-    await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    await rm(projectDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 }

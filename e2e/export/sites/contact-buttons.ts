@@ -4,13 +4,13 @@ import { sampleSite } from "@webforge/test-utils";
 import { exportThroughPipeline, type FixtureSite, siteDir } from "./site.js";
 
 /**
- * The fixture's home and About pages with Contact buttons after the Footer
- * and the consent banner on (6.16d).
+ * The fixture's home and About pages with Contact buttons after the Footer and the consent banner
+ * on (6.16d).
  */
 export const CONTACT_BUTTONS_SITE: FixtureSite = {
   title: "export a site with Contact buttons after the Footer (6.16d)",
   dir: siteDir("contact-buttons"),
-  async build() {
+  async build(dir) {
     const sample = sampleSite();
     // Its pages without their files, through the pipeline alone: only the buttons and the Footer's
     // last link, Cookie settings with the banner on (#539), matter here.
@@ -36,7 +36,7 @@ export const CONTACT_BUTTONS_SITE: FixtureSite = {
         layout: { ...sample.layout, footer: [...sample.layout.footer, buttons] },
         analytics: { measurementId: "G-ABC123DEF4", consentBanner: true },
       },
-      CONTACT_BUTTONS_SITE.dir,
+      dir,
     );
     expect(pages).toEqual(expect.arrayContaining(["index.html", "about.html"]));
   },
