@@ -24,7 +24,7 @@ gh pr view <n> --json number,title,isDraft,baseRefName,headRefOid,files,closingI
 
 ## 2. Brief a fresh reviewer
 
-One subagent per PR, started with the Agent tool in the background. Reviews of different PRs run at once.
+One subagent per PR, started with the Agent tool in the background, on Opus (`model: "opus"`). Reviews of different PRs run at once.
 
 The brief carries:
 
@@ -47,7 +47,8 @@ The brief never carries the plan you critiqued or the author's reasoning.
 
 ## 4. Have the fixes re-checked
 
-- The same reviewer checks the new head (continue it with SendMessage). If a restart or compaction ended it, a fresh one gets the findings and the head they were made on.
+- **A small fix** (about 100 changed lines or fewer between the reviewed head and the new one, and nothing beyond answering the findings) is checked by a fresh reviewer on Sonnet (`model: "sonnet"`), not by continuing the first one, whose history each call re-reads (product owner, 2026-12-18). Its brief carries each finding word for word with its failure scenario, both heads, and "read `git diff <old>..<new>` and the functions it touches", with step 2's limits. It returns a pass or send back for each finding, and the head it read.
+- **Any other fix** (bigger, adding logic, or touching files no finding named) goes back to the first reviewer (continue it with SendMessage). If a restart or compaction ended it, a fresh one on Opus gets the findings and the head they were made on.
 - **A push that only merges `main`** you check yourself: its combined diff settles conflicts and adds nothing neither side had. Scan `git diff --stat origin/main...origin/<branch>` for files that recently landed on `main` and are now deleted (PR 161 reverted another PR's file this way).
 - **The Merge queue's update of a reviewed PR onto `main`** is a `main` merge too, and needs no new review.
 - **A description-only edit** leaves the head unchanged, so it needs no new review. Have the author confirm the head didn't move.
