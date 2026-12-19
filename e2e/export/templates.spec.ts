@@ -1,10 +1,11 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import type { Page } from "@playwright/test";
 import { readTemplates } from "@webforge/templates/node";
-import { CHECK_TEMPLATES, TEMPLATES_DIR } from "./exported-site.js";
-import { expect, test } from "./test.js";
+import { CHECK_TEMPLATES } from "./exported-site.js";
+import { TEMPLATES_SITE } from "./sites/templates.js";
+import { expect, openSite, test } from "./test.js";
 
 // Every template, exported as a site made from it starts and opened from disk (file://) in
 // Chromium, Firefox and WebKit (and Edge on Windows) with the network blocked (3.10, X1, C8): no
@@ -79,7 +80,7 @@ for (const { template } of readTemplates()) {
   test(`${template.id}: every page works from disk, with nothing fetched from elsewhere`, async ({
     page,
   }) => {
-    const dir = join(TEMPLATES_DIR, template.id);
+    const dir = join(TEMPLATES_SITE.dir, template.id);
     const external: string[] = [];
     const errors: string[] = [];
     await page.context().route(/^(?!file:)/, async (route) => {
@@ -95,7 +96,7 @@ for (const { template } of readTemplates()) {
 
     for (const path of pages) {
       await page.setViewportSize({ width: 1280, height: 800 });
-      await page.goto(pathToFileURL(join(dir, path)).href);
+      await openSite(page, TEMPLATES_SITE, `${template.id}/${path}`);
       await page.waitForLoadState("load");
       await scrollThrough(page);
       expect(external, `${path}'s requests that left the computer`).toEqual([]);

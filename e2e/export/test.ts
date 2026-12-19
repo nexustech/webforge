@@ -1,4 +1,6 @@
-import { test as base, expect } from "@playwright/test";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { test as base, expect, type Page } from "@playwright/test";
 import { addNoMotionSheet, NO_MOTION_SITE_SHEET } from "../no-motion.js";
 import {
   browserProcesses,
@@ -24,6 +26,7 @@ import {
   TCP_READ_LIMIT_MS,
   watchFailedRequests,
 } from "./failure-report.js";
+import type { SiteFolder } from "./sites/site.js";
 
 /** The exported site's tests' options (#1493). */
 type MotionOptions = {
@@ -175,3 +178,21 @@ export const test = base.extend<
 });
 
 export { expect };
+
+/** The `file://` address of `file` (`about.html`, `blog/index.html`) in `site`'s folder. */
+export function siteUrl(site: SiteFolder, file: string): string {
+  return pathToFileURL(join(site.dir, file)).href;
+}
+
+/**
+ * Opens `file` of `site` from disk, at `hash` (`#questions`) if one is given, as a visitor opens an
+ * exported site, once it has loaded.
+ */
+export async function openSite(
+  page: Page,
+  site: SiteFolder,
+  file: string,
+  hash = "",
+): Promise<void> {
+  await page.goto(`${siteUrl(site, file)}${hash}`);
+}

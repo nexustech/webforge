@@ -1,7 +1,6 @@
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { EXPORTED_SITE_DIR, THEMED_SITE_DIR } from "./exported-site.js";
 import {
   dynamicPortCount,
   failureReport,
@@ -12,7 +11,8 @@ import {
   watchFailedRequests,
 } from "./failure-report.js";
 import { serveSite } from "./served-site.js";
-import { expect, test } from "./test.js";
+import { THEMED_SITE } from "./sites/themed.js";
+import { expect, siteUrl, test } from "./test.js";
 
 // What an exported-site test's failure says beyond its error (#1892): the site's own requests that
 // failed, and on Windows the machine's TCP connections. Made-up `netstat` and `netsh` output, as
@@ -66,7 +66,7 @@ test("names only the site's own failed requests: the tests block every other add
     "/about.html net::ERR_FAILED",
   );
   // From disk: its path in the exported sites' folder, or its name, never the folders above.
-  const exported = pathToFileURL(join(EXPORTED_SITE_DIR, "themed", "assets", "a.js")).href;
+  const exported = siteUrl(THEMED_SITE, "assets/a.js");
   expect(siteRequestFailure(exported, "net::ERR_FAILED")).toBe(
     "themed/assets/a.js net::ERR_FAILED",
   );
@@ -155,7 +155,7 @@ test("reads the machine's connections on Windows, within the limits", async () =
 });
 
 test("collects a request to the served site that fails", async ({ context, page }) => {
-  const site = await serveSite(THEMED_SITE_DIR);
+  const site = await serveSite(THEMED_SITE.dir);
   try {
     const failed = watchFailedRequests(context);
     // The site's script, failed on purpose, as the runner failed it in #1892.
