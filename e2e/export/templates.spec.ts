@@ -79,14 +79,10 @@ test.skip(!CHECK_TEMPLATES, "Nothing the templates are made from has changed");
 for (const { template } of readTemplates()) {
   test(`${template.id}: every page works from disk, with nothing fetched from elsewhere`, async ({
     page,
+    outsideRequests,
   }) => {
     const dir = join(TEMPLATES_SITE.dir, template.id);
-    const external: string[] = [];
     const errors: string[] = [];
-    await page.context().route(/^(?!file:)/, async (route) => {
-      external.push(route.request().url());
-      await route.abort();
-    });
     page.on("pageerror", (error) => errors.push(error.message));
     const pages = readdirSync(dir, { recursive: true, encoding: "utf8" })
       .map((path) => path.replaceAll("\\", "/"))
@@ -99,7 +95,7 @@ for (const { template } of readTemplates()) {
       await openSite(page, TEMPLATES_SITE, `${template.id}/${path}`);
       await page.waitForLoadState("load");
       await scrollThrough(page);
-      expect(external, `${path}'s requests that left the computer`).toEqual([]);
+      expect(outsideRequests.seen(), `${path}'s requests that left the computer`).toEqual([]);
 
       // Every file the page names is in the export, and every anchor it links to on its pages.
       for (const url of await namedFiles(page)) {
@@ -198,6 +194,5 @@ for (const { template } of readTemplates()) {
     }
 
     expect(errors, "script errors").toEqual([]);
-    expect(external, "requests that left the computer").toEqual([]);
   });
 }

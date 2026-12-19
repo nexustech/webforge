@@ -2,7 +2,7 @@ import { type ServedSite, serveSite } from "./served-site.js";
 import { FIXTURE_SITE } from "./sites/fixture.js";
 import { expect, test } from "./test.js";
 
-// The "Page not found" page (F-ED-20, 3.5) of the fixture export (export.setup.ts), served over
+// The "Page not found" page (F-ED-20, 3.5) of the fixture export (sites/fixture.ts), served over
 // http as a host serves it: at any missing address, folders deep too. Without a web address its
 // links and files start at `/`, so it finds its stylesheet, photo and pages wherever it's shown.
 

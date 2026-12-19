@@ -3,7 +3,7 @@ import { NO_BANNER_SITE } from "./sites/no-banner.js";
 import { THEMED_SITE } from "./sites/themed.js";
 import { expect, test } from "./test.js";
 
-// Changing one's mind about cookies (#539, B7) on the themed export (export.setup.ts), served over
+// Changing one's mind about cookies (#539, B7) on the themed export (sites/themed.ts), served over
 // http as a host would serve it: from disk Google's script never loads, so there would be nothing
 // to stop. Google's address answers with an empty script, counted; every other address outside the
 // site is blocked.

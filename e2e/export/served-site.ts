@@ -20,6 +20,17 @@ const TYPES: Readonly<Record<string, string>> = {
   ".md": "text/markdown; charset=utf-8",
 };
 
+/**
+ * The origins of the sites this worker serves while they're open, which every export test lets
+ * through though it blocks every other address outside the computer (`outsideRequests`, #1983).
+ */
+const servedOrigins = new Set<string>();
+
+/** Whether `origin` is a site this worker serves (`http://127.0.0.1:<port>`). */
+export function isServedOrigin(origin: string): boolean {
+  return servedOrigins.has(origin);
+}
+
 /** An exported site served over http on this computer, as a host would serve it. */
 export type ServedSite = {
   /** `http://127.0.0.1:<port>`. */
@@ -54,12 +65,15 @@ export async function serveSite(dir: string): Promise<ServedSite> {
   });
   // A port the browser opens: never one it refuses (#1492).
   const port = await listenOnUsablePort(server, "127.0.0.1");
+  const origin = `http://127.0.0.1:${port}`;
+  servedOrigins.add(origin);
   return {
-    origin: `http://127.0.0.1:${port}`,
+    origin,
     // The browser keeps its connections open for its next request, and `close` would wait for
     // them, as long as the browser cares to: it ends them first.
     close: () =>
       new Promise((resolve) => {
+        servedOrigins.delete(origin);
         server.close(() => resolve());
         server.closeAllConnections();
       }),

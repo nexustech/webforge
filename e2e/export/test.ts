@@ -26,6 +26,7 @@ import {
   TCP_READ_LIMIT_MS,
   watchFailedRequests,
 } from "./failure-report.js";
+import { isServedOrigin } from "./served-site.js";
 import type { SiteFolder } from "./sites/site.js";
 
 /** The exported site's tests' options (#1493). */
@@ -62,6 +63,38 @@ export function firstPagesOfThisWorker(): readonly (string | undefined)[] {
   return firstPages;
 }
 
+/** A request a test's page made to an address outside the computer, which was blocked (#1983). */
+type OutsideRequest = { readonly url: string; readonly method: string };
+
+/**
+ * The requests a test's pages made to addresses outside the computer (#1983). Each is blocked, and
+ * any the test hasn't taken fails it once it has ended: an exported site works with nothing from
+ * elsewhere (X1, C8).
+ */
+export type OutsideRequests = {
+  /** Those made so far that the test hasn't taken or allowed. */
+  seen(): readonly OutsideRequest[];
+  /**
+   * Takes those `match` accepts, every one by default, and returns them: the test expected them (a
+   * video's player, once its button is pressed; a form sent to its service), so they don't fail it.
+   */
+  take(match?: (request: OutsideRequest) => boolean): OutsideRequest[];
+  /**
+   * Allows those `match` accepts for the rest of the test, made or not, then or later: requests a
+   * test permits but can't count on (Accept all loads every embed, but a browser asks for an embed
+   * out of view only once it's scrolled to).
+   */
+  allow(match: (request: OutsideRequest) => boolean): void;
+};
+
+/** Addresses on the computer itself, which no test blocks. */
+const ON_THE_COMPUTER = new Set(["file:", "data:", "blob:", "about:"]);
+
+/** Whether a request to `url` would leave the computer: not a file or a site this worker serves. */
+function leavesTheComputer(url: URL): boolean {
+  return !ON_THE_COMPUTER.has(url.protocol) && !isServedOrigin(url.origin);
+}
+
 /** Whether a test is running: Playwright's `test.info()` answers only inside one (#2563). */
 function inTest(): boolean {
   try {
@@ -77,7 +110,11 @@ function inTest(): boolean {
  * import `test` from here, never from `@playwright/test` (biome.json says so).
  */
 export const test = base.extend<
-  MotionOptions & { readonly noMotion: undefined; readonly failureReport: undefined },
+  MotionOptions & {
+    readonly noMotion: undefined;
+    readonly failureReport: undefined;
+    readonly outsideRequests: OutsideRequests;
+  },
   { readonly browserClosesInTime: undefined; readonly firstPageInTime: undefined }
 >({
   // A worker's browser closes within BROWSER_CLOSE_LIMIT_MS, or its processes are killed (#2043).
@@ -174,6 +211,42 @@ export const test = base.extend<
       console.log(`${testInfo.title}:\n${report}`);
     },
     { auto: true, timeout: TCP_READ_LIMIT_MS + 15_000 },
+  ],
+  // Every test blocks what would leave the computer, and fails if a page asked for any it didn't
+  // take (#1983): before, four specs each blocked it in their own way and the rest didn't at all.
+  // A spec that routes for itself (consent-served's stand-in for Google) answers first, as
+  // Playwright tries the newest route first. After failureReport, so it ends first: a test this
+  // fails still gets its report, which lists the requests blocked.
+  outsideRequests: [
+    async ({ context }, use, testInfo) => {
+      let left: OutsideRequest[] = [];
+      const allowed: ((request: OutsideRequest) => boolean)[] = [];
+      const isAllowed = (request: OutsideRequest) => allowed.some((match) => match(request));
+      await context.route(leavesTheComputer, async (route) => {
+        const request = route.request();
+        left.push({ url: request.url(), method: request.method() });
+        await route.abort();
+      });
+      await use({
+        seen: () => left.filter((request) => !isAllowed(request)),
+        take: (match = () => true) => {
+          const taken = left.filter(match);
+          left = left.filter((request) => !match(request));
+          return taken;
+        },
+        allow: (match) => {
+          allowed.push(match);
+        },
+      });
+      left = left.filter((request) => !isAllowed(request));
+      // A test that has failed already says why; these are in its report.
+      if (testInfo.status !== "passed") return;
+      expect(
+        left.map(({ method, url }) => `${method} ${url}`),
+        "requests that left the computer",
+      ).toEqual([]);
+    },
+    { auto: true },
   ],
 });
 
