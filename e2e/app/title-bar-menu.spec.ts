@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { editor } from "./editor.js";
-import { sizeWindow } from "./fits.js";
+import { fitFaults, fitOf, sizeWindow } from "./fits.js";
 import { reasonlessItems } from "./menu-reasons.js";
 import { closeTitleBarMenus, openTitleBarMenu } from "./menus.js";
 import { expect, test } from "./test.js";
@@ -289,6 +289,30 @@ test("shows View as the zoom fits.ts sets draws it: Reset Interface Zoom at 125%
   await expect(view.getByRole("menuitem", { name: /^Zoom Out Interface/ })).toBeVisible();
   await expect(reset).toHaveCount(0);
   await closeTitleBarMenus(page);
+});
+
+test("keeps Edit, with nothing selected, inside the smallest window at 125% and 150% text, scrolling to its last item (#2552)", async ({
+  app,
+}) => {
+  // Folded into the Menu button there, Edit opens to the side, moved up to fit, and is drawn at
+  // the nearest whole device pixel: 1 px of room keeps that inside the window (#2552).
+  const edit = page.getByRole("menu", { name: "Edit" });
+  for (const zoom of [1.25, 1.5]) {
+    await sizeWindow(app, page, { width: 960, height: 600, zoom });
+    await openTitleBarMenu(page, "Edit");
+    // Nothing selected: the element's items are off, each saying why, so the menu is at its tallest.
+    await expect(edit.getByRole("menuitem", { name: /^Copy/ })).toHaveAttribute(
+      "aria-description",
+      "Nothing selected: select an element first.",
+    );
+    expect(fitFaults(await fitOf(edit), [2]), `at ${zoom * 100}%`).toEqual([]);
+    await edit.getByRole("menuitem").first().focus();
+    await page.keyboard.press("End");
+    const last = edit.locator('[role="menuitem"]:not([data-disabled])').last();
+    await expect(last).toBeFocused();
+    await expect.poll(() => sightIn(last, edit), { message: `at ${zoom * 100}%` }).toBe("in sight");
+    await closeTitleBarMenus(page);
+  }
 });
 
 test("lists Edit in its groups, and the site's settings, theme and stylesheet under Site (#1016)", async ({
