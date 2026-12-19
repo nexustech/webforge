@@ -829,7 +829,7 @@ const slowed = new WeakSet<Page>();
  * Whether this system keeps secrets in an OS keychain Webforge supports: Windows' and macOS's
  * (ADR 0006 §5). Linux's CI runners have none.
  */
-export const HAS_KEYCHAIN = process.platform === "win32" || process.platform === "darwin";
+const HAS_KEYCHAIN = process.platform === "win32" || process.platform === "darwin";
 
 /**
  * Skips where there's no keychain, saying why it's needed (#1977): in a test, the test; in a
