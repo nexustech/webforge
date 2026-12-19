@@ -139,7 +139,7 @@ The rules are here. The steps for each, in order, with the mistakes each has cos
 - **Autofix wherever possible.** Fix problems instead of reporting them:
   - run `pnpm format` (Biome `--write`) rather than listing lint or format errors
   - apply code-review findings directly (`/code-review --fix`)
-  - turn on the PR's CI Auto-fix when opening a PR, so CI failures, merge conflicts and review comments get fixed and pushed (after the merge review, tell the coordinating session before a push: see _CI and merging_)
+  - turn on the PR's CI Auto-fix when marking it ready (`gh pr ready`), not while it is a draft, so CI failures, merge conflicts and review comments get fixed and pushed (after the merge review, tell the coordinating session before a push: see _CI and merging_). A draft runs no CI, so its "CI passed" fails by design and would wake the session for nothing (product owner, 2026-12-19)
   - ask first only when a fix needs a product or design decision
 - **The author's review.** Every PR gets two reviews: its author's, then the merge review (see _CI and merging_). Once the PR is ready and its CI is running, review its full diff at the merge review's level (product owner, 2026-12-03): `/code-review high`, plus `/ui-review <n>` for a PR that changes what people see, then `/simplify` for anything it writes that the codebase already has. Apply the fixes, run `pnpm format`, push, and summarise in the PR description what the review found and fixed.
   - **CI checks the fixes** (product owner, 2026-12-07). Re-run `pnpm check:quick`, and the E2E specs the fixes touch, locally first only when `pnpm machine-busy` says the machine is free; when it's busy, push without waiting. The same goes for the merge review's fixes and for a fix to a CI failure.
