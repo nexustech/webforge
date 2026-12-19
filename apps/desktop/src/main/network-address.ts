@@ -1,4 +1,4 @@
-import { isIPv4, isIPv6 } from "node:net";
+import { isIPv4 } from "node:net";
 import { type NetworkInterfaceInfo, networkInterfaces } from "node:os";
 import { e2eSwitch } from "./e2e-hooks.js";
 
@@ -24,7 +24,9 @@ const SINGLE_LABEL = /^[a-z0-9-]+$/;
  * Whether `url` is on this computer or its local network, by its host alone (#2650): a loopback,
  * private or link-local address, IPv4 or IPv6, or a name only a local network gives. The name
  * isn't looked up: a server on the network that has an internet name counts as on the internet.
- * Wider than {@link localNetworkAddress}'s test, which is for a phone, on IPv4 only.
+ * Wider than {@link localNetworkAddress}'s test, which is for a phone, on IPv4 only. Not for
+ * whether a key may go over plain `http:` or consent is needed: that's this computer only
+ * (`isLoopback` in `assistant/chat-client.ts`).
  */
 export function onLocalNetwork(url: string): boolean {
   let host: string;
@@ -33,8 +35,8 @@ export function onLocalNetwork(url: string): boolean {
   } catch {
     return false;
   }
-  const v6 = host.startsWith("[") ? host.slice(1, -1) : "";
-  if (isIPv6(v6)) return LOCAL_V6.test(v6);
+  // The URL parser only takes a bracketed host that is an IPv6 address.
+  if (host.startsWith("[")) return LOCAL_V6.test(host.slice(1, -1));
   if (isIPv4(host)) return PRIVATE.test(host) || LOOPBACK_OR_LINK_V4.test(host);
   return LOCAL_NAME.test(host) || SINGLE_LABEL.test(host);
 }

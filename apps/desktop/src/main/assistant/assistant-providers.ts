@@ -4,6 +4,7 @@ import type {
   AssistantStatus,
 } from "../../shared/ipc/assistant.js";
 import { assistantCredentialKey, type CredentialStore } from "../credential-store.js";
+import { onLocalNetwork } from "../network-address.js";
 import { type ChatEndpoint, isLoopback, keySafeAt } from "./chat-client.js";
 import { type ModelList, openRouterModels, serverModels } from "./models.js";
 
@@ -109,6 +110,20 @@ export type Provider = {
   ) => Promise<EndpointResult>;
 };
 
+/**
+ * How long a model on this computer or the local network may take to send anything (#2650): it
+ * reads the whole prompt first, which took a 9B model on an M2 over a minute from cold. Once it
+ * is sending, the loop's idle limit holds, as for any server.
+ */
+export const LOCAL_FIRST_MS = 5 * 60_000;
+
+/** A call to `baseUrl`, with longer to start where it's on this computer or the local network. */
+const endpointAt = (baseUrl: string, key?: string): ChatEndpoint => ({
+  baseUrl,
+  ...(key === undefined ? {} : { key }),
+  ...(onLocalNetwork(baseUrl) ? { firstChunkMs: LOCAL_FIRST_MS } : {}),
+});
+
 /** Where requests to `baseUrl` go: this computer, or a server by its host. */
 function reachAt(baseUrl: string): ConsentReach {
   if (isLoopback(baseUrl)) return { reach: "this-computer" };
@@ -158,7 +173,11 @@ function local({ kind, baseUrl }: SettingsOf["ollama" | "lmstudio"]): Provider {
     reach: reachAt(baseUrl),
     status: () => ({ kind, baseUrl }),
     models: (fetchFn) => serverModels(fetchFn, baseUrl),
-    endpoint: async (_credentials, { model }) => ({ status: "ok", model, endpoint: { baseUrl } }),
+    endpoint: async (_credentials, { model }) => ({
+      status: "ok",
+      model,
+      endpoint: endpointAt(baseUrl),
+    }),
   };
 }
 
@@ -178,9 +197,9 @@ function server({ baseUrl }: SettingsOf["server"]): Provider {
     },
     endpoint: async (credentials, { model }) => {
       const key = await credentials.get(KEYS.server);
-      if (key === null) return { status: "ok", model, endpoint: { baseUrl } };
+      if (key === null) return { status: "ok", model, endpoint: endpointAt(baseUrl) };
       if (!keySafe) return { status: "insecure-server" };
-      return { status: "ok", model, endpoint: { baseUrl, key } };
+      return { status: "ok", model, endpoint: endpointAt(baseUrl, key) };
     },
   };
 }

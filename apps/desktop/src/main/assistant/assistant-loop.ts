@@ -8,7 +8,6 @@ import type {
   ReplyStep,
   ReplyStop,
 } from "../../shared/ipc/assistant.js";
-import { onLocalNetwork } from "../network-address.js";
 import {
   callTool,
   type HeldCall,
@@ -41,13 +40,6 @@ export const REPLY_CAPS = { toolCalls: 25, modelCalls: 12, maxTokens: 4096 } as 
 
 /** How long a model call may send nothing before the reply gives up on it as `offline`. */
 const IDLE_MS = 60_000;
-
-/**
- * How long a model on this computer or the local network may take to send anything at all (#2650):
- * it reads the whole prompt first, which took a 9B model on an M2 over a minute from cold. Once it
- * is sending, {@link IDLE_MS} holds, as for any server.
- */
-const LOCAL_FIRST_MS = 5 * 60_000;
 
 /** How many earlier turns go with a message: enough to follow on, no more (§6). */
 const EARLIER_TURNS = 10;
@@ -131,8 +123,6 @@ export type ReplyOptions = {
    */
   readonly ask?: (question: ReplyQuestion) => Promise<QuestionAnswer>;
   readonly idleMs?: number;
-  /** For tests: how long a model on the local network may take to start ({@link LOCAL_FIRST_MS}). */
-  readonly localFirstMs?: number;
   readonly openCheckMs?: number;
   readonly busyRetryMs?: number;
 };
@@ -265,8 +255,8 @@ export async function runReply(options: ReplyOptions): Promise<ReplyOutcome> {
       messages.push(...checkMessages(`site-check-${call}`, checkResult(checked.text, changed)));
     }
 
-    // A stalled stream ends the call, as Stop does, but as `offline`. A model on this computer or
-    // the local network has longer to start: it reads the prompt before it sends anything (#2650).
+    // A stalled stream ends the call, as Stop does, but as `offline`. A server may have longer to
+    // send its first chunk: one on the local network reads the prompt first (#2650).
     const idle = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const quietFor = (ms: number) => {
@@ -274,9 +264,7 @@ export async function runReply(options: ReplyOptions): Promise<ReplyOutcome> {
       timer = setTimeout(() => idle.abort(), ms);
     };
     const idleMs = options.idleMs ?? IDLE_MS;
-    quietFor(
-      onLocalNetwork(options.endpoint.baseUrl) ? (options.localFirstMs ?? LOCAL_FIRST_MS) : idleMs,
-    );
+    quietFor(options.endpoint.firstChunkMs ?? idleMs);
     const result = await streamChat(
       options.fetchFn,
       options.endpoint,

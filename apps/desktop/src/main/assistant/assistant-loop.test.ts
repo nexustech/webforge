@@ -43,30 +43,22 @@ function stream(call: Call, n: number, signal: AbortSignal | undefined): Respons
   events.push({ choices: [{ delta: {}, finish_reason: finish }] });
   events.push({ usage: { prompt_tokens: 10, completion_tokens: 5, cost: call.cost ?? 0.001 } });
   const text = `${events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join("")}data: [DONE]\n\n`;
-  if (call.startAfterMs !== undefined || call.stallAfterFirst === true) {
-    const first = `data: ${JSON.stringify(events[0])}\n\n`;
+  if (call.stall === true || call.stallAfterFirst === true || call.startAfterMs !== undefined) {
+    const encoded = (chunk: string) => new TextEncoder().encode(chunk);
     return new Response(
       new ReadableStream({
         start: (controller) => {
           signal?.addEventListener("abort", () => controller.error(signal.reason), { once: true });
           if (call.stallAfterFirst === true) {
-            controller.enqueue(new TextEncoder().encode(first));
-            return;
+            controller.enqueue(encoded(`data: ${JSON.stringify(events[0])}\n\n`));
+          } else if (call.startAfterMs !== undefined) {
+            setTimeout(() => {
+              if (signal?.aborted === true) return;
+              controller.enqueue(encoded(text));
+              controller.close();
+            }, call.startAfterMs);
           }
-          setTimeout(() => {
-            if (signal?.aborted === true) return;
-            controller.enqueue(new TextEncoder().encode(text));
-            controller.close();
-          }, call.startAfterMs);
         },
-      }),
-    );
-  }
-  if (call.stall === true) {
-    return new Response(
-      new ReadableStream({
-        start: (controller) =>
-          signal?.addEventListener("abort", () => controller.error(signal.reason), { once: true }),
       }),
     );
   }
@@ -365,29 +357,25 @@ describe("the assistant's loop (6.9b, ADR 0026 §1, §5)", () => {
     expect(stalled.outcome).toMatchObject({ status: "failed", error: "offline" });
   });
 
-  it("gives a model on the local network longer to start, but not to stall (#2650)", async () => {
-    const local = { baseUrl: "http://192.168.1.101:1234/v1" };
-    const waits = { idleMs: 20, localFirstMs: 2_000 };
-    // A model reading its prompt sends nothing for a while: on the local network, it's waited for.
+  it("waits longer for a server's first chunk where its endpoint says, but not for a stall (#2650)", async () => {
+    const local = { baseUrl: "http://192.168.1.101:1234/v1", firstChunkMs: 2_000 };
+    // A model reading its prompt sends nothing for a while: where the endpoint allows, it's waited for.
     const slow = await reply(
       [{ text: "Done.", startAfterMs: 120 }],
       {},
-      { ...waits, endpoint: local },
+      { idleMs: 20, endpoint: local },
     );
     expect(slow.outcome).toMatchObject({ status: "done", stop: "end" });
     expect(slow.text).toBe("Done.");
-    // On the internet, the same wait is a server that isn't answering.
-    const online = await reply([{ text: "Done.", startAfterMs: 120 }], {}, waits);
+    // Without it, as OpenRouter's, the same wait is a server that isn't answering.
+    const online = await reply([{ text: "Done.", startAfterMs: 120 }], {}, { idleMs: 20 });
     expect(online.outcome).toMatchObject({ status: "failed", error: "offline" });
     // Once it's sending, a stall is given up on as soon as anywhere else.
     const started = Date.now();
     const stalled = await reply(
       [{ text: "Done.", stallAfterFirst: true }],
       {},
-      {
-        ...waits,
-        endpoint: local,
-      },
+      { idleMs: 20, endpoint: local },
     );
     expect(stalled.outcome).toMatchObject({ status: "failed", error: "offline" });
     expect(Date.now() - started).toBeLessThan(1_000);
