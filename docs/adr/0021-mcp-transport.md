@@ -117,22 +117,22 @@ The product owner decided (19 Dec 2026, [#2653](https://github.com/nexustech/web
 
 **What changes:**
 
-- **Decision 2: no key.** A pairing is the name the person gave the app, its kind and, for Claude Desktop, its server proof. No request needs an `Authorization` header; one that sends it is served the same, so an app set up before this change keeps working.
+- **Decision 2: no key.** A pairing is the name the person gave the app, its kind and, for Claude Desktop, its server proof. No request needs an `Authorization` header; one that sends it is served the same, so an app set up before this change can still connect (see _Upgrade_ for which ones keep working).
   - Gone: the key, its hash in the keychain, the 5-minute revocation of an unused key, and the back-off after wrong keys.
   - **A pairing never lapses.** It counts as connected from its app's first request. One never installed stays in the list until the person removes it.
 - **What names an app,** now that no key does:
   - **Claude Desktop's bridge:** by the challenge answered on the same connection. The bridge already checks each TCP connection before it sends anything on it, so the server names that connection's requests by the app it answered for. This names bridges installed before the change too.
   - **An app set up by _Add AI app_ that connects directly:** by the app's id in its address, `http://127.0.0.1:<port>/mcp/<id>`. The id isn't a key: a request that leaves it out is served too, as the next point says.
-  - **Anything else:** a request to `/mcp` with no checked challenge is served, as _Unlisted AI app_, with one id of its own. Its changes are named so in Undo History, and the title bar's indicator lists it while it is connected. It shares one set of limits, and it always asks where D7 asks, since _Work without asking_ is set per listed app.
+  - **Anything else:** a request to `/mcp` with no checked challenge is served, as _Unlisted AI app_, with one id of its own. Its changes are named so in Undo History, and the title bar's indicator lists it while it is connected. It shares one set of limits with every other unlisted caller, and it asks where D7 asks: _Work without asking_ is set per listed app, so it can't be given any. A program that uses a listed app's id instead takes that app's standing (see the accepted risk below).
   - An app's own `clientInfo` still names nothing. A name in the list says how the app was added, not that the server checked it.
-  - **An id Webforge doesn't have is answered "not paired",** at `/mcp/<id>` and at the challenge, in place of the decoy. With no key, an id grants nothing, so the decoy protected nothing. The bridge then says to add the app again. A squatter could send the same answer, but only to make the bridge send nothing.
+  - **An id Webforge doesn't have is answered "not paired",** at `/mcp/<id>` and at the challenge, in place of the decoy. An id isn't a secret (it is in the app's config, and in the `.mcpb`), so the decoy, which hid which ids exist, protected nothing. A bridge built with this change then says to add the app again; one installed before it says something else is answering (see _Upgrade_). A squatter could send the same answer, but only to make the bridge send nothing.
   - **Removing an app** ends its sessions. Its address and its bridge's checked connections get "not paired" from then on. This doesn't stop a program that uses `/mcp` alone.
 - **Decision 3: the extension has no `sensitive` setting,** and the bridge sends no key. Installing it is one step, with nothing to paste. Everything that protects the bridge from a squatter stays:
   - the server proof in the manifest;
   - the per-connection check;
   - the address in the HMAC;
   - the `.mcpb` deleted after ten minutes (S29).
-- **Decision 4: the developer tools get an address,** with no header: Claude Code's command, VS Code's link and _Another app_. They still can't check who answers. A squatter now gets only the app's id, which grants nothing but that app's name, and the chance to answer the tool while Webforge is closed. The help page still tells the person to turn the server off in the tool while Webforge is closed.
+- **Decision 4: the developer tools get an address,** with no header: Claude Code's command, VS Code's link and _Another app_. They still can't check who answers. A squatter now gets the app's id, which grants that app's name, limits and _Work without asking_ (see the accepted risk below), and the chance to answer the tool while Webforge is closed. The help page still tells the person to turn the server off in the tool while Webforge is closed.
 - **When the port moves** (S27), the apps that connect directly are still removed, now because their address is stale: they must be added again either way. No key can have gone to the old port's program.
 - **Decision 5: ChatGPT.** Its desktop app can add a local MCP server by command or by address, through its Codex host (learn.chatgpt.com/docs/extend/mcp, read 19 Dec 2026). The page covers this under connecting Codex, and doesn't say ordinary chats can use it. The help page gives _Another app_'s address for it, with that limit. A ChatGPT choice in _Add AI app_ waits for [#2656](https://github.com/nexustech/webforge/issues/2656).
 - **Decision 6's limits before a key is checked** (S28) lose their part about wrong keys. These stay:
@@ -142,6 +142,8 @@ The product owner decided (19 Dec 2026, [#2653](https://github.com/nexustech/web
   - one command in flight per app;
   - the rate limit;
   - the back-off after a declined D7 question.
+
+  These no longer bound a single caller. One program can use several listed apps' ids, and so their limits. Every unlisted caller shares one set, an app paired directly before this change included, so a hostile program can use it up or trip its back-off and hold up the person's own unlisted app. The caps on challenges, connections and time are the only bounds across all callers.
 - **What stays as it was:**
   - the literal `127.0.0.1` bind;
   - the refusal of any request with an `Origin` header;
@@ -149,13 +151,17 @@ The product owner decided (19 Dec 2026, [#2653](https://github.com/nexustech/web
   - the body cap;
   - everything in decision 6 but the key.
 
-**The risk the product owner accepted** (#2653): loopback is shared by every account on the computer. A program in another person's account on the same PC, or a program running as the person without their knowledge, can now read and change their sites through Webforge, with nothing to paste. It is shown in the title bar only while it is connected, as _Unlisted AI app_ unless it uses a listed app's name. A same-account check and a first-time Allow prompt would narrow this; they're left for later (#2654). The title bar shows it only while it is connected: the product owner chose that on 19 Dec 2026 ("Yes, show it", #2653).
+**The risk the product owner accepted** (#2653): loopback is shared by every account on the computer. A program in another person's account on the same PC, or a program running as the person without their knowledge, can now read and change their sites through Webforge, with nothing to paste. While it is connected, and only then, the title bar shows it as _Unlisted AI app_: the product owner chose that on 19 Dec 2026 ("Yes, show it", #2653). A same-account check and a first-time Allow prompt would narrow this; they're left for later (#2654).
+
+**A listed app's id grants that app's standing.** A program that learns a listed app's id takes its name, its limits and its _Work without asking_. It can learn the id from that app's config or the `.mcpb` in the same account, or by answering while Webforge is closed, when a developer tool sends it `/mcp/<id>`. Its changes then go through without the D7 question, under that app's name, and the title bar shows that app. The product owner accepted this too (19 Dec 2026, #2653): "Keep it, accept risk", because "We have undo history so this is not that big an issue". Undo History labels every AI change with the app's name, and each can be undone. _Work without asking_ is to become a checkbox that stays on until the person unticks it (#2659).
 
 This departs from MCP's guidance by the product owner's choice. The specification's [Security Best Practices](https://modelcontextprotocol.io/specification/2026-07-28/basic/security_best_practices#local-mcp-server-compromise) (2026-07-28), under _Local MCP Server Compromise_, says local servers "SHOULD implement measures to prevent unauthorized usage from malicious processes". For HTTP, it lists requiring an authorization token, or Unix sockets or other IPC with restricted access. Webforge's server, on loopback HTTP with no token, does neither. The security review records the risk as S45 ([2026-12-19](../reviews/2026-12-19-ai-apps-without-a-key.md)).
 
-**Upgrade.** Apps paired before the change keep working. As the server starts, each stored secret that still holds a key's hash is rewritten as the proof alone, for Claude Desktop, or deleted, for an app that connects directly. An entry that can't be read or rewritten is left for the next start, and never stops the server starting.
+**Upgrade.** As the server starts, each stored secret that still holds a key's hash is rewritten as the proof alone, for Claude Desktop, or deleted, for an app that connects directly. An entry that can't be read or rewritten is left for the next start, and never stops the server starting.
 
 - An app that connects directly and was paired before the change still sends to `/mcp`, so it's served as _Unlisted AI app_. Its row in AI apps says so, and says to add it again.
-- Claude Desktop's old extension keeps working, named by its checked connections. Installing a new pairing's extension, whose version is newer, replaces it.
+- A Claude Desktop extension installed before the change keeps working only if its pairing is still listed and its _Key_ setting held a well-formed key. Its bridge sends that key, which the server ignores, and is named by its checked connection.
+- Any other old extension has to be installed again from a new pairing. An old bridge whose _Key_ setting was empty or malformed says Webforge didn't take the key, before it sends anything: the trial's case. One whose pairing is no longer listed takes "not paired" for another program answering. Only a bridge built with this change says to add the app again.
+- A new pairing's extension, whose version is newer, replaces the old one in Claude Desktop.
 
 **Not chosen, for now:** a same-account check, a first-time Allow, a pipe or Unix socket, and MCP's OAuth. Each is in #2654, for the product owner to choose from later.
