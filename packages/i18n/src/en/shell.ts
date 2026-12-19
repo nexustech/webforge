@@ -197,6 +197,9 @@ export const shell = {
     "Phone preview stopped: no phone used it for 10 minutes, or this computer left its Wi-Fi. Choose Preview on Phone again for a new address.",
   "preview.phone.failed":
     "{appName} couldn't start the preview for your phone. Try again in a moment.",
+  // Stop Phone Preview failed (#2611): closing the site stops the preview, the phone's too.
+  "preview.phone.stopFailed":
+    "{appName} couldn't stop the phone preview. Try again, or choose File › Close Site, which stops it.",
   "shell.export": "Export",
   "shell.publish": "Publish",
   "shell.actions": "Site actions",
