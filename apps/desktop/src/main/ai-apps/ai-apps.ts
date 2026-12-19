@@ -224,7 +224,15 @@ export function createAiApps(
   /** One app's key removed (#2653): its proof kept without it, or nothing kept for a direct app. */
   const upgradeOne = async (app: PairedApp) => {
     const stored = await credentials.get(mcpCredentialKey(app.id));
-    if (stored === null) return;
+    const verifies = clientOf(app.kind).verifiesServer;
+    if (stored === null) {
+      // `get` says the same for a secret it can't read now as for none. Claude Desktop always has
+      // its proof, so it waits for the next start; a direct app's leftover, if any, goes unread.
+      if (verifies) throw new Error("unread");
+      await credentials.delete(mcpCredentialKey(app.id));
+      secrets.delete(app.id);
+      return;
+    }
     let json: unknown;
     try {
       json = JSON.parse(stored);
@@ -234,7 +242,7 @@ export function createAiApps(
     const parsed = secretSchema.safeParse(json);
     // Not one this build can read: left as it is, and asked about no more.
     if (!parsed.success || parsed.data.keyHash === undefined) return;
-    if (clientOf(app.kind).verifiesServer) {
+    if (verifies) {
       const kept = { proof: parsed.data.proof };
       await credentials.set(mcpCredentialKey(app.id), JSON.stringify(kept));
       secrets.set(app.id, kept);

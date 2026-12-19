@@ -206,7 +206,11 @@ export async function startMcpListener(options: McpListenerOptions): Promise<Mcp
     if (!challenge.success) return refuse(res, 400);
     const { app, nonce } = challenge.data;
     const known = await options.proofOf(app);
-    if (known === null) return notPaired(res, options.notPaired);
+    if (known === null) {
+      // A connection checked for another app before is no longer that app's.
+      checked.delete(req.socket);
+      return notPaired(res, options.notPaired);
+    }
     checked.set(req.socket, app);
     const proof = proofFor(known, host, nonce);
     res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ proof }));

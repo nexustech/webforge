@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
+import { t } from "@webforge/i18n/main";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { describe, expect, it, vi } from "vitest";
 import type { AiRequest, AiResponse } from "../../shared/ipc/ai.js";
@@ -148,7 +149,7 @@ describe("the MCP service (4.9, ADR 0021)", () => {
     expect(await service.status()).toMatchObject({ port: 50_002, moved: true });
   });
 
-  it("revokes the keys of apps that connect directly when the port moves, and says so until seen (S27)", async () => {
+  it("removes the apps that connect directly when the port moves, and says so until seen (S27)", async () => {
     const { apps, service } = setUp([50_001], [50_002]);
     await apps.setPort(50_001);
     const cursor = await service.add("Cursor", "other");
@@ -157,11 +158,11 @@ describe("the MCP service (4.9, ADR 0021)", () => {
 
     await service.setEnabled(true);
 
-    // Cursor sent its key to whatever took the old port: it's gone, key and all. Claude Desktop's
-    // bridge checks it's Webforge before sending its key, so it stays.
+    // Cursor's address is stale, and its requests may have gone to whatever took the old port: it's
+    // gone. Claude Desktop's bridge checks it's Webforge before sending anything, so it stays.
     expect((await service.list()).map(({ name }) => name)).toEqual(["Claude Desktop"]);
-    expect(await apps.authenticate(cursor.key)).toBeUndefined();
-    expect(await apps.authenticate(claude.key)).toMatchObject({ name: "Claude Desktop" });
+    expect(await apps.find(cursor.app.id)).toBeUndefined();
+    expect(await apps.find(claude.app.id)).toMatchObject({ name: "Claude Desktop" });
 
     // Kept in the file, past a restart, until the person has seen it.
     await service.setEnabled(false);
@@ -180,18 +181,62 @@ describe("the MCP service (4.9, ADR 0021)", () => {
     expect((await service.status()).port).toBe(50_001);
   });
 
+  it("brings the pairings made with a key up to date as it starts, without waiting for it (AIA-19)", async () => {
+    const { apps, service, listen } = setUp();
+    await apps.setEnabled(true);
+    // An upgrade that never ends, as a keychain that never answers would leave it.
+    const upgrade = vi.spyOn(apps, "upgrade").mockReturnValue(new Promise<void>(() => undefined));
+
+    await service.start();
+
+    expect(upgrade).toHaveBeenCalledOnce();
+    expect(listen).toHaveBeenCalledOnce();
+    expect((await service.status()).port).toBe(50_001);
+  });
+
+  it("names a request by its paired app, or else as the unlisted app, and says when an app isn't paired", async () => {
+    const { service, listened } = setUp();
+    await service.setEnabled(true);
+    const pairing = await service.add("Cursor", "other");
+    if (pairing.status !== "paired") throw new Error("not paired");
+    const [options] = listened;
+    if (options === undefined) throw new Error("not listening");
+
+    expect(await options.appOf(pairing.app.id)).toEqual({ id: pairing.app.id, name: "Cursor" });
+    expect(await options.appOf("6f1c1b8e-6a43-4f53-9a0b-4a4f8f3c2d11")).toBeUndefined();
+    expect(options.unlisted).toEqual({ id: "unlisted", name: "Unlisted AI app" });
+    expect(options.notPaired).toBe(t("aiApps.notPaired"));
+  });
+
+  it("claims a paired app's pairing when it connects, and claims nothing for the unlisted app", async () => {
+    const { apps, service, listened } = setUp();
+    await service.setEnabled(true);
+    const pairing = await service.add("Cursor", "other");
+    if (pairing.status !== "paired") throw new Error("not paired");
+    const [options] = listened;
+    if (options === undefined) throw new Error("not listening");
+    const claim = vi.spyOn(apps, "connected");
+
+    options.connected(options.unlisted);
+    expect(claim).not.toHaveBeenCalled();
+
+    options.connected({ id: pairing.app.id, name: "Cursor" });
+    await vi.waitFor(async () => expect((await service.list())[0]?.claimedAt).not.toBeNull());
+    expect(claim).toHaveBeenCalledExactlyOnceWith(pairing.app.id);
+  });
+
   it("cuts a removed app off at once", async () => {
     const { apps, service, disconnected } = setUp();
     await service.setEnabled(true);
     const pairing = await service.add("Claude", "other");
     if (pairing.status !== "paired") throw new Error("not paired");
-    const { app, key } = pairing;
+    const { app } = pairing;
 
     await service.remove(app.id);
 
     expect(disconnected).toEqual([app.id]);
     expect(await service.list()).toEqual([]);
-    expect(await apps.authenticate(key)).toBeUndefined();
+    expect(await apps.find(app.id)).toBeUndefined();
   });
 
   it("gives a paired app's proof to its bridge's challenge, and none for an app it doesn't list", async () => {
@@ -278,6 +323,21 @@ describe("an app working without asking (5.35, UA-2)", () => {
     service.setUnasked(claude.id, 60);
     open("session-2");
     expect((await service.status()).unasked.size).toBe(0);
+  });
+
+  it("never names the unlisted app in its commands, so each one asks (AIA-19)", async () => {
+    const { service, listened, ask } = setUp();
+    await service.setEnabled(true);
+    const [options] = listened;
+    if (options === undefined) throw new Error("not listening");
+    const client = await connection(options, options.unlisted);
+
+    await client.callTool(theme);
+
+    const [asked] = commandsAsked(ask);
+    expect(asked).toMatchObject({ kind: "command", app: "Unlisted AI app" });
+    expect(asked).not.toHaveProperty("appId");
+    expect(asked).not.toHaveProperty("unasked");
   });
 
   it("ends when the person turns it off, or removes the app, and never for a query", async () => {

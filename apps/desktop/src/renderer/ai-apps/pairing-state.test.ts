@@ -2,7 +2,14 @@ import { t } from "@webforge/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { McpInstallResult, McpStatus } from "../../shared/ipc/mcp.js";
 import { setFailureLog } from "../log.js";
-import { ADDED_ID, ADDRESS, CLAUDE, fakeMcp, KEY, statusOf } from "./fake-mcp.test-helper.js";
+import {
+  ADDED_ADDRESS,
+  ADDED_ID,
+  ADDRESS,
+  CLAUDE,
+  fakeMcp,
+  statusOf,
+} from "./fake-mcp.test-helper.js";
 import { cannotListen, createPairingState, STATUS_EVERY_MS } from "./pairing-state.js";
 
 afterEach(() => {
@@ -13,25 +20,16 @@ afterEach(() => {
 /** Lets every call that has answered be taken in, moving no timer on. */
 const settle = () => vi.advanceTimersByTimeAsync(0);
 
-/** The pairing state over a fake main, at time `time` unless a test moves it; timers faked. */
+/** The pairing state over a fake main; timers faked. */
 function setUp(start: Partial<McpStatus> = {}) {
   vi.useFakeTimers();
   const fake = fakeMcp(start);
-  const clock = { time: 1_000_000 };
   const copyText = vi.fn(async (_text: string): Promise<unknown> => null);
-  const copySecret = vi.fn(async (_secret: string): Promise<unknown> => null);
   const notify = vi.fn();
   const changed = vi.fn();
-  const pairing = createPairingState({
-    mcp: fake.mcp,
-    copyText,
-    copySecret,
-    notify,
-    changed,
-    clock: () => clock.time,
-  });
+  const pairing = createPairingState({ mcp: fake.mcp, copyText, notify, changed });
   const now = () => pairing.state.getState();
-  return { ...fake, pairing, now, clock, copyText, copySecret, notify, changed };
+  return { ...fake, pairing, now, copyText, notify, changed };
 }
 
 /** `pairing` opened, its first status taken in. */
@@ -283,28 +281,23 @@ describe("adding an app", () => {
     expect(now().adding).toEqual({ kind: "claudeCode", name: "My editor" });
   });
 
-  it("pairs it, shows its key once with when it was paired, and reads the status again", async () => {
-    const { pairing, mcp, clock, now } = await opened();
+  it("pairs it, shows its setup at its own address with no key, and reads the status again (AIA-19)", async () => {
+    const { pairing, mcp, now } = await opened();
     pairing.choose("other");
     pairing.rename("Cursor");
-    clock.time = 2_000_000;
     pairing.add();
     await settle();
 
     expect(mcp.add).toHaveBeenCalledWith("Cursor", "other");
-    expect(now()).toMatchObject({
-      adding: null,
-      addError: undefined,
-      now: 2_000_000,
-      shown: {
-        id: ADDED_ID,
-        kind: "other",
-        name: "Cursor",
-        key: KEY,
-        address: ADDRESS,
-        pairedAt: 2_000_000,
-      },
+    expect(now()).toMatchObject({ adding: null, addError: undefined });
+    // Just these: no key, and no time it was paired at, as nothing lapses.
+    expect(now().shown).toStrictEqual({
+      id: ADDED_ID,
+      kind: "other",
+      name: "Cursor",
+      address: ADDED_ADDRESS,
     });
+    expect(now()).not.toHaveProperty("now");
     expect(mcp.status).toHaveBeenCalledTimes(2);
     expect(now().status).toMatchObject({ value: { apps: [CLAUDE, { id: ADDED_ID }] } });
   });
@@ -358,7 +351,7 @@ describe("adding an app", () => {
     pair();
     await settle();
     expect(mcp.add).toHaveBeenCalledOnce();
-    expect(now().shown?.key).toBe(KEY);
+    expect(now().shown?.id).toBe(ADDED_ID);
 
     // Once it has answered, another can be added.
     pairing.choose("other");
@@ -390,8 +383,8 @@ describe("adding an app", () => {
   });
 });
 
-describe("a new app's key, while it waits to be used (#1245)", () => {
-  /** Opened, with Claude Code just paired at the clock's time, its key waiting. */
+describe("a new app, while it waits to connect (AIA-19)", () => {
+  /** Opened, with Claude Code just paired, not yet connected. */
   async function paired() {
     const set = await opened({ apps: [] });
     set.pairing.choose("claudeCode");
@@ -400,89 +393,65 @@ describe("a new app's key, while it waits to be used (#1245)", () => {
     return set;
   }
 
-  it("ticks the time each second while the key waits", async () => {
-    const { clock, now } = await paired();
-    expect(now().now).toBe(1_000_000);
-    clock.time += 65_000;
-    await vi.advanceTimersByTimeAsync(999);
-    expect(now().now).toBe(1_000_000);
-    await vi.advanceTimersByTimeAsync(1);
-    expect(now().now).toBe(1_065_000);
+  it("runs no countdown: the polling is its only timer", async () => {
+    await paired();
+    expect(vi.getTimerCount()).toBe(1);
   });
 
-  it("stops ticking once the app has used its key", async () => {
-    const { mcp, clock, now } = await paired();
-    mcp.status.mockResolvedValue(
-      statusOf({
-        apps: [
-          { id: ADDED_ID, name: "Claude Code", claimed: true, connected: true, unaskedUntil: null },
-        ],
-      }),
-    );
-    await vi.advanceTimersByTimeAsync(STATUS_EVERY_MS);
-    const stopped = now().now;
-    clock.time += 10_000;
-    await vi.advanceTimersByTimeAsync(5_000);
-    expect(now().now).toBe(stopped);
+  it("shows its setup for as long as it takes: past 6 minutes, nothing has lapsed", async () => {
+    const { mcp, now } = await paired();
+    const shown = now().shown;
+    await vi.advanceTimersByTimeAsync(6 * 60_000);
+    expect(now().shown).toBe(shown);
+    expect(now().status).toMatchObject({
+      value: { apps: [{ id: ADDED_ID, claimed: false, connected: false }] },
+    });
+    expect(mcp.remove).not.toHaveBeenCalled();
   });
 
-  it("stops ticking once its key ran out and main no longer lists it, or Done is pressed", async () => {
-    const ranOut = await paired();
-    ranOut.mcp.status.mockResolvedValue(statusOf({ apps: [] }));
-    await vi.advanceTimersByTimeAsync(STATUS_EVERY_MS);
-    const stopped = ranOut.now().now;
-    ranOut.clock.time += 10_000;
-    await vi.advanceTimersByTimeAsync(5_000);
-    expect(ranOut.now().now).toBe(stopped);
-    ranOut.pairing.dispose();
-
-    const done = await paired();
-    done.pairing.done();
-    done.clock.time += 10_000;
-    await vi.advanceTimersByTimeAsync(1_000);
-    expect(done.now().now).toBe(1_000_000);
-  });
-
-  it("ticks while the dialog is closed, as the key's time runs on", async () => {
-    const { pairing, clock, now } = await paired();
+  it("keeps its setup while the dialog is closed and opened again, until Done", async () => {
+    const { pairing, now } = await paired();
     pairing.close();
-    clock.time += 1_000;
-    await vi.advanceTimersByTimeAsync(1_000);
-    expect(now().now).toBe(1_001_000);
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    pairing.open();
+    await settle();
+    expect(now().shown?.id).toBe(ADDED_ID);
+    pairing.done();
+    expect(now().shown).toBeNull();
   });
 });
 
 describe("copying", () => {
-  it("copies the key as a secret, anything else as text, and says which was copied", async () => {
-    const { pairing, copyText, copySecret, now } = await opened();
-    pairing.copy("key", KEY);
+  it("copies the address and each command as text, and says which was copied", async () => {
+    const { pairing, copyText, now } = await opened();
+    pairing.copy("address", ADDED_ADDRESS);
     await settle();
-    expect(copySecret).toHaveBeenCalledWith(KEY);
-    expect(copyText).not.toHaveBeenCalled();
-    expect(now().copied).toBe("key");
+    expect(copyText).toHaveBeenLastCalledWith(ADDED_ADDRESS);
+    expect(now().copied).toBe("address");
 
-    pairing.copy("step2", "read -rs WEBFORGE_KEY");
+    const command = `claude mcp add --transport http --scope user webforge ${ADDED_ADDRESS}`;
+    pairing.copy("step1", command);
     await settle();
-    expect(copyText).toHaveBeenCalledWith("read -rs WEBFORGE_KEY");
-    expect(copySecret).toHaveBeenCalledOnce();
-    expect(now().copied).toBe("step2");
+    expect(copyText).toHaveBeenLastCalledWith(command);
+    expect(copyText).toHaveBeenCalledTimes(2);
+    expect(now().copied).toBe("step1");
   });
 
   it("keeps the address under the switch apart from the pairing's copies (#1624)", async () => {
     const { pairing, copyText, now } = await opened();
-    pairing.copy("key", KEY);
+    pairing.copy("address", ADDED_ADDRESS);
     await settle();
     pairing.copyLine(ADDRESS);
     await settle();
-    expect(copyText).toHaveBeenCalledWith(ADDRESS);
-    expect(now()).toMatchObject({ copied: "key", copiedLine: ADDRESS });
+    expect(copyText).toHaveBeenLastCalledWith(ADDRESS);
+    expect(now()).toMatchObject({ copied: "address", copiedLine: ADDRESS });
   });
 
   it("says a copy failed, and marks nothing copied", async () => {
-    const { pairing, copyText, copySecret, notify, now } = await opened();
-    copySecret.mockRejectedValueOnce(new Error("no clipboard"));
+    const { pairing, copyText, notify, now } = await opened();
     copyText.mockRejectedValueOnce(new Error("no clipboard"));
-    pairing.copy("key", KEY);
+    copyText.mockRejectedValueOnce(new Error("no clipboard"));
+    pairing.copy("address", ADDED_ADDRESS);
     pairing.copyLine(ADDRESS);
     await settle();
     expect(notify).toHaveBeenCalledTimes(2);
@@ -490,15 +459,15 @@ describe("copying", () => {
     expect(now()).toMatchObject({ copied: null, copiedLine: null });
   });
 
-  it("keeps what was copied until Done, which takes the key, the copy and the install with it", async () => {
+  it("keeps what was copied until Done, which takes the setup, the copy and the install with it", async () => {
     const { pairing, now } = await opened();
-    pairing.choose("claude");
+    pairing.choose("vscode");
     pairing.add();
     await settle();
-    pairing.copy("key", KEY);
+    pairing.copy("address", ADDED_ADDRESS);
     pairing.install(ADDED_ID);
     await vi.advanceTimersByTimeAsync(60_000);
-    expect(now()).toMatchObject({ copied: "key", installed: "opened" });
+    expect(now()).toMatchObject({ copied: "address", installed: "opened" });
 
     pairing.done();
     expect(now()).toMatchObject({ shown: null, copied: null, installed: null });
@@ -563,24 +532,23 @@ describe("removing an app, and letting one work without asking", () => {
 });
 
 describe("disposing of the pairing state", () => {
-  it("stops every timer: the polling and the countdown fire no more", async () => {
-    const { pairing, mcp, clock, now } = await opened({ apps: [] });
+  it("stops every timer: the polling fires no more", async () => {
+    const { pairing, mcp, now } = await opened({ apps: [] });
     pairing.choose("claudeCode");
     pairing.add();
     await settle();
-    expect(vi.getTimerCount()).toBe(2);
+    expect(vi.getTimerCount()).toBe(1);
 
     pairing.dispose();
     expect(vi.getTimerCount()).toBe(0);
     const reads = mcp.status.mock.calls.length;
     const before = now();
-    clock.time += 60_000;
     await vi.advanceTimersByTimeAsync(60_000);
     expect(mcp.status).toHaveBeenCalledTimes(reads);
     expect(now()).toBe(before);
   });
 
-  it("leaves no timer when it goes with a key waiting and a turning on under way (#2010)", async () => {
+  it("leaves no timer when it goes with a new app waiting and a turning on under way (#2010)", async () => {
     const { pairing, mcp, now } = await opened({ apps: [] });
     pairing.choose("claudeCode");
     pairing.add();
@@ -589,13 +557,12 @@ describe("disposing of the pairing state", () => {
     pairing.setEnabled(true);
     expect(now().switching).toBe(1);
 
-    // The count is put back before the countdown stops: a change to the state starts it again.
     pairing.dispose();
     expect(vi.getTimerCount()).toBe(0);
   });
 
   it("lets nothing under way set anything after it", async () => {
-    const { pairing, mcp, copySecret, copyText, now } = await opened({
+    const { pairing, mcp, copyText, now } = await opened({
       enabled: false,
       address: null,
     });
@@ -610,7 +577,7 @@ describe("disposing of the pairing state", () => {
     mcp.status.mockReturnValueOnce(read.promise);
     mcp.setEnabled.mockReturnValueOnce(turning.promise);
     mcp.add.mockReturnValueOnce(pairs.promise);
-    copySecret.mockReturnValueOnce(copying.promise);
+    copyText.mockReturnValueOnce(copying.promise);
     copyText.mockReturnValueOnce(copyingLine.promise);
     mcp.install.mockReturnValueOnce(installing.promise);
     mcp.remove.mockReturnValueOnce(removing.promise);
@@ -620,7 +587,7 @@ describe("disposing of the pairing state", () => {
     pairing.setEnabled(true);
     pairing.choose("claude");
     pairing.add();
-    pairing.copy("key", KEY);
+    pairing.copy("address", ADDED_ADDRESS);
     pairing.copyLine(ADDRESS);
     pairing.install(ADDED_ID);
     pairing.askRemove(CLAUDE);
@@ -637,7 +604,6 @@ describe("disposing of the pairing state", () => {
     pairs.resolve({
       status: "paired",
       app: { ...CLAUDE, id: ADDED_ID },
-      key: KEY,
       address: ADDRESS,
     });
     copying.resolve(null);
@@ -688,10 +654,10 @@ describe("disposing of the pairing state", () => {
     pairing.choose("claudeCode");
     pairing.add();
     await settle();
-    expect(now().shown?.key).toBe(KEY);
+    expect(now().shown?.id).toBe(ADDED_ID);
     await vi.advanceTimersByTimeAsync(STATUS_EVERY_MS);
     expect(mcp.status).toHaveBeenCalledTimes(4);
-    // The countdown ticks again too.
-    expect(vi.getTimerCount()).toBe(2);
+    // The polling runs again: its one timer.
+    expect(vi.getTimerCount()).toBe(1);
   });
 });

@@ -73,8 +73,6 @@ export type KnownFault = {
 
 export const KNOWN_FAULTS: readonly KnownFault[] = [];
 
-/** Whether an AI app's key can be kept: Windows' and macOS's keychains (ADR 0006 §5, ADR 0021). */
-
 /** Whether macOS's menu bar holds the menus, so the title bar has none (LF-13). */
 const nativeMenus = process.platform === "darwin";
 
@@ -1041,7 +1039,7 @@ const COMMIT = "project:commit";
 
 /**
  * Pairs an AI app in AI apps… and connects it, as ai-apps.spec.ts does, so the title bar shows
- * that it's connected. `remove` takes it out again, and its key out of the system's keychain.
+ * that it's connected. `remove` takes it out again.
  */
 export async function connectAiApp({ app, page }: Context): Promise<{ remove(): Promise<void> }> {
   const dialog = page.getByRole("dialog", { name: "AI Apps" });
@@ -1052,7 +1050,7 @@ export async function connectAiApp({ app, page }: Context): Promise<{ remove(): 
   await dialog.getByRole("radio", { name: "Another app" }).click();
   await dialog.getByRole("textbox", { name: "Name" }).fill("Test client");
   await dialog.getByRole("button", { name: "Add", exact: true }).click();
-  // From here its key is in the keychain: removed again whatever happens next.
+  // From here it's paired: removed again whatever happens next.
   let client: Client | undefined;
   const remove = async () => {
     try {
@@ -1071,16 +1069,12 @@ export async function connectAiApp({ app, page }: Context): Promise<{ remove(): 
   };
   try {
     const added = dialog.getByRole("region", { name: "“Test client” is added" });
-    await expect(added.getByText(/You won't see it again/)).toBeVisible();
-    const [address, key] = await added.locator("dd code").allTextContents();
-    if (address === undefined || key === undefined) throw new Error("no address or key shown");
+    await expect(added.locator("dd code")).toBeVisible();
+    // Its own address, which names it (AIA-19): no key.
+    const [address = ""] = await added.locator("dd code").allTextContents();
     await added.getByRole("button", { name: "Done" }).click();
     client = new Client({ name: "e2e", version: "1" });
-    await client.connect(
-      new StreamableHTTPClientTransport(new URL(address), {
-        requestInit: { headers: { authorization: `Bearer ${key}` } },
-      }),
-    );
+    await client.connect(new StreamableHTTPClientTransport(new URL(address)));
     await client.listTools();
     // Connected, as AI apps says, before it closes: the title bar's status follows that (a 5 s
     // wait for the status alone, the dialog closed at once, missed it once on macOS).

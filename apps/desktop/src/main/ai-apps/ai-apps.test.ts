@@ -1,130 +1,167 @@
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
-import { describe, expect, it, vi } from "vitest";
-import { UNCLAIMED_KEY_MS } from "../../shared/ipc/mcp.js";
-import { createCredentialStore, mcpCredentialKey } from "../credential-store.js";
+import { describe, expect, it } from "vitest";
+import {
+  type CredentialStore,
+  createCredentialStore,
+  mcpCredentialKey,
+} from "../credential-store.js";
 import { reversingCipher } from "../credential-store.test-helper.js";
 import { createJsonStore } from "../json-store.js";
 import {
   type AiApps,
+  type AppKind,
   aiAppsFileSchema,
   cleanAppName,
   createAiApps,
   type NewPairing,
   NO_AI_APPS,
+  type PairedApp,
 } from "./ai-apps.js";
 
 const tempDir = tempDirFactory("webforge-ai-apps-");
 
-/** `name` paired, as it must be. */
-async function pair(apps: Pick<AiApps, "add">, name: string): Promise<NewPairing> {
-  const pairing = await apps.add(name, "other");
+/** `name` paired as `kind`, as it must be. */
+async function pair(
+  apps: Pick<AiApps, "add">,
+  name: string,
+  kind: AppKind = "other",
+): Promise<NewPairing> {
+  const pairing = await apps.add(name, kind);
   if (pairing.status !== "paired") throw new Error(`not paired: ${pairing.status}`);
   return pairing;
+}
+
+/** The apps file and the credential store in a new folder. */
+function storesIn(dir: string) {
+  return {
+    file: createJsonStore(join(dir, "ai-apps.json"), aiAppsFileSchema, {
+      empty: NO_AI_APPS,
+      onDamaged: "move-aside",
+    }),
+    credentials: createCredentialStore(join(dir, "credentials.json"), reversingCipher()),
+  };
 }
 
 /** The paired apps in a new folder, at a time the test moves on. */
 function setUp() {
   const dir = tempDir();
   let time = 1_000_000;
-  const credentials = createCredentialStore(join(dir, "credentials.json"), reversingCipher());
-  const file = createJsonStore(join(dir, "ai-apps.json"), aiAppsFileSchema, {
-    empty: NO_AI_APPS,
-    onDamaged: "move-aside",
-  });
-  /** How long each held-back answer waited; nothing waits in a test. */
-  const waited: number[] = [];
-  const apps = createAiApps(
-    file,
-    credentials,
-    () => time,
-    async (ms) => {
-      waited.push(ms);
-    },
-  );
+  const { file, credentials } = storesIn(dir);
+  const apps = createAiApps(file, credentials, () => time);
   return {
     dir,
     apps,
     credentials,
-    waited,
     later: (ms: number) => {
       time += ms;
     },
   };
 }
 
+/** The apps file in `dir`, as it's saved. */
+const savedIn = (dir: string) =>
+  aiAppsFileSchema.parse(JSON.parse(readFileSync(join(dir, "ai-apps.json"), "utf8")));
+
 describe("paired AI apps (4.9, ADR 0021)", () => {
-  it("pairs an app with a key of 256 bits, shown once, keeping only its hash", async () => {
+  it("pairs Claude Desktop with a proof of 256 bits, and no key", async () => {
     const { dir, apps, credentials } = setUp();
 
-    const { app, key, proof } = await pair(apps, "  Claude\n Desktop ");
+    const pairing = await pair(apps, "  Claude\n Desktop ", "claude");
 
-    expect(app).toMatchObject({ name: "Claude Desktop", claimedAt: null });
-    expect(Buffer.from(key, "base64url")).toHaveLength(32);
-    expect(Buffer.from(proof, "base64url")).toHaveLength(32);
-    const stored = (await credentials.get(mcpCredentialKey(app.id))) ?? "";
-    expect(stored).not.toContain(key);
-    expect(readFileSync(join(dir, "ai-apps.json"), "utf8")).not.toContain(key);
-    expect(await apps.list()).toEqual([app]);
-    expect(await apps.proofOf(app.id)).toBe(proof);
+    expect(pairing.app).toMatchObject({ name: "Claude Desktop", claimedAt: null });
+    expect(Object.keys(pairing).sort()).toEqual(["app", "proof", "status"]);
+    expect(Buffer.from(pairing.proof ?? "", "base64url")).toHaveLength(32);
+    expect(JSON.parse((await credentials.get(mcpCredentialKey(pairing.app.id))) ?? "")).toEqual({
+      proof: pairing.proof,
+    });
+    expect(readFileSync(join(dir, "ai-apps.json"), "utf8")).not.toContain(pairing.proof);
+    expect(await apps.list()).toEqual([pairing.app]);
+    expect(await apps.proofOf(pairing.app.id)).toBe(pairing.proof);
   });
 
-  it("knows an app by its key, which its first use claims, and no other", async () => {
+  it("pairs an app that connects directly with no proof, keeping nothing in the credential store", async () => {
+    const { apps, credentials } = setUp();
+
+    const { app, proof } = await pair(apps, "Cursor", "other");
+
+    expect(proof).toBeNull();
+    expect(await credentials.get(mcpCredentialKey(app.id))).toBeNull();
+    expect(await apps.proofOf(app.id)).toBeNull();
+  });
+
+  it("finds a paired app by its id, and no other", async () => {
     const { apps } = setUp();
     const claude = await pair(apps, "Claude");
     const cursor = await pair(apps, "Cursor");
 
-    expect(await apps.authenticate(claude.key)).toEqual({ id: claude.app.id, name: "Claude" });
-    expect(await apps.authenticate(cursor.key)).toEqual({ id: cursor.app.id, name: "Cursor" });
-    expect(await apps.authenticate(`${claude.key}x`)).toBeUndefined();
-    expect((await apps.list()).every((app) => app.claimedAt !== null)).toBe(true);
+    expect(await apps.find(claude.app.id)).toEqual({ id: claude.app.id, name: "Claude" });
+    expect(await apps.find(cursor.app.id)).toEqual({ id: cursor.app.id, name: "Cursor" });
+    expect(await apps.find(randomUUID())).toBeUndefined();
   });
 
-  it("revokes a key not used within 5 minutes, and keeps one that was", async () => {
-    const { apps, credentials, later } = setUp();
-    const used = await pair(apps, "Claude");
-    const unused = await pair(apps, "Cursor");
-    await apps.authenticate(used.key);
+  it("keeps a pairing that hasn't connected, however long it waits (#2651)", async () => {
+    const { apps, later } = setUp();
+    const { app } = await pair(apps, "Cursor");
 
-    later(UNCLAIMED_KEY_MS + 1);
+    later(6 * 60_000);
+    expect(await apps.list()).toEqual([app]);
+    expect(await apps.find(app.id)).toEqual({ id: app.id, name: "Cursor" });
 
-    expect(await apps.authenticate(unused.key)).toBeUndefined();
-    expect((await apps.list()).map((app) => app.name)).toEqual(["Claude"]);
-    expect(await credentials.get(mcpCredentialKey(unused.app.id))).toBeNull();
-    expect(await apps.authenticate(used.key)).toMatchObject({ name: "Claude" });
+    later(54 * 60_000);
+    expect(await apps.list()).toEqual([app]);
+    expect(await apps.find(app.id)).toEqual({ id: app.id, name: "Cursor" });
+  });
+
+  it("claims a pairing on its first connection, and only then", async () => {
+    const { dir, apps, later } = setUp();
+    const { app } = await pair(apps, "Cursor");
+    const other = await pair(apps, "Claude");
+
+    later(1_000);
+    await apps.connected(app.id);
+    later(1_000);
+    await apps.connected(app.id);
+
+    const claimedAt = (await apps.list()).map((each) => each.claimedAt);
+    expect(claimedAt).toEqual([1_001_000, null]);
+    expect(savedIn(dir).apps.map((each) => each.claimedAt)).toEqual([1_001_000, null]);
+    expect(other.app.claimedAt).toBeNull();
+  });
+
+  it("does nothing for a connection of an app that isn't listed", async () => {
+    const { apps } = setUp();
+    const { app } = await pair(apps, "Cursor");
+
+    await apps.connected(randomUUID());
+
+    expect(await apps.list()).toEqual([app]);
   });
 
   it("cuts off a removed app, its secrets with it", async () => {
     const { apps, credentials } = setUp();
-    const { app, key } = await pair(apps, "Claude");
+    const { app } = await pair(apps, "Claude", "claude");
 
     await apps.remove(app.id);
 
-    expect(await apps.authenticate(key)).toBeUndefined();
+    expect(await apps.find(app.id)).toBeUndefined();
     expect(await apps.list()).toEqual([]);
     expect(await credentials.get(mcpCredentialKey(app.id))).toBeNull();
+    expect(await apps.proofOf(app.id)).toBeNull();
   });
 
-  it("always accepts a right key, and holds back wrong ones' answers after a few, never for long (#746 review)", async () => {
-    const { apps, waited, later } = setUp();
-    const { key } = await pair(apps, "Claude");
-    const wrong = "w".repeat(43);
+  it("gives an app added again a new id, and forgets the old one", async () => {
+    const { apps } = setUp();
+    const first = await pair(apps, "Cursor");
+    await apps.remove(first.app.id);
 
-    for (let attempt = 0; attempt < 3; attempt++) await apps.authenticate(wrong);
-    // Three wrong keys, as any program on the computer can send: a right one is let in at once.
-    expect(await apps.authenticate(key)).toMatchObject({ name: "Claude" });
-    expect(waited).toEqual([250]);
+    const again = await pair(apps, "Cursor");
 
-    // Each further wrong key waits longer, doubling, never past 2 s.
-    for (let attempt = 0; attempt < 5; attempt++) await apps.authenticate(wrong);
-    expect(waited).toEqual([250, 500, 1_000, 2_000, 2_000, 2_000]);
-    expect(await apps.authenticate(key)).toMatchObject({ name: "Claude" });
-
-    // A minute later, wrong keys are answered at once again.
-    later(60_001);
-    await apps.authenticate(wrong);
-    expect(waited).toHaveLength(6);
+    expect(again.app.id).not.toBe(first.app.id);
+    expect(await apps.find(again.app.id)).toEqual({ id: again.app.id, name: "Cursor" });
+    expect(await apps.find(first.app.id)).toBeUndefined();
   });
 
   it("remembers the port it was given", async () => {
@@ -152,13 +189,150 @@ describe("paired AI apps (4.9, ADR 0021)", () => {
   });
 });
 
-describe("the paired apps under a flood of wrong keys (S28, #794)", () => {
+/** An app paired before AIA-19, as its build kept it. */
+const pairedBefore = (name: string, kind: AppKind): PairedApp => ({
+  id: randomUUID(),
+  name,
+  kind,
+  pairedAt: 1_000,
+  claimedAt: 2_000,
+});
+
+/** What a build before AIA-19 kept of an app in the credential store: its key's hash and its proof. */
+const oldSecret = (proof: string) => JSON.stringify({ keyHash: "h".repeat(43), proof });
+
+/**
+ * A folder holding what a build before AIA-19 kept: Claude Desktop and Cursor, each with its key's
+ * hash, and `credentials` wrapping the store as a test needs.
+ */
+async function pairedWithKeys(wrap: (store: CredentialStore) => CredentialStore = (s) => s) {
+  const dir = tempDir();
+  const { file, credentials } = storesIn(dir);
+  const claude = pairedBefore("Claude", "claude");
+  const cursor = pairedBefore("Cursor", "other");
+  await file.update((current) => ({ ...current, apps: [claude, cursor] }));
+  await credentials.set(mcpCredentialKey(claude.id), oldSecret("p".repeat(43)));
+  await credentials.set(mcpCredentialKey(cursor.id), oldSecret("q".repeat(43)));
+  const apps = createAiApps(file, wrap(credentials), () => 5_000);
+  return { dir, file, credentials, apps, claude, cursor };
+}
+
+describe("the pairings made with a key, brought up to date (AIA-19, #2653)", () => {
+  it("keeps Claude Desktop's proof without its key's hash", async () => {
+    const { apps, credentials, claude } = await pairedWithKeys();
+
+    await apps.upgrade();
+
+    expect(JSON.parse((await credentials.get(mcpCredentialKey(claude.id))) ?? "")).toEqual({
+      proof: "p".repeat(43),
+    });
+    expect(await apps.proofOf(claude.id)).toBe("p".repeat(43));
+    expect((await apps.list()).find((app) => app.id === claude.id)?.addedWithKey).toBeUndefined();
+  });
+
+  it("keeps nothing of an app that connects directly, and marks it added with a key", async () => {
+    const { apps, credentials, cursor } = await pairedWithKeys();
+
+    await apps.upgrade();
+
+    expect(await credentials.get(mcpCredentialKey(cursor.id))).toBeNull();
+    expect((await apps.list()).find((app) => app.id === cursor.id)).toEqual({
+      ...cursor,
+      addedWithKey: true,
+    });
+  });
+
+  it("records that no key is left, so a later start reads none", async () => {
+    const { dir, file, credentials, apps } = await pairedWithKeys();
+
+    await apps.upgrade();
+    expect(savedIn(dir).keyless).toBe(true);
+
+    const touched: string[] = [];
+    const watched: CredentialStore = {
+      get: async (key) => {
+        touched.push(`get ${key}`);
+        return credentials.get(key);
+      },
+      set: async (key, secret) => {
+        touched.push(`set ${key}`);
+        return credentials.set(key, secret);
+      },
+      delete: async (key) => {
+        touched.push(`delete ${key}`);
+        return credentials.delete(key);
+      },
+    };
+    await createAiApps(file, watched, () => 6_000).upgrade();
+
+    expect(touched).toEqual([]);
+  });
+
+  it("upgrades the others when one can't be rewritten, leaving it and not recording that none is left", async () => {
+    const failing = (store: CredentialStore): CredentialStore => ({
+      ...store,
+      set: async (key, secret) => {
+        if (key.startsWith("mcp/")) throw new Error("The keychain is locked");
+        return store.set(key, secret);
+      },
+    });
+    const { dir, credentials, apps, claude, cursor } = await pairedWithKeys(failing);
+
+    await expect(apps.upgrade()).resolves.toBeUndefined();
+
+    // Claude Desktop's rewrite threw: its old secret is left for the next start.
+    expect(await credentials.get(mcpCredentialKey(claude.id))).toBe(oldSecret("p".repeat(43)));
+    expect(await credentials.get(mcpCredentialKey(cursor.id))).toBeNull();
+    expect((await apps.list()).find((app) => app.id === cursor.id)?.addedWithKey).toBe(true);
+    expect(savedIn(dir).keyless).toBeUndefined();
+  });
+
+  it("waits for the next start when the credential store can't be read, and leaves no key's hash", async () => {
+    const unread = (store: CredentialStore): CredentialStore => ({
+      ...store,
+      get: async () => null,
+    });
+    const { dir, file, credentials, apps, claude, cursor } = await pairedWithKeys(unread);
+
+    await apps.upgrade();
+
+    // Claude Desktop always has a proof, so an unread one is tried again; the direct app's leftover
+    // is deleted unread.
+    expect(savedIn(dir).keyless).toBeUndefined();
+    expect(await credentials.get(mcpCredentialKey(claude.id))).toBe(oldSecret("p".repeat(43)));
+    expect(await credentials.get(mcpCredentialKey(cursor.id))).toBeNull();
+
+    await createAiApps(file, credentials, () => 6_000).upgrade();
+    expect(savedIn(dir).keyless).toBe(true);
+    expect(JSON.parse((await credentials.get(mcpCredentialKey(claude.id))) ?? "")).toEqual({
+      proof: "p".repeat(43),
+    });
+  });
+
+  it("resolves when the apps file can't be read", async () => {
+    const dir = tempDir();
+    const { credentials } = storesIn(dir);
+    const apps = createAiApps(
+      {
+        read: async () => {
+          throw new Error("The disk is gone");
+        },
+        update: async () => {
+          throw new Error("The disk is gone");
+        },
+        idle: async () => undefined,
+      },
+      credentials,
+    );
+
+    await expect(apps.upgrade()).resolves.toBeUndefined();
+  });
+});
+
+describe("the paired apps under a flood of requests (S28, #794)", () => {
   it("reads the apps file once, keeping it in memory, and writes every change through", async () => {
     const dir = tempDir();
-    const store = createJsonStore(join(dir, "ai-apps.json"), aiAppsFileSchema, {
-      empty: NO_AI_APPS,
-      onDamaged: "move-aside",
-    });
+    const { file: store, credentials } = storesIn(dir);
     let reads = 0;
     const counted = {
       ...store,
@@ -167,64 +341,15 @@ describe("the paired apps under a flood of wrong keys (S28, #794)", () => {
         return store.read();
       },
     };
-    const apps = createAiApps(
-      counted,
-      createCredentialStore(join(dir, "credentials.json"), reversingCipher()),
-      Date.now,
-      async () => undefined,
-    );
-    const { key } = await pair(apps, "Cursor");
+    const apps = createAiApps(counted, credentials, Date.now);
+    const { app } = await pair(apps, "Cursor");
 
-    for (let n = 0; n < 50; n++) await apps.authenticate("x".repeat(43));
-    expect(await apps.authenticate(key)).toMatchObject({ name: "Cursor" });
+    for (let n = 0; n < 50; n++) await apps.find(randomUUID());
+    expect(await apps.find(app.id)).toMatchObject({ name: "Cursor" });
+    await apps.connected(app.id);
 
     expect(reads).toBe(1);
     // What's kept is what's written: the claim is in the file.
-    const saved = aiAppsFileSchema.parse(
-      JSON.parse(readFileSync(join(dir, "ai-apps.json"), "utf8")),
-    );
-    expect(saved.apps[0]?.claimedAt).not.toBeNull();
-  });
-
-  it("holds back at most 16 wrong keys at once, answering the rest at once, and never a right key", async () => {
-    const dir = tempDir();
-    const releases: (() => void)[] = [];
-    const apps = createAiApps(
-      createJsonStore(join(dir, "ai-apps.json"), aiAppsFileSchema, {
-        empty: NO_AI_APPS,
-        onDamaged: "move-aside",
-      }),
-      createCredentialStore(join(dir, "credentials.json"), reversingCipher()),
-      () => 1_000_000,
-      // Held back until the test lets them go.
-      () =>
-        new Promise<void>((resolve) => {
-          releases.push(resolve);
-        }),
-    );
-    const { key } = await pair(apps, "Cursor");
-    const wrong = () => apps.authenticate("x".repeat(43));
-    // The first two wrong keys in the minute are answered at once.
-    for (let n = 0; n < 2; n++) await wrong();
-
-    const held = Array.from({ length: 16 }, wrong);
-    await vi.waitFor(() => expect(releases).toHaveLength(16));
-    // The 17th and later are answered at once; so is a right key.
-    expect(await wrong()).toBeUndefined();
-    expect(await apps.authenticate(key)).toMatchObject({ name: "Cursor" });
-    expect(releases).toHaveLength(16);
-
-    for (const release of releases) release();
-    expect(await Promise.all(held)).toEqual(Array(16).fill(undefined));
-  });
-
-  it("holds back wrong keys' answers by a count in the minute, which starts again after it", async () => {
-    const { apps, waited, later } = setUp();
-    for (let n = 0; n < 6; n++) await apps.authenticate("x".repeat(43));
-    expect(waited).toEqual([250, 500, 1_000, 2_000]);
-
-    later(60_000);
-    await apps.authenticate("x".repeat(43));
-    expect(waited).toHaveLength(4);
+    expect(savedIn(dir).apps[0]?.claimedAt).not.toBeNull();
   });
 });
