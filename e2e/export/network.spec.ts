@@ -9,15 +9,15 @@ import { expect, openSite, test } from "./test.js";
 
 const OUTSIDE = "https://example.com/";
 
-/** Asks for an address outside the computer from the page, as a site's script could. */
-async function askOutside(page: Page): Promise<void> {
+/** Asks for `url`, outside the computer by default, from the page, as a site's script could. */
+async function askOutside(page: Page, url = OUTSIDE): Promise<void> {
   await page.evaluate(
     (url) =>
       fetch(url, { mode: "no-cors" }).then(
         () => undefined,
         () => undefined,
       ),
-    OUTSIDE,
+    url,
   );
 }
 
@@ -58,7 +58,15 @@ test("lets a served site's own requests through, and blocks any other", async ({
     const response = await page.goto(`${site.origin}/index.html`);
     expect(response?.status()).toBe(200);
     // Its stylesheet came from the server too.
-    await expect.poll(() => page.evaluate(() => document.styleSheets.length)).toBeGreaterThan(0);
+    await expect
+      .poll(() =>
+        page.evaluate(
+          (origin) =>
+            [...document.styleSheets].some((sheet) => sheet.href?.startsWith(`${origin}/`)),
+          site.origin,
+        ),
+      )
+      .toBe(true);
     expect(outsideRequests.seen()).toEqual([]);
 
     await askOutside(page);
@@ -67,4 +75,17 @@ test("lets a served site's own requests through, and blocks any other", async ({
   } finally {
     await site.close();
   }
+});
+
+test("blocks a request to this computer at an address no test serves", async ({
+  page,
+  outsideRequests,
+}) => {
+  // A dev server's address left in a site, which a visitor's computer wouldn't answer.
+  const devServer = "http://localhost:5173/assets/app.js";
+  await openSite(page, FIXTURE_SITE, "index.html");
+
+  await askOutside(page, devServer);
+
+  expect(outsideRequests.take()).toEqual([{ url: devServer, method: "GET" }]);
 });

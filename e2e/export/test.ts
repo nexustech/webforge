@@ -87,13 +87,12 @@ export type OutsideRequests = {
   allow(match: (request: OutsideRequest) => boolean): void;
 };
 
-/** Addresses on the computer itself, which no test blocks. */
-const ON_THE_COMPUTER = new Set(["file:", "data:", "blob:", "about:"]);
-
-/** Whether a request to `url` would leave the computer: not a file or a site this worker serves. */
-function leavesTheComputer(url: URL): boolean {
-  return !ON_THE_COMPUTER.has(url.protocol) && !isServedOrigin(url.origin);
-}
+/**
+ * Every address but a file, `data:`, `blob:` or `about:`, which no test blocks. A RegExp, so the
+ * browser's driver matches it itself: a page from disk and its files, most of the traffic, never
+ * come to the test's process.
+ */
+const NOT_A_FILE = /^(?!(?:file|data|blob|about):)/;
 
 /** Whether a test is running: Playwright's `test.info()` answers only inside one (#2563). */
 function inTest(): boolean {
@@ -216,35 +215,51 @@ export const test = base.extend<
   // take (#1983): before, four specs each blocked it in their own way and the rest didn't at all.
   // A spec that routes for itself (consent-served's stand-in for Google) answers first, as
   // Playwright tries the newest route first. After failureReport, so it ends first: a test this
-  // fails still gets its report, which lists the requests blocked.
+  // fails still gets that report. A test that failed for another reason has them attached and in
+  // its output, as that report leaves addresses outside the computer out.
   outsideRequests: [
     async ({ context }, use, testInfo) => {
       let left: OutsideRequest[] = [];
       const allowed: ((request: OutsideRequest) => boolean)[] = [];
-      const isAllowed = (request: OutsideRequest) => allowed.some((match) => match(request));
-      await context.route(leavesTheComputer, async (route) => {
-        const request = route.request();
-        left.push({ url: request.url(), method: request.method() });
-        await route.abort();
+      await context.route(NOT_A_FILE, async (route) => {
+        const url = route.request().url();
+        // A site the worker serves is the site itself. Any other address on this computer is
+        // blocked too: a visitor's has no dev server at localhost:5173.
+        if (isServedOrigin(new URL(url).origin)) {
+          await route.fallback();
+          return;
+        }
+        const request = { url, method: route.request().method() };
+        if (!allowed.some((match) => match(request))) left.push(request);
+        // A request made as the test ends can reach here as its page closes, when aborting it
+        // throws: the request is recorded, and there's nothing left to stop.
+        await route.abort().catch(() => undefined);
       });
+      const take = (match: (request: OutsideRequest) => boolean = () => true) => {
+        const taken = left.filter(match);
+        left = left.filter((request) => !match(request));
+        return taken;
+      };
       await use({
-        seen: () => left.filter((request) => !isAllowed(request)),
-        take: (match = () => true) => {
-          const taken = left.filter(match);
-          left = left.filter((request) => !match(request));
-          return taken;
-        },
+        seen: () => [...left],
+        take,
         allow: (match) => {
           allowed.push(match);
+          take(match);
         },
       });
-      left = left.filter((request) => !isAllowed(request));
-      // A test that has failed already says why; these are in its report.
-      if (testInfo.status !== "passed") return;
-      expect(
-        left.map(({ method, url }) => `${method} ${url}`),
-        "requests that left the computer",
-      ).toEqual([]);
+      const unexpected = left.map(({ method, url }) => `${method} ${url}`);
+      if (testInfo.status === "passed") {
+        expect(unexpected, "requests that left the computer").toEqual([]);
+      } else if (unexpected.length > 0) {
+        // Failed already, for its own reason: these may be why.
+        const body = unexpected.join("\n");
+        await testInfo.attach("requests that left the computer", {
+          body,
+          contentType: "text/plain",
+        });
+        console.log(`${testInfo.title}: requests that left the computer, blocked:\n${body}`);
+      }
     },
     { auto: true },
   ],

@@ -723,8 +723,7 @@ test.describe("exported site from disk", () => {
     test("opens at a link into a tab not chosen first, with that tab chosen (#395 review)", async ({
       page,
     }) => {
-      await openSite(page, FIXTURE_SITE, "thanks.html", "#tab-next-collect");
-      await page.waitForLoadState("load");
+      await open(page, "thanks.html", "#tab-next-collect");
 
       await expect(tab(page, "Collecting")).toHaveAttribute("aria-selected", "true");
       await expect(page.getByText("Come to the shop from 9 am.")).toBeInViewport();
@@ -1360,7 +1359,6 @@ test.describe("exported site from disk", () => {
 
   test("posts the contact form and the newsletter signup plainly to their services (2.8)", async ({
     page,
-    outsideRequests,
   }) => {
     await open(page, "about.html");
     const contact = page.getByRole("form", { name: "Contact form" });
@@ -1385,7 +1383,6 @@ test.describe("exported site from disk", () => {
     // The browser checks the required fields itself: an empty form sends nothing.
     await contact.getByRole("button", { name: "Send message" }).click();
     await expect(contact.getByLabel("Name")).toBeFocused();
-    expect(outsideRequests.seen()).toEqual([]);
   });
 
   test("opens an FAQ answer with the keyboard", async ({ page }) => {

@@ -55,7 +55,8 @@ test("holds a form sent in the page's first seconds, then sends it once, at 3 s 
   await page.clock.install({ time: new Date(opened.getTime() - 60_000) });
   await page.clock.pauseAt(opened);
   const form = await filledContactForm(page);
-  const posts = () => outsideRequests.seen().filter(({ url }) => url.includes("web3forms"));
+  const toService = ({ url }: { readonly url: string }) => url.includes("web3forms");
+  const posts = () => outsideRequests.seen().filter(toService);
 
   // Sent the moment the page opened, as a browser's autofill can: held, and the visitor told.
   await form.getByRole("button", { name: "Send message" }).click();
@@ -69,5 +70,5 @@ test("holds a form sent in the page's first seconds, then sends it once, at 3 s 
   // At 3 s it goes, plainly, to the service, once.
   await page.clock.fastForward(2_000);
   await expect.poll(posts).toEqual([{ url: "https://api.web3forms.com/submit", method: "POST" }]);
-  outsideRequests.take(({ url }) => url.includes("web3forms"));
+  outsideRequests.take(toService);
 });

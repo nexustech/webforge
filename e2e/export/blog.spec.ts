@@ -45,9 +45,8 @@ test("links back to the Home page, one folder up, and isn't in the menu", async 
 
 test("shares the post by its whole address only, with plain links and no script (6.17b)", async ({
   page,
+  outsideRequests,
 }) => {
-  const requests: string[] = [];
-  page.on("request", (request) => requests.push(request.url()));
   await openSite(page, BLOG_SITE, post);
 
   const address = encodeURIComponent("https://rosas.example/blog/spring-opening.html");
@@ -62,7 +61,7 @@ test("shares the post by its whole address only, with plain links and no script 
     `https://www.linkedin.com/sharing/share-offsite/?url=${address}`,
   ]);
   // Nothing loads from them: the page asks only for its own files.
-  expect(requests.filter((url) => !url.startsWith("file:"))).toEqual([]);
+  expect(outsideRequests.seen()).toEqual([]);
   // Each is a link to Tab to.
   await links.first().focus();
   await expect(links.first()).toBeFocused();
