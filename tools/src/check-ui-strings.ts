@@ -4,15 +4,9 @@
 //   node tools/src/check-ui-strings.ts [--catalogue <folder>] <folder>...
 //
 // Each check is a module of tools/src/ui-strings/, with its tests beside it; main() below runs
-// them in this order, stopping at the first that fails:
-// - nothing-to-check.ts: a folder given to an option that holds no file its pass reads (#2427).
-// - hard-coded.ts: JSX text and literal text in user-facing attributes, in the given folders.
-// - titles.ts: `title` attributes, in `--no-title` and `--no-title-property` folders (#1011).
-// - empty-states.ts: empty states written by hand, in `--empty-states` folders (#1741), and the
-//   ones let through, pinned (#2427).
-// - class-rules.ts: class names against `CLASS_RULES`, in `--class-rules` folders (#1734).
-// - With `--catalogue`: app-name.ts (#450), quoted-names.ts (#1445), unquoted-names.ts (#1941),
-//   name-quoters.ts (#1941, #2151), avoided-words.ts (#1736) and unused-keys.ts (#1976).
+// them in this order, stopping at the first that fails: nothing-to-check, hard-coded, titles,
+// empty-states, class-rules, and with `--catalogue`, app-name, quoted-names, unquoted-names,
+// name-quoters, avoided-words and unused-keys. Each module's header says what it checks.
 // What several share is in syntax.ts (swc's tree), catalogue.ts and source-files.ts.
 //
 // This file has no relative imports so Node can run it directly with type stripping: it imports

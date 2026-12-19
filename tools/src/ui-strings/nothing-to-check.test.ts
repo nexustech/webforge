@@ -1,3 +1,4 @@
+import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { describe, expect, it } from "vitest";
 import { isCatalogueFile } from "./catalogue.js";
 import { isClassCheckedFile } from "./class-rules.js";
@@ -7,7 +8,7 @@ import { foldersWithNothingToCheck } from "./nothing-to-check.js";
 import { isTitleCheckedFile } from "./titles.js";
 
 describe("folders with nothing to check (#2427)", () => {
-  const folderOf = folderMaker();
+  const folderOf = folderMaker(tempDirFactory("ui-strings-"));
 
   it("names a folder with no file its option's pass reads, by each option's own files", () => {
     const options = (folder: string) => [

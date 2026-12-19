@@ -1,3 +1,4 @@
+import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { describe, expect, it } from "vitest";
 import {
   checkEmptyStateFolders,
@@ -83,7 +84,7 @@ describe("empty states written by hand (#1741)", () => {
   });
 
   describe("in folders", () => {
-    const folderOf = folderMaker();
+    const folderOf = folderMaker(tempDirFactory("ui-strings-"));
 
     it("reads every component source under a folder, its tests and stories left out", () => {
       const folder = folderOf({

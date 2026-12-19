@@ -1,22 +1,16 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { afterEach } from "vitest";
 
 /**
- * Makes a folder holding `files`, by their paths within it, for the tests of one `describe` (call
- * it at the top of the `describe`); each is deleted after the test that made it.
+ * Makes a folder holding `files`, by their paths within it, in a folder `tempDir` makes: pass
+ * test-utils' `tempDirFactory`, which removes each after its test (a test helper can't import
+ * test-utils itself).
  */
-export function folderMaker(): (files: Record<string, string>) => string {
-  const folders: string[] = [];
-  afterEach(() => {
-    for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true });
-  });
-
-  /** A folder holding `files`, by their paths within it. */
+export function folderMaker(
+  tempDir: () => string,
+): (files: Readonly<Record<string, string>>) => string {
   return (files) => {
-    const folder = mkdtempSync(join(tmpdir(), "empty-states-"));
-    folders.push(folder);
+    const folder = tempDir();
     for (const [path, text] of Object.entries(files)) {
       mkdirSync(dirname(join(folder, path)), { recursive: true });
       writeFileSync(join(folder, path), text);

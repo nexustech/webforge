@@ -1,12 +1,12 @@
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
-import { scaledTestTimeout } from "@webforge/test-utils/vitest";
+import { scaledTestTimeout, tempDirFactory } from "@webforge/test-utils/vitest";
 import { describe, expect, it } from "vitest";
 import { folderMaker } from "./ui-strings/folders.test-helper.js";
 
 // Each check's tests are beside its module, in ui-strings/; these run the command itself.
 describe("pnpm ui-strings", () => {
-  const folderOf = folderMaker();
+  const folderOf = folderMaker(tempDirFactory("ui-strings-"));
 
   /** What `pnpm ui-strings` prints, run from the root with `args`. It must fail. */
   const uiStringsFailure = (args: readonly string[]) => {
