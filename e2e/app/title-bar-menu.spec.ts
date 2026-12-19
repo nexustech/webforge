@@ -51,6 +51,15 @@ async function sightIn(item: Locator, menu: Locator): Promise<string> {
     : `item ${top}–${bottom} px, menu ${outer.y}–${outer.y + outer.height} px`;
 }
 
+/** Presses End in `menu`, then waits until its last item that's on has the focus and is in sight. */
+async function endReachesLastItem(menu: Locator, message?: string): Promise<void> {
+  await menu.getByRole("menuitem").first().focus();
+  await page.keyboard.press("End");
+  const last = menu.locator('[role="menuitem"]:not([data-disabled])').last();
+  await expect(last, message).toBeFocused();
+  await expect.poll(() => sightIn(last, menu), { message }).toBe("in sight");
+}
+
 /** Opens View and chooses Show or Hide Bottom Panel, which starts View's menu fading out. */
 async function chooseFromView(): Promise<void> {
   await title("View").click();
@@ -305,12 +314,9 @@ test("keeps Edit, with nothing selected, inside the smallest window at 125% and 
       "aria-description",
       "Nothing selected: select an element first.",
     );
-    expect(fitFaults(await fitOf(edit), [2]), `at ${zoom * 100}%`).toEqual([]);
-    await edit.getByRole("menuitem").first().focus();
-    await page.keyboard.press("End");
-    const last = edit.locator('[role="menuitem"]:not([data-disabled])').last();
-    await expect(last).toBeFocused();
-    await expect.poll(() => sightIn(last, edit), { message: `at ${zoom * 100}%` }).toBe("in sight");
+    const at = `at ${zoom * 100}%`;
+    expect(fitFaults(await fitOf(edit), [2]), at).toEqual([]);
+    await endReachesLastItem(edit, at);
     await closeTitleBarMenus(page);
   }
 });
@@ -330,11 +336,7 @@ test("lists Edit in its groups, and the site's settings, theme and stylesheet un
   // It ends inside the window and scrolls instead (#1015)…
   await expect.poll(() => bottomOf(edit)).toBeLessThanOrEqual(windowHeight + 1);
   // …so its last item can still be reached, and is shown in it.
-  await edit.getByRole("menuitem").first().focus();
-  await page.keyboard.press("End");
-  const last = edit.locator('[role="menuitem"]:not([data-disabled])').last();
-  await expect(last).toBeFocused();
-  await expect.poll(() => sightIn(last, edit)).toBe("in sight");
+  await endReachesLastItem(edit);
 
   // → opens a submenu, ← closes it; a disabled item there still says why.
   const styleItem = edit.getByRole("menuitem", { name: "Style", exact: true });
@@ -402,11 +404,7 @@ test("lists Edit in its groups, and the site's settings, theme and stylesheet un
   await expect(view.getByRole("menuitem", { name: /^Theme/ })).toHaveCount(0);
   // View too is a row or two taller than the room here: it scrolls to its last item (#1181).
   await expect.poll(() => bottomOf(view)).toBeLessThanOrEqual(windowHeight + 1);
-  await view.getByRole("menuitem").first().focus();
-  await page.keyboard.press("End");
-  const lastOfView = view.locator('[role="menuitem"]:not([data-disabled])').last();
-  await expect(lastOfView).toBeFocused();
-  await expect.poll(() => sightIn(lastOfView, view)).toBe("in sight");
+  await endReachesLastItem(view);
   await view.getByRole("menuitem", { name: "Use Advanced Mode" }).click();
   await closingDone();
   await title("Site").click();
