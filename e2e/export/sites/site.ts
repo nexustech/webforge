@@ -1,0 +1,56 @@
+import { join } from "node:path";
+import type { SiteSnapshot } from "@webforge/model";
+import type { TemplateFolder } from "@webforge/templates/node";
+import { EXPORTED_SITE_DIR } from "../exported-site.js";
+
+/** A folder of exported pages that a spec opens (`openSite`, `siteUrl` in `export/test.ts`). */
+export type SiteFolder = {
+  /** Its folder, under {@link EXPORTED_SITE_DIR}. */
+  readonly dir: string;
+};
+
+/**
+ * A fixture site: where the setup exports it and how (#1983). Each is a module of `sites/`, listed
+ * in `sites/index.ts`; `export.setup.ts` empties its folder and builds it, and the specs open its
+ * pages from the folder.
+ */
+export type FixtureSite = SiteFolder & {
+  /** The setup's title, as the run and `pnpm e2e-durations` name it. */
+  readonly title: string;
+  /**
+   * Exports the site into `dir`, its folder, which the setup has emptied. A build that writes another
+   * folder as well (the fixture's themed copy) empties that one itself.
+   */
+  build(dir: string): Promise<void>;
+};
+
+/** The folder of the fixture site named `name` (`blog`, `hero-height`), under the root. */
+export function siteDir(name: string): string {
+  return join(EXPORTED_SITE_DIR, name);
+}
+
+/**
+ * The export pipeline (`template-export.ts`), loaded only when a build runs: the specs import the
+ * site modules for their folders, and the Firefox and WebKit job runs them in Playwright's container
+ * without the setup (`--no-deps`), where nothing should load the pipeline's image encoding or what
+ * it brings with it (#1983).
+ */
+function pipeline() {
+  return import("../template-export.js");
+}
+
+/** Exports `snapshot` into `dir` through the export pipeline, without the app; returns its pages. */
+export async function exportThroughPipeline(
+  snapshot: SiteSnapshot,
+  dir: string,
+): Promise<string[]> {
+  return (await pipeline()).exportSnapshot(snapshot, dir);
+}
+
+/** Exports a template into `dir`, as a site made from it starts, through the export pipeline. */
+export async function exportTemplateThroughPipeline(
+  folder: TemplateFolder,
+  dir: string,
+): Promise<string[]> {
+  return (await pipeline()).exportTemplate(folder, dir);
+}

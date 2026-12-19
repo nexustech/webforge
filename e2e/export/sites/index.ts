@@ -1,0 +1,34 @@
+import { ANIMATED_SITE } from "./animated.js";
+import { ANNOUNCEMENT_SITE } from "./announcement.js";
+import { BLOG_SITE } from "./blog.js";
+import { CARD_ROWS_SITE } from "./card-rows.js";
+import { CONTACT_BUTTONS_SITE } from "./contact-buttons.js";
+import { FIXTURE_SITE } from "./fixture.js";
+import { HERO_HEIGHT_SITE } from "./hero-height.js";
+import { HERO_OVERLAY_SITE } from "./hero-overlay.js";
+import { HIDING_HEADER_SITE } from "./hiding-header.js";
+import { JOINED_SITE } from "./joined.js";
+import { LOGO_ON_DARK_SITE } from "./logo-on-dark.js";
+import { NO_BANNER_SITE } from "./no-banner.js";
+import type { FixtureSite } from "./site.js";
+import { TEMPLATES_SITE } from "./templates.js";
+
+/**
+ * Every fixture site, in the order `export.setup.ts` exports them (#1983). A new one is a module of
+ * `sites/` and its line here.
+ */
+export const FIXTURE_SITES: readonly FixtureSite[] = [
+  FIXTURE_SITE,
+  NO_BANNER_SITE,
+  ANNOUNCEMENT_SITE,
+  JOINED_SITE,
+  LOGO_ON_DARK_SITE,
+  HERO_OVERLAY_SITE,
+  HERO_HEIGHT_SITE,
+  CARD_ROWS_SITE,
+  HIDING_HEADER_SITE,
+  ANIMATED_SITE,
+  CONTACT_BUTTONS_SITE,
+  BLOG_SITE,
+  TEMPLATES_SITE,
+];
