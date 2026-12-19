@@ -11,6 +11,7 @@ import { ConversationView } from "./ConversationView.js";
 import { ErrorActions } from "./ErrorActions.js";
 import { errorActions, errorKey } from "./error-actions.js";
 import { HeldCard } from "./HeldCard.js";
+import { useKeepFoot } from "./keep-foot.js";
 import { MonthReadout } from "./MonthReadout.js";
 import { QuestionCard, withNote } from "./QuestionCard.js";
 import { ReviewCard } from "./ReviewCard.js";
@@ -77,6 +78,8 @@ export function AssistantPanel(props: AssistantPanelProps) {
   // An example to try (5.21): in the box, before what's typed there now, and the box focused.
   const box = useRef<HTMLTextAreaElement>(null);
   const [focusing, setFocusing] = useState(false);
+  // The conversation keeps its last reply in view as the box under it grows (#2648).
+  const conversation = useKeepFoot<HTMLDivElement>();
   useEffect(() => {
     if (tried === undefined) return;
     setText((now) => (now.trim() === "" ? tried : `${tried}\n\n${now}`));
@@ -162,7 +165,9 @@ export function AssistantPanel(props: AssistantPanelProps) {
     });
   };
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    // Sized by its slot, so the box's limit can be a third of its height (#2648): every place the
+    // panel is drawn gives it a definite height (the panel tabs' content, a story's panel).
+    <div className="flex h-full min-h-0 flex-col [container-type:size]">
       <div className="flex items-start gap-2 border-b border-border p-2">
         <div className="min-w-0 flex-1">
           <MonthReadout month={status.month} />
@@ -194,7 +199,7 @@ export function AssistantPanel(props: AssistantPanelProps) {
           )}
         </div>
       </div>
-      <div className="min-h-0 flex-1 overflow-auto">
+      <div {...conversation} className="min-h-0 flex-1 overflow-auto">
         <ConversationView
           turns={turns}
           provider={status.provider.kind}
@@ -361,8 +366,9 @@ export function AssistantPanel(props: AssistantPanelProps) {
           aria-label={t("assistant.message")}
           placeholder={t("assistant.messagePlaceholder")}
           value={text}
-          rows={3}
-          className="h-auto"
+          // Grows with its text (#2648), to a third of the panel, then scrolls inside itself.
+          grow
+          className="max-h-[33cqh]"
           onChange={(event) => setText(event.currentTarget.value)}
           onKeyDown={(event) => {
             // Enter sends; Shift+Enter is a new line. Not while an input method composes a word:

@@ -4,7 +4,7 @@ id: assistant
 title: The assistant
 summary: Ask {appName}'s built-in assistant to change your site, and check, keep or undo what it changed.
 related: [settings, undo-and-history, version-history, ai-apps, what-you-get]
-updated: 2026-12-16
+updated: 2026-12-19
 status: partial
 ---
 
@@ -81,7 +81,7 @@ Before you use the words for your pages, {appName} says how many hold examples, 
 The **Assistant** panel is a tab in the left column, after **Version History**: the sparkles.
 
 1. Select the section or element you mean, if there is one: the assistant is told what's selected and which page you're on.
-2. Type what you'd like in **Message the assistant**, and press Enter or click **Send**. Shift+Enter starts a new line.
+2. Type what you'd like in **Message the assistant**, and press Enter or click **Send**. Shift+Enter starts a new line. The box grows as you type, so you can read a long message before you send it. Once it's a third of the panel's height, it scrolls instead, and the conversation above stays at its latest reply.
 3. The reply appears as it's written, with what it changed. Click **Stop** to stop it: changes it has made stay, and can be undone. A question it's waiting on closes, as if you'd clicked **Cancel**.
 
 Not sure what to ask? Click **Things You Can Ask…** under the box, or choose **Help › Things You Can Ask the Assistant…**: examples by topic (words, images, sections, pages, the theme with its colours, fonts, corners and animations, and search engines), with a box to search them. **Try It** puts an example in the assistant's box without sending it, so you can change it first. If the assistant isn't set up yet, the panel asks for that first.

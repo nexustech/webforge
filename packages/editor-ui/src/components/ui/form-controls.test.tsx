@@ -26,6 +26,21 @@ describe("Input and Textarea (#2000)", () => {
     expect(address.tagName).toBe("TEXTAREA");
     expect(address.classList).toContain("resize-none");
     expect(address.getAttribute("aria-describedby")).toBe("hint");
+    expect(address.classList).toContain("h-16");
+    expect(address.classList).not.toContain("field-sizing-content");
+  });
+
+  it("grows with its text from three lines, where the caller says it stops (#2648)", () => {
+    render(<Textarea aria-label="Message" grow className="max-h-40" />);
+    const box = screen.getByRole("textbox", { name: "Message" });
+    expect(box.classList).toContain("field-sizing-content");
+    expect(box.classList).toContain("min-h-[calc(3lh+--spacing(2)+2px)]");
+    expect(box.classList).toContain("overflow-y-auto");
+    // Its height comes from its text: no fixed height left from the control's look.
+    expect(box.classList).toContain("h-auto");
+    expect(box.classList).not.toContain("h-7");
+    expect(box.classList).toContain("max-h-40");
+    expect(box.classList).not.toContain("h-16");
   });
 });
 
