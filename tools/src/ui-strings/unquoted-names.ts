@@ -22,7 +22,7 @@ import type { UiStringViolation } from "@webforge/tools/ui-strings/syntax";
  * after, or addresses; `{business}`, in a page's own text for visitors; and `{folder}`, `{host}`,
  * `{url}` and the like, which are addresses, not names.
  */
-export const NAME_PLACEHOLDERS: readonly string[] = [
+const NAME_PLACEHOLDERS: readonly string[] = [
   "name",
   "newName",
   "oldName",

@@ -37,7 +37,7 @@ export type ClassRule = {
 };
 
 /** The class name rules (UI rules §8.4, #1734). #1741 adds its rows here. */
-export const CLASS_RULES: readonly ClassRule[] = [
+const CLASS_RULES: readonly ClassRule[] = [
   {
     name: "focus hidden",
     match: /^outline-(?:none|hidden)$/,

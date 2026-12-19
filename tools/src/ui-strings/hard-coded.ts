@@ -18,7 +18,7 @@ import {
  * `aria-label`, `placeholder`, `alt`, and our own components' props such as `emptyText`,
  * `tooltip` or `ariaLabel`. `textAlign` ends in "align", so it is not one of them.
  */
-export const USER_FACING_WORDS: ReadonlySet<string> = new Set([
+const USER_FACING_WORDS: ReadonlySet<string> = new Set([
   "alt",
   "caption",
   "description",
