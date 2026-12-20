@@ -13,7 +13,8 @@ import { z } from "zod";
 // `visual`, `visual:docker`, `template-thumbnails` and `try-scaffolds`, however they were started:
 // through pnpm, or as the command a script runs (`playwright test`, `vitest bench`,
 // `node tools/src/…`). A run
-// started by another (`pnpm check` starting `pnpm test`) counts once, as the outermost.
+// started by another (`pnpm check` starting `pnpm test`) counts once, as the outermost. A wrapper
+// (`timeout 3500 pnpm check:quick`) is no run: the run is what it starts (#2680).
 // `visual:docker` is also found by its container, whose tests no host process runs: one with a
 // bind to /src, whose source is the worktree.
 //
@@ -105,6 +106,31 @@ function program(word: string): string {
   return (word.split("/").at(-1) ?? word).toLowerCase().replace(/\.(exe|cmd|ps1|cjs|mjs|js)$/, "");
 }
 
+/**
+ * The programs a heavy run's process can be: the heavy tools, what starts them (`pnpm`, `node`,
+ * `npx`, `corepack`), and the shells that run the command they're given, which a run's outermost
+ * process often is (pnpm's `cmd /d /s /c`, the PowerShell tool's `pwsh -Command`, Git Bash's pnpm
+ * shim `sh …/pnpm`). A wrapper such as `timeout 3500 pnpm check:quick` (or `nice`, `env`, `nohup`)
+ * is never a run, whatever it names: the run is the process it starts, which is listed on its own.
+ * In Git Bash a wrapper isn't even linked to that process (it forks, then execs, and Windows names
+ * the fork, gone by then, as the parent), so a claim couldn't tell its own wrapper from another
+ * run, and waited on it (#2680).
+ */
+const RUN_PROGRAMS: ReadonlySet<string> = new Set([
+  "pnpm",
+  "node",
+  "npx",
+  "corepack",
+  "playwright",
+  "vitest",
+  "docker",
+  "sh",
+  "bash",
+  "cmd",
+  "pwsh",
+  "powershell",
+]);
+
 /** The value of `--config`/`-c` (either `--config x` or `--config=x`), or "". */
 function configOf(args: readonly string[]): string {
   for (const [index, arg] of args.entries()) {
@@ -167,9 +193,13 @@ function commandRun(all: readonly string[]): RunName | undefined {
   return undefined;
 }
 
-/** The heavy run a process's command line starts, if it starts one. */
+/**
+ * The heavy run a process's command line starts, if it starts one: only when its own program is
+ * one a run can be ({@link RUN_PROGRAMS}), never a wrapper's.
+ */
 export function classify(command: string): RunName | undefined {
-  return commandRun(words(command));
+  const all = words(command);
+  return RUN_PROGRAMS.has(program(all[0] ?? "")) ? commandRun(all) : undefined;
 }
 
 /** What a claimed command is called in the lock's answer: its heavy run, or its program. */
