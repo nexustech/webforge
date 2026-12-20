@@ -42,7 +42,10 @@ export function assistantCallsFeature(deps: AssistantCallsDeps): CallsFeature {
           recordUsage({ kind: "assistant", outcome: result.status });
           return result;
         },
-        draft: (session, request) => service.draft(session, request),
+        draft: (session, request, draftId) => service.draft(session, request, draftId),
+        cancelDraft: async (session, draftId) => {
+          await service.cancelDraft(session, draftId);
+        },
         stop: async (replyId) => {
           await service.stop(replyId);
         },

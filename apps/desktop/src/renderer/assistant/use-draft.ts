@@ -37,7 +37,7 @@ export type DraftState =
 /** The calls a draft needs from the assistant's domain. */
 export type DraftApi = Pick<
   AssistantApi,
-  "status" | "onEvent" | "siteConsent" | "setSiteConsent" | "draft"
+  "status" | "onEvent" | "siteConsent" | "setSiteConsent" | "draft" | "cancelDraft"
 >;
 
 /** The assistant's status as main says it, kept up to date; null until it has come. */
@@ -65,14 +65,15 @@ export function useAssistantStatus(api: Pick<AssistantApi, "status" | "onEvent">
   return status;
 }
 
-/** `request`'s draft from main, or `failed` if the call itself failed. */
+/** `request`'s draft from main, by its id, or `failed` if the call itself failed. */
 async function draftOrFailure(
   api: Pick<AssistantApi, "draft">,
   sessionId: string,
   request: DraftRequest,
+  draftId: string,
 ): Promise<DraftResult> {
   try {
-    return await api.draft(sessionId, request);
+    return await api.draft(sessionId, request, draftId);
   } catch (error) {
     reportFailure("assistant.draft", error);
     return { status: "failed" };
@@ -93,11 +94,34 @@ function stateOf(
     : { step: "failed", error: result.status, provider };
 }
 
+/** A draft main is writing: the calls, site and id its Cancel needs (#2660). */
+type Writing = {
+  readonly api: Pick<AssistantApi, "cancelDraft">;
+  readonly sessionId: string;
+  readonly id: string;
+};
+
+/** Tells main to stop waiting for the draft in `writing`, if there is one, and forgets it. */
+function cancelWriting(writing: { current: Writing | null }) {
+  const under = writing.current;
+  if (under === null) return;
+  writing.current = null;
+  const failed = (error: unknown) => reportFailure("assistant.cancelDraft", error);
+  // Sent now, not in a later task: a draft asked for straight after reaches main behind it, so
+  // the site is free for it (#2660).
+  try {
+    Promise.resolve(under.api.cancelDraft(under.sessionId, under.id)).catch(failed);
+  } catch (error) {
+    failed(error);
+  }
+}
+
 /**
  * One draft at a time of the writing help (#873), for its dialogs: `ask` starts one, asking this
  * site's question first unless the model is on this computer (ADR 0026 §4); `again` asks once
  * more; `answerSite` keeps the person's answer to the site's question. An answer for a draft that
- * has since been asked again, or closed, is dropped.
+ * has since been asked again, or closed, is dropped, and main stops waiting for it (#2660), as it
+ * does for one still being written when the dialog's host goes.
  */
 export function useDraft(
   api: DraftApi,
@@ -109,11 +133,22 @@ export function useDraft(
   // The draft asked for now, by its turn: an answer for an earlier one is dropped.
   const asking = useRef<{ readonly turn: number; readonly request: DraftRequest } | null>(null);
   const turns = useRef(0);
+  // The draft main is writing for this hook, by its id, until it answers: Cancel names it.
+  const writing = useRef<Writing | null>(null);
+
+  // A host that goes while a draft is written, its dialog with it, leaves main nothing to wait for.
+  useEffect(() => () => cancelWriting(writing), []);
 
   const write = async (request: DraftRequest) => {
     const turn = turns.current;
+    // One draft at a time for this hook: an earlier one's answer would be dropped.
+    cancelWriting(writing);
+    const mine: Writing = { api, sessionId, id: crypto.randomUUID() };
+    writing.current = mine;
     setState({ step: "writing" });
-    const next = stateOf(await draftOrFailure(api, sessionId, request), status?.provider);
+    const result = await draftOrFailure(api, sessionId, request, mine.id);
+    if (writing.current === mine) writing.current = null;
+    const next = stateOf(result, status?.provider);
     if (asking.current?.turn === turn) setState(next);
   };
 
@@ -158,9 +193,10 @@ export function useDraft(
     );
   };
 
-  /** Drops the draft asked for: its answer, when it comes, is let go. */
+  /** Drops the draft asked for: main stops waiting for it, and its answer is let go. */
   const close = () => {
     asking.current = null;
+    cancelWriting(writing);
   };
 
   return { state, ask, again, answerSite, close };

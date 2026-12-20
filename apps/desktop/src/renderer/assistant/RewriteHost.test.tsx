@@ -70,11 +70,11 @@ describe("rewriting selected text with the assistant (G25a, #873)", () => {
     const dialog = await screen.findByRole("dialog", { name: "Rewrite Text" });
     await within(dialog).findByText("Open daily from 9am.");
     within(dialog).getByText(REQUEST.text);
-    expect(draft).toHaveBeenCalledWith(SESSION, {
-      kind: "rewrite",
-      how: "shorter",
-      text: REQUEST.text,
-    });
+    expect(draft).toHaveBeenCalledWith(
+      SESSION,
+      { kind: "rewrite", how: "shorter", text: REQUEST.text },
+      expect.any(String),
+    );
 
     await user.click(within(dialog).getByRole("button", { name: "Use This" }));
     expect(await answer).toMatchObject({ text: "Open daily from 9am." });

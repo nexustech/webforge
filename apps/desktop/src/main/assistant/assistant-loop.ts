@@ -25,7 +25,13 @@ import {
   SUGGESTED_WITHOUT_WORDS,
   suggestionsOf,
 } from "./assistant-suggest.js";
-import { type ChatEndpoint, type ChatMessage, type ChatTool, streamChat } from "./chat-client.js";
+import {
+  type ChatEndpoint,
+  type ChatMessage,
+  type ChatTool,
+  IDLE_MS,
+  streamChatWithin,
+} from "./chat-client.js";
 import { labelledSiteText } from "./site-text.js";
 
 /**
@@ -37,9 +43,6 @@ import { labelledSiteText } from "./site-text.js";
 
 /** Per reply (§5): the most tool calls, model calls, and tokens one model call may write. */
 export const REPLY_CAPS = { toolCalls: 25, modelCalls: 12, maxTokens: 4096 } as const;
-
-/** How long a model call may send nothing before the reply gives up on it as `offline`. */
-const IDLE_MS = 60_000;
 
 /** How many earlier turns go with a message: enough to follow on, no more (§6). */
 const EARLIER_TURNS = 10;
@@ -257,28 +260,13 @@ export async function runReply(options: ReplyOptions): Promise<ReplyOutcome> {
 
     // A stalled stream ends the call, as Stop does, but as `offline`. A server may have longer to
     // send its first chunk: one on the local network reads the prompt first (#2650).
-    const idle = new AbortController();
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const quietFor = (ms: number) => {
-      clearTimeout(timer);
-      timer = setTimeout(() => idle.abort(), ms);
-    };
-    const idleMs = options.idleMs ?? IDLE_MS;
-    quietFor(options.endpoint.firstChunkMs ?? idleMs);
-    const result = await streamChat(
+    const result = await streamChatWithin(
       options.fetchFn,
       options.endpoint,
-      {
-        model: options.model,
-        messages,
-        tools,
-        maxTokens: REPLY_CAPS.maxTokens,
-        signal: AbortSignal.any([signal, idle.signal]),
-        onActivity: () => quietFor(idleMs),
-      },
+      { model: options.model, messages, tools, maxTokens: REPLY_CAPS.maxTokens, signal },
       options.onText,
+      { idleMs: options.idleMs ?? IDLE_MS },
     );
-    clearTimeout(timer);
     if (result.status === "aborted") return signal.aborted ? done("stopped") : failed("offline");
     if (result.status === "failed") return failed(result.error);
 

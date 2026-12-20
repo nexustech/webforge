@@ -433,6 +433,9 @@ const draftResultSchema = z.union([
   z.strictObject({ status: errorSchema }),
 ]);
 
+/** A draft's id, the renderer's for each it asks for: what Cancel names (#2660). */
+const draftIdSchema = z.uuid();
+
 /** See {@link draftResultSchema}. */
 export type DraftResult = z.infer<typeof draftResultSchema>;
 
@@ -611,8 +614,17 @@ export const assistantChannels = {
    */
   draft: {
     channel: "assistant:draft",
-    request: z.tuple([sessionIdSchema, draftRequestSchema]),
+    request: z.tuple([sessionIdSchema, draftRequestSchema, draftIdSchema]),
     response: draftResultSchema,
+  },
+  /**
+   * Cancels the draft with this id (#2660): main stops waiting for it at once, and the site may
+   * have another. A draft that has answered, or another site's, is left alone.
+   */
+  cancelDraft: {
+    channel: "assistant:cancel-draft",
+    request: z.tuple([sessionIdSchema, draftIdSchema]),
+    response: z.null(),
   },
   /** Stops the reply: no further model or tool call. Changes made stay, and stay undoable. */
   stop: {

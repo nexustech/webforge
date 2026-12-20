@@ -43,7 +43,8 @@ export type ChatEndpoint = {
   readonly key?: string | undefined;
   /**
    * How long the server may take to send anything (#2650): set for one on this computer or the
-   * local network, which reads the whole prompt first. Without it, the loop's idle limit.
+   * local network, which reads the whole prompt first. Without it, the stall rule's idle limit
+   * ({@link streamChatWithin}).
    */
   readonly firstChunkMs?: number | undefined;
   /** OpenRouter: its privacy fields and its title header (ADR 0026 §2). */
@@ -313,4 +314,53 @@ export async function streamChat(
     return { status: "failed", error: "provider-error" };
   }
   return { status: "done", text, toolCalls, finish, usage };
+}
+
+/** How long a model call may send nothing before it's given up on as `offline` (6.9b). */
+export const IDLE_MS = 60_000;
+
+/**
+ * How long a model call may take (#2660): `idleMs`, the stall rule, gives the server
+ * `endpoint.firstChunkMs` (or `idleMs`) to send its first chunk, then `idleMs` between chunks;
+ * `totalMs` limits the whole call.
+ */
+export type CallLimit = { readonly idleMs: number } | { readonly totalMs: number };
+
+/**
+ * {@link streamChat} within `limit`: a call past it ends as `aborted`, as `request.signal` ends
+ * it, and the caller tells the two apart by its own signal. Every streamed chunk starts the idle
+ * time again, text or not: a reasoning model's thinking counts, and so would a server's keep-alive.
+ */
+export async function streamChatWithin(
+  fetchFn: typeof fetch,
+  endpoint: ChatEndpoint,
+  request: ChatRequest & { readonly signal: AbortSignal },
+  onText: (delta: string) => void,
+  limit: CallLimit,
+): Promise<ChatResult> {
+  const over = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const overIn = (ms: number) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => over.abort(), ms);
+  };
+  const idleMs = "idleMs" in limit ? limit.idleMs : undefined;
+  overIn("idleMs" in limit ? (endpoint.firstChunkMs ?? limit.idleMs) : limit.totalMs);
+  try {
+    return await streamChat(
+      fetchFn,
+      endpoint,
+      {
+        ...request,
+        signal: AbortSignal.any([request.signal, over.signal]),
+        onActivity: () => {
+          if (idleMs !== undefined) overIn(idleMs);
+          request.onActivity?.();
+        },
+      },
+      onText,
+    );
+  } finally {
+    clearTimeout(timer);
+  }
 }
