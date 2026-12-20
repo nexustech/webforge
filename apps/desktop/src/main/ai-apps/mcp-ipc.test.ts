@@ -61,7 +61,7 @@ function fakeService(
       current = { ...current, enabled, port: enabled ? 51_234 : null };
     }),
     seenMoved: vi.fn(async () => undefined),
-    setUnasked: vi.fn(async (id: string, on: boolean) => {
+    setUnasked: vi.fn(async (id: string, _projectId: string, on: boolean) => {
       const unasked = new Set(current.unasked);
       if (on) unasked.add(id);
       else unasked.delete(id);
@@ -102,16 +102,29 @@ function fakeExtensions(outcome: "opened" | "shown" | Error = "opened") {
   };
 }
 
+/** The opening of the site open now, as the window was loaded for it. */
+const OPENING = "6f7a8b9c-0d1e-4f2a-8b3c-4d5e6f7a8b9c";
+/** An opening that has ended: another site opened since (R6). */
+const ENDED = "7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d";
+/** The open site's project id, which *Work without asking* is kept by (UA-9). */
+const PROJECT = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d1e";
+
 /** AI apps' calls, registered as the app registers them (#1981). */
 function setUp(
   service: McpService,
   extensions = fakeExtensions(),
   openExternal: (url: string) => Promise<void> = async () => undefined,
+  /** `null`: no site open to keep a tick by. */
+  projectId: string | null = PROJECT,
 ) {
   const fake = fakeIpc();
   mcpFeature({
     service,
     installs: clientInstalls({ extensions, openExternal }),
+    site: {
+      staleReason: (sessionId) => (sessionId === OPENING ? undefined : "stale-session"),
+      projectId: () => projectId ?? undefined,
+    },
   }).register?.(fake.ipc, trustedSender);
   return fake;
 }
@@ -160,11 +173,11 @@ describe("the mcp IPC calls (4.9)", () => {
     const service = fakeService({}, [CLAUDE]);
     const call = handlers(service);
 
-    expect(await call(mcpChannels.setUnasked, CLAUDE.id, true)).toMatchObject({
+    expect(await call(mcpChannels.setUnasked, OPENING, CLAUDE.id, true)).toMatchObject({
       apps: [{ id: CLAUDE.id, unasked: true }],
     });
-    expect(service.setUnasked).toHaveBeenCalledWith(CLAUDE.id, true);
-    expect(await call(mcpChannels.setUnasked, CLAUDE.id, false)).toMatchObject({
+    expect(service.setUnasked).toHaveBeenCalledWith(CLAUDE.id, PROJECT, true);
+    expect(await call(mcpChannels.setUnasked, OPENING, CLAUDE.id, false)).toMatchObject({
       apps: [{ id: CLAUDE.id, unasked: false }],
     });
   });
@@ -173,12 +186,34 @@ describe("the mcp IPC calls (4.9)", () => {
     const service = fakeService({}, [CLAUDE]);
     service.setUnasked.mockRejectedValueOnce(new Error("locked"));
 
-    expect(await handlers(service)(mcpChannels.setUnasked, CLAUDE.id, true)).toEqual({
+    expect(await handlers(service)(mcpChannels.setUnasked, OPENING, CLAUDE.id, true)).toEqual({
       status: "failed",
+      reason: "unknown",
     });
     expect(await handlers(service)(mcpChannels.status)).toMatchObject({
       apps: [{ id: CLAUDE.id, unasked: false }],
     });
+  });
+
+  it("refuses a tick from a window loaded for another opening, ticking nothing (R6, UA-9)", async () => {
+    const service = fakeService({}, [CLAUDE]);
+
+    expect(await handlers(service)(mcpChannels.setUnasked, ENDED, CLAUDE.id, true)).toEqual({
+      status: "failed",
+      reason: "stale-session",
+    });
+    expect(service.setUnasked).not.toHaveBeenCalled();
+  });
+
+  it("refuses a tick with no site's project id to keep it by, ticking nothing (UA-9)", async () => {
+    const service = fakeService({}, [CLAUDE]);
+    const call = handlers(service, fakeExtensions(), async () => undefined, null);
+
+    expect(await call(mcpChannels.setUnasked, OPENING, CLAUDE.id, true)).toEqual({
+      status: "failed",
+      reason: "no-site",
+    });
+    expect(service.setUnasked).not.toHaveBeenCalled();
   });
 
   it("pairs an app that connects directly while on, with no key, and its own address, which names it (AIA-19)", async () => {

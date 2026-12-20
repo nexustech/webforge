@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { AI_CLIENT_IDS } from "../ai-clients/index.js";
 import type { ApiOf } from "../ipc-api.js";
+import { sessionIdSchema, siteFailure } from "./project.js";
 
 /** The longest name the person can give an AI app (the AI contract's limit). */
 export const AI_APP_NAME_MAX = 80;
@@ -85,13 +86,14 @@ export const mcpChannels = {
   },
   /**
    * Lets paired app `id` work without asking on the site open now (true), or no longer (UA-9): on
-   * until it's unticked, kept in Webforge's own data, never with the site. `failed` when it couldn't
-   * be saved, and nothing changed.
+   * until it's unticked, kept in Webforge's own data, never with the site. Sent with the opening the
+   * window was loaded for, so a tick never lands on another site opened meanwhile (R6). `failed`
+   * when that opening isn't the open site's, or it couldn't be saved (`unknown`): nothing changed.
    */
   setUnasked: {
     channel: "mcp:set-unasked",
-    request: z.tuple([z.uuid(), z.boolean()]),
-    response: z.union([statusSchema, z.strictObject({ status: z.literal("failed") })]),
+    request: z.tuple([sessionIdSchema, z.uuid(), z.boolean()]),
+    response: z.union([statusSchema, siteFailure("unknown")]),
   },
   /**
    * Pairs an app by the name the person gives it and its kind (`AI_CLIENTS`); only while *AI apps*

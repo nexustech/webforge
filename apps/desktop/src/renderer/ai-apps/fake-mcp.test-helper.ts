@@ -40,7 +40,7 @@ export function fakeMcp(start: Partial<McpStatus> = {}) {
       return status;
     }),
     seenMoved: vi.fn<McpApi["seenMoved"]>(async () => null),
-    setUnasked: vi.fn<McpApi["setUnasked"]>(async (id, on) => {
+    setUnasked: vi.fn<McpApi["setUnasked"]>(async (_sessionId, id, on) => {
       status = {
         ...status,
         apps: status.apps.map((app) => (app.id === id ? { ...app, unasked: on } : app)),

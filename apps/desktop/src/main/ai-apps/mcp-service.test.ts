@@ -298,7 +298,7 @@ describe("an app working without asking (UA-2, UA-9)", () => {
     expect(commandsAsked(ask)[0]).toMatchObject({ appId: app.id });
     expect(commandsAsked(ask)[0]).not.toHaveProperty("unasked");
 
-    await service.setUnasked(app.id, true);
+    await service.setUnasked(app.id, ROSA, true);
     expect((await service.status()).unasked).toEqual(new Set([app.id]));
     await client.callTool(theme);
     expect(commandsAsked(ask)[1]).toMatchObject({ appId: app.id, unasked: true });
@@ -306,7 +306,7 @@ describe("an app working without asking (UA-2, UA-9)", () => {
     expect(saveVersionBefore).toHaveBeenCalledOnce();
 
     // No time runs out: it's on until the person unticks it, and then the next change asks.
-    await service.setUnasked(app.id, false);
+    await service.setUnasked(app.id, ROSA, false);
     await client.callTool(theme);
     expect(commandsAsked(ask)[2]).not.toHaveProperty("unasked");
     expect((await service.status()).unasked.size).toBe(0);
@@ -316,7 +316,7 @@ describe("an app working without asking (UA-2, UA-9)", () => {
     const fixture = setUp();
     const { service, ask, open } = fixture;
     const { app, client } = await pairedAndConnected(fixture);
-    await service.setUnasked(app.id, true);
+    await service.setUnasked(app.id, ROSA, true);
 
     open(undefined);
     expect((await service.status()).unasked.size).toBe(0);
@@ -329,17 +329,12 @@ describe("an app working without asking (UA-2, UA-9)", () => {
     expect((await service.status()).unasked.size).toBe(0);
     await client.callTool(theme);
     expect(commandsAsked(ask)[1]).not.toHaveProperty("unasked");
-    // Nothing is kept with no site open.
-    open(undefined);
-    await service.setUnasked(app.id, true);
-    open("session-4", MARCO);
-    expect((await service.status()).unasked.size).toBe(0);
   });
 
   it("stays on across a restart: a new service over the same file", async () => {
     const fixture = setUp();
     const { app } = await pairedAndConnected(fixture);
-    await fixture.service.setUnasked(app.id, true);
+    await fixture.service.setUnasked(app.id, ROSA, true);
 
     const restarted = createMcpService({
       apps: fixture.apps,
@@ -359,7 +354,7 @@ describe("an app working without asking (UA-2, UA-9)", () => {
   it("asks when AI apps' file can't be read", async () => {
     const fixture = setUp();
     const { app, client } = await pairedAndConnected(fixture);
-    await fixture.service.setUnasked(app.id, true);
+    await fixture.service.setUnasked(app.id, ROSA, true);
     vi.spyOn(fixture.apps, "list").mockRejectedValue(new Error("locked"));
 
     await client.callTool(theme);
@@ -386,7 +381,7 @@ describe("an app working without asking (UA-2, UA-9)", () => {
     const fixture = setUp();
     const { service, ask } = fixture;
     const { app, client } = await pairedAndConnected(fixture);
-    await service.setUnasked(app.id, true);
+    await service.setUnasked(app.id, ROSA, true);
     await client.callTool({ name: "outline", arguments: {} });
     expect(ask.mock.calls[0]?.[0]).toEqual({ kind: "query", name: "outline", input: {} });
 

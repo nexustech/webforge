@@ -80,17 +80,17 @@ describe("an app working without asking, in AI apps (UA-9)", () => {
 
     box.focus();
     await user.keyboard(" ");
-    expect(mcp.setUnasked).toHaveBeenCalledWith(CLAUDE.id, true);
+    expect(mcp.setUnasked).toHaveBeenCalledWith(expect.any(String), CLAUDE.id, true);
     await waitFor(() => expect((box as HTMLInputElement).checked).toBe(true));
 
     await user.keyboard(" ");
-    expect(mcp.setUnasked).toHaveBeenLastCalledWith(CLAUDE.id, false);
+    expect(mcp.setUnasked).toHaveBeenLastCalledWith(expect.any(String), CLAUDE.id, false);
     await waitFor(() => expect((box as HTMLInputElement).checked).toBe(false));
   });
 
   it("leaves the box as it was, and says so, when the tick isn't saved", async () => {
     const { mcp, notify, dialog, user } = setUp({}, { siteOpen: true });
-    mcp.setUnasked.mockResolvedValueOnce({ status: "failed" });
+    mcp.setUnasked.mockResolvedValueOnce({ status: "failed", reason: "unknown" });
     const box = await waitFor(() =>
       dialog().getByRole("checkbox", { name: "Work without asking on this site: Claude" }),
     );

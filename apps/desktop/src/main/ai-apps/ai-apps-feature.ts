@@ -127,6 +127,7 @@ export function aiAppsFeature(deps: AiAppsFeatureDeps): AiAppsFeature {
       // Each kind's install (#980). Looked up as it's called: the E2E tests replace `openExternal`.
       mcpFeature({
         service,
+        site: deps.site,
         installs: clientInstalls({
           extensions,
           openExternal: (url) => deps.shell().openExternal(url),

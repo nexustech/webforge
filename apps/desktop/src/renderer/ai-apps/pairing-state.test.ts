@@ -1,7 +1,8 @@
 import { t } from "@webforge/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { McpInstallResult, McpStatus } from "../../shared/ipc/mcp.js";
+import type { McpApi, McpInstallResult, McpStatus } from "../../shared/ipc/mcp.js";
 import { setFailureLog } from "../log.js";
+import { siteSession } from "../storage/index.js";
 import {
   ADDED_ADDRESS,
   ADDED_ID,
@@ -522,17 +523,17 @@ describe("removing an app, and letting one work without asking", () => {
     expect(now().status).toEqual({ status: "ready", value: statusOf() });
   });
 
-  it("lets an app work without asking, taking the status main answers with (UA-9)", async () => {
+  it("lets an app work without asking, for this window's opening, taking the status main answers with (UA-9, R6)", async () => {
     const { pairing, mcp, now } = await opened();
     pairing.setUnasked(CLAUDE, true);
     await settle();
-    expect(mcp.setUnasked).toHaveBeenCalledWith(CLAUDE.id, true);
+    expect(mcp.setUnasked).toHaveBeenCalledWith(siteSession(), CLAUDE.id, true);
     expect(now().status).toMatchObject({ value: { apps: [{ unasked: true }] } });
   });
 
   it("says a tick that wasn't saved, naming the app, keeping the status (UA-9)", async () => {
     const { pairing, mcp, notify, now } = await opened();
-    mcp.setUnasked.mockResolvedValueOnce({ status: "failed" });
+    mcp.setUnasked.mockResolvedValueOnce({ status: "failed", reason: "unknown" });
     pairing.setUnasked(CLAUDE, true);
     await settle();
     expect(notify).toHaveBeenCalledWith(t("aiApps.unasked.failed", { name: "Claude" }));
@@ -541,7 +542,8 @@ describe("removing an app, and letting one work without asking", () => {
     mcp.setUnasked.mockRejectedValueOnce(new Error("main went away"));
     pairing.setUnasked(CLAUDE, true);
     await settle();
-    expect(notify).toHaveBeenLastCalledWith(t("aiApps.failed"));
+    expect(notify).toHaveBeenCalledTimes(2);
+    expect(notify).toHaveBeenLastCalledWith(t("aiApps.unasked.failed", { name: "Claude" }));
   });
 });
 
@@ -587,7 +589,7 @@ describe("disposing of the pairing state", () => {
     const copyingLine = Promise.withResolvers<unknown>();
     const installing = Promise.withResolvers<McpInstallResult>();
     const removing = Promise.withResolvers<McpStatus>();
-    const unasking = Promise.withResolvers<McpStatus | { status: "failed" }>();
+    const unasking = Promise.withResolvers<Awaited<ReturnType<McpApi["setUnasked"]>>>();
     mcp.status.mockReturnValueOnce(read.promise);
     mcp.setEnabled.mockReturnValueOnce(turning.promise);
     mcp.add.mockReturnValueOnce(pairs.promise);

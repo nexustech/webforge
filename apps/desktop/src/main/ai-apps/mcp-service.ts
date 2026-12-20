@@ -53,12 +53,12 @@ export type McpService = {
   /** Removes an app, ending its connections at once. */
   remove(id: string): Promise<void>;
   /**
-   * Lets app `id` work without asking on the site open now, or no longer (UA-9, #2659): on until
+   * Lets app `id` work without asking on site `projectId`, or no longer (UA-9, #2659): on until
    * the person unticks it, across closing the site and restarting Webforge; removing the app ends
-   * it. Kept in AI apps' own file, never with the site. Nothing with no site open. Rejects if it
-   * couldn't be saved, and then nothing changed.
+   * it. Kept in AI apps' own file, never with the site. Rejects if it couldn't be saved, and then
+   * nothing changed.
    */
-  setUnasked(id: string, on: boolean): Promise<void>;
+  setUnasked(id: string, projectId: string, on: boolean): Promise<void>;
   list(): Promise<readonly PairedApp[]>;
   /** The server proof of paired app `id`, which its Claude Desktop extension holds; or `null`. */
   proofOf(id: string): Promise<string | null>;
@@ -235,6 +235,17 @@ export function createMcpService(options: McpServiceOptions): McpService {
   };
 
   /**
+   * Whether app `id` works without asking on the site open now (UA-9): not with no site, nor when
+   * AI apps' file can't be read, so it asks, as by default.
+   */
+  const isUnasked = async (id: string) => {
+    const projectId = options.projectId();
+    if (projectId === undefined) return false;
+    const listed = await apps.list().catch(() => []);
+    return listed.some((app) => app.id === id && app.unaskedSites?.includes(projectId) === true);
+  };
+
+  /**
    * `asked` of the window for `app`. The app giving up on a command (its cancel, or its connection
    * closing) closes a question the command waits on, unanswered: no one is left to hear the
    * person's answer (5.34). Not once it has answered `waiting`: the app has the change's id, and
@@ -253,10 +264,7 @@ export function createMcpService(options: McpServiceOptions): McpService {
         ? {
             ...request,
             appId: app.id,
-            // AI apps' file not read: it asks, as by default.
-            ...((await unaskedNow().catch(() => new Set<string>())).has(app.id)
-              ? { unasked: true as const }
-              : {}),
+            ...((await isUnasked(app.id)) ? { unasked: true as const } : {}),
           }
         : request;
     const answer = options.ask(asked, app.id, late);
@@ -384,11 +392,7 @@ export function createMcpService(options: McpServiceOptions): McpService {
       limits.forget(id);
       await listener?.disconnect(id);
     },
-    async setUnasked(id, on) {
-      const projectId = options.projectId();
-      if (projectId === undefined) return;
-      await apps.setUnasked(id, projectId, on);
-    },
+    setUnasked: (id, projectId, on) => apps.setUnasked(id, projectId, on),
     list: () => apps.list(),
     proofOf,
     async status() {

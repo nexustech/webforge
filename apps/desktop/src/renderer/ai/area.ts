@@ -1,10 +1,10 @@
 import { createCommandApi } from "@webforge/commands";
 import { toast } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
 import { createElement } from "react";
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 import { mediaImageUrl } from "../../shared/ipc/media.js";
+import { setUnasked } from "../ai-apps/index.js";
 import type { Area, WindowContext } from "../editor/areas.js";
 import { textSessionOpen } from "../editor/editor-session.js";
 import {
@@ -15,7 +15,6 @@ import {
   TrustedCode,
   VersionHistory,
 } from "../editor/window-services.js";
-import { reportFailure } from "../log.js";
 import { addMedia, importItems } from "../media/index.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { siteSession } from "../storage/index.js";
@@ -155,18 +154,7 @@ export const aiRequestsArea: Area<WindowContext> = {
         request,
         cancel.signal,
         asking,
-        (appId, name) => {
-          const notSaved = () => toast.error(t("aiApps.unasked.failed", { name }));
-          api.mcp.setUnasked(appId, true).then(
-            (next) => {
-              if ("status" in next) notSaved();
-            },
-            (error: unknown) => {
-              reportFailure("aiApps.unasked", error);
-              notSaved();
-            },
-          );
-        },
+        (id, name) => void setUnasked(api.mcp, { id, name }, true, toast.error),
       );
       whileAway.heard(request, response);
       return response;

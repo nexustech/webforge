@@ -14,7 +14,6 @@ const canvas = (page: Page) => editor(page).canvas;
 const step = (page: Page, label: string) =>
   page.getByRole("list", { name: "Undo History" }).getByRole("button", { name: label });
 
-/** Asks `app`'s window through main's bridge, as the MCP server (4.9) will for an AI app. */
 test("an AI app adds a section and changes the theme, each one undo step", async ({
   app,
   page,

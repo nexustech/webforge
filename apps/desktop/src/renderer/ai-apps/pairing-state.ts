@@ -5,6 +5,7 @@ import type { McpApi, McpInstallResult, McpStatus } from "../../shared/ipc/mcp.j
 import { createGenerations, type StoreChange } from "../editor/generations.js";
 import type { Loaded } from "../editor/loaded.js";
 import { reportFailure } from "../log.js";
+import { setUnasked } from "./unasked.js";
 
 /** How often the dialog asks for the apps' status while open, so *Connected* follows them. */
 export const STATUS_EVERY_MS = 2_000;
@@ -256,13 +257,9 @@ export function createPairingState(deps: PairingStateDeps): PairingStateApi {
     },
     setUnasked(app, on) {
       const set = setter();
-      void mcp.setUnasked(app.id, on).then(
-        (next) =>
-          "status" in next
-            ? notify(t("aiApps.unasked.failed", { name: app.name }))
-            : set({ status: { status: "ready", value: next } }),
-        () => failed(),
-      );
+      void setUnasked(mcp, app, on, notify).then((next) => {
+        if (next !== undefined) set({ status: { status: "ready", value: next } });
+      });
     },
     choose(kind) {
       state.setState(({ adding }) => {
