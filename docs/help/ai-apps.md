@@ -4,7 +4,7 @@ id: ai-apps
 title: AI apps
 summary: Let an AI app on this computer, such as Claude, read and change the site you have open.
 related: [undo-and-history, version-history, site-check, what-you-get]
-updated: 2026-12-19
+updated: 2026-12-20
 ---
 
 # AI apps
@@ -184,7 +184,7 @@ An app reads your site's content to work on it, and what it does with it is up t
 ChatGPT has no choice of its own in **Add AI App…** yet. Its desktop app can add a server on this computer by its address, in **Settings › MCP servers**, for Codex to use; ChatGPT doesn't say that its ordinary chats can use it.
 
 1. In {appName}, click **Add AI App…**, choose **Another app**, name it "ChatGPT", and click **Add**.
-2. Click **Copy the address**.
+2. Click **Copy this app's address**.
 3. In ChatGPT's desktop app, open **Settings › MCP servers**, and add a server at that address (Streamable HTTP), named `webforge`.
 
 As with the other developer tools, ChatGPT can't check who answers at the address (see below).
@@ -228,7 +228,7 @@ If VS Code already has a server named `webforge`, from an earlier time you added
 ### Other apps
 
 1. Click **Add AI App…**, choose **Another app**, give it a **Name** such as "Cursor", and click **Add**.
-2. {appName} shows the app's own **Address**. Click **Copy the address**.
+2. {appName} shows the app's own **Address**. Click **Copy this app's address**.
 3. In the app's settings for MCP servers, add an HTTP (Streamable HTTP) server at that address. It needs no header or key.
 
 Some things to know:
@@ -253,4 +253,4 @@ For Claude Code:
 
 For another app, add it again in **AI Apps**, then put its new address in its settings for MCP servers, in place of the old one.
 
-If an app stops connecting and AI Apps doesn't say the address has changed, check that the address in the app's settings is the one **Address for AI apps** shows, and that **Let AI apps connect** is ticked.
+If an app stops connecting and AI Apps doesn't say the address has changed, check that **Let AI apps connect** is ticked. If it is, remove the app in **AI Apps**, add it again, and put the address it then shows in the app's settings, in place of the old one. Don't give it the address under **Address for AI apps**: an app there connects as _Unlisted AI app_, which {appName} asks about before each change, and its row in AI Apps never says it's connected.

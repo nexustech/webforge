@@ -158,8 +158,8 @@ function bodyOf(
  * {@link MAX_CONNECTIONS} connections, and a request's headers and body must arrive in time.
  *
  * Each app keeps at most {@link MAX_SESSIONS_PER_APP} connections, and one unused for
- * {@link SESSION_IDLE_MS} ends: a client that crashed never ends its own. Nothing of a request is
- * logged.
+ * {@link SESSION_IDLE_MS} ends: a client that crashed never ends its own. Every unlisted caller is
+ * one app, so they share one cap (ADR 0021). Nothing of a request is logged.
  */
 export async function startMcpListener(options: McpListenerOptions): Promise<McpListener> {
   const sessions = new Map<string, Session>();

@@ -267,7 +267,7 @@ describe("AI apps (4.9)", () => {
     // Waiting for it to connect, with no time it has to do it in (#1245, AIA-19).
     expect(panel.getByRole("status").textContent).toBe("Waiting for Cursor to connect.");
 
-    await user.click(panel.getByRole("button", { name: "Copy the address" }));
+    await user.click(panel.getByRole("button", { name: "Copy this app's address" }));
     expect(copyText).toHaveBeenCalledWith(ADDED_ADDRESS);
     expect(panel.getByRole("button", { name: "Copied" })).toBeTruthy();
 
@@ -476,7 +476,9 @@ describe("the address for AI apps, under Let AI apps connect (#1624)", () => {
     const { dialog, copyText, user } = setUp();
     const shown = await waitFor(() => line(dialog));
     expect(shown.getByText(ADDRESS)).toBeTruthy();
-    expect(shown.getByText(/if an app stops connecting, check it uses this one/)).toBeTruthy();
+    expect(
+      shown.getByText(/remove it, add it again, and use the address it then shows/),
+    ).toBeTruthy();
     // The address alone: no key, and nothing to send with it.
     expect(shown.queryByText(/Bearer/)).toBeNull();
 
@@ -530,7 +532,7 @@ describe("the address for AI apps, under Let AI apps connect (#1624)", () => {
       ),
     ).toBeTruthy();
     // In place of the usual hint, and said once.
-    expect(shown.queryByText(/check it uses this one/)).toBeNull();
+    expect(shown.queryByText(/use the address it then shows/)).toBeNull();
     expect(dialog().getAllByText(/address for AI apps has changed/)).toHaveLength(1);
     await waitFor(() => expect(mcp.seenMoved).toHaveBeenCalled());
   });
@@ -560,7 +562,7 @@ describe("the address for AI apps, under Let AI apps connect (#1624)", () => {
     expect(panel.getByText(ADDED_ADDRESS)).toBeTruthy();
     expect(line(dialog).getByText(ADDRESS)).toBeTruthy();
 
-    await user.click(panel.getByRole("button", { name: "Copy the address" }));
+    await user.click(panel.getByRole("button", { name: "Copy this app's address" }));
     expect(copyText).toHaveBeenLastCalledWith(ADDED_ADDRESS);
     await user.click(line(dialog).getByRole("button", { name: "Copy the address" }));
     expect(copyText).toHaveBeenLastCalledWith(ADDRESS);

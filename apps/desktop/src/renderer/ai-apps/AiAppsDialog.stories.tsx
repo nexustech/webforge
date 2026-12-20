@@ -127,10 +127,10 @@ const ADDED_ID = "2d3e4f5a-6b7c-4d8e-9fa0-b1c2d3e4f5a6";
  * waiting for it to connect, or connected. One that connects directly gets its own address, with
  * its id (AIA-19); Claude Desktop's extension the server's.
  */
-const pairing = (then: Then = "waiting"): McpApi => {
-  let status = ON;
+const pairing = (then: Then = "waiting", from: McpStatus = ON): McpApi => {
+  let status = from;
   return {
-    ...mcpWith(ON),
+    ...mcpWith(from),
     status: async () => status,
     add: async (name, kind) => {
       const app = {
@@ -141,8 +141,8 @@ const pairing = (then: Then = "waiting"): McpApi => {
         unaskedUntil: null,
         addedWithKey: false,
       };
-      status = { ...ON, apps: [...ON.apps, app] };
-      const address = ON.address ?? "";
+      status = { ...from, apps: [...from.apps, app] };
+      const address = from.address ?? "";
       return {
         status: "paired",
         app,
@@ -173,7 +173,13 @@ export const Adding: Story = {
 
 /** Claude Desktop added (4.9): its two steps and *Install in Claude Desktop*; no key (AIA-19). */
 export const ClaudeDesktopAdded: Story = {
-  args: { mcp: pairing() },
+  // Without the Claude Desktop already added: there's only ever one (#2653).
+  args: {
+    mcp: pairing("waiting", {
+      ...ON,
+      apps: ON.apps.filter((app) => app.name !== "Claude Desktop"),
+    }),
+  },
   play: addAs("Claude Desktop"),
 };
 

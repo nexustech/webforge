@@ -19,7 +19,9 @@ export const aiApps = {
   // Under Let AI apps connect while it's on (#1624): where apps reach it, to copy.
   "aiApps.address": "Address for AI apps",
   "aiApps.address.hint":
-    "An app you set up by hand connects here. The address can change if another program takes it, so if an app stops connecting, check it uses this one.",
+    "An app set up at this address, without being added, connects as Unlisted AI app. An app you add has its own address, shown when you add it: if one stops connecting, remove it, add it again, and use the address it then shows.",
+  // The button beside the address under the switch, apart from an added app's own (#2653).
+  "aiApps.address.copy": "Copy the address",
   // On, but with no address: the port couldn't be had (#1624).
   "aiApps.notListening":
     "{appName} couldn't start listening for AI apps, so nothing can connect. Turn “Let AI apps connect” off, then on again.",
@@ -76,7 +78,7 @@ export const aiApps = {
     "{appName} couldn't use your system's keyring, so the app wasn't added. Unlock it (Keychain on a Mac; GNOME Keyring or KWallet on Linux), then add the app again.",
   "aiApps.added.title": "“{name}” is added",
   "aiApps.added.address": "Address",
-  "aiApps.added.copyAddress": "Copy the address",
+  "aiApps.added.copyAddress": "Copy this app's address",
   "aiApps.added.copied": "Copied",
   "aiApps.added.how":
     "In the app's settings for MCP servers, add one at this address. It's this app's own: {appName} names the app's changes by it.",

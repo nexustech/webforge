@@ -244,6 +244,26 @@ describe("the pairings made with a key, brought up to date (AIA-19, #2653)", () 
     });
   });
 
+  it("writes nothing back for Claude Desktop removed while its secret is read", async () => {
+    let removing: (() => Promise<void>) | undefined;
+    const { apps, credentials, claude } = await pairedWithKeys((store) => ({
+      ...store,
+      get: async (key) => {
+        const stored = await store.get(key);
+        const remove = removing;
+        removing = undefined;
+        await remove?.();
+        return stored;
+      },
+    }));
+    removing = () => apps.remove(claude.id);
+
+    await apps.upgrade();
+
+    expect((await apps.list()).map((app) => app.id)).not.toContain(claude.id);
+    expect(await credentials.has(mcpCredentialKey(claude.id))).toBe(false);
+  });
+
   it("records that no key is left, so a later start reads none", async () => {
     const { dir, file, credentials, apps } = await pairedWithKeys();
 

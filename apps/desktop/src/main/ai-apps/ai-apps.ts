@@ -243,6 +243,8 @@ export function createAiApps(
     // Not one this build can read, or already without a key: left as it is.
     if (parsed?.keyHash === undefined) return;
     const kept = { proof: parsed.proof };
+    // Removed while its secret was read: nothing is written back for it.
+    if (!(await list()).some((each) => each.id === app.id)) return;
     await credentials.set(key, JSON.stringify(kept));
     secrets.set(app.id, kept);
   };

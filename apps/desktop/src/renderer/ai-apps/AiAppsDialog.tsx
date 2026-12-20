@@ -190,7 +190,7 @@ function AddressLine({
         <dd className="contents">
           <code className="break-all font-mono select-text">{address}</code>
           <Button variant="outline" size="sm" onClick={onCopy}>
-            {copied ? t("aiApps.added.copied") : t("aiApps.added.copyAddress")}
+            {copied ? t("aiApps.added.copied") : t("aiApps.address.copy")}
           </Button>
         </dd>
       </dl>

@@ -7,7 +7,7 @@ export const main = {
   "ai.version.before": "Before {app}'s changes",
   "aiApps.add.failed.off": "AI apps can't connect: turn on “Let AI apps connect” first.",
   "aiApps.added.address": "Address",
-  "aiApps.added.copyAddress": "Copy the address",
+  "aiApps.added.copyAddress": "Copy this app's address",
   "aiApps.added.how":
     "In the app's settings for MCP servers, add one at this address. It's this app's own: {appName} names the app's changes by it.",
   "aiApps.answer.anotherWaits":
