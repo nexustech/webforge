@@ -5,6 +5,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { expect, type Locator, type Page } from "@playwright/test";
 import { componentSelector } from "@webforge/engine/puck-dom";
+import { askAiBridge } from "../ai-bridge.js";
 import { timeForRun } from "../budget.js";
 import { overlapping, selectSection, sideBandOnPage } from "../canvas-click.js";
 import { editor, sideTab } from "../editor.js";
@@ -745,6 +746,30 @@ export const CASES: readonly FitCase[] = [
       );
       await theme.selectOption(other);
       return shown(page.getByRole("alertdialog"));
+    },
+  },
+  {
+    // A paired AI app's question about a change to every page, with its offer to stop asking on
+    // this site (UA-9, #2659): the widest row of buttons a question has. Esc, as the cases close,
+    // is its Cancel.
+    name: "Question: an AI app changes the theme",
+    kind: "dialog",
+    open: async ({ app, page }) => {
+      // Not waited for: it waits for the answer, which closing the question gives.
+      void askAiBridge(app, {
+        kind: "command",
+        name: "setThemeTokens",
+        input: { tokens: { spacing: "roomy" } },
+        app: "Claude",
+        appId: "0b0c8f4e-2a6d-4c1e-9e10-3f6b1b2c4d5e",
+      }).catch(() => undefined);
+      const question = await shown(
+        page.getByRole("alertdialog", { name: "Allow Claude to Change the Theme?" }),
+      );
+      await expect(
+        question.getByRole("button", { name: "Allow, and Don't Ask Again on This Site" }),
+      ).toBeVisible();
+      return question;
     },
   },
   {
