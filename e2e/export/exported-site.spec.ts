@@ -49,16 +49,23 @@ const quotes = (page: Page) => {
 };
 
 /**
- * Scrolls the page down `by` pixels with the mouse wheel, and waits for the scroll to end: macOS
- * animates it, and a jump made before it ends is overtaken by the rest of it (#347). It has ended
- * once the page has moved and two reads in a row agree. Reads the page's layout, not its scripts,
- * so it works without JavaScript too.
+ * Scrolls the page down `by` pixels, with the mouse wheel or by script, and waits for the scroll to
+ * end: macOS animates the wheel's, and a jump made before it ends is overtaken by the rest of it
+ * (#347). It has ended once the page has moved and two reads in a row agree. Reads the page's
+ * layout, not its scripts, so it works without JavaScript too. A test that ends soon after its
+ * scroll scrolls by script: WebKit's browser on macOS can crash as a page closes soon after a
+ * wheel's scroll (#2667).
  */
-async function wheelDown(page: Page, by: number): Promise<void> {
+async function scrollDown(
+  page: Page,
+  by: number,
+  input: "wheel" | "script" = "wheel",
+): Promise<void> {
   const main = page.getByRole("main");
   const top = async () => (await main.boundingBox())?.y ?? 0;
   const start = await top();
-  await page.mouse.wheel(0, by);
+  if (input === "wheel") await page.mouse.wheel(0, by);
+  else await page.evaluate((y) => window.scrollBy(0, y), by);
   let last = Number.NaN;
   await expect
     .poll(async () => {
@@ -425,7 +432,7 @@ test.describe("exported site from disk", () => {
       const header = page.locator("header.site-header");
 
       await expect(header).not.toHaveAttribute("data-scrolled");
-      await wheelDown(page, 400);
+      await scrollDown(page, 400, "script");
       await expect(header).toHaveAttribute("data-scrolled", "");
       expect(Math.round((await header.boundingBox())?.y ?? -1)).toBe(0);
       await expect
@@ -1194,7 +1201,7 @@ test.describe("exported site from disk", () => {
       await expect(link).toBeVisible();
       await expect(link).toHaveAttribute("href", "#");
 
-      await wheelDown(page, 900);
+      await scrollDown(page, 900);
       await link.click();
 
       await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
@@ -1268,7 +1275,7 @@ test.describe("exported site from disk", () => {
       await open(page, "index.html");
       const header = page.locator("header.site-header");
 
-      await wheelDown(page, 400);
+      await scrollDown(page, 400);
       expect(Math.round((await header.boundingBox())?.y ?? -1)).toBe(0);
       await openSite(page, FIXTURE_SITE, "index.html", "#questions");
       const height = (await header.boundingBox())?.height ?? 0;
