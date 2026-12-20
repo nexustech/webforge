@@ -3,6 +3,7 @@ import {
   Check,
   Checkbox,
   ConfirmDialog,
+  cn,
   Dialog,
   DialogCancel,
   DialogCloseButton,
@@ -125,16 +126,12 @@ function SetupSteps({
   return (
     <>
       {/* The address the command holds, as a value too (#1624), for an app set up by hand. */}
-      <dl className="mt-2 grid grid-cols-[auto_1fr_auto] items-center gap-2 text-sm">
-        <CopyRow
-          label={t("aiApps.added.address")}
-          value={shown.address}
-          copyLabel={
-            copied === "address" ? t("aiApps.added.copied") : t("aiApps.added.copyAddress")
-          }
-          onCopy={() => onCopy("address", shown.address)}
-        />
-      </dl>
+      <AppAddress
+        className="mt-2"
+        address={shown.address}
+        copied={copied === "address"}
+        onCopy={(address) => onCopy("address", address)}
+      />
       <h4 className="mt-2 text-sm font-medium">{setup.title()}</h4>
       <ol className="mt-1 flex list-decimal flex-col gap-3 pl-5 text-sm">
         {setup.steps(shown.address).map((step, index) => {
@@ -205,29 +202,31 @@ function AddressLine({
 }
 
 /**
- * An added app's own address, in its row (#2665): to copy into the app again, if it stops
- * connecting or was added before AIA-19. Its button shows what the setup's does, and is named with
- * its app, as each row has one (UI rules §8.3).
+ * An added app's own address, to copy: in its setup, and in its row (#2665), to give the app again
+ * if it stops connecting or was added before AIA-19. In a row, where each app has one, its button is
+ * named with its app `name` too (UI rules §8.3).
  */
 function AppAddress({
   name,
   address,
   copied,
   onCopy,
+  className,
 }: {
-  readonly name: string;
+  readonly name?: string;
   readonly address: string;
   readonly copied: boolean;
   readonly onCopy: (address: string) => void;
+  readonly className?: string;
 }) {
   return (
-    <dl className="grid grid-cols-[auto_1fr_auto] items-center gap-2 text-sm">
+    <dl className={cn("grid grid-cols-[auto_1fr_auto] items-center gap-2 text-sm", className)}>
       <CopyRow
         label={t("aiApps.added.address")}
         value={address}
         copyLabel={copied ? t("aiApps.added.copied") : t("aiApps.added.copyAddress")}
         // Its name holds what it shows (WCAG 2.5.3): Copied names itself.
-        copyName={copied ? undefined : t("aiApps.row.copyAddress", { name })}
+        copyName={copied || name === undefined ? undefined : t("aiApps.row.copyAddress", { name })}
         onCopy={() => onCopy(address)}
       />
     </dl>

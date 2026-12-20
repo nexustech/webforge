@@ -25,6 +25,14 @@ export const ADDED_ID = "1c2d3e4f-5a6b-4c7d-8e9f-a0b1c2d3e4f5";
 /** The app main pairs' own address, with its id (AIA-19): what one that connects directly is given. */
 export const ADDED_ADDRESS = `${ADDRESS}/${ADDED_ID}`;
 
+/** An app named `name` that connects directly, with `id`, at its own address (#2665). */
+export const direct = (id: string, name: string) => ({
+  ...CLAUDE,
+  id,
+  name,
+  address: `${ADDRESS}/${id}`,
+});
+
 /** A status main may answer with: on, listening at {@link ADDRESS}, with {@link CLAUDE}, but `change`. */
 export const statusOf = (change: Partial<McpStatus> = {}): McpStatus => ({
   enabled: true,
@@ -38,8 +46,8 @@ export const statusOf = (change: Partial<McpStatus> = {}): McpStatus => ({
 /** Main's side of AI apps, changing as asked; each call a spy, and `connect` connects an app. */
 export function fakeMcp(start: Partial<McpStatus> = {}) {
   let status = statusOf(start);
-  // Whether the app paired last connects directly, at its own address.
-  let addedDirect = false;
+  // Each app's own address, given back to its row while AI apps listens.
+  const own = new Map(status.apps.map((app) => [app.id, app.address]));
   const mcp = {
     status: vi.fn(async () => status),
     setEnabled: vi.fn(async (enabled: boolean) => {
@@ -50,7 +58,7 @@ export function fakeMcp(start: Partial<McpStatus> = {}) {
         address: enabled ? ADDRESS : null,
         apps: status.apps.map((app) => ({
           ...app,
-          address: enabled && app.id === ADDED_ID && addedDirect ? ADDED_ADDRESS : null,
+          address: enabled ? (own.get(app.id) ?? null) : null,
         })),
       };
       return status;
@@ -64,17 +72,13 @@ export function fakeMcp(start: Partial<McpStatus> = {}) {
       return status;
     }),
     add: vi.fn<McpApi["add"]>(async (name, kind) => {
-      addedDirect = kind !== claudeDesktop.id;
+      // Its row's: none for Claude Desktop, whose extension holds its address (#2665).
       const app = {
-        id: ADDED_ID,
-        name,
+        ...direct(ADDED_ID, name),
         claimed: false,
-        connected: false,
-        unasked: false,
-        addedWithKey: false,
-        // Its row's: none for Claude Desktop, whose extension holds its address (#2665).
-        address: addedDirect ? ADDED_ADDRESS : null,
+        ...(kind === claudeDesktop.id ? { address: null } : {}),
       };
+      own.set(app.id, app.address);
       status = { ...status, apps: [...status.apps, app] };
       // Claude Desktop's extension reaches the server's own address; any other app its own (AIA-19).
       return { status: "paired", app, address: app.address ?? ADDRESS };

@@ -55,6 +55,7 @@ function setUp() {
   const apps = createAiApps(file, credentials, () => time);
   return {
     dir,
+    file,
     apps,
     credentials,
     later: (ms: number) => {
@@ -143,10 +144,8 @@ describe("paired AI apps (4.9, ADR 0021)", () => {
   });
 
   it("writes nothing for a connection of an app already claimed", async () => {
-    const { dir } = setUp();
-    const { file, credentials } = storesIn(dir);
+    const { file, apps } = setUp();
     const update = vi.spyOn(file, "update");
-    const apps = createAiApps(file, credentials, () => 1_000);
     const { app } = await pair(apps, "Cursor");
     await apps.connected(app.id);
     update.mockClear();

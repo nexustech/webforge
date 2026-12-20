@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { screen, userEvent } from "storybook/test";
+import { claudeDesktop } from "../../shared/ai-clients/claude-desktop.js";
 import type { McpApi, McpStatus } from "../../shared/ipc/mcp.js";
 import { AiAppsDialog } from "./AiAppsDialog.js";
 
@@ -168,15 +169,11 @@ const pairing = (then: Then = "waiting", from: McpStatus = ON): McpApi => {
     ...mcpWith(from),
     status: async () => status,
     add: async (name, kind) => {
+      // Its own address, in its row once its setup is done (#2665); Claude Desktop's extension
+      // holds its.
       const app = {
-        id: ADDED_ID,
-        name,
-        claimed: then === "connected",
-        connected: then === "connected",
-        unasked: false,
-        addedWithKey: false,
-        // Its own, in its row once its setup is done (#2665); Claude Desktop's extension holds its.
-        address: kind === "claude" ? null : `${ADDRESS}/${ADDED_ID}`,
+        ...direct(ADDED_ID, name, then),
+        ...(kind === claudeDesktop.id ? { address: null } : {}),
       };
       status = { ...from, apps: [...from.apps, app] };
       return { status: "paired", app, address: app.address ?? ADDRESS };

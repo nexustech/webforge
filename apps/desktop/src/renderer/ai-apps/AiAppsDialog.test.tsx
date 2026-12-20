@@ -10,6 +10,7 @@ import {
   ADDED_ID,
   ADDRESS,
   CLAUDE,
+  direct,
   fakeMcp,
   statusOf,
 } from "./fake-mcp.test-helper.js";
@@ -46,14 +47,6 @@ function setUp(
 /** Two more ids, for apps that connect directly. */
 const OTHER_ID = "5a6b7c8d-9e0f-4a1b-8c2d-3e4f5a6b7c8d";
 const THIRD_ID = "6b7c8d9e-0f1a-4b2c-9d3e-4f5a6b7c8d9e";
-
-/** An app named `name` that connects directly, with `id`, at its own address (#2665). */
-const direct = (id: string, name: string) => ({
-  ...CLAUDE,
-  id,
-  name,
-  address: `${ADDRESS}/${id}`,
-});
 
 /** The row in *Your AI apps* of the app named `name`. */
 const rowOf = (dialog: () => ReturnType<typeof within>, name: string) => {

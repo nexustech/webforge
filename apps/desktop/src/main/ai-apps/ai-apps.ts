@@ -301,16 +301,18 @@ export function createAiApps(
     remove,
     async connected(id) {
       // Looked up in memory first: an update goes to the disk, and every new session calls this.
+      // Unclaimed, or marked as added with a key: only its own address names a direct app, the
+      // one kind ever marked, so it has been set up with that address (#2665).
+      const due = (each: PairedApp) => each.claimedAt === null || each.addedWithKey === true;
       const app = (await list()).find((each) => each.id === id);
-      if (app === undefined || (app.claimedAt !== null && app.addedWithKey !== true)) return;
+      if (app === undefined || !due(app)) return;
       const at = now();
-      // Claimed and unmarked in one write. Only its own address names a direct app, the one kind
-      // ever marked (#2665): the key is left out, as the schema refuses `undefined`.
-      await change(id, ({ addedWithKey, ...each }) =>
-        each.claimedAt === null || addedWithKey === true
-          ? { ...each, claimedAt: each.claimedAt ?? at }
-          : undefined,
-      );
+      // Claimed and unmarked in one write: the key is left out, as the schema refuses `undefined`.
+      await change(id, (each) => {
+        if (!due(each)) return undefined;
+        const { addedWithKey: _mark, ...rest } = each;
+        return { ...rest, claimedAt: each.claimedAt ?? at };
+      });
     },
     async setUnasked(id, projectId, on) {
       // Through the one queue every change takes, as a claim or a removal does (#2653).

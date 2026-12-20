@@ -5,6 +5,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { expect, type Locator, type Page } from "@playwright/test";
 import { componentSelector } from "@webforge/engine/puck-dom";
+import { aiAppRow } from "../ai-apps-rows.js";
 import { askAiBridge } from "../ai-bridge.js";
 import { timeForRun } from "../budget.js";
 import { overlapping, selectSection, sideBandOnPage } from "../canvas-click.js";
@@ -579,10 +580,7 @@ export const CASES: readonly FitCase[] = [
         name: "Claude Code's row showing its own address",
         run: async (dialog) => {
           await dialog.getByRole("button", { name: "Done" }).click();
-          const row = dialog
-            .getByRole("region", { name: "Your AI apps" })
-            .getByRole("listitem")
-            .filter({ hasText: "Claude Code" });
+          const row = aiAppRow(dialog, "Claude Code");
           await expect(row.locator("dd code")).toHaveText(
             /^http:\/\/127\.0\.0\.1:\d+\/mcp\/[0-9a-f-]{36}$/,
           );
