@@ -491,11 +491,18 @@ export function AiAppsDialog({
                   {status.apps.map((app) => (
                     <li key={app.id} className="flex flex-col gap-1">
                       <div className="flex items-center justify-between gap-2">
-                        <span>
+                        {/* A long name wraps, in the row and its button, rather than pushing the
+                            dialog wider than the window (#2665). */}
+                        <span className="min-w-0 [overflow-wrap:anywhere]">
                           <span className="font-medium">{app.name}</span>{" "}
                           <span className="text-sm text-muted-foreground">{statusText(app)}</span>
                         </span>
-                        <Button variant="outline" size="sm" onClick={() => pairing.askRemove(app)}>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-auto min-h-7 max-w-1/2 shrink whitespace-normal py-1 text-right [overflow-wrap:anywhere]"
+                          onClick={() => pairing.askRemove(app)}
+                        >
                           {t("aiApps.remove", { name: app.name })}
                         </Button>
                       </div>
