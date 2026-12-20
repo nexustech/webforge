@@ -324,8 +324,9 @@ export function createMcpService(options: McpServiceOptions): McpService {
       appOf: (id) => apps.find(id),
       unlisted: unlistedApp(),
       proofOf,
+      // An app that isn't listed, the unlisted one included, claims nothing.
       connected: (app) => {
-        if (app.id !== UNLISTED_APP_ID) void apps.connected(app.id).catch(() => undefined);
+        void apps.connected(app.id).catch(() => undefined);
       },
       notPaired: t("aiApps.notPaired"),
       serverFor: (app) => createMcpServer(options.info, app, askFor(app)),

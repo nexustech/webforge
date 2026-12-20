@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { AI_CLIENT_IDS, type AiClientId, clientOf } from "../../shared/ai-clients/index.js";
-import { type CredentialStore, mcpCredentialKey } from "../credential-store.js";
+import { type FileCredentialStore, mcpCredentialKey } from "../credential-store.js";
 import type { JsonStore } from "../json-store.js";
 import type { McpApp } from "./mcp-server.js";
 
@@ -73,6 +73,17 @@ export const NO_AI_APPS: AiAppsFile = { version: 1, apps: [], enabled: false, po
  * an app whose kind checks it. A key's hash, kept before AIA-19, is read only to be removed.
  */
 const secretSchema = z.strictObject({ proof: z.string(), keyHash: z.string().exactOptional() });
+type Secret = z.infer<typeof secretSchema>;
+
+/** The secret `stored` holds, or `null` if there's none or it isn't one. */
+function secretFrom(stored: string | null): Secret | null {
+  if (stored === null) return null;
+  try {
+    return secretSchema.parse(JSON.parse(stored));
+  } catch {
+    return null;
+  }
+}
 
 /** A new pairing: the app, and the proof its bridge checks Webforge by, for a kind that has one. */
 export type NewPairing = {
@@ -175,23 +186,14 @@ function cached(store: JsonStore<AiAppsFile>): JsonStore<AiAppsFile> {
 /** The paired apps in `store`, their proofs in `credentials`. */
 export function createAiApps(
   store: JsonStore<AiAppsFile>,
-  credentials: CredentialStore,
+  credentials: FileCredentialStore,
   now: () => number = Date.now,
 ): AiApps {
   const file = cached(store);
   /** Each app's secret, read once: the store decrypts on every read. */
-  const secrets = new Map<string, z.infer<typeof secretSchema> | null>();
+  const secrets = new Map<string, Secret | null>();
   const secretOf = async (id: string) => {
-    if (!secrets.has(id)) {
-      const stored = await credentials.get(mcpCredentialKey(id));
-      let parsed: z.infer<typeof secretSchema> | null = null;
-      try {
-        parsed = stored === null ? null : secretSchema.parse(JSON.parse(stored));
-      } catch {
-        parsed = null;
-      }
-      secrets.set(id, parsed);
-    }
+    if (!secrets.has(id)) secrets.set(id, secretFrom(await credentials.get(mcpCredentialKey(id))));
     return secrets.get(id) ?? null;
   };
 
@@ -223,34 +225,26 @@ export function createAiApps(
 
   /** One app's key removed (#2653): its proof kept without it, or nothing kept for a direct app. */
   const upgradeOne = async (app: PairedApp) => {
-    const stored = await credentials.get(mcpCredentialKey(app.id));
-    const verifies = clientOf(app.kind).verifiesServer;
-    if (stored === null) {
-      // `get` says the same for a secret it can't read now as for none. Claude Desktop always has
-      // its proof, so it waits for the next start; a direct app's leftover, if any, goes unread.
-      if (verifies) throw new Error("unread");
-      await credentials.delete(mcpCredentialKey(app.id));
+    const key = mcpCredentialKey(app.id);
+    if (!clientOf(app.kind).verifiesServer) {
+      // Only a build before AIA-19 kept anything for an app that connects directly: its key's
+      // hash. Whether it can be read or not, the app was added with a key.
+      if (!(await credentials.has(key))) return;
+      await credentials.delete(key);
       secrets.delete(app.id);
+      await change(app.id, (each) => ({ ...each, addedWithKey: true }));
       return;
     }
-    let json: unknown;
-    try {
-      json = JSON.parse(stored);
-    } catch {
-      json = undefined;
-    }
-    const parsed = secretSchema.safeParse(json);
-    // Not one this build can read: left as it is, and asked about no more.
-    if (!parsed.success || parsed.data.keyHash === undefined) return;
-    if (verifies) {
-      const kept = { proof: parsed.data.proof };
-      await credentials.set(mcpCredentialKey(app.id), JSON.stringify(kept));
-      secrets.set(app.id, kept);
-      return;
-    }
-    await credentials.delete(mcpCredentialKey(app.id));
-    secrets.delete(app.id);
-    await change(app.id, (each) => ({ ...each, addedWithKey: true }));
+    const stored = await credentials.get(key);
+    // `get` says the same for a secret it can't read now as for none. Claude Desktop always has its
+    // proof, so one not read waits for the next start.
+    if (stored === null) throw new Error("unread");
+    const parsed = secretFrom(stored);
+    // Not one this build can read, or already without a key: left as it is.
+    if (parsed?.keyHash === undefined) return;
+    const kept = { proof: parsed.proof };
+    await credentials.set(key, JSON.stringify(kept));
+    secrets.set(app.id, kept);
   };
 
   return {
@@ -284,6 +278,7 @@ export function createAiApps(
     },
     remove,
     async connected(id) {
+      // Looked up in memory first: an update goes to the disk, and every new session calls this.
       const app = (await list()).find((each) => each.id === id);
       if (app === undefined || app.claimedAt !== null) return;
       const at = now();

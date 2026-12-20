@@ -4,8 +4,8 @@ import { join } from "node:path";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { describe, expect, it } from "vitest";
 import {
-  type CredentialStore,
   createCredentialStore,
+  type FileCredentialStore,
   mcpCredentialKey,
 } from "../credential-store.js";
 import { reversingCipher } from "../credential-store.test-helper.js";
@@ -205,7 +205,9 @@ const oldSecret = (proof: string) => JSON.stringify({ keyHash: "h".repeat(43), p
  * A folder holding what a build before AIA-19 kept: Claude Desktop and Cursor, each with its key's
  * hash, and `credentials` wrapping the store as a test needs.
  */
-async function pairedWithKeys(wrap: (store: CredentialStore) => CredentialStore = (s) => s) {
+async function pairedWithKeys(
+  wrap: (store: FileCredentialStore) => FileCredentialStore = (s) => s,
+) {
   const dir = tempDir();
   const { file, credentials } = storesIn(dir);
   const claude = pairedBefore("Claude", "claude");
@@ -249,10 +251,14 @@ describe("the pairings made with a key, brought up to date (AIA-19, #2653)", () 
     expect(savedIn(dir).keyless).toBe(true);
 
     const touched: string[] = [];
-    const watched: CredentialStore = {
+    const watched: FileCredentialStore = {
       get: async (key) => {
         touched.push(`get ${key}`);
         return credentials.get(key);
+      },
+      has: async (key) => {
+        touched.push(`has ${key}`);
+        return credentials.has(key);
       },
       set: async (key, secret) => {
         touched.push(`set ${key}`);
@@ -269,7 +275,7 @@ describe("the pairings made with a key, brought up to date (AIA-19, #2653)", () 
   });
 
   it("upgrades the others when one can't be rewritten, leaving it and not recording that none is left", async () => {
-    const failing = (store: CredentialStore): CredentialStore => ({
+    const failing = (store: FileCredentialStore): FileCredentialStore => ({
       ...store,
       set: async (key, secret) => {
         if (key.startsWith("mcp/")) throw new Error("The keychain is locked");
@@ -287,8 +293,8 @@ describe("the pairings made with a key, brought up to date (AIA-19, #2653)", () 
     expect(savedIn(dir).keyless).toBeUndefined();
   });
 
-  it("waits for the next start when the credential store can't be read, and leaves no key's hash", async () => {
-    const unread = (store: CredentialStore): CredentialStore => ({
+  it("waits for the next start for a Claude Desktop secret it can't read, and marks a direct app whose key it can't read", async () => {
+    const unread = (store: FileCredentialStore): FileCredentialStore => ({
       ...store,
       get: async () => null,
     });
@@ -296,11 +302,12 @@ describe("the pairings made with a key, brought up to date (AIA-19, #2653)", () 
 
     await apps.upgrade();
 
-    // Claude Desktop always has a proof, so an unread one is tried again; the direct app's leftover
-    // is deleted unread.
+    // Claude Desktop always has a proof, so an unread one is tried again. The direct app's entry is
+    // a key's leftover, read or not: deleted unread, and the app marked added with a key.
     expect(savedIn(dir).keyless).toBeUndefined();
     expect(await credentials.get(mcpCredentialKey(claude.id))).toBe(oldSecret("p".repeat(43)));
-    expect(await credentials.get(mcpCredentialKey(cursor.id))).toBeNull();
+    expect(await credentials.has(mcpCredentialKey(cursor.id))).toBe(false);
+    expect((await apps.list()).find((app) => app.id === cursor.id)?.addedWithKey).toBe(true);
 
     await createAiApps(file, credentials, () => 6_000).upgrade();
     expect(savedIn(dir).keyless).toBe(true);

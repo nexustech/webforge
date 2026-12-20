@@ -215,14 +215,13 @@ describe("the MCP service (4.9, ADR 0021)", () => {
     if (pairing.status !== "paired") throw new Error("not paired");
     const [options] = listened;
     if (options === undefined) throw new Error("not listening");
-    const claim = vi.spyOn(apps, "connected");
-
     options.connected(options.unlisted);
-    expect(claim).not.toHaveBeenCalled();
+    // What the callback runs, awaited: the unlisted app is no listed app, so it claims nothing.
+    await apps.connected(options.unlisted.id);
+    expect((await service.list())[0]?.claimedAt).toBeNull();
 
     options.connected({ id: pairing.app.id, name: "Cursor" });
     await vi.waitFor(async () => expect((await service.list())[0]?.claimedAt).not.toBeNull());
-    expect(claim).toHaveBeenCalledExactlyOnceWith(pairing.app.id);
   });
 
   it("cuts a removed app off at once", async () => {

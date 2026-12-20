@@ -217,11 +217,11 @@ export async function startMcpListener(options: McpListenerOptions): Promise<Mcp
   };
 
   /**
-   * The app a request at `path` is from, or undefined for one that isn't paired: by its address's id,
+   * The app `req` is from, or undefined for one that isn't paired: by the id its address `named`,
    * or the challenge its connection's bridge passed, or else unlisted.
    */
-  const appFor = async (req: IncomingMessage, path: string): Promise<McpApp | undefined> => {
-    const id = path === MCP_PATH ? checked.get(req.socket) : appIdInPath(path);
+  const appFor = async (req: IncomingMessage, named: string | undefined) => {
+    const id = named ?? checked.get(req.socket);
     if (id === undefined) return options.unlisted;
     return options.appOf(id);
   };
@@ -239,8 +239,9 @@ export async function startMcpListener(options: McpListenerOptions): Promise<Mcp
         challenges -= 1;
       }
     }
-    if (path !== MCP_PATH && appIdInPath(path) === undefined) return refuse(res, 404);
-    const app = await appFor(req, path);
+    const named = appIdInPath(path);
+    if (path !== MCP_PATH && named === undefined) return refuse(res, 404);
+    const app = await appFor(req, named);
     if (app === undefined) return notPaired(res, options.notPaired);
 
     const header = req.headers["mcp-session-id"];

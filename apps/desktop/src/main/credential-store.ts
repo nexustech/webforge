@@ -43,6 +43,12 @@ export type CredentialStore = {
 };
 
 /**
+ * The credential store kept in a file: it can also say whether a secret is kept under `key`,
+ * whether or not it can be decrypted (#2653), and throws if the file can't be read.
+ */
+export type FileCredentialStore = CredentialStore & { has(key: string): Promise<boolean> };
+
+/**
  * The key of a publish destination's secret in a project (#666):
  * `publish/<projectId>/<destinationId>`. Namespaced, so the AI apps' keys
  * ({@link mcpCredentialKey}) can never meet a destination's.
@@ -79,7 +85,7 @@ type CredentialsFile = z.infer<typeof fileSchema>;
  * file costs no one their other secrets (#666). One that can't be opened now (locked by another
  * program, no permission) fails the save instead, for the same reason.
  */
-export function createCredentialStore(file: string, cipher: SecretCipher): CredentialStore {
+export function createCredentialStore(file: string, cipher: SecretCipher): FileCredentialStore {
   const store = createJsonStore<CredentialsFile>(file, fileSchema, {
     empty: { version: 1, secrets: {} },
     onDamaged: "move-aside",
@@ -156,6 +162,7 @@ export function createCredentialStore(file: string, cipher: SecretCipher): Crede
       }
       return decrypted.result;
     },
+    has: async (key) => Object.hasOwn((await store.read()).secrets, key),
     set,
     delete: (key) =>
       update((secrets) => {
@@ -181,7 +188,7 @@ type KeychainCipher = {
 export function createKeychainCredentialStore(
   userData: string,
   safeStorage: KeychainCipher,
-): CredentialStore {
+): FileCredentialStore {
   return createCredentialStore(join(userData, "credentials.json"), {
     isEncryptionAvailable: () => safeStorage.isAsyncEncryptionAvailable(),
     encryptString: (text) => safeStorage.encryptStringAsync(text),

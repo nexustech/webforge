@@ -562,6 +562,31 @@ export const CASES: readonly FitCase[] = [
         },
       },
       {
+        // The longest setup: its own address, with its id, and the command holding it (AIA-19).
+        name: "Claude Code added, its own address and command showing",
+        run: async (dialog) => {
+          await dialog.getByRole("button", { name: "Add AI app" }).click();
+          await dialog.getByRole("radio", { name: "Claude Code" }).click();
+          await dialog.getByRole("button", { name: "Add", exact: true }).click();
+          await expect(
+            dialog.getByRole("region", { name: "“Claude Code” is added" }).locator("dd code"),
+          ).toHaveText(/^http:\/\/127\.0\.0\.1:\d+\/mcp\/[0-9a-f-]{36}$/);
+        },
+      },
+      {
+        name: "Claude Code removed again",
+        run: async (dialog) => {
+          await dialog.getByRole("button", { name: "Done" }).click();
+          await dialog.getByRole("button", { name: "Remove “Claude Code”" }).click();
+          await answerQuestion(
+            dialog.page().getByRole("alertdialog"),
+            "Remove",
+            "The question “Remove Claude Code?”",
+          );
+          await expect(dialog.getByRole("button", { name: "Remove “Claude Code”" })).toHaveCount(0);
+        },
+      },
+      {
         name: "Let AI apps connect turned off again",
         run: async (dialog) => {
           // A click, not uncheck(): the box follows main's answer, a moment later.
