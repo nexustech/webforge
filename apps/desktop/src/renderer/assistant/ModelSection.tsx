@@ -11,6 +11,7 @@ import { reason, t } from "@webforge/i18n";
 import { useEffect, useId, useRef, useState } from "react";
 import type { AssistantApi, AssistantModel, AssistantStatus } from "../../shared/ipc/assistant.js";
 import { useLoaded } from "../editor/use-loaded.js";
+import { focusIfFallen } from "../focus-fallen.js";
 import { reportFailure } from "../log.js";
 import { AssistantError } from "./AssistantError.js";
 import { ErrorActions } from "./ErrorActions.js";
@@ -73,13 +74,14 @@ export function ModelSection({ status, api, onStatus }: ModelSectionProps) {
           ? listed.value.models
           : listed.value.status;
   // Try Again goes as the list loads, and the dialog keeps the focus meanwhile; once the list or
-  // the error is back, the focus moves to its first control: the model list, or Try Again.
+  // the error is back, the focus moves to its first control, the model list or Try Again, unless
+  // the person has gone on to another while a slow server answered.
   const list = useRef<HTMLDivElement>(null);
   const refocus = useRef(false);
   useEffect(() => {
     if (models === undefined || !refocus.current) return;
     refocus.current = false;
-    list.current?.querySelector<HTMLElement>("select, button")?.focus();
+    focusIfFallen(list.current, "select, button");
   }, [models]);
   /** Changes a setting in main, keeping the status it answers. */
   const change = (settings: Parameters<AssistantApi["update"]>[0]) =>

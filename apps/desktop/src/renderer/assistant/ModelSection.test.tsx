@@ -235,6 +235,19 @@ describe("the model list's Try Again (#2666)", () => {
     await waitFor(() => expect(document.activeElement).toBe(again));
   });
 
+  it("leaves the focus where the person put it while the list was read again", async () => {
+    const { api, release, user } = failing(NEARBY, "offline", [FAKE_MODEL]);
+    await user.click(await screen.findByRole("button", { name: "Try Again" }));
+    await user.click(screen.getByText("Advanced"));
+    const review = screen.getByRole("checkbox", { name: /Review/ });
+    review.focus();
+    expect(api.models).toHaveBeenCalledTimes(2);
+    release();
+
+    expect(await screen.findByRole("combobox", { name: "The model that answers" })).toBeDefined();
+    expect(document.activeElement).toBe(review);
+  });
+
   it("offers Try Again when the list couldn't be asked for at all", async () => {
     // The rejection is logged, as every failed call to main is.
     const logs = watchLogs();
