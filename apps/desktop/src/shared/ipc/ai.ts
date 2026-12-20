@@ -37,6 +37,12 @@ const inputSchema = z.unknown().refine(fitsAsJson, {
 export const ASSISTANT_APP_ID = "assistant";
 
 /**
+ * The app id of a program that reaches the MCP server without a listed app's address or extension
+ * (AIA-19): *Unlisted AI app*. Its commands always ask, and it can't be let work without asking.
+ */
+export const UNLISTED_APP_ID = "unlisted";
+
+/**
  * The assistant's reply whose changes are held (6.9e, _Review before applying_): its requests go
  * to a draft of the site in the window, never to the site. Only the assistant's server sets it.
  */

@@ -4,16 +4,18 @@ id: ai-apps
 title: AI apps
 summary: Let an AI app on this computer, such as Claude, read and change the site you have open.
 related: [undo-and-history, version-history, site-check, what-you-get]
-updated: 2026-12-08
+updated: 2026-12-20
 ---
 
 # AI apps
 
 You can let an AI app on this computer, such as Claude Desktop, work on the site you have open: ask it to rewrite a page's text, add a section or check the site. Each change it makes is a step in [Undo History](undo-and-history.md), named after the app, so you can undo it like your own.
 
-This is off until you turn it on. When it's on, only apps on this computer that you've added can connect; nothing on the internet or on another computer can.
+This is off until you turn it on. When it's on, apps on this computer can connect, with nothing to paste; nothing on the internet or on another computer can.
 
 An app you add reads your site's content to work on it, and may send what it reads to the company that makes it. What it reads goes from {appName} to the app on this computer, not to the makers of {appName}. If your site holds other people's details, such as names in testimonials, staff or contact details, an app may read them. Only add an app you trust with your site. **AI Apps** says this too, above **Let AI apps connect**.
+
+While it's on, any program on this computer can read and change the site you have open, even one you haven't added, and even one running in another person's account on the same computer. While one is connected, the title bar shows it as _Unlisted AI app_, and {appName} asks you before each change it makes. If you share this computer, or don't trust every program on it, turn AI apps off when you're not using them.
 
 ## Turning it on
 
@@ -24,38 +26,42 @@ Choose **File › AI Apps…** (or search for it in **Search Commands…**, or c
 You need Claude Desktop installed on this computer.
 
 1. Click **Add AI App…**, at the bottom of the window. It waits for **Let AI apps connect** to be ticked, and says so when you point at it or reach it with Tab. **Claude Desktop** is already chosen, and named so. Click **Add**.
-2. {appName} shows the app's **Key**. Click **Copy the key**: you won't see it again, and it stops working if Claude Desktop doesn't use it within 5 minutes.
-3. Click **Install in Claude Desktop**. Claude Desktop opens {appName}'s extension and asks whether to install it.
-4. In Claude Desktop, paste the key into **Key**, and install the extension.
-5. Back in {appName}, click **Done**.
+2. Click **Install in Claude Desktop**. Claude Desktop opens {appName}'s extension and asks whether to install it.
+3. In Claude Desktop, install the extension. There's nothing to paste.
+4. Back in {appName}, click **Done**. You can do this before Claude Desktop connects: it can take as long as it needs, and {appName} keeps it in your AI apps until you remove it.
 
 Now ask Claude about your site, or ask it to make a change.
 
 If {appName} says **Nothing opened the extension**, Claude Desktop may not be installed. Install it, then open the file {appName} shows in its folder with Claude Desktop.
 
-If {appName} says the key wasn't used within 5 minutes, Claude Desktop was removed from your AI apps. Add it again, and install its new extension.
-
 ### If Claude can't reach your site
 
 Claude can reach your site only while {appName} is open and **Let AI apps connect** is ticked. If Claude says {appName} isn't answering, open {appName} and check that box.
 
-Before it sends the key, the extension checks that it really is {appName} answering. If the check fails, Claude says {appName} didn't answer as it should, and the key isn't sent. That happens when:
+Before it sends anything, the extension checks that it really is {appName} answering. If the check fails, Claude says {appName} didn't answer as it should, and nothing is sent. That happens when:
 
-- you removed Claude Desktop from your AI apps: add it again, and install its new extension;
 - {appName}'s address for AI apps has changed: add Claude Desktop again, and install its new extension;
 - another program is answering at {appName}'s address while {appName} is closed: open {appName}, then ask Claude again.
 
+If you removed Claude Desktop from your AI apps, Claude says {appName} doesn't have it: add it again there, and install its new extension.
+
 Each new extension is a newer version of the one Claude Desktop has, so it takes the old one's place. If Claude Desktop lists both, remove the older one in its settings.
 
-The key is cleared from the clipboard a minute after you copy it, and Windows doesn't keep it in its clipboard history.
+An extension installed before this version asked for a key. It keeps working only if Claude Desktop is still in your AI apps and the key was pasted in whole. If Claude says {appName} didn't take the key, or that something else is answering, remove Claude Desktop in AI apps, add it again, and install its new extension.
 
 ## Your AI apps
 
-**Your AI apps** lists each app as _Connected_, _Not connected_ or _Waiting for its key_. While one is connected, an icon in the title bar says so; click it to open AI apps.
+**Your AI apps** lists each app as _Connected_, _Not connected_ or _Not connected yet_ (it hasn't connected since you added it). An app waits as long as it needs to connect: it stays in the list until you remove it. While one is connected, an icon in the title bar says so, with its name; click it to open AI apps.
 
-To stop an app reaching your sites, click **Remove “_name_”…** beside it, then **Remove**. To use it again, add it again with a new key. For Claude Desktop, remove {appName}'s extension in Claude Desktop's settings too, unless you'll add it again.
+Under an app that connects directly, such as Claude Code, VS Code or Cursor, its row shows the app's own **Address**, while **Let AI apps connect** is ticked. To give it to the app again, select it, or click **Copy this app's address** beside it. Claude Desktop's row shows none: its extension holds its address.
 
-If {appName} says **{appName}'s address for AI apps has changed**, another program was using {appName}'s address while it was closed. Apps that connect directly, such as Cursor or Claude Code, might have sent it their keys, so {appName} removes them: add them again with the new address. Claude Desktop checks it's {appName} before it sends its key, so it stays, but its extension has the old address: remove it and add it again, then install its new extension. {appName} says this as it starts, until you open **AI Apps**.
+A program you haven't added that connects shows in the title bar as _Unlisted AI app_, and its changes are named so in Undo History. It can't be let work without asking.
+
+An app that connects directly, such as Claude Code or VS Code, added before this version of {appName}, says _Added before this version: set it up with its own address to see when it connects_. It still works, as _Unlisted AI app_. To see its name again, copy the address from its row and put it in the app's settings for MCP servers, in place of the one it has. Once it connects there, its row says whether it's connected.
+
+To stop an app reaching your sites, click **Remove “_name_”…** beside it, then **Remove**: {appName} stops answering it at once. To use it again, add it again. For Claude Desktop, remove {appName}'s extension in Claude Desktop's settings too, unless you'll add it again. Removing an app doesn't stop a program reaching {appName} at its address as _Unlisted AI app_: untick **Let AI apps connect** for that.
+
+If {appName} says **{appName}'s address for AI apps has changed**, another program was using {appName}'s address while it was closed. Apps that connect directly, such as Cursor or Claude Code, have the old address, so {appName} removes them: add them again with the new one. Claude Desktop checks it's {appName} before it sends anything, so it stays, but its extension has the old address: remove it and add it again, then install its new extension. {appName} says this as it starts, until you open **AI Apps**.
 
 ## Starting a new site from a description
 
@@ -129,12 +135,14 @@ Before an app's first change after you open your site, {appName} saves a version
 
 To let an app get on while you're away, let it work without asking. It then makes changes that reach every page, such as the theme, a new page in the menu or the Header, without a question. Either:
 
-- in its question, click **Allow, and Don't Ask Again for an Hour**; or
-- in **AI Apps**, under the app, choose how long in **Work without asking**: 30 minutes, an hour, 2 hours or 4 hours.
+- in **AI Apps**, under the app, tick **Work without asking on this site**; or
+- in its question, click **Allow, and Don't Ask Again on This Site**, which ticks the same box.
 
-It lasts for the site you have open, and ends when you close the site, when the time runs out, or when you choose **No, ask first**. Opening the site again asks again. {appName} keeps the setting itself: it isn't saved with your site, and the app can't turn it on.
+It's for the site you have open, and it stays on until you untick it: closing the site or {appName} doesn't turn it off. Untick it in **AI Apps** and the app's next change asks again. Each app has its own box, and each site its own tick. Removing the app clears it. {appName} keeps the setting itself: it isn't saved with your site, a copy of your site opened from **Save a Copy as ZIP…** starts with it off, and the app can't tick it.
 
-While an app works without asking, the AI apps icon in the title bar changes to a lightning bolt, and says which app. Each change is still a step in [Undo History](undo-and-history.md), named after the app, and the version _Before app's changes_ is still saved first.
+Only let an app work without asking if you trust every program on this computer. {appName} knows an app by its address, or by its extension, not by a key, so another program that finds out that address can act as that app: with its name, and working without asking as it does. Its changes are still steps in Undo History, named after that app, so you can undo them.
+
+While an app works without asking on the site you have open, the AI apps icon in the title bar changes to a lightning bolt, and says which app. With AI apps off, nothing can connect, so the bolt goes; the box stays ticked for when you turn them on again. Each change is still a step in [Undo History](undo-and-history.md), named after the app, so you can undo it, and the version _Before app's changes_ is still saved first.
 
 Some changes ask whatever you chose:
 
@@ -173,46 +181,36 @@ In Content mode, a set of changes that holds even one change Content mode doesn'
 
 An app reads your site's content to work on it, and what it does with it is up to the app: Claude, for example, sends what it reads to Anthropic to answer you. Only add an app you trust with your site.
 
-ChatGPT can't connect to {appName} yet.
+## ChatGPT
+
+ChatGPT has no choice of its own in **Add AI App…** yet. Its desktop app can add a server on this computer by its address, in **Settings › MCP servers**, for Codex to use; ChatGPT doesn't say that its ordinary chats can use it.
+
+1. In {appName}, click **Add AI App…**, choose **Another app**, name it "ChatGPT", and click **Add**.
+2. Click **Copy this app's address**.
+3. In ChatGPT's desktop app, open **Settings › MCP servers**, and add a server at that address (Streamable HTTP), named `webforge`.
+
+As with the other developer tools, ChatGPT can't check who answers at the address (see below).
 
 ## For developers: Claude Code, VS Code and other apps
 
-Developer tools connect to {appName} directly, at an address on this computer: `http://127.0.0.1:<port>/mcp`. **Add AI App…** sets up Claude Code and VS Code for you, and shows the address for any other app.
+Developer tools connect to {appName} directly, at an address on this computer. Each app you add gets its own, `http://127.0.0.1:<port>/mcp/<id>`, which tells {appName} which app it is: it isn't a key, and there's no key to paste. **Add AI App…** sets up Claude Code and VS Code for you, and shows the address for any other app.
 
-While **Let AI apps connect** is ticked, **AI Apps** shows the address under it, port and all, as **Address for AI apps**. Select it, or click **Copy the address** beside it. If AI Apps says {appName} couldn't start listening for AI apps, nothing can connect: untick **Let AI apps connect**, then tick it again.
+While **Let AI apps connect** is ticked, **AI Apps** shows {appName}'s address under it, port and all, as **Address for AI apps**. An app set up at that address, without an id, connects as _Unlisted AI app_. Select it, or click **Copy the address** beside it. If AI Apps says {appName} couldn't start listening for AI apps, nothing can connect: untick **Let AI apps connect**, then tick it again.
 
-Unlike Claude Desktop's extension, these tools can't check who answers at the address. While {appName} is closed, another program on this computer could answer there and get the key. So turn {appName}'s server off in the tool while {appName} is closed: in Claude Code, with `/mcp`; in VS Code, with **MCP: List Servers** › **webforge** › **Stop Server**.
+Unlike Claude Desktop's extension, these tools can't check who answers at the address. While {appName} is closed, another program on this computer could answer there and read what the tool sends. So turn {appName}'s server off in the tool while {appName} is closed: in Claude Code, with `/mcp`; in VS Code, with **MCP: List Servers** › **webforge** › **Stop Server**.
 
 ### Claude Code
 
 You need [Claude Code](https://code.claude.com/docs/en/setup) installed.
 
-1. Click **Add AI App…**, choose **Claude Code**, and click **Add**. {appName} shows the **Address** it adds Claude Code at, then three steps, each with what it copies, and the commands for your computer's terminal. On Windows the steps say PowerShell: run them there, not in Command Prompt, which splits the add command at its spaces.
-2. **Add {appName} to Claude Code:** click **Copy the add command**, and run it in a terminal (Bash or Zsh), or in PowerShell on Windows. It adds {appName}'s server, named `webforge`, to Claude Code for all your projects:
+1. Click **Add AI App…**, choose **Claude Code**, and click **Add**. {appName} shows the **Address** it adds Claude Code at, then two steps.
+2. **Add {appName} to Claude Code:** click **Copy the add command**, and run it in a terminal, or in PowerShell on Windows. It adds {appName}'s server, named `webforge`, at Claude Code's own address, for all your projects:
 
    ```
-   claude mcp add --transport http --scope user webforge http://127.0.0.1:<port>/mcp --header 'Authorization: Bearer ${WEBFORGE_KEY}'
+   claude mcp add --transport http --scope user webforge http://127.0.0.1:<port>/mcp/<id>
    ```
 
-   The key isn't in it. Claude Code reads it from `WEBFORGE_KEY` each time it connects, so the key isn't in your terminal's history or in Claude Code's settings.
-3. **Give that terminal the key:** in the same terminal (the same PowerShell window on Windows), click **Copy the key command** and run it. Then click **Copy the key**, paste it when the terminal waits for it, and press Return (Enter on Windows). The key doesn't show as you paste it, and it isn't typed on the command line. {appName} shows the command for your computer:
-   - On a Mac or Linux:
-
-     ```
-     read -rs WEBFORGE_KEY && export WEBFORGE_KEY
-     ```
-
-   - In Windows PowerShell:
-
-     ```
-     $env:WEBFORGE_KEY = [Net.NetworkCredential]::new('', (Read-Host 'Key' -AsSecureString)).Password
-     ```
-
-4. **Start Claude Code** in that terminal (that PowerShell window on Windows) before the key runs out: {appName} shows how long it has left, from 5 minutes. When Claude Code connects, {appName} says so, without you closing anything, and in Claude Code `/mcp` lists `webforge` as connected. Then click **Done**.
-
-If the key runs out first, {appName} says so and removes Claude Code: add it again for a new key.
-
-`WEBFORGE_KEY` lasts as long as that terminal: set it again in each new one. If you keep it in your shell's profile instead, the key is in that file as plain text.
+3. **Start Claude Code.** When it connects, {appName} says so, without you closing anything, and in Claude Code `/mcp` lists `webforge` as connected. Then click **Done**: you can click it before Claude Code connects, too.
 
 If Claude Code says a server named `webforge` already exists, from an earlier time you added it, remove that one first with `claude mcp remove --scope user webforge`, then run the command again.
 
@@ -221,10 +219,9 @@ If Claude Code says a server named `webforge` already exists, from an earlier ti
 You need VS Code with GitHub Copilot, whose agent mode uses {appName}'s tools.
 
 1. Click **Add AI App…**, choose **VS Code (GitHub Copilot)**, and click **Add**.
-2. Click **Copy the key**.
-3. Click **Install in VS Code**. VS Code shows {appName}'s server, named `webforge`: click **Install**.
-4. When VS Code starts the server, it asks for {appName}'s key: paste it. VS Code keeps it in its own secret storage, not in its settings. If it doesn't start the server itself, choose **MCP: List Servers** › **webforge** › **Start Server** within 5 minutes of adding it.
-5. Back in {appName}, click **Done**. In Copilot Chat, choose **Agent**, and ask about your site.
+2. Click **Install in VS Code**. VS Code shows {appName}'s server, named `webforge`: click **Install**.
+3. In VS Code, start the server if it doesn't start itself: **MCP: List Servers** › **webforge** › **Start Server**. There's nothing to paste.
+4. Back in {appName}, click **Done**. In Copilot Chat, choose **Agent**, and ask about your site.
 
 If {appName} says **VS Code didn't open**, VS Code may not be installed. Install it, then click **Install in VS Code** again.
 
@@ -233,23 +230,18 @@ If VS Code already has a server named `webforge`, from an earlier time you added
 ### Other apps
 
 1. Click **Add AI App…**, choose **Another app**, give it a **Name** such as "Cursor", and click **Add**.
-2. {appName} shows an **Address** and a **Key**. Copy both with **Copy the address** and **Copy the key**.
-3. In the app's settings for MCP servers, add an HTTP (Streamable HTTP) server at that address, with this header:
-
-   ```
-   Authorization: Bearer <key>
-   ```
+2. {appName} shows the app's own **Address**. Click **Copy this app's address**.
+3. In the app's settings for MCP servers, add an HTTP (Streamable HTTP) server at that address. It needs no header or key.
 
 Some things to know:
 
 - The port is chosen once and kept, so the address stays the same each time {appName} starts, unless another program takes it (see [If an AI app stops connecting](#if-an-ai-app-stops-connecting)).
-- Requests from web pages are refused, as is any request without an added app's key.
-- The key goes only in the `Authorization` header, never in the address.
+- Requests from web pages are refused. Requests from this computer need no key: the id in an app's address names it, and an address without one connects as _Unlisted AI app_. An id {appName} doesn't have, of an app you removed, is told it isn't added.
 - {appName} never logs what an app sends or reads, only which tool it used.
 
 ### If an AI app stops connecting
 
-If another program used {appName}'s port while {appName} was closed, {appName} chooses a new one, so its address for AI apps changes. **AI Apps** says **{appName}'s address for AI apps has changed** beside the new address. An app set up with the old address can't connect until it has the new one, and {appName} removed apps that connect directly, such as Claude Code, so they need a new key too.
+If another program used {appName}'s port while {appName} was closed, {appName} chooses a new one, so its address for AI apps changes. **AI Apps** says **{appName}'s address for AI apps has changed** beside the new address. An app set up with the old address can't connect until it has the new one, and {appName} removed apps that connect directly, such as Claude Code, so add them again.
 
 For Claude Code:
 
@@ -259,8 +251,8 @@ For Claude Code:
    claude mcp remove --scope user webforge
    ```
 
-2. In {appName}, click **Add AI App…**, choose **Claude Code**, and follow its steps (see [Claude Code](#claude-code)). Its add command holds the new address, and its key is new.
+2. In {appName}, click **Add AI App…**, choose **Claude Code**, and follow its steps (see [Claude Code](#claude-code)). Its add command holds the new address.
 
-For another app, add it again in **AI Apps**, then put the new address and key in its settings for MCP servers, in place of the old ones.
+For another app, add it again in **AI Apps**, then put its new address in its settings for MCP servers, in place of the old one.
 
-If an app stops connecting and AI Apps doesn't say the address has changed, check that the address in the app's settings is the one **Address for AI apps** shows, and that **Let AI apps connect** is ticked.
+If an app that connects directly, such as Claude Code, VS Code or Cursor, stops connecting and AI Apps doesn't say the address has changed, check that **Let AI apps connect** is ticked. If it is, copy the address from the app's row in **AI Apps**, and put it in the app's settings, in place of the one it has. For Claude Desktop, whose row shows no address, see [If Claude can't reach your site](#if-claude-cant-reach-your-site). Don't give it the address under **Address for AI apps**: an app there connects as _Unlisted AI app_, which {appName} asks about before each change, and its row in AI Apps never says it's connected.

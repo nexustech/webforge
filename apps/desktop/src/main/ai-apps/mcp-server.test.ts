@@ -14,8 +14,7 @@ import { type McpListener, startMcpListener } from "./mcp-listener.js";
 import { createAssistantMcpServer, createMcpServer, type McpApp } from "./mcp-server.js";
 
 const INFO = { name: "Webforge", version: "1.0.0" };
-const CLAUDE: McpApp = { id: "app-1", name: "Claude" };
-const KEY = "k".repeat(43);
+const CLAUDE: McpApp = { id: "6f1c1b8e-6a43-4f53-9a0b-4a4f8f3c2d11", name: "Claude" };
 /** The tools the in-app assistant has (AIA-9): the command layer's, and Site Check. */
 const ASSISTANT_TOOL_NAMES = [...AI_TOOLS.map((tool) => tool.name), "runSiteCheck"];
 
@@ -39,19 +38,20 @@ afterEach(async () => {
   ask.mockClear();
 });
 
-/** A client connected through the loopback listener, with {@link KEY} (ADR 0021). */
+/** A client connected through the loopback listener, at {@link CLAUDE}'s own address (ADR 0021). */
 async function overHttp(): Promise<Client> {
   listener = await startMcpListener({
     // A port the MCP client's fetch reaches: never one it refuses (#1492).
     port: await usablePort(),
-    authenticate: async (key) => (key === KEY ? CLAUDE : undefined),
+    appOf: async (id) => (id === CLAUDE.id ? CLAUDE : undefined),
+    unlisted: { id: "unlisted", name: "Unlisted AI app" },
     proofOf: async () => null,
+    connected: () => undefined,
+    notPaired: "Not paired",
     serverFor: (app) => createMcpServer(INFO, app, ask),
   });
-  const url = new URL(`http://${MCP_HOST}:${listener.port}${MCP_PATH}`);
-  const transport = new StreamableHTTPClientTransport(url, {
-    requestInit: { headers: { authorization: `Bearer ${KEY}` } },
-  });
+  const url = new URL(`http://${MCP_HOST}:${listener.port}${MCP_PATH}/${CLAUDE.id}`);
+  const transport = new StreamableHTTPClientTransport(url);
   const client = new Client({ name: "test", version: "1" });
   await client.connect(transport);
   return client;

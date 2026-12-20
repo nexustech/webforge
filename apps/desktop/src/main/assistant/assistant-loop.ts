@@ -25,7 +25,14 @@ import {
   SUGGESTED_WITHOUT_WORDS,
   suggestionsOf,
 } from "./assistant-suggest.js";
-import { type ChatEndpoint, type ChatMessage, type ChatTool, streamChat } from "./chat-client.js";
+import {
+  type ChatEndpoint,
+  type ChatMessage,
+  type ChatTool,
+  IDLE_MS,
+  streamChatWithin,
+} from "./chat-client.js";
+import { countCut } from "./cut-cost.js";
 import { labelledSiteText } from "./site-text.js";
 
 /**
@@ -37,9 +44,6 @@ import { labelledSiteText } from "./site-text.js";
 
 /** Per reply (§5): the most tool calls, model calls, and tokens one model call may write. */
 export const REPLY_CAPS = { toolCalls: 25, modelCalls: 12, maxTokens: 4096 } as const;
-
-/** How long a model call may send nothing before the reply gives up on it as `offline`. */
-const IDLE_MS = 60_000;
 
 /** How many earlier turns go with a message: enough to follow on, no more (§6). */
 const EARLIER_TURNS = 10;
@@ -115,6 +119,11 @@ export type ReplyOptions = {
   readonly staged?: boolean;
   /** Adds a model call's cost to the month; whether its limit is reached now (§5). */
   readonly addCost: (usd: number) => Promise<boolean>;
+  /**
+   * Called once a cut call's cost is counted, after the reply has ended (#2670): the window's
+   * month, which the reply's end told it, follows.
+   */
+  readonly counted: () => Promise<unknown>;
   readonly onText: (delta: string) => void;
   readonly onTool: (call: ToolEvent) => void;
   /**
@@ -255,30 +264,30 @@ export async function runReply(options: ReplyOptions): Promise<ReplyOutcome> {
       messages.push(...checkMessages(`site-check-${call}`, checkResult(checked.text, changed)));
     }
 
-    // A stalled stream ends the call, as Stop does, but as `offline`.
-    const idle = new AbortController();
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const quiet = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => idle.abort(), options.idleMs ?? IDLE_MS);
-    };
-    quiet();
-    const result = await streamChat(
+    // A stalled stream ends the call, as Stop does, but as `offline`. A server may have longer to
+    // send its first chunk: one on the local network reads the prompt first (#2650).
+    const result = await streamChatWithin(
       options.fetchFn,
       options.endpoint,
-      {
-        model: options.model,
-        messages,
-        tools,
-        maxTokens: REPLY_CAPS.maxTokens,
-        signal: AbortSignal.any([signal, idle.signal]),
-        onActivity: quiet,
-      },
+      { model: options.model, messages, tools, maxTokens: REPLY_CAPS.maxTokens, signal },
       options.onText,
+      { idleMs: options.idleMs ?? IDLE_MS },
     );
-    clearTimeout(timer);
-    if (result.status === "aborted") return signal.aborted ? done("stopped") : failed("offline");
-    if (result.status === "failed") return failed(result.error);
+    if (result.status !== "done") {
+      // Cut part-way, the call may be billed all the same: counted in the background, so Stop
+      // doesn't wait (#2670). The reply's own cost is its finished calls'.
+      const { fetchFn, endpoint } = options;
+      void countCut(result, {
+        fetchFn,
+        endpoint,
+        addCost: async (usd) => {
+          await options.addCost(usd);
+          await options.counted();
+        },
+      });
+      if (result.status === "aborted") return signal.aborted ? done("stopped") : failed("offline");
+      return failed(result.error);
+    }
 
     const cost = result.usage.costUsd;
     if (cost !== null) costUsd = (costUsd ?? 0) + cost;

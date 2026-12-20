@@ -26,7 +26,6 @@ import { openPreferencesStore } from "./preferences.js";
 import { ProjectSession } from "./project-session.js";
 import { createRecentSites } from "./recent-sites.js";
 import { openOrRecover } from "./recovery.js";
-import { createSecretClipboard, electronSecretClipboard } from "./secret-clipboard.js";
 import { isAppUrl } from "./security.js";
 import { sendEvent } from "./send-event.js";
 import { siteFontsOf } from "./site/site-fonts.js";
@@ -179,11 +178,6 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     computerDark: () => electron.nativeTheme.shouldUseDarkColors,
     onComputerThemeChange: (listener) => electron.nativeTheme.on("updated", listener),
   });
-  // An AI app's key, copied out of clipboard history and cleared in a minute (4.9).
-  const secretClipboard = createSecretClipboard(
-    electronSecretClipboard(electron, process.platform),
-  );
-
   // The templates New Site offers (2.14a), outside app.asar.
   const templates = createTemplatesFeature(
     app.isPackaged
@@ -271,7 +265,6 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     helpWindows,
     crashReports,
     elementClipboard,
-    secretClipboard,
     forkWorker,
     requestFlush,
   });

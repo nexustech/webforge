@@ -18,7 +18,6 @@ import type { createMyThemes } from "./my-themes.js";
 import { preferencesFeature } from "./preferences.js";
 import type { ProjectSession } from "./project-session.js";
 import { type createRecentSites, recentSitesFeature } from "./recent-sites.js";
-import { type createSecretClipboard, secretClipboardFeature } from "./secret-clipboard.js";
 import { siteCallsFeature } from "./site/site-calls.js";
 import type { siteFontsOf } from "./site/site-fonts.js";
 import type { siteOutput } from "./site/site-output.js";
@@ -62,7 +61,6 @@ export type AppFeatureParts = {
   readonly helpWindows: ReturnType<typeof helpWindowsFor>;
   readonly crashReports: ReturnType<AppParts["startCrashReports"]>;
   readonly elementClipboard: ReturnType<typeof createElementClipboard>;
-  readonly secretClipboard: ReturnType<typeof createSecretClipboard>;
   /** Starts a utility process of the export worker's script, its crash a local report (R3). */
   readonly forkWorker: Parameters<typeof siteOutput>[0]["forkWorker"];
   /** The renderer saves its last changes (`app:flush`). */
@@ -72,11 +70,11 @@ export type AppFeatureParts = {
 /**
  * The order the features are registered, told as sites open, are saved and close, and started in
  * (A12). Each site event goes to them in this order, synchronously. As Webforge quits, their work
- * before the site closes (`closing`) runs in this order too (#2003): the clipboards are cleared,
+ * before the site closes (`closing`) runs in this order too (#2003): the clipboard is cleared,
  * then AI apps' server stops taking requests, then the site closes. A feature added goes last,
- * unless its `closing` must run before another's, as the clipboards' does. The preferences and the
+ * unless its `closing` must run before another's, as the clipboard's does. The preferences and the
  * window's two calls are first only because that's where `startApp` registered them before #2003;
- * nothing needs them there. The first five are told of no site, so going first moves no site
+ * nothing needs them there. The first four are told of no site, so going first moves no site
  * event.
  */
 export const APP_FEATURE_ORDER = [
@@ -84,7 +82,6 @@ export const APP_FEATURE_ORDER = [
   "sitePicture",
   "flushOnClose",
   "elementClipboard",
-  "secretClipboard",
   "backups",
   "recentSites",
   "myThemes",
@@ -144,7 +141,6 @@ export function appFeatures(featureParts: AppFeatureParts): readonly NamedFeatur
     helpWindows,
     crashReports,
     elementClipboard,
-    secretClipboard,
     forkWorker,
     requestFlush,
   } = featureParts;
@@ -161,10 +157,8 @@ export function appFeatures(featureParts: AppFeatureParts): readonly NamedFeatur
     // Pictures of the open site for the Recent list (#1175), and the renderer's last save (P2).
     sitePicture,
     flushOnClose,
-    // As Webforge quits, before the site closes: copied elements' images go (R13d), and an AI
-    // app's key copied is cleared (4.9).
+    // As Webforge quits, before the site closes: copied elements' images go (R13d).
     elementClipboard: elementClipboardFeature(elementClipboard, primaryInstance),
-    secretClipboard: secretClipboardFeature(secretClipboard),
     // Rolling backups of the open site: as it opens, then every 30 minutes it was edited.
     backups: { site: backupSchedule },
     recentSites: recentSitesFeature(recentSites, projectSession),
@@ -223,7 +217,6 @@ export function appFeatures(featureParts: AppFeatureParts): readonly NamedFeatur
       packaged: app.isPackaged,
       clipboard: elementClipboard,
       writeText: (text) => electron.clipboard.writeText(text),
-      copySecret: (secret) => secretClipboard.copy(secret),
       choosePostFiles: dialogs.posts.choosePostFiles,
     }),
     publishCalls: output.publishCalls,

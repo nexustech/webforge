@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { OPENROUTER_BASE_URL, OPENROUTER_KEY, SERVER_KEY } from "./assistant-providers.js";
+import {
+  LOCAL_FIRST_MS,
+  OPENROUTER_BASE_URL,
+  OPENROUTER_KEY,
+  SERVER_KEY,
+} from "./assistant-providers.js";
 import { type EndpointSettings, endpointFor } from "./endpoint.js";
 
 const MODEL = { id: "anthropic/claude-model" };
@@ -47,8 +52,21 @@ describe("where the assistant's model calls go (#873, ADR 0026 §2)", () => {
     expect(await endpointFor(settings(local), keys, "Webforge")).toEqual({
       status: "ok",
       model: MODEL.id,
-      endpoint: { baseUrl: local.baseUrl },
+      endpoint: { baseUrl: local.baseUrl, firstChunkMs: LOCAL_FIRST_MS },
     });
+  });
+
+  it("gives a server on the local network longer to start, and one on the internet none (#2650)", async () => {
+    const lan = { kind: "server", baseUrl: "http://192.168.1.101:1234/v1" } as const;
+    expect(await endpointFor(settings(lan), store(), "Webforge")).toEqual({
+      status: "ok",
+      model: MODEL.id,
+      endpoint: { baseUrl: lan.baseUrl, firstChunkMs: LOCAL_FIRST_MS },
+    });
+    const keys = store({ [OPENROUTER_KEY]: "sk-or-v1-key" });
+    const online = await endpointFor(settings({ kind: "openrouter" }), keys, "Webforge");
+    expect(online).toMatchObject({ endpoint: { baseUrl: OPENROUTER_BASE_URL } });
+    expect(online).not.toMatchObject({ endpoint: { firstChunkMs: expect.anything() } });
   });
 
   it("sends a named server its key only where it can't be read on the way (#976)", async () => {

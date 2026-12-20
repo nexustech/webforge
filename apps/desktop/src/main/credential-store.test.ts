@@ -105,6 +105,22 @@ describe("createCredentialStore", () => {
     expect(await writer.get("deleted")).toBeNull();
   });
 
+  it("says whether a secret is kept under a key, one it can't decrypt too (#2653)", async () => {
+    const dir = tempDir();
+    const file = fileIn(dir);
+    mkdirSync(join(dir, "nested"));
+    // Encrypted by another OS user or machine: there, but not readable here.
+    const foreign = Buffer.from("xx:terces").toString("base64");
+    writeFileSync(file, JSON.stringify({ version: 1, secrets: { foreign } }));
+    const store = createCredentialStore(file, cipher());
+
+    expect(await store.get("foreign")).toBeNull();
+    expect(await store.has("foreign")).toBe(true);
+    expect(await store.has("none")).toBe(false);
+    await store.delete("foreign");
+    expect(await store.has("foreign")).toBe(false);
+  });
+
   it("saves, reads and deletes secrets by key", async () => {
     const store = createCredentialStore(fileIn(tempDir()), cipher());
     const key = publishCredentialKey("project-1", "live");

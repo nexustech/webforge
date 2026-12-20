@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { AssistantStatus } from "../../shared/ipc/assistant.js";
 import { ConversationView, type TurnView } from "./ConversationView.js";
 
 // The assistant's conversation (6.9c, ADR 0026 §7) at the width of a side panel: replies in
@@ -37,14 +38,25 @@ const DONE: TurnView = {
   ],
 };
 
-/** The conversation, in a box a side panel's width. */
-const panel = (turns: TurnView[]): Story => ({
+/** The conversation, in a box a side panel's width, from `provider` when it's given. */
+const panel = (turns: TurnView[], provider?: AssistantStatus["provider"]): Story => ({
   render: () => (
     <div className="w-80 rounded-md border border-border bg-panel">
-      <ConversationView turns={turns} onOpenLink={() => undefined} />
+      <ConversationView turns={turns} onOpenLink={() => undefined} provider={provider} />
     </div>
   ),
 });
+
+/** A first message whose reply failed as `offline`. */
+const UNANSWERED: TurnView = {
+  replyId: "r1",
+  message: "Make the Hero's title shorter",
+  reply: "",
+  state: "failed",
+  error: "offline",
+  costUsd: null,
+  tools: [],
+};
 
 /** Nothing asked yet. */
 export const Empty: Story = panel([]);
@@ -67,7 +79,10 @@ export const Replying: Story = panel([
 /** A reply that changed two things, with a link showing its address, and its cost. */
 export const Done: Story = panel([DONE]);
 
-/** Replies that stopped early or failed, a change declined, and one with no cost shown. */
+/**
+ * Replies that stopped early or failed, a change declined, one stopped part-way that cost at least
+ * what it says (#2670), and one with no cost shown.
+ */
 export const StoppedAndFailed: Story = panel([
   {
     ...DONE,
@@ -76,6 +91,15 @@ export const StoppedAndFailed: Story = panel([
     reply: "I translated the Home page.",
     stop: "tool-cap",
     tools: [{ callId: "x", state: "declined" }],
+  },
+  {
+    ...DONE,
+    replyId: "r3",
+    message: "Write a longer About page",
+    reply: "Rise Bakery started in 2009, when",
+    stop: "stopped",
+    costUsd: 0.0031,
+    tools: [],
   },
   {
     replyId: "r2",
@@ -87,3 +111,24 @@ export const StoppedAndFailed: Story = panel([
     tools: [],
   },
 ]);
+
+/**
+ * LM Studio on another computer on the local network didn't answer (#2652): named by its address,
+ * with what to check there, not the internet.
+ */
+export const LocalServerDidntAnswer: Story = panel([UNANSWERED], {
+  kind: "lmstudio",
+  baseUrl: "http://192.168.1.101:1234/v1",
+  onLocalNetwork: true,
+});
+
+/**
+ * The same from a server with a long name, all one word, on the local network: the message wraps
+ * inside the panel, with no sideways scroll.
+ */
+export const LocalServerLongName: Story = panel([UNANSWERED], {
+  kind: "server",
+  baseUrl: "http://theofficeworkstationunderthestairsbythebakerysbackdoor.local:8080/v1",
+  hasKey: false,
+  onLocalNetwork: true,
+});

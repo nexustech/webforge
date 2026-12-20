@@ -1386,9 +1386,6 @@ importers:
       '@webforge/i18n':
         specifier: workspace:*
         version: link:../packages/i18n
-      '@webforge/mcp-bridge':
-        specifier: workspace:*
-        version: link:../packages/mcp-bridge
       '@webforge/templates':
         specifier: workspace:*
         version: link:../packages/templates

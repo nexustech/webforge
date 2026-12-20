@@ -17,7 +17,7 @@ import {
   DRAFT_TEXT_MAX,
 } from "../../shared/ipc/assistant.js";
 import { type AwayReach, SiteConsent } from "./Consent.js";
-import { errorKey } from "./error-actions.js";
+import { errorMessage } from "./error-actions.js";
 
 /** Where a rewrite has got to. */
 export type RewriteState =
@@ -33,7 +33,7 @@ export type RewriteState =
       readonly step: "failed";
       readonly error: AssistantErrorCode;
       /** Where requests went, for the message (5.20): OpenRouter, or another server. */
-      readonly provider?: AssistantStatus["provider"]["kind"] | undefined;
+      readonly provider?: AssistantStatus["provider"] | undefined;
     };
 
 /** Props of {@link RewriteDialog}. */
@@ -65,7 +65,7 @@ export function RewriteDialog(props: RewriteDialogProps) {
       : state.step === "too-long"
         ? t("assistant.rewrite.tooLong", { count: DRAFT_TEXT_MAX.toLocaleString() })
         : state.step === "failed"
-          ? t(errorKey(state.error, state.provider))
+          ? errorMessage(state.error, state.provider)
           : undefined;
   return (
     <Dialog
@@ -105,7 +105,7 @@ export function RewriteDialog(props: RewriteDialogProps) {
               </h3>
               <p
                 role={message === undefined ? undefined : "alert"}
-                className="m-0 max-h-64 min-h-16 overflow-y-auto whitespace-pre-wrap rounded-md border border-border p-2 text-sm"
+                className="m-0 max-h-64 min-h-16 overflow-y-auto whitespace-pre-wrap rounded-md border border-border p-2 text-sm [overflow-wrap:anywhere]"
               >
                 {state.step === "draft"
                   ? state.text

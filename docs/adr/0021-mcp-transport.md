@@ -1,8 +1,8 @@
 # 0021. AI apps reach Webforge over loopback HTTP, and Claude Desktop through a bundled extension
 
-- Status: Accepted (2026-11-01; decisions 3 and 5 confirmed by the product owner)
+- Status: Accepted (2026-11-01; decisions 3 and 5 confirmed by the product owner). **Amended 2026-12-19** ([below](#amendment-2026-12-19-no-key-aia-19), AIA-19): decisions 2 and 3 no longer use a key, and 4, 5 and 6 change with them
 - Date: 2026-11-01
-- Related: 4.9 (#171), spec/04 Q9, [spec/01 §9](../../spec/01-architecture.md#9-security--privacy) (AI apps), [security review](../reviews/2026-10-30-security-review.md) (S18–S21 and the 4.9 requirements), F-AI-1, GA5, [ADR 0015](0015-preview-server.md) (the other loopback listener)
+- Related: 4.9 (#171), [#2653](https://github.com/nexustech/webforge/issues/2653) (the amendment), [#2654](https://github.com/nexustech/webforge/issues/2654) (safeguards left for later), spec/04 Q9, [spec/01 §9](../../spec/01-architecture.md#9-security--privacy) (AI apps), [security review](../reviews/2026-10-30-security-review.md) (S18–S21 and the 4.9 requirements), F-AI-1, GA5, [ADR 0015](0015-preview-server.md) (the other loopback listener)
 
 ## Context
 
@@ -40,14 +40,14 @@ The server's checks (decision 1) protect Webforge from its callers. Nothing in t
      - `Host` must be exactly `127.0.0.1:<port>`;
      - the key travels only in `Authorization: Bearer`, never in the URL;
      - the body is capped.
-2. **Each paired app has its own key, which is the pairing.** Standard MCP clients can only send a header from their config. They can't exchange a short code for a token. So what the person pastes into the app is the app's key itself:
+2. _Amended 2026-12-19: there is no key ([amendment](#amendment-2026-12-19-no-key-aia-19))._ **Each paired app has its own key, which is the pairing.** Standard MCP clients can only send a header from their config. They can't exchange a short code for a token. So what the person pastes into the app is the app's key itself:
    - **The key** is 256 random bits, shown once by _Add AI app_ with a copy button and never shown again.
    - **Webforge keeps only its SHA-256,** in the OS keychain through 4.4a's credential store, and compares hashes in constant time.
    - **A key not used within 5 minutes is revoked,** so a key left on the clipboard or a screen doesn't stay valid. Its first use completes the pairing, and the dialog shows _Connected_.
    - **The app's name comes from the pairing dialog,** where the person picks or types it, cleaned. Never from the app's own `clientInfo`.
    - **Removing an app deletes its hash,** and its sessions end.
    - **Failed attempts back off,** doubling after the third in a minute. A 256-bit key can't be guessed, but the back-off stops a local process from hammering the server.
-3. **Claude Desktop connects through a Webforge desktop extension.** The person pastes the key into its `sensitive` setting rather than installing it in one click with the key written into the file (product owner, 1 Nov 2026). It is a small relay, `webforge-bridge`, bundled with esbuild into one file in the app's resources.
+3. _Amended 2026-12-19: the extension has no key, and the proof stays ([amendment](#amendment-2026-12-19-no-key-aia-19))._ **Claude Desktop connects through a Webforge desktop extension.** The person pastes the key into its `sensitive` setting rather than installing it in one click with the key written into the file (product owner, 1 Nov 2026). It is a small relay, `webforge-bridge`, bundled with esbuild into one file in the app's resources.
    - It takes MCP over stdio from Claude Desktop and sends each message on to the server, with the key in the header. Nothing else: it holds no state and logs nothing.
    - **It checks that it is talking to Webforge before it sends the key.** Each pairing has a second random value, the _server proof_, which Webforge keeps in the keychain beside the key's hash:
      - the bridge opens each connection with a fresh nonce, sent in a request that carries no key;
@@ -104,3 +104,64 @@ The server's checks (decision 1) protect Webforge from its callers. Nothing in t
   - **A new port each start:** every app's config would go stale at each restart.
   - **A tunnel or a public endpoint for ChatGPT:** the site's content would go through someone else's servers, against spec/01 §9 ("Webforge itself sends nothing").
 - **Revisit** when Claude Desktop or ChatGPT can connect to a loopback HTTP server themselves, or when MCP standardises local pairing.
+
+## Amendment, 2026-12-19: no key (AIA-19)
+
+**Why.** In trial 5.63 (#2177) the product owner couldn't tell whether the pasted key had gone in, and Claude Desktop was refused twice (#2651):
+
+- The key went into a hidden prompt, so an empty or wrong paste couldn't be seen.
+- The pairing's unused key was revoked after 5 minutes.
+- From then on, the bridge's challenge was answered under the decoy proof, and the bridge blamed another program.
+
+The product owner decided (19 Dec 2026, [#2653](https://github.com/nexustech/webforge/issues/2653)): "allow any LLM to connect without a key as long as its running on the local machine and to reject remote connections to the mcp server for webforge", and then "loopback only we can investigate the other safeguards later".
+
+**What changes:**
+
+- **Decision 2: no key.** A pairing is the name the person gave the app, its kind and, for Claude Desktop, its server proof. No request needs an `Authorization` header; one that sends it is served the same, so an app set up before this change can still connect (see _Upgrade_ for which ones keep working).
+  - Gone: the key, its hash in the keychain, the 5-minute revocation of an unused key, and the back-off after wrong keys.
+  - **A pairing never lapses.** It counts as connected from its app's first request. One never installed stays in the list until the person removes it.
+- **What names an app,** now that no key does:
+  - **Claude Desktop's bridge:** by the challenge answered on the same connection. The bridge already checks each TCP connection before it sends anything on it, so the server names that connection's requests by the app it answered for. This names bridges installed before the change too.
+  - **An app set up by _Add AI app_ that connects directly:** by the app's id in its address, `http://127.0.0.1:<port>/mcp/<id>`. The id isn't a key: a request that leaves it out is served too, as the next point says.
+  - **Anything else:** a request to `/mcp` with no checked challenge is served, as _Unlisted AI app_, with one id of its own. Its changes are named so in Undo History, and the title bar's indicator lists it while it is connected. It shares one set of limits with every other unlisted caller, and it asks where D7 asks: _Work without asking_ is set per listed app, so it can't be given any. A program that uses a listed app's id instead takes that app's standing (see the accepted risk below).
+  - An app's own `clientInfo` still names nothing. A name in the list says how the app was added, not that the server checked it.
+  - **An id Webforge doesn't have is answered "not paired",** at `/mcp/<id>` and at the challenge, in place of the decoy. An id isn't a secret (it is in the app's config, and in the `.mcpb`), so the decoy, which hid which ids exist, protected nothing. A bridge built with this change then says to add the app again; one installed before it says something else is answering (see _Upgrade_). A squatter could send the same answer, but only to make the bridge send nothing.
+  - **Removing an app** ends its sessions. Its address and its bridge's checked connections get "not paired" from then on. This doesn't stop a program that uses `/mcp` alone.
+- **Decision 3: the extension has no `sensitive` setting,** and the bridge sends no key. Installing it is one step, with nothing to paste. Everything that protects the bridge from a squatter stays:
+  - the server proof in the manifest;
+  - the per-connection check;
+  - the address in the HMAC;
+  - the `.mcpb` deleted after ten minutes (S29).
+- **Decision 4: the developer tools get an address,** with no header: Claude Code's command, VS Code's link and _Another app_. They still can't check who answers. A squatter now gets the app's id, which grants that app's name, limits and _Work without asking_ (see the accepted risk below), and the chance to answer the tool while Webforge is closed. The help page still tells the person to turn the server off in the tool while Webforge is closed.
+- **When the port moves** (S27), the apps that connect directly are still removed, now because their address is stale: they must be added again either way. No key can have gone to the old port's program.
+- **Decision 5: ChatGPT.** Its desktop app can add a local MCP server by command or by address, through its Codex host (learn.chatgpt.com/docs/extend/mcp, read 19 Dec 2026). The page covers this under connecting Codex, and doesn't say ordinary chats can use it. The help page gives _Another app_'s address for it, with that limit. A ChatGPT choice in _Add AI app_ waits for [#2656](https://github.com/nexustech/webforge/issues/2656).
+- **Decision 6's limits before a key is checked** (S28) lose their part about wrong keys. These stay:
+  - the 16 challenges in flight;
+  - the 64 connections;
+  - the header and body timeouts;
+  - one command in flight per app;
+  - the rate limit;
+  - the back-off after a declined D7 question.
+
+  These no longer bound a single caller. One program can use several listed apps' ids, and so their limits. Every unlisted caller shares one set, an app paired directly before this change included, so a hostile program can use it up or trip its back-off and hold up the person's own unlisted app. The caps on challenges, connections and time are the only bounds across all callers.
+- **What stays as it was:**
+  - the literal `127.0.0.1` bind;
+  - the refusal of any request with an `Origin` header;
+  - `Host` exactly `127.0.0.1:<port>`;
+  - the body cap;
+  - everything in decision 6 but the key.
+
+**The risk the product owner accepted** (#2653): loopback is shared by every account on the computer. A program in another person's account on the same PC, or a program running as the person without their knowledge, can now read and change their sites through Webforge, with nothing to paste. While it is connected, and only then, the title bar shows it as _Unlisted AI app_: the product owner chose that on 19 Dec 2026 ("Yes, show it", #2653). A same-account check and a first-time Allow prompt would narrow this; they're left for later (#2654).
+
+**A listed app's id grants that app's standing.** A program that learns a listed app's id takes its name, its limits and its _Work without asking_. It can learn the id from that app's config or the `.mcpb` in the same account, or by answering while Webforge is closed, when a developer tool sends it `/mcp/<id>`. Its changes then go through without the D7 question, under that app's name, and the title bar shows that app. The product owner accepted this too (19 Dec 2026, #2653): "Keep it, accept risk", because "We have undo history so this is not that big an issue". Undo History labels every AI change with the app's name, and each can be undone. _Work without asking_ is a checkbox for each app and site, on until the person unticks it, across closing the site and restarting Webforge (UA-9, #2659): no time limit narrows what such a program can do once a listed app's box is ticked. Where visitors' money or details go still asks (S18).
+
+This departs from MCP's guidance by the product owner's choice. The specification's [Security Best Practices](https://modelcontextprotocol.io/specification/2026-07-28/basic/security_best_practices#local-mcp-server-compromise) (2026-07-28), under _Local MCP Server Compromise_, says local servers "SHOULD implement measures to prevent unauthorized usage from malicious processes". For HTTP, it lists requiring an authorization token, or Unix sockets or other IPC with restricted access. Webforge's server, on loopback HTTP with no token, does neither. The security review records the risk as S45 ([2026-12-19](../reviews/2026-12-19-ai-apps-without-a-key.md)).
+
+**Upgrade.** As the server starts, each stored secret that still holds a key's hash is rewritten as the proof alone, for Claude Desktop, or deleted, for an app that connects directly. An entry that can't be read or rewritten is left for the next start, and never stops the server starting.
+
+- An app that connects directly and was paired before the change still sends to `/mcp`, so it's served as _Unlisted AI app_. Its row in AI apps says so, and shows its own address to set it up with (#2665). Once it connects at that address, which only its row and its setup show, it is no longer marked, and its row says whether it's connected.
+- A Claude Desktop extension installed before the change keeps working only if its pairing is still listed and its _Key_ setting held a well-formed key. Its bridge sends that key, which the server ignores, and is named by its checked connection.
+- Any other old extension has to be installed again from a new pairing. An old bridge whose _Key_ setting was empty or malformed says Webforge didn't take the key, before it sends anything: the trial's case. One whose pairing is no longer listed takes "not paired" for another program answering. Only a bridge built with this change says to add the app again.
+- A new pairing's extension, whose version is newer, replaces the old one in Claude Desktop.
+
+**Not chosen, for now:** a same-account check, a first-time Allow, a pipe or Unix socket, and MCP's OAuth. Each is in #2654, for the product owner to choose from later.

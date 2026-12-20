@@ -8,6 +8,10 @@ import type { ClientInstall } from "./types.js";
 export const claudeDesktopInstall = (
   extensions: Pick<ClaudeExtensions, "install" | "remove">,
 ): ClientInstall => ({
-  install: async (request) => (await extensions.install(request)).outcome,
+  install: async ({ proof, ...request }) => {
+    // The IPC call installs one only with a proof: a bridge with none couldn't check the server.
+    if (proof === null) throw new Error("Claude Desktop's extension needs a proof");
+    return (await extensions.install({ ...request, proof })).outcome;
+  },
   remove: (appId) => extensions.remove(appId),
 });

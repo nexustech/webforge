@@ -6,7 +6,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BriefOutcome, SiteBrief } from "../../shared/ipc/ai.js";
-import type { McpApi } from "../../shared/ipc/mcp.js";
+import type { McpApi, McpStatus } from "../../shared/ipc/mcp.js";
 import { DEFAULT_PREFERENCES } from "../../shared/ipc/prefs.js";
 import type { NewSiteRequest } from "../../shared/ipc/project.js";
 import type { TemplateSummary } from "../../shared/ipc/templates.js";
@@ -86,16 +86,23 @@ const prefs = {
 };
 
 /** AI apps (F-AI-1), off and with none paired, as on a first start (#1244). */
+const MCP_OFF: McpStatus = {
+  enabled: false,
+  address: null,
+  moved: false,
+  apps: [],
+  unlisted: false,
+};
 const mcp = {
-  status: vi.fn(async () => ({ enabled: false, address: null, moved: false, apps: [] })),
-  setEnabled: vi.fn(async () => ({ enabled: false, address: null, moved: false, apps: [] })),
+  status: vi.fn(async () => MCP_OFF),
+  setEnabled: vi.fn(async () => MCP_OFF),
   add: vi.fn(async () => ({ status: "off" as const })),
   seenMoved: vi.fn(async () => null),
-  setUnasked: vi.fn(async () => ({ enabled: false, address: null, moved: false, apps: [] })),
+  setUnasked: vi.fn(async () => MCP_OFF),
   install: vi.fn(async () => ({ status: "opened" as const })),
-  remove: vi.fn(async () => ({ enabled: false, address: null, moved: false, apps: [] })),
+  remove: vi.fn(async () => MCP_OFF),
 } satisfies McpApi;
-const clipboard = { copyText: vi.fn(async () => null), copySecret: vi.fn(async () => null) };
+const clipboard = { copyText: vi.fn(async () => null) };
 
 /** Whether main says Webforge closed unexpectedly (#1733): not, unless a test says otherwise. */
 let crashed = false;

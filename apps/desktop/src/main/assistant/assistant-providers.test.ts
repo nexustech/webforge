@@ -35,7 +35,11 @@ describe("the assistant's providers, by kind (#2004, ADR 0026 §2)", () => {
       const local = providerOf({ kind, baseUrl: "http://localhost:1234/v1" });
       expect(local.key).toBeNull();
       expect(local.reach).toEqual({ reach: "this-computer" });
-      expect(local.status(false)).toEqual({ kind, baseUrl: "http://localhost:1234/v1" });
+      expect(local.status(false)).toEqual({
+        kind,
+        baseUrl: "http://localhost:1234/v1",
+        onLocalNetwork: true,
+      });
       expect(local.listsZdr).toBe(false);
     }
 
@@ -52,10 +56,23 @@ describe("the assistant's providers, by kind (#2004, ADR 0026 §2)", () => {
       kind: "server",
       baseUrl: "https://ai.example.com/v1",
       hasKey: true,
+      onLocalNetwork: false,
     });
     expect(server.listsZdr).toBe(false);
     // Plain http to another computer: no key goes there (#976).
     expect(providerOf({ kind: "server", baseUrl: "http://10.0.0.5:8080/v1" }).keySafe).toBe(false);
+  });
+
+  it("says whether the server is on this computer or the local network, by its address (#2652)", () => {
+    const at = (settings: Parameters<typeof providerOf>[0]) => providerOf(settings).status(false);
+    const local = { onLocalNetwork: true };
+    expect(at({ kind: "lmstudio", baseUrl: "http://192.168.1.101:1234/v1" })).toMatchObject(local);
+    expect(at({ kind: "server", baseUrl: "http://macbook.local:1234/v1" })).toMatchObject(local);
+    expect(at({ kind: "ollama", baseUrl: "http://localhost:11434/v1" })).toMatchObject(local);
+    // The address decides, not the kind: LM Studio on the internet is on the internet.
+    const internet = { onLocalNetwork: false };
+    expect(at({ kind: "lmstudio", baseUrl: "https://lm.example.com/v1" })).toMatchObject(internet);
+    expect(at({ kind: "server", baseUrl: "https://ai.example.com/v1" })).toMatchObject(internet);
   });
 
   it("keeps Settings' choice, with a local server's default address where it gives none", () => {

@@ -7,8 +7,8 @@ import { APP_FEATURE_ORDER } from "./app-features.js";
  * features in this order, synchronously: the backups first, as a site opens, then the rest. A
  * change to it changes when each feature acts, so it's made here on purpose, never by a move.
  *
- * The first five came in with #2003, told of no site. The preferences and the window's two calls
- * keep the place `startApp` registered them in, which nothing depends on. The two clipboards' work
+ * The first four came in with #2003, told of no site. The preferences and the window's two calls
+ * keep the place `startApp` registered them in, which nothing depends on. The clipboard's work
  * before the site closes must run before AI apps' server stops (`closing`), as it did in
  * `handleQuitting`.
  */
@@ -17,7 +17,6 @@ const PINNED = [
   "sitePicture",
   "flushOnClose",
   "elementClipboard",
-  "secretClipboard",
   "backups",
   "recentSites",
   "myThemes",

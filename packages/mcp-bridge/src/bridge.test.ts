@@ -10,7 +10,6 @@ import { buildBridge } from "./build.js";
 import { BRIDGE_ENV, type BridgeConfig, configFromEnv } from "./config.js";
 import {
   APP,
-  KEY,
   MESSAGES,
   PROOF,
   type ProofMode,
@@ -24,11 +23,10 @@ afterEach(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
 });
 
-const configFor = (address: string, key: string | null = KEY): BridgeConfig => ({
+const configFor = (address: string): BridgeConfig => ({
   address,
   app: APP,
   proof: PROOF,
-  key,
   messages: MESSAGES,
 });
 
@@ -86,7 +84,7 @@ const listTools = (id: number) => ({ jsonrpc: "2.0", id, method: "tools/list" })
 
 describe("the bridge (ADR 0021)", () => {
   it(
-    "relays a stdio client's MCP to Webforge, the key in its header, once bundled",
+    "relays a stdio client's MCP to Webforge, with no key, once bundled (AIA-19)",
     async () => {
       const server = await serve();
       const dir = tempDir();
@@ -101,8 +99,6 @@ describe("the bridge (ADR 0021)", () => {
           [BRIDGE_ENV.address]: server.address,
           [BRIDGE_ENV.app]: APP,
           [BRIDGE_ENV.proof]: PROOF,
-          // As pasted, with a line break after it.
-          [BRIDGE_ENV.key]: `${KEY}\n`,
           [BRIDGE_ENV.messages]: JSON.stringify(MESSAGES),
         },
         stderr: "pipe",
@@ -117,13 +113,12 @@ describe("the bridge (ADR 0021)", () => {
       expect((await client.listTools()).tools.map(({ name }) => name)).toEqual(["echo"]);
       const called = await client.callTool({ name: "echo", arguments: { text: "Hello" } });
       expect(called.content).toEqual([{ type: "text", text: '{"text":"Hello"}' }]);
-      // Every message went with the key, each after a challenge without it.
-      const keyed = server.seen.filter(({ path }) => path === "/mcp");
-      expect(keyed.length).toBeGreaterThanOrEqual(3);
-      expect(keyed.every(({ authorization }) => authorization === `Bearer ${KEY}`)).toBe(true);
+      // Every message went after a challenge, and nothing went with a key.
+      const sent = server.seen.filter(({ path }) => path === "/mcp");
+      expect(sent.length).toBeGreaterThanOrEqual(3);
       const challenges = server.seen.filter(({ path }) => path === "/mcp/proof");
-      expect(challenges).toHaveLength(keyed.length);
-      expect(challenges.every(({ authorization }) => authorization === undefined)).toBe(true);
+      expect(challenges).toHaveLength(sent.length);
+      expect(server.seen.every(({ authorization }) => authorization === undefined)).toBe(true);
       // It logs nothing.
       expect(stderr).toBe("");
       // Bundling the bridge and starting Node take a few seconds when the run is busy.
@@ -131,31 +126,32 @@ describe("the bridge (ADR 0021)", () => {
     scaledTestTimeout(30_000),
   );
 
-  it("tells the app when Webforge doesn't take the key", async () => {
+  it("sends no Authorization header, on a challenge or a message (AIA-19)", async () => {
     const server = await serve();
-    const relay = bridge(configFor(server.address, "w".repeat(43)));
-    relay.send(initialize);
+    const relay = bridge(configFor(server.address));
+    relay.send(initialize, initialized, listTools(2));
 
-    expect(await relay.done()).toEqual([
-      { jsonrpc: "2.0", id: 1, error: { code: -32000, message: MESSAGES.keyRefused } },
-    ]);
+    expect((await relay.done()).map((answer) => (answer as { id?: number }).id)).toEqual([1, 2]);
+    expect(server.seen.map(({ path }) => path)).toContain("/mcp");
+    expect(server.seen.every(({ authorization }) => authorization === undefined)).toBe(true);
   });
 
-  it("sends nothing at all without a key", async () => {
-    const server = await serve();
-    const relay = bridge(configFor(server.address, null));
-    relay.send(initialize, initialized);
+  it("tells the app to add it again when Webforge says it isn't paired, and sends it nothing (#2651)", async () => {
+    const server = await serve("not-paired");
+    const relay = bridge(configFor(server.address));
+    relay.send(initialize, listTools(2));
 
     expect(await relay.done()).toEqual([
-      { jsonrpc: "2.0", id: 1, error: { code: -32000, message: MESSAGES.keyRefused } },
+      { jsonrpc: "2.0", id: 1, error: { code: -32000, message: MESSAGES.notPaired } },
+      { jsonrpc: "2.0", id: 2, error: { code: -32000, message: MESSAGES.notPaired } },
     ]);
-    expect(server.seen).toEqual([]);
+    expect(server.seen.map(({ path }) => path)).toEqual(["/mcp/proof", "/mcp/proof"]);
   });
 
   it.each([
     ["doesn't know the proof", "wrong"],
     ["passes the challenge on to Webforge at another port", "other-port"],
-  ] as const)("sends no key and no message to a server that %s", async (_, mode) => {
+  ] as const)("sends no message to a server that %s", async (_, mode) => {
     const server = await serve(mode);
     const relay = bridge(configFor(server.address));
     relay.send(initialize, listTools(2));
@@ -165,10 +161,9 @@ describe("the bridge (ADR 0021)", () => {
       { jsonrpc: "2.0", id: 2, error: { code: -32000, message: MESSAGES.notWebforge } },
     ]);
     expect(server.seen.map(({ path }) => path)).toEqual(["/mcp/proof", "/mcp/proof"]);
-    expect(server.seen.every(({ authorization }) => authorization === undefined)).toBe(true);
   });
 
-  it("never sends the key on a connection other than the one it checked", async () => {
+  it("never sends a message on a connection other than the one it checked", async () => {
     const server = await serve("close");
     const relay = bridge(configFor(server.address));
     relay.send(initialize);
@@ -236,17 +231,20 @@ describe("the bridge's settings", () => {
     [BRIDGE_ENV.address]: "http://127.0.0.1:51234/mcp",
     [BRIDGE_ENV.app]: APP,
     [BRIDGE_ENV.proof]: PROOF,
-    [BRIDGE_ENV.key]: ` ${KEY} `,
     [BRIDGE_ENV.messages]: JSON.stringify(MESSAGES),
   };
 
-  it("reads them from the environment, the pasted key trimmed", () => {
+  it("reads them from the environment, with no key (AIA-19)", () => {
     expect(configFromEnv(env)).toEqual(configFor("http://127.0.0.1:51234/mcp"));
   });
 
-  it("takes a missing or malformed key as none", () => {
-    expect(configFromEnv({ ...env, [BRIDGE_ENV.key]: undefined })?.key).toBeNull();
-    expect(configFromEnv({ ...env, [BRIDGE_ENV.key]: "not a key" })?.key).toBeNull();
+  it("leaves unread the key an extension written before AIA-19 still sets", () => {
+    // Claude Desktop filled the old extension's one setting in as WEBFORGE_KEY.
+    const old = { ...env, WEBFORGE_KEY: "k".repeat(43) };
+    expect(configFromEnv(old)).toEqual(configFor("http://127.0.0.1:51234/mcp"));
+    expect(configFromEnv({ ...env, WEBFORGE_KEY: "not a key" })).toEqual(
+      configFor("http://127.0.0.1:51234/mcp"),
+    );
   });
 
   it.each([
@@ -256,6 +254,17 @@ describe("the bridge's settings", () => {
     ["a short proof", { [BRIDGE_ENV.proof]: "short" }],
     ["messages that aren't JSON", { [BRIDGE_ENV.messages]: "{" }],
     ["a message missing", { [BRIDGE_ENV.messages]: JSON.stringify({ failed: "x" }) }],
+    [
+      "the old messages, with no notPaired",
+      {
+        [BRIDGE_ENV.messages]: JSON.stringify({
+          unreachable: "u",
+          notWebforge: "n",
+          keyRefused: "k",
+          failed: "f",
+        }),
+      },
+    ],
   ])("refuses %s", (_, change) => {
     expect(configFromEnv({ ...env, ...change })).toBeUndefined();
   });

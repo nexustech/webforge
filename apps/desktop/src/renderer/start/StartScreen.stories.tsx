@@ -73,7 +73,15 @@ const storyApi = (calls: StoryArgs["project"], { crashed = false } = {}) =>
     templates: { list: async () => [example] },
     updates: { status: async () => ({ state: "idle" }) },
     // AI apps, off, as on a first start (#1244).
-    mcp: { status: async () => ({ enabled: false, address: null, moved: false, apps: [] }) },
+    mcp: {
+      status: async () => ({
+        enabled: false,
+        address: null,
+        moved: false,
+        apps: [],
+        unlisted: false,
+      }),
+    },
   });
 
 /**

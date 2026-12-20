@@ -13,8 +13,6 @@ export type ClipboardDeps = {
   readonly session: Pick<ProjectSession, "staleReason" | "forSession">;
   /** Puts text on the system clipboard (`clipboard.writeText`). */
   readonly writeText: (text: string) => void;
-  /** Puts a secret on the system clipboard, out of its history, for a minute. */
-  readonly copySecret: (secret: string) => Promise<void>;
 };
 
 /**
@@ -24,7 +22,7 @@ export type ClipboardDeps = {
 export function clipboardFeature(deps: ClipboardDeps): CallsFeature {
   return {
     register(ipc, isTrustedSender) {
-      const { clipboard, session, writeText, copySecret } = deps;
+      const { clipboard, session, writeText } = deps;
       registerDomain(ipc, isTrustedSender, clipboardChannels, {
         write: withSite(
           session,
@@ -46,9 +44,6 @@ export function clipboardFeature(deps: ClipboardDeps): CallsFeature {
         ),
         copyText: (text) => {
           writeText(text);
-        },
-        copySecret: async (secret) => {
-          await copySecret(secret);
         },
       });
     },
