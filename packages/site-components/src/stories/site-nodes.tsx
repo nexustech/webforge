@@ -205,7 +205,7 @@ export function SiteNodes({
   return (
     <div
       className="bg-base-100 text-base-content"
-      // biome-ignore lint/security/noDangerouslySetInnerHtml: the export's own sanitised HTML.
+      // The export's own sanitised HTML. (Biome's React rules are off: #2649.)
       dangerouslySetInnerHTML={{ __html: html }}
     />
   );

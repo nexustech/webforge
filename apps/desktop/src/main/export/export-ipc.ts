@@ -5,6 +5,7 @@ import type { ExportProgress, SiteContent } from "../../shared/ipc/site.js";
 import { siteChannels } from "../../shared/ipc/site.js";
 import type { ExportResult } from "../../shared/ipc-contract.js";
 import type { CallsFeature } from "../app-feature.js";
+import { failedRunResult } from "../failed-run.js";
 import { registerDomain } from "../ipc.js";
 import { log, logFailure } from "../log.js";
 import { createOperations, readMediaOrAbort } from "../operations.js";
@@ -86,12 +87,7 @@ export function toExportResult(
     // Codes only: never paths or site content (standards §4).
     log.error("Webforge could not export a site", { code: outcome.code, detail: outcome.detail });
     // The page's title goes to the renderer, which has the site anyway; never to the log.
-    return {
-      status: "failed",
-      reason: outcome.code,
-      ...(outcome.page === undefined ? {} : { page: outcome.page }),
-      ...(outcome.image === undefined ? {} : { image: outcome.image }),
-    };
+    return failedRunResult(outcome);
   }
   return {
     status: "exported",

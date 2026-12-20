@@ -18,7 +18,7 @@ function ConsentBannerStory({
   return (
     <div
       className="min-h-64 bg-base-100 text-base-content"
-      // biome-ignore lint/security/noDangerouslySetInnerHtml: the export's own HTML, made from React.
+      // The export's own HTML, made from React. (Biome's React rules are off: #2649.)
       dangerouslySetInnerHTML={{
         __html: consentBannerHtml(analytics, siteTextFor("en", labels)).replace(' hidden=""', ""),
       }}

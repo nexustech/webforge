@@ -55,14 +55,8 @@ const providerSchema = z.discriminatedUnion("kind", [
   }),
 ]);
 
-/** See {@link providerSchema}. */
-type AssistantProvider = z.infer<typeof providerSchema>;
-
 /** Whether requests leave this computer: the consent's wording, and whether a site is asked. */
 const reachSchema = z.enum(["this-computer", "openrouter", "server"]);
-
-/** See {@link reachSchema}. */
-type Reach = z.infer<typeof reachSchema>;
 
 /**
  * A model's price per token, in US dollars, as OpenRouter lists it: what the cost of a model call
@@ -102,9 +96,6 @@ const monthSchema = z.strictObject({
   spentUsd: z.number().nonnegative(),
   limitUsd: z.number().min(MONTHLY_LIMIT_MIN_USD).max(MONTHLY_LIMIT_MAX_USD),
 });
-
-/** See {@link monthSchema}. */
-type AssistantMonth = z.infer<typeof monthSchema>;
 
 /** The assistant as the panel and Settings show it. */
 const statusSchema = z.strictObject({

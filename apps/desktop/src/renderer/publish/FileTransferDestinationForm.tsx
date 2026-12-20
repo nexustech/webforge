@@ -3,6 +3,7 @@ import {
   type FormActions,
   type FormField,
   FormPane,
+  type FormSaveReturn,
   type FormSchema,
   type FormSpec,
 } from "@webforge/editor-ui";
@@ -432,7 +433,7 @@ export type FileTransferDestinationFormProps = {
       ) => Promise<ConnectionResult>)
     | undefined;
   /** Saves it; a promise holds the form's Save until it settles (#2522). */
-  readonly onSave: (saved: FileTransferSaved) => void | Promise<unknown>;
+  readonly onSave: (saved: FileTransferSaved) => FormSaveReturn;
   /** Why the last Save was refused, said by the form's buttons (#1737). */
   readonly refused?: { readonly message: string } | undefined;
   /** Back to Publish's list, which asks first when a value changed (#1456). */
