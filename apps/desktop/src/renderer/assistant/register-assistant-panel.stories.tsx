@@ -259,3 +259,100 @@ export const MessageLongWhileOneWaits: Story = {
     );
   },
 };
+
+// A reply followed while the person is at the conversation's end (#2663), and left alone once they
+// scroll up. The fake writes it a word every 20 ms, so it runs well past the conversation at
+// 960 × 600 while the play watches.
+const LONG_REPLY = [
+  "I've rewritten the Hero's heading to say you open on Saturdays, and moved your opening hours " +
+    "into the text under it, so visitors see them as soon as the page opens.",
+  "Your Saturday market stall now has a line of its own, with the market's name and where to " +
+    "find you. I kept the wording short and warm, as the rest of the page is, and left your " +
+    "phone number where it was, at the end.",
+  "If you'd like the hours on the Contact page too, I can add them there in the same words, so " +
+    "the two pages always agree. I can also make the welcome text a little friendlier, or add a " +
+    "photo of the shop beside it.",
+  "Have a look at the Home page in the preview, and tell me anything you'd like changed. Undo " +
+    "These Changes, below, puts the page back as it was before this reply.",
+].join("\n\n");
+
+/** What a story's play is given. */
+type PlayContext = Parameters<NonNullable<Story["play"]>>[0];
+
+/** The panel at 960 × 600, its reply long and written slowly enough to watch. */
+const following = story({ delayMs: 20 }, undefined, { text: LONG_REPLY }, SMALLEST + FRAME);
+
+/**
+ * Sends a message from the box; returns the conversation and the box once the reply has written
+ * enough to run past the conversation's foot.
+ */
+async function sentAndRunning({ canvas, canvasElement, userEvent }: PlayContext) {
+  const first = await canvas.findByRole("textbox", { name: "Message the assistant" });
+  if (!(first instanceof HTMLTextAreaElement)) throw new Error("the message box isn't drawn");
+  await userEvent.click(first);
+  pasteInto(first, "Say we open on Saturdays");
+  await userEvent.keyboard("{Enter}");
+  await canvas.findByRole("log", { name: "Conversation with the assistant" });
+  const shown = shownBox(canvasElement);
+  const { conversation } = shown;
+  await waitFor(() =>
+    expect(conversation.scrollHeight).toBeGreaterThan(conversation.clientHeight + 40),
+  );
+  return shown;
+}
+
+/**
+ * Waits for the conversation to hold more than it did, as the reply writes on: each check is made
+ * once React has drawn a delta, and so once the conversation has followed it, never after a sleep.
+ */
+async function grown(conversation: HTMLElement) {
+  const before = conversation.scrollHeight;
+  await waitFor(() => expect(conversation.scrollHeight).toBeGreaterThan(before));
+}
+
+/**
+ * A long reply written while the person is at the conversation's end, at 960 × 600: the
+ * conversation follows it, as it's written, as the person types in the box, and as its review card
+ * arrives; the panel doesn't scroll.
+ */
+export const ReplyFollowed: Story = {
+  ...following,
+  play: async (context) => {
+    const { canvas, userEvent } = context;
+    const { box, conversation, panel } = await sentAndRunning(context);
+    await expect(atFoot(conversation)).toBe(true);
+    await grown(conversation);
+    await expect(atFoot(conversation)).toBe(true);
+    // Typed while the reply runs: the box keeps it, and its focus, and the conversation follows on.
+    await userEvent.click(box);
+    await userEvent.keyboard("Thanks");
+    await grown(conversation);
+    await expect(atFoot(conversation)).toBe(true);
+    await expect(box.value).toBe("Thanks");
+    await expect(box).toHaveFocus();
+    // Its review card, the action's result, last: still at the end, and the panel never scrolled.
+    await canvas.findByRole("button", { name: "Keep" });
+    await waitFor(() => expect(atFoot(conversation)).toBe(true));
+    await expect(panel.scrollHeight).toBeLessThanOrEqual(panel.clientHeight);
+    await expect(box.value).toBe("Thanks");
+  },
+};
+
+/**
+ * The same reply, the person scrolled up to read their message once it has started, at 960 × 600:
+ * the conversation stays where they left it as the reply writes on.
+ */
+export const ReplyScrolledUp: Story = {
+  ...following,
+  play: async (context) => {
+    const { conversation, panel } = await sentAndRunning(context);
+    conversation.scrollTop = 0;
+    // Said at once, as the browser would by the next frame, so a delta can't come first.
+    conversation.dispatchEvent(new Event("scroll"));
+    await grown(conversation);
+    await expect(conversation.scrollTop).toBe(0);
+    await context.canvas.findByRole("button", { name: "Keep" });
+    await expect(conversation.scrollTop).toBe(0);
+    await expect(panel.scrollHeight).toBeLessThanOrEqual(panel.clientHeight);
+  },
+};

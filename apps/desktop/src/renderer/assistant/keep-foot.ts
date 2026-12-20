@@ -3,9 +3,15 @@ import { type RefObject, useLayoutEffect, useRef } from "react";
 /** A scrolling element's measures, as the DOM gives them. */
 type Scrolled = Pick<HTMLElement, "scrollHeight" | "scrollTop" | "clientHeight">;
 
-/** Whether `shown` is scrolled to its foot (within a pixel's rounding). */
+/**
+ * How far above its foot an element still counts as at it, in pixels (#2663): "a few", as at 125%
+ * interface text a person who scrolled to the end can be left a fraction of a pixel or two short.
+ */
+const NEAR_FOOT = 4;
+
+/** Whether `shown` is scrolled to its foot (within {@link NEAR_FOOT}). */
 export function atFoot(shown: Scrolled): boolean {
-  return shown.scrollHeight - shown.scrollTop - shown.clientHeight <= 1;
+  return shown.scrollHeight - shown.scrollTop - shown.clientHeight <= NEAR_FOOT;
 }
 
 /** Props for the element {@link useKeepFoot} keeps at its foot. */
@@ -15,26 +21,32 @@ type KeepFoot<T extends HTMLElement> = {
 };
 
 /**
- * Keeps an element at its foot as it gets shorter, when it was there (#2648): the conversation keeps
- * its last reply in view as the message box under it grows. Where it was is read as React draws
- * each change and as it's scrolled; a drawing that finds it shorter puts it back at its foot before
- * the browser paints. Not on a `ResizeObserver`'s report, which comes once per rendering update and
- * so misses a height the conversation had between two of them (a scroll and a paste in one task);
- * and not as the text changes, by when the browser has already grown the box. A reply that grows
- * doesn't move it: only a shorter element does.
+ * Keeps an element at its foot while the person is there (#2648, #2663): the conversation follows a
+ * reply as it's written, a message added and an action's result, and keeps its last reply in view
+ * as the message box under it grows. Scrolled up, it leaves the person's place alone; scrolled back
+ * to the foot, it follows again.
+ *
+ * Where it was is read as React draws each change and as it's scrolled. A drawing that finds it
+ * away from its foot, when it was there, puts it back before the browser paints, whatever moved it:
+ * more to hold or less room. Its own `scrollTop`, never `scrollIntoView`, so nothing around it
+ * scrolls. Not on a `ResizeObserver`'s report, which comes once per rendering update and so misses
+ * a height the conversation had between two of them (a scroll and a paste in one task); and not as
+ * the text changes, by when the browser has already grown the box.
+ *
+ * So it follows what a drawing changes: in the Assistant panel, everything that adds to the
+ * conversation comes from the panel's store, which draws it. A change of height with no drawing,
+ * the window made smaller, leaves it a little above its foot until the next drawing puts it back.
  */
 export function useKeepFoot<T extends HTMLElement>(): KeepFoot<T> {
   const ref = useRef<T>(null);
-  const last = useRef<{ readonly atFoot: boolean; readonly height: number } | undefined>(undefined);
+  const wasAtFoot = useRef(false);
   const read = () => {
     const shown = ref.current;
-    last.current =
-      shown === null ? undefined : { atFoot: atFoot(shown), height: shown.clientHeight };
+    wasAtFoot.current = shown !== null && atFoot(shown);
   };
   useLayoutEffect(() => {
     const shown = ref.current;
-    const before = last.current;
-    if (shown !== null && before?.atFoot === true && shown.clientHeight < before.height) {
+    if (shown !== null && wasAtFoot.current && !atFoot(shown)) {
       shown.scrollTop = shown.scrollHeight;
     }
     read();

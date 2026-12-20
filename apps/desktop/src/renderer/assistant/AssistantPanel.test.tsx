@@ -11,6 +11,8 @@ import {
   type FakeAssistantOptions,
 } from "../testing/fake-assistant.js";
 import { sessionWith } from "../testing/fixtures.js";
+import { measuredScroller } from "../testing/scroller.test-helper.js";
+import { atFoot } from "./keep-foot.js";
 import { registerAssistantPanel } from "./register-assistant-panel.js";
 
 afterEach(() => {
@@ -612,5 +614,65 @@ describe("what to ask next (5.17, OL-2)", () => {
     );
     await screen.findByText("It already says that.");
     expect(screen.queryByRole("region", { name: "You could ask next" })).toBeNull();
+  });
+});
+
+describe("the conversation following a reply (#2663)", () => {
+  /** A reply long enough to run past the conversation's foot. */
+  const LONG = Array.from({ length: 10 }, (_, index) => `Sentence ${index + 1}.`).join(" ");
+
+  /**
+   * The panel with a first reply, already longer than the conversation, which is 100 px tall and
+   * holds a pixel per letter of what it shows.
+   */
+  async function conversing() {
+    const result = shown({ reply: { text: LONG } });
+    const box = await screen.findByRole("textbox", { name: "Message the assistant" });
+    /** Pastes `message` into the box and sends it, as typing it would, letter by letter, slowly. */
+    const sent = async (message: string) => {
+      await result.user.click(box);
+      await result.user.paste(message);
+      await result.user.keyboard("{Enter}");
+    };
+    await sent("Hi");
+    const log = await screen.findByRole("log", { name: "Conversation with the assistant" });
+    await waitFor(() => expect(log.getAttribute("aria-busy")).toBe("false"));
+    const conversation = log.parentElement;
+    if (conversation === null) throw new Error("the conversation isn't drawn");
+    measuredScroller(conversation, {
+      scrollHeight: () => (conversation.textContent ?? "").length,
+      clientHeight: () => 100,
+    });
+    const scrollTo = (top: number) => {
+      conversation.scrollTop = top;
+      fireEvent.scroll(conversation);
+    };
+    /** Sends `message`, and waits for its reply to be written whole. */
+    const send = async (message: string) => {
+      await sent(message);
+      await waitFor(() => expect(log.getAttribute("aria-busy")).toBe("true"));
+      await waitFor(() => expect(log.getAttribute("aria-busy")).toBe("false"));
+    };
+    return { conversation, scrollTo, send };
+  }
+
+  it("follows a reply as it's written while the person is at its end", async () => {
+    const { conversation, scrollTo, send } = await conversing();
+    scrollTo(conversation.scrollHeight);
+    const before = conversation.scrollTop;
+    await send("Tell me more");
+    expect(conversation.scrollTop).toBeGreaterThan(before + 50);
+    expect(atFoot(conversation)).toBe(true);
+  });
+
+  it("leaves the person's place alone once they've scrolled up, and follows again at its end", async () => {
+    const { conversation, scrollTo, send } = await conversing();
+    scrollTo(0);
+    await send("Tell me more");
+    expect(conversation.scrollTop).toBe(0);
+
+    scrollTo(conversation.scrollHeight);
+    await send("And more");
+    expect(atFoot(conversation)).toBe(true);
   });
 });
