@@ -7,7 +7,7 @@ import { useState } from "react";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { z } from "zod";
 import { Dialog, DialogContent } from "../ui/dialog.js";
-import { FormDialog, FormPane } from "./form-dialog.js";
+import { FormDialog, FormPane, type FormSaveReturn } from "./form-dialog.js";
 import { Form } from "./form-engine.js";
 import type { FormSpec } from "./form-spec.js";
 import { type FormSubmit, useForm } from "./use-form.js";
@@ -1477,7 +1477,7 @@ describe("FormPane (#1456)", () => {
 
 describe("a save under way (#2522)", () => {
   /** A form dialog whose saves wait on `onSave`'s answer. */
-  const saving = (onSave: () => void | Promise<unknown>) => {
+  const saving = (onSave: () => FormSaveReturn) => {
     render(
       <FormDialog
         open

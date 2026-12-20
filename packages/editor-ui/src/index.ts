@@ -49,6 +49,7 @@ export {
 export {
   FormDialog,
   FormPane,
+  type FormSaveReturn,
 } from "./components/form/form-dialog.js";
 export { Form } from "./components/form/form-engine.js";
 export { MultiChoiceField } from "./components/form/form-fields.js";
