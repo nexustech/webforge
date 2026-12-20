@@ -13,7 +13,7 @@ import {
 import { reason, t } from "@webforge/i18n";
 import { type ReactNode, useId, useState } from "react";
 import { SiteConsent } from "./Consent.js";
-import { errorKey } from "./error-actions.js";
+import { errorMessage } from "./error-actions.js";
 import type { DraftState } from "./use-draft.js";
 
 /** Props of {@link DraftDialog}. */
@@ -51,7 +51,7 @@ export function DraftDialog(props: DraftDialogProps) {
     state.step === "denied"
       ? t("assistant.siteDenied")
       : state.step === "failed"
-        ? t(errorKey(state.error, state.provider))
+        ? errorMessage(state.error, state.provider)
         : state.step === "writing"
           ? t("assistant.rewrite.writing")
           : undefined;
@@ -74,7 +74,7 @@ export function DraftDialog(props: DraftDialogProps) {
         ) : draft === undefined ? (
           <p
             role={state.step === "writing" ? "status" : "alert"}
-            className="m-0 min-h-16 rounded-md border border-border p-2 text-sm"
+            className="m-0 min-h-16 rounded-md border border-border p-2 text-sm [overflow-wrap:anywhere]"
           >
             {message}
           </p>

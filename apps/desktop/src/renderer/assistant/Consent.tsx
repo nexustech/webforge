@@ -10,7 +10,7 @@ import {
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { useId } from "react";
-import type { AssistantStatus } from "../../shared/ipc/assistant.js";
+import { type AssistantStatus, serverHost } from "../../shared/ipc/assistant.js";
 
 /**
  * Where the assistant's requests go (ADR 0026 §2's `Reach`), and who receives them: OpenRouter and
@@ -27,7 +27,7 @@ export function reachOf(status: AssistantStatus): ConsentReach {
     return { kind: "openrouter", maker: status.model?.maker ?? null };
   }
   if (status.provider.kind === "server") {
-    return { kind: "server", host: new URL(status.provider.baseUrl).host };
+    return { kind: "server", host: serverHost(status.provider.baseUrl) };
   }
   return { kind: "this-computer" };
 }

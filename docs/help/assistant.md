@@ -4,7 +4,7 @@ id: assistant
 title: The assistant
 summary: Ask {appName}'s built-in assistant to change your site, and check, keep or undo what it changed.
 related: [settings, undo-and-history, version-history, ai-apps, what-you-get]
-updated: 2026-12-19
+updated: 2026-12-20
 status: partial
 ---
 
@@ -146,5 +146,15 @@ If a message can't be sent, or a reply stops part way, the panel says why, and a
 - **Add Credit on OpenRouter** opens OpenRouter's page in your browser when your account there has run out of credit. With your own server, the message says the server refused, and its account is the place to look.
 
 Only the last reply's problem has buttons. While the assistant is still replying, use **Stop**.
+
+### When a model on this computer or your network didn't answer
+
+With Ollama, LM Studio or another server on this computer or your local network, the message names the server by its address, such as "LM Studio at 192.168.1.101:1234 didn't answer". No internet is involved, so check the server and the computer it runs on:
+
+- **LM Studio:** its server is started, with the **Start server** switch on LM Studio's Developer tab. When it runs on another computer, turn on **Serve on Local Network** there too, so other computers can reach it.
+- **Ollama:** it's running. When it runs on another computer, it must be set to listen beyond that computer: set `OLLAMA_HOST` to `0.0.0.0` there, then restart Ollama.
+- **The computer it runs on** is on, awake and on the same network as this one.
+
+Then click **Try Again**.
 
 If Settings › Assistant can't read the assistant's settings as it opens, it says so: close it and open it again.
