@@ -86,7 +86,7 @@ export function BusinessDraftDialog(props: BusinessDraftDialogProps) {
         ) : drafts === undefined ? (
           <p
             role={state.step === "writing" ? "status" : "alert"}
-            className="m-0 min-h-16 rounded-md border border-border p-2 text-sm"
+            className="m-0 min-h-16 rounded-md border border-border p-2 text-sm [overflow-wrap:anywhere]"
           >
             {message}
           </p>

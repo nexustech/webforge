@@ -3,6 +3,7 @@ import {
   ASSISTANT_ERRORS,
   type AssistantErrorCode,
   type AssistantStatus,
+  serverHost,
 } from "../../shared/ipc/assistant.js";
 
 /**
@@ -13,20 +14,6 @@ export type ErrorAction = "retry" | "settings" | "credits";
 
 /** Where the assistant's requests go: OpenRouter, Ollama, LM Studio or another server, by address. */
 type Provider = AssistantStatus["provider"];
-
-/** Where the assistant's requests go: OpenRouter, a server on this computer, or another server. */
-type ProviderKind = Provider["kind"];
-
-/**
- * `offline` from a server on this computer or the local network (#2652): it names the server and
- * what to check there, since no internet is involved. Its wording holds whether the server
- * couldn't be reached or was reached and then sent nothing (#2650): "didn't answer".
- */
-const OFFLINE_NEARBY = {
-  ollama: "assistant.error.offline-ollama",
-  lmstudio: "assistant.error.offline-lmstudio",
-  server: "assistant.error.offline-server",
-} as const satisfies Record<Exclude<ProviderKind, "openrouter">, string>;
 
 /**
  * Each code's actions. None where the panel already offers the way on: its own consent screen
@@ -59,10 +46,10 @@ const known = (code: string | undefined): AssistantErrorCode =>
  */
 export function errorActions(
   code: string | undefined,
-  provider: ProviderKind | undefined,
+  provider: Provider | undefined,
 ): readonly ErrorAction[] {
   const actions = ACTIONS[known(code)];
-  return provider === "openrouter" ? actions : actions.filter((each) => each !== "credits");
+  return provider?.kind === "openrouter" ? actions : actions.filter((each) => each !== "credits");
 }
 
 /**
@@ -75,9 +62,11 @@ export function errorMessage(code: string | undefined, provider?: Provider): str
   if (provider !== undefined && provider.kind !== "openrouter") {
     if (each === "unauthorized") return t("assistant.error.unauthorized-server");
     if (each === "no-credit") return t("assistant.error.no-credit-server");
+    // A server on this computer or the local network: no internet is involved, so it's named, as
+    // the consent names a server. "Didn't answer" holds whether it couldn't be reached or was
+    // reached and then sent nothing (#2650).
     if (each === "offline" && provider.onLocalNetwork) {
-      // The address as the consent shows a server: its host and port, never `http://` (§8.3).
-      return t(OFFLINE_NEARBY[provider.kind], { host: new URL(provider.baseUrl).host });
+      return t(`assistant.error.offline-${provider.kind}`, { host: serverHost(provider.baseUrl) });
     }
   }
   return t(`assistant.error.${each}`);

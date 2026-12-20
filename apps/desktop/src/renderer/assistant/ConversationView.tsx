@@ -2,7 +2,7 @@ import { EmptyState } from "@webforge/editor-ui";
 import { plural, t } from "@webforge/i18n";
 import type { ReactNode } from "react";
 import type { AssistantStatus } from "../../shared/ipc/assistant.js";
-import { errorMessage } from "./error-actions.js";
+import { AssistantError } from "./AssistantError.js";
 import { money } from "./money.js";
 import { ReplyText } from "./ReplyText.js";
 
@@ -131,11 +131,7 @@ function Turn({
         {turn.state === "done" && turn.stop !== undefined && turn.stop !== "end" ? (
           <p className="m-0 text-xs text-muted-foreground">{t(`assistant.stop.${turn.stop}`)}</p>
         ) : null}
-        {turn.state === "failed" ? (
-          <p role="alert" className="m-0 text-xs text-destructive-text [overflow-wrap:anywhere]">
-            {errorMessage(turn.error, provider)}
-          </p>
-        ) : null}
+        {turn.state === "failed" ? <AssistantError code={turn.error} provider={provider} /> : null}
         {ended && turn.costUsd !== null ? (
           <p className="m-0 text-2xs text-muted-foreground">
             {t("assistant.cost.reply", { cost: money(turn.costUsd) })}

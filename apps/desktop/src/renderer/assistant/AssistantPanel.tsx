@@ -5,11 +5,12 @@ import { PlusIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "zustand";
 import type { ReplyStep } from "../../shared/ipc/assistant.js";
+import { AssistantError } from "./AssistantError.js";
 import { type AssistantPanelModel, questionWaiting } from "./assistant-state.js";
 import { AppConsentDialog, reachOf, SiteConsent } from "./Consent.js";
 import { ConversationView } from "./ConversationView.js";
 import { ErrorActions } from "./ErrorActions.js";
-import { errorActions, errorMessage } from "./error-actions.js";
+import { errorActions } from "./error-actions.js";
 import { HeldCard } from "./HeldCard.js";
 import { MonthReadout } from "./MonthReadout.js";
 import { QuestionCard, withNote } from "./QuestionCard.js";
@@ -227,7 +228,7 @@ export function AssistantPanel(props: AssistantPanelProps) {
               const madeNone = last.steps.length === 0 && last.held.length === 0;
               return (
                 <ErrorActions
-                  actions={errorActions(turn.error, status.provider.kind)}
+                  actions={errorActions(turn.error, status.provider)}
                   onRetry={
                     replying === undefined && madeNone
                       ? () => void model.send(turn.message, props.context())
@@ -314,12 +315,10 @@ export function AssistantPanel(props: AssistantPanelProps) {
       </p>
       {refused === undefined ? null : (
         <div className="flex flex-col gap-1 px-3 pb-1">
-          <p role="alert" className="m-0 text-xs text-destructive-text [overflow-wrap:anywhere]">
-            {errorMessage(refused, status.provider)}
-          </p>
+          <AssistantError code={refused} provider={status.provider} />
           {/* The refused message stays in the box: Try Again sends it (5.20). */}
           <ErrorActions
-            actions={errorActions(refused, status.provider.kind)}
+            actions={errorActions(refused, status.provider)}
             onRetry={replying === undefined ? send : undefined}
             onSettings={props.onOpenSettings}
             onCredits={props.onOpenCredits}

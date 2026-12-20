@@ -1,7 +1,8 @@
-import type {
-  AssistantApi,
-  AssistantErrorCode,
-  AssistantStatus,
+import {
+  type AssistantApi,
+  type AssistantErrorCode,
+  type AssistantStatus,
+  serverHost,
 } from "../../shared/ipc/assistant.js";
 import { assistantCredentialKey, type CredentialStore } from "../credential-store.js";
 import { onLocalNetwork } from "../network-address.js";
@@ -127,13 +128,7 @@ const endpointAt = (baseUrl: string, key?: string): ChatEndpoint => ({
 /** Where requests to `baseUrl` go: this computer, or a server by its host. */
 function reachAt(baseUrl: string): ConsentReach {
   if (isLoopback(baseUrl)) return { reach: "this-computer" };
-  let host = baseUrl;
-  try {
-    host = new URL(baseUrl).host;
-  } catch {
-    // An address that won't parse is its own host, so no other matches it.
-  }
-  return { reach: "server", host };
+  return { reach: "server", host: serverHost(baseUrl) };
 }
 
 /**

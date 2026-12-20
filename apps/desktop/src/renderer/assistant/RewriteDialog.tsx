@@ -105,7 +105,7 @@ export function RewriteDialog(props: RewriteDialogProps) {
               </h3>
               <p
                 role={message === undefined ? undefined : "alert"}
-                className="m-0 max-h-64 min-h-16 overflow-y-auto whitespace-pre-wrap rounded-md border border-border p-2 text-sm"
+                className="m-0 max-h-64 min-h-16 overflow-y-auto whitespace-pre-wrap rounded-md border border-border p-2 text-sm [overflow-wrap:anywhere]"
               >
                 {state.step === "draft"
                   ? state.text

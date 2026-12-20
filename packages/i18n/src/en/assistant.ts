@@ -47,7 +47,7 @@ export const assistant = {
   // The same from a server on this computer or the local network (#2652): no internet is involved,
   // and the server may have been reached and then gone quiet, so "didn't answer".
   "assistant.error.offline-lmstudio":
-    "LM Studio at {host} didn't answer. Check that its server is started, with Serve on Local Network on if it runs on another computer, and that its computer is awake, then try again.",
+    "LM Studio at {host} didn't answer. Check that its server is started, with “Serve on Local Network” on if it runs on another computer, and that its computer is awake, then try again.",
   "assistant.error.offline-ollama":
     "Ollama at {host} didn't answer. Check that Ollama is running and that its computer is awake, then try again.",
   "assistant.error.offline-server":

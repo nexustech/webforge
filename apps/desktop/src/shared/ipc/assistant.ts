@@ -27,10 +27,12 @@ const baseUrlSchema = z
   });
 
 /**
- * Whether a server's address is on this computer or the local network, by main's test (#2650): the
- * panel then says a server that didn't answer is to be checked there, not the internet (#2652).
+ * A server's address as people are shown it: its host and port (`192.168.1.101:1234`), never
+ * `http://` or a path (UI rules §8.3). One that won't parse is shown whole, so no other matches it.
  */
-const onLocalNetworkSchema = z.boolean();
+export function serverHost(baseUrl: string): string {
+  return URL.canParse(baseUrl) ? new URL(baseUrl).host : baseUrl;
+}
 
 /** Where requests go (§2). Never a key: only whether there is one. */
 const providerSchema = z.discriminatedUnion("kind", [
@@ -38,13 +40,18 @@ const providerSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.enum(["ollama", "lmstudio"]),
     baseUrl: baseUrlSchema,
-    onLocalNetwork: onLocalNetworkSchema,
+    /**
+     * Whether its address is on this computer or the local network, by main's test (#2650): a
+     * server that didn't answer is then to be checked there, not the internet (#2652).
+     */
+    onLocalNetwork: z.boolean(),
   }),
   z.strictObject({
     kind: z.literal("server"),
     baseUrl: baseUrlSchema,
     hasKey: z.boolean(),
-    onLocalNetwork: onLocalNetworkSchema,
+    /** As for Ollama and LM Studio. */
+    onLocalNetwork: z.boolean(),
   }),
 ]);
 
