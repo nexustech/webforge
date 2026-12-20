@@ -31,7 +31,8 @@ export type PairedApp = {
   /**
    * An app that connects directly, paired with a key before AIA-19 (#2653): its setup still sends
    * to the address without its id, so its requests come as *Unlisted AI app*, and its row says to
-   * add it again. Set by {@link AiApps.upgrade}.
+   * set it up with its own address. Set by {@link AiApps.upgrade}; dropped once it connects at its
+   * own address (#2665), which only its row and its setup show.
    */
   readonly addedWithKey?: true;
   /**
@@ -122,7 +123,10 @@ export type AiApps = {
    */
   add(name: string, kind: AppKind): Promise<Pairing>;
   remove(id: string): Promise<void>;
-  /** App `id` has connected: its first connection claims its pairing, once. */
+  /**
+   * App `id` has connected: its first connection claims its pairing, once. One added with a key
+   * (`addedWithKey`) has been set up with its own address again, so it loses the mark (#2665).
+   */
   connected(id: string): Promise<void>;
   /**
    * Lets app `id` work without asking on the site `projectId`, until this is called again with
@@ -297,12 +301,18 @@ export function createAiApps(
     remove,
     async connected(id) {
       // Looked up in memory first: an update goes to the disk, and every new session calls this.
+      // Unclaimed, or marked as added with a key: only its own address names a direct app, the
+      // one kind ever marked, so it has been set up with that address (#2665).
+      const due = (each: PairedApp) => each.claimedAt === null || each.addedWithKey === true;
       const app = (await list()).find((each) => each.id === id);
-      if (app === undefined || app.claimedAt !== null) return;
+      if (app === undefined || !due(app)) return;
       const at = now();
-      await change(id, (each) =>
-        each.claimedAt === null ? { ...each, claimedAt: at } : undefined,
-      );
+      // Claimed and unmarked in one write: the key is left out, as the schema refuses `undefined`.
+      await change(id, (each) => {
+        if (!due(each)) return undefined;
+        const { addedWithKey: _mark, ...rest } = each;
+        return { ...rest, claimedAt: each.claimedAt ?? at };
+      });
     },
     async setUnasked(id, projectId, on) {
       // Through the one queue every change takes, as a claim or a removal does (#2653).

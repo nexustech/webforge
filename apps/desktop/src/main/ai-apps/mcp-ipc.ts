@@ -12,11 +12,14 @@ import { mcpAddress } from "./mcp-address.js";
 import type { McpService } from "./mcp-service.js";
 
 /**
- * Where `app` connects on `port`: its own address, whose id names it, for one that connects
- * directly; the server's for a bridge, which names its app by the challenge (AIA-19).
+ * `app`'s own address while `port` listens, whose id names it (AIA-19), for one that connects
+ * directly; none for a bridge, which names its app by the challenge. Its row shows it (#2665).
  */
-const addressOf = (app: PairedApp, port: number) =>
-  mcpAddress(port, clientOf(app.kind).verifiesServer ? undefined : app.id);
+const ownAddressOf = (app: PairedApp, port: number | null) =>
+  port === null || clientOf(app.kind).verifiesServer ? null : mcpAddress(port, app.id);
+
+/** Where `app` connects on `port`: its own address, or the server's for a bridge. */
+const addressOf = (app: PairedApp, port: number) => ownAddressOf(app, port) ?? mcpAddress(port);
 
 /** AI apps as the window shows them: the service's status, with each paired app. */
 async function statusOf(service: McpService): Promise<McpStatus> {
@@ -33,6 +36,7 @@ async function statusOf(service: McpService): Promise<McpStatus> {
       connected: connected.has(app.id),
       unasked: status.unasked.has(app.id),
       addedWithKey: app.addedWithKey === true,
+      address: ownAddressOf(app, status.port),
     })),
     unlisted: connected.has(UNLISTED_APP_ID),
   };
@@ -96,6 +100,7 @@ export function mcpFeature(deps: McpDeps): CallsFeature {
                 connected: false,
                 unasked: false,
                 addedWithKey: false,
+                address: ownAddressOf(pairing.app, status.port),
               },
               address: addressOf(pairing.app, status.port),
             };

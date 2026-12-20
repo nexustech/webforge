@@ -6,6 +6,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { chromium, type Page } from "@playwright/test";
 import { heroPhoto } from "@webforge/test-utils";
 import { unzipSync } from "fflate";
+import { aiAppRow } from "./ai-apps-rows.js";
 import { editor, showUndoHistoryAtStart } from "./editor.js";
 import { needsKeychain, type WebforgeApp, waitForCanvas } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
@@ -376,6 +377,14 @@ test("Claude Code's command adds its own address, and it connects with no key (5
   expect((await client.listTools()).tools.length).toBeGreaterThan(0);
   await expect(dialog().getByText("Connected", { exact: true })).toBeVisible();
   await client.close();
+
+  // Once its setup is done, its row keeps its address, to copy again (#2665).
+  await shown.getByRole("button", { name: "Done" }).click();
+  const row = aiAppRow(dialog(), "Claude Code");
+  await expect(row.locator("dd code")).toHaveText(url);
+  await row.getByRole("button", { name: "Copy this app's address: Claude Code" }).click();
+  await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe(url);
+  await expect(row.getByRole("button", { name: "Copied" })).toBeVisible();
 });
 
 /** Adds "Another app" called `name` in AI apps…, turned on: its own address. */

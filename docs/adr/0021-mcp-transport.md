@@ -159,7 +159,7 @@ This departs from MCP's guidance by the product owner's choice. The specificatio
 
 **Upgrade.** As the server starts, each stored secret that still holds a key's hash is rewritten as the proof alone, for Claude Desktop, or deleted, for an app that connects directly. An entry that can't be read or rewritten is left for the next start, and never stops the server starting.
 
-- An app that connects directly and was paired before the change still sends to `/mcp`, so it's served as _Unlisted AI app_. Its row in AI apps says so, and says to add it again.
+- An app that connects directly and was paired before the change still sends to `/mcp`, so it's served as _Unlisted AI app_. Its row in AI apps says so, and shows its own address to set it up with (#2665). Once it connects at that address, which only its row and its setup show, it is no longer marked, and its row says whether it's connected.
 - A Claude Desktop extension installed before the change keeps working only if its pairing is still listed and its _Key_ setting held a well-formed key. Its bridge sends that key, which the server ignores, and is named by its checked connection.
 - Any other old extension has to be installed again from a new pairing. An old bridge whose _Key_ setting was empty or malformed says Webforge didn't take the key, before it sends anything: the trial's case. One whose pairing is no longer listed takes "not paired" for another program answering. Only a bridge built with this change says to add the app again.
 - A new pairing's extension, whose version is newer, replaces the old one in Claude Desktop.

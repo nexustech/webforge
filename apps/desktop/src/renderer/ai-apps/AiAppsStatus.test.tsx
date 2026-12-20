@@ -19,6 +19,7 @@ const app = (name: string, connected: boolean, unasked = false) => ({
   connected,
   unasked,
   addedWithKey: false,
+  address: null,
 });
 
 describe("the title bar's AI apps status (4.9)", () => {

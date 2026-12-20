@@ -18,10 +18,14 @@ export const aiApps = {
     "While this is on, any program on this computer can read and change the site you have open, without being added here. While one is connected, the title bar shows it as Unlisted AI app, and {appName} asks you before each of its changes.",
   // Under Let AI apps connect while it's on (#1624): where apps reach it, to copy.
   "aiApps.address": "Address for AI apps",
+  // What it's still for once each added app's row shows its own address (#2665).
   "aiApps.address.hint":
-    "An app set up at this address, without being added, connects as Unlisted AI app. An app you add has its own address, shown when you add it: if one stops connecting, remove it, add it again, and use the address it then shows.",
+    "An app set up at this address without being added connects as Unlisted AI app, and {appName} asks you before each of its changes. An app you've added has its own address, in its row below: use that one. Claude Desktop uses its extension instead.",
   // The button beside the address under the switch, apart from an added app's own (#2653).
   "aiApps.address.copy": "Copy the address",
+  // The name of the button beside an added app's own address in its row (#2665), which shows
+  // aiApps.added.copyAddress: named with its app, as each row has one (UI rules §8.3).
+  "aiApps.row.copyAddress": "Copy this app's address: {name}",
   // On, but with no address: the port couldn't be had (#1624).
   "aiApps.notListening":
     "{appName} couldn't start listening for AI apps, so nothing can connect. Turn “Let AI apps connect” off, then on again.",
@@ -37,9 +41,10 @@ export const aiApps = {
   "aiApps.status.connected": "Connected",
   "aiApps.status.idle": "Not connected",
   "aiApps.status.waiting": "Not connected yet",
-  // An app added with a key before AIA-19 (#2653): it connects as Unlisted AI app now.
+  // An app added with a key before AIA-19 (#2653): it connects as Unlisted AI app until it's set
+  // up with its own address, in its row while AI apps listens (#2665).
   "aiApps.status.addedWithKey":
-    "Added before this version: remove it and add it again to see when it connects",
+    "Added before this version: set it up with its own address to see when it connects",
   // Whatever reaches {appName} without a listed app's address or extension (AIA-19).
   "aiApps.unlisted": "Unlisted AI app",
   // What an app Webforge doesn't have is told, which its app may show (#2651).

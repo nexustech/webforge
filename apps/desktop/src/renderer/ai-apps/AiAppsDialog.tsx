@@ -3,6 +3,7 @@ import {
   Check,
   Checkbox,
   ConfirmDialog,
+  cn,
   Dialog,
   DialogCancel,
   DialogCloseButton,
@@ -60,7 +61,8 @@ export type AiAppsDialogProps = {
 
 /**
  * An app's status in words. One added with a key before AIA-19 connects as *Unlisted AI app*, so
- * its row can't say whether it's connected: it says to add it again (#2653).
+ * its row can't say whether it's connected (#2653): it says to set it up with its own address,
+ * shown in its row (#2665).
  */
 const statusText = (app: AppStatus) =>
   app.addedWithKey
@@ -84,11 +86,14 @@ function CopyRow({
   label,
   value,
   copyLabel,
+  copyName,
   onCopy,
 }: {
   readonly label: string;
   readonly value: string;
   readonly copyLabel: string;
+  /** The button's name, where its label alone would be another row's too: the label, and more. */
+  readonly copyName?: string | undefined;
   readonly onCopy: () => void;
 }) {
   return (
@@ -96,7 +101,7 @@ function CopyRow({
       <dt>{label}</dt>
       <dd className="contents">
         <code className="break-all font-mono select-text">{value}</code>
-        <Button variant="outline" size="sm" onClick={onCopy}>
+        <Button variant="outline" size="sm" aria-label={copyName} onClick={onCopy}>
           {copyLabel}
         </Button>
       </dd>
@@ -122,16 +127,12 @@ function SetupSteps({
   return (
     <>
       {/* The address the command holds, as a value too (#1624), for an app set up by hand. */}
-      <dl className="mt-2 grid grid-cols-[auto_1fr_auto] items-center gap-2 text-sm">
-        <CopyRow
-          label={t("aiApps.added.address")}
-          value={shown.address}
-          copyLabel={
-            copied === "address" ? t("aiApps.added.copied") : t("aiApps.added.copyAddress")
-          }
-          onCopy={() => onCopy("address", shown.address)}
-        />
-      </dl>
+      <AppAddress
+        className="mt-2"
+        address={shown.address}
+        copied={copied === "address"}
+        onCopy={(address) => onCopy("address", address)}
+      />
       <h4 className="mt-2 text-sm font-medium">{setup.title()}</h4>
       <ol className="mt-1 flex list-decimal flex-col gap-3 pl-5 text-sm">
         {setup.steps(shown.address).map((step, index) => {
@@ -198,6 +199,38 @@ function AddressLine({
         <p className="text-sm text-muted-foreground">{t("aiApps.address.hint")}</p>
       )}
     </section>
+  );
+}
+
+/**
+ * An added app's own address, to copy: in its setup, and in its row (#2665), to give the app again
+ * if it stops connecting or was added before AIA-19. In a row, where each app has one, its button is
+ * named with its app `name` too (UI rules §8.3).
+ */
+function AppAddress({
+  name,
+  address,
+  copied,
+  onCopy,
+  className,
+}: {
+  readonly name?: string;
+  readonly address: string;
+  readonly copied: boolean;
+  readonly onCopy: (address: string) => void;
+  readonly className?: string;
+}) {
+  return (
+    <dl className={cn("grid grid-cols-[auto_1fr_auto] items-center gap-2 text-sm", className)}>
+      <CopyRow
+        label={t("aiApps.added.address")}
+        value={address}
+        copyLabel={copied ? t("aiApps.added.copied") : t("aiApps.added.copyAddress")}
+        // Its name holds what it shows (WCAG 2.5.3): Copied names itself.
+        copyName={copied || name === undefined ? undefined : t("aiApps.row.copyAddress", { name })}
+        onCopy={() => onCopy(address)}
+      />
+    </dl>
   );
 }
 
@@ -458,14 +491,31 @@ export function AiAppsDialog({
                   {status.apps.map((app) => (
                     <li key={app.id} className="flex flex-col gap-1">
                       <div className="flex items-center justify-between gap-2">
-                        <span>
+                        {/* A long name wraps, in the row and its button, rather than pushing the
+                            dialog wider than the window (#2665). */}
+                        <span className="min-w-0 [overflow-wrap:anywhere]">
                           <span className="font-medium">{app.name}</span>{" "}
                           <span className="text-sm text-muted-foreground">{statusText(app)}</span>
                         </span>
-                        <Button variant="outline" size="sm" onClick={() => pairing.askRemove(app)}>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-auto min-h-7 max-w-1/2 whitespace-normal py-1 text-right [overflow-wrap:anywhere]"
+                          onClick={() => pairing.askRemove(app)}
+                        >
                           {t("aiApps.remove", { name: app.name })}
                         </Button>
                       </div>
+                      {/* Its own address, for one that connects directly while it listens
+                          (#2665); not while its setup above shows the same. */}
+                      {app.address === null || shown?.id === app.id ? null : (
+                        <AppAddress
+                          name={app.name}
+                          address={app.address}
+                          copied={copiedLine === app.address}
+                          onCopy={pairing.copyLine}
+                        />
+                      )}
                       {/* On until it's unticked, for the open site (UA-9): it follows main's
                           answer, so a tick that isn't saved leaves it as it was. */}
                       {siteOpen ? (
