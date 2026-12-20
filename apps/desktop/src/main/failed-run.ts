@@ -1,11 +1,13 @@
-/** A failed export's or publish's outcome, as the export worker reports it. */
-type FailedOutcome<Code extends string> = {
-  readonly code: Code;
-  /** The title of the page to fix, for `reserved-name`. */
-  readonly page?: string | undefined;
-  /** The id of the Media image to replace, for `unreadable-image`. */
-  readonly image?: string | undefined;
-};
+import type { ExportOutcome, PublishOutcome } from "../shared/export-worker-protocol.js";
+
+/**
+ * A failed export's or publish's outcome, as the export worker reports it: its page and image as
+ * the protocol has them, its code each run's own.
+ */
+type FailedOutcome<Code extends string> = { readonly code: Code } & Pick<
+  Extract<ExportOutcome | PublishOutcome, { type: "failed" }>,
+  "page" | "image"
+>;
 
 /**
  * What the renderer is told of a failed export or publish (#2632): its code as the reason, and the
