@@ -7,7 +7,7 @@ type Navigation = {
 };
 
 /** The editor's page, as the installed app shows it. */
-export const EDITOR_PAGE = "webforge-app://editor/index.html?theme=dark";
+const EDITOR_PAGE = "webforge-app://editor/index.html?theme=dark";
 
 /** A window whose `webContents` keeps its listeners by event, and can fire them. */
 export function fakePageWindow() {
