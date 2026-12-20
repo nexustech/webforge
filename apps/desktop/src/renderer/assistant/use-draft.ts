@@ -106,10 +106,14 @@ function cancelWriting(writing: { current: Writing | null }) {
   const under = writing.current;
   if (under === null) return;
   writing.current = null;
-  // Started in the chain, so a stand-in whose call isn't a promise can't throw here.
-  Promise.resolve()
-    .then(() => under.api.cancelDraft(under.sessionId, under.id))
-    .catch((error: unknown) => reportFailure("assistant.cancelDraft", error));
+  const failed = (error: unknown) => reportFailure("assistant.cancelDraft", error);
+  // Sent now, not in a later task: a draft asked for straight after reaches main behind it, so
+  // the site is free for it (#2660).
+  try {
+    Promise.resolve(under.api.cancelDraft(under.sessionId, under.id)).catch(failed);
+  } catch (error) {
+    failed(error);
+  }
 }
 
 /**

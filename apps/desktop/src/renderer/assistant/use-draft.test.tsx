@@ -78,8 +78,12 @@ describe("a draft's Cancel (#2660)", () => {
     await act(() => {
       void hook.result.current.ask({ ...REWRITE, how: "friendlier" });
     });
-    await vi.waitFor(() => expect(api.cancelDraft).toHaveBeenCalledWith(SESSION, idOf(0)));
+    expect(api.cancelDraft).toHaveBeenCalledWith(SESSION, idOf(0));
     expect(idOf(1)).not.toBe(idOf(0));
     expect(api.cancelDraft).toHaveBeenCalledTimes(1);
+    // The Cancel goes before the next draft, so main has freed the site when that one comes.
+    const [cancelled] = vi.mocked(api.cancelDraft).mock.invocationCallOrder;
+    const [, second] = vi.mocked(api.draft).mock.invocationCallOrder;
+    expect(cancelled).toBeLessThan(second ?? 0);
   });
 });
