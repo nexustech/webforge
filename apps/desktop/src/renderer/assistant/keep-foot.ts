@@ -39,23 +39,22 @@ type KeepFoot<T extends HTMLElement> = {
  * its foot, so the panel drawn again with a conversation in it (its tab switched back to, the
  * site's window reopened) shows the conversation's end.
  *
- * Growth and less room never move `scrollTop`; a person does. So a drawing that finds it scrolled
- * since it was last read leaves it alone: a PageUp, then a reply's delta drawn before the browser's
- * `scroll` event at its next frame.
+ * A person's scroll (the wheel, a key, the scrollbar) is the browser's to apply, and it comes to
+ * the page with its `scroll` event in one rendering update, so no drawing falls between the two.
+ * Where it is now, not how it got there, is what's read: the browser also moves `scrollTop` itself,
+ * to keep it in range or keep what's in view where it was, as the box under it shrinks after a send.
  */
 export function useKeepFoot<T extends HTMLElement>(): KeepFoot<T> {
   const ref = useRef<T>(null);
-  // Where it was when last read; none until then, and while it isn't drawn.
-  const last = useRef<{ readonly atFoot: boolean; readonly top: number } | undefined>(undefined);
+  // Whether it was at its foot when last read: so it counts until then, and while it isn't drawn.
+  const wasAtFoot = useRef(true);
   const read = () => {
     const shown = ref.current;
-    last.current = shown === null ? undefined : { atFoot: atFoot(shown), top: shown.scrollTop };
+    wasAtFoot.current = shown === null || atFoot(shown);
   };
   useLayoutEffect(() => {
     const shown = ref.current;
-    const before = last.current;
-    const following = before === undefined || (before.atFoot && shown?.scrollTop === before.top);
-    if (shown !== null && following && !atFoot(shown)) {
+    if (shown !== null && wasAtFoot.current && !atFoot(shown)) {
       shown.scrollTop = shown.scrollHeight;
     }
     read();

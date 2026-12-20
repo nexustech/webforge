@@ -106,14 +106,6 @@ describe("useKeepFoot following a reply (#2663)", () => {
     expect(shown.scrollTop).toBe(700);
   });
 
-  it("leaves a scroll up alone that a drawing comes before the browser has said so", () => {
-    const { shown, holding } = drawn(300);
-    // PageUp: the position moves now, its `scroll` event comes at the next frame.
-    shown.scrollTop = 100;
-    holding(700);
-    expect(shown.scrollTop).toBe(100);
-  });
-
   it("doesn't move it when it's still at its foot", () => {
     const { shown, holding } = drawn(300);
     holding(502);
