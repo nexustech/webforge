@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { DraftRequest } from "../../shared/ipc/assistant.js";
-import type { EndpointResult } from "./assistant-providers.js";
+import { type EndpointResult, OPENROUTER_BASE_URL } from "./assistant-providers.js";
 import { createAssistantReplies } from "./assistant-replies.js";
 import type { ChatEndpoint } from "./chat-client.js";
-import { cuttingServer, json, OPENROUTER_URL } from "./cut-call.test-helper.js";
+import { cuttingServer, json } from "./cut-call.test-helper.js";
 
 const PROJECT = "3f1b7c9e-0000-4000-8000-000000000001";
 const SESSION = "session";
@@ -37,7 +37,15 @@ function setUp(options: {
       if (signal.aborted) throw signal.reason;
       return options.answer?.(signal) ?? new Response("");
     }) as unknown as typeof fetch);
-  const settings = { read: vi.fn(), addCost: vi.fn(async (_usd: number) => undefined) };
+  const settings = {
+    read: vi.fn(),
+    addCost: vi.fn(async (_usd: number) => ({
+      spentUsd: 0,
+      limitUsd: 5,
+      warned: false,
+      reached: false,
+    })),
+  };
   const endpoint = vi.fn(
     options.endpointResult ??
       (async () => ({
@@ -59,7 +67,7 @@ function setUp(options: {
       return { status: "ok", project: PROJECT };
     },
     endpoint,
-    settings: settings as unknown as Parameters<typeof createAssistantReplies>[0]["settings"],
+    settings,
     held: {
       applying: (project) => options.applying === true && project === PROJECT,
       hold: vi.fn(),
@@ -67,7 +75,6 @@ function setUp(options: {
       forget: vi.fn(),
       dropStale: vi.fn(),
     },
-    lookupDelaysMs: [0, 0],
   });
   return { replies, endpoint, fetchFn, signals, settings };
 }
@@ -255,18 +262,13 @@ describe("a draft's time (#2660)", () => {
 
 describe("a cancelled draft's cost (#2670)", () => {
   const OPENROUTER: ChatEndpoint = {
-    baseUrl: OPENROUTER_URL,
+    baseUrl: OPENROUTER_BASE_URL,
     key: "sk-or-v1-test",
     openRouter: { title: "Webforge", allowRetaining: false },
   };
   const target =
     (endpoint: ChatEndpoint): (() => Promise<EndpointResult>) =>
-    async () => ({
-      status: "ok",
-      endpoint,
-      model: "a/model",
-      pricesUsd: { prompt: 0.000_003, completion: 0.000_015 },
-    });
+    async () => ({ status: "ok", endpoint, model: "a/model" });
 
   it("counts what OpenRouter billed for a draft cancelled part-way (the bug)", async () => {
     const server = cuttingServer();

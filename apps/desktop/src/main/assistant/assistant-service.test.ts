@@ -290,13 +290,14 @@ describe("the assistant's service (6.9a, ADR 0026)", () => {
   });
 
   it("gives a cut call's estimate the chosen model's prices, as listed or kept (#2670)", async () => {
-    const prices = { prompt: 0.000_003, completion: 0.000_015 };
+    const pricesUsd = { prompt: 0.000_003, completion: 0.000_015 };
+    const priced = { status: "ok", endpoint: { pricesUsd } };
     const first = await ready();
-    expect(await first.service.endpoint()).toMatchObject({ status: "ok", pricesUsd: prices });
+    expect(await first.service.endpoint()).toMatchObject(priced);
     // Kept with the chosen model: there after a restart, before any list.
     const kept = setUp({ project: PROJECT, dir: first.dir });
     await kept.service.signIn("browser");
-    expect(await kept.service.endpoint()).toMatchObject({ status: "ok", pricesUsd: prices });
+    expect(await kept.service.endpoint()).toMatchObject(priced);
 
     // A model chosen before they were kept has none until its list is read again, then the list's,
     // without being chosen again.
@@ -307,10 +308,9 @@ describe("the assistant's service (6.9a, ADR 0026)", () => {
     const old = setUp({ project: PROJECT, dir: first.dir });
     await old.service.signIn("browser");
     const unpriced = await old.service.endpoint();
-    expect(unpriced.status).toBe("ok");
-    expect(unpriced).not.toHaveProperty("pricesUsd");
+    expect(unpriced.status === "ok" && unpriced.endpoint).not.toHaveProperty("pricesUsd");
     await old.service.models();
-    expect(await old.service.endpoint()).toMatchObject({ status: "ok", pricesUsd: prices });
+    expect(await old.service.endpoint()).toMatchObject(priced);
   });
 
   it("turning off models that may keep requests clears one that may (AIA-7)", async () => {

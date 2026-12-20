@@ -1,7 +1,6 @@
 import { z } from "zod";
-import type { ModelPrices } from "../../shared/ipc/assistant.js";
 import { OPENROUTER_BASE_URL } from "./assistant-providers.js";
-import type { ChatEndpoint, ChatRequest, ChatResult } from "./chat-client.js";
+import type { ChatEndpoint, ChatResult, CutCall } from "./chat-client.js";
 
 /**
  * The cost of a model call that ended part-way (#2670): by Cancel or Stop, a time limit, or a
@@ -20,6 +19,9 @@ type CutResult = Extract<ChatResult, { status: "aborted" | "failed" }>;
  */
 const LOOKUP_DELAYS_MS: readonly number[] = [0, 2_000, 5_000, 15_000, 40_000];
 
+/** How long one try may take: one that hangs counts as failed, so the estimate still follows. */
+const LOOKUP_TRY_MS = 10_000;
+
 /**
  * Tokens per character in the estimate. Text runs at about 4 characters a token; 3 counts more
  * rather than less.
@@ -33,14 +35,15 @@ const generationSchema = z.looseObject({
 
 export type CutCostOptions = {
   readonly fetchFn: typeof fetch;
-  /** Where the call went, with the key it went with: a Turn off since doesn't stop the lookup. */
+  /**
+   * Where the call went, with the key it went with (a Turn off since doesn't stop the lookup) and
+   * the model's prices.
+   */
   readonly endpoint: ChatEndpoint;
-  /** What was asked: the estimate's prompt and its most tokens. */
-  readonly request: Pick<ChatRequest, "messages" | "tools" | "maxTokens">;
-  /** The model's price per token, where known. */
-  readonly prices: ModelPrices | undefined;
   /** Tests' waits between tries. */
   readonly delaysMs?: readonly number[];
+  /** Tests' limit on one try. */
+  readonly tryMs?: number;
 };
 
 /**
@@ -65,15 +68,13 @@ export async function costOfCut(
   const { endpoint } = options;
   if (endpoint.openRouter === undefined) return null;
   if (cut.generationId !== null && endpoint.key !== undefined) {
-    const recorded = await generationCost(
-      options.fetchFn,
-      cut.generationId,
-      endpoint.key,
-      options.delaysMs ?? LOOKUP_DELAYS_MS,
-    );
+    const recorded = await generationCost(options.fetchFn, cut.generationId, endpoint.key, {
+      delaysMs: options.delaysMs ?? LOOKUP_DELAYS_MS,
+      tryMs: options.tryMs ?? LOOKUP_TRY_MS,
+    });
     if (recorded !== null) return recorded;
   }
-  return result.status === "aborted" || cut.streamed ? estimate(options) : null;
+  return result.status === "aborted" || cut.streamed ? estimate(cut, endpoint) : null;
 }
 
 /**
@@ -99,14 +100,17 @@ async function generationCost(
   fetchFn: typeof fetch,
   id: string,
   key: string,
-  delaysMs: readonly number[],
+  { delaysMs, tryMs }: { readonly delaysMs: readonly number[]; readonly tryMs: number },
 ): Promise<number | null> {
   for (const delay of delaysMs) {
     if (delay > 0) await wait(delay);
+    // Node's timeout signal doesn't keep the app open either.
+    const signal = AbortSignal.timeout(tryMs);
     let response: Response;
     try {
       response = await fetchFn(`${OPENROUTER_BASE_URL}/generation?id=${encodeURIComponent(id)}`, {
         headers: { authorization: `Bearer ${key}`, accept: "application/json" },
+        signal,
       });
     } catch {
       continue;
@@ -118,6 +122,7 @@ async function generationCost(
       return null;
     }
     try {
+      // The body too is read within the try's time: a timed-out read throws, as no record.
       const recorded = generationSchema.safeParse(await response.json());
       return recorded.success ? recorded.data.data.total_cost : null;
     } catch {
@@ -127,14 +132,14 @@ async function generationCost(
   return null;
 }
 
-/** The estimate (see {@link costOfCut}); null without the model's prices. */
-function estimate({ request, prices }: CutCostOptions): number | null {
+/**
+ * The estimate (see {@link costOfCut}), from the whole request as sent, which counts a little
+ * more than its prompt; null without the model's prices.
+ */
+function estimate(cut: CutCall, { pricesUsd: prices }: ChatEndpoint): number | null {
   if (prices === undefined) return null;
-  const promptChars =
-    JSON.stringify(request.messages).length +
-    (request.tools === undefined ? 0 : JSON.stringify(request.tools).length);
   return (
-    Math.ceil(promptChars / CHARS_PER_TOKEN) * prices.prompt + request.maxTokens * prices.completion
+    Math.ceil(cut.promptChars / CHARS_PER_TOKEN) * prices.prompt + cut.maxTokens * prices.completion
   );
 }
 

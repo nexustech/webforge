@@ -2,7 +2,6 @@ import { DESIGN_GUIDANCE, EXAMPLES_RULE, UNTRUSTED_SITE_TEXT } from "@webforge/c
 import type {
   AssistantErrorCode,
   ConversationTurn,
-  ModelPrices,
   QuestionAnswer,
   ReplyLink,
   ReplyQuestion,
@@ -120,10 +119,6 @@ export type ReplyOptions = {
   readonly staged?: boolean;
   /** Adds a model call's cost to the month; whether its limit is reached now (§5). */
   readonly addCost: (usd: number) => Promise<boolean>;
-  /** The model's price per token, where known: a cut call's cost is estimated from it (#2670). */
-  readonly prices?: ModelPrices;
-  /** Tests' waits between tries at a cut call's cost. */
-  readonly lookupDelaysMs?: readonly number[];
   readonly onText: (delta: string) => void;
   readonly onTool: (call: ToolEvent) => void;
   /**
@@ -266,25 +261,18 @@ export async function runReply(options: ReplyOptions): Promise<ReplyOutcome> {
 
     // A stalled stream ends the call, as Stop does, but as `offline`. A server may have longer to
     // send its first chunk: one on the local network reads the prompt first (#2650).
-    const request = { model: options.model, messages, tools, maxTokens: REPLY_CAPS.maxTokens };
     const result = await streamChatWithin(
       options.fetchFn,
       options.endpoint,
-      { ...request, signal },
+      { model: options.model, messages, tools, maxTokens: REPLY_CAPS.maxTokens, signal },
       options.onText,
       { idleMs: options.idleMs ?? IDLE_MS },
     );
     if (result.status !== "done") {
       // Cut part-way, the call may be billed all the same: counted in the background, so Stop
       // doesn't wait (#2670). The reply's own cost is its finished calls'.
-      void countCut(result, {
-        fetchFn: options.fetchFn,
-        endpoint: options.endpoint,
-        request,
-        prices: options.prices,
-        ...(options.lookupDelaysMs === undefined ? {} : { delaysMs: options.lookupDelaysMs }),
-        addCost: options.addCost,
-      });
+      const { fetchFn, endpoint, addCost } = options;
+      void countCut(result, { fetchFn, endpoint, addCost });
       if (result.status === "aborted") return signal.aborted ? done("stopped") : failed("offline");
       return failed(result.error);
     }

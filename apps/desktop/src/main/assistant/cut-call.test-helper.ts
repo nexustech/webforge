@@ -1,8 +1,5 @@
 import { vi } from "vitest";
 
-/** OpenRouter's address, as its endpoint has it. */
-export const OPENROUTER_URL = "https://openrouter.ai/api/v1";
-
 /** The generation id the fake server gives each model call. */
 export const GENERATION_ID = "gen-cut-1";
 

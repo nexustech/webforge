@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { AssistantErrorCode } from "../../shared/ipc/assistant.js";
+import type { AssistantErrorCode, ModelPrices } from "../../shared/ipc/assistant.js";
 
 /**
  * The assistant's one model client (6.9a, ADR 0026 §1–§2): OpenAI-compatible Chat Completions,
@@ -56,6 +56,11 @@ export type ChatEndpoint = {
         readonly allowRetaining: boolean;
       }
     | undefined;
+  /**
+   * The model's price per token, where known: what a call cut part-way is estimated from when
+   * OpenRouter can't say what it billed (#2670).
+   */
+  readonly pricesUsd?: ModelPrices | undefined;
 };
 
 export type ChatRequest = {
@@ -80,6 +85,9 @@ export type CutCall = {
   readonly costUsd: number | null;
   /** Whether any text or tool call was streamed. */
   readonly streamed: boolean;
+  /** What the estimate goes by: the request's length, and the most tokens it asked for. */
+  readonly promptChars: number;
+  readonly maxTokens: number;
 };
 
 /** How the model call ended. */
@@ -116,8 +124,8 @@ const TEXT_MAX_CHARS = 200_000;
 
 /** One streamed chunk: only what the client reads, and anything else a server adds let through. */
 const chunkSchema = z.looseObject({
-  /** OpenRouter's generation id, on each chunk. */
-  id: z.string().max(200).nullish(),
+  /** OpenRouter's generation id, on each chunk; one it can't use, from another server, ignored. */
+  id: z.string().max(200).nullish().catch(undefined),
   choices: z
     .array(
       z.looseObject({
@@ -247,12 +255,13 @@ export async function streamChat(
   if (endpoint.key !== undefined && !keySafeAt(endpoint.baseUrl)) {
     return { status: "failed", error: "insecure-server" };
   }
+  const body = JSON.stringify(bodyFor(endpoint, request));
   let response: Response;
   try {
     response = await fetchFn(`${endpoint.baseUrl}/chat/completions`, {
       method: "POST",
       headers: headersFor(endpoint),
-      body: JSON.stringify(bodyFor(endpoint, request)),
+      body,
       signal: request.signal ?? null,
     });
   } catch {
@@ -277,17 +286,24 @@ export async function streamChat(
   // From here the server has the call, and may bill it however it ends (#2670).
   let generationId = response.headers.get("x-generation-id");
   let streamed = false;
-  const cut = (): CutCall => ({ generationId, costUsd: usage.costUsd, streamed });
+  const cut = (): CutCall => ({
+    generationId,
+    costUsd: usage.costUsd,
+    streamed,
+    promptChars: body.length,
+    maxTokens: request.maxTokens,
+  });
   const failed = (error: AssistantErrorCode): ChatResult => ({
     status: "failed",
     error,
     cut: cut(),
   });
+  const stopped = (): ChatResult => ({ status: "aborted", text, cut: cut() });
   try {
     for await (const data of sseData(response.body)) {
       // Stop: read nothing more, even from a server that goes on sending. Leaving the loop
       // cancels the stream.
-      if (aborted()) return { status: "aborted", text, cut: cut() };
+      if (aborted()) return stopped();
       request.onActivity?.();
       if (data === "[DONE]") break;
       let json: unknown;
@@ -333,9 +349,9 @@ export async function streamChat(
       }
     }
   } catch {
-    return aborted() ? { status: "aborted", text, cut: cut() } : failed("offline");
+    return aborted() ? stopped() : failed("offline");
   }
-  if (aborted()) return { status: "aborted", text, cut: cut() };
+  if (aborted()) return stopped();
 
   const toolCalls: ChatToolCall[] = [...calls.entries()]
     .sort(([a], [b]) => a - b)

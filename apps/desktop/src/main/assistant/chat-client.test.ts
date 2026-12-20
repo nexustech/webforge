@@ -212,7 +212,13 @@ describe("the assistant's model client (6.9a, ADR 0026 §1–§2)", () => {
       status: "failed",
       error: "no-credit",
       // Taken by the server, it may be billed (#2670).
-      cut: { generationId: null, costUsd: null, streamed: true },
+      cut: {
+        generationId: null,
+        costUsd: null,
+        streamed: true,
+        promptChars: expect.any(Number),
+        maxTokens: 4096,
+      },
     });
     const nameless = provider(
       () =>
@@ -264,7 +270,14 @@ describe("the assistant's model client (6.9a, ADR 0026 §1–§2)", () => {
     ).toEqual({
       status: "aborted",
       text: "We ",
-      cut: { generationId: "gen-header", costUsd: null, streamed: true },
+      cut: {
+        generationId: "gen-header",
+        costUsd: null,
+        streamed: true,
+        // The request as sent, for the estimate.
+        promptChars: JSON.stringify(bodyFor(OPENROUTER, REQUEST)).length,
+        maxTokens: 4096,
+      },
     });
 
     // Its usage streamed just before it was cut, and its id only on its chunks.
@@ -293,6 +306,15 @@ describe("the assistant's model client (6.9a, ADR 0026 §1–§2)", () => {
     ).toMatchObject({
       status: "aborted",
       cut: { generationId: "gen-chunk", costUsd: 0.003, streamed: false },
+    });
+
+    // Another server's id that can't be a generation's is ignored, not a failure.
+    const numbered = provider(
+      () => new Response(sse([{ id: 12345, ...delta("Hi") }, { id: "x".repeat(300) }, "[DONE]"])),
+    );
+    expect(await streamChat(numbered.fetchFn, OLLAMA, REQUEST, () => undefined)).toMatchObject({
+      status: "done",
+      text: "Hi",
     });
 
     // An error before anything came: taken, but nothing streamed.

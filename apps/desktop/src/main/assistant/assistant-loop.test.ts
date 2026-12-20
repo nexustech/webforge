@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ToolClient, ToolEvent } from "./assistant-calls.js";
 import { applyHeld } from "./assistant-held-apply.js";
 import { REPLY_CAPS, type ReplyOptions, runReply } from "./assistant-loop.js";
-import { cuttingServer, OPENROUTER_URL } from "./cut-call.test-helper.js";
+import { OPENROUTER_BASE_URL } from "./assistant-providers.js";
+import { cuttingServer } from "./cut-call.test-helper.js";
 
 /** One model call as the fake model answers it: text, tool calls, how it ends, what it cost. */
 type Call = {
@@ -1166,7 +1167,7 @@ describe("the assistant checks its work (5.18, OL-3)", () => {
 
 describe("a stopped reply's cost (#2670)", () => {
   const OPENROUTER = {
-    baseUrl: OPENROUTER_URL,
+    baseUrl: OPENROUTER_BASE_URL,
     key: "sk-or-v1-test",
     openRouter: { title: "Webforge", allowRetaining: false },
   };
@@ -1187,8 +1188,6 @@ describe("a stopped reply's cost (#2670)", () => {
         fetchFn: server.fetchFn,
         endpoint,
         signal: stop.signal,
-        prices: { prompt: 0.000_003, completion: 0.000_015 },
-        lookupDelaysMs: [0],
       },
     );
     await vi.waitFor(() => expect(server.chats).toHaveLength(2));
@@ -1229,7 +1228,6 @@ describe("a stopped reply's cost (#2670)", () => {
         fetchFn: server.fetchFn,
         endpoint: OPENROUTER,
         idleMs: 20,
-        lookupDelaysMs: [0],
       },
     );
     expect(outcome).toMatchObject({ status: "failed", error: "offline" });
