@@ -314,7 +314,7 @@ export function AssistantPanel(props: AssistantPanelProps) {
       </p>
       {refused === undefined ? null : (
         <div className="flex flex-col gap-1 px-3 pb-1">
-          <p role="alert" className="m-0 text-xs text-destructive-text">
+          <p role="alert" className="m-0 text-xs text-destructive-text [overflow-wrap:anywhere]">
             {errorMessage(refused, status.provider)}
           </p>
           {/* The refused message stays in the box: Try Again sends it (5.20). */}

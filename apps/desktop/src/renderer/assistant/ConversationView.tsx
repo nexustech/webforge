@@ -132,7 +132,7 @@ function Turn({
           <p className="m-0 text-xs text-muted-foreground">{t(`assistant.stop.${turn.stop}`)}</p>
         ) : null}
         {turn.state === "failed" ? (
-          <p role="alert" className="m-0 text-xs text-destructive-text">
+          <p role="alert" className="m-0 text-xs text-destructive-text [overflow-wrap:anywhere]">
             {errorMessage(turn.error, provider)}
           </p>
         ) : null}

@@ -86,7 +86,7 @@ export function ModelSection({ status, api, onStatus }: ModelSectionProps) {
       ) : models === undefined ? (
         <Loading className="items-start text-xs">{t("assistant.loading")}</Loading>
       ) : typeof models === "string" ? (
-        <p role="alert" className="m-0 text-xs text-destructive-text">
+        <p role="alert" className="m-0 text-xs text-destructive-text [overflow-wrap:anywhere]">
           {errorMessage(models, status.provider)}
         </p>
       ) : (

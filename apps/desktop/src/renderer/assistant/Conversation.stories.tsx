@@ -110,10 +110,13 @@ export const LocalServerDidntAnswer: Story = panel([UNANSWERED], {
   onLocalNetwork: true,
 });
 
-/** The same from a server with a long name on the local network: the message wraps in the panel. */
+/**
+ * The same from a server with a long name, all one word, on the local network: the message wraps
+ * inside the panel, with no sideways scroll.
+ */
 export const LocalServerLongName: Story = panel([UNANSWERED], {
   kind: "server",
-  baseUrl: "http://the-office-workstation-under-the-stairs.local:8080/v1",
+  baseUrl: "http://theofficeworkstationunderthestairsbythebakerysbackdoor.local:8080/v1",
   hasKey: false,
   onLocalNetwork: true,
 });
