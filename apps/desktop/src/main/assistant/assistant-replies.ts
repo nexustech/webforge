@@ -89,6 +89,13 @@ export type AssistantReplies = Pick<
   RepliesForHeld & {
     /** Each site's conversation, by project id: in memory only, never written anywhere (§6). */
     readonly conversations: Map<string, ConversationTurn[]>;
+    /**
+     * Ends every draft and reply under way, as their Cancel and Stop do (#2671): as the site closes
+     * or another opens over it, and as the window's page goes. No Cancel comes from a page that's
+     * gone, and a draft from a model on this computer has no time limit (#2660): left running, it
+     * would hold its site's one draft for many minutes.
+     */
+    endAll(): void;
   };
 
 /** The assistant's replies, by site. */
@@ -102,6 +109,11 @@ export function createAssistantReplies(options: AssistantRepliesOptions): Assist
    * once the checks have passed, its site. A site has one at a time.
    */
   const drafts = new Map<string, Drafting>();
+  /**
+   * The messages sent whose checks are still running, by the Stop each reply will have: a page that
+   * goes meanwhile ends them before their reply starts (#2671).
+   */
+  const starting = new Set<AbortController>();
   /** The replies under way, by their id: Stop aborts one. A site has one at a time. */
   const replies = new Map<string, { readonly project: string; readonly stop: AbortController }>();
   /**
@@ -259,14 +271,24 @@ export function createAssistantReplies(options: AssistantRepliesOptions): Assist
       turns[index] = { ...rest, steps: [...rest.steps, ...steps] };
     },
     send: async (session, text, context) => {
-      const checked = await options.preflight(session);
+      // Kept before anything is awaited, as a draft is, so a page that goes during the checks
+      // ends it.
+      const stop = new AbortController();
+      starting.add(stop);
+      let checked: Preflight;
+      try {
+        checked = await options.preflight(session);
+      } finally {
+        starting.delete(stop);
+      }
       if (checked.status !== "ok") return { status: checked.status };
+      // Ended during its checks: as a server that didn't answer, as a draft's is.
+      if (stop.signal.aborted) return { status: "offline" };
       const { project } = checked;
       // One reply at a time for a site, and none while its held changes are being applied.
       if (options.held.applying(project) || replyingIn(project)) return { status: "busy" };
-      // Taken before anything is awaited, so a second message can't start a second reply.
+      // Taken before anything more is awaited, so a second message can't start a second reply.
       const replyId = randomUUID();
-      const stop = new AbortController();
       replies.set(replyId, { project, stop });
       const target = await options.endpoint();
       if (target.status !== "ok") {
@@ -380,6 +402,25 @@ export function createAssistantReplies(options: AssistantRepliesOptions): Assist
       if (reply === undefined) return;
       reply.stop.abort();
       // A command waiting for the person's yes is declined, and the reply ends after it.
+      options.cancelQuestions();
+    },
+    endAll: () => {
+      // All of them: main has one window, and a site opened over another closes it first, before
+      // the new opening is the site's (`ProjectSession.#replaceWith`). So whatever is under way
+      // when either goes is the going opening's: nothing of the next can have started yet.
+      // Let go at once, as Cancel does: the site may have another draft before these calls have
+      // settled, and each one's `finally` then leaves the new one be.
+      for (const under of drafts.values()) under.stop.abort();
+      drafts.clear();
+      // Each ends as Stop ends it, its question with it, but is the site's until it has: an ended
+      // reply's last step may still hold its changes, which would replace those of a reply started
+      // before then. Its cut call's cost is counted as Stop's is (#2670). Held changes, the safety
+      // version and the conversation stay: a reloaded panel shows them. A message still in its
+      // checks never starts its reply.
+      for (const each of starting) each.abort();
+      starting.clear();
+      if (replies.size === 0) return;
+      for (const reply of replies.values()) reply.stop.abort();
       options.cancelQuestions();
     },
     newConversation: async (session) => {
