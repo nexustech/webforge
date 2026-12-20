@@ -79,7 +79,8 @@ export function AssistantPanel(props: AssistantPanelProps) {
   // An example to try (5.21): in the box, before what's typed there now, and the box focused.
   const box = useRef<HTMLTextAreaElement>(null);
   const [focusing, setFocusing] = useState(false);
-  // The conversation keeps its last reply in view as the box under it grows (#2648).
+  // While the person is at its end, the conversation follows a reply as it's written (#2663) and
+  // keeps its last reply in view as the box under it grows (#2648).
   const conversation = useKeepFoot<HTMLDivElement>();
   useEffect(() => {
     if (tried === undefined) return;

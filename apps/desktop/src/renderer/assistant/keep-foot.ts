@@ -1,43 +1,97 @@
-import { type RefObject, useLayoutEffect, useRef } from "react";
+import { type RefCallback, useLayoutEffect, useState } from "react";
 
 /** A scrolling element's measures, as the DOM gives them. */
 type Scrolled = Pick<HTMLElement, "scrollHeight" | "scrollTop" | "clientHeight">;
 
-/** Whether `shown` is scrolled to its foot (within a pixel's rounding). */
+/**
+ * How far above its foot an element still counts as at it, in pixels (#2663): "a few", as at 125%
+ * interface text a person who scrolled to the end can be left a fraction of a pixel or two short.
+ */
+const NEAR_FOOT = 4;
+
+/** Whether `shown` is scrolled to its foot (within {@link NEAR_FOOT}). */
 export function atFoot(shown: Scrolled): boolean {
-  return shown.scrollHeight - shown.scrollTop - shown.clientHeight <= 1;
+  return shown.scrollHeight - shown.scrollTop - shown.clientHeight <= NEAR_FOOT;
 }
 
 /** Props for the element {@link useKeepFoot} keeps at its foot. */
 type KeepFoot<T extends HTMLElement> = {
-  readonly ref: RefObject<T | null>;
+  readonly ref: RefCallback<T>;
   readonly onScroll: () => void;
 };
 
 /**
- * Keeps an element at its foot as it gets shorter, when it was there (#2648): the conversation keeps
- * its last reply in view as the message box under it grows. Where it was is read as React draws
- * each change and as it's scrolled; a drawing that finds it shorter puts it back at its foot before
- * the browser paints. Not on a `ResizeObserver`'s report, which comes once per rendering update and
- * so misses a height the conversation had between two of them (a scroll and a paste in one task);
- * and not as the text changes, by when the browser has already grown the box. A reply that grows
- * doesn't move it: only a shorter element does.
+ * Keeps an element at its foot while the person is there (#2648, #2663): the conversation follows a
+ * reply as it's written, a message added and an action's result, and keeps its last reply in view
+ * as the message box under it grows. Scrolled up, it leaves the person's place alone; scrolled back
+ * to the foot, it follows again.
+ *
+ * Where it was is read as React draws each change and as it's scrolled. A drawing that finds it
+ * away from its foot, when it was there, puts it back before the browser paints, whatever moved it:
+ * more to hold or less room. It sets its own `scrollTop`, never `scrollIntoView`, so nothing around
+ * it scrolls. What it holds is followed through drawings, not a `ResizeObserver`, which reports the
+ * element's own size, once per rendering update, and so would miss a height the conversation had
+ * between two of them (a scroll and a paste in one task): in the Assistant panel, everything that
+ * adds to the conversation comes from the panel's store.
+ *
+ * Until it's first read, and while it isn't drawn (_Loading…_, a consent screen), it counts as at
+ * its foot, so the panel drawn again with a conversation in it (its tab switched back to, the
+ * site's window reopened) shows the conversation's end.
+ *
+ * A `ResizeObserver` does watch the element's own size, for the changes no drawing marks: the
+ * window made smaller, and the element shown again after it was hidden but still drawn (its column
+ * collapsed, the drawer closed). Hidden, it measures 0 and the browser may forget where it was
+ * scrolled, so it's neither read nor moved; shown again, it's put back at its foot if it was there,
+ * else where the person left it.
+ *
+ * A person's scroll (the wheel, a key, the scrollbar) is the browser's to apply, and it comes to
+ * the page with its `scroll` event in one rendering update, so no drawing falls between the two.
+ * Where it is now, not how it got there, is what's read: the browser also moves `scrollTop` itself,
+ * to keep it in range or keep what's in view where it was, as the box under it shrinks after a send.
  */
 export function useKeepFoot<T extends HTMLElement>(): KeepFoot<T> {
-  const ref = useRef<T>(null);
-  const last = useRef<{ readonly atFoot: boolean; readonly height: number } | undefined>(undefined);
+  const [kept] = useState(keeper<T>);
+  useLayoutEffect(() => kept.keep());
+  return { ref: kept.ref, onScroll: kept.read };
+}
+
+/** What {@link useKeepFoot} keeps between drawings, and what it does with it. */
+function keeper<T extends HTMLElement>() {
+  let shown: T | null = null;
+  // Where it was when last read, drawn and shown; none until then, so it counts as at its foot.
+  let last: { readonly atFoot: boolean; readonly top: number } | undefined;
+  // Whether it was hidden when last looked at: drawn, but measuring 0.
+  let hidden = false;
   const read = () => {
-    const shown = ref.current;
-    last.current =
-      shown === null ? undefined : { atFoot: atFoot(shown), height: shown.clientHeight };
+    if (shown === null || shown.clientHeight > 0) {
+      last = shown === null ? undefined : { atFoot: atFoot(shown), top: shown.scrollTop };
+    }
   };
-  useLayoutEffect(() => {
-    const shown = ref.current;
-    const before = last.current;
-    if (shown !== null && before?.atFoot === true && shown.clientHeight < before.height) {
+  const keep = () => {
+    if (shown !== null && shown.clientHeight === 0) {
+      hidden = true;
+      return;
+    }
+    if (shown !== null && last !== undefined && !last.atFoot) {
+      // Shown again, it's where the person left it.
+      if (hidden) shown.scrollTop = last.top;
+    } else if (shown !== null && !atFoot(shown)) {
       shown.scrollTop = shown.scrollHeight;
     }
+    hidden = false;
     read();
-  });
-  return { ref, onScroll: read };
+  };
+  const ref = (element: T | null) => {
+    if (element === null) return;
+    shown = element;
+    const observer = new ResizeObserver(keep);
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      shown = null;
+      last = undefined;
+      hidden = false;
+    };
+  };
+  return { ref, read, keep };
 }
