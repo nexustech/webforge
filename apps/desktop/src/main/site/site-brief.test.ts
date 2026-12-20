@@ -22,16 +22,22 @@ const brief = {
   colours: { colour: "#c62828" },
 } as const;
 
+/** The editor's page, which starting over loads again. */
+const EDITOR_PAGE = "webforge-app://editor/index.html";
+
 /** Briefs over a fake window, which records what it's sent and can start over. */
 function setUp(options: { window?: boolean; timeoutMs?: number; answerWithinMs?: number } = {}) {
   const sent: unknown[][] = [];
-  let navigate: ((details: { isMainFrame: boolean; isSameDocument: boolean }) => void) | undefined;
+  let navigate:
+    | ((details: { url: string; isMainFrame: boolean; isSameDocument: boolean }) => void)
+    | undefined;
   const window: AiWindow = {
     webContents: {
       send: (...args: unknown[]) => {
         sent.push(args);
       },
       isCrashed: () => false,
+      getURL: () => EDITOR_PAGE,
       on: (_event, listener) => {
         navigate = listener;
       },
@@ -54,7 +60,7 @@ function setUp(options: { window?: boolean; timeoutMs?: number; answerWithinMs?:
     briefs,
     sent,
     answer,
-    startOver: () => navigate?.({ isMainFrame: true, isSameDocument: false }),
+    startOver: () => navigate?.({ url: EDITOR_PAGE, isMainFrame: true, isSameDocument: false }),
   };
 }
 

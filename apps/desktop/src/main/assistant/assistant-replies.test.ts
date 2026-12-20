@@ -490,6 +490,23 @@ describe("an opening's end (#2671)", () => {
     expect(await next).toEqual({ status: "offline" });
   });
 
+  it("starts no reply for a message whose checks were still running (PR 2681's review)", async () => {
+    const checks = Promise.withResolvers<void>();
+    const { replies, fetchFn, emit } = setUp({ endpoint: LOCAL, checks: checks.promise });
+    // Sent, then the window reloads while the settings and the keychain are read.
+    const sending = replies.send(SESSION, "Make the header blue", {});
+    replies.endAll();
+    checks.resolve();
+    expect(await sending).toEqual({ status: "offline" });
+    expect(replies.replyingIn(PROJECT)).toBe(false);
+    expect(fetchFn).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
+    // The reloaded page's message isn't busy.
+    const next = await replies.send("reloaded", "Make the header blue", {});
+    expect(next).toMatchObject({ status: "sending" });
+    replies.endAll();
+  });
+
   it("ends a reply under way as stopped, and its question with it", async () => {
     const { replies, signals, emit, cancelQuestions } = setUp({
       endpoint: LOCAL,

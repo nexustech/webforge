@@ -14,6 +14,21 @@ describe("pageWatcher (#2671)", () => {
     expect(loading).toHaveBeenCalledTimes(1);
   });
 
+  it("tells nothing of a page that isn't the app's, which the window never loads (PR 2681's review)", () => {
+    const loading = vi.fn();
+    const page = fakePageWindow();
+    pageWatcher({ loading })(page.window);
+    // A picture dropped outside a drop zone, a stray link, another of the scheme's files: each is
+    // stopped by `hardenWebContents` after this event, and the page stays as it was.
+    page.navigate({ url: "file:///C:/Users/someone/Pictures/shop.jpg" });
+    page.navigate({ url: "https://example.com/" });
+    page.navigate({ url: "webforge-app://editor/help.html" });
+    expect(loading).not.toHaveBeenCalled();
+    // The same page again, its address's query aside: a reload.
+    page.navigate({ url: "webforge-app://editor/index.html?theme=light" });
+    expect(loading).toHaveBeenCalledTimes(1);
+  });
+
   it("tells of a window closed or a renderer gone", () => {
     const gone = vi.fn();
     const page = fakePageWindow();
