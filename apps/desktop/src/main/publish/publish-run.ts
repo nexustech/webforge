@@ -9,7 +9,6 @@ import {
 } from "@webforge/model";
 import { codeHash } from "@webforge/pipeline/light";
 import type { ProjectStore, VersionManifest } from "@webforge/storage";
-import type { PublishOutcome } from "../../shared/export-worker-protocol.js";
 import type { StaleReason } from "../../shared/ipc/project.js";
 import type { PublishProgress, PublishResult } from "../../shared/ipc/publish.js";
 import { publishChannels } from "../../shared/ipc/publish.js";
@@ -17,6 +16,7 @@ import type { HOST_KINDS } from "../../shared/usage.js";
 import type { AppFeature } from "../app-feature.js";
 import type { TrustedCode } from "../code-trust.js";
 import type { ExportRunner } from "../export/export-worker-client.js";
+import { failedRunResult } from "../failed-run.js";
 import { registerDomain } from "../ipc.js";
 import { logFailure } from "../log.js";
 import { createOperations, readMediaOrAbort } from "../operations.js";
@@ -148,16 +148,6 @@ type Read = {
 /** How many publishes' addresses Open remembers. */
 const LIVE_KEPT = 5;
 
-/** A failed publish's result, from the worker's outcome. */
-function failedResult(outcome: Extract<PublishOutcome, { type: "failed" }>): PublishResult {
-  return {
-    status: "failed",
-    reason: outcome.code,
-    ...(outcome.page === undefined ? {} : { page: outcome.page }),
-    ...(outcome.image === undefined ? {} : { image: outcome.image }),
-  };
-}
-
 /**
  * Publish as a feature (4.5, A12, #2003, ADR 0018), its calls: `publish:publish` and its cancel,
  * each publish by the renderer's operation id (#665), its progress sent as it goes. A republish
@@ -286,7 +276,7 @@ export function publishRunFeature(deps: PublishRunDeps): AppFeature {
                 },
               );
               if (outcome.type === "cancelled") return { status: "cancelled" };
-              if (outcome.type === "failed") return failedResult(outcome);
+              if (outcome.type === "failed") return failedRunResult(outcome);
 
               // 4. Live: when, kept apart from the versions, so the year Site Check says the site
               // shows (F-CM-8) survives deleting one. Then the version it built, from the manifest
