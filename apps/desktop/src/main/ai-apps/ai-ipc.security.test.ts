@@ -13,6 +13,7 @@ function bridge() {
     webContents: {
       send: (...args) => sent.push(args),
       isCrashed: () => false,
+      getURL: () => "webforge-app://editor/index.html",
       on: () => undefined,
     },
   };

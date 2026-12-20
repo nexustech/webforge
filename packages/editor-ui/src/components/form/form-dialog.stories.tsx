@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { reason } from "@webforge/i18n";
 import { z } from "zod";
 import { LOADING_DELAY_MS } from "../ui/loading.js";
-import { FormDialog } from "./form-dialog.js";
+import { FormDialog, type FormSaveReturn } from "./form-dialog.js";
 import type { FormSpec, FormValues } from "./form-spec.js";
 
 /** A device's name and size, each checked as it's left, Save held until both pass, as *Add device…*'s. */
@@ -107,7 +107,7 @@ const meta = {
     spec: device,
     initial: { name: "", width: "" },
     // A save that waits on nothing, unless a story's waits on main.
-    onSave: (): void | Promise<unknown> => undefined,
+    onSave: (): FormSaveReturn => undefined,
     onCancel: () => undefined,
   },
   // A dialog is drawn outside the story's root: give it a window's room.

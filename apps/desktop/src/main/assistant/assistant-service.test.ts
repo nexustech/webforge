@@ -851,6 +851,18 @@ describe("Review before applying (6.9e)", () => {
     expect(await service.applyHeld(SESSION, sent.replyId)).toEqual({ status: "nothing-held" });
   });
 
+  it("keeps held changes waiting through a reload, for the reloaded panel to apply (#2671)", async () => {
+    const { service, events } = await ready(editing());
+    await service.update({ reviewBeforeApplying: true });
+    const sent = await service.send(SESSION, "Change the hero", {});
+    if (sent.status !== "sending") throw new Error("not sent");
+    await until(() => expect(events.at(-1)?.type).toBe("reply-done"));
+    // The window reloads: the same opening, its page new.
+    service.endAll();
+    expect((await service.conversation(SESSION))[0]?.held).toHaveLength(1);
+    expect(await service.applyHeld(SESSION, sent.replyId)).toEqual({ status: "applied" });
+  });
+
   it("never keeps held changes past a site switch or another opening of the site", async () => {
     // The person opens another site while the reply works: nothing is held.
     let calls = 0;
@@ -1007,6 +1019,39 @@ describe("a question for the person (5.16, OL-1)", () => {
     expect(await service.answer(SESSION, sent.replyId, "call-1", { answer: "Bold" })).toEqual({
       status: "not-asked",
     });
+  });
+
+  it("ends the wait as the page goes, and the reloaded page's own question waits (#2671)", async () => {
+    // Each reply asks first: a model call that ends with the person's message.
+    const chat = (body: Record<string, unknown>) =>
+      (body.messages as { role: string }[]).at(-1)?.role === "user"
+        ? sse(toolCall("askPerson", QUESTION), finished("tool_calls"))
+        : sse({ choices: [{ delta: { content: "Done." } }] }, finished("stop"));
+    const { service, events, cancelled } = await ready({ chat });
+    const ended = await service.send(SESSION, "Make it look more professional", {});
+    if (ended.status !== "sending") throw new Error("not sent");
+    await until(() => expect(events.at(-1)?.type).toBe("question"));
+    // The window reloads, with the question still asked.
+    service.endAll();
+    expect(cancelled.count).toBe(1);
+    await until(() => expect(events.at(-1)).toMatchObject({ type: "reply-done", stop: "stopped" }));
+    expect((await service.conversation(SESSION))[0]).toMatchObject({
+      state: "done",
+      stop: "stopped",
+    });
+
+    const asked = await service.send(SESSION, "Make it look more professional", {});
+    if (asked.status !== "sending") throw new Error("not sent");
+    await until(() =>
+      expect(events.at(-1)).toMatchObject({ type: "question", replyId: asked.replyId }),
+    );
+    expect(await service.answer(SESSION, ended.replyId, "call-1", { answer: "Bold" })).toEqual({
+      status: "not-asked",
+    });
+    expect(await service.answer(SESSION, asked.replyId, "call-1", { answer: "Bold" })).toEqual({
+      status: "answered",
+    });
+    await until(() => expect(events.at(-1)).toMatchObject({ type: "reply-done", stop: "end" }));
   });
 });
 
