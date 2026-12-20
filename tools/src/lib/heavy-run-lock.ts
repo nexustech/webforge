@@ -74,7 +74,7 @@ export type Holding =
 export type Stranger = { readonly port: number; readonly why: string };
 
 /** A port whose listener didn't answer in time, and how. */
-export type Unanswered = { readonly port: number; readonly why: string };
+type Unanswered = { readonly port: number; readonly why: string };
 
 /**
  * What the lock's ports say: who holds it and on which port; nobody; that a port didn't answer in
@@ -749,7 +749,7 @@ export function passedOnSignals(
 }
 
 /** Runs `call`, its output straight through, and gives its exit code ({@link passedOnSignals}). */
-export function runChild(
+function runChild(
   call: Invocation,
   options: { readonly env: NodeJS.ProcessEnv; readonly platform: NodeJS.Platform },
 ): Promise<number> {
