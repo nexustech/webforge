@@ -10,6 +10,7 @@ import { createAssistantHeld } from "./assistant-held.js";
 import { createAssistantKeys } from "./assistant-keys.js";
 import { type EndpointResult, providerOf } from "./assistant-providers.js";
 import {
+  type AssistantReplies,
   type AssistantRepliesOptions,
   createAssistantReplies,
   type Preflight,
@@ -53,20 +54,21 @@ export type AssistantServiceOptions = Pick<
  * The service and what 6.9b's loop uses beside it: the checks before sending, the endpoint, and
  * adding a reply's cost.
  */
-export type Assistant = AssistantService & {
-  /** Each site's conversation, by its project id, in memory only (§6): the replies keep it. */
-  readonly conversations: Map<string, ConversationTurn[]>;
-  /**
-   * Whether anything of `session`'s site may be sent now: it's the open site, the app's and the
-   * site's yes are given (§4), the person is signed in, a model is chosen, and the month's limit
-   * isn't reached (§5). `send` and `draft` both ask it first.
-   */
-  preflight(session: string): Promise<Preflight>;
-  /** Where model calls go now, with the key and the model (§2). */
-  endpoint(): Promise<EndpointResult>;
-  /** Adds a reply's cost to the month's (§5), saying so at 80% and at the limit. */
-  addCost(usd: number): Promise<AssistantStatus["month"]>;
-};
+export type Assistant = AssistantService &
+  Pick<AssistantReplies, "endAll"> & {
+    /** Each site's conversation, by its project id, in memory only (§6): the replies keep it. */
+    readonly conversations: Map<string, ConversationTurn[]>;
+    /**
+     * Whether anything of `session`'s site may be sent now: it's the open site, the app's and the
+     * site's yes are given (§4), the person is signed in, a model is chosen, and the month's limit
+     * isn't reached (§5). `send` and `draft` both ask it first.
+     */
+    preflight(session: string): Promise<Preflight>;
+    /** Where model calls go now, with the key and the model (§2). */
+    endpoint(): Promise<EndpointResult>;
+    /** Adds a reply's cost to the month's (§5), saying so at 80% and at the limit. */
+    addCost(usd: number): Promise<AssistantStatus["month"]>;
+  };
 
 /** The assistant's service in main (see the top of this file). */
 export function createAssistantService(options: AssistantServiceOptions): Assistant {
@@ -192,6 +194,7 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
     draft: replies.draft,
     cancelDraft: replies.cancelDraft,
     stop: replies.stop,
+    endAll: replies.endAll,
     applyHeld: held.applyHeld,
     discardHeld: held.discardHeld,
     newConversation: replies.newConversation,

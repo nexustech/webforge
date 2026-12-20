@@ -12,7 +12,8 @@ import {
 import type { CallsFeature } from "../app-feature.js";
 import { e2eSwitch } from "../e2e-hooks.js";
 import { registerDomain } from "../ipc.js";
-import { sendEvent } from "../send-event.js";
+import { type EventWindow, sendEvent } from "../send-event.js";
+import { type PageWindow, pageWatcher } from "../window-pages.js";
 import type { OpenSite } from "../with-site.js";
 
 /** How long a query waits for the renderer's answer. */
@@ -71,23 +72,13 @@ const anotherWaits = (): AiResponse => ({
 const noChange = (): AiResponse => ({ status: "not-found", message: t("aiApps.answer.noChange") });
 
 /** The parts of the window an AI app's request goes to; a fake in tests. */
-export type AiWindow = {
-  readonly webContents: {
-    send(channel: string, ...args: unknown[]): void;
-    /** A crashed renderer can't answer. */
-    isCrashed(): boolean;
-    /** Calls `listener` as the window starts loading a page: a reload, or the next site's. */
-    on(
-      event: "did-start-navigation",
-      listener: (details: {
-        readonly isMainFrame: boolean;
-        readonly isSameDocument: boolean;
-      }) => void,
-    ): unknown;
-    /** Calls `listener` once the window has closed, or its renderer has gone (5.34). */
-    on(event: "destroyed" | "render-process-gone", listener: () => void): unknown;
+export type AiWindow = EventWindow &
+  PageWindow & {
+    readonly webContents: {
+      /** A crashed renderer can't answer. */
+      isCrashed(): boolean;
+    };
   };
-};
 
 /** Whether the opening a window listens for is still the open site's (R6). */
 export type AiSite = OpenSite;
@@ -207,24 +198,18 @@ export function aiFeature(deps: AiDeps): CallsFeature & AiBridge {
   // The opening of the site the window answers for, while it does.
   let listening: string | undefined;
   let nextId = 1;
-  // Each window's page loads are watched once.
-  const watched = new WeakSet<object>();
-  const watch = (target: AiWindow | undefined) => {
-    if (target === undefined || watched.has(target.webContents)) return;
-    watched.add(target.webContents);
-    target.webContents.on("did-start-navigation", (details) => {
-      if (!details.isMainFrame || details.isSameDocument) return;
+  // A new page, or none: what waits on the old one is settled.
+  const watch = pageWatcher({
+    loading: () => {
       listening = undefined;
       settleAll(reloaded);
-    });
+    },
     // Gone: nothing will answer what waits on it, a question without a time limit among them.
-    const gone = () => {
+    gone: () => {
       listening = undefined;
       settleAll(siteClosed);
-    };
-    target.webContents.on("destroyed", gone);
-    target.webContents.on("render-process-gone", gone);
-  };
+    },
+  });
 
   return {
     register(ipc, isTrustedSender) {

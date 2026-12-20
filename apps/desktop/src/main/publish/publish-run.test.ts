@@ -366,6 +366,24 @@ describe("Publish (4.5, ADR 0018)", () => {
     expect(runner.publish).not.toHaveBeenCalled();
   });
 
+  it.each([
+    [
+      { type: "failed", code: "reserved-name", detail: "reserved-name", page: "Contact us" },
+      { status: "failed", reason: "reserved-name", page: "Contact us" },
+    ],
+    [
+      { type: "failed", code: "unreadable-image", detail: "unreadable-image", image: "huge-photo" },
+      { status: "failed", reason: "unreadable-image", image: "huge-photo" },
+    ],
+  ] as const)(
+    "names the page or image a failed publish needs fixed (#2632)",
+    async (outcome, result) => {
+      const failed = handlers({ outcome: async () => outcome });
+      // The worker's detail stays in main.
+      expect(await failed.publish()).toEqual(result);
+    },
+  );
+
   it("saves no version for a publish that failed or was cancelled", async () => {
     const failed = handlers({
       outcome: async () => ({ type: "failed", code: "other-site", detail: "other-site" }),

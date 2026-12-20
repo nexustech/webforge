@@ -2,6 +2,7 @@ import {
   Button,
   type FormField,
   FormPane,
+  type FormSaveReturn,
   type FormSchema,
   type FormSpec,
   Loading,
@@ -145,7 +146,7 @@ export type NetlifyDestinationFormProps = {
   };
   readonly netlify: NetlifyDestinationApi;
   /** Saves it; a promise holds the form's Save until it settles (#2522). */
-  readonly onSave: (saved: NetlifySaved) => void | Promise<unknown>;
+  readonly onSave: (saved: NetlifySaved) => FormSaveReturn;
   /** Why the last Save was refused, said by the form's buttons (#1737). */
   readonly refused?: { readonly message: string } | undefined;
   /** Back to Publish's list, which asks first when a value changed (#1456). */

@@ -1,0 +1,86 @@
+[
+  {
+    "ProcessId": 30396,
+    "ParentProcessId": 29144,
+    "Name": "timeout.exe",
+    "CommandLine": "\"C:\\Program Files\\Git\\usr\\bin\\timeout.exe\" 3500 pnpm check:quick:run",
+    "Started": "2026-12-20T21:05:05.2975830Z"
+  },
+  {
+    "ProcessId": 16632,
+    "ParentProcessId": 10100,
+    "Name": "sh.exe",
+    "CommandLine": "\"C:\\Program Files\\Git\\usr\\bin\\sh.exe\" /c/nodejs/pnpm check:quick:run",
+    "Started": "2026-12-20T21:05:05.3567540Z"
+  },
+  {
+    "ProcessId": 16376,
+    "ParentProcessId": 16632,
+    "Name": "pnpm.exe",
+    "CommandLine": "C:\\nodejs\\node_modules\\pnpm\\pnpm.exe check:quick:run",
+    "Started": "2026-12-20T21:05:05.6612100Z"
+  },
+  {
+    "ProcessId": 49888,
+    "ParentProcessId": 16376,
+    "Name": "cmd.exe",
+    "CommandLine": "\"C:\\WINDOWS\\system32\\cmd.exe\" /d /s /c node tools/src/check-quick.ts",
+    "Started": "2026-12-20T21:05:05.8310000Z"
+  },
+  {
+    "ProcessId": 4628,
+    "ParentProcessId": 49888,
+    "Name": "node.exe",
+    "CommandLine": "node  tools/src/check-quick.ts",
+    "Started": "2026-12-20T21:05:05.9450000Z"
+  },
+  {
+    "ProcessId": 5832,
+    "ParentProcessId": 4628,
+    "Name": "cmd.exe",
+    "CommandLine": "C:\\WINDOWS\\system32\\cmd.exe /d /s /c \"pnpm run check:static\"",
+    "Started": "2026-12-20T21:05:07.0920000Z"
+  },
+  {
+    "ProcessId": 27496,
+    "ParentProcessId": 5832,
+    "Name": "pnpm.exe",
+    "CommandLine": "\"C:\\nodejs\\\\node_modules\\pnpm\\pnpm.exe\"    run check:static",
+    "Started": "2026-12-20T21:05:07.2780000Z"
+  },
+  {
+    "ProcessId": 3460,
+    "ParentProcessId": 27496,
+    "Name": "cmd.exe",
+    "CommandLine": "\"C:\\WINDOWS\\system32\\cmd.exe\" /d /s /c pnpm lint && pnpm typecheck && pnpm deps && pnpm knip && pnpm licence-check && pnpm ui-strings && pnpm help-check && pnpm react-compiler",
+    "Started": "2026-12-20T21:05:07.4780000Z"
+  },
+  {
+    "ProcessId": 16380,
+    "ParentProcessId": 3460,
+    "Name": "pnpm.exe",
+    "CommandLine": "\"C:\\nodejs\\\\node_modules\\pnpm\\pnpm.exe\"    typecheck",
+    "Started": "2026-12-20T21:05:58.2700000Z"
+  },
+  {
+    "ProcessId": 40148,
+    "ParentProcessId": 16380,
+    "Name": "cmd.exe",
+    "CommandLine": "\"C:\\WINDOWS\\system32\\cmd.exe\" /d /s /c tsc -b",
+    "Started": "2026-12-20T21:05:58.5650000Z"
+  },
+  {
+    "ProcessId": 22960,
+    "ParentProcessId": 40148,
+    "Name": "node.exe",
+    "CommandLine": "node   \"D:\\dev\\webforge\\.claude\\worktrees\\stream-c\\node_modules\\.bin\\\\..\\typescript\\bin\\tsc\" -b",
+    "Started": "2026-12-20T21:05:59.1150000Z"
+  },
+  {
+    "ProcessId": 42172,
+    "ParentProcessId": 22960,
+    "Name": "tsc.exe",
+    "CommandLine": "D:\\dev\\webforge\\.claude\\worktrees\\stream-c\\node_modules\\.pnpm\\@typescript+typescript-win32-x64@7.0.2\\node_modules\\@typescript\\typescript-win32-x64\\lib\\tsc.exe -b",
+    "Started": "2026-12-20T21:06:00.2730000Z"
+  }
+]

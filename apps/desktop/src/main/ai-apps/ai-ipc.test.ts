@@ -14,7 +14,7 @@ function bridge(options: { window?: AiWindow | undefined } = {}) {
   const fake = fakeIpc();
   const sent: unknown[][] = [];
   const crashed = { value: false };
-  type Load = (details: { isMainFrame: boolean; isSameDocument: boolean }) => void;
+  type Load = (details: { url: string; isMainFrame: boolean; isSameDocument: boolean }) => void;
   const loads: Load[] = [];
   /** What the window calls once it has closed, or its renderer has gone. */
   const gone: (() => void)[] = [];
@@ -22,6 +22,7 @@ function bridge(options: { window?: AiWindow | undefined } = {}) {
     webContents: {
       send: (...args) => sent.push(args),
       isCrashed: () => crashed.value,
+      getURL: () => EDITOR_PAGE,
       on: ((event: string, listener: Load & (() => void)) => {
         if (event === "did-start-navigation") loads.push(listener);
         else gone.push(listener);
@@ -50,11 +51,14 @@ function bridge(options: { window?: AiWindow | undefined } = {}) {
   ai.register(fake.ipc, trustedSender);
   /** The window starts loading a page: a reload, or only a part of the same one. */
   const load = (isSameDocument = false) => {
-    for (const listener of loads) listener({ isMainFrame: true, isSameDocument });
+    for (const listener of loads) listener({ url: EDITOR_PAGE, isMainFrame: true, isSameDocument });
   };
   const { invoke, invokeRaw, invokeFrom } = fake;
   return { ai, sent, crashed, invoke, invokeRaw, invokeFrom, open, load, loads, gone };
 }
+
+/** The editor's page, which a reload loads again. */
+const EDITOR_PAGE = "webforge-app://editor/index.html";
 
 /** The opening of the site the window was loaded for. */
 const SESSION = "11111111-1111-4111-8111-111111111111";

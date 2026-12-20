@@ -1,0 +1,37 @@
+[
+  {
+    "ProcessId": 29932,
+    "ParentProcessId": 18244,
+    "Name": "cmd.exe",
+    "CommandLine": "C:\\WINDOWS\\System32\\cmd.exe /d /s /c \"\"C:\\WINDOWS\\System32\\chcp.com\" 65001 >nul & \"C:\\Program Files (x86)\\PowerShell\\7\\pwsh.exe\" -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \"$__claudeCodeScript = $env:CLAUDE_CODE_SHELL_LAUNCHER_SCRIPT; & $__claudeCodeScript\"\"",
+    "Started": "2026-12-20T21:05:14.4396070Z"
+  },
+  {
+    "ProcessId": 21540,
+    "ParentProcessId": 29932,
+    "Name": "pwsh.exe",
+    "CommandLine": "\"C:\\Program Files (x86)\\PowerShell\\7\\pwsh.exe\"  -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \"$__claudeCodeScript = $env:CLAUDE_CODE_SHELL_LAUNCHER_SCRIPT; & $__claudeCodeScript\"",
+    "Started": "2026-12-20T21:05:14.5273900Z"
+  },
+  {
+    "ProcessId": 22812,
+    "ParentProcessId": 21540,
+    "Name": "pnpm.exe",
+    "CommandLine": "\"C:\\nodejs\\node_modules\\pnpm\\pnpm.exe\" check:quick",
+    "Started": "2026-12-20T21:05:15.1495660Z"
+  },
+  {
+    "ProcessId": 27056,
+    "ParentProcessId": 22812,
+    "Name": "cmd.exe",
+    "CommandLine": "\"C:\\WINDOWS\\system32\\cmd.exe\" /d /s /c node tools/src/heavy-run.ts check:quick",
+    "Started": "2026-12-20T21:05:15.2346660Z"
+  },
+  {
+    "ProcessId": 27057,
+    "ParentProcessId": 27056,
+    "Name": "node.exe",
+    "CommandLine": "node  tools/src/heavy-run.ts check:quick",
+    "Started": "2026-12-20T21:05:15.3440000Z"
+  }
+]
