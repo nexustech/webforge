@@ -115,6 +115,7 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
     endpoint,
     settings,
     held,
+    changed,
   });
 
   /** The status, with the provider it's of and whether its key is kept. */

@@ -70,6 +70,8 @@ export type AssistantRepliesOptions = Pick<AssistantHeldOptions, "projectOf" | "
     readonly endpoint: () => Promise<EndpointResult>;
     readonly settings: Pick<AssistantSettings, "read" | "addCost">;
     readonly held: Pick<AssistantHeld, "applying" | "hold" | "replace" | "forget" | "dropStale">;
+    /** Tells the window the status: its month, once a cut call's cost is counted (#2670). */
+    readonly changed: () => Promise<unknown>;
   };
 
 /** The replies, and what the held changes ask of them. */
@@ -181,6 +183,7 @@ export function createAssistantReplies(options: AssistantRepliesOptions): Assist
           staged: run.staged,
           ask: (question) => askPerson(run, question),
           addCost: async (usd) => (await settings.addCost(usd)).reached,
+          counted: () => void options.changed(),
           onText: (delta) => {
             turn.reply += delta;
             options.emit({ session, type: "text", replyId, delta });
@@ -335,7 +338,14 @@ export function createAssistantReplies(options: AssistantRepliesOptions): Assist
         );
         if (result.status !== "done") {
           // Cut part-way, it may be billed all the same: counted in the background (#2670).
-          void countCut(result, { fetchFn: options.fetchFn, endpoint, addCost: settings.addCost });
+          void countCut(result, {
+            fetchFn: options.fetchFn,
+            endpoint,
+            addCost: async (usd) => {
+              await settings.addCost(usd);
+              await options.changed();
+            },
+          });
           // A limit, or Cancel, whose draft the renderer has already let go: as a server that
           // didn't answer.
           return { status: result.status === "aborted" ? "offline" : result.error };

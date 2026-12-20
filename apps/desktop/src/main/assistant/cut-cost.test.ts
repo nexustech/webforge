@@ -19,6 +19,7 @@ const cut = (more: Partial<CutCall> = {}): CutCall => ({
   generationId: GENERATION_ID,
   costUsd: null,
   streamed: true,
+  serverEnded: false,
   promptChars: 300,
   maxTokens: 1000,
   ...more,
@@ -112,12 +113,27 @@ describe("a cut model call's cost (#2670)", () => {
     expect(usd).toBeCloseTo(ESTIMATE, 12);
   });
 
-  it("estimates a failed call only once it had streamed something", async () => {
-    expect((await costOf(failed(), { lookup: unrecorded })).usd).toBeCloseTo(ESTIMATE, 12);
-    // An error before anything came: likely billed nothing, and no record says otherwise.
-    expect((await costOf(failed({ streamed: false }), { lookup: unrecorded })).usd).toBeNull();
+  it("estimates every call Webforge cut, but not one the server ended before streaming anything", async () => {
+    // Webforge's own end (a stream it couldn't read or that broke off) is billed as a Cancel is.
+    // A reasoning model thought for a while, then the Wi-Fi went: nothing to look it up with.
+    const offline = await costOf(failed({ streamed: true }), {
+      lookup: () => Promise.reject(new Error("offline")),
+    });
+    expect(offline.usd).toBeCloseTo(ESTIMATE, 12);
+    expect((await costOf(failed({ streamed: false }), { lookup: unrecorded })).usd).toBeCloseTo(
+      ESTIMATE,
+      12,
+    );
+    // The server's own error, part-way: estimated too.
+    expect((await costOf(failed({ serverEnded: true }), { lookup: unrecorded })).usd).toBeCloseTo(
+      ESTIMATE,
+      12,
+    );
+    // Its error before anything came: likely billed nothing, and no record says otherwise.
+    const refusedFirst = failed({ serverEnded: true, streamed: false });
+    expect((await costOf(refusedFirst, { lookup: unrecorded })).usd).toBeNull();
     // Recorded, it counts whatever it was.
-    expect((await costOf(failed({ streamed: false }))).usd).toBe(0.02);
+    expect((await costOf(refusedFirst)).usd).toBe(0.02);
   });
 
   it("estimates nothing without the model's prices", async () => {
@@ -152,7 +168,7 @@ describe("a cut model call's cost (#2670)", () => {
     };
     const options = { endpoint: OPENROUTER, delaysMs: NO_WAIT, addCost };
     await countCut(aborted(), { ...options, fetchFn: cuttingServer().fetchFn });
-    await countCut(failed({ streamed: false }), {
+    await countCut(failed({ serverEnded: true, streamed: false }), {
       ...options,
       fetchFn: cuttingServer({ lookup: unrecorded }).fetchFn,
     });

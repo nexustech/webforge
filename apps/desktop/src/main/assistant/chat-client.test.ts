@@ -216,6 +216,7 @@ describe("the assistant's model client (6.9a, ADR 0026 §1–§2)", () => {
         generationId: null,
         costUsd: null,
         streamed: true,
+        serverEnded: true,
         promptChars: expect.any(Number),
         maxTokens: 4096,
       },
@@ -274,6 +275,7 @@ describe("the assistant's model client (6.9a, ADR 0026 §1–§2)", () => {
         generationId: "gen-header",
         costUsd: null,
         streamed: true,
+        serverEnded: false,
         // The request as sent, for the estimate.
         promptChars: JSON.stringify(bodyFor(OPENROUTER, REQUEST)).length,
         maxTokens: 4096,
@@ -305,7 +307,35 @@ describe("the assistant's model client (6.9a, ADR 0026 §1–§2)", () => {
       ),
     ).toMatchObject({
       status: "aborted",
-      cut: { generationId: "gen-chunk", costUsd: 0.003, streamed: false },
+      cut: { generationId: "gen-chunk", costUsd: 0.003, streamed: false, serverEnded: false },
+    });
+
+    // A reasoning model's thinking is streamed too, and a stream that breaks off is Webforge's end.
+    // A stream that errors at once drops what it queued: break off on the read after the chunk.
+    let reads = 0;
+    const thinking = provider(
+      () =>
+        new Response(
+          new ReadableStream({
+            pull(controller) {
+              reads += 1;
+              if (reads > 1) {
+                controller.error(new Error("connection reset"));
+                return;
+              }
+              controller.enqueue(
+                new TextEncoder().encode(
+                  `data: ${JSON.stringify({ id: "gen-think", choices: [{ delta: { reasoning: "Hmm" } }] })}\n\n`,
+                ),
+              );
+            },
+          }),
+        ),
+    );
+    expect(await streamChat(thinking.fetchFn, OPENROUTER, REQUEST, () => undefined)).toMatchObject({
+      status: "failed",
+      error: "offline",
+      cut: { generationId: "gen-think", streamed: true, serverEnded: false },
     });
 
     // Another server's id that can't be a generation's is ignored, not a failure.
@@ -322,7 +352,7 @@ describe("the assistant's model client (6.9a, ADR 0026 §1–§2)", () => {
     expect(
       await streamChat(refusedMidway.fetchFn, OPENROUTER, REQUEST, () => undefined),
     ).toMatchObject({
-      cut: { streamed: false },
+      cut: { streamed: false, serverEnded: true },
     });
 
     // Refused, or never answered: nothing billed, so nothing said.

@@ -119,6 +119,11 @@ export type ReplyOptions = {
   readonly staged?: boolean;
   /** Adds a model call's cost to the month; whether its limit is reached now (§5). */
   readonly addCost: (usd: number) => Promise<boolean>;
+  /**
+   * Called once a cut call's cost is counted, after the reply has ended (#2670): the window's
+   * month, which the reply's end told it, follows.
+   */
+  readonly counted?: () => void;
   readonly onText: (delta: string) => void;
   readonly onTool: (call: ToolEvent) => void;
   /**
@@ -271,8 +276,15 @@ export async function runReply(options: ReplyOptions): Promise<ReplyOutcome> {
     if (result.status !== "done") {
       // Cut part-way, the call may be billed all the same: counted in the background, so Stop
       // doesn't wait (#2670). The reply's own cost is its finished calls'.
-      const { fetchFn, endpoint, addCost } = options;
-      void countCut(result, { fetchFn, endpoint, addCost });
+      const { fetchFn, endpoint } = options;
+      void countCut(result, {
+        fetchFn,
+        endpoint,
+        addCost: async (usd) => {
+          await options.addCost(usd);
+          options.counted?.();
+        },
+      });
       if (result.status === "aborted") return signal.aborted ? done("stopped") : failed("offline");
       return failed(result.error);
     }

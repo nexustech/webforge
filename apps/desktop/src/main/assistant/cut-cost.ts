@@ -51,8 +51,9 @@ export type CutCostOptions = {
  * 1. its usage, if that was streamed before the end;
  * 2. through OpenRouter, the generation's cost as OpenRouter recorded it, looked up afterwards;
  * 3. failing that, an estimate from the model's prices: the prompt, and the whole of `maxTokens`
- *    as a provider that can't cancel bills. Only for a call that was cut (it was going), or that
- *    failed after streaming something; one that failed before has likely been billed nothing.
+ *    as a provider that can't cancel bills. For every call Webforge cut (Stop, Cancel, a time
+ *    limit, a stream it couldn't read or that broke off), which OpenRouter bills as a Cancel; not
+ *    for one the server ended with an error before streaming anything.
  *
  * Any other server says nothing of cost, so nothing is counted, and no request goes to it: the key
  * goes only where it went already, decided by the provider (`endpoint.openRouter`) and never by
@@ -74,7 +75,8 @@ export async function costOfCut(
     });
     if (recorded !== null) return recorded;
   }
-  return result.status === "aborted" || cut.streamed ? estimate(cut, endpoint) : null;
+  // A server that ended it with an error before sending anything has likely billed nothing.
+  return cut.serverEnded && !cut.streamed ? null : estimate(cut, endpoint);
 }
 
 /**

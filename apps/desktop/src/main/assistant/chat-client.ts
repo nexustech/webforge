@@ -83,8 +83,13 @@ export type CutCall = {
   readonly generationId: string | null;
   /** The cost its usage chunk gave, where that came before the end. */
   readonly costUsd: number | null;
-  /** Whether any text or tool call was streamed. */
+  /** Whether any text, tool call or reasoning was streamed. */
   readonly streamed: boolean;
+  /**
+   * Whether the server ended it, with an error chunk: any other end is one Webforge made (Stop,
+   * Cancel, a time limit, a stream it couldn't read or that broke off), as Cancel ends a call.
+   */
+  readonly serverEnded: boolean;
   /** What the estimate goes by: the request's length, and the most tokens it asked for. */
   readonly promptChars: number;
   readonly maxTokens: number;
@@ -108,7 +113,10 @@ export type ChatResult =
   | {
       readonly status: "aborted";
       readonly text: string;
-      /** Absent when it ended before the server answered: nothing was billed. */
+      /**
+       * Absent when it ended before the server answered: with no generation to look up, nothing is
+       * counted, though the request may have reached it.
+       */
       readonly cut?: CutCall;
     }
   | {
@@ -132,6 +140,9 @@ const chunkSchema = z.looseObject({
         delta: z
           .looseObject({
             content: z.string().nullish(),
+            /** A reasoning model's thinking, as OpenRouter and some servers stream it: billed too. */
+            reasoning: z.string().nullish().catch(undefined),
+            reasoning_content: z.string().nullish().catch(undefined),
             tool_calls: z
               .array(
                 z.looseObject({
@@ -286,10 +297,12 @@ export async function streamChat(
   // From here the server has the call, and may bill it however it ends (#2670).
   let generationId = response.headers.get("x-generation-id");
   let streamed = false;
+  let serverEnded = false;
   const cut = (): CutCall => ({
     generationId,
     costUsd: usage.costUsd,
     streamed,
+    serverEnded,
     promptChars: body.length,
     maxTokens: request.maxTokens,
   });
@@ -317,12 +330,16 @@ export async function streamChat(
       const { id, choices, usage: used, error } = chunk.data;
       if (generationId === null && typeof id === "string" && id !== "") generationId = id;
       if (error !== undefined && error !== null) {
+        serverEnded = true;
         return failed(
           typeof error.code === "number" ? errorForStatus(error.code) : "provider-error",
         );
       }
       for (const choice of choices ?? []) {
         const delta = choice.delta;
+        if ((delta?.reasoning ?? "") !== "" || (delta?.reasoning_content ?? "") !== "") {
+          streamed = true;
+        }
         if (typeof delta?.content === "string" && delta.content !== "") {
           streamed = true;
           if (text.length + delta.content.length > TEXT_MAX_CHARS) return failed("provider-error");

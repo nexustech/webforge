@@ -1181,6 +1181,7 @@ describe("a stopped reply's cost (#2670)", () => {
           : undefined,
     });
     const stop = new AbortController();
+    const counted = vi.fn();
     const replying = reply(
       [],
       { outline: () => ({ status: "done", data: {} }) },
@@ -1188,6 +1189,7 @@ describe("a stopped reply's cost (#2670)", () => {
         fetchFn: server.fetchFn,
         endpoint,
         signal: stop.signal,
+        counted,
       },
     );
     await vi.waitFor(() => expect(server.chats).toHaveLength(2));
@@ -1195,15 +1197,17 @@ describe("a stopped reply's cost (#2670)", () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     stop.abort();
     const { outcome, costs } = await replying;
-    return { outcome, costs, lookups: server.lookups };
+    return { outcome, costs, counted, lookups: server.lookups };
   }
 
   it("counts what OpenRouter billed for the call Stop cut, and the finished call once (the bug)", async () => {
-    const { outcome, costs, lookups } = await stoppedPartWay(OPENROUTER);
+    const { outcome, costs, counted, lookups } = await stoppedPartWay(OPENROUTER);
     // Stop doesn't wait for the lookup: the reply's own cost is its finished call's.
     expect(outcome).toMatchObject({ status: "done", stop: "stopped", costUsd: 0.001 });
     await vi.waitFor(() => expect(costs).toEqual([0.001, 0.02]));
     expect(lookups).toHaveLength(1);
+    // The window's month, told at the reply's end, follows the late cost.
+    await vi.waitFor(() => expect(counted).toHaveBeenCalledTimes(1));
   });
 
   it("counts nothing more for a local model or another server, and asks neither", async () => {

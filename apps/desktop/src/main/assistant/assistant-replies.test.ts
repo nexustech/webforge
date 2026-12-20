@@ -54,6 +54,7 @@ function setUp(options: {
         model: "a/model",
       })),
   );
+  const changed = vi.fn(async () => undefined);
   const replies = createAssistantReplies({
     fetchFn,
     projectOf: () => PROJECT,
@@ -62,6 +63,7 @@ function setUp(options: {
     connectTools: vi.fn(),
     saveVersionBefore: vi.fn(),
     cancelQuestions: vi.fn(),
+    changed,
     preflight: async () => {
       await options.checks;
       return { status: "ok", project: PROJECT };
@@ -76,7 +78,7 @@ function setUp(options: {
       dropStale: vi.fn(),
     },
   });
-  return { replies, endpoint, fetchFn, signals, settings };
+  return { replies, endpoint, fetchFn, signals, settings, changed };
 }
 
 const encoded = (chunk: string) => new TextEncoder().encode(chunk);
@@ -272,7 +274,7 @@ describe("a cancelled draft's cost (#2670)", () => {
 
   it("counts what OpenRouter billed for a draft cancelled part-way (the bug)", async () => {
     const server = cuttingServer();
-    const { replies, settings } = setUp({
+    const { replies, settings, changed } = setUp({
       fetchFn: server.fetchFn,
       endpointResult: target(OPENROUTER),
     });
@@ -284,6 +286,8 @@ describe("a cancelled draft's cost (#2670)", () => {
     await vi.waitFor(() => expect(settings.addCost).toHaveBeenCalledWith(0.02));
     expect(settings.addCost).toHaveBeenCalledTimes(1);
     expect(server.lookups).toHaveLength(1);
+    // The window's month follows, without waiting for the next reply.
+    await vi.waitFor(() => expect(changed).toHaveBeenCalledTimes(1));
   });
 
   it("counts the usage streamed before the cut once, with no lookup", async () => {
