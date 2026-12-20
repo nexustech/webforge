@@ -181,6 +181,7 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
     endpoint,
     send: replies.send,
     draft: replies.draft,
+    cancelDraft: replies.cancelDraft,
     stop: replies.stop,
     applyHeld: held.applyHeld,
     discardHeld: held.discardHeld,

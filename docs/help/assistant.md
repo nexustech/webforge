@@ -46,7 +46,7 @@ While the assistant is on, the toolbar you see while typing has a **Rewrite…**
 
 1. Select the text to rewrite, up to 4,000 characters.
 2. Choose **Friendlier**, **Shorter** or **Fix spelling and grammar**.
-3. {appName} shows your text and the assistant's suggestion side by side. Nothing changes yet.
+3. {appName} shows your text and the assistant's suggestion side by side. Nothing changes yet. A model on this computer or your local network (Ollama, LM Studio, or _Another server_ at a local address) can take a few minutes to start its suggestion, while it reads what {appName} sends: {appName} shows _Writing…_ until it starts, and **Cancel** ends the wait.
 4. Click **Use This** to put the suggestion in place of your text, **Try Again** for another, or **Cancel**.
 
 Only the selected text is sent. The suggestion is plain text: bold, italic, colours and links in the text you selected aren't kept, and {appName} says so before you use it. What you use is one step in Undo History, named _AI (Assistant): …_. Each suggestion counts towards your monthly limit.
@@ -58,7 +58,7 @@ While the assistant is on, [Site Check](site-check.md) offers **Write One…** b
 - **A page's description:** the assistant writes one from the page's title and text, and {appName} shows it as a search result would.
 - **An image's alt text:** the assistant writes it from the image's file name and the text near it. It can't see the image itself, so check it says what the image shows. What you use becomes the image's alt text in [Media](media.md), wherever it's placed.
 
-Change the text as you like, then click **Use This**, **Try Again** for another, or **Cancel**. What you use is one step in Undo History, named _AI (Assistant): …_. Once you've changed the text, **Esc** asks before throwing your changes away; a draft you haven't touched closes at once, and **Try Again** writes another.
+A model on this computer or your local network can take a few minutes to start, as it can for a rewrite, and **Cancel** ends the wait. Change the text as you like, then click **Use This**, **Try Again** for another, or **Cancel**. What you use is one step in Undo History, named _AI (Assistant): …_. Once you've changed the text, **Esc** asks before throwing your changes away; a draft you haven't touched closes at once, and **Try Again** writes another.
 
 ## Writing your pages' words
 
@@ -66,7 +66,7 @@ While the assistant is on, **Start a Site…**'s first step asks you to **Tell u
 
 1. Once your new site opens, the assistant writes the words of its home page and About page from what you said, in place of the template's. The site's question comes first, as {appName} asks it for every site.
 2. {appName} shows each one under where it goes, such as _Home · Hero · Title_. Change any of them, or empty one to keep the template's words there.
-3. Click **Use These**, **Try Again** for new words, or **Keep the Template's Words**.
+3. Click **Use These**, **Try Again** for new words, or **Keep the Template's Words**. A model on this computer or your local network can take a few minutes to start, as it can for a rewrite, and **Keep the Template's Words** ends the wait.
 
 What you use is one step in Undo History, named _AI (Assistant): Wrote the home and About pages' words_. The assistant is told your business's name, its kind, what you said, and the template's words on those two pages: nothing else of the site. What you said isn't saved, in the site or anywhere else: it's used once, when the site first opens.
 

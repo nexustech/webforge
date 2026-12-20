@@ -285,6 +285,7 @@ export function createFakeAssistant(options: FakeAssistantOptions = {}) {
       const draft = options.draft ?? defaultDraft;
       return typeof draft === "function" ? draft(request) : draft;
     },
+    cancelDraft: async () => null,
     stop: async (replyId) => {
       const live = replying.get(replyId);
       if (live === undefined) return null;
