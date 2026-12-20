@@ -61,7 +61,8 @@ export type AiAppsDialogProps = {
 
 /**
  * An app's status in words. One added with a key before AIA-19 connects as *Unlisted AI app*, so
- * its row can't say whether it's connected: it says to add it again (#2653).
+ * its row can't say whether it's connected (#2653): it says to set it up with its own address,
+ * shown in its row (#2665).
  */
 const statusText = (app: AppStatus) =>
   app.addedWithKey

@@ -21,7 +21,8 @@ const pairedAppSchema = z.strictObject({
   unasked: z.boolean(),
   /**
    * It connects directly, and was added with a key before AIA-19 (#2653): its setup still reaches
-   * the address without its id, so it shows as *Unlisted AI app* until it's added again.
+   * the address without its id, so it shows as *Unlisted AI app* until it's set up with its own
+   * address, shown in its row (#2665), or added again.
    */
   addedWithKey: z.boolean(),
   /**
