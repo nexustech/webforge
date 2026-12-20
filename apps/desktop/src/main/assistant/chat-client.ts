@@ -322,50 +322,45 @@ export const IDLE_MS = 60_000;
 /**
  * How long a model call may take (#2660): `idleMs`, the stall rule, gives the server
  * `endpoint.firstChunkMs` (or `idleMs`) to send its first chunk, then `idleMs` between chunks;
- * `totalMs` limits the whole call. Either or both.
+ * `totalMs` limits the whole call.
  */
-export type CallLimits = { readonly idleMs?: number; readonly totalMs?: number };
+export type CallLimit = { readonly idleMs: number } | { readonly totalMs: number };
 
 /**
- * {@link streamChat} within `limits`: a call past one ends as `aborted`, as `request.signal` ends
+ * {@link streamChat} within `limit`: a call past it ends as `aborted`, as `request.signal` ends
  * it, and the caller tells the two apart by its own signal. Every streamed chunk starts the idle
  * time again, text or not: a reasoning model's thinking counts, and so would a server's keep-alive.
  */
 export async function streamChatWithin(
   fetchFn: typeof fetch,
   endpoint: ChatEndpoint,
-  request: ChatRequest,
+  request: ChatRequest & { readonly signal: AbortSignal },
   onText: (delta: string) => void,
-  limits: CallLimits,
+  limit: CallLimit,
 ): Promise<ChatResult> {
   const over = new AbortController();
-  let idle: ReturnType<typeof setTimeout> | undefined;
-  const quietFor = (ms: number) => {
-    clearTimeout(idle);
-    idle = setTimeout(() => over.abort(), ms);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const overIn = (ms: number) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => over.abort(), ms);
   };
-  const { idleMs, totalMs } = limits;
-  if (idleMs !== undefined) quietFor(endpoint.firstChunkMs ?? idleMs);
-  const total = totalMs === undefined ? undefined : setTimeout(() => over.abort(), totalMs);
+  const idleMs = "idleMs" in limit ? limit.idleMs : undefined;
+  overIn("idleMs" in limit ? (endpoint.firstChunkMs ?? limit.idleMs) : limit.totalMs);
   try {
     return await streamChat(
       fetchFn,
       endpoint,
       {
         ...request,
-        signal:
-          request.signal === undefined
-            ? over.signal
-            : AbortSignal.any([request.signal, over.signal]),
+        signal: AbortSignal.any([request.signal, over.signal]),
         onActivity: () => {
-          if (idleMs !== undefined) quietFor(idleMs);
+          if (idleMs !== undefined) overIn(idleMs);
           request.onActivity?.();
         },
       },
       onText,
     );
   } finally {
-    clearTimeout(idle);
-    clearTimeout(total);
+    clearTimeout(timer);
   }
 }
