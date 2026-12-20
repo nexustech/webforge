@@ -41,6 +41,11 @@ export type ChatEndpoint = {
   readonly baseUrl: string;
   /** Sent as `Authorization: Bearer`; none for a local server. */
   readonly key?: string | undefined;
+  /**
+   * How long the server may take to send anything (#2650): set for one on this computer or the
+   * local network, which reads the whole prompt first. Without it, the loop's idle limit.
+   */
+  readonly firstChunkMs?: number | undefined;
   /** OpenRouter: its privacy fields and its title header (ADR 0026 §2). */
   readonly openRouter?:
     | {

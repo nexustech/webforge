@@ -1,6 +1,11 @@
 import type { NetworkInterfaceInfo } from "node:os";
 import { describe, expect, it } from "vitest";
-import { hasAddress, localNetworkAddress, phoneAddressFor } from "./network-address.js";
+import {
+  hasAddress,
+  localNetworkAddress,
+  onLocalNetwork,
+  phoneAddressFor,
+} from "./network-address.js";
 
 const v4 = (address: string, internal = false) =>
   ({ address, family: "IPv4", internal }) as NetworkInterfaceInfo;
@@ -85,5 +90,55 @@ describe("phoneAddressFor (#748)", () => {
     expect(address()).toBe(undefined);
     adapters = wifi();
     expect(address()).toBe("192.168.1.23");
+  });
+});
+
+describe("onLocalNetwork (#2650)", () => {
+  it("is this computer or the local network, by address, IPv4 or IPv6", () => {
+    for (const url of [
+      "http://127.0.0.1:11434/v1",
+      "http://127.1.2.3/v1",
+      "http://localhost:1234/v1",
+      "http://192.168.1.101:1234/v1",
+      "http://10.0.0.5/v1",
+      "http://172.20.3.4/v1",
+      "http://169.254.10.2/v1",
+      "http://[::1]:1234/v1",
+      "http://[fe80::1c2:3ff:fe45:6789]/v1",
+      "http://[fd12:3456::1]/v1",
+      "http://[fc00::1]/v1",
+    ]) {
+      expect(onLocalNetwork(url), url).toBe(true);
+    }
+  });
+
+  it("is a name only a local network gives: .local, .lan, .home, .home.arpa, .internal, or no dot", () => {
+    for (const url of [
+      "http://macbook.local:1234/v1",
+      "http://MacBook-Air.local./v1",
+      "http://my-mac.lan/v1",
+      "http://studio.home/v1",
+      "http://nas.home.arpa/v1",
+      "http://gpu.internal/v1",
+      "http://my-mac:1234/v1",
+    ]) {
+      expect(onLocalNetwork(url), url).toBe(true);
+    }
+  });
+
+  it("isn't the internet: public addresses and names, or a private-looking name", () => {
+    for (const url of [
+      "https://openrouter.ai/api/v1",
+      "https://10.example.com/v1",
+      "http://192.168.1.101.example.com/v1",
+      "http://81.2.69.160/v1",
+      "http://100.64.1.2/v1",
+      "http://172.32.0.1/v1",
+      "http://[2001:db8::1]/v1",
+      "http://local.example.com/v1",
+      "not a url",
+    ]) {
+      expect(onLocalNetwork(url), url).toBe(false);
+    }
   });
 });

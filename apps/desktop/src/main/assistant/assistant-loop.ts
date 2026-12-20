@@ -255,14 +255,16 @@ export async function runReply(options: ReplyOptions): Promise<ReplyOutcome> {
       messages.push(...checkMessages(`site-check-${call}`, checkResult(checked.text, changed)));
     }
 
-    // A stalled stream ends the call, as Stop does, but as `offline`.
+    // A stalled stream ends the call, as Stop does, but as `offline`. A server may have longer to
+    // send its first chunk: one on the local network reads the prompt first (#2650).
     const idle = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const quiet = () => {
+    const quietFor = (ms: number) => {
       clearTimeout(timer);
-      timer = setTimeout(() => idle.abort(), options.idleMs ?? IDLE_MS);
+      timer = setTimeout(() => idle.abort(), ms);
     };
-    quiet();
+    const idleMs = options.idleMs ?? IDLE_MS;
+    quietFor(options.endpoint.firstChunkMs ?? idleMs);
     const result = await streamChat(
       options.fetchFn,
       options.endpoint,
@@ -272,7 +274,7 @@ export async function runReply(options: ReplyOptions): Promise<ReplyOutcome> {
         tools,
         maxTokens: REPLY_CAPS.maxTokens,
         signal: AbortSignal.any([signal, idle.signal]),
-        onActivity: quiet,
+        onActivity: () => quietFor(idleMs),
       },
       options.onText,
     );
