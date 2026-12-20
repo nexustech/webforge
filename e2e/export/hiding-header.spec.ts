@@ -76,7 +76,14 @@ test.describe("for a visitor who asks for less motion", () => {
 test.describe("without JavaScript", () => {
   test.use({ javaScriptEnabled: false });
 
-  test("stays at the top, as a sticky Header does", async ({ page }) => {
+  test("stays at the top, as a sticky Header does", async ({ page, browserName }) => {
+    // Quarantined on macOS WebKit (#2667): WebKit's browser process segfaults there as this test's
+    // page closes, every step having passed: twice in 450 runs, and once in CI on 11 Dec. Linux's
+    // WebKit, Chromium and Firefox still run it.
+    test.fixme(
+      browserName === "webkit" && process.platform === "darwin",
+      "WebKit segfaults on macOS as the page closes (#2667)",
+    );
     await openSite(page, HIDING_HEADER_SITE, "index.html");
     await wheel(page, 500);
     await expect(header(page)).not.toHaveAttribute("data-hidden");

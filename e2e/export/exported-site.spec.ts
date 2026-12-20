@@ -419,7 +419,15 @@ test.describe("exported site from disk", () => {
   test.describe("sticky header (F-DS-6)", () => {
     test("stays at the top, with its shadow once the page has scrolled past 80 px", async ({
       page,
+      browserName,
     }) => {
+      // Quarantined on macOS WebKit (#2667): WebKit's browser process segfaults there as this
+      // test's page closes, every step having passed: once in 450 runs. Linux's WebKit, Chromium
+      // and Firefox still run it.
+      test.fixme(
+        browserName === "webkit" && process.platform === "darwin",
+        "WebKit segfaults on macOS as the page closes (#2667)",
+      );
       await page.setViewportSize({ width: 1280, height: 600 });
       await open(page, "index.html");
       const header = page.locator("header.site-header");
