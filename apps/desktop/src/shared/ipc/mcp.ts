@@ -24,6 +24,11 @@ const pairedAppSchema = z.strictObject({
    * the address without its id, so it shows as *Unlisted AI app* until it's added again.
    */
   addedWithKey: z.boolean(),
+  /**
+   * Its own address (`/mcp/<id>`), which names its requests (AIA-19), for its row to show and copy
+   * (#2665): `null` for Claude Desktop, whose extension holds its address, and while nothing listens.
+   */
+  address: z.string().nullable(),
 });
 
 /** AI apps as the window shows them (4.9, ADR 0021). */

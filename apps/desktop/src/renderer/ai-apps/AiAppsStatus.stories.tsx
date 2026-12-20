@@ -16,6 +16,7 @@ const statusOf = (change: Partial<McpStatus> = {}): McpStatus => ({
       connected: false,
       unasked: false,
       addedWithKey: false,
+      address: null,
     },
   ],
   unlisted: false,

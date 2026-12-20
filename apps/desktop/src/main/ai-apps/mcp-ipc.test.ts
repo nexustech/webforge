@@ -148,9 +148,29 @@ describe("the mcp IPC calls (4.9)", () => {
           connected: true,
           unasked: false,
           addedWithKey: false,
+          address: null,
         },
       ],
       unlisted: false,
+    });
+  });
+
+  it("gives each app that connects directly its own address in its row, and Claude Desktop none (#2665)", async () => {
+    const call = handlers(fakeService({}, [CLAUDE, VS_CODE, CURSOR, WINDSURF]));
+
+    expect(await call(mcpChannels.status)).toMatchObject({
+      apps: [
+        { id: CLAUDE.id, address: null },
+        { id: VS_CODE.id, address: `http://127.0.0.1:51234/mcp/${VS_CODE.id}` },
+        // Paired before kinds were kept: connects directly, as `other` does.
+        { id: CURSOR.id, address: `http://127.0.0.1:51234/mcp/${CURSOR.id}` },
+        { id: WINDSURF.id, address: `http://127.0.0.1:51234/mcp/${WINDSURF.id}` },
+      ],
+    });
+    // Off, nothing listens: no app has an address to show.
+    const off = handlers(fakeService({ enabled: false, port: null }, [VS_CODE, WINDSURF]));
+    expect(await off(mcpChannels.status)).toMatchObject({
+      apps: [{ address: null }, { address: null }],
     });
   });
 
@@ -227,6 +247,7 @@ describe("the mcp IPC calls (4.9)", () => {
         claimed: false,
         connected: false,
         addedWithKey: false,
+        address: `http://127.0.0.1:51234/mcp/${NEW_ID}`,
       }),
       address: `http://127.0.0.1:51234/mcp/${NEW_ID}`,
     });
@@ -242,6 +263,7 @@ describe("the mcp IPC calls (4.9)", () => {
 
     expect(await call(mcpChannels.add, "Claude", "claude")).toMatchObject({
       status: "paired",
+      app: { address: null },
       address: "http://127.0.0.1:51234/mcp",
     });
   });

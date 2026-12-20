@@ -43,6 +43,28 @@ function setUp(
   return { ...fake, copyText, notify, dialog, user: userEvent.setup({ delay: null }) };
 }
 
+/** Two more ids, for apps that connect directly. */
+const OTHER_ID = "5a6b7c8d-9e0f-4a1b-8c2d-3e4f5a6b7c8d";
+const THIRD_ID = "6b7c8d9e-0f1a-4b2c-9d3e-4f5a6b7c8d9e";
+
+/** An app named `name` that connects directly, with `id`, at its own address (#2665). */
+const direct = (id: string, name: string) => ({
+  ...CLAUDE,
+  id,
+  name,
+  address: `${ADDRESS}/${id}`,
+});
+
+/** The row in *Your AI apps* of the app named `name`. */
+const rowOf = (dialog: () => ReturnType<typeof within>, name: string) => {
+  const list = within(dialog().getByRole("region", { name: "Your AI apps" }));
+  const row = list
+    .getAllByRole("listitem")
+    .find((item) => within(item).queryByText(name, { exact: true }) !== null);
+  if (row === undefined) throw new Error(`no row for ${name}`);
+  return within(row);
+};
+
 /** The panel of the app just added, by its name. */
 const addedPanel = (dialog: () => ReturnType<typeof within>, name: string) =>
   dialog().getByRole("region", { name: `“${name}” is added` });
@@ -186,15 +208,18 @@ describe("AI apps (4.9)", () => {
     expect(await dialog().findByRole("region", { name: "“My laptop” is added" })).toBeTruthy();
   });
 
-  it("says an app added with a key before this version is to be added again, whatever its connection (#2653)", async () => {
-    const { dialog } = setUp({ apps: [{ ...CLAUDE, connected: true, addedWithKey: true }] });
+  it("says an app added with a key before this version is to be set up with its own address, whatever its connection (#2653, #2665)", async () => {
+    const old = { ...direct(OTHER_ID, "Windsurf"), connected: true, addedWithKey: true };
+    const { dialog } = setUp({ apps: [old] });
     expect(
       await dialog().findByText(
-        "Added before this version: remove it and add it again to see when it connects",
+        "Added before this version: set it up with its own address to see when it connects",
       ),
     ).toBeTruthy();
     // It connects as Unlisted AI app now: its row can't say it's connected.
     expect(dialog().queryByText("Connected")).toBeNull();
+    // The address it's to be set up with, in its row.
+    expect(rowOf(dialog, "Windsurf").getByText(old.address)).toBeTruthy();
   });
 
   it("adds Claude Desktop, with its two steps and its extension to install, and no key", async () => {
@@ -479,6 +504,78 @@ describe("AI apps (4.9)", () => {
   });
 });
 
+describe("an added app's own address, in its row (#2665)", () => {
+  it("shows each app that connects directly its own address, and Claude Desktop none", async () => {
+    const cursor = direct(OTHER_ID, "Cursor");
+    const vsCode = direct(THIRD_ID, "VS Code");
+    const { dialog } = setUp({ apps: [CLAUDE, cursor, vsCode] });
+
+    expect(await waitFor(() => rowOf(dialog, "Cursor").getByText(cursor.address))).toBeTruthy();
+    expect(rowOf(dialog, "VS Code").getByText(vsCode.address)).toBeTruthy();
+    // Claude Desktop's extension holds its address.
+    expect(rowOf(dialog, "Claude").queryByText(/^http:/)).toBeNull();
+    expect(rowOf(dialog, "Claude").queryByRole("button", { name: /address/ })).toBeNull();
+  });
+
+  it("copies an app's address from its row, with a button named with it, Copied on that row only", async () => {
+    const cursor = direct(OTHER_ID, "Cursor");
+    const vsCode = direct(THIRD_ID, "VS Code");
+    const { dialog, copyText, user } = setUp({ apps: [CLAUDE, cursor, vsCode] });
+    const copy = await waitFor(() =>
+      rowOf(dialog, "Cursor").getByRole("button", { name: "Copy this app's address: Cursor" }),
+    );
+    // Its label is the start of its name, as the setup's is (WCAG 2.5.3).
+    expect(copy.textContent).toBe("Copy this app's address");
+
+    await user.click(copy);
+
+    expect(copyText).toHaveBeenCalledWith(cursor.address);
+    expect(rowOf(dialog, "Cursor").getByRole("button", { name: "Copied" })).toBeTruthy();
+    expect(
+      rowOf(dialog, "VS Code").getByRole("button", { name: "Copy this app's address: VS Code" }),
+    ).toBeTruthy();
+    const general = within(dialog().getByRole("region", { name: "Address for AI apps" }));
+    expect(general.getByRole("button", { name: "Copy the address" })).toBeTruthy();
+
+    // The general address copied: the row's button is named with its app again.
+    await user.click(general.getByRole("button", { name: "Copy the address" }));
+    expect(copyText).toHaveBeenLastCalledWith(ADDRESS);
+    expect(
+      rowOf(dialog, "Cursor").getByRole("button", { name: "Copy this app's address: Cursor" }),
+    ).toBeTruthy();
+  });
+
+  it("leaves a new app's address out of its row while its setup shows it, then shows it there", async () => {
+    const set = setUp();
+    const { dialog, user } = set;
+    await add(set, "Claude Code");
+    const panel = within(await dialog().findByRole("region", { name: "“Claude Code” is added" }));
+    expect(panel.getByText(ADDED_ADDRESS)).toBeTruthy();
+    expect(rowOf(dialog, "Claude Code").queryByText(ADDED_ADDRESS)).toBeNull();
+
+    await user.click(dialog().getByRole("button", { name: "Done" }));
+
+    expect(rowOf(dialog, "Claude Code").getByText(ADDED_ADDRESS)).toBeTruthy();
+    expect(
+      rowOf(dialog, "Claude Code").getByRole("button", {
+        name: "Copy this app's address: Claude Code",
+      }),
+    ).toBeTruthy();
+  });
+
+  it("shows no app's address while AI apps is off", async () => {
+    const set = setUp();
+    const { dialog, user } = set;
+    await add(set, "Claude Code");
+    await user.click(await dialog().findByRole("button", { name: "Done" }));
+    expect(rowOf(dialog, "Claude Code").getByText(ADDED_ADDRESS)).toBeTruthy();
+
+    await user.click(dialog().getByRole("checkbox", { name: "Let AI apps connect" }));
+
+    await waitFor(() => expect(rowOf(dialog, "Claude Code").queryByText(ADDED_ADDRESS)).toBeNull());
+  });
+});
+
 describe("the address for AI apps, under Let AI apps connect (#1624)", () => {
   const line = (dialog: () => ReturnType<typeof within>) =>
     within(dialog().getByRole("region", { name: "Address for AI apps" }));
@@ -487,9 +584,10 @@ describe("the address for AI apps, under Let AI apps connect (#1624)", () => {
     const { dialog, copyText, user } = setUp();
     const shown = await waitFor(() => line(dialog));
     expect(shown.getByText(ADDRESS)).toBeTruthy();
-    expect(
-      shown.getByText(/remove it, add it again, and use the address it then shows/),
-    ).toBeTruthy();
+    // What it's still for, and where an added app's own address is (#2665).
+    expect(shown.getByText(/without being added connects as Unlisted AI app/)).toBeTruthy();
+    expect(shown.getByText(/has its own address, in its row below: use that one/)).toBeTruthy();
+    expect(shown.queryByText(/add it again/)).toBeNull();
     // The address alone: no key, and nothing to send with it.
     expect(shown.queryByText(/Bearer/)).toBeNull();
 

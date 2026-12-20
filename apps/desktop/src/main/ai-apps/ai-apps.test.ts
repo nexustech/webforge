@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { UNLISTED_APP_ID } from "../../shared/ipc/ai.js";
 import {
   createCredentialStore,
   type FileCredentialStore,
@@ -141,6 +142,31 @@ describe("paired AI apps (4.9, ADR 0021)", () => {
     expect(await apps.list()).toEqual([app]);
   });
 
+  it("writes nothing for a connection of an app already claimed", async () => {
+    const { dir } = setUp();
+    const { file, credentials } = storesIn(dir);
+    const update = vi.spyOn(file, "update");
+    const apps = createAiApps(file, credentials, () => 1_000);
+    const { app } = await pair(apps, "Cursor");
+    await apps.connected(app.id);
+    update.mockClear();
+
+    await apps.connected(app.id);
+
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("changes nothing for an Unlisted AI app's connection", async () => {
+    const { apps, cursor } = await pairedWithKeys();
+    await apps.upgrade();
+    const before = await apps.list();
+
+    await apps.connected(UNLISTED_APP_ID);
+
+    expect(await apps.list()).toEqual(before);
+    expect(before.find((app) => app.id === cursor.id)?.addedWithKey).toBe(true);
+  });
+
   it("cuts off a removed app, its secrets with it", async () => {
     const { apps, credentials } = setUp();
     const { app } = await pair(apps, "Claude", "claude");
@@ -243,6 +269,35 @@ describe("the pairings made with a key, brought up to date (AIA-19, #2653)", () 
       ...cursor,
       addedWithKey: true,
     });
+  });
+
+  it("drops the mark once the app connects at its own address, keeping its claim (#2665)", async () => {
+    const { dir, apps, cursor } = await pairedWithKeys();
+    await apps.upgrade();
+
+    await apps.connected(cursor.id);
+
+    expect((await apps.list()).find((app) => app.id === cursor.id)).toEqual(cursor);
+    expect(savedIn(dir).apps.find((app) => app.id === cursor.id)).toEqual(cursor);
+  });
+
+  it("claims a marked app that never connected and drops its mark in one write (#2665)", async () => {
+    const dir = tempDir();
+    const { file, credentials } = storesIn(dir);
+    const marked = {
+      ...pairedBefore("Cursor", "other"),
+      claimedAt: null,
+      addedWithKey: true as const,
+    };
+    await file.update((current) => ({ ...current, apps: [marked] }));
+    const update = vi.spyOn(file, "update");
+    const apps = createAiApps(file, credentials, () => 5_000);
+
+    await apps.connected(marked.id);
+
+    const { addedWithKey: _mark, ...claimed } = marked;
+    expect(await apps.list()).toEqual([{ ...claimed, claimedAt: 5_000 }]);
+    expect(update).toHaveBeenCalledOnce();
   });
 
   it("writes nothing back for Claude Desktop removed while its secret is read", async () => {

@@ -53,9 +53,11 @@ An extension installed before this version asked for a key. It keeps working onl
 
 **Your AI apps** lists each app as _Connected_, _Not connected_ or _Not connected yet_ (it hasn't connected since you added it). An app waits as long as it needs to connect: it stays in the list until you remove it. While one is connected, an icon in the title bar says so, with its name; click it to open AI apps.
 
+Under an app that connects directly, such as Claude Code, VS Code or Cursor, its row shows the app's own **Address**, while **Let AI apps connect** is ticked. To give it to the app again, select it, or click **Copy this app's address** beside it. Claude Desktop's row shows none: its extension holds its address.
+
 A program you haven't added that connects shows in the title bar as _Unlisted AI app_, and its changes are named so in Undo History. It can't be let work without asking.
 
-An app that connects directly, such as Claude Code or VS Code, added before this version of {appName}, says _Added before this version: remove it and add it again to see when it connects_. It still works, as _Unlisted AI app_. Remove it and add it again, then set it up with its new address, to see its name again.
+An app that connects directly, such as Claude Code or VS Code, added before this version of {appName}, says _Added before this version: set it up with its own address to see when it connects_. It still works, as _Unlisted AI app_. To see its name again, copy the address from its row and put it in the app's settings for MCP servers, in place of the one it has. Once it connects there, its row says whether it's connected.
 
 To stop an app reaching your sites, click **Remove “_name_”…** beside it, then **Remove**: {appName} stops answering it at once. To use it again, add it again. For Claude Desktop, remove {appName}'s extension in Claude Desktop's settings too, unless you'll add it again. Removing an app doesn't stop a program reaching {appName} at its address as _Unlisted AI app_: untick **Let AI apps connect** for that.
 
@@ -253,4 +255,4 @@ For Claude Code:
 
 For another app, add it again in **AI Apps**, then put its new address in its settings for MCP servers, in place of the old one.
 
-If an app stops connecting and AI Apps doesn't say the address has changed, check that **Let AI apps connect** is ticked. If it is, remove the app in **AI Apps**, add it again, and put the address it then shows in the app's settings, in place of the old one. Don't give it the address under **Address for AI apps**: an app there connects as _Unlisted AI app_, which {appName} asks about before each change, and its row in AI Apps never says it's connected.
+If an app stops connecting and AI Apps doesn't say the address has changed, check that **Let AI apps connect** is ticked. If it is, copy the address from the app's row in **AI Apps**, and put it in the app's settings, in place of the one it has. Don't give it the address under **Address for AI apps**: an app there connects as _Unlisted AI app_, which {appName} asks about before each change, and its row in AI Apps never says it's connected.

@@ -84,11 +84,14 @@ function CopyRow({
   label,
   value,
   copyLabel,
+  copyName,
   onCopy,
 }: {
   readonly label: string;
   readonly value: string;
   readonly copyLabel: string;
+  /** The button's name, where its label alone would be another row's too: the label, and more. */
+  readonly copyName?: string | undefined;
   readonly onCopy: () => void;
 }) {
   return (
@@ -96,7 +99,7 @@ function CopyRow({
       <dt>{label}</dt>
       <dd className="contents">
         <code className="break-all font-mono select-text">{value}</code>
-        <Button variant="outline" size="sm" onClick={onCopy}>
+        <Button variant="outline" size="sm" aria-label={copyName} onClick={onCopy}>
           {copyLabel}
         </Button>
       </dd>
@@ -198,6 +201,36 @@ function AddressLine({
         <p className="text-sm text-muted-foreground">{t("aiApps.address.hint")}</p>
       )}
     </section>
+  );
+}
+
+/**
+ * An added app's own address, in its row (#2665): to copy into the app again, if it stops
+ * connecting or was added before AIA-19. Its button shows what the setup's does, and is named with
+ * its app, as each row has one (UI rules §8.3).
+ */
+function AppAddress({
+  name,
+  address,
+  copied,
+  onCopy,
+}: {
+  readonly name: string;
+  readonly address: string;
+  readonly copied: boolean;
+  readonly onCopy: (address: string) => void;
+}) {
+  return (
+    <dl className="grid grid-cols-[auto_1fr_auto] items-center gap-2 text-sm">
+      <CopyRow
+        label={t("aiApps.added.address")}
+        value={address}
+        copyLabel={copied ? t("aiApps.added.copied") : t("aiApps.added.copyAddress")}
+        // Its name holds what it shows (WCAG 2.5.3): Copied names itself.
+        copyName={copied ? undefined : t("aiApps.row.copyAddress", { name })}
+        onCopy={() => onCopy(address)}
+      />
+    </dl>
   );
 }
 
@@ -466,6 +499,16 @@ export function AiAppsDialog({
                           {t("aiApps.remove", { name: app.name })}
                         </Button>
                       </div>
+                      {/* Its own address, for one that connects directly while it listens
+                          (#2665); not while its setup above shows the same. */}
+                      {app.address === null || shown?.id === app.id ? null : (
+                        <AppAddress
+                          name={app.name}
+                          address={app.address}
+                          copied={copiedLine === app.address}
+                          onCopy={pairing.copyLine}
+                        />
+                      )}
                       {/* On until it's unticked, for the open site (UA-9): it follows main's
                           answer, so a tick that isn't saved leaves it as it was. */}
                       {siteOpen ? (

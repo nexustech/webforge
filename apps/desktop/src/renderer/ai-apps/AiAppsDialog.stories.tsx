@@ -3,10 +3,27 @@ import { screen, userEvent } from "storybook/test";
 import type { McpApi, McpStatus } from "../../shared/ipc/mcp.js";
 import { AiAppsDialog } from "./AiAppsDialog.js";
 
-/** AI apps on, with one app connected and one not connected yet. */
+/** Where AI apps reach {appName} in the stories. */
+const ADDRESS = "http://127.0.0.1:51234/mcp";
+
+/**
+ * An app that connects directly, added as `name` with `id`, at its own address (#2665), as `state`
+ * says: not connected yet, connected now, or connected before.
+ */
+const direct = (id: string, name: string, state: "waiting" | "connected" | "idle") => ({
+  id,
+  name,
+  claimed: state !== "waiting",
+  connected: state === "connected",
+  unasked: false,
+  addedWithKey: false,
+  address: `${ADDRESS}/${id}`,
+});
+
+/** AI apps on, with Claude Desktop connected and Cursor not connected yet. */
 const ON: McpStatus = {
   enabled: true,
-  address: "http://127.0.0.1:51234/mcp",
+  address: ADDRESS,
   moved: false,
   apps: [
     {
@@ -16,15 +33,10 @@ const ON: McpStatus = {
       connected: true,
       unasked: false,
       addedWithKey: false,
+      // Its extension holds its address: its row shows none (#2665).
+      address: null,
     },
-    {
-      id: "1c2d3e4f-5a6b-4c7d-8e9f-a0b1c2d3e4f5",
-      name: "Cursor",
-      claimed: false,
-      connected: false,
-      unasked: false,
-      addedWithKey: false,
-    },
+    direct("1c2d3e4f-5a6b-4c7d-8e9f-a0b1c2d3e4f5", "Cursor", "waiting"),
   ],
   unlisted: false,
 };
@@ -56,8 +68,36 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Two paired apps: one connected now, one not connected yet. */
-export const Paired: Story = {};
+/**
+ * Claude Desktop and three apps that connect directly, one with a long name: each of those shows
+ * its own address to copy in its row (#2665); Claude Desktop's shows none.
+ */
+export const Paired: Story = {
+  args: {
+    mcp: mcpWith({
+      ...ON,
+      apps: [
+        ...ON.apps,
+        direct(
+          "3e4f5a6b-7c8d-4e9f-a0b1-c2d3e4f5a6b7",
+          "Claude Code on the studio laptop in the back office",
+          "connected",
+        ),
+        direct("4f5a6b7c-8d9e-4fa0-b1c2-d3e4f5a6b7c8", "VS Code", "idle"),
+      ],
+    }),
+  },
+};
+
+/** An app's own address copied from its row (#2665): its button says so, the others don't. */
+export const AddressCopied: Story = {
+  play: async () => {
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Copy this app's address: Cursor" }),
+    );
+    await screen.findByRole("button", { name: "Copied" });
+  },
+};
 
 /** Off, as it is at first: nothing can connect, and nothing can be added. */
 export const Off: Story = {
@@ -68,7 +108,8 @@ export const Off: Story = {
 
 /**
  * An app added with a key before this version (#2653): it connects as *Unlisted AI app* now, so its
- * row says to remove it and add it again, in place of whether it's connected.
+ * row says to set it up with its own address, shown under it (#2665), in place of whether it's
+ * connected.
  */
 export const AddedWithKey: Story = {
   args: {
@@ -134,14 +175,11 @@ const pairing = (then: Then = "waiting", from: McpStatus = ON): McpApi => {
         connected: then === "connected",
         unasked: false,
         addedWithKey: false,
+        // Its own, in its row once its setup is done (#2665); Claude Desktop's extension holds its.
+        address: kind === "claude" ? null : `${ADDRESS}/${ADDED_ID}`,
       };
       status = { ...from, apps: [...from.apps, app] };
-      const address = from.address ?? "";
-      return {
-        status: "paired",
-        app,
-        address: kind === "claude" ? address : `${address}/${ADDED_ID}`,
-      };
+      return { status: "paired", app, address: app.address ?? ADDRESS };
     },
   };
 };

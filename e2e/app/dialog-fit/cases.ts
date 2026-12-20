@@ -575,10 +575,26 @@ export const CASES: readonly FitCase[] = [
         },
       },
       {
+        // Its row, with its own address to copy (#2665): the longest a row shows.
+        name: "Claude Code's row showing its own address",
+        run: async (dialog) => {
+          await dialog.getByRole("button", { name: "Done" }).click();
+          const row = dialog
+            .getByRole("region", { name: "Your AI apps" })
+            .getByRole("listitem")
+            .filter({ hasText: "Claude Code" });
+          await expect(row.locator("dd code")).toHaveText(
+            /^http:\/\/127\.0\.0\.1:\d+\/mcp\/[0-9a-f-]{36}$/,
+          );
+          await expect(
+            row.getByRole("button", { name: "Copy this app's address: Claude Code" }),
+          ).toBeVisible();
+        },
+      },
+      {
         // Its row with the box ticked: on for this site until it's unticked (UA-9, #2659).
         name: "Work without asking on this site ticked for Claude Code",
         run: async (dialog) => {
-          await dialog.getByRole("button", { name: "Done" }).click();
           const box = dialog.getByRole("checkbox", {
             name: "Work without asking on this site: Claude Code",
           });

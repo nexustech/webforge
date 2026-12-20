@@ -18,6 +18,13 @@ import type { McpService } from "./mcp-service.js";
 const addressOf = (app: PairedApp, port: number) =>
   mcpAddress(port, clientOf(app.kind).verifiesServer ? undefined : app.id);
 
+/**
+ * The address `app`'s row shows (#2665): its own, while `port` listens, for one that connects
+ * directly; none for a bridge, whose extension holds the server's.
+ */
+const rowAddressOf = (app: PairedApp, port: number | null) =>
+  port === null || clientOf(app.kind).verifiesServer ? null : addressOf(app, port);
+
 /** AI apps as the window shows them: the service's status, with each paired app. */
 async function statusOf(service: McpService): Promise<McpStatus> {
   const [status, apps] = await Promise.all([service.status(), service.list()]);
@@ -33,6 +40,7 @@ async function statusOf(service: McpService): Promise<McpStatus> {
       connected: connected.has(app.id),
       unasked: status.unasked.has(app.id),
       addedWithKey: app.addedWithKey === true,
+      address: rowAddressOf(app, status.port),
     })),
     unlisted: connected.has(UNLISTED_APP_ID),
   };
@@ -96,6 +104,7 @@ export function mcpFeature(deps: McpDeps): CallsFeature {
                 connected: false,
                 unasked: false,
                 addedWithKey: false,
+                address: rowAddressOf(pairing.app, status.port),
               },
               address: addressOf(pairing.app, status.port),
             };
