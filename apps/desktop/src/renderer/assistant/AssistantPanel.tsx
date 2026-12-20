@@ -11,6 +11,7 @@ import { ConversationView } from "./ConversationView.js";
 import { ErrorActions } from "./ErrorActions.js";
 import { errorActions, errorKey } from "./error-actions.js";
 import { HeldCard } from "./HeldCard.js";
+import { useKeepFoot } from "./keep-foot.js";
 import { MonthReadout } from "./MonthReadout.js";
 import { QuestionCard, withNote } from "./QuestionCard.js";
 import { ReviewCard } from "./ReviewCard.js";
@@ -77,6 +78,8 @@ export function AssistantPanel(props: AssistantPanelProps) {
   // An example to try (5.21): in the box, before what's typed there now, and the box focused.
   const box = useRef<HTMLTextAreaElement>(null);
   const [focusing, setFocusing] = useState(false);
+  // The conversation keeps its last reply in view as the box under it grows (#2648).
+  const conversation = useKeepFoot<HTMLDivElement>();
   useEffect(() => {
     if (tried === undefined) return;
     setText((now) => (now.trim() === "" ? tried : `${tried}\n\n${now}`));
@@ -162,7 +165,9 @@ export function AssistantPanel(props: AssistantPanelProps) {
     });
   };
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    // Sized by its slot, so the box's limit can be a third of its height (#2648): every place the
+    // panel is drawn gives it a definite height (the panel tabs' content, a story's panel).
+    <div className="flex h-full min-h-0 flex-col [container-type:size]">
       <div className="flex items-start gap-2 border-b border-border p-2">
         <div className="min-w-0 flex-1">
           <MonthReadout month={status.month} />
@@ -194,7 +199,14 @@ export function AssistantPanel(props: AssistantPanelProps) {
           )}
         </div>
       </div>
-      <div className="min-h-0 flex-1 overflow-auto">
+      <div
+        {...conversation}
+        // Reached by keyboard, as it scrolls with nothing to focus when a reply has no buttons yet
+        // (axe's scrollable-region-focusable), as at 960 × 600 while a message waits (#2648).
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region reached by keyboard
+        tabIndex={0}
+        className="min-h-0 flex-1 overflow-auto outline-none focus-visible:focus-ring-inset"
+      >
         <ConversationView
           turns={turns}
           provider={status.provider.kind}
@@ -326,10 +338,14 @@ export function AssistantPanel(props: AssistantPanelProps) {
           />
         </div>
       )}
+      {/*
+        Short of room, the waiting message gives way, to a line, and scrolls inside itself, so the
+        panel never scrolls (#2648). The box keeps to its three lines meanwhile: below.
+      */}
       {waiting === undefined ? null : (
         <section
           aria-label={t("assistant.waiting.label")}
-          className="mx-2 mt-2 flex flex-col gap-1 rounded-md border border-border bg-muted p-2 text-sm"
+          className="mx-2 mt-2 flex min-h-0 flex-col gap-1 rounded-md border border-border bg-muted p-2 text-sm"
         >
           <p className="m-0 text-xs font-semibold text-muted-foreground">
             {t(
@@ -338,7 +354,13 @@ export function AssistantPanel(props: AssistantPanelProps) {
                 : "assistant.waiting.title",
             )}
           </p>
-          <p className="m-0 whitespace-pre-wrap [overflow-wrap:anywhere]">{waiting.text}</p>
+          <p
+            // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region reached by keyboard
+            tabIndex={0}
+            className="m-0 max-h-[4lh] min-h-[1lh] overflow-y-auto whitespace-pre-wrap rounded-sm outline-none [overflow-wrap:anywhere] focus-visible:focus-ring-inset"
+          >
+            {waiting.text}
+          </p>
           <div className="flex justify-end gap-2">
             <Button size="sm" variant="ghost" onClick={() => model.removeWaiting()}>
               {t("assistant.waiting.remove")}
@@ -361,8 +383,12 @@ export function AssistantPanel(props: AssistantPanelProps) {
           aria-label={t("assistant.message")}
           placeholder={t("assistant.messagePlaceholder")}
           value={text}
+          // Grows with its text (#2648) from three lines, to a third of the panel, then scrolls
+          // inside itself. While a message waits it keeps to its three lines (its minimum height
+          // wins over `max-h-0`): the panel at 960 × 600 hasn't room for both to grow.
+          grow
           rows={3}
-          className="h-auto"
+          className={waiting === undefined ? "max-h-[33cqh]" : "max-h-0"}
           onChange={(event) => setText(event.currentTarget.value)}
           onKeyDown={(event) => {
             // Enter sends; Shift+Enter is a new line. Not while an input method composes a word:
