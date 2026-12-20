@@ -13,6 +13,7 @@ import type { CallsFeature } from "../app-feature.js";
 import { e2eSwitch } from "../e2e-hooks.js";
 import { registerDomain } from "../ipc.js";
 import { sendEvent } from "../send-event.js";
+import { type PageWindow, pageWatcher } from "../window-pages.js";
 import type { OpenSite } from "../with-site.js";
 
 /** How long a query waits for the renderer's answer. */
@@ -72,20 +73,10 @@ const noChange = (): AiResponse => ({ status: "not-found", message: t("aiApps.an
 
 /** The parts of the window an AI app's request goes to; a fake in tests. */
 export type AiWindow = {
-  readonly webContents: {
+  readonly webContents: PageWindow["webContents"] & {
     send(channel: string, ...args: unknown[]): void;
     /** A crashed renderer can't answer. */
     isCrashed(): boolean;
-    /** Calls `listener` as the window starts loading a page: a reload, or the next site's. */
-    on(
-      event: "did-start-navigation",
-      listener: (details: {
-        readonly isMainFrame: boolean;
-        readonly isSameDocument: boolean;
-      }) => void,
-    ): unknown;
-    /** Calls `listener` once the window has closed, or its renderer has gone (5.34). */
-    on(event: "destroyed" | "render-process-gone", listener: () => void): unknown;
   };
 };
 
@@ -208,23 +199,17 @@ export function aiFeature(deps: AiDeps): CallsFeature & AiBridge {
   let listening: string | undefined;
   let nextId = 1;
   // Each window's page loads are watched once.
-  const watched = new WeakSet<object>();
-  const watch = (target: AiWindow | undefined) => {
-    if (target === undefined || watched.has(target.webContents)) return;
-    watched.add(target.webContents);
-    target.webContents.on("did-start-navigation", (details) => {
-      if (!details.isMainFrame || details.isSameDocument) return;
+  const watch = pageWatcher({
+    loading: () => {
       listening = undefined;
       settleAll(reloaded);
-    });
+    },
     // Gone: nothing will answer what waits on it, a question without a time limit among them.
-    const gone = () => {
+    gone: () => {
       listening = undefined;
       settleAll(siteClosed);
-    };
-    target.webContents.on("destroyed", gone);
-    target.webContents.on("render-process-gone", gone);
-  };
+    },
+  });
 
   return {
     register(ipc, isTrustedSender) {

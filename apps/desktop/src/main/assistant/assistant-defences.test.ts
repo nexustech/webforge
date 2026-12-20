@@ -123,6 +123,7 @@ async function assistant(
     },
     saveVersionBefore: async () => ({ status: "saved", versionId: "version-1" }),
     cancelQuestions: () => undefined,
+    watchPage: () => undefined,
   });
   await service.setEnabled(true, ASSISTANT_CONSENT_VERSION);
   await service.setSiteConsent(SESSION, true);

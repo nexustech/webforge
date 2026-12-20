@@ -1,0 +1,52 @@
+/** The parts of a window's `webContents` a {@link pageWatcher} listens to; a fake in tests. */
+export type PageWindow = {
+  readonly webContents: {
+    /** Calls `listener` as the window starts loading a page: a reload, or the next site's. */
+    on(
+      event: "did-start-navigation",
+      listener: (details: {
+        readonly isMainFrame: boolean;
+        readonly isSameDocument: boolean;
+      }) => void,
+    ): unknown;
+    /** Calls `listener` once the window has closed, or its renderer has gone (5.34). */
+    on(event: "destroyed" | "render-process-gone", listener: () => void): unknown;
+  };
+};
+
+/** What a {@link pageWatcher} is told of the window's page. */
+export type PageListeners = {
+  /**
+   * The window starts loading another page (a reload, a hand-off's), so the page that asked is
+   * going: not a frame inside it, nor a change of address within the same page.
+   */
+  readonly loading?: () => void;
+  /** The window has closed, or its renderer has gone: nothing on its page will answer. */
+  readonly gone?: () => void;
+};
+
+/**
+ * Watches the editor's window for its page going (#2671): what waits on the page, or runs for it,
+ * ends then. AI apps' requests (#663), a brief shown to the person (#1981) and the assistant's
+ * drafts and replies each use one. The returned `watch` hooks a window's `webContents` the first
+ * time it's given that window, and never again: each `pageWatcher` keeps its own set of the
+ * windows it watches, so one feature's watching never stands in for another's. Only the events
+ * `listeners` has are listened to.
+ */
+export function pageWatcher(listeners: PageListeners): (target: PageWindow | undefined) => void {
+  const watched = new WeakSet<object>();
+  return (target) => {
+    if (target === undefined || watched.has(target.webContents)) return;
+    watched.add(target.webContents);
+    const { loading, gone } = listeners;
+    if (loading !== undefined) {
+      target.webContents.on("did-start-navigation", (details) => {
+        if (details.isMainFrame && !details.isSameDocument) loading();
+      });
+    }
+    if (gone !== undefined) {
+      target.webContents.on("destroyed", gone);
+      target.webContents.on("render-process-gone", gone);
+    }
+  };
+}

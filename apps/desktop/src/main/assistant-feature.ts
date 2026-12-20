@@ -5,6 +5,7 @@ import { type AssistantEvent, assistantEvents } from "../shared/ipc/assistant.js
 import type { AiAppsFeature } from "./ai-apps/ai-apps-feature.js";
 import type { AppFeature } from "./app-feature.js";
 import {
+  type Assistant,
   type AssistantServiceOptions,
   createAssistantService,
 } from "./assistant/assistant-service.js";
@@ -13,6 +14,7 @@ import { assistantCallsFeature } from "./assistant-ipc.js";
 import type { ProjectSession } from "./project-session.js";
 import { sendEvent } from "./send-event.js";
 import type { Versions } from "./versions-ipc.js";
+import { type PageWindow, pageWatcher } from "./window-pages.js";
 
 /** What the assistant works with (6.9a, ADR 0026, #985). */
 export type AssistantFeatureDeps = {
@@ -25,9 +27,16 @@ export type AssistantFeatureDeps = {
     readonly net: Pick<Net, "fetch">;
     readonly shell: Pick<Shell, "openExternal">;
   };
-  /** The editor's window, told of the conversation as it goes. */
+  /**
+   * The editor's window, told of the conversation as it goes, and watched: as its page goes, the
+   * drafts and replies end (#2671).
+   */
   readonly window: () =>
-    | { readonly webContents: { send(channel: string, ...args: unknown[]): void } }
+    | {
+        readonly webContents: PageWindow["webContents"] & {
+          send(channel: string, ...args: unknown[]): void;
+        };
+      }
     | undefined;
   readonly site: Pick<ProjectSession, "staleReason" | "projectId">;
   /** The tools it works with: AI apps', in memory, with *AI apps* on or off (6.9b). */
@@ -42,9 +51,16 @@ export type AssistantFeatureDeps = {
 export function assistantFeature(deps: AssistantFeatureDeps): AppFeature {
   const fetchFn: typeof fetch = (input, init) => deps.electron().net.fetch(input as string, init);
   const openExternal = (url: string) => deps.electron().shell.openExternal(url);
+  /** Made once Electron is ready: until then, nothing is under way to end. */
+  let service: Assistant | undefined;
+  /** Whatever is under way ends: no Cancel or Stop will come from a page that's gone (#2671). */
+  const endAll = () => service?.endAll();
+  const watch = pageWatcher({ loading: endAll, gone: endAll });
   return {
+    // A site closed, or another opened over it: its drafts and replies end with it.
+    site: { closed: endAll },
     register(ipc, isTrustedSender) {
-      const service = createAssistantService({
+      service = createAssistantService({
         dir: deps.userData,
         credentials: deps.credentials,
         fetchFn,
@@ -65,6 +81,7 @@ export function assistantFeature(deps: AssistantFeatureDeps): AppFeature {
         openExternal,
         connectTools: (beforeCommand, stage) => deps.tools.connectAssistant(beforeCommand, stage),
         cancelQuestions: () => deps.tools.cancel(ASSISTANT_APP_ID),
+        watchPage: () => watch(deps.window()),
         // The conversation's safety version (S20): its id, for Version History's button.
         saveVersionBefore: async (session, name) => {
           const saved = await deps.versions.saveVersionBefore(session, name);

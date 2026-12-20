@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import type { DraftRequest } from "../../shared/ipc/assistant.js";
+import type { AssistantEvent, DraftRequest } from "../../shared/ipc/assistant.js";
 import type { ToolClient } from "./assistant-calls.js";
 import { type EndpointResult, OPENROUTER_BASE_URL } from "./assistant-providers.js";
 import { createAssistantReplies } from "./assistant-replies.js";
@@ -29,7 +29,10 @@ function setUp(options: {
   readonly checks?: Promise<void>;
   /** A server in place of `answer`'s. */
   readonly fetchFn?: typeof fetch;
+  /** The site open now: {@link PROJECT}, unless another opens over it. */
+  readonly project?: () => string;
 }) {
+  const project = options.project ?? (() => PROJECT);
   const signals: AbortSignal[] = [];
   const fetchFn =
     options.fetchFn ??
@@ -57,10 +60,20 @@ function setUp(options: {
       })),
   );
   const changed = vi.fn(async () => undefined);
+  const emit = vi.fn<(event: AssistantEvent) => void>();
+  const cancelQuestions = vi.fn();
+  const watchPage = vi.fn();
+  const held = {
+    applying: (each: string) => options.applying === true && each === PROJECT,
+    hold: vi.fn(),
+    replace: vi.fn(),
+    forget: vi.fn(),
+    dropStale: vi.fn(),
+  };
   const replies = createAssistantReplies({
     fetchFn,
-    projectOf: () => PROJECT,
-    emit: vi.fn(),
+    projectOf: () => project(),
+    emit,
     openExternal: vi.fn(),
     connectTools: vi.fn(async () => ({
       client: {
@@ -70,23 +83,29 @@ function setUp(options: {
       close: async () => undefined,
     })),
     saveVersionBefore: vi.fn(),
-    cancelQuestions: vi.fn(),
+    cancelQuestions,
+    watchPage,
     changed,
     preflight: async () => {
       await options.checks;
-      return { status: "ok", project: PROJECT };
+      return { status: "ok", project: project() };
     },
     endpoint,
     settings,
-    held: {
-      applying: (project) => options.applying === true && project === PROJECT,
-      hold: vi.fn(),
-      replace: vi.fn(),
-      forget: vi.fn(),
-      dropStale: vi.fn(),
-    },
+    held,
   });
-  return { replies, endpoint, fetchFn, signals, settings, changed };
+  return {
+    replies,
+    endpoint,
+    fetchFn,
+    signals,
+    settings,
+    changed,
+    emit,
+    cancelQuestions,
+    watchPage,
+    held,
+  };
 }
 
 const encoded = (chunk: string) => new TextEncoder().encode(chunk);
@@ -391,5 +410,165 @@ describe("a cancelled draft's cost (#2670)", () => {
     // Once answered, the first draft's cost counts.
     answer.resolve(json({ data: { total_cost: 0.03 } }));
     await vi.waitFor(() => expect(settings.addCost).toHaveBeenCalledWith(0.03));
+  });
+});
+
+describe("an opening's end (#2671)", () => {
+  const OPENROUTER: ChatEndpoint = {
+    baseUrl: OPENROUTER_BASE_URL,
+    key: "sk-or-v1-test",
+    openRouter: { title: "Webforge", allowRetaining: false },
+  };
+  /** The reply's end as the window was told it. */
+  const endOf = (emit: { mock: { calls: [AssistantEvent][] } }, replyId: string) =>
+    emit.mock.calls
+      .map(([event]) => event)
+      .find((event) => event.type === "reply-done" && event.replyId === replyId);
+
+  it("frees a local draft's site at once: a new opening's draft isn't busy (the bug)", async () => {
+    let calls = 0;
+    const { replies, signals } = setUp({
+      endpoint: LOCAL,
+      // A slow model on this computer: the first draft would hold the site for ten minutes.
+      answer: (signal) => {
+        calls += 1;
+        return calls === 1
+          ? slow(signal, { startAfterMs: 10 * MINUTE })
+          : slow(signal, { startAfterMs: 100, text: "Baked daily." });
+      },
+    });
+    const drafting = replies.draft(SESSION, REWRITE, randomUUID());
+    await vi.waitFor(() => expect(signals).toHaveLength(1));
+    // The window reloads: no Cancel comes.
+    replies.endAll();
+    expect(signals[0]?.aborted).toBe(true);
+    // The reloaded page's draft, as soon as it's asked for.
+    const again = replies.draft("reloaded", REWRITE, randomUUID());
+    expect(await again).toMatchObject({ status: "ok", texts: ["Baked daily."] });
+    expect(await drafting).toEqual({ status: "offline" });
+  });
+
+  it("ends a draft still in its checks, before it asks the model", async () => {
+    const checks = Promise.withResolvers<void>();
+    const { replies, fetchFn } = setUp({ endpoint: LOCAL, checks: checks.promise });
+    const drafting = replies.draft(SESSION, REWRITE, randomUUID());
+    replies.endAll();
+    checks.resolve();
+    expect(await drafting).toEqual({ status: "offline" });
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+
+  it("leaves the next draft the site's when an ended one's call settles late", async () => {
+    // The first call answers only when the test lets it, whatever its signal says.
+    const late = Promise.withResolvers<void>();
+    const calls: AbortSignal[] = [];
+    const fetchFn = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
+      const signal = init?.signal ?? new AbortController().signal;
+      calls.push(signal);
+      if (calls.length === 1) {
+        await late.promise;
+        return new Response("");
+      }
+      return slow(signal, { startAfterMs: 10 * MINUTE });
+    }) as unknown as typeof fetch;
+    const { replies } = setUp({ endpoint: LOCAL, fetchFn });
+    const ended = replies.draft(SESSION, REWRITE, randomUUID());
+    await vi.waitFor(() => expect(calls).toHaveLength(1));
+    replies.endAll();
+    const next = replies.draft("reloaded", REWRITE, randomUUID());
+    await vi.waitFor(() => expect(calls).toHaveLength(2));
+    // The ended draft's call settles now, and its draft with it.
+    late.resolve();
+    await vi.waitFor(async () => expect(await settled(ended)).not.toBe("pending"));
+    // The next draft still holds the site.
+    expect(await replies.draft("reloaded", REWRITE, randomUUID())).toEqual({ status: "busy" });
+    replies.endAll();
+    expect(await next).toEqual({ status: "offline" });
+  });
+
+  it("ends a reply under way as stopped, and its question with it", async () => {
+    const { replies, signals, emit, cancelQuestions } = setUp({
+      endpoint: LOCAL,
+      answer: (signal) => slow(signal, { stall: true }),
+    });
+    const sent = await replies.send(SESSION, "Make the header blue", {});
+    if (sent.status !== "sending") throw new Error(`not sent: ${sent.status}`);
+    await vi.waitFor(() => expect(signals).toHaveLength(1));
+    replies.endAll();
+    expect(signals[0]?.aborted).toBe(true);
+    expect(cancelQuestions).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(endOf(emit, sent.replyId)).toMatchObject({ stop: "stopped" }));
+    expect(replies.turnOf(PROJECT, sent.replyId)).toMatchObject({
+      state: "done",
+      stop: "stopped",
+    });
+  });
+
+  it("asks nothing of the window with nothing under way", () => {
+    const { replies, cancelQuestions } = setUp({});
+    replies.endAll();
+    expect(cancelQuestions).not.toHaveBeenCalled();
+  });
+
+  it("leaves the conversation and the site's held changes as they are", async () => {
+    const { replies, held } = setUp({ endpoint: LOCAL, answer: (signal) => slow(signal) });
+    const sent = await replies.send(SESSION, "Make the header blue", {});
+    if (sent.status !== "sending") throw new Error(`not sent: ${sent.status}`);
+    await vi.waitFor(() => expect(replies.replyingIn(PROJECT)).toBe(false));
+    replies.endAll();
+    expect(held.forget).not.toHaveBeenCalled();
+    expect(held.replace).toHaveBeenCalledTimes(1);
+    expect(replies.conversations.get(PROJECT)).toHaveLength(1);
+  });
+
+  it("ends only the site that closed: another opened over it then goes on", async () => {
+    // A hand-off: the site closes, and only then is the next one open (`#replaceWith`).
+    let open = PROJECT;
+    const { replies, signals, emit } = setUp({
+      endpoint: LOCAL,
+      project: () => open,
+      answer: (signal) => slow(signal, { startAfterMs: signals.length > 2 ? 100 : 10 * MINUTE }),
+    });
+    const drafting = replies.draft(SESSION, REWRITE, randomUUID());
+    const sent = await replies.send(SESSION, "Make the header blue", {});
+    if (sent.status !== "sending") throw new Error(`not sent: ${sent.status}`);
+    await vi.waitFor(() => expect(signals).toHaveLength(2));
+    replies.endAll();
+    open = "7d6c5b4a-3f2e-4d1c-8b0a-9f8e7d6c5b4a";
+    const next = replies.draft("handed over", REWRITE, randomUUID());
+    const nextReply = await replies.send("handed over", "Add our hours", {});
+    if (nextReply.status !== "sending") throw new Error(`not sent: ${nextReply.status}`);
+    expect(await drafting).toEqual({ status: "offline" });
+    await vi.waitFor(() => expect(endOf(emit, sent.replyId)).toMatchObject({ stop: "stopped" }));
+    // The next site's draft and reply run to their ends.
+    expect(await next).toMatchObject({ status: "ok" });
+    await vi.waitFor(() => expect(endOf(emit, nextReply.replyId)).toMatchObject({ stop: "end" }));
+  });
+
+  it("counts an ended draft's and reply's cut calls once, with lookups the end doesn't stop", async () => {
+    const answers = [Promise.withResolvers<Response>(), Promise.withResolvers<Response>()];
+    const server = cuttingServer({
+      lookup: (tries) => answers[tries - 1]?.promise ?? json({}, 404),
+    });
+    const { replies, settings } = setUp({
+      fetchFn: server.fetchFn,
+      endpointResult: async () => ({ status: "ok", endpoint: OPENROUTER, model: "a/model" }),
+    });
+    const drafting = replies.draft(SESSION, REWRITE, randomUUID());
+    const sent = await replies.send(SESSION, "Make the header blue", {});
+    if (sent.status !== "sending") throw new Error(`not sent: ${sent.status}`);
+    await vi.waitFor(() => expect(server.chats).toHaveLength(2));
+    replies.endAll();
+    expect(await drafting).toEqual({ status: "offline" });
+    await vi.waitFor(() => expect(server.lookups).toHaveLength(2));
+    // Both lookups are still waiting, after the end: answered now, each is counted.
+    expect(server.lookups.every(({ init }) => init.signal?.aborted !== true)).toBe(true);
+    answers[0]?.resolve(json({ data: { total_cost: 0.02 } }));
+    answers[1]?.resolve(json({ data: { total_cost: 0.03 } }));
+    await vi.waitFor(() => expect(settings.addCost).toHaveBeenCalledTimes(2));
+    expect(settings.addCost.mock.calls.map(([usd]) => usd).sort()).toEqual([0.02, 0.03]);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(server.lookups).toHaveLength(2);
+    expect(settings.addCost).toHaveBeenCalledTimes(2);
   });
 });

@@ -18,6 +18,7 @@ import type { AiWindow } from "../ai-apps/ai-ipc.js";
 import { registerDomain } from "../ipc.js";
 import { businessKindKey, categoryKey, templateNameKey } from "../main-strings.js";
 import { sendEvent } from "../send-event.js";
+import { pageWatcher } from "../window-pages.js";
 
 /** How long a brief waits for the person to create the site or close the quick start. */
 const BRIEF_TIMEOUT_MS = 30 * 60_000;
@@ -183,7 +184,12 @@ export function createSiteBriefs(options: SiteBriefsOptions) {
   /** The brief the person is checking now. */
   let shown: number | undefined;
   let nextId = 1;
-  const watched = new WeakSet<object>();
+  // Starting over without having answered: another site opened, or the window reloaded.
+  const watch = pageWatcher({
+    loading: () => {
+      if (shown !== undefined) decide(shown, "declined");
+    },
+  });
 
   /** What the person decided about brief `id`: kept for the app, and told to any request waiting. */
   const decide = (id: number, outcome: BriefOutcome) => {
@@ -234,15 +240,7 @@ export function createSiteBriefs(options: SiteBriefsOptions) {
       if (shown !== undefined) return BUSY;
       const target = options.window();
       if (target === undefined || target.webContents.isCrashed()) return NO_WINDOW;
-      if (!watched.has(target.webContents)) {
-        watched.add(target.webContents);
-        // Starting over without having answered: another site opened, or the window reloaded.
-        target.webContents.on("did-start-navigation", (details) => {
-          if (details.isMainFrame && !details.isSameDocument && shown !== undefined) {
-            decide(shown, "declined");
-          }
-        });
-      }
+      watch(target);
       const id = nextId++;
       const kept: Kept = {
         app,
