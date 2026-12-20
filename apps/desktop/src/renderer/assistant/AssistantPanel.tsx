@@ -366,8 +366,10 @@ export function AssistantPanel(props: AssistantPanelProps) {
           aria-label={t("assistant.message")}
           placeholder={t("assistant.messagePlaceholder")}
           value={text}
-          // Grows with its text (#2648), to a third of the panel, then scrolls inside itself.
+          // Grows with its text (#2648) from three lines, to a third of the panel, then scrolls
+          // inside itself.
           grow
+          rows={3}
           className="max-h-[33cqh]"
           onChange={(event) => setText(event.currentTarget.value)}
           onKeyDown={(event) => {

@@ -7,6 +7,7 @@ import {
   type FakeReply,
 } from "../testing/fake-assistant.js";
 import { panelStory } from "../testing/stories.js";
+import { atFoot } from "./keep-foot.js";
 import { registerAssistantPanel } from "./register-assistant-panel.js";
 
 // The assistant's panel (6.9c, UX-28) on 6.9a's stand-in for main: what it shows off, on a site not
@@ -125,7 +126,7 @@ function pasteInto(box: HTMLTextAreaElement, text: string) {
 }
 
 /** The panel, its conversation, the message box and the box's usual height, as drawn. */
-async function shownBox(canvasElement: HTMLElement) {
+function shownBox(canvasElement: HTMLElement) {
   const box = canvasElement.querySelector<HTMLTextAreaElement>(
     'textarea[aria-label="Message the assistant"]',
   );
@@ -146,26 +147,29 @@ async function shownBox(canvasElement: HTMLElement) {
     Number.parseFloat(style.paddingBottom) +
     Number.parseFloat(style.borderTopWidth) +
     Number.parseFloat(style.borderBottomWidth);
-  return { box, conversation, panel, usual };
+  /** The box's height as drawn, to the fraction of a pixel. */
+  const height = () => box.getBoundingClientRect().height;
+  return { box, conversation, panel, usual, height };
 }
 
-/** A conversation with a reply, the box empty; then the box with `typed` in it. */
-const typed = (text: string | undefined, height: number): Story => ({
-  ...story({}, "Say we open on Saturdays", {}, height),
+/**
+ * A conversation with a reply in the panel `slot` px tall (#2648), the box empty; then the box with
+ * `text` in it, growing past its three lines when `grows`.
+ */
+const typed = (slot: number, text?: string, grows = false): Story => ({
+  ...story({}, "Say we open on Saturdays", {}, slot + FRAME),
   play: async ({ canvas, canvasElement, userEvent }) => {
     // The reply drawn whole, its review card last.
     await canvas.findByRole("button", { name: "Keep" });
-    const { box, conversation, panel, usual } = await shownBox(canvasElement);
+    const { box, conversation, panel, usual, height } = shownBox(canvasElement);
     // Scrolled to its foot, as it is after a reply, the conversation keeps it as the box grows.
-    const fromFoot = () =>
-      conversation.scrollHeight - conversation.scrollTop - conversation.clientHeight;
     await waitFor(() => {
       conversation.scrollTop = conversation.scrollHeight;
       // Said at once, as the browser would by the next frame, so the paste can't come first.
       conversation.dispatchEvent(new Event("scroll"));
-      expect(fromFoot()).toBeLessThanOrEqual(1);
+      expect(atFoot(conversation)).toBe(true);
     });
-    await expect(box.getBoundingClientRect().height).toBeCloseTo(usual, 0);
+    await expect(height()).toBeCloseTo(usual, 0);
     if (text === undefined) return;
     await userEvent.click(box);
     // Pasted, as a brief would be: typed letter by letter, it takes the play seconds.
@@ -177,46 +181,43 @@ const typed = (text: string | undefined, height: number): Story => ({
         "true",
       ),
     );
-    const limit = Math.max(usual, panel.clientHeight / 3);
-    if (text.length < 40) {
-      await expect(box.getBoundingClientRect().height).toBeCloseTo(usual, 0);
-    } else {
+    if (grows) {
       // Taller than its three lines, up to a third of the panel, past which it scrolls.
-      await waitFor(() => expect(box.offsetHeight).toBeGreaterThan(usual + 1));
-      await expect(box.offsetHeight).toBeLessThanOrEqual(Math.ceil(limit));
+      await waitFor(() => expect(height()).toBeGreaterThan(usual + 1));
+      await expect(height()).toBeLessThanOrEqual(
+        Math.ceil(Math.max(usual, panel.clientHeight / 3)),
+      );
       await expect(box.scrollHeight).toBeGreaterThan(box.clientHeight);
+    } else {
+      await expect(height()).toBeCloseTo(usual, 0);
     }
     // The panel fits its slot and never scrolls; the conversation gives up the height, at its foot.
     await expect(panel.scrollHeight).toBeLessThanOrEqual(panel.clientHeight);
     await expect(conversation.clientHeight).toBeGreaterThanOrEqual(60);
-    await waitFor(() => expect(fromFoot()).toBeLessThanOrEqual(1));
+    await waitFor(() => expect(atFoot(conversation)).toBe(true));
   },
 });
 
 /** The box empty, after a reply, in the panel at 960 × 600: its usual three lines. */
-export const MessageEmpty: Story = typed(undefined, SMALLEST + FRAME);
+export const MessageEmpty: Story = typed(SMALLEST);
 
 /** One line typed: the box keeps its usual height. */
-export const MessageOneLine: Story = typed("And on Sundays, from 9am", SMALLEST + FRAME);
+export const MessageOneLine: Story = typed(SMALLEST, "And on Sundays, from 9am");
 
 /** A brief pasted at 960 × 600: the box grows to a third of the panel and scrolls inside itself. */
-export const MessageLong: Story = typed(BRIEF, SMALLEST + FRAME);
+export const MessageLong: Story = typed(SMALLEST, BRIEF, true);
 
 /** The same brief at 1366 × 768: a taller panel, so a taller box. */
-export const MessageLongLargerWindow: Story = typed(BRIEF, LARGER + FRAME);
+export const MessageLongLargerWindow: Story = typed(LARGER, BRIEF, true);
 
 /** The brief sent with Enter: the box is back to its usual height. */
 export const MessageLongSent: Story = {
-  ...story({}, "Say we open on Saturdays", {}, SMALLEST + FRAME),
-  play: async ({ canvas, canvasElement, userEvent }) => {
-    // The reply finished, its review card last: sent now, the brief isn't held for after it.
-    await canvas.findByRole("button", { name: "Keep" });
-    const { box, usual } = await shownBox(canvasElement);
-    await userEvent.click(box);
-    pasteInto(box, BRIEF);
-    await waitFor(() => expect(box.offsetHeight).toBeGreaterThan(usual + 1));
-    await userEvent.keyboard("{Enter}");
+  ...MessageLong,
+  play: async (context) => {
+    await MessageLong.play?.(context);
+    const { box, usual, height } = shownBox(context.canvasElement);
+    await context.userEvent.keyboard("{Enter}");
     await waitFor(() => expect(box.value).toBe(""));
-    await waitFor(() => expect(box.getBoundingClientRect().height).toBeCloseTo(usual, 0));
+    await waitFor(() => expect(height()).toBeCloseTo(usual, 0));
   },
 };

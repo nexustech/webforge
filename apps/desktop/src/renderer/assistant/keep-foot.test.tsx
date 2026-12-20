@@ -1,6 +1,5 @@
 // @vitest-environment happy-dom
-import { act, cleanup, fireEvent, render } from "@testing-library/react";
-import { useState } from "react";
+import { cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { atFoot, useKeepFoot } from "./keep-foot.js";
 
@@ -21,11 +20,9 @@ function measured(element: HTMLElement) {
   });
 }
 
-/** An element the hook keeps at its foot; `onDraw` is given a way to draw it again. */
-function Kept({ onDraw }: { readonly onDraw: (draw: () => void) => void }) {
-  const [, setDrawn] = useState(0);
+/** An element the hook keeps at its foot. */
+function Kept() {
   const { ref, onScroll } = useKeepFoot<HTMLDivElement>();
-  onDraw(() => setDrawn((n) => n + 1));
   return <div data-testid="kept" ref={ref} onScroll={onScroll} />;
 }
 
@@ -33,27 +30,19 @@ function Kept({ onDraw }: { readonly onDraw: (draw: () => void) => void }) {
 function drawn(scrollTop: number) {
   size.scrollHeight = 500;
   size.clientHeight = 200;
-  const drawing = { again: () => {} };
-  const { getByTestId } = render(
-    <Kept
-      onDraw={(again) => {
-        drawing.again = again;
-      }}
-    />,
-  );
+  const { getByTestId, rerender } = render(<Kept />);
   const shown = getByTestId("kept");
   measured(shown);
   // happy-dom keeps any scrollTop it's given: a browser's would be at most 300 here.
   shown.scrollTop = scrollTop;
-  fireEvent.scroll(shown);
+  rerender(<Kept />);
   return {
     shown,
     /** React draws again with the element `height` tall, as when the box under it grows. */
-    shrinkTo: (height: number) =>
-      act(() => {
-        size.clientHeight = height;
-        drawing.again();
-      }),
+    shrinkTo: (height: number) => {
+      size.clientHeight = height;
+      rerender(<Kept />);
+    },
   };
 }
 

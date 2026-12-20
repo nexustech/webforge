@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect } from "storybook/test";
 import { Checkbox } from "./checkbox.js";
 import { Input } from "./input.js";
 import { Select } from "./select.js";
@@ -35,6 +36,40 @@ export const Inputs: Story = {
       <Textarea aria-label="Postal address" defaultValue={"12 High Street\nLittle Melton"} />
     </>
   ),
+};
+
+const LONG =
+  "We bake bread, cakes and pastries every morning from 5am, and we're open Tuesday to Saturday, " +
+  "7am to 4pm. We make celebration cakes to order, with two weeks' notice, and we can do " +
+  "gluten-free and vegan versions of most of them.";
+
+/**
+ * Growing with its text (#2648): empty and one line keep their rows; a long text grows the box to
+ * where its caller stops it, here 6rem, past which it scrolls inside itself.
+ */
+export const TextareasThatGrow: Story = {
+  render: () => (
+    <>
+      <Textarea aria-label="Empty" grow className="max-h-24" placeholder="Ask for a change" />
+      <Textarea aria-label="One line" grow className="max-h-24" defaultValue="Open on Sundays" />
+      <Textarea aria-label="Long" grow className="max-h-24" defaultValue={LONG} />
+    </>
+  ),
+  play: async ({ canvas }) => {
+    const [empty, short, long] = ["Empty", "One line", "Long"].map((name) =>
+      canvas.getByRole("textbox", { name }),
+    );
+    if (empty === undefined || short === undefined || long === undefined) {
+      throw new Error("the three boxes aren't drawn");
+    }
+    // Empty and one line: its three rows. Long: taller, to its limit, then it scrolls.
+    await expect(short.offsetHeight).toBe(empty.offsetHeight);
+    await expect(long.offsetHeight).toBeGreaterThan(short.offsetHeight);
+    await expect(long.offsetHeight).toBeLessThanOrEqual(
+      Number.parseFloat(getComputedStyle(long).maxHeight),
+    );
+    await expect(long.scrollHeight).toBeGreaterThan(long.clientHeight);
+  },
 };
 
 const SIZES = [
