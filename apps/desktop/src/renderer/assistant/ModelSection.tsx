@@ -8,11 +8,13 @@ import {
   useUnsavedChanges,
 } from "@webforge/editor-ui";
 import { reason, t } from "@webforge/i18n";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { AssistantApi, AssistantModel, AssistantStatus } from "../../shared/ipc/assistant.js";
 import { useLoaded } from "../editor/use-loaded.js";
 import { reportFailure } from "../log.js";
 import { AssistantError } from "./AssistantError.js";
+import { ErrorActions } from "./ErrorActions.js";
+import { errorActions } from "./error-actions.js";
 import { money } from "./money.js";
 import { type SignInStatus, signInKey } from "./sign-in-words.js";
 
@@ -51,12 +53,16 @@ export function ModelSection({ status, api, onStatus }: ModelSectionProps) {
   // The whole provider: its kind, address, sign-in and whether it has a key.
   const provider = JSON.stringify(status.provider);
   const allowing = status.allowRetainingModels;
+  // Each Try Again under the list's error (#2666): a new key, so the list is read again.
+  const [tries, setTries] = useState(0);
   // The list again whenever the provider, the sign-in, the key or what it may offer changes, never
   // the old provider's list in the meantime: main takes any id, so picking from it would save a
   // model the new provider doesn't have.
-  const listed = useLoaded(ready ? [api, provider, allowing] : undefined, () => api.models(), {
-    context: "assistant.models",
-  });
+  const listed = useLoaded(
+    ready ? [api, provider, allowing, tries] : undefined,
+    () => api.models(),
+    { context: "assistant.models" },
+  );
   // The provider's models, what went wrong, or nothing yet.
   const models =
     listed.status === "loading"
@@ -66,6 +72,15 @@ export function ModelSection({ status, api, onStatus }: ModelSectionProps) {
         : listed.value.status === "ok"
           ? listed.value.models
           : listed.value.status;
+  // Try Again goes as the list loads, and the dialog keeps the focus meanwhile; once the list or
+  // the error is back, the focus moves to its first control: the model list, or Try Again.
+  const list = useRef<HTMLDivElement>(null);
+  const refocus = useRef(false);
+  useEffect(() => {
+    if (models === undefined || !refocus.current) return;
+    refocus.current = false;
+    list.current?.querySelector<HTMLElement>("select, button")?.focus();
+  }, [models]);
   /** Changes a setting in main, keeping the status it answers. */
   const change = (settings: Parameters<AssistantApi["update"]>[0]) =>
     void api
@@ -81,34 +96,46 @@ export function ModelSection({ status, api, onStatus }: ModelSectionProps) {
       <h3 id={`${id}-title`} className="m-0 text-sm font-semibold">
         {t("assistant.model.title")}
       </h3>
-      {!ready ? (
-        <p className="m-0 text-xs text-muted-foreground">{t("assistant.model.signInFirst")}</p>
-      ) : models === undefined ? (
-        <Loading className="items-start text-xs">{t("assistant.loading")}</Loading>
-      ) : typeof models === "string" ? (
-        <AssistantError code={models} provider={status.provider} />
-      ) : (
-        <label className="flex flex-col gap-1 text-xs">
-          {t("assistant.model.field")}
-          <Select
-            options={[
-              ...(status.model === null ? [{ value: "", label: t("assistant.model.none") }] : []),
-              // The model that answers, even when the list no longer offers it (a model that may
-              // keep requests, no longer allowed; one the server stopped offering), so the list
-              // doesn't show another as chosen.
-              ...(status.model !== null && !models.some((model) => model.id === status.model?.id)
-                ? [{ value: status.model.id, label: labelOf(status.model) }]
-                : []),
-              ...models.map((model) => ({ value: model.id, label: labelOf(model) })),
-            ]}
-            value={status.model?.id ?? ""}
-            onChange={(event) => {
-              const model = models.find((each) => each.id === event.currentTarget.value);
-              if (model !== undefined) choose(model);
-            }}
-          />
-        </label>
-      )}
+      <div ref={list} className="contents">
+        {!ready ? (
+          <p className="m-0 text-xs text-muted-foreground">{t("assistant.model.signInFirst")}</p>
+        ) : models === undefined ? (
+          <Loading className="items-start text-xs">{t("assistant.loading")}</Loading>
+        ) : typeof models === "string" ? (
+          <div className="flex flex-col gap-1">
+            <AssistantError code={models} provider={status.provider} />
+            {/* The panel's own actions for the code: here, only Try Again has a handler (#2666). */}
+            <ErrorActions
+              actions={errorActions(models, status.provider)}
+              onRetry={() => {
+                refocus.current = true;
+                setTries((count) => count + 1);
+              }}
+            />
+          </div>
+        ) : (
+          <label className="flex flex-col gap-1 text-xs">
+            {t("assistant.model.field")}
+            <Select
+              options={[
+                ...(status.model === null ? [{ value: "", label: t("assistant.model.none") }] : []),
+                // The model that answers, even when the list no longer offers it (a model that may
+                // keep requests, no longer allowed; one the server stopped offering), so the list
+                // doesn't show another as chosen.
+                ...(status.model !== null && !models.some((model) => model.id === status.model?.id)
+                  ? [{ value: status.model.id, label: labelOf(status.model) }]
+                  : []),
+                ...models.map((model) => ({ value: model.id, label: labelOf(model) })),
+              ]}
+              value={status.model?.id ?? ""}
+              onChange={(event) => {
+                const model = models.find((each) => each.id === event.currentTarget.value);
+                if (model !== undefined) choose(model);
+              }}
+            />
+          </label>
+        )}
+      </div>
       <details className="text-xs">
         <summary className="cursor-pointer">{t("assistant.model.advanced")}</summary>
         <div className="mt-2 flex flex-col gap-2">
