@@ -26,11 +26,26 @@ const baseUrlSchema = z
     message: "A server's address starts with http:// or https://.",
   });
 
+/**
+ * Whether a server's address is on this computer or the local network, by main's test (#2650): the
+ * panel then says a server that didn't answer is to be checked there, not the internet (#2652).
+ */
+const onLocalNetworkSchema = z.boolean();
+
 /** Where requests go (§2). Never a key: only whether there is one. */
 const providerSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("openrouter"), signedIn: z.boolean() }),
-  z.strictObject({ kind: z.enum(["ollama", "lmstudio"]), baseUrl: baseUrlSchema }),
-  z.strictObject({ kind: z.literal("server"), baseUrl: baseUrlSchema, hasKey: z.boolean() }),
+  z.strictObject({
+    kind: z.enum(["ollama", "lmstudio"]),
+    baseUrl: baseUrlSchema,
+    onLocalNetwork: onLocalNetworkSchema,
+  }),
+  z.strictObject({
+    kind: z.literal("server"),
+    baseUrl: baseUrlSchema,
+    hasKey: z.boolean(),
+    onLocalNetwork: onLocalNetworkSchema,
+  }),
 ]);
 
 /** See {@link providerSchema}. */

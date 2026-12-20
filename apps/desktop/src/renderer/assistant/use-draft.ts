@@ -31,7 +31,7 @@ export type DraftState =
   | {
       readonly step: "failed";
       readonly error: AssistantErrorCode;
-      readonly provider?: AssistantStatus["provider"]["kind"] | undefined;
+      readonly provider?: AssistantStatus["provider"] | undefined;
     };
 
 /** The calls a draft needs from the assistant's domain. */
@@ -82,7 +82,7 @@ async function draftOrFailure(
 /** What a draft's answer shows: its texts, or why there are none, from `provider`. */
 function stateOf(
   result: DraftResult,
-  provider: AssistantStatus["provider"]["kind"] | undefined,
+  provider: AssistantStatus["provider"] | undefined,
 ): DraftState {
   return result.status === "ok"
     ? {
@@ -113,7 +113,7 @@ export function useDraft(
   const write = async (request: DraftRequest) => {
     const turn = turns.current;
     setState({ step: "writing" });
-    const next = stateOf(await draftOrFailure(api, sessionId, request), status?.provider.kind);
+    const next = stateOf(await draftOrFailure(api, sessionId, request), status?.provider);
     if (asking.current?.turn === turn) setState(next);
   };
 

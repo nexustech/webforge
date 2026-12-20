@@ -12,7 +12,7 @@ import { useId, useState } from "react";
 import type { AssistantApi, AssistantModel, AssistantStatus } from "../../shared/ipc/assistant.js";
 import { useLoaded } from "../editor/use-loaded.js";
 import { reportFailure } from "../log.js";
-import { errorKey } from "./error-actions.js";
+import { errorMessage } from "./error-actions.js";
 import { money } from "./money.js";
 import { type SignInStatus, signInKey } from "./sign-in-words.js";
 
@@ -87,7 +87,7 @@ export function ModelSection({ status, api, onStatus }: ModelSectionProps) {
         <Loading className="items-start text-xs">{t("assistant.loading")}</Loading>
       ) : typeof models === "string" ? (
         <p role="alert" className="m-0 text-xs text-destructive-text">
-          {t(errorKey(models, status.provider.kind))}
+          {errorMessage(models, status.provider)}
         </p>
       ) : (
         <label className="flex flex-col gap-1 text-xs">

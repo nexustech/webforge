@@ -171,7 +171,7 @@ function local({ kind, baseUrl }: SettingsOf["ollama" | "lmstudio"]): Provider {
     keySafe: keySafeAt(baseUrl),
     listsZdr: false,
     reach: reachAt(baseUrl),
-    status: () => ({ kind, baseUrl }),
+    status: () => ({ kind, baseUrl, onLocalNetwork: onLocalNetwork(baseUrl) }),
     models: (fetchFn) => serverModels(fetchFn, baseUrl),
     endpoint: async (_credentials, { model }) => ({
       status: "ok",
@@ -189,7 +189,12 @@ function server({ baseUrl }: SettingsOf["server"]): Provider {
     keySafe,
     listsZdr: false,
     reach: reachAt(baseUrl),
-    status: (hasKey) => ({ kind: "server", baseUrl, hasKey }),
+    status: (hasKey) => ({
+      kind: "server",
+      baseUrl,
+      hasKey,
+      onLocalNetwork: onLocalNetwork(baseUrl),
+    }),
     models: async (fetchFn, _allowRetaining, credentials) => {
       const key = (await credentials.get(KEYS.server)) ?? undefined;
       if (key !== undefined && !keySafe) return { status: "insecure-server" };

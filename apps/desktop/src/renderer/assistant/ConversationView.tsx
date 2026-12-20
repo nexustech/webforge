@@ -2,7 +2,7 @@ import { EmptyState } from "@webforge/editor-ui";
 import { plural, t } from "@webforge/i18n";
 import type { ReactNode } from "react";
 import type { AssistantStatus } from "../../shared/ipc/assistant.js";
-import { errorKey } from "./error-actions.js";
+import { errorMessage } from "./error-actions.js";
 import { money } from "./money.js";
 import { ReplyText } from "./ReplyText.js";
 
@@ -62,7 +62,7 @@ export type ConversationViewProps = {
    * provider now, for older replies too: one that failed before a change of provider reads as the
    * new one's, which is accepted, as only the last reply has buttons.
    */
-  readonly provider?: AssistantStatus["provider"]["kind"] | undefined;
+  readonly provider?: AssistantStatus["provider"] | undefined;
 };
 
 /** The "AI (Assistant): " every step's label starts with, which the reply needn't repeat. */
@@ -133,7 +133,7 @@ function Turn({
         ) : null}
         {turn.state === "failed" ? (
           <p role="alert" className="m-0 text-xs text-destructive-text">
-            {t(errorKey(turn.error, provider))}
+            {errorMessage(turn.error, provider)}
           </p>
         ) : null}
         {ended && turn.costUsd !== null ? (

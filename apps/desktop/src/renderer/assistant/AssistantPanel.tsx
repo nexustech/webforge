@@ -9,7 +9,7 @@ import { type AssistantPanelModel, questionWaiting } from "./assistant-state.js"
 import { AppConsentDialog, reachOf, SiteConsent } from "./Consent.js";
 import { ConversationView } from "./ConversationView.js";
 import { ErrorActions } from "./ErrorActions.js";
-import { errorActions, errorKey } from "./error-actions.js";
+import { errorActions, errorMessage } from "./error-actions.js";
 import { HeldCard } from "./HeldCard.js";
 import { MonthReadout } from "./MonthReadout.js";
 import { QuestionCard, withNote } from "./QuestionCard.js";
@@ -197,7 +197,7 @@ export function AssistantPanel(props: AssistantPanelProps) {
       <div className="min-h-0 flex-1 overflow-auto">
         <ConversationView
           turns={turns}
-          provider={status.provider.kind}
+          provider={status.provider}
           onOpenLink={props.onOpenLink}
           asked={(turn) =>
             turns
@@ -315,7 +315,7 @@ export function AssistantPanel(props: AssistantPanelProps) {
       {refused === undefined ? null : (
         <div className="flex flex-col gap-1 px-3 pb-1">
           <p role="alert" className="m-0 text-xs text-destructive-text">
-            {t(errorKey(refused, status.provider.kind))}
+            {errorMessage(refused, status.provider)}
           </p>
           {/* The refused message stays in the box: Try Again sends it (5.20). */}
           <ErrorActions

@@ -155,7 +155,12 @@ describe("the assistant's panel (6.9c)", () => {
       status: {
         ...FAKE_STATUS,
         enabled: false,
-        provider: { kind: "server", baseUrl: "https://ai.example.org/v1", hasKey: true },
+        provider: {
+          kind: "server",
+          baseUrl: "https://ai.example.org/v1",
+          hasKey: true,
+          onLocalNetwork: false,
+        },
         reach: "server",
       },
     });
@@ -306,7 +311,14 @@ describe("what the person can do about an error (5.20, OL-5)", () => {
   it("words another server's out of credit as its own, with no OpenRouter button", async () => {
     const { user } = shown({
       reply: { fail: "no-credit" },
-      status: { provider: { kind: "server", baseUrl: "https://ai.example.com/v1", hasKey: true } },
+      status: {
+        provider: {
+          kind: "server",
+          baseUrl: "https://ai.example.com/v1",
+          hasKey: true,
+          onLocalNetwork: false,
+        },
+      },
     });
     await sent(user, "Hi");
 

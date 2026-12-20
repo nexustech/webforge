@@ -103,11 +103,34 @@ describe("ConversationView (6.9c)", () => {
       <ConversationView
         turns={[turn({ state: "failed", error: "unauthorized" })]}
         onOpenLink={() => undefined}
-        provider="server"
+        provider={{
+          kind: "server",
+          baseUrl: "https://ai.example.org/v1",
+          hasKey: true,
+          onLocalNetwork: false,
+        }}
       />,
     );
     expect(screen.getByRole("alert").textContent).toBe(
       "The server didn't accept your key. Check it in Settings › Assistant.",
     );
+  });
+
+  it("names a server on the local network that didn't answer, and blames no internet (#2652)", () => {
+    render(
+      <ConversationView
+        turns={[turn({ state: "failed", error: "offline" })]}
+        onOpenLink={() => undefined}
+        provider={{
+          kind: "lmstudio",
+          baseUrl: "http://192.168.1.101:1234/v1",
+          onLocalNetwork: true,
+        }}
+      />,
+    );
+    const alert = screen.getByRole("alert").textContent ?? "";
+    expect(alert).toContain("LM Studio at 192.168.1.101:1234 didn't answer.");
+    expect(alert).toContain("Serve on Local Network");
+    expect(alert).not.toMatch(/internet|couldn't be reached/i);
   });
 });
