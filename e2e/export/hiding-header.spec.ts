@@ -72,7 +72,7 @@ test.describe("for a visitor who asks for less motion", () => {
       await header(page).evaluate((element) => getComputedStyle(element).transitionProperty),
     ).toBe("none");
 
-    await scroll(page, 500);
+    await scroll(page, 500, "script");
     await expect(header(page)).toHaveAttribute("data-hidden", "");
     // Out of view at once, with nothing in between.
     expect(await bottom(page)).toBeLessThanOrEqual(0);
@@ -97,7 +97,7 @@ test("stays in view while the phone menu is open", async ({ page }) => {
   await menu.locator(":scope > summary").click();
   await expect(menu).toHaveAttribute("open", "");
 
-  await scroll(page, 400);
+  await scroll(page, 400, "script");
   await expect(header(page)).not.toHaveAttribute("data-hidden");
   expect(await header(page).evaluate((element) => element.getBoundingClientRect().top)).toBe(0);
 });
