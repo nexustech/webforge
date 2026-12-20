@@ -12,7 +12,7 @@ import {
   type FakeAssistantOptions,
 } from "../testing/fake-assistant.js";
 import { sessionWith } from "../testing/fixtures.js";
-import { measuredScrollers } from "../testing/scroller.test-helper.js";
+import { measuredScrollers, scrolledTo } from "../testing/scroller.test-helper.js";
 import { atFoot } from "./keep-foot.js";
 import { registerAssistantPanel } from "./register-assistant-panel.js";
 
@@ -627,17 +627,7 @@ describe("the conversation following a reply (#2663)", () => {
   /** A reply long enough to run past the conversation's foot. */
   const LONG = Array.from({ length: 10 }, (_, index) => `Sentence ${index + 1}.`).join(" ");
 
-  /**
-   * Measures the conversation (the log's scroller) from its first drawing: 100 px tall, holding a
-   * pixel per letter of what it shows.
-   */
-  const measureConversation = () =>
-    measuredScrollers(
-      (element) => element.firstElementChild?.getAttribute("role") === "log",
-      (element) => ({ scrollHeight: (element.textContent ?? "").length, clientHeight: 100 }),
-    );
-
-  /** The conversation as drawn now: the log's scroller. */
+  /** The conversation as drawn now: the log, and its scroller. */
   const conversationShown = async () => {
     const log = await screen.findByRole("log", { name: "Conversation with the assistant" });
     const conversation = log.parentElement;
@@ -645,58 +635,56 @@ describe("the conversation following a reply (#2663)", () => {
     return { log, conversation };
   };
 
-  /** Scrolls `conversation` to `top`, as the person does: the browser says so. */
-  const scrollTo = (conversation: HTMLElement, top: number) => {
-    conversation.scrollTop = top;
-    fireEvent.scroll(conversation);
-  };
-
-  /** The panel, its conversation measured, with `options`; and how to send from its box. */
+  /**
+   * The panel with `options`, its conversation (the log's scroller) 100 px tall from its first
+   * drawing and holding a pixel per letter of what it shows; and how to send from its box.
+   */
   function measured(options: FakeAssistantOptions) {
-    measureConversation();
+    measuredScrollers(
+      (element) => element.firstElementChild?.getAttribute("role") === "log",
+      (element) => ({ scrollHeight: (element.textContent ?? "").length, clientHeight: 100 }),
+    );
     const result = shown(options);
-    /** Pastes `message` into the box and sends it, as typing it would, letter by letter, slowly. */
+    /** Sends `message` from the box. */
     const sent = async (message: string) => {
       const box = await screen.findByRole("textbox", { name: "Message the assistant" });
-      await result.user.click(box);
-      await result.user.paste(message);
-      await result.user.keyboard("{Enter}");
+      await result.user.type(box, `${message}{Enter}`);
     };
     /** Sends `message`, and waits for its reply to be written whole. */
-    const send = async (message: string) => {
+    const replied = async (message: string) => {
       await sent(message);
       const { log } = await conversationShown();
       await waitFor(() => expect(log.getAttribute("aria-busy")).toBe("true"));
       await waitFor(() => expect(log.getAttribute("aria-busy")).toBe("false"));
     };
-    return { ...result, sent, send };
+    return { ...result, sent, replied };
   }
 
   /** The panel with a first reply, already longer than the conversation. */
   async function conversing() {
     const result = measured({ reply: { text: LONG } });
-    await result.send("Hi");
+    await result.replied("Hi");
     const { conversation } = await conversationShown();
     return { ...result, conversation };
   }
 
   it("follows a reply as it's written while the person is at its end", async () => {
-    const { conversation, send } = await conversing();
-    scrollTo(conversation, conversation.scrollHeight);
+    const { conversation, replied } = await conversing();
+    scrolledTo(conversation, conversation.scrollHeight);
     const before = conversation.scrollTop;
-    await send("Tell me more");
+    await replied("Tell me more");
     expect(conversation.scrollTop).toBeGreaterThan(before + 50);
     expect(atFoot(conversation)).toBe(true);
   });
 
   it("leaves the person's place alone once they've scrolled up, and follows again at its end", async () => {
-    const { conversation, send } = await conversing();
-    scrollTo(conversation, 0);
-    await send("Tell me more");
+    const { conversation, replied } = await conversing();
+    scrolledTo(conversation, 0);
+    await replied("Tell me more");
     expect(conversation.scrollTop).toBe(0);
 
-    scrollTo(conversation, conversation.scrollHeight);
-    await send("And more");
+    scrolledTo(conversation, conversation.scrollHeight);
+    await replied("And more");
     expect(atFoot(conversation)).toBe(true);
   });
 
@@ -710,7 +698,7 @@ describe("the conversation following a reply (#2663)", () => {
   it("starts at its end when drawn again, as its tab switched back to is, after a scroll up", async () => {
     const { showAgain } = measured({ conversation: [earlierTurn("Hi", LONG)] });
     const before = (await conversationShown()).conversation;
-    scrollTo(before, 0);
+    scrolledTo(before, 0);
     showAgain();
     const { conversation } = await conversationShown();
     expect(conversation).not.toBe(before);

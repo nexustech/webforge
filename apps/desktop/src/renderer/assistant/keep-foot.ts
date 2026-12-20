@@ -28,33 +28,34 @@ type KeepFoot<T extends HTMLElement> = {
  *
  * Where it was is read as React draws each change and as it's scrolled. A drawing that finds it
  * away from its foot, when it was there, puts it back before the browser paints, whatever moved it:
- * more to hold or less room. Its own `scrollTop`, never `scrollIntoView`, so nothing around it
- * scrolls. Not on a `ResizeObserver`'s report, which comes once per rendering update and so misses
- * a height the conversation had between two of them (a scroll and a paste in one task); and not as
- * the text changes, by when the browser has already grown the box.
+ * more to hold or less room. It sets its own `scrollTop`, never `scrollIntoView`, so nothing around
+ * it scrolls. Not on a `ResizeObserver`'s report, which comes once per rendering update and so
+ * misses a height the conversation had between two of them (a scroll and a paste in one task). So
+ * it follows what a drawing changes: in the Assistant panel, everything that adds to the
+ * conversation comes from the panel's store. A change of height with no drawing (the window made
+ * smaller) leaves it a little above its foot until the next drawing puts it back.
  *
- * It starts at its foot (#2663): until it's first read, and while it isn't drawn at all, it counts
- * as at its foot. So the Assistant panel drawn again with a conversation in it (its tab switched
- * back to, which mounts it again; the site's window reopened, past _Loading…_) shows the
- * conversation's end, and follows the next reply. A consent screen shown in its place mid-session
- * counts the same way, on purpose: the conversation drawn after it starts at its end too.
+ * Until it's first read, and while it isn't drawn (_Loading…_, a consent screen), it counts as at
+ * its foot, so the panel drawn again with a conversation in it (its tab switched back to, the
+ * site's window reopened) shows the conversation's end.
  *
- * So it follows what a drawing changes: in the Assistant panel, everything that adds to the
- * conversation comes from the panel's store, which draws it, and anything that grows after the
- * first drawing (a review card, a reply's delta) is followed by the same rule. A change of height
- * with no drawing, the window made smaller, leaves it a little above its foot until the next
- * drawing puts it back.
+ * Growth and less room never move `scrollTop`; a person does. So a drawing that finds it scrolled
+ * since it was last read leaves it alone: a PageUp, then a reply's delta drawn before the browser's
+ * `scroll` event at its next frame.
  */
 export function useKeepFoot<T extends HTMLElement>(): KeepFoot<T> {
   const ref = useRef<T>(null);
-  const wasAtFoot = useRef(true);
+  // Where it was when last read; none until then, and while it isn't drawn.
+  const last = useRef<{ readonly atFoot: boolean; readonly top: number } | undefined>(undefined);
   const read = () => {
     const shown = ref.current;
-    wasAtFoot.current = shown === null || atFoot(shown);
+    last.current = shown === null ? undefined : { atFoot: atFoot(shown), top: shown.scrollTop };
   };
   useLayoutEffect(() => {
     const shown = ref.current;
-    if (shown !== null && wasAtFoot.current && !atFoot(shown)) {
+    const before = last.current;
+    const following = before === undefined || (before.atFoot && shown?.scrollTop === before.top);
+    if (shown !== null && following && !atFoot(shown)) {
       shown.scrollTop = shown.scrollHeight;
     }
     read();

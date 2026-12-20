@@ -153,6 +153,29 @@ function shownBox(canvasElement: HTMLElement) {
   return { box, conversation, panel, usual, height };
 }
 
+/** What a story's play is given. */
+type PlayContext = Parameters<NonNullable<Story["play"]>>[0];
+
+/** Pastes `message` into the box and sends it with Enter; returns the panel as {@link shownBox}. */
+async function sentFromBox({ canvas, canvasElement, userEvent }: PlayContext, message: string) {
+  const box = await canvas.findByRole("textbox", { name: "Message the assistant" });
+  if (!(box instanceof HTMLTextAreaElement)) throw new Error("the message box isn't drawn");
+  await userEvent.click(box);
+  pasteInto(box, message);
+  await userEvent.keyboard("{Enter}");
+  await canvas.findByRole("log", { name: "Conversation with the assistant" });
+  return shownBox(canvasElement);
+}
+
+/**
+ * Scrolls `element` to `top` as the person does, and says so at once, as the browser would by its
+ * next frame, so nothing the play does next can come first.
+ */
+function scrolledTo(element: HTMLElement, top: number) {
+  element.scrollTop = top;
+  element.dispatchEvent(new Event("scroll"));
+}
+
 /**
  * A conversation with a reply in the panel `slot` px tall (#2648), the box empty; then the box with
  * `text` in it, growing past its three lines when `grows`.
@@ -166,9 +189,7 @@ const typed = (slot: number, text?: string, grows = false): Story => ({
     // Scrolled to its foot, as the person leaves it after reading the reply, the conversation
     // keeps it as the box grows.
     await waitFor(() => {
-      conversation.scrollTop = conversation.scrollHeight;
-      // Said at once, as the browser would by the next frame, so the paste can't come first.
-      conversation.dispatchEvent(new Event("scroll"));
+      scrolledTo(conversation, conversation.scrollHeight);
       expect(atFoot(conversation)).toBe(true);
     });
     await expect(height()).toBeCloseTo(usual, 0);
@@ -231,14 +252,9 @@ export const MessageLongSent: Story = {
  */
 export const MessageLongWhileOneWaits: Story = {
   ...story({ delayMs: 1_000_000 }, undefined, {}, SMALLEST + FRAME),
-  play: async ({ canvas, canvasElement, userEvent }) => {
-    const first = await canvas.findByRole("textbox", { name: "Message the assistant" });
-    if (!(first instanceof HTMLTextAreaElement)) throw new Error("the message box isn't drawn");
-    await userEvent.click(first);
-    pasteInto(first, "Say we open on Saturdays");
-    await userEvent.keyboard("{Enter}");
-    await canvas.findByRole("log", { name: "Conversation with the assistant" });
-    const { box, panel, usual, height } = shownBox(canvasElement);
+  play: async (context) => {
+    const { canvas, userEvent } = context;
+    const { box, panel, usual, height } = await sentFromBox(context, "Say we open on Saturdays");
     pasteInto(box, BRIEF);
     const sendAfter = await canvas.findByRole("button", { name: "Send After This Reply" });
     await waitFor(() => expect(sendAfter).not.toHaveAttribute("aria-disabled", "true"));
@@ -280,9 +296,6 @@ const LONG_REPLY = [
 /** Time enough for the whole reply to be written, under CI's load: about 2 s on this machine. */
 const WRITTEN = 30_000;
 
-/** What a story's play is given. */
-type PlayContext = Parameters<NonNullable<Story["play"]>>[0];
-
 /** The panel at 960 × 600, its reply long and written slowly enough to watch. */
 const following = story({ delayMs: 20 }, undefined, { text: LONG_REPLY }, SMALLEST + FRAME);
 
@@ -290,14 +303,8 @@ const following = story({ delayMs: 20 }, undefined, { text: LONG_REPLY }, SMALLE
  * Sends a message from the box; returns the conversation and the box once the reply has written
  * enough to run past the conversation's foot.
  */
-async function sentAndRunning({ canvas, canvasElement, userEvent }: PlayContext) {
-  const first = await canvas.findByRole("textbox", { name: "Message the assistant" });
-  if (!(first instanceof HTMLTextAreaElement)) throw new Error("the message box isn't drawn");
-  await userEvent.click(first);
-  pasteInto(first, "Say we open on Saturdays");
-  await userEvent.keyboard("{Enter}");
-  await canvas.findByRole("log", { name: "Conversation with the assistant" });
-  const shown = shownBox(canvasElement);
+async function sentAndRunning(context: PlayContext) {
+  const shown = await sentFromBox(context, "Say we open on Saturdays");
   const { conversation } = shown;
   await waitFor(
     () => expect(conversation.scrollHeight).toBeGreaterThan(conversation.clientHeight + 40),
@@ -354,9 +361,7 @@ export const ReplyScrolledUp: Story = {
   ...following,
   play: async (context) => {
     const { conversation, panel } = await sentAndRunning(context);
-    conversation.scrollTop = 0;
-    // Said at once, as the browser would by the next frame, so a delta can't come first.
-    conversation.dispatchEvent(new Event("scroll"));
+    scrolledTo(conversation, 0);
     await grown(conversation);
     await expect(conversation.scrollTop).toBe(0);
     await context.canvas.findByRole("button", { name: "Keep" }, { timeout: WRITTEN });
@@ -377,14 +382,13 @@ export const ConversationShownAgain: Story = {
     {},
     SMALLEST + FRAME,
   ),
-  play: async ({ canvas, canvasElement, userEvent }) => {
+  play: async (context) => {
+    const { canvas, canvasElement } = context;
     await canvas.findByRole("log", { name: "Conversation with the assistant" });
-    const { box, conversation, panel } = shownBox(canvasElement);
+    const { conversation, panel } = shownBox(canvasElement);
     await expect(conversation.scrollHeight).toBeGreaterThan(conversation.clientHeight + 100);
     await expect(atFoot(conversation)).toBe(true);
-    await userEvent.click(box);
-    pasteInto(box, "And on Sundays, from 9am");
-    await userEvent.keyboard("{Enter}");
+    await sentFromBox(context, "And on Sundays, from 9am");
     await canvas.findByRole("button", { name: "Keep" }, { timeout: WRITTEN });
     await waitFor(() => expect(atFoot(conversation)).toBe(true));
     await expect(panel.scrollHeight).toBeLessThanOrEqual(panel.clientHeight);

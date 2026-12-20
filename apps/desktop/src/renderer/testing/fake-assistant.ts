@@ -138,7 +138,7 @@ export function createFakeAssistant(options: FakeAssistantOptions = {}) {
   const conversationOf = (session: string) => {
     const kept = conversations.get(session);
     if (kept !== undefined) return kept;
-    const started = structuredClone([...(options.conversation ?? [])]);
+    const started = (options.conversation ?? []).map((turn) => structuredClone(turn));
     conversations.set(session, started);
     return started;
   };
