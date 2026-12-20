@@ -162,7 +162,8 @@ const typed = (slot: number, text?: string, grows = false): Story => ({
     // The reply drawn whole, its review card last.
     await canvas.findByRole("button", { name: "Keep" });
     const { box, conversation, panel, usual, height } = shownBox(canvasElement);
-    // Scrolled to its foot, as it is after a reply, the conversation keeps it as the box grows.
+    // Scrolled to its foot, as the person leaves it after reading the reply, the conversation
+    // keeps it as the box grows.
     await waitFor(() => {
       conversation.scrollTop = conversation.scrollHeight;
       // Said at once, as the browser would by the next frame, so the paste can't come first.
@@ -219,5 +220,42 @@ export const MessageLongSent: Story = {
     await context.userEvent.keyboard("{Enter}");
     await waitFor(() => expect(box.value).toBe(""));
     await waitFor(() => expect(height()).toBeCloseTo(usual, 0));
+  },
+};
+
+/**
+ * A brief waiting to send while the reply runs, and another pasted into the box, at 960 × 600: the
+ * tightest the panel gets. The box keeps to its three lines, the waiting message gives way, both
+ * scroll inside themselves, and the panel doesn't scroll, so Send After This Reply stays in view.
+ */
+export const MessageLongWhileOneWaits: Story = {
+  ...story({ delayMs: 1_000_000 }, undefined, {}, SMALLEST + FRAME),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const first = await canvas.findByRole("textbox", { name: "Message the assistant" });
+    if (!(first instanceof HTMLTextAreaElement)) throw new Error("the message box isn't drawn");
+    await userEvent.click(first);
+    pasteInto(first, "Say we open on Saturdays");
+    await userEvent.keyboard("{Enter}");
+    await canvas.findByRole("log", { name: "Conversation with the assistant" });
+    const { box, panel, usual, height } = shownBox(canvasElement);
+    pasteInto(box, BRIEF);
+    const sendAfter = await canvas.findByRole("button", { name: "Send After This Reply" });
+    await waitFor(() => expect(sendAfter).not.toHaveAttribute("aria-disabled", "true"));
+    await userEvent.click(sendAfter);
+    const waiting = await canvas.findByRole("region", { name: "Message waiting to send" });
+    await waitFor(() => expect(box.value).toBe(""));
+    pasteInto(box, BRIEF);
+    await waitFor(() => expect(sendAfter).not.toHaveAttribute("aria-disabled", "true"));
+    // Both scroll inside themselves; the box keeps to its three lines.
+    const text = waiting.querySelector("p:nth-of-type(2)");
+    if (text === null) throw new Error("the waiting message's text isn't drawn");
+    await expect(text.scrollHeight).toBeGreaterThan(text.clientHeight);
+    await expect(box.scrollHeight).toBeGreaterThan(box.clientHeight);
+    await expect(height()).toBeCloseTo(usual, 0);
+    // The panel doesn't scroll, and Send After This Reply is inside it.
+    await expect(panel.scrollHeight).toBeLessThanOrEqual(panel.clientHeight);
+    await expect(sendAfter.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      panel.getBoundingClientRect().bottom,
+    );
   },
 };
