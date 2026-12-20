@@ -36,6 +36,8 @@ export const Ready: Story = { args: { state: READY } };
  * the one the command gives (`preview-commands.test.ts` holds that it does, once).
  */
 export const StopFailed: Story = {
+  // In the app's smallest window (960 × 600), where the notice and the dialog meet.
+  tags: ["short-window"],
   args: { state: READY },
   render: ({ state }, { globals }) => {
     const [store] = useState(() => createStore<PhoneState>(() => state));
