@@ -298,11 +298,12 @@ export function StartScreen({ info, preferences, api, restart, locale }: StartSc
 }
 
 /**
- * The start screen's actions: larger than the editor's buttons (SC-1). A long name wraps inside its
- * button with room at its ends, as *Choose a Template Yourself…* touched both (#1167).
+ * The start screen's actions, each a wrapping `Button` (#2678): larger than the editor's buttons
+ * (SC-1). A long name wraps inside its button with room at its ends, as *Choose a Template
+ * Yourself…* touched both (#1167).
  */
 const ACTION =
-  "h-auto min-h-10 justify-start whitespace-normal px-4 py-2 text-left text-base [&_svg:not([class*='size-'])]:size-5";
+  "min-h-10 justify-start px-4 py-2 text-left text-base [&_svg:not([class*='size-'])]:size-5";
 
 /**
  * The start screen's left column (LF-10, SC-2): Webforge's mark, name and version, then Start a
@@ -345,6 +346,7 @@ function StartActions({
         <>
           <Button
             type="button"
+            wrap
             className={ACTION}
             onClick={() => registry.run(COMMAND_IDS.quickStart)}
           >
@@ -354,13 +356,14 @@ function StartActions({
           <Button
             type="button"
             variant="outline"
+            wrap
             className={ACTION}
             onClick={() => registry.run(COMMAND_IDS.newSite)}
           >
             <FilePlusIcon />
             {t("site.start.new")}
           </Button>
-          <Button type="button" variant="outline" className={ACTION} onClick={onOpen}>
+          <Button type="button" variant="outline" wrap className={ACTION} onClick={onOpen}>
             <FolderOpenIcon className="text-warning" />
             {t("site.start.open")}
           </Button>
@@ -368,6 +371,7 @@ function StartActions({
             <Button
               type="button"
               variant="outline"
+              wrap
               className={ACTION}
               onClick={() => registry.run(example.id)}
             >

@@ -33,7 +33,20 @@ export const buttonVariants = cva(
         icon: "size-7",
         "icon-sm": "size-7",
       },
+      /**
+       * A label that wraps rather than run past its button (#2678): for one that can be long (a
+       * person's or an AI's words, an app's name) where its column is too narrow to hold it. The
+       * size's height becomes its minimum, and a long word breaks too. Alignment and width stay
+       * with the caller (`text-left`, `w-full`, `max-w-1/2`).
+       */
+      wrap: { true: "h-auto whitespace-normal [overflow-wrap:anywhere]" },
     },
+    // Each size's height as a wrapping button's minimum, with room above and below its lines. An
+    // icon-only button holds no label to wrap, but keeps its square as a minimum too.
+    compoundVariants: [
+      { wrap: true, size: ["default", "sm"], className: "min-h-7 py-1" },
+      { wrap: true, size: ["icon", "icon-sm"], className: "size-auto min-h-7 min-w-7" },
+    ],
     defaultVariants: { variant: "default", size: "default" },
   },
 );
@@ -82,6 +95,7 @@ export function Button({
   className,
   variant,
   size,
+  wrap,
   asChild = false,
   type = "button",
   tooltip,
@@ -104,6 +118,7 @@ export function Button({
         buttonVariants({
           variant,
           size,
+          wrap,
           className: unavailable === undefined ? cn(place, className) : className,
         }),
       )}

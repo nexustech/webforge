@@ -81,11 +81,12 @@ export function QuestionCard({
                   size="sm"
                   variant={index === 0 ? "default" : "outline"}
                   place="w-full"
-                  className="h-auto min-h-7 w-full justify-between gap-2 whitespace-normal py-1 text-left"
+                  wrap
+                  className="w-full justify-between gap-2 text-left"
                   unavailable={busy && reason("assistant.answering.reason")}
                   onClick={() => choose(each)}
                 >
-                  <span className="[overflow-wrap:anywhere]">{each}</span>
+                  <span>{each}</span>
                   {index === 0 && answers.length > 1 ? (
                     <span className="shrink-0 text-2xs font-normal">
                       {t("assistant.question.recommended")}
