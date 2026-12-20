@@ -183,7 +183,7 @@ export function createAssistantReplies(options: AssistantRepliesOptions): Assist
           staged: run.staged,
           ask: (question) => askPerson(run, question),
           addCost: async (usd) => (await settings.addCost(usd)).reached,
-          counted: () => void options.changed(),
+          counted: () => options.changed(),
           onText: (delta) => {
             turn.reply += delta;
             options.emit({ session, type: "text", replyId, delta });

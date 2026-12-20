@@ -123,7 +123,7 @@ export type ReplyOptions = {
    * Called once a cut call's cost is counted, after the reply has ended (#2670): the window's
    * month, which the reply's end told it, follows.
    */
-  readonly counted?: () => void;
+  readonly counted: () => Promise<unknown>;
   readonly onText: (delta: string) => void;
   readonly onTool: (call: ToolEvent) => void;
   /**
@@ -282,7 +282,7 @@ export async function runReply(options: ReplyOptions): Promise<ReplyOutcome> {
         endpoint,
         addCost: async (usd) => {
           await options.addCost(usd);
-          options.counted?.();
+          await options.counted();
         },
       });
       if (result.status === "aborted") return signal.aborted ? done("stopped") : failed("offline");

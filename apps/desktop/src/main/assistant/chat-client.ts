@@ -143,6 +143,8 @@ const chunkSchema = z.looseObject({
             /** A reasoning model's thinking, as OpenRouter and some servers stream it: billed too. */
             reasoning: z.string().nullish().catch(undefined),
             reasoning_content: z.string().nullish().catch(undefined),
+            /** Its thinking in pieces, some of them encrypted, as some of OpenRouter's models give it. */
+            reasoning_details: z.array(z.unknown()).nullish().catch(undefined),
             tool_calls: z
               .array(
                 z.looseObject({
@@ -337,7 +339,11 @@ export async function streamChat(
       }
       for (const choice of choices ?? []) {
         const delta = choice.delta;
-        if ((delta?.reasoning ?? "") !== "" || (delta?.reasoning_content ?? "") !== "") {
+        if (
+          (delta?.reasoning ?? "") !== "" ||
+          (delta?.reasoning_content ?? "") !== "" ||
+          (delta?.reasoning_details ?? []).length > 0
+        ) {
           streamed = true;
         }
         if (typeof delta?.content === "string" && delta.content !== "") {

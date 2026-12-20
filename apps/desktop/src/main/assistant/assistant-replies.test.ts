@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { DraftRequest } from "../../shared/ipc/assistant.js";
+import type { ToolClient } from "./assistant-calls.js";
 import { type EndpointResult, OPENROUTER_BASE_URL } from "./assistant-providers.js";
 import { createAssistantReplies } from "./assistant-replies.js";
+import { emptyFile } from "./assistant-settings.js";
 import type { ChatEndpoint } from "./chat-client.js";
 import { cuttingServer, json } from "./cut-call.test-helper.js";
 
@@ -38,7 +40,7 @@ function setUp(options: {
       return options.answer?.(signal) ?? new Response("");
     }) as unknown as typeof fetch);
   const settings = {
-    read: vi.fn(),
+    read: vi.fn(async () => emptyFile(new Date())),
     addCost: vi.fn(async (_usd: number) => ({
       spentUsd: 0,
       limitUsd: 5,
@@ -60,7 +62,13 @@ function setUp(options: {
     projectOf: () => PROJECT,
     emit: vi.fn(),
     openExternal: vi.fn(),
-    connectTools: vi.fn(),
+    connectTools: vi.fn(async () => ({
+      client: {
+        listTools: vi.fn(async () => ({ tools: [] })),
+        callTool: vi.fn(),
+      } as unknown as ToolClient,
+      close: async () => undefined,
+    })),
     saveVersionBefore: vi.fn(),
     cancelQuestions: vi.fn(),
     changed,
@@ -288,6 +296,22 @@ describe("a cancelled draft's cost (#2670)", () => {
     expect(server.lookups).toHaveLength(1);
     // The window's month follows, without waiting for the next reply.
     await vi.waitFor(() => expect(changed).toHaveBeenCalledTimes(1));
+  });
+
+  it("tells the window the month once a stopped reply's cut call is counted", async () => {
+    const server = cuttingServer();
+    const { replies, settings, changed } = setUp({
+      fetchFn: server.fetchFn,
+      endpointResult: target(OPENROUTER),
+    });
+    const sent = await replies.send(SESSION, "Make the header blue", {});
+    if (sent.status !== "sending") throw new Error(`not sent: ${sent.status}`);
+    await vi.waitFor(() => expect(server.chats).toHaveLength(1));
+    await replies.stop(sent.replyId);
+    await vi.waitFor(() => expect(settings.addCost).toHaveBeenCalledWith(0.02));
+    // The reply's end told the window the month before this cost was known: it's told again.
+    await vi.waitFor(() => expect(changed).toHaveBeenCalledTimes(1));
+    expect(server.lookups).toHaveLength(1);
   });
 
   it("counts the usage streamed before the cut once, with no lookup", async () => {

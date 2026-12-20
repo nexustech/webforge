@@ -142,6 +142,7 @@ async function reply(
       costs.push(usd);
       return false;
     },
+    counted: vi.fn(async () => undefined),
     onText: (delta) => {
       text += delta;
     },
@@ -601,6 +602,7 @@ describe("held changes (6.9e, Review before applying)", () => {
       stillOpen: () => true,
       staged: true,
       addCost: async () => false,
+      counted: vi.fn(async () => undefined),
       onText: () => undefined,
       onTool: () => undefined,
     });
@@ -1181,7 +1183,7 @@ describe("a stopped reply's cost (#2670)", () => {
           : undefined,
     });
     const stop = new AbortController();
-    const counted = vi.fn();
+    const counted = vi.fn(async () => undefined);
     const replying = reply(
       [],
       { outline: () => ({ status: "done", data: {} }) },

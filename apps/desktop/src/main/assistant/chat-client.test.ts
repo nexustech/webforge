@@ -338,6 +338,21 @@ describe("the assistant's model client (6.9a, ADR 0026 §1–§2)", () => {
       cut: { generationId: "gen-think", streamed: true, serverEnded: false },
     });
 
+    // Encrypted thinking only, then a chunk Webforge can't read: its own end, and streamed.
+    const encrypted = provider(
+      () =>
+        new Response(
+          `data: ${JSON.stringify({ choices: [{ delta: { reasoning_details: [{ type: "reasoning.encrypted", data: "x" }] } }] })}\n\ndata: {not json\n\n`,
+        ),
+    );
+    expect(await streamChat(encrypted.fetchFn, OPENROUTER, REQUEST, () => undefined)).toMatchObject(
+      {
+        status: "failed",
+        error: "provider-error",
+        cut: { streamed: true, serverEnded: false },
+      },
+    );
+
     // Another server's id that can't be a generation's is ignored, not a failure.
     const numbered = provider(
       () => new Response(sse([{ id: 12345, ...delta("Hi") }, { id: "x".repeat(300) }, "[DONE]"])),

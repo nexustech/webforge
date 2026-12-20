@@ -88,7 +88,7 @@ Not sure what to ask? Click **Things You Can Ask…** under the box, or choose *
 
 While a reply is being written, you can type your next message. Press Enter or click **Send After This Reply**: it waits above the box, under _Sends when this reply finishes_, and is sent by itself when the reply is done. Type another and it's added to the one waiting. Click **Edit** to take it back into the box, or **Remove** to drop it. If you stop the reply, or it fails or reaches your monthly limit, the waiting message goes back into the box, unsent. If the reply holds changes for you to review (see [Reviewing changes first](#reviewing-changes-first)), the message waits until you apply or discard them, under _Sends once you apply or discard this reply's changes_.
 
-Each reply says what it cost, and the top of the panel shows this month's spend against your limit. A reply you stopped, or one that failed part-way, says it cost _at least_ that much: what it was writing when it ended is counted toward the month once OpenRouter says what it charged. **New Conversation** starts again, once there's something to start again from.
+Each reply says what it cost, and the top of the panel shows this month's spend against your limit. A reply you stopped, or one that failed part-way, says it cost _at least_ that much: what it was writing when it ended is counted toward the month once OpenRouter says what it charged, or as an estimate when it can't. **New Conversation** starts again, once there's something to start again from.
 
 ### When the assistant asks first
 
