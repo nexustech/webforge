@@ -151,7 +151,6 @@ function setUp(
     cancelQuestions: () => {
       cancelled.count += 1;
     },
-    watchPage: () => undefined,
     saveVersionBefore: async (_session, name) => {
       versions.push(name);
       const status = options.safety ?? "saved";

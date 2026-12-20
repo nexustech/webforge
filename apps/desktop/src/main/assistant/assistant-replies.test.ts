@@ -62,7 +62,6 @@ function setUp(options: {
   const changed = vi.fn(async () => undefined);
   const emit = vi.fn<(event: AssistantEvent) => void>();
   const cancelQuestions = vi.fn();
-  const watchPage = vi.fn();
   const held = {
     applying: (each: string) => options.applying === true && each === PROJECT,
     hold: vi.fn(),
@@ -84,7 +83,6 @@ function setUp(options: {
     })),
     saveVersionBefore: vi.fn(),
     cancelQuestions,
-    watchPage,
     changed,
     preflight: async () => {
       await options.checks;
@@ -103,7 +101,6 @@ function setUp(options: {
     changed,
     emit,
     cancelQuestions,
-    watchPage,
     held,
   };
 }
@@ -123,14 +120,21 @@ function slow(
   return new Response(
     new ReadableStream({
       start: (controller) => {
-        signal.addEventListener("abort", () => controller.error(signal.reason), { once: true });
-        setTimeout(() => {
+        const timer = setTimeout(() => {
           if (signal.aborted) return;
           controller.enqueue(encoded(chunk(text)));
           if (stall) return;
           controller.enqueue(encoded("data: [DONE]\n\n"));
           controller.close();
         }, startAfterMs);
+        signal.addEventListener(
+          "abort",
+          () => {
+            clearTimeout(timer);
+            controller.error(signal.reason);
+          },
+          { once: true },
+        );
       },
     }),
   );
@@ -434,7 +438,7 @@ describe("an opening's end (#2671)", () => {
         calls += 1;
         return calls === 1
           ? slow(signal, { startAfterMs: 10 * MINUTE })
-          : slow(signal, { startAfterMs: 100, text: "Baked daily." });
+          : slow(signal, { text: "Baked daily." });
       },
     });
     const drafting = replies.draft(SESSION, REWRITE, randomUUID());

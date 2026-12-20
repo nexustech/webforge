@@ -72,11 +72,6 @@ export type AssistantRepliesOptions = Pick<AssistantHeldOptions, "projectOf" | "
     readonly held: Pick<AssistantHeld, "applying" | "hold" | "replace" | "forget" | "dropStale">;
     /** Tells the window the status: its month, once a cut call's cost is counted (#2670). */
     readonly changed: () => Promise<unknown>;
-    /**
-     * Watches the window that asked for a draft or a reply (#2671): as its page goes (a reload, a
-     * crashed renderer, the window closed), {@link AssistantReplies.endAll} runs.
-     */
-    readonly watchPage: () => void;
   };
 
 /** The replies, and what the held changes ask of them. */
@@ -271,7 +266,6 @@ export function createAssistantReplies(options: AssistantRepliesOptions): Assist
       turns[index] = { ...rest, steps: [...rest.steps, ...steps] };
     },
     send: async (session, text, context) => {
-      options.watchPage();
       const checked = await options.preflight(session);
       if (checked.status !== "ok") return { status: checked.status };
       const { project } = checked;
@@ -322,7 +316,6 @@ export function createAssistantReplies(options: AssistantRepliesOptions): Assist
       return { status: "sending", replyId };
     },
     draft: async (session, request, draftId) => {
-      options.watchPage();
       if (drafts.has(draftId)) return { status: "busy" };
       // Kept before anything is awaited, so a Cancel that comes during the checks finds it.
       const mine: Drafting = { session, stop: new AbortController() };
@@ -400,12 +393,10 @@ export function createAssistantReplies(options: AssistantRepliesOptions): Assist
       // All of them: main has one window, and a site opened over another closes it first, before
       // the new opening is the site's (`ProjectSession.#replaceWith`). So whatever is under way
       // when either goes is the going opening's: nothing of the next can have started yet.
-      for (const [draftId, under] of drafts) {
-        // Let go at once, as Cancel does: the site may have another draft before this one's call
-        // has settled, and its `finally` then leaves the new one be.
-        drafts.delete(draftId);
-        under.stop.abort();
-      }
+      // Let go at once, as Cancel does: the site may have another draft before these calls have
+      // settled, and each one's `finally` then leaves the new one be.
+      for (const under of drafts.values()) under.stop.abort();
+      drafts.clear();
       // Each ends as Stop ends it, its question with it, but is the site's until it has: an ended
       // reply's last step may still hold its changes, which would replace those of a reply started
       // before then. Its cut call's cost is counted as Stop's is (#2670). Held changes, the safety

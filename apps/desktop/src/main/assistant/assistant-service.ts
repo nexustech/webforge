@@ -40,7 +40,6 @@ export type AssistantServiceOptions = Pick<
   | "connectTools"
   | "saveVersionBefore"
   | "cancelQuestions"
-  | "watchPage"
 > & {
   readonly dir: string;
   readonly credentials: CredentialStore;
@@ -114,7 +113,6 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
     connectTools: options.connectTools,
     saveVersionBefore: options.saveVersionBefore,
     cancelQuestions: options.cancelQuestions,
-    watchPage: options.watchPage,
     preflight,
     endpoint,
     settings,
