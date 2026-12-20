@@ -30,7 +30,7 @@ async function statusOf(service: McpService): Promise<McpStatus> {
       name: app.name,
       claimed: app.claimedAt !== null,
       connected: connected.has(app.id),
-      unaskedUntil: status.unasked.get(app.id) ?? null,
+      unasked: status.unasked.has(app.id),
       addedWithKey: app.addedWithKey === true,
     })),
     unlisted: connected.has(UNLISTED_APP_ID),
@@ -63,8 +63,14 @@ export function mcpFeature(deps: McpDeps): CallsFeature {
           }
           return statusOf(service);
         },
-        setUnasked: async (id, minutes) => {
-          service.setUnasked(id, minutes);
+        setUnasked: async (id, on) => {
+          try {
+            await service.setUnasked(id, on);
+          } catch (error) {
+            // AI apps' file couldn't be written: the box stays as it was, and says why.
+            logFailure("Webforge could not save whether an AI app works without asking", error);
+            return { status: "failed" as const };
+          }
           return statusOf(service);
         },
         seenMoved: async () => {
@@ -83,7 +89,7 @@ export function mcpFeature(deps: McpDeps): CallsFeature {
                 name: pairing.app.name,
                 claimed: false,
                 connected: false,
-                unaskedUntil: null,
+                unasked: false,
                 addedWithKey: false,
               },
               address: addressOf(pairing.app, status.port),

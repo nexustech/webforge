@@ -51,7 +51,7 @@ function fakeService(
     port: 51_234,
     moved: false,
     connected: [],
-    unasked: new Map(),
+    unasked: new Set(),
     ...status,
   };
   let apps: PairedApp[] = [...paired];
@@ -61,10 +61,10 @@ function fakeService(
       current = { ...current, enabled, port: enabled ? 51_234 : null };
     }),
     seenMoved: vi.fn(async () => undefined),
-    setUnasked: vi.fn((id: string, minutes: number | null) => {
-      const unasked = new Map(current.unasked);
-      if (minutes === null) unasked.delete(id);
-      else unasked.set(id, 1_000_000 + minutes * 60_000);
+    setUnasked: vi.fn(async (id: string, on: boolean) => {
+      const unasked = new Set(current.unasked);
+      if (on) unasked.add(id);
+      else unasked.delete(id);
       current = { ...current, unasked };
     }),
     add: vi.fn(
@@ -133,7 +133,7 @@ describe("the mcp IPC calls (4.9)", () => {
           name: "Claude",
           claimed: true,
           connected: true,
-          unaskedUntil: null,
+          unasked: false,
           addedWithKey: false,
         },
       ],
@@ -156,16 +156,28 @@ describe("the mcp IPC calls (4.9)", () => {
     ).toMatchObject({ unlisted: false });
   });
 
-  it("lets an app work without asking for a while, or no longer, and says until when (5.35)", async () => {
+  it("lets an app work without asking, or no longer, and says so (UA-9)", async () => {
     const service = fakeService({}, [CLAUDE]);
     const call = handlers(service);
 
-    expect(await call(mcpChannels.setUnasked, CLAUDE.id, 60)).toMatchObject({
-      apps: [{ id: CLAUDE.id, unaskedUntil: 1_000_000 + 3_600_000 }],
+    expect(await call(mcpChannels.setUnasked, CLAUDE.id, true)).toMatchObject({
+      apps: [{ id: CLAUDE.id, unasked: true }],
     });
-    expect(service.setUnasked).toHaveBeenCalledWith(CLAUDE.id, 60);
-    expect(await call(mcpChannels.setUnasked, CLAUDE.id, null)).toMatchObject({
-      apps: [{ id: CLAUDE.id, unaskedUntil: null }],
+    expect(service.setUnasked).toHaveBeenCalledWith(CLAUDE.id, true);
+    expect(await call(mcpChannels.setUnasked, CLAUDE.id, false)).toMatchObject({
+      apps: [{ id: CLAUDE.id, unasked: false }],
+    });
+  });
+
+  it("says a tick that couldn't be saved failed, and changes nothing (UA-9)", async () => {
+    const service = fakeService({}, [CLAUDE]);
+    service.setUnasked.mockRejectedValueOnce(new Error("locked"));
+
+    expect(await handlers(service)(mcpChannels.setUnasked, CLAUDE.id, true)).toEqual({
+      status: "failed",
+    });
+    expect(await handlers(service)(mcpChannels.status)).toMatchObject({
+      apps: [{ id: CLAUDE.id, unasked: false }],
     });
   });
 

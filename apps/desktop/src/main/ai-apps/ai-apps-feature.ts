@@ -30,8 +30,14 @@ export type AiAppsFeatureDeps = {
   readonly info: McpServerInfo;
   /** The editor's window, which answers AI apps' requests and shows their briefs. */
   readonly window: () => AiWindow | undefined;
-  /** The open site: whether a window's opening is still its own, and which opening it is. */
-  readonly site: AiSite & { current(): { readonly sessionId: string } | null };
+  /**
+   * The open site: whether a window's opening is still its own, which opening it is, and which site
+   * (its project id), which AI apps' *Work without asking* is kept by (UA-9).
+   */
+  readonly site: AiSite & {
+    current(): { readonly sessionId: string } | null;
+    projectId(): string | undefined;
+  };
   /** The keychain's store, for AI apps' own keys only (S2, S38). */
   readonly credentials: Parameters<typeof createAiApps>[1];
   readonly templates: SiteBriefsOptions["templates"];
@@ -94,6 +100,7 @@ export function aiAppsFeature(deps: AiAppsFeatureDeps): AiAppsFeature {
           return saved.status === "failed" ? "failed" : "saved";
         },
         opening: () => deps.site.current()?.sessionId,
+        projectId: () => deps.site.projectId(),
       });
       mcp = service;
       void service

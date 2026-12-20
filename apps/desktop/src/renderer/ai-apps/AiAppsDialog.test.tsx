@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { t } from "@webforge/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { McpStatus } from "../../shared/ipc/mcp.js";
 import { AiAppsDialog } from "./AiAppsDialog.js";
@@ -22,7 +23,6 @@ afterEach(() => {
 function setUp(
   start: Partial<McpStatus> = {},
   extra: {
-    readonly now?: () => number;
     readonly siteOpen?: boolean;
   } = {},
 ) {
@@ -68,34 +68,45 @@ async function add(
   await user.click(dialog().getByRole("button", { name: "Add" }));
 }
 
-describe("an app working without asking, in AI apps (5.35, UA-2)", () => {
-  it("lets an app work without asking for a while, by keyboard, says until when, and ends it", async () => {
-    const { mcp, dialog, user } = setUp({}, { siteOpen: true, now: () => 1_000_000 });
-    const choice = await waitFor(() =>
-      dialog().getByRole("combobox", { name: "Work without asking: Claude" }),
+describe("an app working without asking, in AI apps (UA-9)", () => {
+  it("ticks and unticks an app's box for the open site, by keyboard, as main answers", async () => {
+    const { mcp, dialog, user } = setUp({}, { siteOpen: true });
+    const box = await waitFor(() =>
+      dialog().getByRole("checkbox", { name: "Work without asking on this site: Claude" }),
     );
-    expect((choice as HTMLSelectElement).value).toBe("asks");
+    expect((box as HTMLInputElement).checked).toBe(false);
+    // Its visible label is the start of its name.
+    expect(dialog().getByText("Work without asking on this site")).toBeTruthy();
 
-    choice.focus();
-    await user.selectOptions(choice, "For an hour");
-    expect(mcp.setUnasked).toHaveBeenCalledWith(CLAUDE.id, 60);
-    const until = new Intl.DateTimeFormat(undefined, { timeStyle: "short" }).format(
-      new Date(1_000_000 + 3_600_000),
+    box.focus();
+    await user.keyboard(" ");
+    expect(mcp.setUnasked).toHaveBeenCalledWith(CLAUDE.id, true);
+    await waitFor(() => expect((box as HTMLInputElement).checked).toBe(true));
+
+    await user.keyboard(" ");
+    expect(mcp.setUnasked).toHaveBeenLastCalledWith(CLAUDE.id, false);
+    await waitFor(() => expect((box as HTMLInputElement).checked).toBe(false));
+  });
+
+  it("leaves the box as it was, and says so, when the tick isn't saved", async () => {
+    const { mcp, notify, dialog, user } = setUp({}, { siteOpen: true });
+    mcp.setUnasked.mockResolvedValueOnce({ status: "failed" });
+    const box = await waitFor(() =>
+      dialog().getByRole("checkbox", { name: "Work without asking on this site: Claude" }),
     );
+
+    await user.click(box);
+
     await waitFor(() =>
-      expect(dialog().getByRole("option", { name: `Yes, until ${until}` })).toBeTruthy(),
+      expect(notify).toHaveBeenCalledWith(t("aiApps.unasked.failed", { name: "Claude" })),
     );
-    expect((choice as HTMLSelectElement).value).toBe("on");
-
-    await user.selectOptions(choice, "No, ask first");
-    expect(mcp.setUnasked).toHaveBeenLastCalledWith(CLAUDE.id, null);
-    await waitFor(() => expect((choice as HTMLSelectElement).value).toBe("asks"));
+    expect((box as HTMLInputElement).checked).toBe(false);
   });
 
   it("offers no such choice with no site open, as from the start screen", async () => {
     const { dialog } = setUp();
     await waitFor(() => expect(dialog().getByText("Claude")).toBeTruthy());
-    expect(dialog().queryByRole("combobox", { name: /Work without asking/ })).toBeNull();
+    expect(dialog().queryByRole("checkbox", { name: /Work without asking/ })).toBeNull();
   });
 });
 

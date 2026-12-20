@@ -5,15 +5,6 @@ import type { ApiOf } from "../ipc-api.js";
 /** The longest name the person can give an AI app (the AI contract's limit). */
 export const AI_APP_NAME_MAX = 80;
 
-/**
- * How long the person can let an app work without asking (5.35, UA-2), in minutes: until the site
- * closes, or for this long, whichever comes first.
- */
-export const UNASKED_MINUTES = [30, 60, 120, 240] as const;
-
-/** How long the question's *Allow, and don't ask again* lets an app work without asking (UA-2). */
-export const DEFAULT_UNASKED_MINUTES = 60;
-
 /** A paired AI app, as AI apps lists it. No app has a key (AIA-19). */
 const pairedAppSchema = z.strictObject({
   id: z.uuid(),
@@ -23,10 +14,10 @@ const pairedAppSchema = z.strictObject({
   /** Whether it has a connection now. */
   connected: z.boolean(),
   /**
-   * When it stops working without asking on the site open now (5.35, UA-2), in ms since the epoch;
-   * null while it asks, as it does by default.
+   * Whether it works without asking on the site open now (UA-9, #2659): on until the person
+   * unticks it. False while it asks, as it does by default, and with no site open.
    */
-  unaskedUntil: z.number().int().nonnegative().nullable(),
+  unasked: z.boolean(),
   /**
    * It connects directly, and was added with a key before AIA-19 (#2653): its setup still reaches
    * the address without its id, so it shows as *Unlisted AI app* until it's added again.
@@ -93,20 +84,14 @@ export const mcpChannels = {
     response: statusSchema,
   },
   /**
-   * Lets paired app `id` work without asking on the site open now for `minutes`, or no longer
-   * (null): kept in Webforge until the site closes, never with the site (5.35, UA-2).
+   * Lets paired app `id` work without asking on the site open now (true), or no longer (UA-9): on
+   * until it's unticked, kept in Webforge's own data, never with the site. `failed` when it couldn't
+   * be saved, and nothing changed.
    */
   setUnasked: {
     channel: "mcp:set-unasked",
-    request: z.tuple([
-      z.uuid(),
-      z
-        .int()
-        .min(1)
-        .max(Math.max(...UNASKED_MINUTES))
-        .nullable(),
-    ]),
-    response: statusSchema,
+    request: z.tuple([z.uuid(), z.boolean()]),
+    response: z.union([statusSchema, z.strictObject({ status: z.literal("failed") })]),
   },
   /**
    * Pairs an app by the name the person gives it and its kind (`AI_CLIENTS`); only while *AI apps*

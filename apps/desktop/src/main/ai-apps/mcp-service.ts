@@ -36,11 +36,8 @@ export type McpServiceStatus = {
   readonly moved: boolean;
   /** The ids of the apps with a connection now. */
   readonly connected: readonly string[];
-  /**
-   * The apps working without asking on the site open now (5.35, UA-2), by id, each with when that
-   * ends, in ms since the epoch.
-   */
-  readonly unasked: ReadonlyMap<string, number>;
+  /** The ids of the apps working without asking on the site open now (UA-9, #2659). */
+  readonly unasked: ReadonlySet<string>;
 };
 
 /** The MCP server as Webforge runs it (4.9, ADR 0021). */
@@ -56,11 +53,12 @@ export type McpService = {
   /** Removes an app, ending its connections at once. */
   remove(id: string): Promise<void>;
   /**
-   * Lets app `id` work without asking on the site open now (5.35, UA-2) for `minutes`, or no longer
-   * (null). Kept here, for that opening of the site only: closing it, or opening it again, ends it.
-   * Nothing with no site open.
+   * Lets app `id` work without asking on the site open now, or no longer (UA-9, #2659): on until
+   * the person unticks it, across closing the site and restarting Webforge; removing the app ends
+   * it. Kept in AI apps' own file, never with the site. Nothing with no site open. Rejects if it
+   * couldn't be saved, and then nothing changed.
    */
-  setUnasked(id: string, minutes: number | null): void;
+  setUnasked(id: string, on: boolean): Promise<void>;
   list(): Promise<readonly PairedApp[]>;
   /** The server proof of paired app `id`, which its Claude Desktop extension holds; or `null`. */
   proofOf(id: string): Promise<string | null>;
@@ -102,11 +100,16 @@ export type McpServiceOptions = {
   readonly saveVersionBefore: (name: string) => Promise<"saved" | "failed">;
   /** The opening of the site open now (its session id), or undefined while none is. */
   readonly opening: () => string | undefined;
+  /**
+   * The project id of the site open now, or undefined while none is: which site an app works
+   * without asking on (UA-9). The same site keeps it across openings; a copy made from its package
+   * or ZIP has its own.
+   */
+  readonly projectId: () => string | undefined;
   /** AI apps' briefs (4.12a), which main answers itself: no site need be open. */
   readonly briefs: Pick<SiteBriefs, "ask" | "choices" | "status">;
   readonly listen?: (options: McpListenerOptions) => Promise<McpListener>;
   readonly drawPort?: () => number;
-  readonly now?: () => number;
 };
 
 /** What main answers its own tools from: the briefs (4.12a), and the bridge's changes (#1364). */
@@ -221,17 +224,14 @@ export function createMcpService(options: McpServiceOptions): McpService {
     return askWith(app, versionFirst);
   };
 
-  const now = options.now ?? Date.now;
-  /** Each app working without asking (5.35): for which opening of the site, and until when. */
-  const unasked = new Map<string, { readonly opening: string; readonly until: number }>();
-  /** When app `id` stops working without asking on the site open now; undefined if it asks. */
-  const unaskedUntil = (id: string): number | undefined => {
-    const each = unasked.get(id);
-    if (each === undefined) return undefined;
-    if (each.opening === options.opening() && now() < each.until) return each.until;
-    // Its site closed, or its time ran out: it asks again.
-    unasked.delete(id);
-    return undefined;
+  /** The ids of the apps working without asking on the site open now (UA-9): none with no site. */
+  const unaskedNow = async (): Promise<ReadonlySet<string>> => {
+    const projectId = options.projectId();
+    if (projectId === undefined) return new Set();
+    const listed = await apps.list();
+    return new Set(
+      listed.filter((app) => app.unaskedSites?.includes(projectId)).map((app) => app.id),
+    );
   };
 
   /**
@@ -240,20 +240,23 @@ export function createMcpService(options: McpServiceOptions): McpService {
    * person's answer (5.34). Not once it has answered `waiting`: the app has the change's id, and
    * `late` hears the person's answer, for the app's limits (#1364).
    */
-  const askWindow = (
+  const askWindow = async (
     app: McpApp,
     request: AiRequest,
     signal: AbortSignal | undefined,
     late: (response: AiResponse) => void,
   ) => {
-    // A paired app's command names it, and says whether it works without asking (5.35, UA-2). An
+    // A paired app's command names it, and says whether it works without asking (UA-2, UA-9). An
     // unlisted app's names no paired app: it always asks (AIA-19).
     const asked: AiRequest =
       request.kind === "command" && app.id !== ASSISTANT_APP_ID && app.id !== UNLISTED_APP_ID
         ? {
             ...request,
             appId: app.id,
-            ...(unaskedUntil(app.id) === undefined ? {} : { unasked: true as const }),
+            // AI apps' file not read: it asks, as by default.
+            ...((await unaskedNow().catch(() => new Set<string>())).has(app.id)
+              ? { unasked: true as const }
+              : {}),
           }
         : request;
     const answer = options.ask(asked, app.id, late);
@@ -376,18 +379,15 @@ export function createMcpService(options: McpServiceOptions): McpService {
     add: (name, kind) => apps.add(name, kind),
     seenMoved: () => apps.seenMoved(),
     async remove(id) {
+      // Its ticks go with it (UA-9).
       await apps.remove(id);
-      unasked.delete(id);
       limits.forget(id);
       await listener?.disconnect(id);
     },
-    setUnasked(id, minutes) {
-      const opening = options.opening();
-      if (minutes === null || opening === undefined) {
-        unasked.delete(id);
-        return;
-      }
-      unasked.set(id, { opening, until: now() + minutes * 60_000 });
+    async setUnasked(id, on) {
+      const projectId = options.projectId();
+      if (projectId === undefined) return;
+      await apps.setUnasked(id, projectId, on);
     },
     list: () => apps.list(),
     proofOf,
@@ -397,12 +397,7 @@ export function createMcpService(options: McpServiceOptions): McpService {
         port: listener?.port ?? null,
         moved: await apps.moved(),
         connected: listener?.connectedApps() ?? [],
-        unasked: new Map(
-          [...unasked.keys()].flatMap((id) => {
-            const until = unaskedUntil(id);
-            return until === undefined ? [] : [[id, until] as const];
-          }),
-        ),
+        unasked: await unaskedNow(),
       };
     },
     async connectAssistant(beforeCommand, stage) {

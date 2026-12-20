@@ -94,8 +94,11 @@ type PairingStateApi = {
   close(): void;
   /** Turns AI apps on or off at once. */
   setEnabled(enabled: boolean): void;
-  /** Lets app `id` work without asking for `minutes`, or no longer (null) (5.35). */
-  setUnasked(id: string, minutes: number | null): void;
+  /**
+   * Lets `app` work without asking on the open site, until it's unticked, or no longer (UA-9). One
+   * that isn't saved says so, and changes nothing.
+   */
+  setUnasked(app: AppStatus, on: boolean): void;
   /**
    * Starts adding an app of `kind`, or switches the one being added to it, offering its name: a
    * name the person typed stays, and one offered for another kind is replaced.
@@ -251,8 +254,15 @@ export function createPairingState(deps: PairingStateDeps): PairingStateApi {
         }),
       ).finally(() => set(({ switching }) => ({ switching: switching - 1 })));
     },
-    setUnasked(id, minutes) {
-      void act(setter(), mcp.setUnasked(id, minutes));
+    setUnasked(app, on) {
+      const set = setter();
+      void mcp.setUnasked(app.id, on).then(
+        (next) =>
+          "status" in next
+            ? notify(t("aiApps.unasked.failed", { name: app.name }))
+            : set({ status: { status: "ready", value: next } }),
+        () => failed(),
+      );
     },
     choose(kind) {
       state.setState(({ adding }) => {

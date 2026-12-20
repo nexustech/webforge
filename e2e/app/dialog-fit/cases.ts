@@ -574,9 +574,22 @@ export const CASES: readonly FitCase[] = [
         },
       },
       {
-        name: "Claude Code removed again",
+        // Its row with the box ticked: on for this site until it's unticked (UA-9, #2659).
+        name: "Work without asking on this site ticked for Claude Code",
         run: async (dialog) => {
           await dialog.getByRole("button", { name: "Done" }).click();
+          const box = dialog.getByRole("checkbox", {
+            name: "Work without asking on this site: Claude Code",
+          });
+          // A click, not check(): the box follows main's answer, a moment later.
+          await box.click();
+          await expect(box).toBeChecked();
+        },
+      },
+      {
+        // Removing it clears its tick with it.
+        name: "Claude Code removed again",
+        run: async (dialog) => {
           await dialog.getByRole("button", { name: "Remove “Claude Code”" }).click();
           await answerQuestion(
             dialog.page().getByRole("alertdialog"),

@@ -153,14 +153,11 @@ export const aiApps = {
     "{appName} has no change of yours by that changeId: its outcome was given over half an hour ago, or {appName} was closed.",
   "aiApps.cancel": "Cancel",
   "aiApps.indicator": "Connected AI apps: {names}. Open AI apps.",
-  // Whether an app works without asking on the open site (5.35, UA-2), in AI apps.
-  "aiApps.unasked.label": "Work without asking:",
-  "aiApps.unasked.for": "Work without asking: {name}",
-  "aiApps.unasked.asks": "No, ask first",
-  "aiApps.unasked.until": "Yes, until {time}",
-  "aiApps.unasked.minutes": "For {count} minutes",
-  "aiApps.unasked.hour": "For an hour",
-  "aiApps.unasked.hours": "For {count} hours",
+  // Whether an app works without asking on the open site, until it's unticked (UA-9), in AI apps.
+  "aiApps.unasked.label": "Work without asking on this site",
+  "aiApps.unasked.for": "Work without asking on this site: {name}",
+  "aiApps.unasked.failed":
+    "{appName} couldn't save whether “{name}” works without asking, so nothing changed. Try again.",
   // An app working without asking on the open site (5.35, UA-2), in the title bar.
   "aiApps.indicatorUnasked": "Working without asking: {names}. Open AI apps.",
   "aiApps.failed": "{appName} couldn't reach AI apps. Try again.",
