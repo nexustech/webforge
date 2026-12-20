@@ -49,6 +49,28 @@ describe("the assistant's settings (#2004)", () => {
     await settings.setEnabled(false, 1);
     expect(keys.forgetAll).toHaveBeenCalledTimes(1);
   });
+
+  it("preselects only for the provider whose list gave the model, and only where none is chosen (#2532)", async () => {
+    const { settings } = setUp({ now: new Date(2026, 11, 15) });
+    const model = (id: string) => ({
+      id,
+      name: id,
+      maker: null,
+      tested: true,
+      zdr: true,
+      perReplyUsd: null,
+      pricey: false,
+    });
+    const local = { kind: "lmstudio", baseUrl: "http://localhost:1234/v1" } as const;
+    await settings.update({ provider: local });
+    // A list OpenRouter gave, read before the change: not this provider's.
+    expect(await settings.preselect(model("openrouter/model"), { kind: "openrouter" })).toBe(false);
+    expect((await settings.read()).model).toBeNull();
+
+    expect(await settings.preselect(model("qwen"), local)).toBe(true);
+    expect(await settings.preselect(model("llama"), local)).toBe(false);
+    expect((await settings.read()).model?.id).toBe("qwen");
+  });
 });
 
 describe("consent's reach (§4)", () => {

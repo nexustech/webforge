@@ -1,3 +1,4 @@
+import { sameJson } from "@webforge/model";
 import type { AssistantApi, AssistantModel, AssistantStatus } from "../../shared/ipc/assistant.js";
 import type { AssistantService } from "../assistant-ipc.js";
 import type { CredentialStore } from "../credential-store.js";
@@ -35,7 +36,10 @@ export type AssistantKeys = Pick<
 
 /** The assistant's keys, kept in `options.credentials`. */
 export function createAssistantKeys(options: AssistantKeysOptions): AssistantKeys {
-  /** The models last listed, for `update({ modelId })` to keep the chosen one's details. */
+  /**
+   * The models last listed for the provider chosen now, for `update({ modelId })` to keep the
+   * chosen one's details: let go when the provider changes, never another provider's (#2532).
+   */
   let listed: readonly AssistantModel[] = [];
   /** The sign-in under way, whose answer keeps the key: a pasted code's ends it. */
   let signingIn: Promise<SignInResult> | null = null;
@@ -65,6 +69,8 @@ export function createAssistantKeys(options: AssistantKeysOptions): AssistantKey
   return {
     listed: () => listed,
     leaving: async (from) => {
+      // Another provider's models aren't this one's: none are listed until its list comes.
+      listed = [];
       // A server's key was given for that server: it never goes to another address.
       const { key } = providerOf(from);
       if (key?.forAddress === true) await options.credentials.delete(key.name);
@@ -117,11 +123,26 @@ export function createAssistantKeys(options: AssistantKeysOptions): AssistantKey
         options.credentials,
       );
       if (result.status !== "ok") return result;
+      // A list is what was asked for: kept only while that's still what's chosen (#2532). The
+      // provider's whole settings name its list, its kind and a local app's or server's address
+      // (`baseUrl`: LM Studio on another port lists other models); *Allow models that may keep
+      // requests* decides which of OpenRouter's are listed. A late answer goes to the caller,
+      // whose own key drops it, and is kept nowhere.
+      const now = await options.settings.read();
+      if (
+        !sameJson(now.provider, file.provider) ||
+        now.allowRetainingModels !== file.allowRetainingModels
+      ) {
+        return result;
+      }
       listed = result.models;
-      // A first list preselects Webforge's tested default (§2).
+      // A first list preselects Webforge's tested default (§2), for the provider it lists.
       const first = preselected(result.models);
-      if (file.model === null && first !== null) {
-        await options.settings.preselect(first);
+      if (
+        now.model === null &&
+        first !== null &&
+        (await options.settings.preselect(first, now.provider))
+      ) {
         await options.changed();
       }
       return result;

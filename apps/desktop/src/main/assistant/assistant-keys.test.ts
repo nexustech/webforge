@@ -1,17 +1,33 @@
 import { join } from "node:path";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { describe, expect, it, vi } from "vitest";
-import type { AssistantStatus } from "../../shared/ipc/assistant.js";
+import type { AssistantModel, AssistantStatus } from "../../shared/ipc/assistant.js";
 import { createCredentialStore } from "../credential-store.js";
 import { reversingCipher } from "../credential-store.test-helper.js";
 import { createAssistantKeys } from "./assistant-keys.js";
 import { OPENROUTER_KEY, SERVER_KEY } from "./assistant-providers.js";
 import { type AssistantFile, emptyFile } from "./assistant-settings.js";
 
+// No model is marked tested until 6.9b's trials, so nothing would be preselected: here the first
+// listed is, so that a preselection from a late list would show.
+vi.mock("./models.js", async (original) => ({
+  ...(await original<typeof import("./models.js")>()),
+  preselected: (models: readonly AssistantModel[]) => models[0] ?? null,
+}));
+
 const tempDir = tempDirFactory("webforge-assistant-keys-");
 
-/** Keys over `provider`, with OpenRouter's key kept, and the store and the network recorded. */
+/**
+ * Keys over `provider`, with OpenRouter's key kept, and the store, the network and the settings'
+ * preselection recorded. `file` is the settings as read: a test changes it as a person would.
+ */
 async function setUp(provider: AssistantFile["provider"]) {
+  const file: { current: AssistantFile } = {
+    current: { ...emptyFile(new Date(2026, 11, 15)), provider },
+  };
+  const preselect = vi.fn(
+    async (_model: AssistantModel, _provider: AssistantFile["provider"]) => true,
+  );
   const credentials = createCredentialStore(join(tempDir(), "credentials.json"), reversingCipher());
   await credentials.set(OPENROUTER_KEY, "sk-or");
   const set = vi.spyOn(credentials, "set");
@@ -23,12 +39,12 @@ async function setUp(provider: AssistantFile["provider"]) {
     signIn,
     fetchFn,
     settings: {
-      read: async () => ({ ...emptyFile(new Date(2026, 11, 15)), provider }),
-      preselect: async () => undefined,
+      read: async () => file.current,
+      preselect,
     },
     changed: vi.fn<() => Promise<AssistantStatus>>(),
   });
-  return { keys, credentials, set, remove, signIn, fetchFn };
+  return { keys, credentials, set, remove, signIn, fetchFn, file, preselect };
 }
 
 describe("the assistant's keys (#2004)", () => {
@@ -71,5 +87,62 @@ describe("the assistant's keys (#2004)", () => {
     expect(signIn.cancel).toHaveBeenCalledTimes(1);
     expect(remove.mock.calls.map(([name]) => name)).toEqual([OPENROUTER_KEY, SERVER_KEY]);
     expect(await credentials.get(OPENROUTER_KEY)).toBeNull();
+  });
+});
+
+describe("a model list that comes late (#2532)", () => {
+  const LM_STUDIO = { kind: "lmstudio", baseUrl: "http://localhost:1234/v1" } as const;
+  const QWEN = { id: "qwen", name: "qwen", maker: null, tested: false, zdr: false };
+
+  /** Keys over LM Studio whose next list is held until `release`. */
+  async function held() {
+    const set = await setUp(LM_STUDIO);
+    const { promise: gate, resolve: release } = Promise.withResolvers<void>();
+    set.fetchFn.mockImplementation(async () => {
+      await gate;
+      return Response.json({ data: [{ id: "qwen" }] });
+    });
+    const answer = set.keys.models();
+    await vi.waitFor(() => expect(set.fetchFn).toHaveBeenCalledTimes(1));
+    return { ...set, answer, release };
+  }
+
+  it("keeps nothing and preselects nothing from a list asked before the provider changed", async () => {
+    const { keys, file, preselect, answer, release } = await held();
+    // LM Studio on another port: another server, with its own models.
+    file.current = {
+      ...file.current,
+      provider: { ...LM_STUDIO, baseUrl: "http://localhost:1235/v1" },
+    };
+    release();
+    // The caller has its answer, and drops it by its own key.
+    expect(await answer).toMatchObject({ status: "ok", models: [QWEN] });
+    expect(keys.listed()).toEqual([]);
+    expect(preselect).not.toHaveBeenCalled();
+  });
+
+  it("keeps nothing from a list asked before what it may offer changed", async () => {
+    const { keys, file, preselect, answer, release } = await held();
+    file.current = { ...file.current, allowRetainingModels: true };
+    release();
+    await answer;
+    expect(keys.listed()).toEqual([]);
+    expect(preselect).not.toHaveBeenCalled();
+  });
+
+  it("keeps a list for the provider still chosen, and preselects for that provider", async () => {
+    const { keys, preselect, answer, release } = await held();
+    release();
+    await answer;
+    expect(keys.listed()).toMatchObject([QWEN]);
+    expect(preselect).toHaveBeenCalledWith(expect.objectContaining(QWEN), LM_STUDIO);
+  });
+
+  it("lets the list go on leaving the provider", async () => {
+    const { keys, answer, release } = await held();
+    release();
+    await answer;
+    await keys.leaving(LM_STUDIO);
+    expect(keys.listed()).toEqual([]);
   });
 });
