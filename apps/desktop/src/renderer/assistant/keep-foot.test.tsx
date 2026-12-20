@@ -166,4 +166,14 @@ describe("useKeepFoot hidden and shown again (#2663)", () => {
     holding(1000);
     expect(shown.scrollTop).toBe(100);
   });
+
+  it("stops watching the element once it isn't drawn", () => {
+    const observers = fakeResizeObservers();
+    measured();
+    const { getByTestId, unmount } = render(<Kept />);
+    const shown = getByTestId("kept");
+    expect(observers.watching(shown)).toBe(true);
+    unmount();
+    expect(observers.watching(shown)).toBe(false);
+  });
 });
