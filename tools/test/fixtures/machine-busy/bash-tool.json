@@ -1,0 +1,44 @@
+[
+  {
+    "ProcessId": 26100,
+    "ParentProcessId": 18044,
+    "Name": "bash.exe",
+    "CommandLine": "\"C:\\Program Files\\Git\\bin\\bash.exe\" -c \"(( BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] >= 404 )) && IFS= \\builtin read -r -d '' __claude_bytes && LC_ALL=C IFS= \\builtin read -r -N \\\"$__claude_bytes\\\" __claude_line; SECONDS=0; eval \\\"\\builtin unset -v __claude_bytes __claude_line; $__claude_line\\\"\"",
+    "Started": "2026-12-20T21:04:51.6020110Z"
+  },
+  {
+    "ProcessId": 26101,
+    "ParentProcessId": 26100,
+    "Name": "bash.exe",
+    "CommandLine": "\"C:\\Program Files\\Git\\bin\\..\\usr\\bin\\bash.exe\" -c \"(( BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] >= 404 )) && IFS= \\builtin read -r -d '' __claude_bytes && LC_ALL=C IFS= \\builtin read -r -N \\\"$__claude_bytes\\\" __claude_line; SECONDS=0; eval \\\"\\builtin unset -v __claude_bytes __claude_line; $__claude_line\\\"\"",
+    "Started": "2026-12-20T21:04:51.6920000Z"
+  },
+  {
+    "ProcessId": 29228,
+    "ParentProcessId": 30292,
+    "Name": "sh.exe",
+    "CommandLine": "\"C:\\Program Files\\Git\\usr\\bin\\sh.exe\" /c/nodejs/pnpm check:quick",
+    "Started": "2026-12-20T21:04:51.9085940Z"
+  },
+  {
+    "ProcessId": 23012,
+    "ParentProcessId": 29228,
+    "Name": "pnpm.exe",
+    "CommandLine": "C:\\nodejs\\node_modules\\pnpm\\pnpm.exe check:quick",
+    "Started": "2026-12-20T21:04:52.1960410Z"
+  },
+  {
+    "ProcessId": 27668,
+    "ParentProcessId": 23012,
+    "Name": "cmd.exe",
+    "CommandLine": "\"C:\\WINDOWS\\system32\\cmd.exe\" /d /s /c node tools/src/heavy-run.ts check:quick",
+    "Started": "2026-12-20T21:04:52.3081970Z"
+  },
+  {
+    "ProcessId": 27669,
+    "ParentProcessId": 27668,
+    "Name": "node.exe",
+    "CommandLine": "node  tools/src/heavy-run.ts check:quick",
+    "Started": "2026-12-20T21:04:52.4180000Z"
+  }
+]

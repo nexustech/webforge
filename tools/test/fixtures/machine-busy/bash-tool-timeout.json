@@ -1,0 +1,51 @@
+[
+  {
+    "ProcessId": 27852,
+    "ParentProcessId": 18044,
+    "Name": "bash.exe",
+    "CommandLine": "\"C:\\Program Files\\Git\\bin\\bash.exe\" -c \"(( BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] >= 404 )) && IFS= \\builtin read -r -d '' __claude_bytes && LC_ALL=C IFS= \\builtin read -r -N \\\"$__claude_bytes\\\" __claude_line; SECONDS=0; eval \\\"\\builtin unset -v __claude_bytes __claude_line; $__claude_line\\\"\"",
+    "Started": "2026-12-20T21:05:04.9113420Z"
+  },
+  {
+    "ProcessId": 27853,
+    "ParentProcessId": 27852,
+    "Name": "bash.exe",
+    "CommandLine": "\"C:\\Program Files\\Git\\bin\\..\\usr\\bin\\bash.exe\" -c \"(( BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] >= 404 )) && IFS= \\builtin read -r -d '' __claude_bytes && LC_ALL=C IFS= \\builtin read -r -N \\\"$__claude_bytes\\\" __claude_line; SECONDS=0; eval \\\"\\builtin unset -v __claude_bytes __claude_line; $__claude_line\\\"\"",
+    "Started": "2026-12-20T21:05:05.0010000Z"
+  },
+  {
+    "ProcessId": 30396,
+    "ParentProcessId": 29144,
+    "Name": "timeout.exe",
+    "CommandLine": "\"C:\\Program Files\\Git\\usr\\bin\\timeout.exe\" 3500 pnpm check:quick",
+    "Started": "2026-12-20T21:05:05.2975830Z"
+  },
+  {
+    "ProcessId": 16632,
+    "ParentProcessId": 10100,
+    "Name": "sh.exe",
+    "CommandLine": "\"C:\\Program Files\\Git\\usr\\bin\\sh.exe\" /c/nodejs/pnpm check:quick",
+    "Started": "2026-12-20T21:05:05.3567540Z"
+  },
+  {
+    "ProcessId": 16376,
+    "ParentProcessId": 16632,
+    "Name": "pnpm.exe",
+    "CommandLine": "C:\\nodejs\\node_modules\\pnpm\\pnpm.exe check:quick",
+    "Started": "2026-12-20T21:05:05.6612100Z"
+  },
+  {
+    "ProcessId": 9828,
+    "ParentProcessId": 16376,
+    "Name": "cmd.exe",
+    "CommandLine": "\"C:\\WINDOWS\\system32\\cmd.exe\" /d /s /c node tools/src/heavy-run.ts check:quick",
+    "Started": "2026-12-20T21:05:05.7752990Z"
+  },
+  {
+    "ProcessId": 9829,
+    "ParentProcessId": 9828,
+    "Name": "node.exe",
+    "CommandLine": "node  tools/src/heavy-run.ts check:quick",
+    "Started": "2026-12-20T21:05:05.8850000Z"
+  }
+]
