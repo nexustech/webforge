@@ -69,6 +69,19 @@ export type ChatRequest = {
   readonly onActivity?: () => void;
 };
 
+/**
+ * What's known of a model call that ended part-way after the server took it (#2670): by Stop or
+ * Cancel, a time limit, or a failure mid-stream. The provider may have billed it all the same.
+ */
+export type CutCall = {
+  /** OpenRouter's generation id, from `X-Generation-Id` or else the first chunk's `id`. */
+  readonly generationId: string | null;
+  /** The cost its usage chunk gave, where that came before the end. */
+  readonly costUsd: number | null;
+  /** Whether any text or tool call was streamed. */
+  readonly streamed: boolean;
+};
+
 /** How the model call ended. */
 export type ChatResult =
   | {
@@ -84,14 +97,27 @@ export type ChatResult =
         readonly costUsd: number | null;
       };
     }
-  | { readonly status: "aborted"; readonly text: string }
-  | { readonly status: "failed"; readonly error: AssistantErrorCode; readonly httpStatus?: number };
+  | {
+      readonly status: "aborted";
+      readonly text: string;
+      /** Absent when it ended before the server answered: nothing was billed. */
+      readonly cut?: CutCall;
+    }
+  | {
+      readonly status: "failed";
+      readonly error: AssistantErrorCode;
+      readonly httpStatus?: number;
+      /** Absent when the server refused it, or never answered. */
+      readonly cut?: CutCall;
+    };
 
 /** The most text one reply's streamed chunks may add up to, a guard against a runaway server. */
 const TEXT_MAX_CHARS = 200_000;
 
 /** One streamed chunk: only what the client reads, and anything else a server adds let through. */
 const chunkSchema = z.looseObject({
+  /** OpenRouter's generation id, on each chunk. */
+  id: z.string().max(200).nullish(),
   choices: z
     .array(
       z.looseObject({
@@ -248,43 +274,52 @@ export async function streamChat(
     completionTokens: 0,
     costUsd: null,
   };
+  // From here the server has the call, and may bill it however it ends (#2670).
+  let generationId = response.headers.get("x-generation-id");
+  let streamed = false;
+  const cut = (): CutCall => ({ generationId, costUsd: usage.costUsd, streamed });
+  const failed = (error: AssistantErrorCode): ChatResult => ({
+    status: "failed",
+    error,
+    cut: cut(),
+  });
   try {
     for await (const data of sseData(response.body)) {
       // Stop: read nothing more, even from a server that goes on sending. Leaving the loop
       // cancels the stream.
-      if (aborted()) return { status: "aborted", text };
+      if (aborted()) return { status: "aborted", text, cut: cut() };
       request.onActivity?.();
       if (data === "[DONE]") break;
       let json: unknown;
       try {
         json = JSON.parse(data);
       } catch {
-        return { status: "failed", error: "provider-error" };
+        return failed("provider-error");
       }
       const chunk = chunkSchema.safeParse(json);
-      if (!chunk.success) return { status: "failed", error: "provider-error" };
-      const { choices, usage: used, error } = chunk.data;
+      if (!chunk.success) return failed("provider-error");
+      const { id, choices, usage: used, error } = chunk.data;
+      if (generationId === null && typeof id === "string" && id !== "") generationId = id;
       if (error !== undefined && error !== null) {
-        const code = typeof error.code === "number" ? errorForStatus(error.code) : "provider-error";
-        return { status: "failed", error: code };
+        return failed(
+          typeof error.code === "number" ? errorForStatus(error.code) : "provider-error",
+        );
       }
       for (const choice of choices ?? []) {
         const delta = choice.delta;
         if (typeof delta?.content === "string" && delta.content !== "") {
-          if (text.length + delta.content.length > TEXT_MAX_CHARS) {
-            return { status: "failed", error: "provider-error" };
-          }
+          streamed = true;
+          if (text.length + delta.content.length > TEXT_MAX_CHARS) return failed("provider-error");
           text += delta.content;
           onText(delta.content);
         }
         for (const piece of delta?.tool_calls ?? []) {
+          streamed = true;
           const call = calls.get(piece.index) ?? { id: "", name: "", arguments: "" };
           if (typeof piece.id === "string" && piece.id !== "") call.id = piece.id;
           call.name += piece.function?.name ?? "";
           call.arguments += piece.function?.arguments ?? "";
-          if (call.arguments.length > TEXT_MAX_CHARS) {
-            return { status: "failed", error: "provider-error" };
-          }
+          if (call.arguments.length > TEXT_MAX_CHARS) return failed("provider-error");
           calls.set(piece.index, call);
         }
         if (typeof choice.finish_reason === "string") finish = choice.finish_reason;
@@ -298,9 +333,9 @@ export async function streamChat(
       }
     }
   } catch {
-    return aborted() ? { status: "aborted", text } : { status: "failed", error: "offline" };
+    return aborted() ? { status: "aborted", text, cut: cut() } : failed("offline");
   }
-  if (aborted()) return { status: "aborted", text };
+  if (aborted()) return { status: "aborted", text, cut: cut() };
 
   const toolCalls: ChatToolCall[] = [...calls.entries()]
     .sort(([a], [b]) => a - b)
@@ -310,9 +345,7 @@ export async function streamChat(
       type: "function",
       function: { name: call.name, arguments: call.arguments === "" ? "{}" : call.arguments },
     }));
-  if (toolCalls.some((call) => call.function.name === "")) {
-    return { status: "failed", error: "provider-error" };
-  }
+  if (toolCalls.some((call) => call.function.name === "")) return failed("provider-error");
   return { status: "done", text, toolCalls, finish, usage };
 }
 

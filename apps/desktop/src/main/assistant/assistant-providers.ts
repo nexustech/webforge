@@ -2,6 +2,7 @@ import {
   type AssistantApi,
   type AssistantErrorCode,
   type AssistantStatus,
+  type ModelPrices,
   serverHost,
 } from "../../shared/ipc/assistant.js";
 import { assistantCredentialKey, type CredentialStore } from "../credential-store.js";
@@ -63,7 +64,13 @@ type ConsentReach = NonNullable<AssistantStatus["consentReach"]>;
 
 /** An endpoint ready for `streamChat`, and the model to ask; or why there's none. */
 export type EndpointResult =
-  | { readonly status: "ok"; readonly endpoint: ChatEndpoint; readonly model: string }
+  | {
+      readonly status: "ok";
+      readonly endpoint: ChatEndpoint;
+      readonly model: string;
+      /** The model's price per token, where known: a cut call's cost is estimated from it (#2670). */
+      readonly pricesUsd?: ModelPrices;
+    }
   | { readonly status: AssistantErrorCode };
 
 /** What a model call needs besides its provider, from the assistant's settings. */

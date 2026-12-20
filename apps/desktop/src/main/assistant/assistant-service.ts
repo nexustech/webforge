@@ -162,7 +162,15 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
     return { status: "ok", project };
   }
   async function endpoint(): Promise<EndpointResult> {
-    return endpointFor(await read(), options.credentials, options.appName);
+    const file = await read();
+    // The prices last listed for the chosen model, else those kept with it: a model chosen before
+    // they were kept (#2670) has them once its list is read again, without being chosen again.
+    const listed = keys.listed().find((each) => each.id === file.model?.id)?.pricesUsd;
+    const model =
+      file.model === null || listed === undefined
+        ? file.model
+        : { ...file.model, pricesUsd: listed };
+    return endpointFor({ ...file, model }, options.credentials, options.appName);
   }
 
   return {

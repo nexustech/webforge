@@ -98,6 +98,19 @@ describe("ConversationView (6.9c)", () => {
     ]);
   });
 
+  it("says a stopped or failed reply cost at least what's shown, as its cut call isn't in it (#2670)", () => {
+    shown([
+      turn({ replyId: "a", stop: "end", costUsd: 0.01 }),
+      turn({ replyId: "b", stop: "stopped", costUsd: 0.02 }),
+      turn({ replyId: "c", stop: "limit-reached", costUsd: 0.03 }),
+      turn({ replyId: "d", state: "failed", error: "offline", costUsd: 0.04 }),
+    ]);
+    expect(screen.getByText("This reply cost $0.01")).toBeDefined();
+    expect(screen.getByText("This reply cost at least $0.02")).toBeDefined();
+    expect(screen.getByText("This reply cost $0.03")).toBeDefined();
+    expect(screen.getByText("This reply cost at least $0.04")).toBeDefined();
+  });
+
   it("words a server's refusal as the server's, not OpenRouter's (5.20)", () => {
     render(
       <ConversationView

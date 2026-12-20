@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ToolClient, ToolEvent } from "./assistant-calls.js";
 import { applyHeld } from "./assistant-held-apply.js";
 import { REPLY_CAPS, type ReplyOptions, runReply } from "./assistant-loop.js";
+import { cuttingServer, OPENROUTER_URL } from "./cut-call.test-helper.js";
 
 /** One model call as the fake model answers it: text, tool calls, how it ends, what it cost. */
 type Call = {
@@ -1160,5 +1161,78 @@ describe("the assistant checks its work (5.18, OL-3)", () => {
 
     expect(outcome).toMatchObject({ status: "failed", error: "no-site" });
     expect(bodies).toHaveLength(1);
+  });
+});
+
+describe("a stopped reply's cost (#2670)", () => {
+  const OPENROUTER = {
+    baseUrl: OPENROUTER_URL,
+    key: "sk-or-v1-test",
+    openRouter: { title: "Webforge", allowRetaining: false },
+  };
+
+  /** A reply whose first call finishes with a tool call, and whose second is stopped part-way. */
+  async function stoppedPartWay(endpoint: ReplyOptions["endpoint"]) {
+    const server = cuttingServer({
+      chat: (n, signal) =>
+        n === 1
+          ? stream({ tools: [{ name: "outline", args: {} }], cost: 0.001 }, n, signal)
+          : undefined,
+    });
+    const stop = new AbortController();
+    const replying = reply(
+      [],
+      { outline: () => ({ status: "done", data: {} }) },
+      {
+        fetchFn: server.fetchFn,
+        endpoint,
+        signal: stop.signal,
+        prices: { prompt: 0.000_003, completion: 0.000_015 },
+        lookupDelaysMs: [0],
+      },
+    );
+    await vi.waitFor(() => expect(server.chats).toHaveLength(2));
+    // Its first words streamed, then Stop.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    stop.abort();
+    const { outcome, costs } = await replying;
+    return { outcome, costs, lookups: server.lookups };
+  }
+
+  it("counts what OpenRouter billed for the call Stop cut, and the finished call once (the bug)", async () => {
+    const { outcome, costs, lookups } = await stoppedPartWay(OPENROUTER);
+    // Stop doesn't wait for the lookup: the reply's own cost is its finished call's.
+    expect(outcome).toMatchObject({ status: "done", stop: "stopped", costUsd: 0.001 });
+    await vi.waitFor(() => expect(costs).toEqual([0.001, 0.02]));
+    expect(lookups).toHaveLength(1);
+  });
+
+  it("counts nothing more for a local model or another server, and asks neither", async () => {
+    for (const endpoint of [
+      { baseUrl: "http://192.168.1.101:1234/v1", firstChunkMs: 60_000 },
+      { baseUrl: "https://llm.example.com/v1", key: "sk-other" },
+    ]) {
+      const { outcome, costs, lookups } = await stoppedPartWay(endpoint);
+      expect(outcome).toMatchObject({ status: "done", stop: "stopped" });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(costs).toEqual([0.001]);
+      expect(lookups).toEqual([]);
+    }
+  });
+
+  it("counts a call that stalls part-way", async () => {
+    const server = cuttingServer();
+    const { outcome, costs } = await reply(
+      [],
+      {},
+      {
+        fetchFn: server.fetchFn,
+        endpoint: OPENROUTER,
+        idleMs: 20,
+        lookupDelaysMs: [0],
+      },
+    );
+    expect(outcome).toMatchObject({ status: "failed", error: "offline" });
+    await vi.waitFor(() => expect(costs).toEqual([0.02]));
   });
 });

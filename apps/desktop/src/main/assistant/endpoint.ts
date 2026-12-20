@@ -1,3 +1,4 @@
+import type { ModelPrices } from "../../shared/ipc/assistant.js";
 import type { CredentialStore } from "../credential-store.js";
 import { type EndpointResult, type ProviderSettings, providerOf } from "./assistant-providers.js";
 
@@ -10,7 +11,7 @@ import { type EndpointResult, type ProviderSettings, providerOf } from "./assist
 /** What the endpoint depends on, from the assistant's settings: never a key. */
 export type EndpointSettings = {
   readonly provider: ProviderSettings;
-  readonly model: { readonly id: string } | null;
+  readonly model: { readonly id: string; readonly pricesUsd?: ModelPrices } | null;
   readonly allowRetainingModels: boolean;
 };
 
@@ -30,10 +31,14 @@ export async function endpointFor(
   credentials: Pick<CredentialStore, "get">,
   title: string,
 ): Promise<EndpointResult> {
-  if (settings.model === null) return { status: "no-model" };
-  return providerOf(settings.provider).endpoint(credentials, {
-    model: settings.model.id,
+  const { model } = settings;
+  if (model === null) return { status: "no-model" };
+  const result = await providerOf(settings.provider).endpoint(credentials, {
+    model: model.id,
     allowRetaining: settings.allowRetainingModels,
     title,
   });
+  return result.status === "ok" && model.pricesUsd !== undefined
+    ? { ...result, pricesUsd: model.pricesUsd }
+    : result;
 }

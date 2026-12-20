@@ -20,6 +20,7 @@ import type { EndpointResult } from "./assistant-providers.js";
 import { createSafetyVersions, type SafetyOptions } from "./assistant-safety.js";
 import { type AssistantSettings, monthOf } from "./assistant-settings.js";
 import { IDLE_MS, streamChatWithin } from "./chat-client.js";
+import { countCut } from "./cut-cost.js";
 
 /**
  * The assistant's replies (6.9b, #2004): each site's conversation, kept in memory only, the reply
@@ -69,6 +70,8 @@ export type AssistantRepliesOptions = Pick<AssistantHeldOptions, "projectOf" | "
     readonly endpoint: () => Promise<EndpointResult>;
     readonly settings: Pick<AssistantSettings, "read" | "addCost">;
     readonly held: Pick<AssistantHeld, "applying" | "hold" | "replace" | "forget" | "dropStale">;
+    /** Tests' waits between tries at a cut call's cost (#2670). */
+    readonly lookupDelaysMs?: readonly number[];
   };
 
 /** The replies, and what the held changes ask of them. */
@@ -180,6 +183,10 @@ export function createAssistantReplies(options: AssistantRepliesOptions): Assist
           staged: run.staged,
           ask: (question) => askPerson(run, question),
           addCost: async (usd) => (await settings.addCost(usd)).reached,
+          ...(run.target.pricesUsd === undefined ? {} : { prices: run.target.pricesUsd }),
+          ...(options.lookupDelaysMs === undefined
+            ? {}
+            : { lookupDelaysMs: options.lookupDelaysMs }),
           onText: (delta) => {
             turn.reply += delta;
             options.emit({ session, type: "text", replyId, delta });
@@ -332,10 +339,20 @@ export function createAssistantReplies(options: AssistantRepliesOptions): Assist
           () => undefined,
           endpoint.firstChunkMs === undefined ? { totalMs: DRAFT_TIMEOUT_MS } : { idleMs: IDLE_MS },
         );
-        // A limit, or Cancel, whose draft the renderer has already let go: as a server that
-        // didn't answer.
-        if (result.status === "aborted") return { status: "offline" };
-        if (result.status === "failed") return { status: result.error };
+        if (result.status !== "done") {
+          // Cut part-way, it may be billed all the same: counted in the background (#2670).
+          void countCut(result, {
+            fetchFn: options.fetchFn,
+            endpoint,
+            request: chat,
+            prices: target.pricesUsd,
+            ...(options.lookupDelaysMs === undefined ? {} : { delaysMs: options.lookupDelaysMs }),
+            addCost: settings.addCost,
+          });
+          // A limit, or Cancel, whose draft the renderer has already let go: as a server that
+          // didn't answer.
+          return { status: result.status === "aborted" ? "offline" : result.error };
+        }
         const { costUsd } = result.usage;
         // Counted even when the answer can't be used: the provider has billed it.
         if (costUsd !== null && costUsd > 0) await settings.addCost(costUsd);

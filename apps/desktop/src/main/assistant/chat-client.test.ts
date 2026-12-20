@@ -211,6 +211,8 @@ describe("the assistant's model client (6.9a, ADR 0026 §1–§2)", () => {
     expect(await streamChat(midStream.fetchFn, OPENROUTER, REQUEST, () => undefined)).toEqual({
       status: "failed",
       error: "no-credit",
+      // Taken by the server, it may be billed (#2670).
+      cut: { generationId: null, costUsd: null, streamed: true },
     });
     const nameless = provider(
       () =>
@@ -244,6 +246,75 @@ describe("the assistant's model client (6.9a, ADR 0026 §1–§2)", () => {
 
     expect(result.status).toBe("aborted");
     expect(pulled).toBeLessThan(10);
+  });
+
+  it("says what's known of a call cut part-way, as its cost depends on it (#2670)", async () => {
+    // Cut by Stop as its first words come: the generation's id from its header, before a chunk's.
+    const controller = new AbortController();
+    const named = provider(
+      () =>
+        new Response(sse([{ id: "gen-chunk", ...delta("We ") }]), {
+          headers: { "x-generation-id": "gen-header" },
+        }),
+    );
+    expect(
+      await streamChat(named.fetchFn, OPENROUTER, { ...REQUEST, signal: controller.signal }, () =>
+        controller.abort(),
+      ),
+    ).toEqual({
+      status: "aborted",
+      text: "We ",
+      cut: { generationId: "gen-header", costUsd: null, streamed: true },
+    });
+
+    // Its usage streamed just before it was cut, and its id only on its chunks.
+    const late = new AbortController();
+    let chunks = 0;
+    const used = provider(
+      () =>
+        new Response(
+          sse([
+            { id: "gen-chunk", choices: [{ delta: {}, finish_reason: "stop" }] },
+            { id: "gen-chunk", usage: { prompt_tokens: 9, completion_tokens: 0, cost: 0.003 } },
+          ]),
+        ),
+    );
+    const onActivity = () => {
+      chunks += 1;
+      if (chunks === 2) late.abort();
+    };
+    expect(
+      await streamChat(
+        used.fetchFn,
+        OPENROUTER,
+        { ...REQUEST, signal: late.signal, onActivity },
+        () => undefined,
+      ),
+    ).toMatchObject({
+      status: "aborted",
+      cut: { generationId: "gen-chunk", costUsd: 0.003, streamed: false },
+    });
+
+    // An error before anything came: taken, but nothing streamed.
+    const refusedMidway = provider(() => new Response(sse([{ error: { code: 502 } }])));
+    expect(
+      await streamChat(refusedMidway.fetchFn, OPENROUTER, REQUEST, () => undefined),
+    ).toMatchObject({
+      cut: { streamed: false },
+    });
+
+    // Refused, or never answered: nothing billed, so nothing said.
+    const refused = provider(() => new Response("", { status: 402 }));
+    const result = await streamChat(refused.fetchFn, OPENROUTER, REQUEST, () => undefined);
+    expect(result).not.toHaveProperty("cut");
+    const before = new AbortController();
+    before.abort();
+    const unasked = vi.fn(async () => {
+      throw new DOMException("aborted", "AbortError");
+    }) as unknown as typeof fetch;
+    expect(
+      await streamChat(unasked, OPENROUTER, { ...REQUEST, signal: before.signal }, () => undefined),
+    ).toEqual({ status: "aborted", text: "" });
   });
 
   it("never sends a key over plain http to another computer, nor anything with it (#976)", async () => {
