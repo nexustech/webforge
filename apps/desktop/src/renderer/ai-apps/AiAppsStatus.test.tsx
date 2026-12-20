@@ -150,6 +150,32 @@ describe("the title bar's AI apps status (4.9)", () => {
       "Connected AI apps: Claude. Open AI apps.",
     );
   });
+
+  it("says nothing works without asking while AI apps is off, though the tick is kept (UA-9)", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const status: McpStatus = {
+      enabled: false,
+      address: null,
+      moved: false,
+      unlisted: false,
+      apps: [app("Claude", false, true)],
+    };
+    render(<AiAppsStatus mcp={{ status: async () => status }} onOpen={() => undefined} />);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(screen.queryByRole("button")).toBeNull();
+
+    // Turned on again: the kept tick shows once more.
+    status.enabled = true;
+    status.address = "http://127.0.0.1:51234/mcp";
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(INDICATOR_EVERY_MS);
+    });
+    expect(screen.getByRole("button").getAttribute("aria-label")).toBe(
+      "Working without asking: Claude. Open AI apps.",
+    );
+  });
 });
 
 describe("the title bar's AI apps status, for a program no listed app names (AIA-19)", () => {

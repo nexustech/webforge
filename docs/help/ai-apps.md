@@ -140,7 +140,7 @@ It's for the site you have open, and it stays on until you untick it: closing th
 
 Only let an app work without asking if you trust every program on this computer. {appName} knows an app by its address, or by its extension, not by a key, so another program that finds out that address can act as that app: with its name, and working without asking as it does. Its changes are still steps in Undo History, named after that app, so you can undo them.
 
-While an app works without asking on the site you have open, the AI apps icon in the title bar changes to a lightning bolt, and says which app. Each change is still a step in [Undo History](undo-and-history.md), named after the app, so you can undo it, and the version _Before app's changes_ is still saved first.
+While an app works without asking on the site you have open, the AI apps icon in the title bar changes to a lightning bolt, and says which app. With AI apps off, nothing can connect, so the bolt goes; the box stays ticked for when you turn them on again. Each change is still a step in [Undo History](undo-and-history.md), named after the app, so you can undo it, and the version _Before app's changes_ is still saved first.
 
 Some changes ask whatever you chose:
 

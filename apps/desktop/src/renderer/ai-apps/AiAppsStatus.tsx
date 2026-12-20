@@ -27,7 +27,10 @@ function shownOf(status: McpStatus | undefined): Shown {
       ...apps.filter((app) => app.connected).map((app) => app.name),
       ...(status?.unlisted === true ? [t("aiApps.unlisted")] : []),
     ],
-    unasked: apps.filter((app) => app.unasked).map((app) => app.name),
+    // A tick lasts until it's unticked (UA-9), but with AI apps off nothing can connect, so
+    // nothing works without asking: the title bar agrees with AI apps (ui-rules §8.1).
+    unasked:
+      status?.enabled === true ? apps.filter((app) => app.unasked).map((app) => app.name) : [],
   };
 }
 

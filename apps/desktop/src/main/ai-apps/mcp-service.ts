@@ -236,7 +236,8 @@ export function createMcpService(options: McpServiceOptions): McpService {
 
   /**
    * Whether app `id` works without asking on the site open now (UA-9): not with no site, nor when
-   * AI apps' file can't be read, so it asks, as by default.
+   * AI apps' file can't be read, so it asks, as by default. The caller checks the opening again
+   * after: the file may be read from disk meanwhile.
    */
   const isUnasked = async (id: string) => {
     const projectId = options.projectId();
@@ -259,14 +260,15 @@ export function createMcpService(options: McpServiceOptions): McpService {
   ) => {
     // A paired app's command names it, and says whether it works without asking (UA-2, UA-9). An
     // unlisted app's names no paired app: it always asks (AIA-19).
-    const asked: AiRequest =
-      request.kind === "command" && app.id !== ASSISTANT_APP_ID && app.id !== UNLISTED_APP_ID
-        ? {
-            ...request,
-            appId: app.id,
-            ...((await isUnasked(app.id)) ? { unasked: true as const } : {}),
-          }
-        : request;
+    const named =
+      request.kind === "command" && app.id !== ASSISTANT_APP_ID && app.id !== UNLISTED_APP_ID;
+    // Another site opened while AI apps' file was read: the tick was for the one before, so its
+    // window asks (D7, R6). Nothing is awaited between this check and the window being asked.
+    const opening = options.opening();
+    const unasked = named && (await isUnasked(app.id)) && options.opening() === opening;
+    const asked: AiRequest = named
+      ? { ...request, appId: app.id, ...(unasked ? { unasked: true as const } : {}) }
+      : request;
     const answer = options.ask(asked, app.id, late);
     if (signal === undefined || asked.kind !== "command") return answer;
     const giveUp = () => options.cancel?.(app.id);

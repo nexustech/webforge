@@ -351,6 +351,24 @@ describe("an app working without asking (UA-2, UA-9)", () => {
     expect((await restarted.status()).unasked).toEqual(new Set([app.id]));
   });
 
+  it("asks when another opening begins while it reads whether the app is ticked (D7, R6)", async () => {
+    const fixture = setUp();
+    const { app, client } = await pairedAndConnected(fixture);
+    await fixture.service.setUnasked(app.id, ROSA, true);
+    // Each read of the file is slow enough for a hand-off: a new opening starts during it.
+    const list = fixture.apps.list.bind(fixture.apps);
+    let openings = 1;
+    vi.spyOn(fixture.apps, "list").mockImplementation(async () => {
+      openings += 1;
+      fixture.open(`session-${openings}`);
+      return list();
+    });
+
+    await client.callTool(theme);
+
+    expect(commandsAsked(fixture.ask)[0]).not.toHaveProperty("unasked");
+  });
+
   it("asks when AI apps' file can't be read", async () => {
     const fixture = setUp();
     const { app, client } = await pairedAndConnected(fixture);
