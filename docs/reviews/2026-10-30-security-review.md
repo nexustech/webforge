@@ -187,6 +187,8 @@ Nothing outside the app can reach the AI bridge on `main`. The only caller is an
 
 **Requirements to add to 4.9 and its Q9 ADR** (info; verified against spec/04:1284-1297 and spec/01 §9)
 
+**Status since (19 Dec 2026):** AI apps no longer use a key or a pairing code (AIA-19, #2653), so the requirements below on tokens and pairing codes no longer apply. [AI apps without a key](2026-12-19-ai-apps-without-a-key.md) records what holds now, with the accepted risk as S45.
+
 - **Transport and pairing.**
   - Bind the literal `127.0.0.1` on an ephemeral port, only while the preference is on and a site is open.
   - Refuse every request that carries an `Origin` header, since a browser page is never a client. Require `Host` to equal `127.0.0.1:<port>` exactly.

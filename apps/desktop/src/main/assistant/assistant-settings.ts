@@ -6,6 +6,7 @@ import {
   type AssistantModel,
   type AssistantStatus,
   MONTHLY_LIMIT_DEFAULT_USD,
+  modelPricesSchema,
 } from "../../shared/ipc/assistant.js";
 import type { AssistantService } from "../assistant-ipc.js";
 import { createJsonStore, type JsonStoreFiles } from "../json-store.js";
@@ -28,6 +29,8 @@ const modelSchema = z.strictObject({
   zdr: z.boolean(),
   perReplyUsd: z.number().nonnegative().nullable(),
   pricey: z.boolean(),
+  /** Kept since #2670: a file from before has none. */
+  pricesUsd: modelPricesSchema.exactOptional(),
 });
 
 const fileSchema = z.strictObject({

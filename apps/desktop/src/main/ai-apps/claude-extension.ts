@@ -22,7 +22,7 @@ export type ExtensionPairing = {
   readonly appId: string;
   /** Webforge's MCP address, `http://127.0.0.1:<port>/mcp`. */
   readonly address: string;
-  /** The pairing's server proof: not the key, and no use to a caller of the server. */
+  /** The pairing's server proof, which the bridge checks the server by: no use to a caller of it. */
   readonly proof: string;
   /** When the app was paired, which makes each pairing's extension a newer version. */
   readonly pairedAt: number;
@@ -43,7 +43,7 @@ export function extensionVersion(appVersion: string, pairedAt: number): string {
 const bridgeMessages = (): BridgeConfig["messages"] => ({
   unreachable: t("aiApps.bridge.unreachable"),
   notWebforge: t("aiApps.bridge.notWebforge"),
-  keyRefused: t("aiApps.bridge.keyRefused"),
+  notPaired: t("aiApps.bridge.notPaired"),
   failed: t("aiApps.bridge.failed"),
 });
 
@@ -56,9 +56,10 @@ const slug = (name: string) =>
 
 /**
  * The manifest of an app's Claude Desktop extension (ADR 0021): the bridge on Claude Desktop's own
- * Node.js, with the address, the app's id and the server proof in its environment. The key is the
- * one setting, `sensitive`: Claude Desktop masks it, keeps it securely and passes it in
- * `WEBFORGE_KEY`. It is never written into the file.
+ * Node.js, with the address, the app's id and the server proof in its environment. It has no
+ * settings (AIA-19): installing it is one step, with nothing to paste. An extension written before
+ * had the key as its one setting; Claude Desktop takes this one for a newer version of it, and no
+ * longer passes the key it kept.
  */
 export function extensionManifest(pairing: ExtensionPairing, appVersion: string) {
   return {
@@ -78,19 +79,8 @@ export function extensionManifest(pairing: ExtensionPairing, appVersion: string)
           [BRIDGE_ENV.address]: pairing.address,
           [BRIDGE_ENV.app]: pairing.appId,
           [BRIDGE_ENV.proof]: pairing.proof,
-          // biome-ignore lint/suspicious/noTemplateCurlyInString: Claude Desktop fills in the manifest's own placeholder.
-          [BRIDGE_ENV.key]: "${user_config.key}",
           [BRIDGE_ENV.messages]: JSON.stringify(bridgeMessages()),
         },
-      },
-    },
-    user_config: {
-      key: {
-        type: "string",
-        title: t("aiApps.extension.key"),
-        description: t("aiApps.extension.keyHint"),
-        sensitive: true,
-        required: true,
       },
     },
     tools_generated: true,

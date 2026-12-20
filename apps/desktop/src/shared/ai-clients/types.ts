@@ -1,12 +1,8 @@
-import type { ShellKind } from "../mcp-setup.js";
-
 /** One step of a setup done by hand (#1245): what to do, and what it copies, if anything. */
 type SetupStep = {
   readonly text: string;
   /** A command to run, shown with the step, with its copy button's words. */
   readonly command?: { readonly value: string; readonly copyLabel: string };
-  /** Whether the step copies the key, with its own button. */
-  readonly key?: boolean;
 };
 
 /** What an install by main came to: the client opened it, or it was shown in its folder; or not. */
@@ -21,9 +17,10 @@ export type AiClient<Id extends string = string> = {
   /** Stored as the paired app's kind, so never renamed. */
   readonly id: Id;
   /**
-   * Whether it checks it's Webforge it talks to before it sends its key, as Claude Desktop's
-   * extension does. One that doesn't sends its key to whatever answers at the address, so its
-   * pairing goes when the port moves (S27), and *Add AI app* says what that risks.
+   * Whether it checks it's Webforge it talks to before it sends anything, as Claude Desktop's
+   * extension does; Webforge then names it by that check, and keeps a proof for it. One that
+   * doesn't is named by its own address (AIA-19), sends to whatever answers there, so its pairing
+   * goes when the port moves (S27), and *Add AI app* says what that risks.
    */
   readonly verifiesServer: boolean;
   /** Its name in *Which app?*. */
@@ -34,16 +31,15 @@ export type AiClient<Id extends string = string> = {
   readonly hint: () => string;
   /**
    * Its setup by hand once it's paired (#1245), in numbered steps, each with what it copies: the
-   * commands for a terminal of `shell`, made from `address`, and the key. In place of `steps` and
-   * `copy`.
+   * commands made from its `address`. In place of `steps` and `copy`.
    */
   readonly setup?: {
     readonly title: () => string;
-    readonly steps: (address: string, shell: ShellKind) => readonly SetupStep[];
+    readonly steps: (address: string) => readonly SetupStep[];
   };
   /** The steps once it's paired: their title, and each one. */
   readonly steps?: { readonly title: () => string; readonly items: () => readonly string[] };
-  /** Something to copy besides the key: the address, or a command made from it. */
+  /** Something to copy: its address, or a command made from it. */
   readonly copy?: {
     readonly label: () => string;
     readonly copyLabel: () => string;
@@ -54,6 +50,6 @@ export type AiClient<Id extends string = string> = {
     readonly label: () => string;
     readonly said: (status: InstallStatus, name: string) => string;
   };
-  /** A line under the key, for an app set up by hand: where the key goes. */
+  /** A line under what it copies, for an app set up by hand: where it goes. */
   readonly note?: () => string;
 };

@@ -127,7 +127,12 @@ describe("where the assistant's requests go (ADR 0026 §2–§3)", () => {
   });
 
   it("shows another server's key typed on request, and writes it nowhere (#1735, #1794)", async () => {
-    const { user } = shown({ kind: "server", baseUrl: "https://ai.example.org/v1", hasKey: false });
+    const { user } = shown({
+      kind: "server",
+      baseUrl: "https://ai.example.org/v1",
+      hasKey: false,
+      onLocalNetwork: false,
+    });
     const logs = watchLogs();
     const key = screen.getByLabelText<HTMLInputElement>("Key for this server, if it needs one");
     await user.type(key, "test-only-server-key-1794");
@@ -146,6 +151,7 @@ describe("where the assistant's requests go (ADR 0026 §2–§3)", () => {
       kind: "server",
       baseUrl: "http://ai.example.org/v1",
       hasKey: false,
+      onLocalNetwork: false,
     });
     api.setKey.mockResolvedValue({ status: "insecure-server" });
     // With no key, Save Key is off and says why; Enter sends nothing (#1677).
@@ -202,6 +208,7 @@ describe("what Assistant settings asks about before closing (#1439)", () => {
       kind: "server",
       baseUrl: "http://localhost:8080/",
       hasKey: false,
+      onLocalNetwork: true,
     });
     await user.click(screen.getByRole("radio", { name: /OpenRouter/ }));
     redraw({ kind: "openrouter", signedIn: false });

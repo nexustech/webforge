@@ -115,6 +115,7 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
     endpoint,
     settings,
     held,
+    changed,
   });
 
   /** The status, with the provider it's of and whether its key is kept. */
@@ -162,7 +163,15 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
     return { status: "ok", project };
   }
   async function endpoint(): Promise<EndpointResult> {
-    return endpointFor(await read(), options.credentials, options.appName);
+    const file = await read();
+    const found = await endpointFor(file, options.credentials, options.appName);
+    // The model's prices, for a cut call's estimate (#2670): as last listed, else as kept with it,
+    // so a model chosen before they were kept has them once its list is read again.
+    const pricesUsd =
+      keys.listed().find((each) => each.id === file.model?.id)?.pricesUsd ?? file.model?.pricesUsd;
+    return found.status === "ok" && pricesUsd !== undefined
+      ? { ...found, endpoint: { ...found.endpoint, pricesUsd } }
+      : found;
   }
 
   return {
@@ -181,6 +190,7 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
     endpoint,
     send: replies.send,
     draft: replies.draft,
+    cancelDraft: replies.cancelDraft,
     stop: replies.stop,
     applyHeld: held.applyHeld,
     discardHeld: held.discardHeld,

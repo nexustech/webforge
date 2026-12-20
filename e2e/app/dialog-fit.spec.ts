@@ -13,7 +13,6 @@ import {
 import { closeAll, removeFolders } from "./dialog-fit/state.js";
 import { sideTab } from "./editor.js";
 import { type FitFault, sizeWindow, titleBarFaults, titleBarLayout } from "./fits.js";
-import { HAS_KEYCHAIN } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
 import { saveStatus } from "./save-status.js";
 import { settled } from "./settled.js";
@@ -92,9 +91,8 @@ for (const round of ROUNDS) {
 
       // The title bar with its optional controls showing: the phone preview's cue (left on by its
       // case), the Advanced mark (#1749), Site Check's longest count, Undo with steps, a failed
-      // save's "Not saved" (#2447), and the connected AI apps' status. That
-      // needs an app's key in the system's keychain, which Linux's runners haven't got, so Linux
-      // checks the title bar without it; Windows and macOS with it.
+      // save's "Not saved" (#2447), and the connected AI apps' status, on every system: an app
+      // that connects directly needs no keychain (AIA-19).
       if (ready !== undefined && failed < GIVE_UP_AFTER) {
         await test
           .step("the title bar, its optional controls showing", async () => {
@@ -124,7 +122,7 @@ for (const round of ROUNDS) {
               await expect(saveStatus(page)).toHaveAttribute("data-status", "error", {
                 timeout: 15_000,
               });
-              connected = HAS_KEYCHAIN ? await connectAiApp(ready) : undefined;
+              connected = await connectAiApp(ready);
               // In each mode, as New and Open and Undo's steps fold at other widths in Advanced
               // (#1749): Simple first, then Advanced mode's mark, at every width (UR-9). The px
               // popover's case, last, leaves Advanced on; a round that skips it doesn't.

@@ -7,7 +7,6 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
-import { BRIDGE_ENV } from "@webforge/mcp-bridge";
 import { unzipSync } from "fflate";
 import { z } from "zod";
 
@@ -22,8 +21,9 @@ const manifestSchema = z.object({
 export type Bridge = {
   readonly entry: string;
   /**
-   * The bridge's settings from the manifest: only its own (`WEBFORGE_*`), the key's placeholder left
-   * out. The pairing's proof is among them, held in memory and passed to the bridge only.
+   * The bridge's settings from the manifest: only its own (`WEBFORGE_*`), any setting's placeholder
+   * (an extension written before AIA-19 had the key as one) left out. The pairing's proof is among
+   * them, held in memory and passed to the bridge only.
    */
   readonly env: Readonly<Record<string, string>>;
   /** Deletes the unpacked folder, which holds the bridge's script. */
@@ -165,10 +165,10 @@ export class McpClient {
   }
 }
 
-/** Runs `bridge` with the app's `key` and connects to it. The key is passed in memory only. */
-export function connect(bridge: Bridge, key: string): McpClient {
+/** Runs `bridge` and connects to it. It needs no key (AIA-19): Webforge names it by its challenge. */
+export function connect(bridge: Bridge): McpClient {
   const child = spawn(process.execPath, [bridge.entry], {
-    env: { ...process.env, ...bridge.env, [BRIDGE_ENV.key]: key },
+    env: { ...process.env, ...bridge.env },
     stdio: ["pipe", "pipe", "ignore"],
   });
   return new McpClient(child);

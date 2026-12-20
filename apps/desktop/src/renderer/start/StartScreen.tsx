@@ -25,6 +25,7 @@ import type { ProjectApi } from "../../shared/ipc/project.js";
 import type { AppInfo } from "../../shared/ipc-contract.js";
 import type { WebforgeApi } from "../../shared/webforge-api.js";
 import { createSettingsRegistry } from "../editor/settings-registry.js";
+import { focusIfFallen } from "../focus-fallen.js";
 import { openHelpWith } from "../help/index.js";
 import { reportFailure } from "../log.js";
 import { AppMark } from "../shell/AppMark.js";
@@ -168,11 +169,7 @@ export function StartScreen({ info, preferences, api, restart, locale }: StartSc
     if (site === undefined || recent === undefined) return;
     unopened.current = undefined;
     if (recent.some((each) => each.id === site)) return;
-    const active = document.activeElement;
-    if (active !== null && active !== document.body && active.isConnected) return;
-    screen.current
-      ?.querySelector<HTMLElement>('[role="alert"] button, input[type="search"]')
-      ?.focus();
+    focusIfFallen(screen.current, '[role="alert"] button, input[type="search"]');
   }, [recent]);
 
   const run = async (request: () => ReturnType<ProjectApi["open"]>, site?: string) => {

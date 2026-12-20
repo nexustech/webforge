@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import { statusOf } from "./ai-apps/fake-mcp.test-helper.js";
 import { WINDOW_AREAS } from "./areas.js";
 import { createSettingsRegistry } from "./editor/settings-registry.js";
 import { CommandRegistryProvider } from "./shell/command-context.js";
@@ -15,22 +16,15 @@ import { fakePreloadApi } from "./testing/preload.js";
 
 afterEach(cleanup);
 
-/** An AI app paired with Webforge, whose own setting a site can be changed without asking under. */
-const CLAUDE = {
-  id: "0b0c8f4e-2a6d-4c1e-9e10-3f6b1b2c4d5e",
-  name: "Claude",
-  claimed: true,
-  connected: false,
-  unaskedUntil: null,
-};
-
 /** The start screen's context, with no session or panels, or the editor's window's as far as it goes. */
 function shellContext(siteOpen: boolean): StartContext {
   const api = fakePreloadApi({
     // The templates main lists: none, so no example is offered.
     templates: { list: async () => [] },
     mcp: {
-      status: async () => ({ enabled: true, address: null, moved: false, apps: [CLAUDE] }),
+      // An AI app paired with Webforge, Claude, whose own setting a site can be changed without
+      // asking under.
+      status: async () => statusOf({ address: null }),
     },
   });
   return {
@@ -79,7 +73,7 @@ describe("the start screen's areas (#2008)", () => {
     [true, 1],
     [false, 0],
   ] as const) {
-    it(`offers a paired app's working without asking ${shown === 1 ? "with" : "without"} a site open (5.35)`, async () => {
+    it(`offers a paired app's working without asking ${shown === 1 ? "with" : "without"} a site open (UA-9)`, async () => {
       const ctx = shellContext(siteOpen);
       const remove = connectStartAreas(ctx);
       render(
@@ -91,7 +85,9 @@ describe("the start screen's areas (#2008)", () => {
         await ctx.commands.run(COMMAND_IDS.aiApps);
       });
       expect(await screen.findByText("Claude")).toBeDefined();
-      expect(screen.queryAllByText("No, ask first")).toHaveLength(shown);
+      expect(
+        screen.queryAllByRole("checkbox", { name: /^Work without asking on this site/ }),
+      ).toHaveLength(shown);
       act(() => remove());
     });
   }

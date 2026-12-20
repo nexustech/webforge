@@ -44,6 +44,14 @@ export const assistant = {
   "assistant.error.busy": "The assistant is still replying: wait for it, or stop it.",
   "assistant.error.no-site": "No site is open: open one to use the assistant.",
   "assistant.error.offline": "The assistant couldn't be reached. Check your internet connection.",
+  // The same from a server on this computer or the local network (#2652): no internet is involved,
+  // and the server may have been reached and then gone quiet, so "didn't answer".
+  "assistant.error.offline-lmstudio":
+    "LM Studio at {host} didn't answer. Check that its server is started, with “Serve on Local Network” on if it runs on another computer, and that its computer is awake, then try again.",
+  "assistant.error.offline-ollama":
+    "Ollama at {host} didn't answer. Check that Ollama is running and that its computer is awake, then try again.",
+  "assistant.error.offline-server":
+    "The server at {host} didn't answer. Check that it's running and that its computer is awake, then try again.",
   "assistant.error.unauthorized":
     "OpenRouter didn't accept the sign-in. Sign in again in Settings › Assistant.",
   "assistant.error.no-credit":
@@ -66,6 +74,9 @@ export const assistant = {
     "OpenRouter's page didn't open. Add credit at openrouter.ai.",
   // Cost, in US dollars as OpenRouter bills (AIA-8).
   "assistant.cost.reply": "This reply cost {cost}",
+  // A reply stopped or failed part-way (#2670): what it was writing then isn't in {cost} yet, though
+  // it counts toward the month.
+  "assistant.cost.partial": "This reply cost at least {cost}",
   // This month's spend, in US dollars as OpenRouter bills (AIA-8).
   "assistant.month": "This month: {spent} of {limit}",
   "assistant.month.warning": "This month: {spent} of {limit}, over 80% of your limit",

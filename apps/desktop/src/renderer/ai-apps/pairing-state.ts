@@ -5,12 +5,10 @@ import type { McpApi, McpInstallResult, McpStatus } from "../../shared/ipc/mcp.j
 import { createGenerations, type StoreChange } from "../editor/generations.js";
 import type { Loaded } from "../editor/loaded.js";
 import { reportFailure } from "../log.js";
+import { setUnasked } from "./unasked.js";
 
 /** How often the dialog asks for the apps' status while open, so *Connected* follows them. */
 export const STATUS_EVERY_MS = 2_000;
-
-/** How often a new app's countdown ticks while its key waits to be used (#1245). */
-const TICK_EVERY_MS = 1_000;
 
 /**
  * How many statuses in a row, on with no address, before the dialog says nothing can connect: at
@@ -25,19 +23,17 @@ export type AppStatus = McpStatus["apps"][number];
 /** An app being added: its kind, and the name typed so far. */
 type Adding = { readonly kind: AiClientId; readonly name: string };
 
-/** A pairing just made: shown once, then gone. */
+/** A pairing just made, with its setup, until *Done*. */
 export type Shown = {
   readonly id: string;
   readonly kind: AiClientId;
   readonly name: string;
-  readonly key: string;
+  /** Where it connects: its own address, for one that connects directly (AIA-19). */
   readonly address: string;
-  /** When it was paired, in ms: its key works for `UNCLAIMED_KEY_MS` from then, unused. */
-  readonly pairedAt: number;
 };
 
-/** What a button copied: the key, the address, a command, or a setup step's command by its number. */
-export type Copied = "key" | "address" | "command" | `step${number}`;
+/** What a button copied: the address, a command, or a setup step's command by its number. */
+export type Copied = "address" | "command" | `step${number}`;
 
 /** What the AI Apps dialog shows (see {@link createPairingState}). */
 type PairingState = {
@@ -54,19 +50,17 @@ type PairingState = {
   readonly adding: Adding | null;
   /** Why the app being added wasn't, said by its name. */
   readonly addError: string | undefined;
-  /** A pairing just made, with its key, until *Done*. */
+  /** A pairing just made, with its setup, until *Done*. */
   readonly shown: Shown | null;
   /** What a button of the shown pairing copied last. */
   readonly copied: Copied | null;
-  /** The time now, ticking each second while a new app's key waits, for its countdown (#1245). */
-  readonly now: number;
   /** The app the removal question asks about, while it asks. */
   readonly removing: AppStatus | null;
   /** What installing the shown app came to. */
   readonly installed: McpInstallResult["status"] | null;
   /**
    * The address under the switch last copied (#1624): apart from a new app's panel, so copying it
-   * leaves the key's state alone, and a new address isn't shown as copied.
+   * leaves the panel's state alone, and a new address isn't shown as copied.
    */
   readonly copiedLine: string | null;
   /**
@@ -83,14 +77,10 @@ type PairingStateDeps = {
   readonly mcp: McpApi;
   /** Copies text, as the window's clipboard does. */
   readonly copyText: (text: string) => Promise<unknown>;
-  /** Copies the key: out of clipboard history, and cleared from the clipboard in a minute. */
-  readonly copySecret: (secret: string) => Promise<unknown>;
   /** Says what went wrong, in the window's toasts. */
   readonly notify: (message: string) => void;
   /** Says AI apps may have changed (#1615), as the dialog closes after being open. */
   readonly changed: () => void;
-  /** The time now, in ms. */
-  readonly clock: () => number;
 };
 
 /** The AI Apps dialog's state (see {@link createPairingState}). */
@@ -105,8 +95,11 @@ type PairingStateApi = {
   close(): void;
   /** Turns AI apps on or off at once. */
   setEnabled(enabled: boolean): void;
-  /** Lets app `id` work without asking for `minutes`, or no longer (null) (5.35). */
-  setUnasked(id: string, minutes: number | null): void;
+  /**
+   * Lets `app` work without asking on the open site, until it's unticked, or no longer (UA-9). One
+   * that isn't saved says so, and changes nothing.
+   */
+  setUnasked(app: AppStatus, on: boolean): void;
   /**
    * Starts adding an app of `kind`, or switches the one being added to it, offering its name: a
    * name the person typed stays, and one offered for another kind is replaced.
@@ -118,16 +111,16 @@ type PairingStateApi = {
   cancelAdd(): void;
   /**
    * Pairs the app being added: one at a time, so another (Enter held down in the name, or Add
-   * pressed twice) leaves it be, as each would pair another app with a key of its own (#1744).
+   * pressed twice) leaves it be, as each would pair another app (#1744).
    */
   add(): void;
-  /** Copies `text` for the shown pairing's `what`: the key as a secret, anything else as text. */
+  /** Copies `text` for the shown pairing's `what`. */
   copy(what: Copied, text: string): void;
   /** Copies the address under the switch. */
   copyLine(address: string): void;
   /** Installs the server in app `id`, as its kind does (#980). */
   install(id: string): void;
-  /** *Done*: the key goes with the dialog's state, never shown again. */
+  /** *Done*: the new app's setup goes. */
   done(): void;
   /** Asks whether to remove `app`. */
   askRemove(app: AppStatus): void;
@@ -141,7 +134,7 @@ type PairingStateApi = {
 
 type Change = StoreChange<PairingState>;
 
-/** The shown pairing's app as `status` lists it now: none once its key ran out unused, or it was removed. */
+/** The shown pairing's app as `status` lists it now: none once it was removed. */
 export const shownAppIn = (
   status: Loaded<McpStatus>,
   shown: Shown | null,
@@ -164,12 +157,12 @@ export const cannotListen = ({ status, switching, withoutAddress }: PairingState
 /**
  * What the AI Apps dialog does, apart from what draws it (#2010): the status, read as it opens and
  * polled while it's open; an app's addition, one at a time, with why one wasn't added; the pairing
- * just made, its countdown ticking while its key waits; what was copied; installing; removing,
+ * just made, with its setup; what was copied; installing; removing,
  * after asking; and turning AI apps on and off, with whether it can listen. Its shape follows
  * `createPublishController`'s (`publish/publish-controller.ts`).
  */
 export function createPairingState(deps: PairingStateDeps): PairingStateApi {
-  const { mcp, copyText, copySecret, notify, changed, clock } = deps;
+  const { mcp, copyText, notify, changed } = deps;
   const state = createStore<PairingState>(() => ({
     status: { status: "loading" },
     moved: false,
@@ -177,7 +170,6 @@ export function createPairingState(deps: PairingStateDeps): PairingStateApi {
     addError: undefined,
     shown: null,
     copied: null,
-    now: clock(),
     removing: null,
     installed: null,
     copiedLine: null,
@@ -196,22 +188,6 @@ export function createPairingState(deps: PairingStateDeps): PairingStateApi {
       (next) => set({ status: { status: "ready", value: next } }),
       () => failed(),
     );
-
-  // The countdown's tick: running while the shown pairing's key waits, wherever a change leaves it.
-  let tick: ReturnType<typeof setInterval> | undefined;
-  const stopTick = () => {
-    clearInterval(tick);
-    tick = undefined;
-  };
-  const followTick = ({ status, shown }: PairingState) => {
-    const app = shownAppIn(status, shown);
-    const waiting = app !== undefined && !app.claimed;
-    if (!waiting) stopTick();
-    else if (tick === undefined) {
-      tick = setInterval(() => state.setState({ now: clock() }), TICK_EVERY_MS);
-    }
-  };
-  state.subscribe(followTick);
 
   // Whether the dialog is open, and its openings: a read sets state only in the opening it was made
   // in, as opening and closing each end one.
@@ -257,7 +233,6 @@ export function createPairingState(deps: PairingStateDeps): PairingStateApi {
       if (isOpen) return;
       isOpen = true;
       openings.end();
-      // Also starts the countdown's tick again, if a key still waits: `followTick` hears it.
       state.setState({ moved: false, copiedLine: null, withoutAddress: 0 });
       refresh();
       poll = setInterval(refresh, STATUS_EVERY_MS);
@@ -280,8 +255,11 @@ export function createPairingState(deps: PairingStateDeps): PairingStateApi {
         }),
       ).finally(() => set(({ switching }) => ({ switching: switching - 1 })));
     },
-    setUnasked(id, minutes) {
-      void act(setter(), mcp.setUnasked(id, minutes));
+    setUnasked(app, on) {
+      const set = setter();
+      void setUnasked(mcp, app, on, notify).then((next) => {
+        if (next !== undefined) set({ status: { status: "ready", value: next } });
+      });
     },
     choose(kind) {
       state.setState(({ adding }) => {
@@ -319,18 +297,14 @@ export function createPairingState(deps: PairingStateDeps): PairingStateApi {
         }
         // Gone meanwhile: nothing to show it in, nor to read the status for.
         if (!set.live()) return;
-        const pairedAt = clock();
         set({
           adding: null,
           addError: undefined,
-          now: pairedAt,
           shown: {
             id: result.app.id,
             kind: adding.kind,
             name: result.app.name,
-            key: result.key,
             address: result.address,
-            pairedAt,
           },
         });
         await act(set, mcp.status());
@@ -339,8 +313,7 @@ export function createPairingState(deps: PairingStateDeps): PairingStateApi {
     },
     copy(what, text) {
       const set = setter();
-      const copying = what === "key" ? copySecret(text) : copyText(text);
-      void copying.then(() => set({ copied: what }), failed);
+      void copyText(text).then(() => set({ copied: what }), failed);
     },
     copyLine(address) {
       const set = setter();
@@ -371,9 +344,7 @@ export function createPairingState(deps: PairingStateDeps): PairingStateApi {
       api.close();
       lifetime.end();
       // A turning on or off still under way won't count itself answered now: none is waited for.
-      // Before the tick stops, as a change to the state starts it again while a key waits.
       if (state.getState().switching !== 0) state.setState({ switching: 0 });
-      stopTick();
     },
   };
   return api;

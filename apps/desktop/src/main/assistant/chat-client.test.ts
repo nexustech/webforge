@@ -211,6 +211,15 @@ describe("the assistant's model client (6.9a, ADR 0026 §1–§2)", () => {
     expect(await streamChat(midStream.fetchFn, OPENROUTER, REQUEST, () => undefined)).toEqual({
       status: "failed",
       error: "no-credit",
+      // Taken by the server, it may be billed (#2670).
+      cut: {
+        generationId: null,
+        costUsd: null,
+        streamed: true,
+        serverEnded: true,
+        promptChars: expect.any(Number),
+        maxTokens: 4096,
+      },
     });
     const nameless = provider(
       () =>
@@ -244,6 +253,135 @@ describe("the assistant's model client (6.9a, ADR 0026 §1–§2)", () => {
 
     expect(result.status).toBe("aborted");
     expect(pulled).toBeLessThan(10);
+  });
+
+  it("says what's known of a call cut part-way, as its cost depends on it (#2670)", async () => {
+    // Cut by Stop as its first words come: the generation's id from its header, before a chunk's.
+    const controller = new AbortController();
+    const named = provider(
+      () =>
+        new Response(sse([{ id: "gen-chunk", ...delta("We ") }]), {
+          headers: { "x-generation-id": "gen-header" },
+        }),
+    );
+    expect(
+      await streamChat(named.fetchFn, OPENROUTER, { ...REQUEST, signal: controller.signal }, () =>
+        controller.abort(),
+      ),
+    ).toEqual({
+      status: "aborted",
+      text: "We ",
+      cut: {
+        generationId: "gen-header",
+        costUsd: null,
+        streamed: true,
+        serverEnded: false,
+        // The request as sent, for the estimate.
+        promptChars: JSON.stringify(bodyFor(OPENROUTER, REQUEST)).length,
+        maxTokens: 4096,
+      },
+    });
+
+    // Its usage streamed just before it was cut, and its id only on its chunks.
+    const late = new AbortController();
+    let chunks = 0;
+    const used = provider(
+      () =>
+        new Response(
+          sse([
+            { id: "gen-chunk", choices: [{ delta: {}, finish_reason: "stop" }] },
+            { id: "gen-chunk", usage: { prompt_tokens: 9, completion_tokens: 0, cost: 0.003 } },
+          ]),
+        ),
+    );
+    const onActivity = () => {
+      chunks += 1;
+      if (chunks === 2) late.abort();
+    };
+    expect(
+      await streamChat(
+        used.fetchFn,
+        OPENROUTER,
+        { ...REQUEST, signal: late.signal, onActivity },
+        () => undefined,
+      ),
+    ).toMatchObject({
+      status: "aborted",
+      cut: { generationId: "gen-chunk", costUsd: 0.003, streamed: false, serverEnded: false },
+    });
+
+    // A reasoning model's thinking is streamed too, and a stream that breaks off is Webforge's end.
+    // A stream that errors at once drops what it queued: break off on the read after the chunk.
+    let reads = 0;
+    const thinking = provider(
+      () =>
+        new Response(
+          new ReadableStream({
+            pull(controller) {
+              reads += 1;
+              if (reads > 1) {
+                controller.error(new Error("connection reset"));
+                return;
+              }
+              controller.enqueue(
+                new TextEncoder().encode(
+                  `data: ${JSON.stringify({ id: "gen-think", choices: [{ delta: { reasoning: "Hmm" } }] })}\n\n`,
+                ),
+              );
+            },
+          }),
+        ),
+    );
+    expect(await streamChat(thinking.fetchFn, OPENROUTER, REQUEST, () => undefined)).toMatchObject({
+      status: "failed",
+      error: "offline",
+      cut: { generationId: "gen-think", streamed: true, serverEnded: false },
+    });
+
+    // Encrypted thinking only, then a chunk Webforge can't read: its own end, and streamed.
+    const encrypted = provider(
+      () =>
+        new Response(
+          `data: ${JSON.stringify({ choices: [{ delta: { reasoning_details: [{ type: "reasoning.encrypted", data: "x" }] } }] })}\n\ndata: {not json\n\n`,
+        ),
+    );
+    expect(await streamChat(encrypted.fetchFn, OPENROUTER, REQUEST, () => undefined)).toMatchObject(
+      {
+        status: "failed",
+        error: "provider-error",
+        cut: { streamed: true, serverEnded: false },
+      },
+    );
+
+    // Another server's id that can't be a generation's is ignored, not a failure.
+    const numbered = provider(
+      () => new Response(sse([{ id: 12345, ...delta("Hi") }, { id: "x".repeat(300) }, "[DONE]"])),
+    );
+    expect(await streamChat(numbered.fetchFn, OLLAMA, REQUEST, () => undefined)).toMatchObject({
+      status: "done",
+      text: "Hi",
+    });
+
+    // An error before anything came: taken, but nothing streamed.
+    const refusedMidway = provider(() => new Response(sse([{ error: { code: 502 } }])));
+    expect(
+      await streamChat(refusedMidway.fetchFn, OPENROUTER, REQUEST, () => undefined),
+    ).toMatchObject({
+      cut: { streamed: false, serverEnded: true },
+    });
+
+    // Refused, or never answered: nothing billed, so nothing said.
+    const refused = provider(() => new Response("", { status: 402 }));
+    const result = await streamChat(refused.fetchFn, OPENROUTER, REQUEST, () => undefined);
+    expect(result).not.toHaveProperty("cut");
+    const before = new AbortController();
+    before.abort();
+    const unasked = vi.fn(async () => {
+      throw new DOMException("aborted", "AbortError");
+    }) as unknown as typeof fetch;
+    expect(
+      await streamChat(unasked, OPENROUTER, { ...REQUEST, signal: before.signal }, () => undefined),
+    ).toEqual({ status: "aborted", text: "" });
   });
 
   it("never sends a key over plain http to another computer, nor anything with it (#976)", async () => {

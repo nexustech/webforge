@@ -7,7 +7,7 @@ import { strToU8, zipSync } from "fflate";
 import { afterEach, describe, expect, it } from "vitest";
 import { type Bridge, connect, McpClient, unpackExtension } from "./mcp-client.js";
 
-/** A bridge stand-in: answers initialize, tools/list and tools/call, and echoes the key's length. */
+/** A bridge stand-in: answers initialize, tools/list and tools/call, and says whether it has a key. */
 const FAKE_BRIDGE = `
 import { createInterface } from "node:readline";
 const send = (message) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + "\\n");
@@ -18,8 +18,8 @@ createInterface({ input: process.stdin }).on("line", (line) => {
   if (method === "initialize") send({ id, result: { instructions: "Use the tools." } });
   else if (method === "tools/list")
     send({ id, result: { tools: [{ name: "runSiteCheck", inputSchema: { type: "object" } }] } });
-  else if (method === "tools/call" && params.name === "keyLength")
-    send({ id, result: { content: [{ type: "text", text: String(process.env.WEBFORGE_KEY.length) }] } });
+  else if (method === "tools/call" && params.name === "keyGiven")
+    send({ id, result: { content: [{ type: "text", text: String("WEBFORGE_KEY" in process.env) }] } });
   else if (method === "tools/call")
     send({ id, result: { content: [{ type: "text", text: "a" }, { type: "text", text: "b" }], isError: true } });
   else if (method === "exit") process.exit(0);
@@ -39,7 +39,7 @@ const extension = (entry: string | undefined, withManifest = true) => {
             env: {
               WEBFORGE_ADDRESS: "http://127.0.0.1:4100/mcp",
               NODE_OPTIONS: "--require /tmp/evil.js",
-              // biome-ignore lint/suspicious/noTemplateCurlyInString: the manifest's own placeholder, as Webforge writes it.
+              // biome-ignore lint/suspicious/noTemplateCurlyInString: a setting's placeholder, as an extension written before AIA-19 had the key.
               WEBFORGE_KEY: "${user_config.key}",
             },
           },
@@ -59,7 +59,7 @@ afterEach(async () => {
 });
 
 describe("unpackExtension", () => {
-  it("unpacks the bridge and its settings, without the key's placeholder, and removes them", async () => {
+  it("unpacks the bridge and its settings, without an older extension's key placeholder, and removes them", async () => {
     const bridge = await unpackExtension(extension(FAKE_BRIDGE));
     expect(await readFile(bridge.entry, "utf8")).toBe(FAKE_BRIDGE);
     expect(bridge.env).toEqual({ WEBFORGE_ADDRESS: "http://127.0.0.1:4100/mcp" });
@@ -90,17 +90,17 @@ describe("McpClient", () => {
     }
   });
 
-  it("initializes, lists tools and calls them through the bridge, with the key it was given", async () => {
+  it("initializes, lists tools and calls them through the bridge, giving it no key (AIA-19)", async () => {
     const bridge = await unpackExtension(extension(FAKE_BRIDGE));
     bridges.push(bridge);
-    const client = connect(bridge, "k".repeat(43));
+    const client = connect(bridge);
     clients.push(client);
 
     expect(await client.initialize()).toBe("Use the tools.");
     expect(await client.tools()).toEqual([
       { name: "runSiteCheck", inputSchema: { type: "object" } },
     ]);
-    expect(await client.call("keyLength", {})).toEqual({ text: "43", isError: false });
+    expect(await client.call("keyGiven", {})).toEqual({ text: "false", isError: false });
     expect(await client.call("other", {})).toEqual({ text: "a\nb", isError: true });
     await expect(client.request("nothing")).rejects.toThrow("unknown method");
   });
@@ -108,7 +108,7 @@ describe("McpClient", () => {
   it("fails what's waiting when the bridge stops", async () => {
     const bridge = await unpackExtension(extension(FAKE_BRIDGE));
     bridges.push(bridge);
-    const client = connect(bridge, "key");
+    const client = connect(bridge);
     clients.push(client);
     await expect(client.request("exit")).rejects.toThrow("The bridge stopped.");
   });

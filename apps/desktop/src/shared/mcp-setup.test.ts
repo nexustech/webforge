@@ -1,59 +1,38 @@
 import { describe, expect, it } from "vitest";
 import {
-  CLAUDE_CODE_KEY_VARIABLE,
   claudeCodeCommand,
   MCP_SERVER_NAME,
   vsCodeInstallLink,
   vsCodeServer,
 } from "./mcp-setup.js";
 
-const ADDRESS = "http://127.0.0.1:51234/mcp";
-const PROMPT = "The key Webforge showed when you added VS Code in AI apps";
-const APP = "1c2d3e4f-5a6b-4c7d-8e9f-a0b1c2d3e4f5";
+/** An app's own address, which names it (AIA-19). */
+const ADDRESS = "http://127.0.0.1:51234/mcp/1c2d3e4f-5a6b-4c7d-8e9f-a0b1c2d3e4f5";
 
 describe("VS Code's install link (5.13)", () => {
-  it("names the address, and asks for the key through a password input it puts in the header", () => {
-    expect(vsCodeServer(ADDRESS, APP, PROMPT)).toEqual({
-      name: MCP_SERVER_NAME,
-      type: "http",
-      url: ADDRESS,
-      // biome-ignore lint/suspicious/noTemplateCurlyInString: VS Code's input variable, which it fills.
-      headers: { Authorization: "Bearer ${input:webforge-key-1c2d3e4f}" },
-      inputs: [
-        { type: "promptString", id: "webforge-key-1c2d3e4f", description: PROMPT, password: true },
-      ],
-    });
+  it("names the app's own address, and nothing else: no header, and no input asking for a key (AIA-19)", () => {
+    expect(vsCodeServer(ADDRESS)).toEqual({ name: MCP_SERVER_NAME, type: "http", url: ADDRESS });
   });
 
   it("is VS Code's install link, carrying that entry and nothing else", () => {
-    const link = vsCodeInstallLink(ADDRESS, APP, PROMPT);
+    const link = vsCodeInstallLink(ADDRESS);
     expect(link.startsWith("vscode:mcp/install?")).toBe(true);
     expect(JSON.parse(decodeURIComponent(link.slice("vscode:mcp/install?".length)))).toEqual(
-      vsCodeServer(ADDRESS, APP, PROMPT),
+      vsCodeServer(ADDRESS),
     );
     // Encoded whole: nothing in the entry ends the link early or adds to its query.
     expect(link.slice("vscode:mcp/install?".length)).not.toMatch(/[?&#\s"{}]/);
   });
-
-  it("asks for each pairing's key under its own input, so VS Code never sends an older one", () => {
-    const other = "9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b1a";
-    expect(vsCodeServer(ADDRESS, other, PROMPT).inputs[0]?.id).not.toBe(
-      vsCodeServer(ADDRESS, APP, PROMPT).inputs[0]?.id,
-    );
-  });
 });
 
 describe("Claude Code's command (5.13)", () => {
-  it("adds the server at the address for every project, with the key's variable, not the key", () => {
+  it("adds the server at the app's own address for every project, with no header (AIA-19)", () => {
     expect(claudeCodeCommand(ADDRESS)).toBe(
-      `claude mcp add --transport http --scope user webforge ${ADDRESS} --header 'Authorization: Bearer \${${CLAUDE_CODE_KEY_VARIABLE}}'`,
+      `claude mcp add --transport http --scope user webforge ${ADDRESS}`,
     );
   });
 
-  it("keeps the variable in single quotes, so the shell leaves it for Claude Code to expand", () => {
-    const command = claudeCodeCommand(ADDRESS);
-    const quoted = command.slice(command.indexOf("'"));
-    expect(quoted).toBe(`'Authorization: Bearer \${${CLAUDE_CODE_KEY_VARIABLE}}'`);
-    expect(command.split("'")).toHaveLength(3);
+  it("has nothing a shell would read differently: no quotes, variables or other commands", () => {
+    expect(claudeCodeCommand(ADDRESS)).not.toMatch(/['"$`;&|<>]/);
   });
 });

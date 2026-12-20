@@ -94,14 +94,14 @@ export function commandHost(
  * asker giving up (`signal`) closes a question the command is waiting on, unanswered; `onAsking`
  * hears it ask one, which waits for its answer however long it takes (5.34). A command main says
  * works without asking is made unasked where it may be, and a paired app's question offers to let
- * it, through `letWorkUnasked` (5.35, UA-2).
+ * it, through `letWorkUnasked`, with the app's id and name (UA-2, UA-9).
  */
 export function answerRequest(
   api: CommandApi,
   request: AiRequest,
   signal?: AbortSignal,
   onAsking?: () => void,
-  letWorkUnasked?: (appId: string) => void,
+  letWorkUnasked?: (appId: string, name: string) => void,
 ): Promise<AiResponse> {
   if (request.kind === "query") return Promise.resolve(api.query(request.name, request.input));
   const { appId } = request;
@@ -111,6 +111,8 @@ export function answerRequest(
     onAsking,
     unasked: request.unasked === true,
     offerUnasked:
-      appId === undefined || letWorkUnasked === undefined ? undefined : () => letWorkUnasked(appId),
+      appId === undefined || letWorkUnasked === undefined
+        ? undefined
+        : () => letWorkUnasked(appId, request.app),
   });
 }

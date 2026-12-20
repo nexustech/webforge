@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { screen, userEvent } from "storybook/test";
+import { expect, screen, userEvent, waitFor } from "storybook/test";
 import { createFakeAssistant, FAKE_MODEL, FAKE_STATUS } from "../testing/fake-assistant.js";
 import { AssistantSettingsDialog } from "./AssistantSettingsDialog.js";
 
@@ -114,5 +114,50 @@ export const ModelsThatKeepRequests: Story = {
       await screen.findByRole("checkbox", { name: /Allow models that may keep requests/ }),
     );
     await screen.findByRole("alertdialog", { name: "Allow Models That May Keep Requests?" });
+  },
+};
+
+/**
+ * LM Studio on another computer of the network didn't answer for the model list: its message names
+ * it, with Try Again under it (#2666). Pressed, the list is read again; the dialog's top edge stays
+ * where it was as the message gives way to the loading line and comes back.
+ */
+export const ModelListDidNotAnswer: Story = {
+  // In the app's smallest window, 960 × 600 (#1172).
+  tags: ["short-window"],
+  render: () => {
+    const fake = createFakeAssistant({
+      status: {
+        ...FAKE_STATUS,
+        provider: {
+          kind: "lmstudio",
+          baseUrl: "http://192.168.1.101:1234/v1",
+          onLocalNetwork: true,
+        },
+      },
+    });
+    return (
+      <AssistantSettingsDialog
+        opened={OPENING}
+        onOpenChange={() => undefined}
+        api={{ ...fake, models: async () => ({ status: "offline" }) }}
+      />
+    );
+  },
+  play: async () => {
+    const dialog = await screen.findByRole("dialog", { name: "Assistant" });
+    const first = await screen.findByRole("button", { name: "Try Again" });
+    const top = dialog.getBoundingClientRect().top;
+
+    await userEvent.click(first);
+    expect(dialog.getBoundingClientRect().top).toBe(top);
+    // A new Try Again once the list has failed again, with the focus on it.
+    await waitFor(() => {
+      const again = screen.getByRole("button", { name: "Try Again" });
+      expect(again).not.toBe(first);
+      expect(again).toHaveFocus();
+    });
+    expect(screen.getByRole("alert").textContent).toMatch(/didn't answer/);
+    expect(dialog.getBoundingClientRect().top).toBe(top);
   },
 };

@@ -20,7 +20,12 @@ import {
 } from "@webforge/commands";
 import { t } from "@webforge/i18n";
 import { MAIN_TOOLS, WINDOW_TOOLS } from "../../shared/ai-tools.js";
-import { type AiRequest, type AiResponse, ASSISTANT_APP_ID } from "../../shared/ipc/ai.js";
+import {
+  type AiRequest,
+  type AiResponse,
+  ASSISTANT_APP_ID,
+  UNLISTED_APP_ID,
+} from "../../shared/ipc/ai.js";
 import { buildSitePrompt, buildSitePromptInfo } from "./mcp-prompts.js";
 
 /** An AI app the person paired (4.9): its id, and the name they gave it, never its own. */
@@ -70,6 +75,12 @@ const ASSISTANT_TOOLS = TOOLS.filter((tool) => tool.forAssistant);
 
 /** Who the in-app assistant is to the tool layer: its steps are "AI (Assistant): …" (ADR 0026 §1). */
 export const assistantApp = (): McpApp => ({ id: ASSISTANT_APP_ID, name: t("assistant.name") });
+
+/**
+ * A program that reached the server without a listed app's address or extension (AIA-19): any
+ * program on this computer can, with no key. It's named so in the title bar and in each question.
+ */
+export const unlistedApp = (): McpApp => ({ id: UNLISTED_APP_ID, name: t("aiApps.unlisted") });
 
 /**
  * A tool's answer: the bridge's response as JSON, in labelled fields; an error unless done, or a

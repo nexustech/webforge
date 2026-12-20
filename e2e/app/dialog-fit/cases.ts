@@ -5,6 +5,8 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { expect, type Locator, type Page } from "@playwright/test";
 import { componentSelector } from "@webforge/engine/puck-dom";
+import { aiAppRow } from "../ai-apps-rows.js";
+import { askAiBridge } from "../ai-bridge.js";
 import { timeForRun } from "../budget.js";
 import { overlapping, selectSection, sideBandOnPage } from "../canvas-click.js";
 import { editor, sideTab } from "../editor.js";
@@ -72,8 +74,6 @@ export type KnownFault = {
 };
 
 export const KNOWN_FAULTS: readonly KnownFault[] = [];
-
-/** Whether an AI app's key can be kept: Windows' and macOS's keychains (ADR 0006 §5, ADR 0021). */
 
 /** Whether macOS's menu bar holds the menus, so the title bar has none (LF-13). */
 const nativeMenus = process.platform === "darwin";
@@ -564,6 +564,57 @@ export const CASES: readonly FitCase[] = [
         },
       },
       {
+        // The longest setup: its own address, with its id, and the command holding it (AIA-19).
+        name: "Claude Code added, its own address and command showing",
+        run: async (dialog) => {
+          await dialog.getByRole("button", { name: "Add AI app" }).click();
+          await dialog.getByRole("radio", { name: "Claude Code" }).click();
+          await dialog.getByRole("button", { name: "Add", exact: true }).click();
+          await expect(
+            dialog.getByRole("region", { name: "“Claude Code” is added" }).locator("dd code"),
+          ).toHaveText(/^http:\/\/127\.0\.0\.1:\d+\/mcp\/[0-9a-f-]{36}$/);
+        },
+      },
+      {
+        // Its row, with its own address to copy (#2665): the longest a row shows.
+        name: "Claude Code's row showing its own address",
+        run: async (dialog) => {
+          await dialog.getByRole("button", { name: "Done" }).click();
+          const row = aiAppRow(dialog, "Claude Code");
+          await expect(row.locator("dd code")).toHaveText(
+            /^http:\/\/127\.0\.0\.1:\d+\/mcp\/[0-9a-f-]{36}$/,
+          );
+          await expect(
+            row.getByRole("button", { name: "Copy this app's address: Claude Code" }),
+          ).toBeVisible();
+        },
+      },
+      {
+        // Its row with the box ticked: on for this site until it's unticked (UA-9, #2659).
+        name: "Work without asking on this site ticked for Claude Code",
+        run: async (dialog) => {
+          const box = dialog.getByRole("checkbox", {
+            name: "Work without asking on this site: Claude Code",
+          });
+          // A click, not check(): the box follows main's answer, a moment later.
+          await box.click();
+          await expect(box).toBeChecked();
+        },
+      },
+      {
+        // Removing it clears its tick with it.
+        name: "Claude Code removed again",
+        run: async (dialog) => {
+          await dialog.getByRole("button", { name: "Remove “Claude Code”" }).click();
+          await answerQuestion(
+            dialog.page().getByRole("alertdialog"),
+            "Remove",
+            "The question “Remove Claude Code?”",
+          );
+          await expect(dialog.getByRole("button", { name: "Remove “Claude Code”" })).toHaveCount(0);
+        },
+      },
+      {
         name: "Let AI apps connect turned off again",
         run: async (dialog) => {
           // A click, not uncheck(): the box follows main's answer, a moment later.
@@ -709,6 +760,30 @@ export const CASES: readonly FitCase[] = [
       );
       await theme.selectOption(other);
       return shown(page.getByRole("alertdialog"));
+    },
+  },
+  {
+    // A paired AI app's question about a change to every page, with its offer to stop asking on
+    // this site (UA-9, #2659): the widest row of buttons a question has. Esc, as the cases close,
+    // is its Cancel.
+    name: "Question: an AI app changes the theme",
+    kind: "dialog",
+    open: async ({ app, page }) => {
+      // Not waited for: it waits for the answer, which closing the question gives.
+      void askAiBridge(app, {
+        kind: "command",
+        name: "setThemeTokens",
+        input: { tokens: { spacing: "roomy" } },
+        app: "Claude",
+        appId: "0b0c8f4e-2a6d-4c1e-9e10-3f6b1b2c4d5e",
+      }).catch(() => undefined);
+      const question = await shown(
+        page.getByRole("alertdialog", { name: "Allow Claude to Change the Theme?" }),
+      );
+      await expect(
+        question.getByRole("button", { name: "Allow, and Don't Ask Again on This Site" }),
+      ).toBeVisible();
+      return question;
     },
   },
   {
@@ -1041,7 +1116,7 @@ const COMMIT = "project:commit";
 
 /**
  * Pairs an AI app in AI apps… and connects it, as ai-apps.spec.ts does, so the title bar shows
- * that it's connected. `remove` takes it out again, and its key out of the system's keychain.
+ * that it's connected. `remove` takes it out again.
  */
 export async function connectAiApp({ app, page }: Context): Promise<{ remove(): Promise<void> }> {
   const dialog = page.getByRole("dialog", { name: "AI Apps" });
@@ -1052,7 +1127,7 @@ export async function connectAiApp({ app, page }: Context): Promise<{ remove(): 
   await dialog.getByRole("radio", { name: "Another app" }).click();
   await dialog.getByRole("textbox", { name: "Name" }).fill("Test client");
   await dialog.getByRole("button", { name: "Add", exact: true }).click();
-  // From here its key is in the keychain: removed again whatever happens next.
+  // From here it's paired: removed again whatever happens next.
   let client: Client | undefined;
   const remove = async () => {
     try {
@@ -1071,16 +1146,12 @@ export async function connectAiApp({ app, page }: Context): Promise<{ remove(): 
   };
   try {
     const added = dialog.getByRole("region", { name: "“Test client” is added" });
-    await expect(added.getByText(/You won't see it again/)).toBeVisible();
-    const [address, key] = await added.locator("dd code").allTextContents();
-    if (address === undefined || key === undefined) throw new Error("no address or key shown");
+    await expect(added.locator("dd code")).toBeVisible();
+    // Its own address, which names it (AIA-19): no key.
+    const [address = ""] = await added.locator("dd code").allTextContents();
     await added.getByRole("button", { name: "Done" }).click();
     client = new Client({ name: "e2e", version: "1" });
-    await client.connect(
-      new StreamableHTTPClientTransport(new URL(address), {
-        requestInit: { headers: { authorization: `Bearer ${key}` } },
-      }),
-    );
+    await client.connect(new StreamableHTTPClientTransport(new URL(address)));
     await client.listTools();
     // Connected, as AI apps says, before it closes: the title bar's status follows that (a 5 s
     // wait for the status alone, the dialog closed at once, missed it once on macOS).

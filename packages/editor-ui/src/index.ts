@@ -188,10 +188,7 @@ export {
   useRowMenus,
 } from "./components/ui/row-actions.js";
 export { ScrollArea } from "./components/ui/scroll-area.js";
-export {
-  Select,
-  type SelectOption,
-} from "./components/ui/select.js";
+export { Select } from "./components/ui/select.js";
 export { QUIET_ACTION_TOAST, Toaster, toast } from "./components/ui/sonner.js";
 export { Swatch } from "./components/ui/swatch.js";
 export { Tabs, TabsContent, TabsList, TabsTrigger } from "./components/ui/tabs.js";

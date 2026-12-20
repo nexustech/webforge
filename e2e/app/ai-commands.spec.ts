@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
+import { askAiBridge as ask } from "./ai-bridge.js";
 import { editor, showUndoHistoryAtStart } from "./editor.js";
-import type { WebforgeApp } from "./launch.js";
 import { answerQuestion } from "./questions.js";
 import { expect, test } from "./test.js";
 
@@ -13,13 +13,6 @@ test.use({ launch: { afterStart: showUndoHistoryAtStart } });
 const canvas = (page: Page) => editor(page).canvas;
 const step = (page: Page, label: string) =>
   page.getByRole("list", { name: "Undo History" }).getByRole("button", { name: label });
-
-/** Asks `app`'s window through main's bridge, as the MCP server (4.9) will for an AI app. */
-const ask = (app: WebforgeApp, request: object) =>
-  app.evaluate(async (_electron, sent) => {
-    type Bridge = { ask(request: unknown): Promise<unknown> };
-    return (globalThis as unknown as { webforgeAi: Bridge }).webforgeAi.ask(sent);
-  }, request);
 
 test("an AI app adds a section and changes the theme, each one undo step", async ({
   app,
