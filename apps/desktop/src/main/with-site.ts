@@ -27,6 +27,29 @@ export function withSite<A extends readonly unknown[], R, S>(
   };
 }
 
+/** What {@link withProject} asks: {@link OpenSite}, and the open site's project id. */
+export type OpenProject = OpenSite & {
+  projectId(): string | undefined;
+};
+
+/**
+ * {@link withSite} for a call kept by the open site's project id in Webforge's own data, as code
+ * trust (#649) and AI apps' *Work without asking* (UA-9) are: `work` with that id, once the call's
+ * opening is the open site's; a failure saying why otherwise.
+ */
+export const withProject = <A extends readonly unknown[], R>(
+  session: OpenProject,
+  work: (projectId: string, ...args: A) => R,
+) =>
+  withSite(
+    session,
+    (_sessionId: string, ...args: A) => {
+      const projectId = session.projectId();
+      return projectId === undefined ? staleFailure("no-site") : work(projectId, ...args);
+    },
+    staleFailure,
+  );
+
 /** The usual `onStale`: the call failed, saying why ({@link siteFailure}'s first reasons). */
 export const staleFailure = <R extends StaleReason>(reason: R) =>
   ({ status: "failed", reason }) as const;

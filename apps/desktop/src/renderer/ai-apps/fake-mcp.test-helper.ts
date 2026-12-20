@@ -8,7 +8,7 @@ export const CLAUDE = {
   name: "Claude",
   claimed: true,
   connected: false,
-  unaskedUntil: null,
+  unasked: false,
   addedWithKey: false,
 };
 /** Where AI apps reach {appName}. */
@@ -40,11 +40,10 @@ export function fakeMcp(start: Partial<McpStatus> = {}) {
       return status;
     }),
     seenMoved: vi.fn<McpApi["seenMoved"]>(async () => null),
-    setUnasked: vi.fn(async (id: string, minutes: number | null) => {
-      const until = minutes === null ? null : 1_000_000 + minutes * 60_000;
+    setUnasked: vi.fn<McpApi["setUnasked"]>(async (_sessionId, id, on) => {
       status = {
         ...status,
-        apps: status.apps.map((app) => (app.id === id ? { ...app, unaskedUntil: until } : app)),
+        apps: status.apps.map((app) => (app.id === id ? { ...app, unasked: on } : app)),
       };
       return status;
     }),
@@ -54,7 +53,7 @@ export function fakeMcp(start: Partial<McpStatus> = {}) {
         name,
         claimed: false,
         connected: false,
-        unaskedUntil: null,
+        unasked: false,
         addedWithKey: false,
       };
       status = { ...status, apps: [...status.apps, app] };

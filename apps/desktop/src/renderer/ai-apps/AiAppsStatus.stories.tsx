@@ -3,9 +3,6 @@ import { userEvent, within } from "storybook/test";
 import type { McpStatus } from "../../shared/ipc/mcp.js";
 import { AiAppsStatus } from "./AiAppsStatus.js";
 
-/** The time the stories show: 14:00 on a fixed day, so its screenshots don't change. */
-const STORY_NOW = Date.UTC(2026, 10, 23, 14, 0);
-
 /** AI apps on, with Claude Desktop paired and not connected, but `change`. */
 const statusOf = (change: Partial<McpStatus> = {}): McpStatus => ({
   enabled: true,
@@ -17,7 +14,7 @@ const statusOf = (change: Partial<McpStatus> = {}): McpStatus => ({
       name: "Claude Desktop",
       claimed: true,
       connected: false,
-      unaskedUntil: null,
+      unasked: false,
       addedWithKey: false,
     },
   ],
@@ -61,12 +58,9 @@ export const Unlisted: Story = {
   args: { mcp: mcpWith(statusOf({ unlisted: true })) },
 };
 
-/** An app working without asking on the open site (5.35, UA-2), for another hour: its own icon. */
+/** An app working without asking on the open site, until it's unticked (UA-9): its own icon. */
 export const WorkingWithoutAsking: Story = {
   args: {
-    now: () => STORY_NOW,
-    mcp: mcpWith(
-      statusOf({ apps: CONNECTED.map((app) => ({ ...app, unaskedUntil: STORY_NOW + 3_600_000 })) }),
-    ),
+    mcp: mcpWith(statusOf({ apps: CONNECTED.map((app) => ({ ...app, unasked: true })) })),
   },
 };

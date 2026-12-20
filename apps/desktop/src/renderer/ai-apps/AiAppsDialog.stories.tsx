@@ -14,7 +14,7 @@ const ON: McpStatus = {
       name: "Claude Desktop",
       claimed: true,
       connected: true,
-      unaskedUntil: null,
+      unasked: false,
       addedWithKey: false,
     },
     {
@@ -22,7 +22,7 @@ const ON: McpStatus = {
       name: "Cursor",
       claimed: false,
       connected: false,
-      unaskedUntil: null,
+      unasked: false,
       addedWithKey: false,
     },
   ],
@@ -81,22 +81,16 @@ export const AddedWithKey: Story = {
   },
 };
 
-/** The time the stories show: 14:00 on a fixed day, so its screenshots don't change. */
-const STORY_NOW = Date.UTC(2026, 10, 23, 14, 0);
-
 /**
- * In a site's window (5.35, UA-2): each app's *Work without asking*, Claude Desktop's on until an
- * hour from now, Cursor's asking first.
+ * In a site's window (UA-9): each app's *Work without asking on this site*, Claude Desktop's
+ * ticked, on until it's unticked, Cursor's not, asking first.
  */
 export const WorkingWithoutAsking: Story = {
   args: {
     siteOpen: true,
-    now: () => STORY_NOW,
     mcp: mcpWith({
       ...ON,
-      apps: ON.apps.map((app, at) =>
-        at === 0 ? { ...app, unaskedUntil: STORY_NOW + 3_600_000 } : app,
-      ),
+      apps: ON.apps.map((app, at) => (at === 0 ? { ...app, unasked: true } : app)),
     }),
   },
 };
@@ -138,7 +132,7 @@ const pairing = (then: Then = "waiting", from: McpStatus = ON): McpApi => {
         name,
         claimed: then === "connected",
         connected: then === "connected",
-        unaskedUntil: null,
+        unasked: false,
         addedWithKey: false,
       };
       status = { ...from, apps: [...from.apps, app] };

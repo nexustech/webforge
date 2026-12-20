@@ -1,6 +1,7 @@
 import {
   Button,
   Check,
+  Checkbox,
   ConfirmDialog,
   Dialog,
   DialogCancel,
@@ -41,7 +42,6 @@ import {
   type Shown,
   shownAppIn,
 } from "./pairing-state.js";
-import { UnaskedChoice } from "./UnaskedChoice.js";
 
 export type AiAppsDialogProps = {
   readonly open: boolean;
@@ -51,11 +51,9 @@ export type AiAppsDialogProps = {
   /** Says what went wrong, in the window's toasts. */
   readonly notify: (message: string) => void;
   readonly onClose: () => void;
-  /** The time now, in ms; injectable for tests and stories. */
-  readonly now?: () => number;
   /**
-   * Whether a site is open in this window, which an app can be let work without asking on (5.35,
-   * UA-2): AI apps opened from the start screen offers no such choice.
+   * Whether a site is open in this window, which an app can be let work without asking on (UA-2,
+   * UA-9): AI apps opened from the start screen offers no such choice.
    */
   readonly siteOpen?: boolean;
 };
@@ -320,7 +318,6 @@ export function AiAppsDialog({
   copyText,
   notify,
   onClose,
-  now: clock = Date.now,
   siteOpen = false,
 }: AiAppsDialogProps) {
   // Made once, with what the dialog is first drawn with (#2010): its area gives the same `mcp`, and
@@ -469,12 +466,15 @@ export function AiAppsDialog({
                           {t("aiApps.remove", { name: app.name })}
                         </Button>
                       </div>
+                      {/* On until it's unticked, for the open site (UA-9): it follows main's
+                          answer, so a tick that isn't saved leaves it as it was. */}
                       {siteOpen ? (
-                        <UnaskedChoice
-                          name={app.name}
-                          until={app.unaskedUntil}
-                          now={clock()}
-                          onChange={(minutes) => pairing.setUnasked(app.id, minutes)}
+                        <Checkbox
+                          label={t("aiApps.unasked.label")}
+                          // Named with its app: each app's row has one (axe: a name is unique).
+                          aria-label={t("aiApps.unasked.for", { name: app.name })}
+                          checked={app.unasked}
+                          onChange={(event) => pairing.setUnasked(app, event.currentTarget.checked)}
                         />
                       ) : null}
                     </li>

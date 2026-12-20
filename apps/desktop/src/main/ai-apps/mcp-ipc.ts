@@ -6,6 +6,7 @@ import type { ClientInstalls } from "../ai-clients/index.js";
 import type { CallsFeature } from "../app-feature.js";
 import { registerDomain } from "../ipc.js";
 import { logFailure } from "../log.js";
+import { type OpenProject, withProject } from "../with-site.js";
 import type { PairedApp } from "./ai-apps.js";
 import { mcpAddress } from "./mcp-address.js";
 import type { McpService } from "./mcp-service.js";
@@ -30,7 +31,7 @@ async function statusOf(service: McpService): Promise<McpStatus> {
       name: app.name,
       claimed: app.claimedAt !== null,
       connected: connected.has(app.id),
-      unaskedUntil: status.unasked.get(app.id) ?? null,
+      unasked: status.unasked.has(app.id),
       addedWithKey: app.addedWithKey === true,
     })),
     unlisted: connected.has(UNLISTED_APP_ID),
@@ -41,6 +42,8 @@ async function statusOf(service: McpService): Promise<McpStatus> {
 export type McpDeps = {
   readonly service: McpService;
   readonly installs: ClientInstalls;
+  /** The open site: whether a tick's opening is still its own (R6), and its project id. */
+  readonly site: OpenProject;
 };
 
 /**
@@ -63,10 +66,18 @@ export function mcpFeature(deps: McpDeps): CallsFeature {
           }
           return statusOf(service);
         },
-        setUnasked: async (id, minutes) => {
-          service.setUnasked(id, minutes);
+        // For the opening the window was loaded for only (R6): a tick never lands on a site
+        // opened meanwhile, which the person never ticked.
+        setUnasked: withProject(deps.site, async (projectId, id, on) => {
+          try {
+            await service.setUnasked(id, projectId, on);
+          } catch (error) {
+            // AI apps' file couldn't be written: the box stays as it was, and says so.
+            logFailure("Webforge could not save whether an AI app works without asking", error);
+            return { status: "failed" as const, reason: "unknown" as const };
+          }
           return statusOf(service);
-        },
+        }),
         seenMoved: async () => {
           await service.seenMoved();
         },
@@ -83,7 +94,7 @@ export function mcpFeature(deps: McpDeps): CallsFeature {
                 name: pairing.app.name,
                 claimed: false,
                 connected: false,
-                unaskedUntil: null,
+                unasked: false,
                 addedWithKey: false,
               },
               address: addressOf(pairing.app, status.port),
