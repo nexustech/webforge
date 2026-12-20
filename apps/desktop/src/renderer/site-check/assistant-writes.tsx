@@ -110,4 +110,5 @@ const NO_ASSISTANT: DraftApi = {
   siteConsent: async () => ({ asked: false, allowed: false }),
   setSiteConsent: async () => null,
   draft: async () => ({ status: "failed" }),
+  cancelDraft: async () => null,
 };

@@ -45,6 +45,8 @@ const SITE_CHANNELS = [
   "assistant:set-site-consent",
   "assistant:send",
   "assistant:draft",
+  // Cancel a draft (#2660): only this opening's site's, by its id.
+  "assistant:cancel-draft",
   "assistant:new-conversation",
   "assistant:conversation",
   "assistant:open-link",

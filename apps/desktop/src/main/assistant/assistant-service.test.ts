@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { scaledTestTimeout, tempDirFactory } from "@webforge/test-utils/vitest";
@@ -355,20 +356,30 @@ describe("the assistant's service (6.9a, ADR 0026)", () => {
   it("drafts only after the same checks as a message (#873)", async () => {
     const chat = vi.fn(() => sse({ choices: [{ delta: { content: "Hi" } }] }));
     const { service } = setUp({ project: PROJECT, chat });
-    expect(await service.draft("9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b1a", REWRITE)).toEqual({
+    expect(
+      await service.draft("9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b1a", REWRITE, randomUUID()),
+    ).toEqual({
       status: "no-site",
     });
-    expect(await service.draft(SESSION, REWRITE)).toEqual({ status: "consent-needed" });
+    expect(await service.draft(SESSION, REWRITE, randomUUID())).toEqual({
+      status: "consent-needed",
+    });
     await service.setEnabled(true, ASSISTANT_CONSENT_VERSION);
-    expect(await service.draft(SESSION, REWRITE)).toEqual({ status: "consent-needed" });
+    expect(await service.draft(SESSION, REWRITE, randomUUID())).toEqual({
+      status: "consent-needed",
+    });
     await service.setSiteConsent(SESSION, true);
-    expect(await service.draft(SESSION, REWRITE)).toEqual({ status: "not-signed-in" });
+    expect(await service.draft(SESSION, REWRITE, randomUUID())).toEqual({
+      status: "not-signed-in",
+    });
     await service.signIn("browser");
-    expect(await service.draft(SESSION, REWRITE)).toEqual({ status: "no-model" });
+    expect(await service.draft(SESSION, REWRITE, randomUUID())).toEqual({ status: "no-model" });
     await service.models();
     await service.update({ modelId: "anthropic/claude-model", monthlyLimitUsd: 1 });
     await service.addCost(1.2);
-    expect(await service.draft(SESSION, REWRITE)).toEqual({ status: "limit-reached" });
+    expect(await service.draft(SESSION, REWRITE, randomUUID())).toEqual({
+      status: "limit-reached",
+    });
     expect(chat).not.toHaveBeenCalled();
   });
 
@@ -385,7 +396,7 @@ describe("the assistant's service (6.9a, ADR 0026)", () => {
       },
     });
 
-    expect(await service.draft(SESSION, REWRITE)).toEqual({
+    expect(await service.draft(SESSION, REWRITE, randomUUID())).toEqual({
       status: "ok",
       texts: ["Warm sourdough, baked every morning."],
       costUsd: 0.002,
@@ -410,13 +421,15 @@ describe("the assistant's service (6.9a, ADR 0026)", () => {
           { choices: [], usage: { cost: 0.01 } },
         ),
     });
-    expect(await service.draft(SESSION, BUSINESS)).toEqual({ status: "provider-error" });
+    expect(await service.draft(SESSION, BUSINESS, randomUUID())).toEqual({
+      status: "provider-error",
+    });
     expect((await service.status()).month.spentUsd).toBeCloseTo(0.01);
   });
 
   it("passes on the provider's refusal, as its code (#873)", async () => {
     const { service } = await ready({ chat: () => new Response("", { status: 402 }) });
-    expect(await service.draft(SESSION, REWRITE)).toEqual({ status: "no-credit" });
+    expect(await service.draft(SESSION, REWRITE, randomUUID())).toEqual({ status: "no-credit" });
   });
 
   it("drafts one at a time for a site (#873)", async () => {
@@ -428,13 +441,13 @@ describe("the assistant's service (6.9a, ADR 0026)", () => {
       await until(() => expect(waiting).toHaveLength(1));
       waiting.pop()?.(sse({ choices: [{ delta: { content: text } }] }));
     };
-    const first = service.draft(SESSION, REWRITE);
+    const first = service.draft(SESSION, REWRITE, randomUUID());
     await until(() => expect(waiting).toHaveLength(1));
-    expect(await service.draft(SESSION, REWRITE)).toEqual({ status: "busy" });
+    expect(await service.draft(SESSION, REWRITE, randomUUID())).toEqual({ status: "busy" });
     await answer("Open daily.");
     expect(await first).toMatchObject({ status: "ok", texts: ["Open daily."] });
     // The first has answered: the next may go.
-    const next = service.draft(SESSION, REWRITE);
+    const next = service.draft(SESSION, REWRITE, randomUUID());
     await answer("Open every day.");
     expect(await next).toMatchObject({ status: "ok", texts: ["Open every day."] });
   });

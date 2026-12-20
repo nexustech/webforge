@@ -114,7 +114,8 @@ export type Provider = {
 /**
  * How long a model on this computer or the local network may take to send anything (#2650): it
  * reads the whole prompt first, which took a 9B model on an M2 over a minute from cold. Once it
- * is sending, the loop's idle limit holds, as for any server.
+ * is sending, the stall rule's idle limit holds (`IDLE_MS`, in `streamChatWithin`), as for any
+ * server.
  */
 export const LOCAL_FIRST_MS = 5 * 60_000;
 

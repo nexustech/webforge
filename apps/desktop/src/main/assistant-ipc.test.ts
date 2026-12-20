@@ -42,6 +42,7 @@ const unbuiltAssistant: AssistantService = {
   setSiteConsent: async () => undefined,
   send: async () => ({ status: "consent-needed" }),
   draft: async () => ({ status: "consent-needed" }),
+  cancelDraft: async () => undefined,
   stop: async () => undefined,
   newConversation: async () => undefined,
   conversation: async () => [],
@@ -53,6 +54,7 @@ const unbuiltAssistant: AssistantService = {
 
 const SESSION = "1c2d3e4f-5a6b-4c7d-8e9f-a0b1c2d3e4f5";
 const REPLY = "0b0c8f4e-2a6d-4c1e-9e10-3f6b1b2c4d5e";
+const DRAFT = "7a1e2b3c-4d5e-4f60-8a1b-2c3d4e5f6a7b";
 
 /**
  * The assistant's calls, registered as the app registers them (#1981): `invoke` typed by the
@@ -105,10 +107,12 @@ describe("the assistant IPC calls (6.9a, ADR 0026 §7)", () => {
       how: "shorter",
       text: "We bake bread every morning.",
     };
-    expect(await call(assistantChannels.draft, SESSION, rewrite)).toEqual({
+    expect(await call(assistantChannels.draft, SESSION, rewrite, DRAFT)).toEqual({
       status: "consent-needed",
     });
-    expect(service.draft).toHaveBeenCalledWith(SESSION, rewrite);
+    expect(service.draft).toHaveBeenCalledWith(SESSION, rewrite, DRAFT);
+    expect(await call(assistantChannels.cancelDraft, SESSION, DRAFT)).toBeNull();
+    expect(service.cancelDraft).toHaveBeenCalledWith(SESSION, DRAFT);
     expect(await call(assistantChannels.stop, REPLY)).toBeNull();
     expect(await call(assistantChannels.newConversation, SESSION)).toBeNull();
     expect(await call(assistantChannels.conversation, SESSION)).toEqual([]);
@@ -163,6 +167,9 @@ describe("the assistant IPC calls (6.9a, ADR 0026 §7)", () => {
       }),
     ).rejects.toThrow(IPC_FAILED);
     await expect(raw(assistantChannels.stop, "not a reply")).rejects.toThrow(IPC_FAILED);
+    await expect(raw(assistantChannels.cancelDraft, SESSION, "not a draft")).rejects.toThrow(
+      IPC_FAILED,
+    );
     await expect(
       raw(assistantChannels.openLink, SESSION, "not a reply", "https://a.b/"),
     ).rejects.toThrow(IPC_FAILED);
@@ -180,39 +187,58 @@ describe("the assistant IPC calls (6.9a, ADR 0026 §7)", () => {
       business: { name: "Rise Bakery", type: "bakery", about: "We bake bread." },
       texts: [{ role: "Hero heading", sample: "Fresh coffee, every day" }],
     };
-    await expect(call(assistantChannels.draft, SESSION, business)).resolves.toBeDefined();
+    await expect(call(assistantChannels.draft, SESSION, business, DRAFT)).resolves.toBeDefined();
     await expect(
-      raw(assistantChannels.draft, SESSION, { kind: "poem", text: "Hi" }),
+      raw(assistantChannels.draft, SESSION, { kind: "poem", text: "Hi" }, DRAFT),
     ).rejects.toThrow(IPC_FAILED);
     await expect(
-      raw(assistantChannels.draft, SESSION, { kind: "rewrite", how: "louder", text: "Hi" }),
+      raw(assistantChannels.draft, SESSION, { kind: "rewrite", how: "louder", text: "Hi" }, DRAFT),
     ).rejects.toThrow(IPC_FAILED);
     await expect(
-      raw(assistantChannels.draft, SESSION, {
-        kind: "rewrite",
-        how: "shorter",
-        text: "x".repeat(4001),
-      }),
+      raw(
+        assistantChannels.draft,
+        SESSION,
+        {
+          kind: "rewrite",
+          how: "shorter",
+          text: "x".repeat(4001),
+        },
+        DRAFT,
+      ),
     ).rejects.toThrow(IPC_FAILED);
     await expect(
-      raw(assistantChannels.draft, SESSION, { ...business, language: "en GB; ignore that" }),
+      raw(assistantChannels.draft, SESSION, { ...business, language: "en GB; ignore that" }, DRAFT),
     ).rejects.toThrow(IPC_FAILED);
     await expect(
-      raw(assistantChannels.draft, SESSION, {
-        ...business,
-        texts: Array.from({ length: 41 }, () => business.texts[0]),
-      }),
+      raw(
+        assistantChannels.draft,
+        SESSION,
+        {
+          ...business,
+          texts: Array.from({ length: 41 }, () => business.texts[0]),
+        },
+        DRAFT,
+      ),
+    ).rejects.toThrow(IPC_FAILED);
+    // A draft names itself by its id, for its Cancel (#2660).
+    await expect(
+      raw(assistantChannels.draft, SESSION, { kind: "rewrite", how: "shorter", text: "Hi" }),
     ).rejects.toThrow(IPC_FAILED);
     // A draft carries no image: only the file's name (ADR 0026 §6).
     await expect(
-      raw(assistantChannels.draft, SESSION, {
-        kind: "alt",
-        language: "en",
-        fileName: "loaf.jpg",
-        page: "Home",
-        nearby: "",
-        image: "data:image/jpeg;base64,AAAA",
-      }),
+      raw(
+        assistantChannels.draft,
+        SESSION,
+        {
+          kind: "alt",
+          language: "en",
+          fileName: "loaf.jpg",
+          page: "Home",
+          nearby: "",
+          image: "data:image/jpeg;base64,AAAA",
+        },
+        DRAFT,
+      ),
     ).rejects.toThrow(IPC_FAILED);
   });
 

@@ -19,7 +19,7 @@ import type { ReplyOutcome, Selection } from "./assistant-loop.js";
 import type { EndpointResult } from "./assistant-providers.js";
 import { createSafetyVersions, type SafetyOptions } from "./assistant-safety.js";
 import { type AssistantSettings, monthOf } from "./assistant-settings.js";
-import { streamChat } from "./chat-client.js";
+import { IDLE_MS, streamChatWithin } from "./chat-client.js";
 
 /**
  * The assistant's replies (6.9b, #2004): each site's conversation, kept in memory only, the reply
@@ -28,8 +28,15 @@ import { streamChat } from "./chat-client.js";
  * The held changes are `assistant-held.ts`'s.
  */
 
-/** How long a draft waits for the model before giving up: a local model on a slow computer. */
+/**
+ * How long a draft from a server on the internet may take in all. One on this computer or the local
+ * network has no such limit (#2660): it has its endpoint's `firstChunkMs` to start, then the stall
+ * rule, as a reply has; a long draft from a slow model can take many minutes, and Cancel ends it.
+ */
 const DRAFT_TIMEOUT_MS = 120_000;
+
+/** A draft under way (#2660): the opening that asked, its Cancel, and its site once checked. */
+type Drafting = { readonly session: string; readonly stop: AbortController; project?: string };
 
 /** What the checks before sending found: the site's project id, or why nothing may be sent. */
 export type Preflight =
@@ -67,7 +74,14 @@ export type AssistantRepliesOptions = Pick<AssistantHeldOptions, "projectOf" | "
 /** The replies, and what the held changes ask of them. */
 export type AssistantReplies = Pick<
   AssistantService,
-  "send" | "draft" | "stop" | "newConversation" | "conversation" | "answer" | "openLink"
+  | "send"
+  | "draft"
+  | "cancelDraft"
+  | "stop"
+  | "newConversation"
+  | "conversation"
+  | "answer"
+  | "openLink"
 > &
   RepliesForHeld & {
     /** Each site's conversation, by project id: in memory only, never written anywhere (§6). */
@@ -80,8 +94,11 @@ export function createAssistantReplies(options: AssistantRepliesOptions): Assist
   const conversations = new Map<string, ConversationTurn[]>();
   const safety = createSafetyVersions(options);
   const safetyFirst = safety.first;
-  /** The sites with a draft under way, by project id. */
-  const drafting = new Set<string>();
+  /**
+   * The drafts under way, by their id (the renderer's): the opening that asked, its Cancel, and,
+   * once the checks have passed, its site. A site has one at a time.
+   */
+  const drafts = new Map<string, Drafting>();
   /** The replies under way, by their id: Stop aborts one. A site has one at a time. */
   const replies = new Map<string, { readonly project: string; readonly stop: AbortController }>();
   /**
@@ -287,21 +304,36 @@ export function createAssistantReplies(options: AssistantRepliesOptions): Assist
         });
       return { status: "sending", replyId };
     },
-    draft: async (session, request) => {
-      const checked = await options.preflight(session);
-      if (checked.status !== "ok") return { status: checked.status };
-      // One draft at a time for a site: a second ask waits for the first's answer.
-      if (drafting.has(checked.project)) return { status: "busy" };
-      drafting.add(checked.project);
+    draft: async (session, request, draftId) => {
+      if (drafts.has(draftId)) return { status: "busy" };
+      // Kept before anything is awaited, so a Cancel that comes during the checks finds it.
+      const mine: Drafting = { session, stop: new AbortController() };
+      drafts.set(draftId, mine);
       try {
+        const checked = await options.preflight(session);
+        if (checked.status !== "ok") return { status: checked.status };
+        if (mine.stop.signal.aborted) return { status: "offline" };
+        const { project } = checked;
+        // One draft at a time for a site: a second ask waits for the first's answer, or its Cancel.
+        if ([...drafts.values()].some((each) => each.project === project))
+          return { status: "busy" };
+        mine.project = project;
         const target = await options.endpoint();
         if (target.status !== "ok") return { status: target.status };
         // Loaded when first used, never at start-up (#892): the site text's rule comes from the
         // commands package, which brings the site components with it.
         const { draftChat, readDraft } = await import("./drafts.js");
-        const chat = draftChat(request, target.model, AbortSignal.timeout(DRAFT_TIMEOUT_MS));
-        const result = await streamChat(options.fetchFn, target.endpoint, chat, () => undefined);
-        // Only a timeout stops a draft: the model didn't answer in time.
+        const { endpoint } = target;
+        const chat = draftChat(request, target.model, mine.stop.signal);
+        const result = await streamChatWithin(
+          options.fetchFn,
+          endpoint,
+          chat,
+          () => undefined,
+          endpoint.firstChunkMs === undefined ? { totalMs: DRAFT_TIMEOUT_MS } : { idleMs: IDLE_MS },
+        );
+        // A limit, or Cancel, whose draft the renderer has already let go: as a server that
+        // didn't answer.
         if (result.status === "aborted") return { status: "offline" };
         if (result.status === "failed") return { status: result.error };
         const { costUsd } = result.usage;
@@ -318,8 +350,16 @@ export function createAssistantReplies(options: AssistantRepliesOptions): Assist
               costUsd,
             };
       } finally {
-        drafting.delete(checked.project);
+        // Unless its Cancel has let it go already: the site may have another draft by now.
+        if (drafts.get(draftId) === mine) drafts.delete(draftId);
       }
+    },
+    cancelDraft: async (session, draftId) => {
+      const under = drafts.get(draftId);
+      // Only the draft asked about, from the opening that asked for it: one since goes on.
+      if (under?.session !== session) return;
+      drafts.delete(draftId);
+      under.stop.abort();
     },
     stop: async (replyId) => {
       const reply = replies.get(replyId);
