@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { measuredScroller } from "../testing/scroller.test-helper.js";
+import { measuredScrollers } from "../testing/scroller.test-helper.js";
 import { atFoot, useKeepFoot } from "./keep-foot.js";
 
 afterEach(cleanup);
@@ -15,16 +15,21 @@ function Kept() {
   return <div data-testid="kept" ref={ref} onScroll={onScroll} />;
 }
 
-/** The element drawn 200 px tall, holding 500, scrolled to `scrollTop`. */
-function drawn(scrollTop: number) {
+/** Gives the element the hook keeps the measures in {@link size}, from its first drawing. */
+function measured() {
   size.scrollHeight = 500;
   size.clientHeight = 200;
+  measuredScrollers(
+    (element) => element.dataset.testid === "kept",
+    () => size,
+  );
+}
+
+/** The element drawn 200 px tall, holding 500, scrolled to `scrollTop`. */
+function drawn(scrollTop: number) {
+  measured();
   const { getByTestId, rerender } = render(<Kept />);
   const shown = getByTestId("kept");
-  measuredScroller(shown, {
-    scrollHeight: () => size.scrollHeight,
-    clientHeight: () => size.clientHeight,
-  });
   // Scrolled, as the person leaves it: the browser says so.
   shown.scrollTop = scrollTop;
   fireEvent.scroll(shown);
@@ -113,5 +118,26 @@ describe("useKeepFoot following a reply (#2663)", () => {
     const { shown, holding } = drawn(300);
     holding(502);
     expect(shown.scrollTop).toBe(300);
+  });
+});
+
+describe("useKeepFoot drawn again (#2663)", () => {
+  /** The panel: `Loading…` until `ready`, then the element the hook keeps. */
+  function Panel({ ready }: { readonly ready: boolean }) {
+    const { ref, onScroll } = useKeepFoot<HTMLDivElement>();
+    return ready ? <div data-testid="kept" ref={ref} onScroll={onScroll} /> : <p>Loading…</p>;
+  }
+
+  it("starts at its foot when first drawn holding more than fits, as the panel shown again is", () => {
+    measured();
+    const { getByTestId } = render(<Panel ready />);
+    expect(getByTestId("kept").scrollTop).toBe(300);
+  });
+
+  it("starts at its foot when drawn after something else stood in its place", () => {
+    measured();
+    const { getByTestId, rerender } = render(<Panel ready={false} />);
+    rerender(<Panel ready />);
+    expect(getByTestId("kept").scrollTop).toBe(300);
   });
 });

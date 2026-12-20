@@ -33,16 +33,24 @@ type KeepFoot<T extends HTMLElement> = {
  * a height the conversation had between two of them (a scroll and a paste in one task); and not as
  * the text changes, by when the browser has already grown the box.
  *
+ * It starts at its foot (#2663): until it's first read, and while it isn't drawn at all, it counts
+ * as at its foot. So the Assistant panel drawn again with a conversation in it (its tab switched
+ * back to, which mounts it again; the site's window reopened, past _Loading…_) shows the
+ * conversation's end, and follows the next reply. A consent screen shown in its place mid-session
+ * counts the same way, on purpose: the conversation drawn after it starts at its end too.
+ *
  * So it follows what a drawing changes: in the Assistant panel, everything that adds to the
- * conversation comes from the panel's store, which draws it. A change of height with no drawing,
- * the window made smaller, leaves it a little above its foot until the next drawing puts it back.
+ * conversation comes from the panel's store, which draws it, and anything that grows after the
+ * first drawing (a review card, a reply's delta) is followed by the same rule. A change of height
+ * with no drawing, the window made smaller, leaves it a little above its foot until the next
+ * drawing puts it back.
  */
 export function useKeepFoot<T extends HTMLElement>(): KeepFoot<T> {
   const ref = useRef<T>(null);
-  const wasAtFoot = useRef(false);
+  const wasAtFoot = useRef(true);
   const read = () => {
     const shown = ref.current;
-    wasAtFoot.current = shown !== null && atFoot(shown);
+    wasAtFoot.current = shown === null || atFoot(shown);
   };
   useLayoutEffect(() => {
     const shown = ref.current;

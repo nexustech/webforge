@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, waitFor } from "storybook/test";
 import {
   createFakeAssistant,
+  earlierTurn,
   FAKE_STATUS,
   type FakeAssistantOptions,
   type FakeReply,
@@ -360,6 +361,32 @@ export const ReplyScrolledUp: Story = {
     await expect(conversation.scrollTop).toBe(0);
     await context.canvas.findByRole("button", { name: "Keep" }, { timeout: WRITTEN });
     await expect(conversation.scrollTop).toBe(0);
+    await expect(panel.scrollHeight).toBeLessThanOrEqual(panel.clientHeight);
+  },
+};
+
+/**
+ * The panel drawn on a long conversation it held from before, as its tab switched back to or the
+ * site's window reopened draws it, at 960 × 600 (#2663): it starts at the conversation's end, and
+ * follows the next reply to its review card.
+ */
+export const ConversationShownAgain: Story = {
+  ...story(
+    { delayMs: 20, conversation: [earlierTurn("Say we open on Saturdays", LONG_REPLY)] },
+    undefined,
+    {},
+    SMALLEST + FRAME,
+  ),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await canvas.findByRole("log", { name: "Conversation with the assistant" });
+    const { box, conversation, panel } = shownBox(canvasElement);
+    await expect(conversation.scrollHeight).toBeGreaterThan(conversation.clientHeight + 100);
+    await expect(atFoot(conversation)).toBe(true);
+    await userEvent.click(box);
+    pasteInto(box, "And on Sundays, from 9am");
+    await userEvent.keyboard("{Enter}");
+    await canvas.findByRole("button", { name: "Keep" }, { timeout: WRITTEN });
+    await waitFor(() => expect(atFoot(conversation)).toBe(true));
     await expect(panel.scrollHeight).toBeLessThanOrEqual(panel.clientHeight);
   },
 };

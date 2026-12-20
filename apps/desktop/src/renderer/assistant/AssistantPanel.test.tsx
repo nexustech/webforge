@@ -7,11 +7,12 @@ import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   createFakeAssistant,
+  earlierTurn,
   FAKE_STATUS,
   type FakeAssistantOptions,
 } from "../testing/fake-assistant.js";
 import { sessionWith } from "../testing/fixtures.js";
-import { measuredScroller } from "../testing/scroller.test-helper.js";
+import { measuredScrollers } from "../testing/scroller.test-helper.js";
 import { atFoot } from "./keep-foot.js";
 import { registerAssistantPanel } from "./register-assistant-panel.js";
 
@@ -49,9 +50,14 @@ function shown(
     openCredits,
     openExamples,
   });
-  render(<Panel />);
+  const view = render(<Panel />);
   return {
     api,
+    /** The panel drawn again, as switching back to its tab does: unmounted, then mounted anew. */
+    showAgain: () => {
+      view.unmount();
+      render(<Panel />);
+    },
     send,
     session,
     openSettings,
@@ -622,43 +628,61 @@ describe("the conversation following a reply (#2663)", () => {
   const LONG = Array.from({ length: 10 }, (_, index) => `Sentence ${index + 1}.`).join(" ");
 
   /**
-   * The panel with a first reply, already longer than the conversation, which is 100 px tall and
-   * holds a pixel per letter of what it shows.
+   * Measures the conversation (the log's scroller) from its first drawing: 100 px tall, holding a
+   * pixel per letter of what it shows.
    */
-  async function conversing() {
-    const result = shown({ reply: { text: LONG } });
-    const box = await screen.findByRole("textbox", { name: "Message the assistant" });
+  const measureConversation = () =>
+    measuredScrollers(
+      (element) => element.firstElementChild?.getAttribute("role") === "log",
+      (element) => ({ scrollHeight: (element.textContent ?? "").length, clientHeight: 100 }),
+    );
+
+  /** The conversation as drawn now: the log's scroller. */
+  const conversationShown = async () => {
+    const log = await screen.findByRole("log", { name: "Conversation with the assistant" });
+    const conversation = log.parentElement;
+    if (conversation === null) throw new Error("the conversation isn't drawn");
+    return { log, conversation };
+  };
+
+  /** Scrolls `conversation` to `top`, as the person does: the browser says so. */
+  const scrollTo = (conversation: HTMLElement, top: number) => {
+    conversation.scrollTop = top;
+    fireEvent.scroll(conversation);
+  };
+
+  /** The panel, its conversation measured, with `options`; and how to send from its box. */
+  function measured(options: FakeAssistantOptions) {
+    measureConversation();
+    const result = shown(options);
     /** Pastes `message` into the box and sends it, as typing it would, letter by letter, slowly. */
     const sent = async (message: string) => {
+      const box = await screen.findByRole("textbox", { name: "Message the assistant" });
       await result.user.click(box);
       await result.user.paste(message);
       await result.user.keyboard("{Enter}");
     };
-    await sent("Hi");
-    const log = await screen.findByRole("log", { name: "Conversation with the assistant" });
-    await waitFor(() => expect(log.getAttribute("aria-busy")).toBe("false"));
-    const conversation = log.parentElement;
-    if (conversation === null) throw new Error("the conversation isn't drawn");
-    measuredScroller(conversation, {
-      scrollHeight: () => (conversation.textContent ?? "").length,
-      clientHeight: () => 100,
-    });
-    const scrollTo = (top: number) => {
-      conversation.scrollTop = top;
-      fireEvent.scroll(conversation);
-    };
     /** Sends `message`, and waits for its reply to be written whole. */
     const send = async (message: string) => {
       await sent(message);
+      const { log } = await conversationShown();
       await waitFor(() => expect(log.getAttribute("aria-busy")).toBe("true"));
       await waitFor(() => expect(log.getAttribute("aria-busy")).toBe("false"));
     };
-    return { conversation, scrollTo, send };
+    return { ...result, sent, send };
+  }
+
+  /** The panel with a first reply, already longer than the conversation. */
+  async function conversing() {
+    const result = measured({ reply: { text: LONG } });
+    await result.send("Hi");
+    const { conversation } = await conversationShown();
+    return { ...result, conversation };
   }
 
   it("follows a reply as it's written while the person is at its end", async () => {
-    const { conversation, scrollTo, send } = await conversing();
-    scrollTo(conversation.scrollHeight);
+    const { conversation, send } = await conversing();
+    scrollTo(conversation, conversation.scrollHeight);
     const before = conversation.scrollTop;
     await send("Tell me more");
     expect(conversation.scrollTop).toBeGreaterThan(before + 50);
@@ -666,13 +690,50 @@ describe("the conversation following a reply (#2663)", () => {
   });
 
   it("leaves the person's place alone once they've scrolled up, and follows again at its end", async () => {
-    const { conversation, scrollTo, send } = await conversing();
-    scrollTo(0);
+    const { conversation, send } = await conversing();
+    scrollTo(conversation, 0);
     await send("Tell me more");
     expect(conversation.scrollTop).toBe(0);
 
-    scrollTo(conversation.scrollHeight);
+    scrollTo(conversation, conversation.scrollHeight);
     await send("And more");
+    expect(atFoot(conversation)).toBe(true);
+  });
+
+  it("starts at its end when drawn on a conversation held from before", async () => {
+    measured({ conversation: [earlierTurn("Hi", LONG), earlierTurn("Tell me more", LONG)] });
+    const { conversation } = await conversationShown();
+    expect(conversation.scrollHeight).toBeGreaterThan(conversation.clientHeight + 100);
+    expect(atFoot(conversation)).toBe(true);
+  });
+
+  it("starts at its end when drawn again, as its tab switched back to is, after a scroll up", async () => {
+    const { showAgain } = measured({ conversation: [earlierTurn("Hi", LONG)] });
+    const before = (await conversationShown()).conversation;
+    scrollTo(before, 0);
+    showAgain();
+    const { conversation } = await conversationShown();
+    expect(conversation).not.toBe(before);
+    expect(atFoot(conversation)).toBe(true);
+  });
+
+  it("drawn again while a reply is written, follows it on from its end", async () => {
+    const { sent, showAgain } = measured({
+      conversation: [earlierTurn("Hi", LONG)],
+      reply: { text: LONG },
+      delayMs: 20,
+    });
+    await sent("Tell me more");
+    const before = await conversationShown();
+    await waitFor(() => expect(before.log.getAttribute("aria-busy")).toBe("true"));
+    showAgain();
+    const { log, conversation } = await conversationShown();
+    // Drawn again mid-reply: what's left of it is still to come.
+    expect(log.getAttribute("aria-busy")).toBe("true");
+    const drawnAt = conversation.scrollHeight;
+    await waitFor(() => expect(conversation.scrollHeight).toBeGreaterThan(drawnAt + 20));
+    expect(atFoot(conversation)).toBe(true);
+    await waitFor(() => expect(log.getAttribute("aria-busy")).toBe("false"));
     expect(atFoot(conversation)).toBe(true);
   });
 });
