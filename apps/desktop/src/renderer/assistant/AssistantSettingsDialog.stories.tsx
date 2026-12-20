@@ -123,6 +123,8 @@ export const ModelsThatKeepRequests: Story = {
  * where it was as the message gives way to the loading line and comes back.
  */
 export const ModelListDidNotAnswer: Story = {
+  // In the app's smallest window, 960 × 600 (#1172).
+  tags: ["short-window"],
   render: () => {
     const fake = createFakeAssistant({
       status: {
