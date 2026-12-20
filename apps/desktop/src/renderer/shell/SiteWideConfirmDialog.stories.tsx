@@ -49,8 +49,8 @@ export const DeletePage: Story = {
 };
 
 /**
- * An AI app's change to every page (D7), offering to let it work without asking (5.35, UA-2):
- * Allow, Allow and don't ask again for an hour, or Cancel.
+ * An AI app's change to every page (D7), offering to let it work without asking (5.35, UA-9):
+ * Allow, Allow and don't ask again on this site, or Cancel.
  */
 export const AiAppOffersUnasked: Story = {
   args: {

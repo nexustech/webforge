@@ -8,6 +8,9 @@ import type { McpApp } from "./mcp-server.js";
 /** The longest app name, as the AI contract takes it ("AI (‹app›): …"). */
 const NAME_MAX = 80;
 
+/** The most sites one app works without asking on; the longest ticked go first. */
+export const UNASKED_SITES_MAX = 200;
+
 /**
  * Which kind of app it is (`AI_CLIENTS`, #980), and so how it reaches Webforge: through a bridge
  * that checks it's Webforge before it sends anything, or directly, to whatever answers at the
@@ -31,6 +34,12 @@ export type PairedApp = {
    * add it again. Set by {@link AiApps.upgrade}.
    */
   readonly addedWithKey?: true;
+  /**
+   * The sites it works without asking on (UA-9, #2659), by project id, the latest ticked last: on
+   * until the person unticks it. Kept here, never in the site's file, so a file can't let an app in
+   * by itself, and a site's package or ZIP, which opens with an id of its own, never brings it.
+   */
+  readonly unaskedSites?: string[];
 };
 
 const pairedAppSchema = z.strictObject({
@@ -40,6 +49,7 @@ const pairedAppSchema = z.strictObject({
   pairedAt: z.number().int().nonnegative(),
   claimedAt: z.number().int().nonnegative().nullable(),
   addedWithKey: z.literal(true).exactOptional(),
+  unaskedSites: z.array(z.uuid()).max(UNASKED_SITES_MAX).exactOptional(),
 });
 
 /** The paired apps (`<userData>/ai-apps.json`), and the port they reach Webforge on. */
@@ -114,6 +124,12 @@ export type AiApps = {
   remove(id: string): Promise<void>;
   /** App `id` has connected: its first connection claims its pairing, once. */
   connected(id: string): Promise<void>;
+  /**
+   * Lets app `id` work without asking on the site `projectId`, until this is called again with
+   * `false` or the app is removed (UA-9, #2659). Nothing for an app that isn't listed. Rejects if
+   * it couldn't be written: the setting is as it was.
+   */
+  setUnasked(id: string, projectId: string, on: boolean): Promise<void>;
   /**
    * Removes the apps that connect directly, and records that the port moved (S27): their address
    * is stale, so they have to be added again. Claude Desktop's bridge checked the server before it
@@ -287,6 +303,17 @@ export function createAiApps(
       await change(id, (each) =>
         each.claimedAt === null ? { ...each, claimedAt: at } : undefined,
       );
+    },
+    async setUnasked(id, projectId, on) {
+      // Through the one queue every change takes, as a claim or a removal does (#2653).
+      await change(id, (app) => {
+        const sites = app.unaskedSites ?? [];
+        if (sites.includes(projectId) === on) return undefined;
+        const others = sites.filter((each) => each !== projectId);
+        const next = on ? [...others, projectId].slice(-UNASKED_SITES_MAX) : others;
+        const { unaskedSites: _old, ...rest } = app;
+        return next.length === 0 ? rest : { ...rest, unaskedSites: next };
+      });
     },
     async movedFrom() {
       const direct = (await list()).filter((app) => !clientOf(app.kind).verifiesServer);

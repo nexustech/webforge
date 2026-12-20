@@ -3,8 +3,8 @@ import { toast } from "@webforge/editor-ui";
 import { createElement } from "react";
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
-import { DEFAULT_UNASKED_MINUTES } from "../../shared/ipc/mcp.js";
 import { mediaImageUrl } from "../../shared/ipc/media.js";
+import { setUnasked } from "../ai-apps/index.js";
 import type { Area, WindowContext } from "../editor/areas.js";
 import { textSessionOpen } from "../editor/editor-session.js";
 import {
@@ -15,7 +15,6 @@ import {
   TrustedCode,
   VersionHistory,
 } from "../editor/window-services.js";
-import { reportFailure } from "../log.js";
 import { addMedia, importItems } from "../media/index.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { siteSession } from "../storage/index.js";
@@ -148,12 +147,15 @@ export const aiRequestsArea: Area<WindowContext> = {
       if (own !== undefined) return own;
       if (request.stage !== undefined) return stages.answer({ ...request, stage: request.stage });
       // A question for the person waits for its answer: main lifts its time limit (5.34). One a
-      // paired app asks offers to let it work without asking, as long as AI apps says (5.35).
-      const response = await answerRequest(commandApi, request, cancel.signal, asking, (appId) => {
-        api.mcp
-          .setUnasked(appId, DEFAULT_UNASKED_MINUTES)
-          .catch((error: unknown) => reportFailure("aiApps.unasked", error));
-      });
+      // paired app asks offers to let it work without asking on this site, as AI apps' box does,
+      // until it's unticked (UA-9). One not saved says so; the change itself is allowed.
+      const response = await answerRequest(
+        commandApi,
+        request,
+        cancel.signal,
+        asking,
+        (id, name) => void setUnasked(api.mcp, { id, name }, true, toast.error),
+      );
       whileAway.heard(request, response);
       return response;
     });

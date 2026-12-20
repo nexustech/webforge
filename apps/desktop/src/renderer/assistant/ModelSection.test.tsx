@@ -173,3 +173,98 @@ describe("which model answers (AIA-8, ADR 0026 §2)", () => {
     expect((await screen.findByRole("alert")).textContent).toMatch(/couldn't be reached/);
   });
 });
+
+describe("the model list's Try Again (#2666)", () => {
+  /** LM Studio on another computer of the network, whose list didn't answer. */
+  const NEARBY: AssistantStatus = {
+    ...FAKE_STATUS,
+    provider: { kind: "lmstudio", baseUrl: "http://192.168.1.101:1234/v1", onLocalNetwork: true },
+  };
+
+  /** The section, its list answered in turn by each of `answers`: a code, or the models. */
+  function failing(status: AssistantStatus, ...answers: (string | AssistantModel[])[]) {
+    let release: () => void = () => undefined;
+    const api = {
+      models: vi.fn<AssistantApi["models"]>(async () => {
+        const answer = answers.shift() ?? [FAKE_MODEL];
+        // The second read waits, so the loading line can be seen.
+        if (api.models.mock.calls.length > 1) await new Promise<void>((go) => (release = go));
+        if (answer === "rejected") throw new Error("IPC down");
+        return typeof answer === "string"
+          ? ({ status: answer } as Awaited<ReturnType<AssistantApi["models"]>>)
+          : { status: "ok", models: answer };
+      }),
+      update: vi.fn<AssistantApi["update"]>(),
+      setKey: vi.fn<AssistantApi["setKey"]>(),
+    };
+    render(<ModelSection status={status} api={api} onStatus={vi.fn()} />);
+    return { api, release: () => release(), user: userEvent.setup({ delay: null }) };
+  }
+
+  for (const [code, status, message] of [
+    ["offline", NEARBY, /LM Studio at 192\.168\.1\.101:1234 didn't answer/],
+    ["failed", FAKE_STATUS, /Something went wrong/],
+    ["rate-limited", FAKE_STATUS, /Too many messages at once/],
+  ] as const) {
+    it(`reads the list again after ${code}, showing it loading, then the models`, async () => {
+      const { api, release, user } = failing(status, code, [FAKE_MODEL]);
+      expect((await screen.findByRole("alert")).textContent).toMatch(message);
+
+      await user.click(screen.getByRole("button", { name: "Try Again" }));
+      expect(api.models).toHaveBeenCalledTimes(2);
+      // Being read: the shared loading line, and Try Again gone, so it can't be pressed twice.
+      expect(screen.getByRole("status")).toBeDefined();
+      expect(screen.queryByRole("button", { name: "Try Again" })).toBeNull();
+      expect(screen.queryByRole("alert")).toBeNull();
+
+      release();
+      const list = await screen.findByRole("combobox", { name: "The model that answers" });
+      // The focus moves to the list that took Try Again's place.
+      await waitFor(() => expect(document.activeElement).toBe(list));
+    });
+  }
+
+  it("shows the message and Try Again again when the list fails a second time", async () => {
+    const { api, release, user } = failing(NEARBY, "offline", "offline");
+    await user.click(await screen.findByRole("button", { name: "Try Again" }));
+    release();
+
+    const again = await screen.findByRole("button", { name: "Try Again" });
+    expect(screen.getByRole("alert").textContent).toMatch(/didn't answer/);
+    expect(api.models).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(document.activeElement).toBe(again));
+  });
+
+  it("leaves the focus where the person put it while the list was read again", async () => {
+    const { api, release, user } = failing(NEARBY, "offline", [FAKE_MODEL]);
+    await user.click(await screen.findByRole("button", { name: "Try Again" }));
+    await user.click(screen.getByText("Advanced"));
+    const review = screen.getByRole("checkbox", { name: /Review/ });
+    review.focus();
+    expect(api.models).toHaveBeenCalledTimes(2);
+    release();
+
+    expect(await screen.findByRole("combobox", { name: "The model that answers" })).toBeDefined();
+    expect(document.activeElement).toBe(review);
+  });
+
+  it("offers Try Again when the list couldn't be asked for at all", async () => {
+    // The rejection is logged, as every failed call to main is.
+    const logs = watchLogs();
+    const { api, release, user } = failing(FAKE_STATUS, "rejected", [FAKE_MODEL]);
+    await user.click(await screen.findByRole("button", { name: "Try Again" }));
+    release();
+
+    expect(await screen.findByRole("combobox", { name: "The model that answers" })).toBeDefined();
+    expect(api.models).toHaveBeenCalledTimes(2);
+    logs.stop();
+  });
+
+  it("shows no action the panel would offer elsewhere: Settings is where the person is", async () => {
+    failing(FAKE_STATUS, "unauthorized");
+    expect((await screen.findByRole("alert")).textContent).toMatch(/didn't accept the sign-in/);
+
+    expect(screen.queryByRole("button", { name: "Try Again" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Assistant Settings…" })).toBeNull();
+  });
+});

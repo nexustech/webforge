@@ -552,7 +552,7 @@ export const shell = {
   "confirm.siteWide.changed.other": "{count} pages of your site changed",
   "confirm.siteWide.cancel": "Cancel",
   // An AI app's question (5.35, UA-2): allows this change, and lets the app work without asking.
-  "confirm.siteWide.allowAlways": "Allow, and Don't Ask Again for an Hour",
+  "confirm.siteWide.allowAlways": "Allow, and Don't Ask Again on This Site",
   // Ask before changes that reach beyond this page, off (#2543): the change made at once, with
   // its notice: its step's label, then how far it reached, the question's own line in the past
   // (each beside its question's), then Undo.

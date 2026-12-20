@@ -5,6 +5,7 @@ import type { McpApi, McpInstallResult, McpStatus } from "../../shared/ipc/mcp.j
 import { createGenerations, type StoreChange } from "../editor/generations.js";
 import type { Loaded } from "../editor/loaded.js";
 import { reportFailure } from "../log.js";
+import { setUnasked } from "./unasked.js";
 
 /** How often the dialog asks for the apps' status while open, so *Connected* follows them. */
 export const STATUS_EVERY_MS = 2_000;
@@ -94,8 +95,11 @@ type PairingStateApi = {
   close(): void;
   /** Turns AI apps on or off at once. */
   setEnabled(enabled: boolean): void;
-  /** Lets app `id` work without asking for `minutes`, or no longer (null) (5.35). */
-  setUnasked(id: string, minutes: number | null): void;
+  /**
+   * Lets `app` work without asking on the open site, until it's unticked, or no longer (UA-9). One
+   * that isn't saved says so, and changes nothing.
+   */
+  setUnasked(app: AppStatus, on: boolean): void;
   /**
    * Starts adding an app of `kind`, or switches the one being added to it, offering its name: a
    * name the person typed stays, and one offered for another kind is replaced.
@@ -251,8 +255,11 @@ export function createPairingState(deps: PairingStateDeps): PairingStateApi {
         }),
       ).finally(() => set(({ switching }) => ({ switching: switching - 1 })));
     },
-    setUnasked(id, minutes) {
-      void act(setter(), mcp.setUnasked(id, minutes));
+    setUnasked(app, on) {
+      const set = setter();
+      void setUnasked(mcp, app, on, notify).then((next) => {
+        if (next !== undefined) set({ status: { status: "ready", value: next } });
+      });
     },
     choose(kind) {
       state.setState(({ adding }) => {
