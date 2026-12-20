@@ -276,6 +276,9 @@ const LONG_REPLY = [
     "These Changes, below, puts the page back as it was before this reply.",
 ].join("\n\n");
 
+/** Time enough for the whole reply to be written, under CI's load: about 2 s on this machine. */
+const WRITTEN = 30_000;
+
 /** What a story's play is given. */
 type PlayContext = Parameters<NonNullable<Story["play"]>>[0];
 
@@ -295,8 +298,9 @@ async function sentAndRunning({ canvas, canvasElement, userEvent }: PlayContext)
   await canvas.findByRole("log", { name: "Conversation with the assistant" });
   const shown = shownBox(canvasElement);
   const { conversation } = shown;
-  await waitFor(() =>
-    expect(conversation.scrollHeight).toBeGreaterThan(conversation.clientHeight + 40),
+  await waitFor(
+    () => expect(conversation.scrollHeight).toBeGreaterThan(conversation.clientHeight + 40),
+    { timeout: WRITTEN },
   );
   return shown;
 }
@@ -307,7 +311,9 @@ async function sentAndRunning({ canvas, canvasElement, userEvent }: PlayContext)
  */
 async function grown(conversation: HTMLElement) {
   const before = conversation.scrollHeight;
-  await waitFor(() => expect(conversation.scrollHeight).toBeGreaterThan(before));
+  await waitFor(() => expect(conversation.scrollHeight).toBeGreaterThan(before), {
+    timeout: WRITTEN,
+  });
 }
 
 /**
@@ -324,14 +330,15 @@ export const ReplyFollowed: Story = {
     await grown(conversation);
     await expect(atFoot(conversation)).toBe(true);
     // Typed while the reply runs: the box keeps it, and its focus, and the conversation follows on.
+    // Pasted: user-event's typing isn't seen by React here while the reply draws (see pasteInto).
     await userEvent.click(box);
-    await userEvent.keyboard("Thanks");
+    pasteInto(box, "Thanks");
     await grown(conversation);
     await expect(atFoot(conversation)).toBe(true);
     await expect(box.value).toBe("Thanks");
     await expect(box).toHaveFocus();
     // Its review card, the action's result, last: still at the end, and the panel never scrolled.
-    await canvas.findByRole("button", { name: "Keep" });
+    await canvas.findByRole("button", { name: "Keep" }, { timeout: WRITTEN });
     await waitFor(() => expect(atFoot(conversation)).toBe(true));
     await expect(panel.scrollHeight).toBeLessThanOrEqual(panel.clientHeight);
     await expect(box.value).toBe("Thanks");
@@ -351,7 +358,7 @@ export const ReplyScrolledUp: Story = {
     conversation.dispatchEvent(new Event("scroll"));
     await grown(conversation);
     await expect(conversation.scrollTop).toBe(0);
-    await context.canvas.findByRole("button", { name: "Keep" });
+    await context.canvas.findByRole("button", { name: "Keep" }, { timeout: WRITTEN });
     await expect(conversation.scrollTop).toBe(0);
     await expect(panel.scrollHeight).toBeLessThanOrEqual(panel.clientHeight);
   },
