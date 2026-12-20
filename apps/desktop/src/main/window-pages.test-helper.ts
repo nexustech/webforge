@@ -9,12 +9,15 @@ type Navigation = {
 /** The editor's page, as the installed app shows it. */
 const EDITOR_PAGE = "webforge-app://editor/index.html?theme=dark";
 
-/** A window whose `webContents` keeps its listeners by event, and can fire them. */
-export function fakePageWindow() {
+/**
+ * A window whose `webContents` keeps its listeners by event, and can fire them; it `shows` the
+ * editor's page unless told otherwise.
+ */
+export function fakePageWindow({ shows = EDITOR_PAGE }: { readonly shows?: string } = {}) {
   const listeners = new Map<string, ((details?: Navigation) => void)[]>();
   const window: PageWindow = {
     webContents: {
-      getURL: () => EDITOR_PAGE,
+      getURL: () => shows,
       on: ((event: string, listener: (details?: Navigation) => void) => {
         listeners.set(event, [...(listeners.get(event) ?? []), listener]);
       }) as PageWindow["webContents"]["on"],

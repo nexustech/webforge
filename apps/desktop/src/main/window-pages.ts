@@ -3,11 +3,11 @@ import { isAppUrl } from "./security.js";
 /** The parts of a window's `webContents` a {@link pageWatcher} listens to; a fake in tests. */
 export type PageWindow = {
   readonly webContents: {
-    /** The page the window shows now: the editor's, once loaded. */
+    /** The page the window shows now: the editor's once loaded, `""` with none. */
     getURL(): string;
     /**
-     * Calls `listener` as the window starts loading a page: a reload, or the next site's. Called
-     * before `hardenWebContents` may stop it, for a page that isn't the app's (S7).
+     * Calls `listener` as the window starts loading a page: a reload, or the next site's. It may
+     * be called for a page that isn't the app's before `hardenWebContents` stops it (S7).
      */
     on(
       event: "did-start-navigation",
@@ -27,8 +27,8 @@ export type PageListeners = {
   /**
    * The window starts loading the app's page again (a reload, a hand-off's), so the page that
    * asked is going: not a frame inside it, a change of address within the same page, nor a page
-   * that isn't the app's (a file dropped outside a drop zone, a stray link), which
-   * `hardenWebContents` stops, leaving the page as it was.
+   * that isn't the app's (a stray link to an outside address, another file the app's scheme
+   * serves), which `hardenWebContents` stops, leaving the page as it was.
    */
   readonly loading?: () => void;
   /** The window has closed, or its renderer has gone: nothing on its page will answer. */
@@ -52,8 +52,10 @@ export function pageWatcher(listeners: PageListeners): (target: PageWindow | und
     if (loading !== undefined) {
       target.webContents.on("did-start-navigation", (details) => {
         if (!details.isMainFrame || details.isSameDocument) return;
-        // To the app's own page: the one it shows, as `hardenWebContents` checks it.
-        if (isAppUrl(details.url, target.webContents.getURL())) loading();
+        // To the app's own page: the one it shows, as `hardenWebContents` checks it. With none
+        // shown (a renderer gone), any page that loads is a new one.
+        const shown = target.webContents.getURL();
+        if (shown === "" || isAppUrl(details.url, shown)) loading();
       });
     }
     if (gone !== undefined) {
