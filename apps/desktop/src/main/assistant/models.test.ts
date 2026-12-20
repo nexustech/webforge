@@ -69,6 +69,8 @@ describe("the assistant's model list (6.9a, ADR 0026 §2)", () => {
           // product/14's typical reply: 80k tokens in at $3/M, 3k out at $15/M.
           perReplyUsd: 0.285,
           pricey: false,
+          // Kept for a cut call's estimate (#2670).
+          pricesUsd: { prompt: 0.000_003, completion: 0.000_015 },
         },
         {
           id: "acme/big",
@@ -79,6 +81,7 @@ describe("the assistant's model list (6.9a, ADR 0026 §2)", () => {
           // 80k at $10/M and 3k at $30/M: over $0.50, so it asks before it's chosen.
           perReplyUsd: 0.89,
           pricey: true,
+          pricesUsd: { prompt: 0.000_01, completion: 0.000_03 },
         },
       ],
     });

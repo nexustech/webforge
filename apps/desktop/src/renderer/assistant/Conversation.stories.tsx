@@ -79,7 +79,10 @@ export const Replying: Story = panel([
 /** A reply that changed two things, with a link showing its address, and its cost. */
 export const Done: Story = panel([DONE]);
 
-/** Replies that stopped early or failed, a change declined, and one with no cost shown. */
+/**
+ * Replies that stopped early or failed, a change declined, one stopped part-way that cost at least
+ * what it says (#2670), and one with no cost shown.
+ */
 export const StoppedAndFailed: Story = panel([
   {
     ...DONE,
@@ -88,6 +91,15 @@ export const StoppedAndFailed: Story = panel([
     reply: "I translated the Home page.",
     stop: "tool-cap",
     tools: [{ callId: "x", state: "declined" }],
+  },
+  {
+    ...DONE,
+    replyId: "r3",
+    message: "Write a longer About page",
+    reply: "Rise Bakery started in 2009, when",
+    stop: "stopped",
+    costUsd: 0.0031,
+    tools: [],
   },
   {
     replyId: "r2",

@@ -98,6 +98,12 @@ function ToolSummary({ tools }: { readonly tools: readonly ToolView[] }) {
   );
 }
 
+/**
+ * Whether the reply ended part-way through a model call, by Stop or a failure: that call's cost is
+ * counted toward the month once it's known, but isn't in the reply's (#2670).
+ */
+const cutShort = (turn: TurnView) => turn.state === "failed" || turn.stop === "stopped";
+
 /** One exchange: the person's message, then the reply as it streams, what it did, and its cost. */
 function Turn({
   turn,
@@ -134,7 +140,9 @@ function Turn({
         {turn.state === "failed" ? <AssistantError code={turn.error} provider={provider} /> : null}
         {ended && turn.costUsd !== null ? (
           <p className="m-0 text-2xs text-muted-foreground">
-            {t("assistant.cost.reply", { cost: money(turn.costUsd) })}
+            {t(cutShort(turn) ? "assistant.cost.partial" : "assistant.cost.reply", {
+              cost: money(turn.costUsd),
+            })}
           </p>
         ) : null}
         {ended ? afterReply?.(turn) : null}

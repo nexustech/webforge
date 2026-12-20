@@ -24,7 +24,7 @@ Open [Settings](settings.md#assistant) and click **Assistant Settings…**, or c
   - _Ollama on this computer_ or _LM Studio on this computer_: a model running on this computer. Nothing leaves it.
   - _Another server_: a server you name that offers AI models. Enter its **Server address**, starting with `https://`, and click **Use This Server**. If it needs a key, enter it and click **Save Key**. An address starting with `http://` on another computer is unencrypted, so no key is sent to it.
 - **Model:** choose **The model that answers**. Each shows about what a reply costs, and the ones {appName} has tested say _tested_. A model that costs more than most asks first. If the list can't be read, such as when your server isn't answering, {appName} says why: click **Try Again** to read it again.
-- **Monthly limit:** between $1 and $1,000 ($5 at first). {appName} tells you at 80%, and the assistant stops at the limit until next month.
+- **Monthly limit:** between $1 and $1,000 ($5 at first). {appName} tells you at 80%, and the assistant stops at the limit until next month. A suggestion you cancel, or a reply you stop, still counts toward it: the provider may charge for what it wrote before you stopped it. {appName} counts that as nearly as OpenRouter lets it tell, which may be more than it cost.
 
 Under **Advanced**:
 
@@ -88,7 +88,7 @@ Not sure what to ask? Click **Things You Can Ask…** under the box, or choose *
 
 While a reply is being written, you can type your next message. Press Enter or click **Send After This Reply**: it waits above the box, under _Sends when this reply finishes_, and is sent by itself when the reply is done. Type another and it's added to the one waiting. Click **Edit** to take it back into the box, or **Remove** to drop it. If you stop the reply, or it fails or reaches your monthly limit, the waiting message goes back into the box, unsent. If the reply holds changes for you to review (see [Reviewing changes first](#reviewing-changes-first)), the message waits until you apply or discard them, under _Sends once you apply or discard this reply's changes_.
 
-Each reply says what it cost, and the top of the panel shows this month's spend against your limit. **New Conversation** starts again, once there's something to start again from.
+Each reply says what it cost, and the top of the panel shows this month's spend against your limit. A reply you stopped, or one that failed part-way, says it cost _at least_ that much: what it was writing when it ended is counted toward the month once OpenRouter says what it charged, or as an estimate when it can't. **New Conversation** starts again, once there's something to start again from.
 
 ### When the assistant asks first
 

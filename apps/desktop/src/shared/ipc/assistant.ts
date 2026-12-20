@@ -64,6 +64,18 @@ const reachSchema = z.enum(["this-computer", "openrouter", "server"]);
 /** See {@link reachSchema}. */
 type Reach = z.infer<typeof reachSchema>;
 
+/**
+ * A model's price per token, in US dollars, as OpenRouter lists it: what the cost of a model call
+ * cut part-way is estimated from, when OpenRouter can't say what it billed (#2670).
+ */
+export const modelPricesSchema = z.strictObject({
+  prompt: z.number().nonnegative(),
+  completion: z.number().nonnegative(),
+});
+
+/** See {@link modelPricesSchema}. */
+export type ModelPrices = z.infer<typeof modelPricesSchema>;
+
 /** A model the person can choose (§2). */
 const modelSchema = z.strictObject({
   /** As the provider names it: `anthropic/claude-sonnet-4.5`. */
@@ -79,6 +91,8 @@ const modelSchema = z.strictObject({
   perReplyUsd: z.number().nonnegative().nullable(),
   /** Over the price threshold: asks once before it's chosen. */
   pricey: z.boolean(),
+  /** Its price per token (OpenRouter only); absent for an unpriced model. */
+  pricesUsd: modelPricesSchema.exactOptional(),
 });
 
 /** See {@link modelSchema}. */
