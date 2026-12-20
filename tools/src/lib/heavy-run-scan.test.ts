@@ -83,6 +83,23 @@ const moved = (processes: readonly Process[], to: string, shift: number): Proces
     command: each.command.replaceAll("worktrees\\stream-c", `worktrees\\${to}`),
   }));
 
+/** The process list as PowerShell gives it, and `docker inspect`'s output, if any container. */
+const windows =
+  (processes: readonly Process[], inspect?: string): Exec =>
+  async (command, args) => {
+    if (command === "powershell.exe") return listed(processes);
+    if (command === "docker" && inspect !== undefined) return args[0] === "ps" ? "abc" : inspect;
+    return undefined;
+  };
+/** What scanMachine finds in a process list on Windows, without the start times. */
+const scan = (processes: readonly Process[], self?: number, inspect?: string) =>
+  scanMachine({
+    platform: "win32",
+    exec: windows(processes, inspect),
+    isCheckout,
+    ...(self === undefined ? {} : { self }),
+  }).then((runs) => runs.map(({ run, worktree }) => ({ run, worktree })));
+
 describe("heavyRuns, on the recorded trees", () => {
   it.each([
     ["check-quick", "check:quick"],
@@ -320,21 +337,6 @@ describe("heavyRuns, on machine-busy --claim", () => {
 
 describe("scanMachine, leaving out the caller's own runs", () => {
   const at = (minute: number) => new Date(Date.UTC(2026, 11, 7, 9, minute));
-  /** The process list as PowerShell gives it, and `docker inspect`'s output, if any container. */
-  const windows =
-    (processes: readonly Process[], inspect?: string): Exec =>
-    async (command, args) => {
-      if (command === "powershell.exe") return listed(processes);
-      if (command === "docker" && inspect !== undefined) return args[0] === "ps" ? "abc" : inspect;
-      return undefined;
-    };
-  const scan = (processes: readonly Process[], self?: number, inspect?: string) =>
-    scanMachine({
-      platform: "win32",
-      exec: windows(processes, inspect),
-      isCheckout,
-      ...(self === undefined ? {} : { self }),
-    }).then((runs) => runs.map(({ run, worktree }) => ({ run, worktree })));
 
   it("leaves out the run it's part of, and finds another worktree's", async () => {
     const mine = tree("e2e");
@@ -413,6 +415,64 @@ describe("scanMachine, leaving out the caller's own runs", () => {
   });
 });
 
+describe("a run in a wrapper such as `timeout` (#2680)", () => {
+  // Recorded on the shared machine on 20 Dec 2026, through Claude's Bash and PowerShell tools, with
+  // a stand-in for the claim: pids, parents and start times as recorded, the stand-in replaced by
+  // the claim pnpm starts for `check:quick` (`cmd /d /s /c node tools/src/heavy-run.ts …` and its
+  // `node`). In Git Bash, `timeout` and the pnpm shim it starts (`sh …/pnpm`) each name as parent a
+  // fork that has gone, so nothing links the wrapper to the run under it.
+  /** The claim's own process, which scans: `node tools/src/heavy-run.ts …`. */
+  const claimOf = (processes: readonly Process[]) =>
+    processes.find((each) => each.command.startsWith("node") && each.command.includes("heavy-run"))
+      ?.pid;
+
+  it("leaves out the claim's own `timeout … pnpm check:quick`", async () => {
+    const mine = tree("bash-tool-timeout");
+    expect(mine.find((each) => each.command.includes("timeout.exe"))?.command).toContain(
+      "pnpm check:quick",
+    );
+    expect(await scan(mine, claimOf(mine))).toEqual([]);
+  });
+
+  it("still waits for another worktree's unlocked run in a `timeout`", async () => {
+    const mine = tree("bash-tool-timeout");
+    const theirs = moved(tree("bash-tool-timeout-unlocked"), "stream-a", 100_000);
+    expect(await scan([...mine, ...theirs], claimOf(mine))).toEqual([
+      { run: "check:quick", worktree: STREAM_A },
+    ]);
+  });
+
+  it("reports a run in a `timeout` once, as the process it starts", () => {
+    const runs = heavyRuns(tree("bash-tool-timeout-unlocked"), { isCheckout });
+    expect(runs.map(({ run, worktree }) => ({ run, worktree }))).toEqual([
+      { run: "check:quick", worktree: STREAM_C },
+    ]);
+    // The `sh` shim's start, not the wrapper's.
+    expect(runs[0]?.started?.toISOString()).toBe("2026-12-20T21:05:05.356Z");
+  });
+
+  it("lets two claims in a `timeout`, both waiting, not wait on each other", async () => {
+    const mine = tree("bash-tool-timeout");
+    const theirs = moved(mine, "stream-a", 100_000);
+    expect(await scan([...mine, ...theirs], claimOf(mine))).toEqual([]);
+    expect(await scan([...mine, ...theirs], claimOf(theirs))).toEqual([]);
+    // Nor are they runs to `pnpm machine-busy`: each is waiting.
+    expect(await scan([...mine, ...theirs])).toEqual([]);
+  });
+
+  it.each([
+    ["bash-tool", "`cd <worktree> && pnpm check:quick` through the Bash tool"],
+    ["powershell-tool", "`pnpm check:quick` through the PowerShell tool"],
+  ])("leaves out the claim's own processes in %s: %s", async (name) => {
+    const mine = tree(name);
+    const theirs = moved(tree("bash-tool-timeout-unlocked"), "stream-a", 100_000);
+    expect(await scan(mine, claimOf(mine))).toEqual([]);
+    expect(await scan([...mine, ...theirs], claimOf(mine))).toEqual([
+      { run: "check:quick", worktree: STREAM_A },
+    ]);
+  });
+});
+
 describe("heavyRuns, with working directories (Linux and macOS)", () => {
   it("takes a run's worktree from its working directory first", () => {
     const processes = parsePs("  700     1 01:02 pnpm check:quick\n", new Date());
@@ -464,6 +524,20 @@ describe("classify", () => {
       "check:quick",
     ],
     ["/bin/sh /c/nodejs/pnpm check:quick", "check:quick"],
+    // Its program however it's written: a launcher's extension, a full path, any case.
+    ['"C:\\Program Files\\nodejs\\NODE.EXE" C:\\n\\pnpm.cjs check:quick', "check:quick"],
+    ["C:\\nodejs\\pnpm.CMD check", "check"],
+    ["npx.cmd playwright test app/x.spec.ts", "e2e"],
+    [
+      '"C:\\Program Files\\Docker\\Docker\\resources\\bin\\docker.exe" run -v D:\\w:/src i',
+      "visual:docker",
+    ],
+    ["bash /c/nodejs/pnpm e2e", "e2e"],
+    ["C:\\WINDOWS\\system32\\cmd.exe /d /s /c playwright test", "e2e"],
+    ['"C:\\Program Files\\PowerShell\\7\\pwsh.exe" -NoProfile -Command pnpm e2e', "e2e"],
+    ["powershell.exe -Command pnpm bench", "bench"],
+    // Its run goes on inside WSL, which Windows' process list doesn't show.
+    ["C:\\WINDOWS\\system32\\wsl.exe -- pnpm e2e", "e2e"],
     // What heavy-run.ts starts once it holds the machine, and what CI runs: `<name>:run`.
     ["pnpm.exe run check:run", "check"],
     ["pnpm run check:quick:run", "check:quick"],
@@ -495,6 +569,13 @@ describe("classify", () => {
     // A script or a message that names a run isn't one; what a script starts is found on its own.
     "bash -c 'pnpm check:quick 2>&1 | tail -5'",
     'git commit -m "docs: run pnpm e2e first"',
+    // A wrapper is no run: the run is the process it starts, listed on its own (#2680).
+    "timeout 3500 pnpm check:quick",
+    '"C:\\Program Files\\Git\\usr\\bin\\timeout.exe" 120 pnpm check:quick',
+    "nice -n 10 pnpm e2e",
+    "env CI=1 pnpm bench",
+    "nohup npx playwright test",
+    "/usr/bin/time node tools/src/check-quick.ts",
     "",
   ])("doesn't take %j for a heavy run", (command) => {
     expect(classify(command)).toBeUndefined();
