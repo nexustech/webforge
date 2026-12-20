@@ -6,10 +6,16 @@ import { screen, userEvent } from "storybook/test";
 import { createStore } from "zustand/vanilla";
 import { PhonePreviewDialog, type PhoneState } from "./PhonePreviewDialog.js";
 
-/** The dialog showing `state`, as Preview on Phone… opens it. */
-function Showing({ state }: { readonly state: PhoneState }) {
+/** The dialog showing `state`, as Preview on Phone… opens it; `onStop` runs on Stop Phone Preview. */
+function Showing({
+  state,
+  onStop = () => undefined,
+}: {
+  readonly state: PhoneState;
+  readonly onStop?: () => void;
+}) {
   const [store] = useState(() => createStore<PhoneState>(() => state));
-  return <PhonePreviewDialog state={store} onStop={() => undefined} />;
+  return <PhonePreviewDialog state={store} onStop={onStop} />;
 }
 
 const READY: PhoneState = {
@@ -39,18 +45,12 @@ export const StopFailed: Story = {
   // In the app's smallest window (960 × 600), where the notice and the dialog meet.
   tags: ["short-window"],
   args: { state: READY },
-  render: ({ state }, { globals }) => {
-    const [store] = useState(() => createStore<PhoneState>(() => state));
-    return (
-      <>
-        <PhonePreviewDialog
-          state={store}
-          onStop={() => toast.error(t("preview.phone.stopFailed"))}
-        />
-        <Toaster theme={globals.theme === "light" ? "light" : "dark"} />
-      </>
-    );
-  },
+  render: ({ state }, { globals }) => (
+    <>
+      <Showing state={state} onStop={() => toast.error(t("preview.phone.stopFailed"))} />
+      <Toaster theme={globals.theme === "light" ? "light" : "dark"} />
+    </>
+  ),
   play: async () => {
     await userEvent.click(await screen.findByRole("button", { name: "Stop Phone Preview" }));
     await screen.findByText(
