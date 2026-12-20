@@ -126,7 +126,7 @@ describe("commandHost (4.8)", () => {
     );
   });
 
-  it("offers a paired app's question to let it work without asking, which allows the change too (5.35)", async () => {
+  it("offers a paired app's question to let it work without asking on this site, which allows the change too (UA-9)", async () => {
     const { siteWide, host } = setup();
     const letWork = vi.fn();
     const theme = {
@@ -142,7 +142,10 @@ describe("commandHost (4.8)", () => {
     siteWide.current()?.allowAlways?.();
     siteWide.answer(true);
     expect(await asking).toMatchObject({ status: "done" });
-    expect(letWork).toHaveBeenCalledExactlyOnceWith("0b0c8f4e-2a6d-4c1e-9e10-3f6b1b2c4d5e");
+    expect(letWork).toHaveBeenCalledExactlyOnceWith(
+      "0b0c8f4e-2a6d-4c1e-9e10-3f6b1b2c4d5e",
+      "Claude",
+    );
 
     // The assistant has no id of a paired app: its question offers nothing.
     const assistant = answerRequest(

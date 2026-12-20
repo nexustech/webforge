@@ -133,14 +133,14 @@ Before an app's first change after you open your site, {appName} saves a version
 
 To let an app get on while you're away, let it work without asking. It then makes changes that reach every page, such as the theme, a new page in the menu or the Header, without a question. Either:
 
-- in its question, click **Allow, and Don't Ask Again for an Hour**; or
-- in **AI Apps**, under the app, choose how long in **Work without asking**: 30 minutes, an hour, 2 hours or 4 hours.
+- in **AI Apps**, under the app, tick **Work without asking on this site**; or
+- in its question, click **Allow, and Don't Ask Again on This Site**, which ticks the same box.
 
-It lasts for the site you have open, and ends when you close the site, when the time runs out, or when you choose **No, ask first**. Opening the site again asks again. {appName} keeps the setting itself: it isn't saved with your site, and the app can't turn it on.
+It's for the site you have open, and it stays on until you untick it: closing the site or {appName} doesn't turn it off. Untick it in **AI Apps** and the app's next change asks again. Each app has its own box, and each site its own tick. Removing the app clears it. {appName} keeps the setting itself: it isn't saved with your site, a copy of your site opened from **Save a Copy as ZIP…** starts with it off, and the app can't tick it.
 
 Only let an app work without asking if you trust every program on this computer. {appName} knows an app by its address, or by its extension, not by a key, so another program that finds out that address can act as that app: with its name, and working without asking as it does. Its changes are still steps in Undo History, named after that app, so you can undo them.
 
-While an app works without asking, the AI apps icon in the title bar changes to a lightning bolt, and says which app. Each change is still a step in [Undo History](undo-and-history.md), named after the app, and the version _Before app's changes_ is still saved first.
+While an app works without asking on the site you have open, the AI apps icon in the title bar changes to a lightning bolt, and says which app. With AI apps off, nothing can connect, so the bolt goes; the box stays ticked for when you turn them on again. Each change is still a step in [Undo History](undo-and-history.md), named after the app, so you can undo it, and the version _Before app's changes_ is still saved first.
 
 Some changes ask whatever you chose:
 

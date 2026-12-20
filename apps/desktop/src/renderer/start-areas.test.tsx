@@ -73,7 +73,7 @@ describe("the start screen's areas (#2008)", () => {
     [true, 1],
     [false, 0],
   ] as const) {
-    it(`offers a paired app's working without asking ${shown === 1 ? "with" : "without"} a site open (5.35)`, async () => {
+    it(`offers a paired app's working without asking ${shown === 1 ? "with" : "without"} a site open (UA-9)`, async () => {
       const ctx = shellContext(siteOpen);
       const remove = connectStartAreas(ctx);
       render(
@@ -85,7 +85,9 @@ describe("the start screen's areas (#2008)", () => {
         await ctx.commands.run(COMMAND_IDS.aiApps);
       });
       expect(await screen.findByText("Claude")).toBeDefined();
-      expect(screen.queryAllByText("No, ask first")).toHaveLength(shown);
+      expect(
+        screen.queryAllByRole("checkbox", { name: /^Work without asking on this site/ }),
+      ).toHaveLength(shown);
       act(() => remove());
     });
   }

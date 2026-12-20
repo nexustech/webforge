@@ -19,6 +19,7 @@ import {
   type NewPairing,
   NO_AI_APPS,
   type PairedApp,
+  UNASKED_SITES_MAX,
 } from "./ai-apps.js";
 
 const tempDir = tempDirFactory("webforge-ai-apps-");
@@ -378,5 +379,75 @@ describe("the paired apps under a flood of requests (S28, #794)", () => {
     expect(reads).toBe(1);
     // What's kept is what's written: the claim is in the file.
     expect(savedIn(dir).apps[0]?.claimedAt).not.toBeNull();
+  });
+});
+
+describe("an app working without asking, by site (UA-9, #2659)", () => {
+  const ROSA = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+  const MARCO = "5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b";
+  const sitesOf = async (apps: AiApps, id: string) =>
+    (await apps.list()).find((each) => each.id === id)?.unaskedSites;
+
+  it("keeps a tick per app and per site, until it's unticked", async () => {
+    const { apps } = setUp();
+    const { app } = await pair(apps, "Cursor");
+    const other = await pair(apps, "Claude", "claude");
+
+    await apps.setUnasked(app.id, ROSA, true);
+    await apps.setUnasked(app.id, MARCO, true);
+    await apps.setUnasked(app.id, ROSA, true);
+    // Ticked again, it stays where it was.
+    expect(await sitesOf(apps, app.id)).toEqual([ROSA, MARCO]);
+    expect(await sitesOf(apps, other.app.id)).toBeUndefined();
+
+    await apps.setUnasked(app.id, MARCO, false);
+    await apps.setUnasked(app.id, ROSA, false);
+    expect(await sitesOf(apps, app.id)).toBeUndefined();
+  });
+
+  it("is kept across a restart, and goes with the app", async () => {
+    const { dir, apps } = setUp();
+    const { app } = await pair(apps, "Cursor");
+    await apps.setUnasked(app.id, ROSA, true);
+
+    const { file, credentials } = storesIn(dir);
+    const restarted = createAiApps(file, credentials);
+    expect(await sitesOf(restarted, app.id)).toEqual([ROSA]);
+
+    await restarted.remove(app.id);
+    expect(savedIn(dir).apps).toEqual([]);
+  });
+
+  it("does nothing for an app that isn't listed", async () => {
+    const { dir, apps } = setUp();
+    await pair(apps, "Cursor");
+
+    await apps.setUnasked(randomUUID(), ROSA, true);
+
+    expect(savedIn(dir).apps[0]).not.toHaveProperty("unaskedSites");
+  });
+
+  it("keeps a tick and a claim made at the same time, through the one queue", async () => {
+    const { dir, apps } = setUp();
+    const { app } = await pair(apps, "Cursor");
+
+    await Promise.all([apps.setUnasked(app.id, ROSA, true), apps.connected(app.id)]);
+
+    const [saved] = savedIn(dir).apps;
+    expect(saved?.unaskedSites).toEqual([ROSA]);
+    expect(saved?.claimedAt).not.toBeNull();
+  });
+
+  it("keeps the latest sites ticked, at most UNASKED_SITES_MAX", async () => {
+    const { apps } = setUp();
+    const { app } = await pair(apps, "Cursor");
+    const sites = Array.from({ length: UNASKED_SITES_MAX + 1 }, () => randomUUID());
+
+    for (const site of sites) await apps.setUnasked(app.id, site, true);
+
+    const kept = (await sitesOf(apps, app.id)) ?? [];
+    expect(kept).toHaveLength(UNASKED_SITES_MAX);
+    expect(kept).not.toContain(sites[0]);
+    expect(kept.at(-1)).toBe(sites.at(-1));
   });
 });
