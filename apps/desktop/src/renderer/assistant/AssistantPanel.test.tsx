@@ -12,7 +12,8 @@ import {
   type FakeAssistantOptions,
 } from "../testing/fake-assistant.js";
 import { sessionWith } from "../testing/fixtures.js";
-import { measuredScrollers, scrolledTo } from "../testing/scroller.test-helper.js";
+import { scrolledTo } from "../testing/scrolled-to.js";
+import { measuredScrollers } from "../testing/scroller.test-helper.js";
 import { atFoot } from "./keep-foot.js";
 import { registerAssistantPanel } from "./register-assistant-panel.js";
 

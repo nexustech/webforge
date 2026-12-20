@@ -1,7 +1,9 @@
 // @vitest-environment happy-dom
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { measuredScrollers, scrolledTo } from "../testing/scroller.test-helper.js";
+import { fakeResizeObservers } from "../testing/resize-observers.test-helper.js";
+import { scrolledTo } from "../testing/scrolled-to.js";
+import { measuredScrollers } from "../testing/scroller.test-helper.js";
 import { atFoot, useKeepFoot } from "./keep-foot.js";
 
 afterEach(cleanup);
@@ -125,5 +127,43 @@ describe("useKeepFoot drawn again (#2663)", () => {
     const { getByTestId, rerender } = render(<Kept ready={false} />);
     rerender(<Kept />);
     expect(getByTestId("kept").scrollTop).toBe(300);
+  });
+});
+
+describe("useKeepFoot hidden and shown again (#2663)", () => {
+  /**
+   * The element drawn, scrolled to `scrollTop`, then hidden as its column collapses: it measures 0,
+   * and the browser forgets where it was scrolled. A reply goes on being drawn while it's hidden.
+   */
+  function hiddenWhileReplying(scrollTop: number) {
+    const observers = fakeResizeObservers();
+    const { shown, holding } = drawn(scrollTop);
+    size = { scrollHeight: 0, clientHeight: 0 };
+    shown.scrollTop = 0;
+    holding(0);
+    holding(0);
+    return {
+      shown,
+      holding,
+      /** Shown again holding 900, with no drawing, as the column opens. */
+      shownAgain: () => {
+        size = { scrollHeight: 900, clientHeight: 200 };
+        observers.resize(shown);
+      },
+    };
+  }
+
+  it("is at its foot when shown again, with no drawing, if it was there", () => {
+    const { shown, shownAgain } = hiddenWhileReplying(300);
+    shownAgain();
+    expect(shown.scrollTop).toBe(700);
+  });
+
+  it("is where the person left it when shown again, and the next drawing leaves it there", () => {
+    const { shown, holding, shownAgain } = hiddenWhileReplying(100);
+    shownAgain();
+    expect(shown.scrollTop).toBe(100);
+    holding(1000);
+    expect(shown.scrollTop).toBe(100);
   });
 });

@@ -7,6 +7,7 @@ import {
   type FakeAssistantOptions,
   type FakeReply,
 } from "../testing/fake-assistant.js";
+import { scrolledTo } from "../testing/scrolled-to.js";
 import { panelStory } from "../testing/stories.js";
 import { atFoot } from "./keep-foot.js";
 import { registerAssistantPanel } from "./register-assistant-panel.js";
@@ -165,15 +166,6 @@ async function sentFromBox({ canvas, canvasElement, userEvent }: PlayContext, me
   await userEvent.keyboard("{Enter}");
   await canvas.findByRole("log", { name: "Conversation with the assistant" });
   return shownBox(canvasElement);
-}
-
-/**
- * Scrolls `element` to `top` as the person does, and says so at once, as the browser would by its
- * next frame, so nothing the play does next can come first.
- */
-function scrolledTo(element: HTMLElement, top: number) {
-  element.scrollTop = top;
-  element.dispatchEvent(new Event("scroll"));
 }
 
 /**

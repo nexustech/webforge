@@ -1,4 +1,3 @@
-import { fireEvent } from "@testing-library/react";
 import { onTestFinished, vi } from "vitest";
 
 /** What {@link measuredScrollers} gives an element it measures: read each time it's asked. */
@@ -48,10 +47,4 @@ export function measuredScrollers(
   onTestFinished(() => {
     for (const spy of spies) spy.mockRestore();
   });
-}
-
-/** Scrolls `element` to `top` as the person does, and says so at once, as the browser would. */
-export function scrolledTo(element: HTMLElement, top: number): void {
-  element.scrollTop = top;
-  fireEvent.scroll(element);
 }
