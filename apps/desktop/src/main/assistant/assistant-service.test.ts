@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { scaledTestTimeout, tempDirFactory } from "@webforge/test-utils/vitest";
 import { beforeAll, describe, expect, it, vi } from "vitest";
@@ -75,9 +75,11 @@ function setUp(
     tools?: Record<string, (stage: string | undefined) => unknown>;
     /** What saving the safety version comes to: saved, at first. */
     safety?: "saved" | "held" | "failed";
+    /** The settings' folder: another service's, as after a restart. */
+    dir?: string;
   } = {},
 ) {
-  const dir = tempDir();
+  const dir = options.dir ?? tempDir();
   const keys = new Map<string, string>();
   const events: AssistantEvent[] = [];
   const opened: string[] = [];
@@ -274,6 +276,7 @@ describe("the assistant's service (6.9a, ADR 0026)", () => {
           // 80k tokens in at $3/M, 3k out at $15/M.
           perReplyUsd: 0.285,
           pricey: false,
+          pricesUsd: { prompt: 0.000_003, completion: 0.000_015 },
         },
       ],
     });
@@ -284,6 +287,30 @@ describe("the assistant's service (6.9a, ADR 0026)", () => {
       ["acme/keeps-everything", false],
       ["anthropic/claude-model", true],
     ]);
+  });
+
+  it("gives a cut call's estimate the chosen model's prices, as listed or kept (#2670)", async () => {
+    const pricesUsd = { prompt: 0.000_003, completion: 0.000_015 };
+    const priced = { status: "ok", endpoint: { pricesUsd } };
+    const first = await ready();
+    expect(await first.service.endpoint()).toMatchObject(priced);
+    // Kept with the chosen model: there after a restart, before any list.
+    const kept = setUp({ project: PROJECT, dir: first.dir });
+    await kept.service.signIn("browser");
+    expect(await kept.service.endpoint()).toMatchObject(priced);
+
+    // A model chosen before they were kept has none until its list is read again, then the list's,
+    // without being chosen again.
+    const file = join(first.dir, "assistant.json");
+    const before = JSON.parse(readFileSync(file, "utf8"));
+    delete before.model.pricesUsd;
+    writeFileSync(file, JSON.stringify(before));
+    const old = setUp({ project: PROJECT, dir: first.dir });
+    await old.service.signIn("browser");
+    const unpriced = await old.service.endpoint();
+    expect(unpriced.status === "ok" && unpriced.endpoint).not.toHaveProperty("pricesUsd");
+    await old.service.models();
+    expect(await old.service.endpoint()).toMatchObject(priced);
   });
 
   it("turning off models that may keep requests clears one that may (AIA-7)", async () => {
