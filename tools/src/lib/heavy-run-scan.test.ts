@@ -83,6 +83,23 @@ const moved = (processes: readonly Process[], to: string, shift: number): Proces
     command: each.command.replaceAll("worktrees\\stream-c", `worktrees\\${to}`),
   }));
 
+/** The process list as PowerShell gives it, and `docker inspect`'s output, if any container. */
+const windows =
+  (processes: readonly Process[], inspect?: string): Exec =>
+  async (command, args) => {
+    if (command === "powershell.exe") return listed(processes);
+    if (command === "docker" && inspect !== undefined) return args[0] === "ps" ? "abc" : inspect;
+    return undefined;
+  };
+/** What scanMachine finds in a process list on Windows, without the start times. */
+const scan = (processes: readonly Process[], self?: number, inspect?: string) =>
+  scanMachine({
+    platform: "win32",
+    exec: windows(processes, inspect),
+    isCheckout,
+    ...(self === undefined ? {} : { self }),
+  }).then((runs) => runs.map(({ run, worktree }) => ({ run, worktree })));
+
 describe("heavyRuns, on the recorded trees", () => {
   it.each([
     ["check-quick", "check:quick"],
@@ -320,21 +337,6 @@ describe("heavyRuns, on machine-busy --claim", () => {
 
 describe("scanMachine, leaving out the caller's own runs", () => {
   const at = (minute: number) => new Date(Date.UTC(2026, 11, 7, 9, minute));
-  /** The process list as PowerShell gives it, and `docker inspect`'s output, if any container. */
-  const windows =
-    (processes: readonly Process[], inspect?: string): Exec =>
-    async (command, args) => {
-      if (command === "powershell.exe") return listed(processes);
-      if (command === "docker" && inspect !== undefined) return args[0] === "ps" ? "abc" : inspect;
-      return undefined;
-    };
-  const scan = (processes: readonly Process[], self?: number, inspect?: string) =>
-    scanMachine({
-      platform: "win32",
-      exec: windows(processes, inspect),
-      isCheckout,
-      ...(self === undefined ? {} : { self }),
-    }).then((runs) => runs.map(({ run, worktree }) => ({ run, worktree })));
 
   it("leaves out the run it's part of, and finds another worktree's", async () => {
     const mine = tree("e2e");
@@ -419,13 +421,6 @@ describe("a run in a wrapper such as `timeout` (#2680)", () => {
   // the claim pnpm starts for `check:quick` (`cmd /d /s /c node tools/src/heavy-run.ts …` and its
   // `node`). In Git Bash, `timeout` and the pnpm shim it starts (`sh …/pnpm`) each name as parent a
   // fork that has gone, so nothing links the wrapper to the run under it.
-  const scan = (processes: readonly Process[], self: number | undefined) =>
-    scanMachine({
-      platform: "win32",
-      exec: async (command) => (command === "powershell.exe" ? listed(processes) : undefined),
-      isCheckout,
-      ...(self === undefined ? {} : { self }),
-    }).then((runs) => runs.map(({ run, worktree }) => ({ run, worktree })));
   /** The claim's own process, which scans: `node tools/src/heavy-run.ts …`. */
   const claimOf = (processes: readonly Process[]) =>
     processes.find((each) => each.command.startsWith("node") && each.command.includes("heavy-run"))
@@ -462,7 +457,7 @@ describe("a run in a wrapper such as `timeout` (#2680)", () => {
     expect(await scan([...mine, ...theirs], claimOf(mine))).toEqual([]);
     expect(await scan([...mine, ...theirs], claimOf(theirs))).toEqual([]);
     // Nor are they runs to `pnpm machine-busy`: each is waiting.
-    expect(await scan([...mine, ...theirs], undefined)).toEqual([]);
+    expect(await scan([...mine, ...theirs])).toEqual([]);
   });
 
   it.each([
@@ -541,6 +536,8 @@ describe("classify", () => {
     ["C:\\WINDOWS\\system32\\cmd.exe /d /s /c playwright test", "e2e"],
     ['"C:\\Program Files\\PowerShell\\7\\pwsh.exe" -NoProfile -Command pnpm e2e', "e2e"],
     ["powershell.exe -Command pnpm bench", "bench"],
+    // Its run goes on inside WSL, which Windows' process list doesn't show.
+    ["C:\\WINDOWS\\system32\\wsl.exe -- pnpm e2e", "e2e"],
     // What heavy-run.ts starts once it holds the machine, and what CI runs: `<name>:run`.
     ["pnpm.exe run check:run", "check"],
     ["pnpm run check:quick:run", "check:quick"],

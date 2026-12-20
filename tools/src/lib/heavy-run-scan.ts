@@ -114,7 +114,8 @@ function program(word: string): string {
  * is never a run, whatever it names: the run is the process it starts, which is listed on its own.
  * In Git Bash a wrapper isn't even linked to that process (it forks, then execs, and Windows names
  * the fork, gone by then, as the parent), so a claim couldn't tell its own wrapper from another
- * run, and waited on it (#2680).
+ * run, and waited on it (#2680). `wsl` is the one wrapper on the list: the run it starts goes on
+ * inside WSL, which Windows' process list doesn't show.
  */
 const RUN_PROGRAMS: ReadonlySet<string> = new Set([
   "pnpm",
@@ -129,6 +130,7 @@ const RUN_PROGRAMS: ReadonlySet<string> = new Set([
   "cmd",
   "pwsh",
   "powershell",
+  "wsl",
 ]);
 
 /** The value of `--config`/`-c` (either `--config x` or `--config=x`), or "". */
@@ -155,7 +157,10 @@ function pnpmRun(args: readonly string[]): RunName | undefined {
   return undefined;
 }
 
-/** The run that a command line, as words, is: a launcher and its arguments. */
+/**
+ * The run that a command line, as words, is: a launcher and its arguments. A program it knows
+ * here is one {@link classify} must let through too: it's on {@link RUN_PROGRAMS}.
+ */
 function commandRun(all: readonly string[]): RunName | undefined {
   for (const [index, word] of all.entries()) {
     const name = program(word);
