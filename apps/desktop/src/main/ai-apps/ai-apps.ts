@@ -1,37 +1,21 @@
-import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { AI_CLIENT_IDS, type AiClientId, clientOf } from "../../shared/ai-clients/index.js";
-import { UNCLAIMED_KEY_MS } from "../../shared/ipc/mcp.js";
-import { type CredentialStore, mcpCredentialKey } from "../credential-store.js";
+import { type FileCredentialStore, mcpCredentialKey } from "../credential-store.js";
 import type { JsonStore } from "../json-store.js";
 import type { McpApp } from "./mcp-server.js";
-
-/** Wrong keys in a minute before each further wrong key's answer is held back. */
-const FAILURES_BEFORE_DELAY = 3;
-/**
- * How long a wrong key's answer then waits, doubling with each, up to {@link MAX_DELAY_MS}: a
- * caller hammering the server is slowed, and a connection is never held open for long.
- */
-const FIRST_DELAY_MS = 250;
-const MAX_DELAY_MS = 2_000;
-const FAILURE_WINDOW_MS = 60_000;
-/**
- * The most wrong keys' answers held back at once (S28, #794): beyond it, a wrong key is answered
- * at once, so a flood of them holds nothing open. A right key is never held back.
- */
-const MAX_HELD_BACK = 16;
 
 /** The longest app name, as the AI contract takes it ("AI (‹app›): …"). */
 const NAME_MAX = 80;
 
 /**
  * Which kind of app it is (`AI_CLIENTS`, #980), and so how it reaches Webforge: through a bridge
- * that checks it's Webforge before it sends its key, or directly, sending its key to whatever
- * answers at the address (ADR 0021).
+ * that checks it's Webforge before it sends anything, or directly, to whatever answers at the
+ * address (ADR 0021).
  */
 export type AppKind = AiClientId;
 
-/** A paired AI app, as Preferences › AI apps lists it: never its key. */
+/** A paired AI app, as AI apps lists it. No app has a key (AIA-19, ADR 0021's amendment). */
 export type PairedApp = {
   readonly id: string;
   /** The name the person gave it, cleaned. */
@@ -39,8 +23,14 @@ export type PairedApp = {
   /** How it connects; left out by builds before #794, and then taken as `other`. */
   readonly kind?: AppKind;
   readonly pairedAt: number;
-  /** When it first connected with its key; `null` while the key waits to be used. */
+  /** When it first connected; `null` until then. A pairing waits for it as long as it's listed. */
   readonly claimedAt: number | null;
+  /**
+   * An app that connects directly, paired with a key before AIA-19 (#2653): its setup still sends
+   * to the address without its id, so its requests come as *Unlisted AI app*, and its row says to
+   * add it again. Set by {@link AiApps.upgrade}.
+   */
+  readonly addedWithKey?: true;
 };
 
 const pairedAppSchema = z.strictObject({
@@ -49,6 +39,7 @@ const pairedAppSchema = z.strictObject({
   kind: z.enum(AI_CLIENT_IDS).exactOptional(),
   pairedAt: z.number().int().nonnegative(),
   claimedAt: z.number().int().nonnegative().nullable(),
+  addedWithKey: z.literal(true).exactOptional(),
 });
 
 /** The paired apps (`<userData>/ai-apps.json`), and the port they reach Webforge on. */
@@ -64,6 +55,11 @@ export const aiAppsFileSchema = z.strictObject({
    * person has seen it in AI apps, so a warning shown once at start isn't lost.
    */
   moved: z.boolean().exactOptional(),
+  /**
+   * Every key kept from before AIA-19 is gone (#2653): set once {@link AiApps.upgrade} has
+   * rewritten them all, so later starts don't read the keychain for them again.
+   */
+  keyless: z.literal(true).exactOptional(),
 });
 
 /** See {@link aiAppsFileSchema}. */
@@ -72,14 +68,27 @@ export type AiAppsFile = z.infer<typeof aiAppsFileSchema>;
 /** An empty {@link AiAppsFile}. */
 export const NO_AI_APPS: AiAppsFile = { version: 1, apps: [], enabled: false, port: null };
 
-/** What the credential store keeps of an app: its key's hash and its server proof, never the key. */
-const secretSchema = z.strictObject({ keyHash: z.string(), proof: z.string() });
+/**
+ * What the credential store keeps of an app: the server proof its bridge checks Webforge by, for
+ * an app whose kind checks it. A key's hash, kept before AIA-19, is read only to be removed.
+ */
+const secretSchema = z.strictObject({ proof: z.string(), keyHash: z.string().exactOptional() });
+type Secret = z.infer<typeof secretSchema>;
 
-/** A new pairing: the app, its key (shown once), and the proof its bridge checks Webforge by. */
+/** The secret `stored` holds, or `null` if there's none or it isn't one. */
+function secretFrom(stored: string | null): Secret | null {
+  if (stored === null) return null;
+  try {
+    return secretSchema.parse(JSON.parse(stored));
+  } catch {
+    return null;
+  }
+}
+
+/** A new pairing: the app, and the proof its bridge checks Webforge by, for a kind that has one. */
 export type NewPairing = {
   readonly app: PairedApp;
-  readonly key: string;
-  readonly proof: string;
+  readonly proof: string | null;
 };
 
 /**
@@ -91,21 +100,24 @@ export type Pairing =
   | ({ readonly status: "paired" } & NewPairing)
   | { readonly status: "name-empty" | "name-taken" };
 
-/** The paired AI apps (4.9, ADR 0021). */
+/** The paired AI apps (4.9, ADR 0021 and its amendment, AIA-19). */
 export type AiApps = {
-  /** The paired apps, those whose key waited too long left out (and removed). */
+  /** The paired apps. None lapses: a pairing waits until the person removes it (#2651). */
   list(): Promise<readonly PairedApp[]>;
+  /** The paired app with id `id`, as the server names its requests; undefined if none is. */
+  find(id: string): Promise<McpApp | undefined>;
   /**
-   * Pairs an app named `name` (the person's name for it, cleaned), with a new key and proof, unless
-   * the name is empty or another app's.
+   * Pairs an app named `name` (the person's name for it, cleaned), with a new id, and a new proof
+   * for a kind whose bridge checks the server, unless the name is empty or another app's.
    */
   add(name: string, kind: AppKind): Promise<Pairing>;
   remove(id: string): Promise<void>;
+  /** App `id` has connected: its first connection claims its pairing, once. */
+  connected(id: string): Promise<void>;
   /**
-   * Removes the apps that send their key to whatever answers at the address (`other`), with their
-   * keys, and records that the port moved (S27): a program that took the old port may have been
-   * sent their keys. Claude Desktop's bridge checks it's Webforge first, so its key never went.
-   * Resolves to the ids removed.
+   * Removes the apps that connect directly, and records that the port moved (S27): their address
+   * is stale, so they have to be added again. Claude Desktop's bridge checked the server before it
+   * sent anything, so it stays. Resolves to the ids removed.
    */
   movedFrom(): Promise<readonly string[]>;
   /** Whether the port moved since the person last saw AI apps. */
@@ -113,13 +125,12 @@ export type AiApps = {
   /** The person has seen that the port moved. */
   seenMoved(): Promise<void>;
   /**
-   * The app `key` belongs to, if any: compared by hash, in constant time. Its first use claims
-   * it; a key not used within {@link UNCLAIMED_KEY_MS} is revoked. A right key is always
-   * accepted at once. After a few wrong keys in a minute, each further wrong key's answer is held
-   * back a little longer, up to {@link MAX_DELAY_MS}: no caller can lock the paired apps out, as a
-   * refusal of right keys would let any program on the computer do (#746 review).
+   * Removes every key kept from before AIA-19 (#2653), once: a proof is kept without its key's
+   * hash, and an app that connects directly keeps nothing, and is marked `addedWithKey`. An entry
+   * that can't be read or rewritten is left for the next start. Never rejects: AI apps starts
+   * whatever came of it.
    */
-  authenticate(key: string): Promise<McpApp | undefined>;
+  upgrade(): Promise<void>;
   /** The server proof of app `id`, which its bridge checks (ADR 0021); `null` if none. */
   proofOf(id: string): Promise<string | null>;
   /** Whether *AI apps* is on. */
@@ -140,15 +151,13 @@ export function cleanAppName(name: string): string {
     .trim();
 }
 
-const hashOf = (key: string) => createHash("sha256").update(key, "utf8").digest();
-
-/** 256 random bits, base64url: a key or a proof. */
+/** 256 random bits, base64url: a proof. */
 const secret = () => randomBytes(32).toString("base64url");
 
 /**
- * `store`, read once and then kept in memory (S28, #794): every authentication and challenge reads
- * the apps, and a flood of them shouldn't queue behind the disk. Every change goes through here,
- * so what's kept is what's written.
+ * `store`, read once and then kept in memory (S28, #794): every request and challenge looks up its
+ * app, and a flood of them shouldn't queue behind the disk. Every change goes through here, so
+ * what's kept is what's written.
  */
 function cached(store: JsonStore<AiAppsFile>): JsonStore<AiAppsFile> {
   let kept: AiAppsFile | undefined;
@@ -174,35 +183,21 @@ function cached(store: JsonStore<AiAppsFile>): JsonStore<AiAppsFile> {
   };
 }
 
-/** The paired apps in `store`, their secrets in `credentials`. */
+/** The paired apps in `store`, their proofs in `credentials`. */
 export function createAiApps(
   store: JsonStore<AiAppsFile>,
-  credentials: CredentialStore,
+  credentials: FileCredentialStore,
   now: () => number = Date.now,
-  sleep: (ms: number) => Promise<void> = (ms) =>
-    new Promise((resolve) => {
-      setTimeout(resolve, ms);
-    }),
 ): AiApps {
   const file = cached(store);
   /** Each app's secret, read once: the store decrypts on every read. */
-  const secrets = new Map<string, z.infer<typeof secretSchema> | null>();
+  const secrets = new Map<string, Secret | null>();
   const secretOf = async (id: string) => {
-    if (!secrets.has(id)) {
-      const stored = await credentials.get(mcpCredentialKey(id));
-      let parsed: z.infer<typeof secretSchema> | null = null;
-      try {
-        parsed = stored === null ? null : secretSchema.parse(JSON.parse(stored));
-      } catch {
-        parsed = null;
-      }
-      secrets.set(id, parsed);
-    }
+    if (!secrets.has(id)) secrets.set(id, secretFrom(await credentials.get(mcpCredentialKey(id))));
     return secrets.get(id) ?? null;
   };
 
-  const expired = (app: PairedApp) =>
-    app.claimedAt === null && now() - app.pairedAt > UNCLAIMED_KEY_MS;
+  const list = async () => (await file.read()).apps;
 
   const remove = async (id: string) => {
     secrets.delete(id);
@@ -214,34 +209,52 @@ export function createAiApps(
     );
   };
 
-  const list = async () => {
-    const { apps } = await file.read();
-    for (const app of apps.filter(expired)) await remove(app.id);
-    return apps.filter((app) => !expired(app));
-  };
+  /** Changes app `id` as `change` says, if it's still listed. */
+  const change = (id: string, edit: (app: PairedApp) => PairedApp | undefined) =>
+    file.update((current) => {
+      let changed = false;
+      const apps = current.apps.map((app) => {
+        if (app.id !== id) return app;
+        const next = edit(app);
+        if (next === undefined) return app;
+        changed = true;
+        return next;
+      });
+      return changed ? { ...current, apps } : undefined;
+    });
 
-  /** Wrong keys since `since`: a count, which a flood of them can't grow past a number (S28). */
-  let failures = { since: Number.NEGATIVE_INFINITY, count: 0 };
-  /** Wrong keys whose answers are being held back now. */
-  let heldBack = 0;
-  /** A wrong key: counted, and its answer held back once there have been a few in a minute. */
-  const failed = async () => {
-    const at = now();
-    if (at - failures.since >= FAILURE_WINDOW_MS) failures = { since: at, count: 0 };
-    failures.count += 1;
-    const over = failures.count - FAILURES_BEFORE_DELAY;
-    if (over < 0 || heldBack >= MAX_HELD_BACK) return undefined;
-    heldBack += 1;
-    try {
-      await sleep(Math.min(FIRST_DELAY_MS * 2 ** over, MAX_DELAY_MS));
-    } finally {
-      heldBack -= 1;
+  /** One app's key removed (#2653): its proof kept without it, or nothing kept for a direct app. */
+  const upgradeOne = async (app: PairedApp) => {
+    const key = mcpCredentialKey(app.id);
+    if (!clientOf(app.kind).verifiesServer) {
+      // Only a build before AIA-19 kept anything for an app that connects directly: its key's
+      // hash. Whether it can be read or not, the app was added with a key.
+      if (!(await credentials.has(key))) return;
+      await credentials.delete(key);
+      secrets.delete(app.id);
+      await change(app.id, (each) => ({ ...each, addedWithKey: true }));
+      return;
     }
-    return undefined;
+    const stored = await credentials.get(key);
+    // `get` says the same for a secret it can't read now as for none. Claude Desktop always has its
+    // proof, so one not read waits for the next start.
+    if (stored === null) throw new Error("unread");
+    const parsed = secretFrom(stored);
+    // Not one this build can read, or already without a key: left as it is.
+    if (parsed?.keyHash === undefined) return;
+    const kept = { proof: parsed.proof };
+    // Removed while its secret was read: nothing is written back for it.
+    if (!(await list()).some((each) => each.id === app.id)) return;
+    await credentials.set(key, JSON.stringify(kept));
+    secrets.set(app.id, kept);
   };
 
   return {
     list,
+    async find(id) {
+      const app = (await list()).find((each) => each.id === id);
+      return app === undefined ? undefined : { id: app.id, name: app.name };
+    },
     async add(name, kind) {
       const cleaned = cleanAppName(name);
       if (cleaned === "") return { status: "name-empty" };
@@ -256,16 +269,27 @@ export function createAiApps(
         pairedAt: now(),
         claimedAt: null,
       };
-      const pairing = { app, key: secret(), proof: secret() };
-      const stored = { keyHash: hashOf(pairing.key).toString("base64url"), proof: pairing.proof };
-      await credentials.set(mcpCredentialKey(app.id), JSON.stringify(stored));
-      secrets.set(app.id, stored);
+      // Only a bridge that checks the server has a proof to check it by.
+      const proof = clientOf(kind).verifiesServer ? secret() : null;
+      if (proof !== null) {
+        await credentials.set(mcpCredentialKey(app.id), JSON.stringify({ proof }));
+        secrets.set(app.id, { proof });
+      }
       await file.update((current) => ({ ...current, apps: [...current.apps, app] }));
-      return { status: "paired", ...pairing };
+      return { status: "paired", app, proof };
     },
     remove,
+    async connected(id) {
+      // Looked up in memory first: an update goes to the disk, and every new session calls this.
+      const app = (await list()).find((each) => each.id === id);
+      if (app === undefined || app.claimedAt !== null) return;
+      const at = now();
+      await change(id, (each) =>
+        each.claimedAt === null ? { ...each, claimedAt: at } : undefined,
+      );
+    },
     async movedFrom() {
-      const direct = (await file.read()).apps.filter((app) => !clientOf(app.kind).verifiesServer);
+      const direct = (await list()).filter((app) => !clientOf(app.kind).verifiesServer);
       for (const app of direct) await remove(app.id);
       await file.update((current) =>
         current.moved === true ? undefined : { ...current, moved: true },
@@ -282,25 +306,28 @@ export function createAiApps(
         return rest;
       });
     },
-    async authenticate(key) {
-      const hash = hashOf(key);
-      for (const app of await list()) {
-        const stored = await secretOf(app.id);
-        const known = stored === null ? null : Buffer.from(stored.keyHash, "base64url");
-        if (known === null || known.length !== hash.length || !timingSafeEqual(known, hash)) {
-          continue;
+    async upgrade() {
+      try {
+        const current = await file.read();
+        if (current.keyless === true) return;
+        let left = false;
+        for (const app of current.apps) {
+          try {
+            await upgradeOne(app);
+          } catch {
+            // The keychain couldn't be read or written: this one waits for the next start. Nothing
+            // of it is logged.
+            left = true;
+          }
         }
-        if (app.claimedAt === null) {
-          await file.update((current) => ({
-            ...current,
-            apps: current.apps.map((each) =>
-              each.id === app.id ? { ...each, claimedAt: now() } : each,
-            ),
-          }));
+        if (!left) {
+          await file.update((latest) =>
+            latest.keyless === true ? undefined : { ...latest, keyless: true },
+          );
         }
-        return { id: app.id, name: app.name };
+      } catch {
+        // The apps file couldn't be read or written: the next start tries again.
       }
-      return failed();
     },
     async proofOf(id) {
       return (await secretOf(id))?.proof ?? null;

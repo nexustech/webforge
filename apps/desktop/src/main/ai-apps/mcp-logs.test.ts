@@ -1,6 +1,8 @@
+import { randomUUID } from "node:crypto";
 import { request } from "node:http";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { PROOF_PATH } from "@webforge/mcp-bridge";
 import { usablePort } from "@webforge/publish/ports";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AiResponse } from "../../shared/ipc/ai.js";
@@ -12,8 +14,9 @@ import { createMcpServer, type McpApp } from "./mcp-server.js";
 
 /** What an AI app sends and gets back here: it must reach no log, console or crash report. */
 const MARKER = "zzMarker49zz";
-const CLAUDE: McpApp = { id: "app-1", name: "Claude" };
-const KEY = "k".repeat(43);
+const CLAUDE: McpApp = { id: "6f1c1b8e-6a43-4f53-9a0b-4a4f8f3c2d11", name: "Claude" };
+/** Claude's own address's path, which names it (AIA-19). */
+const CLAUDE_PATH = `${MCP_PATH}/${CLAUDE.id}`;
 
 /** Everything written: the log sink's lines, the console's, and errors nobody caught. */
 let written: string[] = [];
@@ -50,20 +53,19 @@ const answers: (() => AiResponse)[] = [
   },
 ];
 
-/** A raw request to the listener, for what an SDK client never sends. */
-function raw(headers: Record<string, string>, body: string): Promise<number> {
+/** A raw request to the listener at `path`, for what an SDK client never sends. */
+function raw(path: string, body: string): Promise<number> {
   return new Promise((resolve, reject) => {
     const req = request(
       {
         host: MCP_HOST,
         port: listener.port,
-        path: MCP_PATH,
+        path,
         method: "POST",
         headers: {
           host: `${MCP_HOST}:${listener.port}`,
           "content-type": "application/json",
           accept: "application/json, text/event-stream",
-          ...headers,
         },
       },
       (res) => {
@@ -87,8 +89,11 @@ describe("what AI apps send and get, kept out of the logs (4.9, security review)
     listener = await startMcpListener({
       // A port the MCP client's fetch reaches: never one it refuses (#1492).
       port: await usablePort(),
-      authenticate: async (key) => (key === KEY ? CLAUDE : undefined),
+      appOf: async (id) => (id === CLAUDE.id ? CLAUDE : undefined),
+      unlisted: { id: "unlisted", name: "Unlisted AI app" },
       proofOf: async () => null,
+      connected: () => undefined,
+      notPaired: "Not paired",
       serverFor: (app) =>
         createMcpServer({ name: "Webforge", version: "1" }, app, (asked) =>
           limits.ask(app.id, asked),
@@ -96,9 +101,9 @@ describe("what AI apps send and get, kept out of the logs (4.9, security review)
     });
     const client = new Client({ name: "test", version: "1" });
     await client.connect(
-      new StreamableHTTPClientTransport(new URL(`http://${MCP_HOST}:${listener.port}${MCP_PATH}`), {
-        requestInit: { headers: { authorization: `Bearer ${KEY}` } },
-      }),
+      new StreamableHTTPClientTransport(
+        new URL(`http://${MCP_HOST}:${listener.port}${CLAUDE_PATH}`),
+      ),
     );
 
     const results = [];
@@ -111,11 +116,12 @@ describe("what AI apps send and get, kept out of the logs (4.9, security review)
     }
     await client.callTool({ name: MARKER, arguments: {} }).catch(() => undefined);
     await client.close();
-    // What no client sends: a wrong key, a body over the cap, one that isn't JSON.
-    const wrongKey = `${MARKER}${"x".repeat(43 - MARKER.length)}`;
-    await raw({ authorization: `Bearer ${wrongKey}` }, `{"x":"${MARKER}"}`);
-    await raw({ authorization: `Bearer ${KEY}` }, `${MARKER}`.repeat(200_000));
-    await raw({ authorization: `Bearer ${KEY}` }, `{${MARKER}`);
+    // What no client sends: an app it doesn't have, a challenge for one, a body over the cap, one
+    // that isn't JSON.
+    expect(await raw(`${MCP_PATH}/${randomUUID()}`, `{"x":"${MARKER}"}`)).toBe(404);
+    expect(await raw(PROOF_PATH, JSON.stringify({ app: MARKER, nonce: "n".repeat(43) }))).toBe(404);
+    expect(await raw(CLAUDE_PATH, `${MARKER}`.repeat(200_000))).toBe(413);
+    expect(await raw(CLAUDE_PATH, `{${MARKER}`)).toBe(400);
     await new Promise((resolve) => setTimeout(resolve, 50));
 
     // The app got its answers: the marker went through, as it should.

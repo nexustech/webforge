@@ -16,7 +16,6 @@
   "dependencies": {
     "@webforge/help": "workspace:*",
     "@webforge/i18n": "workspace:*",
-    "@webforge/mcp-bridge": "workspace:*",
     "@webforge/templates": "workspace:*",
     "@webforge/themes": "workspace:*",
     "fflate": "0.8.3",

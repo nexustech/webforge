@@ -2,7 +2,12 @@ import { randomInt } from "node:crypto";
 import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { t } from "@webforge/i18n/main";
 import { isMainTool, type MainToolName } from "../../shared/ai-tools.js";
-import { type AiRequest, type AiResponse, ASSISTANT_APP_ID } from "../../shared/ipc/ai.js";
+import {
+  type AiRequest,
+  type AiResponse,
+  ASSISTANT_APP_ID,
+  UNLISTED_APP_ID,
+} from "../../shared/ipc/ai.js";
 import { logFailure } from "../log.js";
 import type { SiteBriefs } from "../site/site-brief.js";
 import { recordUsage } from "../usage/usage.js";
@@ -241,9 +246,10 @@ export function createMcpService(options: McpServiceOptions): McpService {
     signal: AbortSignal | undefined,
     late: (response: AiResponse) => void,
   ) => {
-    // A paired app's command names it, and says whether it works without asking (5.35, UA-2).
+    // A paired app's command names it, and says whether it works without asking (5.35, UA-2). An
+    // unlisted app's names no paired app: it always asks (AIA-19).
     const asked: AiRequest =
-      request.kind === "command" && app.id !== ASSISTANT_APP_ID
+      request.kind === "command" && app.id !== ASSISTANT_APP_ID && app.id !== UNLISTED_APP_ID
         ? {
             ...request,
             appId: app.id,
@@ -302,7 +308,6 @@ export function createMcpService(options: McpServiceOptions): McpService {
   /**
    * A paired app's server proof, looked up only for an app in the list: a caller naming made-up
    * ids reaches neither the credential store nor its cache, which would grow with each (ADR 0021).
-   * Not an app whose key waited too long, either, though its secret is still known.
    */
   const proofOf = async (id: string) =>
     (await apps.list()).some((app) => app.id === id) ? apps.proofOf(id) : null;
@@ -310,14 +315,20 @@ export function createMcpService(options: McpServiceOptions): McpService {
   const listenOn = async (port: number) => {
     // The server and its listener, with the MCP SDK and the commands' catalogue, load once AI apps
     // are on, not with main at start-up (#892).
-    const [{ startMcpListener }, { createMcpServer }] = await Promise.all([
+    const [{ startMcpListener }, { createMcpServer, unlistedApp }] = await Promise.all([
       import("./mcp-listener.js"),
       import("./mcp-server.js"),
     ]);
     return (options.listen ?? startMcpListener)({
       port,
-      authenticate: (key) => apps.authenticate(key),
+      appOf: (id) => apps.find(id),
+      unlisted: unlistedApp(),
       proofOf,
+      // An app that isn't listed, the unlisted one included, claims nothing.
+      connected: (app) => {
+        void apps.connected(app.id).catch(() => undefined);
+      },
+      notPaired: t("aiApps.notPaired"),
       serverFor: (app) => createMcpServer(options.info, app, askFor(app)),
     });
   };
@@ -332,8 +343,8 @@ export function createMcpService(options: McpServiceOptions): McpService {
         listener = await listenOn(port);
         if (port !== remembered) await apps.setPort(port);
         if (remembered !== null && port !== remembered) {
-          // Whatever took the old port may have been sent the keys of apps that connect directly:
-          // they're revoked, and the person is told (S27).
+          // Whatever took the old port may have been sent the requests of apps that connect
+          // directly: they're removed, and the person is told (S27).
           for (const id of await apps.movedFrom()) limits.forget(id);
         }
         return;
@@ -352,6 +363,9 @@ export function createMcpService(options: McpServiceOptions): McpService {
 
   return {
     async start() {
+      // Pairings made with a key are brought up to date in the background: never in the way of
+      // the server starting (AIA-19).
+      void apps.upgrade();
       if (await apps.enabled()) await open();
     },
     async setEnabled(enabled) {

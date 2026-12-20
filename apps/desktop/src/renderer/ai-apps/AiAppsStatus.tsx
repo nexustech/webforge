@@ -24,7 +24,12 @@ function shownOf(status: McpStatus | undefined, at: number): Shown & { readonly 
   const working = apps.filter((app) => app.unaskedUntil !== null && app.unaskedUntil > at);
   const ends = Math.min(...working.map((app) => app.unaskedUntil ?? Number.POSITIVE_INFINITY));
   return {
-    connected: apps.filter((app) => app.connected).map((app) => app.name),
+    // Anything connected that no listed app's address or extension names, too (AIA-19): the owner
+    // chose to see it ("Yes, show it", #2653).
+    connected: [
+      ...apps.filter((app) => app.connected).map((app) => app.name),
+      ...(status?.unlisted === true ? [t("aiApps.unlisted")] : []),
+    ],
     unasked: working.map((app) => app.name),
     ...(Number.isFinite(ends) ? { ends } : {}),
   };
@@ -32,9 +37,10 @@ function shownOf(status: McpStatus | undefined, at: number): Shown & { readonly 
 
 /**
  * The title bar's sign that an AI app is connected (F-AI-1, 4.9): nothing while none is; while one
- * is, its name, and a click opens AI apps, where it can be removed. While an app works without
- * asking on the open site (5.35, UA-2), its icon and its name say so, until that ends. It looks
- * every {@link INDICATOR_EVERY_MS}, and again the moment AI apps closes (#1615).
+ * is, its name, and a click opens AI apps, where it can be removed; a program no listed app names
+ * shows as *Unlisted AI app* (AIA-19). While an app works without asking on the open site (5.35,
+ * UA-2), its icon and its name say so, until that ends. It looks every {@link INDICATOR_EVERY_MS},
+ * and again the moment AI apps closes (#1615).
  */
 export function AiAppsStatus({ mcp, onOpen, now = Date.now }: AiAppsStatusProps) {
   const [shown, setShown] = useState<Shown>({ connected: [], unasked: [] });

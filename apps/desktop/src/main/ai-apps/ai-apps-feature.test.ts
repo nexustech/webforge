@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { aiInternalChannels } from "../../shared/ipc/ai.js";
 import { mcpChannels } from "../../shared/ipc/mcp.js";
 import type { SaveVersionResult } from "../../shared/ipc/versions.js";
-import type { CredentialStore } from "../credential-store.js";
+import type { FileCredentialStore } from "../credential-store.js";
 import { fakeIpc, trustedSender } from "../fake-ipc.test-helper.js";
 import { type AiAppsFeatureDeps, aiAppsFeature } from "./ai-apps-feature.js";
 import type { McpServiceOptions } from "./mcp-service.js";
@@ -58,7 +58,7 @@ function setUp(open: boolean, saved: SaveVersionResult = { status: "skipped" }) 
       staleReason: () => undefined,
       current: () => (open ? { sessionId: OPENING } : null),
     },
-    credentials: {} as CredentialStore,
+    credentials: {} as FileCredentialStore,
     templates: () => [],
     versions: { saveVersionBefore },
     shell: () => ({ openPath: vi.fn(), showItemInFolder: vi.fn(), openExternal: vi.fn() }),

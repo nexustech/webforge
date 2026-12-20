@@ -287,9 +287,9 @@ The kinds of AI app the person can pair in AI apps (4.9, #980), such as Claude D
 
 1. **A module in `apps/desktop/src/shared/ai-clients/`** exports an `AiClient`:
    - its `id`, kept as the paired app's kind, so never renamed;
-   - whether it `verifiesServer` (checks it's Webforge before it sends its key, as Claude Desktop's extension does);
+   - whether it `verifiesServer` (checks it's Webforge before it sends anything, as Claude Desktop's extension does; Webforge then names it by that check, and an app that doesn't is named by its own address, `/mcp/<id>`, AIA-19);
    - its label, default name and hint for _Which app?_;
-   - and, where it has them, its setup `steps`, something to `copy` besides the key, an `install` button and what each outcome says, and a `note` on where the key goes.
+   - and, where it has them, its setup `steps` or `setup` (numbered steps made from its own address), something to `copy` (its address, or a command made from it), an `install` button and what each outcome says, and a `note` on where what it copies goes.
 
    The dialog shows each part it has, and adds the risk line for an app that doesn't verify the server.
 2. **Its entry in `AI_CLIENTS` and `AI_CLIENT_IDS`** (`shared/ai-clients/index.ts`). `AI_CLIENTS`' order is _Which app?_'s.

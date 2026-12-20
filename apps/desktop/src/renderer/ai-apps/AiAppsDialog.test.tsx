@@ -3,9 +3,15 @@ import { act, cleanup, render, screen, waitFor, within } from "@testing-library/
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { McpStatus } from "../../shared/ipc/mcp.js";
-import type { ShellKind } from "../../shared/mcp-setup.js";
 import { AiAppsDialog } from "./AiAppsDialog.js";
-import { ADDED_ID, ADDRESS, CLAUDE, fakeMcp, KEY, statusOf } from "./fake-mcp.test-helper.js";
+import {
+  ADDED_ADDRESS,
+  ADDED_ID,
+  ADDRESS,
+  CLAUDE,
+  fakeMcp,
+  statusOf,
+} from "./fake-mcp.test-helper.js";
 import { STATUS_EVERY_MS } from "./pairing-state.js";
 
 afterEach(() => {
@@ -16,28 +22,50 @@ afterEach(() => {
 function setUp(
   start: Partial<McpStatus> = {},
   extra: {
-    readonly shell?: ShellKind;
     readonly now?: () => number;
     readonly siteOpen?: boolean;
   } = {},
 ) {
   const fake = fakeMcp(start);
   const copyText = vi.fn(async () => null);
-  const copySecret = vi.fn(async () => null);
   const notify = vi.fn();
   render(
     <AiAppsDialog
       open
       mcp={fake.mcp}
       copyText={copyText}
-      copySecret={copySecret}
       notify={notify}
       onClose={() => undefined}
       {...extra}
     />,
   );
   const dialog = () => within(screen.getByRole("dialog", { name: "AI Apps" }));
-  return { ...fake, copyText, copySecret, notify, dialog, user: userEvent.setup({ delay: null }) };
+  return { ...fake, copyText, notify, dialog, user: userEvent.setup({ delay: null }) };
+}
+
+/** The panel of the app just added, by its name. */
+const addedPanel = (dialog: () => ReturnType<typeof within>, name: string) =>
+  dialog().getByRole("region", { name: `“${name}” is added` });
+
+/** No key anywhere in the dialog (AIA-19): no Key label, nothing named a key, no key's text. */
+function expectNoKey(dialog: () => ReturnType<typeof within>) {
+  expect(dialog().queryByText("Key")).toBeNull();
+  expect(dialog().queryByRole("button", { name: /key/i })).toBeNull();
+  const text = screen.getByRole("dialog", { name: "AI Apps" }).textContent ?? "";
+  expect(text).not.toMatch(/\bkey\b/i);
+  expect(text).not.toMatch(/Bearer|WEBFORGE_KEY/);
+}
+
+/** Adds an app of the kind labelled `kind` by its own name, or `name` for one with none. */
+async function add(
+  { dialog, user }: ReturnType<typeof setUp>,
+  kind: string,
+  name?: string,
+): Promise<void> {
+  await user.click(await dialog().findByRole("button", { name: "Add AI App…" }));
+  await user.click(dialog().getByRole("radio", { name: kind }));
+  if (name !== undefined) await user.type(dialog().getByRole("textbox", { name: "Name" }), name);
+  await user.click(dialog().getByRole("button", { name: "Add" }));
 }
 
 describe("an app working without asking, in AI apps (5.35, UA-2)", () => {
@@ -76,11 +104,15 @@ describe("AI apps says where what an app reads goes (#1747, UR-7)", () => {
     "An app you add reads your site's content to work on it, and may send what it reads to the company that makes it. What it reads goes from Webforge to the app on this computer, not to the makers of Webforge.";
   const PEOPLE =
     "If your site holds other people's details, such as names in testimonials, staff or contact details, an app may read them. Only add an app you trust with your site.";
+  // No key (AIA-19): what any program on the computer can do while it's on.
+  const ANY_PROGRAM =
+    "While this is on, any program on this computer can read and change the site you have open, without being added here. While one is connected, the title bar shows it as Unlisted AI app, and Webforge asks you before each of its changes.";
 
   it("before any app is added, with AI apps off", async () => {
     const { dialog } = setUp({ enabled: false, address: null, apps: [] });
     await waitFor(() => expect(dialog().getByText(SENT)).toBeTruthy());
     expect(dialog().getByText(PEOPLE)).toBeTruthy();
+    expect(dialog().getByText(ANY_PROGRAM)).toBeTruthy();
     // Add AI App… can't be used while it's off: the step that works now (UI rules §8.1).
     expect(
       dialog().getByText("No AI apps yet. Turn on “Let AI apps connect”, then add one."),
@@ -92,6 +124,7 @@ describe("AI apps says where what an app reads goes (#1747, UR-7)", () => {
     await waitFor(() => expect(dialog().getByText("Claude")).toBeTruthy());
     expect(dialog().getByText(SENT)).toBeTruthy();
     expect(dialog().getByText(PEOPLE)).toBeTruthy();
+    expect(dialog().getByText(ANY_PROGRAM)).toBeTruthy();
   });
 });
 
@@ -117,7 +150,6 @@ describe("AI apps (4.9)", () => {
         open={open}
         mcp={fake.mcp}
         copyText={vi.fn(async () => null)}
-        copySecret={vi.fn(async () => null)}
         notify={vi.fn()}
         onClose={() => undefined}
       />
@@ -140,11 +172,23 @@ describe("AI apps (4.9)", () => {
     await user.type(name, "My laptop{Enter}");
 
     expect(mcp.add).toHaveBeenCalledWith("My laptop", "claude");
-    expect(await dialog().findByText(KEY)).toBeTruthy();
+    expect(await dialog().findByRole("region", { name: "“My laptop” is added" })).toBeTruthy();
   });
 
-  it("adds Claude Desktop, with its key once to copy and its extension to install", async () => {
-    const { dialog, mcp, copySecret, user } = setUp();
+  it("says an app added with a key before this version is to be added again, whatever its connection (#2653)", async () => {
+    const { dialog } = setUp({ apps: [{ ...CLAUDE, connected: true, addedWithKey: true }] });
+    expect(
+      await dialog().findByText(
+        "Added before this version: remove it and add it again to see when it connects",
+      ),
+    ).toBeTruthy();
+    // It connects as Unlisted AI app now: its row can't say it's connected.
+    expect(dialog().queryByText("Connected")).toBeNull();
+  });
+
+  it("adds Claude Desktop, with its two steps and its extension to install, and no key", async () => {
+    const set = setUp();
+    const { dialog, mcp, user } = set;
     await user.click(await dialog().findByRole("button", { name: "Add AI App…" }));
     // Claude Desktop first, named so already.
     expect(
@@ -157,16 +201,21 @@ describe("AI apps (4.9)", () => {
     await user.click(dialog().getByRole("button", { name: "Add" }));
 
     expect(mcp.add).toHaveBeenCalledWith("Claude Desktop", "claude");
-    expect(await dialog().findByText(KEY)).toBeTruthy();
-    // The extension holds the address: none to copy.
-    // Its panel has none: only the line under the switch shows it (#1624).
-    expect(
-      within(dialog().getByRole("region", { name: /is added$/ })).queryByText(ADDRESS),
-    ).toBeNull();
-    expect(dialog().getByText(/paste the key into Key/)).toBeTruthy();
-    await user.click(dialog().getByRole("button", { name: "Copy the key" }));
-    expect(copySecret).toHaveBeenCalledWith(KEY);
-    await user.click(dialog().getByRole("button", { name: "Install in Claude Desktop" }));
+    const panel = within(
+      await dialog().findByRole("region", { name: "“Claude Desktop” is added" }),
+    );
+    expect(panel.getAllByRole("listitem").map((step) => step.textContent)).toEqual([
+      "Choose Install in Claude Desktop. Claude Desktop opens the extension.",
+      "In Claude Desktop, install the extension.",
+    ]);
+    // The extension holds the address: none to copy in its panel, only under the switch (#1624).
+    expect(panel.queryByText(ADDRESS)).toBeNull();
+    expect(panel.queryByRole("button", { name: /^Copy/ })).toBeNull();
+    // It checks it's Webforge it talks to: no risk to tell.
+    expect(panel.queryByText(/another program on this computer could answer/)).toBeNull();
+    expectNoKey(dialog);
+
+    await user.click(panel.getByRole("button", { name: "Install in Claude Desktop" }));
     expect(mcp.install).toHaveBeenCalledWith(ADDED_ID);
     await waitFor(() =>
       expect(
@@ -182,18 +231,19 @@ describe("AI apps (4.9)", () => {
     await user.click(dialog().getByRole("button", { name: "Install in Claude Desktop" }));
     expect(await dialog().findByText(/Nothing opened the extension/)).toBeTruthy();
 
-    // Its key waited too long, and it went: adding it again is what helps, not trying again.
+    // Removed meanwhile: adding it again is what helps, not trying again.
     mcp.install.mockResolvedValueOnce({ status: "unknown" });
     await user.click(dialog().getByRole("button", { name: "Install in Claude Desktop" }));
     expect(
       await dialog().findByText(
-        "Its key wasn't used within 5 minutes, so “Claude Desktop” was removed. Add it again, then install its new extension.",
+        "“Claude Desktop” isn't in AI apps any more. Add it again, then install its new extension.",
       ),
     ).toBeTruthy();
   });
 
-  it("adds another app, showing its key once to copy, with the address to give it", async () => {
-    const { dialog, mcp, copyText, copySecret, user } = setUp();
+  it("adds another app, with its own address to give it, and no key (AIA-19)", async () => {
+    const set = setUp();
+    const { dialog, mcp, copyText, user } = set;
     await user.click(await dialog().findByRole("button", { name: "Add AI App…" }));
     expect(
       dialog().getByText("The app will read and change the sites you open in Webforge."),
@@ -204,162 +254,149 @@ describe("AI apps (4.9)", () => {
     await user.click(dialog().getByRole("button", { name: "Add" }));
 
     expect(mcp.add).toHaveBeenCalledWith("Cursor", "other");
-    expect(await dialog().findByText(KEY)).toBeTruthy();
-    // Its panel's own address row, as well as the line under the switch (#1624).
-    const panel = within(dialog().getByRole("region", { name: "“Cursor” is added" }));
-    expect(panel.getByText(ADDRESS)).toBeTruthy();
-    expect(dialog().getByText(/You won't see it again/)).toBeTruthy();
+    const panel = within(await dialog().findByRole("region", { name: "“Cursor” is added" }));
+    // Its own address, which names it: the server's with its id after it.
+    expect(ADDED_ADDRESS).toBe(`${ADDRESS}/${ADDED_ID}`);
+    expect(panel.getByText(ADDED_ADDRESS)).toBeTruthy();
+    expect(panel.queryByText(ADDRESS)).toBeNull();
+    expect(panel.getByText(/add one at this address\. It's this app's own/)).toBeTruthy();
     // It can't check who answers at the address: the dialog says so.
-    expect(dialog().getByText(/another program on this computer could answer/)).toBeTruthy();
+    expect(panel.getByText(/another program on this computer could answer/)).toBeTruthy();
     expect(dialog().queryByRole("button", { name: "Install in Claude Desktop" })).toBeNull();
-    await user.click(dialog().getByRole("button", { name: "Copy the key" }));
-    // The key as a secret, out of clipboard history and cleared in a minute; never as plain text.
-    expect(copySecret).toHaveBeenCalledWith(KEY);
-    expect(copyText).not.toHaveBeenCalled();
-    expect(dialog().getByRole("button", { name: "Copied" })).toBeTruthy();
-    expect(dialog().getByText(/cleared from the clipboard/)).toBeTruthy();
-    // Waiting for it to use its key, with the time the key has left (#1245).
-    expect(dialog().getByText(/Waiting for Cursor to connect/)).toBeTruthy();
-    await user.click(panel.getByRole("button", { name: "Copy the address" }));
-    expect(copyText).toHaveBeenCalledWith(ADDRESS);
+    expectNoKey(dialog);
+    // Waiting for it to connect, with no time it has to do it in (#1245, AIA-19).
+    expect(panel.getByRole("status").textContent).toBe("Waiting for Cursor to connect.");
 
-    // Done: the key is gone, for good.
+    await user.click(panel.getByRole("button", { name: "Copy this app's address" }));
+    expect(copyText).toHaveBeenCalledWith(ADDED_ADDRESS);
+    expect(panel.getByRole("button", { name: "Copied" })).toBeTruthy();
+
+    // Done: the setup goes; the app's row waits for it.
     await user.click(dialog().getByRole("button", { name: "Done" }));
-    expect(dialog().queryByText(KEY)).toBeNull();
-    expect(dialog().getByText("Waiting for its key")).toBeTruthy();
+    expect(dialog().queryByRole("region", { name: "“Cursor” is added" })).toBeNull();
+    expect(dialog().getByText("Not connected yet")).toBeTruthy();
   });
 
-  it("adds Claude Code as another app is added, with a command to run that has no key (5.13)", async () => {
-    const { dialog, mcp, copyText, copySecret, user } = setUp();
+  it("adds Claude Code, with two steps: the add command at its own address to copy, then start it (#1245, AIA-19)", async () => {
+    const set = setUp();
+    const { dialog, mcp, copyText, user } = set;
     await user.click(await dialog().findByRole("button", { name: "Add AI App…" }));
     await user.click(dialog().getByRole("radio", { name: "Claude Code" }));
     // Its name offered in place of Claude Desktop's.
     expect(dialog().getByRole("textbox", { name: "Name" })).toHaveProperty("value", "Claude Code");
     await user.click(dialog().getByRole("button", { name: "Add" }));
 
-    // Paired directly, as Another app is: the same key, limits and removal.
     expect(mcp.add).toHaveBeenCalledWith("Claude Code", "claudeCode");
-    expect(await dialog().findByText(KEY)).toBeTruthy();
-    const command = `claude mcp add --transport http --scope user webforge ${ADDRESS} --header 'Authorization: Bearer \${WEBFORGE_KEY}'`;
-    expect(dialog().getByText(command)).toBeTruthy();
-    expect(command).not.toContain(KEY);
-    expect(dialog().getAllByText(/WEBFORGE_KEY/).length).toBeGreaterThan(1);
-    expect(dialog().getByText(/another program on this computer could answer/)).toBeTruthy();
-    await user.click(dialog().getByRole("button", { name: "Copy the add command" }));
+    const panel = within(await dialog().findByRole("region", { name: "“Claude Code” is added" }));
+    // Its own address, as a value too (#1624).
+    expect(panel.getByText(ADDED_ADDRESS)).toBeTruthy();
+    const command = `claude mcp add --transport http --scope user webforge ${ADDED_ADDRESS}`;
+    const steps = panel.getAllByRole("listitem");
+    expect(steps.map((step) => step.textContent)).toEqual([
+      expect.stringContaining("run this command in a terminal."),
+      "Start Claude Code. In Claude Code, /mcp lists webforge once it's connected.",
+    ]);
+    // The command in the first step, the same in any shell; the second has nothing to copy.
+    expect(within(steps[0] as HTMLElement).getByText(command)).toBeTruthy();
+    expect(within(steps[1] as HTMLElement).queryByRole("button")).toBeNull();
+    expect(panel.getByText(/another program on this computer could answer/)).toBeTruthy();
+    expectNoKey(dialog);
+
+    await user.click(panel.getByRole("button", { name: "Copy the add command" }));
     expect(copyText).toHaveBeenCalledWith(command);
-    await user.click(dialog().getByRole("button", { name: "Copy the key" }));
-    expect(copySecret).toHaveBeenCalledWith(KEY);
-    expect(copyText).not.toHaveBeenCalledWith(KEY);
   });
 
-  it("gives Claude Code three steps, each with what it copies, the key command for this computer's shell (#1245)", async () => {
-    for (const [shell, keyCommand] of [
-      ["posix", "read -rs WEBFORGE_KEY && export WEBFORGE_KEY"],
-      [
-        "powershell",
-        "$env:WEBFORGE_KEY = [Net.NetworkCredential]::new('', (Read-Host 'Key' -AsSecureString)).Password",
-      ],
+  it("tells what an app that doesn't check who answers risks, and not for Claude Desktop", async () => {
+    for (const [kind, name, risk] of [
+      ["Claude Desktop", undefined, false],
+      ["Claude Code", undefined, true],
+      ["VS Code (GitHub Copilot)", undefined, true],
+      ["Another app", "Cursor", true],
     ] as const) {
-      const { dialog, copyText, copySecret, user } = setUp({}, { shell });
-      await user.click(await dialog().findByRole("button", { name: "Add AI App…" }));
-      await user.click(dialog().getByRole("radio", { name: "Claude Code" }));
-      await user.click(dialog().getByRole("button", { name: "Add" }));
-      await dialog().findByText(KEY);
-
-      const steps = dialog()
-        .getAllByRole("listitem")
-        .filter((item) => item.closest("ol"));
-      // On Windows, each step names PowerShell, where its commands run (#1367).
-      const where = shell === "powershell" ? "PowerShell" : "a terminal";
-      const same = shell === "powershell" ? "the same PowerShell window" : "the same terminal";
-      const that = shell === "powershell" ? "that PowerShell window" : "that terminal";
-      expect(steps.map((step) => step.textContent)).toEqual([
-        expect.stringContaining(`run this command in ${where}.`),
-        expect.stringMatching(new RegExp(`^In ${same}, give it the key`)),
-        expect.stringMatching(new RegExp(`^Start Claude Code in ${that} before`)),
-      ]);
-      // The key command for this shell, with no key in it: it waits for the key to be pasted.
-      expect(within(steps[1] as HTMLElement).getByText(keyCommand)).toBeTruthy();
-      expect(keyCommand).not.toContain(KEY);
-      // The key that ends the line, as this computer's keyboard names it.
-      expect(steps[1]?.textContent).toContain(
-        shell === "powershell" ? "press Enter" : "press Return",
-      );
-      await user.click(dialog().getByRole("button", { name: "Copy the key command" }));
-      expect(copyText).toHaveBeenLastCalledWith(keyCommand);
-      // The key, as a secret, from its own button in that step.
-      await user.click(
-        within(steps[1] as HTMLElement).getByRole("button", { name: "Copy the key" }),
-      );
-      expect(copySecret).toHaveBeenCalledWith(KEY);
+      const set = setUp({ apps: [] });
+      await add(set, kind, name);
+      const panel = within(await set.dialog().findByRole("region", { name: /is added$/ }));
+      expect(
+        panel.queryByText(
+          "While Webforge is closed, another program on this computer could answer at this address and read what the app sends. Turn this server off in the app while Webforge is closed.",
+        ) !== null,
+        kind,
+      ).toBe(risk);
       cleanup();
     }
   });
 
-  it("counts down the key's time while it waits, then says when the app has connected (#1245)", async () => {
+  it("waits for a new app as long as it takes, with no time: still waiting after 6 minutes (AIA-19)", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    let time = 1_000_000;
-    const { dialog, connect, user } = setUp({ apps: [] }, { now: () => time });
-    await user.click(await dialog().findByRole("button", { name: "Add AI App…" }));
-    await user.click(dialog().getByRole("radio", { name: "Claude Code" }));
-    await user.click(dialog().getByRole("button", { name: "Add" }));
-    await dialog().findByText(KEY);
-    await waitFor(() =>
-      expect(dialog().getByText(/Waiting for Claude Code to connect/).textContent).toContain(
-        "5:00",
-      ),
-    );
+    const set = setUp({ apps: [] });
+    const { dialog, mcp, connect } = set;
+    await add(set, "Claude Code");
+    const state = () => within(addedPanel(dialog, "Claude Code")).getByRole("status");
+    await waitFor(() => expect(state().textContent).toBe("Waiting for Claude Code to connect."));
 
-    time += 65_000;
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(1_000);
+      await vi.advanceTimersByTimeAsync(6 * 60_000);
     });
-    expect(dialog().getByText(/Waiting for Claude Code/).textContent).toContain("3:55");
+    // The pairing hasn't lapsed: nothing removed it, and the panel still waits.
+    expect(mcp.remove).not.toHaveBeenCalled();
+    expect(state().textContent).toBe("Waiting for Claude Code to connect.");
+    expect(state().getAttribute("data-state")).toBe("waiting");
 
     // Connected, without the dialog being closed: shown at its next look at the apps.
     connect(ADDED_ID);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(STATUS_EVERY_MS);
     });
-    expect(dialog().getByText("Claude Code is connected.")).toBeTruthy();
+    expect(state().textContent).toBe("Claude Code is connected.");
+
+    // Gone again: it has connected before.
+    mcp.status.mockResolvedValue(
+      statusOf({
+        apps: [{ ...CLAUDE, id: ADDED_ID, name: "Claude Code", claimed: true, connected: false }],
+      }),
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(STATUS_EVERY_MS);
+    });
+    expect(state().textContent).toBe("Claude Code has connected.");
   });
 
-  it("says a new app's key ran out once AI apps no longer lists it (#1245)", async () => {
+  it("says nothing of a new app's connection once AI apps no longer lists it", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    const { dialog, mcp, user } = setUp({ apps: [] });
-    await user.click(await dialog().findByRole("button", { name: "Add AI App…" }));
-    await user.click(dialog().getByRole("radio", { name: "Claude Code" }));
-    await user.click(dialog().getByRole("button", { name: "Add" }));
-    await dialog().findByText(KEY);
+    const set = setUp({ apps: [] });
+    const { dialog, mcp } = set;
+    await add(set, "Claude Code");
+    await waitFor(() => expect(dialog().getByText(/Waiting for Claude Code/)).toBeTruthy());
 
-    // Main revoked the unused key and removed the app.
+    // Removed elsewhere, as by the address moving.
     mcp.status.mockResolvedValue(statusOf({ apps: [] }));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(STATUS_EVERY_MS);
     });
-    expect(
-      dialog().getByText(
-        "Its key wasn't used within 5 minutes, so “Claude Code” was removed. Add it again.",
-      ),
-    ).toBeTruthy();
+    expect(dialog().queryByText(/Waiting for Claude Code/)).toBeNull();
+    expect(within(addedPanel(dialog, "Claude Code")).queryByRole("status")).toBeNull();
   });
 
-  it("adds VS Code as another app is added, and opens its install link (5.13)", async () => {
-    const { dialog, mcp, user } = setUp();
+  it("adds VS Code, with its two steps, and opens its install link (5.13)", async () => {
+    const set = setUp();
+    const { dialog, mcp, user } = set;
     await user.click(await dialog().findByRole("button", { name: "Add AI App…" }));
     await user.click(dialog().getByRole("radio", { name: "VS Code (GitHub Copilot)" }));
     expect(dialog().getByRole("textbox", { name: "Name" })).toHaveProperty("value", "VS Code");
     await user.click(dialog().getByRole("button", { name: "Add" }));
 
     expect(mcp.add).toHaveBeenCalledWith("VS Code", "vscode");
-    expect(await dialog().findByText(KEY)).toBeTruthy();
-    // The link holds the address: none to copy.
-    // Its panel has none: only the line under the switch shows it (#1624).
-    expect(
-      within(dialog().getByRole("region", { name: /is added$/ })).queryByText(ADDRESS),
-    ).toBeNull();
-    expect(dialog().getByText(/another program on this computer could answer/)).toBeTruthy();
-    await user.click(dialog().getByRole("button", { name: "Install in VS Code" }));
+    const panel = within(await dialog().findByRole("region", { name: "“VS Code” is added" }));
+    expect(panel.getAllByRole("listitem").map((step) => step.textContent)).toEqual([
+      "Choose Install in VS Code. VS Code shows Webforge's server: install it there.",
+      "In VS Code, start the server, for GitHub Copilot to use.",
+    ]);
+    // The link holds the address: none to copy in its panel, only under the switch (#1624).
+    expect(panel.queryByText(ADDRESS)).toBeNull();
+    expect(panel.queryByText(ADDED_ADDRESS)).toBeNull();
+    expect(panel.getByText(/another program on this computer could answer/)).toBeTruthy();
+    expectNoKey(dialog);
+    await user.click(panel.getByRole("button", { name: "Install in VS Code" }));
     expect(mcp.install).toHaveBeenCalledWith(ADDED_ID);
     expect(await dialog().findByText(/VS Code is opening Webforge's server/)).toBeTruthy();
 
@@ -370,9 +407,7 @@ describe("AI apps (4.9)", () => {
     mcp.install.mockResolvedValueOnce({ status: "unknown" });
     await user.click(dialog().getByRole("button", { name: "Install in VS Code" }));
     expect(
-      await dialog().findByText(
-        "Its key wasn't used within 5 minutes, so “VS Code” was removed. Add it again.",
-      ),
+      await dialog().findByText("“VS Code” isn't in AI apps any more. Add it again."),
     ).toBeTruthy();
   });
 
@@ -437,17 +472,18 @@ describe("the address for AI apps, under Let AI apps connect (#1624)", () => {
   const line = (dialog: () => ReturnType<typeof within>) =>
     within(dialog().getByRole("region", { name: "Address for AI apps" }));
 
-  it("shows the address while AI apps is on, and copies it as plain text, never as the key", async () => {
-    const { dialog, copyText, copySecret, user } = setUp();
+  it("shows the address while AI apps is on, and copies it", async () => {
+    const { dialog, copyText, user } = setUp();
     const shown = await waitFor(() => line(dialog));
     expect(shown.getByText(ADDRESS)).toBeTruthy();
-    expect(shown.getByText(/if an app stops connecting, check it uses this one/)).toBeTruthy();
+    expect(
+      shown.getByText(/remove it, add it again, and use the address it then shows/),
+    ).toBeTruthy();
     // The address alone: no key, and nothing to send with it.
     expect(shown.queryByText(/Bearer/)).toBeNull();
 
     await user.click(shown.getByRole("button", { name: "Copy the address" }));
     expect(copyText).toHaveBeenCalledWith(ADDRESS);
-    expect(copySecret).not.toHaveBeenCalled();
     expect(shown.getByRole("button", { name: "Copied" })).toBeTruthy();
   });
 
@@ -496,7 +532,7 @@ describe("the address for AI apps, under Let AI apps connect (#1624)", () => {
       ),
     ).toBeTruthy();
     // In place of the usual hint, and said once.
-    expect(shown.queryByText(/check it uses this one/)).toBeNull();
+    expect(shown.queryByText(/use the address it then shows/)).toBeNull();
     expect(dialog().getAllByText(/address for AI apps has changed/)).toHaveLength(1);
     await waitFor(() => expect(mcp.seenMoved).toHaveBeenCalled());
   });
@@ -518,25 +554,20 @@ describe("the address for AI apps, under Let AI apps connect (#1624)", () => {
     expect(line(dialog).getByRole("button", { name: "Copy the address" })).toBeTruthy();
   });
 
-  it("shows Claude Code's address as a value, and copying either address leaves the key's state alone", async () => {
-    const { dialog, copyText, copySecret, user } = setUp();
-    await user.click(await dialog().findByRole("button", { name: "Add AI App…" }));
-    await user.click(dialog().getByRole("radio", { name: "Claude Code" }));
-    await user.click(dialog().getByRole("button", { name: "Add" }));
+  it("shows Claude Code's own address as a value, and copying the server's leaves the panel's copy alone", async () => {
+    const set = setUp();
+    const { dialog, copyText, user } = set;
+    await add(set, "Claude Code");
     const panel = within(await dialog().findByRole("region", { name: "“Claude Code” is added" }));
-    expect(panel.getByText(ADDRESS)).toBeTruthy();
+    expect(panel.getByText(ADDED_ADDRESS)).toBeTruthy();
+    expect(line(dialog).getByText(ADDRESS)).toBeTruthy();
 
-    await user.click(panel.getByRole("button", { name: "Copy the key" }));
-    expect(copySecret).toHaveBeenCalledWith(KEY);
+    await user.click(panel.getByRole("button", { name: "Copy this app's address" }));
+    expect(copyText).toHaveBeenLastCalledWith(ADDED_ADDRESS);
     await user.click(line(dialog).getByRole("button", { name: "Copy the address" }));
     expect(copyText).toHaveBeenLastCalledWith(ADDRESS);
-    // The key's button still says it was copied, and when it's cleared.
+    // The panel's button still says it was copied.
     expect(panel.getByRole("button", { name: "Copied" })).toBeTruthy();
-    expect(panel.getByText(/cleared from the clipboard/)).toBeTruthy();
-
-    await user.click(panel.getByRole("button", { name: "Copy the address" }));
-    expect(copyText).toHaveBeenLastCalledWith(ADDRESS);
-    expect(copySecret).toHaveBeenCalledTimes(1);
-    expect(copyText).not.toHaveBeenCalledWith(KEY);
+    expect(line(dialog).getByRole("button", { name: "Copied" })).toBeTruthy();
   });
 });

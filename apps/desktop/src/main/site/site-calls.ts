@@ -21,8 +21,6 @@ export type SiteCallsDeps = {
   readonly clipboard: ElementClipboard;
   /** Puts text on the system clipboard (`clipboard.writeText`). */
   readonly writeText: (text: string) => void;
-  /** Puts an AI app's key on the system clipboard, out of its history, for a minute (4.9). */
-  readonly copySecret: (secret: string) => Promise<void>;
   /** *Import Posts…*'s dialog (6.10b). */
   readonly choosePostFiles: () => Promise<readonly string[] | undefined>;
 };
@@ -49,7 +47,6 @@ export function siteCallsFeature(deps: SiteCallsDeps): AppFeature {
           clipboard: deps.clipboard,
           session: deps.session,
           writeText: deps.writeText,
-          copySecret: deps.copySecret,
         }),
         postsFeature(filePostsParts(deps.choosePostFiles)),
       ];

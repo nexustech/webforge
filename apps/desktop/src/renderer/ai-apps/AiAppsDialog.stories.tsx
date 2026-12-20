@@ -3,7 +3,7 @@ import { screen, userEvent } from "storybook/test";
 import type { McpApi, McpStatus } from "../../shared/ipc/mcp.js";
 import { AiAppsDialog } from "./AiAppsDialog.js";
 
-/** AI apps on, with one app connected and one whose key waits to be used. */
+/** AI apps on, with one app connected and one not connected yet. */
 const ON: McpStatus = {
   enabled: true,
   address: "http://127.0.0.1:51234/mcp",
@@ -15,6 +15,7 @@ const ON: McpStatus = {
       claimed: true,
       connected: true,
       unaskedUntil: null,
+      addedWithKey: false,
     },
     {
       id: "1c2d3e4f-5a6b-4c7d-8e9f-a0b1c2d3e4f5",
@@ -22,8 +23,10 @@ const ON: McpStatus = {
       claimed: false,
       connected: false,
       unaskedUntil: null,
+      addedWithKey: false,
     },
   ],
+  unlisted: false,
 };
 
 /** Main's side of AI apps, as it is in `status`. */
@@ -45,7 +48,6 @@ const meta = {
     open: true,
     mcp: mcpWith(ON),
     copyText: async () => null,
-    copySecret: async () => null,
     notify: () => undefined,
     onClose: () => undefined,
   },
@@ -54,12 +56,29 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Two paired apps: one connected now, one whose key waits to be used. */
+/** Two paired apps: one connected now, one not connected yet. */
 export const Paired: Story = {};
 
 /** Off, as it is at first: nothing can connect, and nothing can be added. */
 export const Off: Story = {
-  args: { mcp: mcpWith({ enabled: false, address: null, moved: false, apps: [] }) },
+  args: {
+    mcp: mcpWith({ enabled: false, address: null, moved: false, apps: [], unlisted: false }),
+  },
+};
+
+/**
+ * An app added with a key before this version (#2653): it connects as *Unlisted AI app* now, so its
+ * row says to remove it and add it again, in place of whether it's connected.
+ */
+export const AddedWithKey: Story = {
+  args: {
+    mcp: mcpWith({
+      ...ON,
+      apps: ON.apps.map((app, at) =>
+        at === 1 ? { ...app, claimed: true, addedWithKey: true } : app,
+      ),
+    }),
+  },
 };
 
 /** The time the stories show: 14:00 on a fixed day, so its screenshots don't change. */
@@ -97,44 +116,50 @@ export const NotListening: Story = {
   },
 };
 
-/** What becomes of an app paired in a story (#1245): it waits, connects, or its key runs out. */
-type Then = "waiting" | "connected" | "expired";
+/** What becomes of an app paired in a story (#1245): it waits, or connects. */
+type Then = "waiting" | "connected";
+
+/** The id main gives the app it pairs in a story. */
+const ADDED_ID = "2d3e4f5a-6b7c-4d8e-9fa0-b1c2d3e4f5a6";
 
 /**
- * Main's side of AI apps, pairing every app it's asked to, with a made-up key, and then listing it
- * as `then` says: waiting for its key, connected, or gone, its key run out unused.
+ * Main's side of AI apps, pairing every app it's asked to and then listing it as `then` says:
+ * waiting for it to connect, or connected. One that connects directly gets its own address, with
+ * its id (AIA-19); Claude Desktop's extension the server's.
  */
-const pairing = (then: Then = "waiting"): McpApi => {
-  let status = ON;
+const pairing = (then: Then = "waiting", from: McpStatus = ON): McpApi => {
+  let status = from;
   return {
-    ...mcpWith(ON),
+    ...mcpWith(from),
     status: async () => status,
-    add: async (name) => {
+    add: async (name, kind) => {
       const app = {
-        id: "2d3e4f5a-6b7c-4d8e-9fa0-b1c2d3e4f5a6",
+        id: ADDED_ID,
         name,
         claimed: then === "connected",
         connected: then === "connected",
         unaskedUntil: null,
+        addedWithKey: false,
       };
-      if (then !== "expired") status = { ...ON, apps: [...ON.apps, app] };
+      status = { ...from, apps: [...from.apps, app] };
+      const address = from.address ?? "";
       return {
         status: "paired",
         app,
-        key: "S3cr3tKeyForTheStoryOnly_aaaaaaaaaaaaaaaaaaaaaaaaaa",
-        address: ON.address ?? "",
+        address: kind === "claude" ? address : `${address}/${ADDED_ID}`,
       };
     },
   };
 };
 
-/** A fixed time, so a key's countdown reads the same in every screenshot: its full 5:00. */
-const NOW = () => Date.UTC(2026, 10, 21, 9, 0, 0);
-
-/** Adds the app chosen in *Which app?* by `choice`, under the name offered for it. */
-const addAs = (choice: string) => async () => {
+/**
+ * Adds the app chosen in *Which app?* by `choice`, under the name offered for it, or `name` for one
+ * with none.
+ */
+const addAs = (choice: string, name?: string) => async () => {
   await userEvent.click(await screen.findByRole("button", { name: "Add AI App…" }));
   await userEvent.click(screen.getByRole("radio", { name: choice }));
+  if (name !== undefined) await userEvent.type(screen.getByRole("textbox", { name: "Name" }), name);
   await userEvent.click(screen.getByRole("button", { name: "Add" }));
   await screen.findByRole("button", { name: "Done" });
 };
@@ -146,40 +171,46 @@ export const Adding: Story = {
   },
 };
 
-/**
- * Claude Code added (5.13, #1245): three steps, each with what it copies, the key command for a Mac
- * or Linux terminal; waiting for it, with the key's time left.
- */
-export const ClaudeCodeAdded: Story = {
-  args: { mcp: pairing(), shell: "posix", now: NOW },
-  play: addAs("Claude Code"),
+/** Claude Desktop added (4.9): its two steps and *Install in Claude Desktop*; no key (AIA-19). */
+export const ClaudeDesktopAdded: Story = {
+  // Without the Claude Desktop already added: there's only ever one (#2653).
+  args: {
+    mcp: pairing("waiting", {
+      ...ON,
+      apps: ON.apps.filter((app) => app.name !== "Claude Desktop"),
+    }),
+  },
+  play: addAs("Claude Desktop"),
 };
 
-/** Claude Code added on Windows: the key command for PowerShell (#1245). */
-export const ClaudeCodeOnWindows: Story = {
-  args: { mcp: pairing(), shell: "powershell", now: NOW },
+/**
+ * Claude Code added (5.13, #1245): its own address, and two steps, the first with the command that
+ * adds it, to copy; waiting for it, for as long as it takes (AIA-19).
+ */
+export const ClaudeCodeAdded: Story = {
+  args: { mcp: pairing() },
   play: addAs("Claude Code"),
 };
 
 /** Claude Code connected, while the dialog is still open (#1245). */
 export const ClaudeCodeConnected: Story = {
-  args: { mcp: pairing("connected"), shell: "posix", now: NOW },
+  args: { mcp: pairing("connected") },
   play: addAs("Claude Code"),
 };
 
-/** Claude Code's key ran out unused, so it was removed (#1245). */
-export const ClaudeCodeKeyRanOut: Story = {
-  args: { mcp: pairing("expired"), shell: "posix", now: NOW },
-  play: addAs("Claude Code"),
-};
-
-/** VS Code added: its key, and *Install in VS Code*, whose link leaves the key out (5.13). */
+/** VS Code added: its two steps, and *Install in VS Code* (5.13). */
 export const VsCodeAdded: Story = {
-  args: { mcp: pairing(), now: NOW },
+  args: { mcp: pairing() },
   play: addAs("VS Code (GitHub Copilot)"),
 };
 
-/** Removing an app asks first: it's cut off, and its key gone for good, so the button is red (#1445). */
+/** Another app added: its own address to give it, where it goes, and what it risks (AIA-19). */
+export const OtherAppAdded: Story = {
+  args: { mcp: pairing() },
+  play: addAs("Another app", "Cursor"),
+};
+
+/** Removing an app asks first: it's cut off, and its pairing gone for good, so the button is red (#1445). */
 export const Removing: Story = {
   play: async () => {
     await userEvent.click(await screen.findByRole("button", { name: "Remove “Cursor”…" }));

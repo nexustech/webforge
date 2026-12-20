@@ -2,12 +2,6 @@ import { z } from "zod";
 import { AI_CLIENT_IDS } from "../ai-clients/index.js";
 import type { ApiOf } from "../ipc-api.js";
 
-/**
- * How long a new key stays valid without being used: then it's revoked (ADR 0021), and AI apps
- * counts it down while it waits (#1245).
- */
-export const UNCLAIMED_KEY_MS = 5 * 60_000;
-
 /** The longest name the person can give an AI app (the AI contract's limit). */
 export const AI_APP_NAME_MAX = 80;
 
@@ -20,11 +14,11 @@ export const UNASKED_MINUTES = [30, 60, 120, 240] as const;
 /** How long the question's *Allow, and don't ask again* lets an app work without asking (UA-2). */
 export const DEFAULT_UNASKED_MINUTES = 60;
 
-/** A paired AI app, as AI apps lists it: never its key. */
+/** A paired AI app, as AI apps lists it. No app has a key (AIA-19). */
 const pairedAppSchema = z.strictObject({
   id: z.uuid(),
   name: z.string().min(1).max(AI_APP_NAME_MAX),
-  /** Whether its key has been used: until then, the key waits, and is revoked after 5 minutes. */
+  /** Whether it has ever connected: until then, its pairing waits, for as long as it's listed. */
   claimed: z.boolean(),
   /** Whether it has a connection now. */
   connected: z.boolean(),
@@ -33,6 +27,11 @@ const pairedAppSchema = z.strictObject({
    * null while it asks, as it does by default.
    */
   unaskedUntil: z.number().int().nonnegative().nullable(),
+  /**
+   * It connects directly, and was added with a key before AIA-19 (#2653): its setup still reaches
+   * the address without its id, so it shows as *Unlisted AI app* until it's added again.
+   */
+  addedWithKey: z.boolean(),
 });
 
 /** AI apps as the window shows them (4.9, ADR 0021). */
@@ -44,20 +43,21 @@ const statusSchema = z.strictObject({
   /** The remembered address was taken: every app has to be added again at the new one. */
   moved: z.boolean(),
   apps: z.array(pairedAppSchema),
+  /** Whether a program no listed app's address or extension names has a connection now (AIA-19). */
+  unlisted: z.boolean(),
 });
 
 /** See {@link mcpChannels}' `status`. */
 export type McpStatus = z.infer<typeof statusSchema>;
 
 /**
- * What *Add AI app* came to: the app paired, with its key, shown this once, and the address to
- * give with it; or why not.
+ * What *Add AI app* came to: the app paired, with its own address, which names its requests
+ * (AIA-19); or why not.
  */
 const addResultSchema = z.discriminatedUnion("status", [
   z.strictObject({
     status: z.literal("paired"),
     app: pairedAppSchema,
-    key: z.string().min(43).max(128),
     address: z.string(),
   }),
   z.strictObject({ status: z.enum(["name-empty", "name-taken", "off", "failed"]) }),
@@ -125,8 +125,7 @@ export const mcpChannels = {
   },
   /**
    * Installs Webforge's server in a paired app, as its kind does (#980): Claude Desktop's
-   * extension written and opened (ADR 0021), VS Code's install link opened (5.13). Never with the
-   * app's key.
+   * extension written and opened (ADR 0021), VS Code's install link opened (5.13).
    */
   install: {
     channel: "mcp:install",

@@ -18,6 +18,7 @@ const app = (name: string, connected: boolean, unaskedUntil: number | null = nul
   claimed: true,
   connected,
   unaskedUntil,
+  addedWithKey: false,
 });
 
 describe("the title bar's AI apps status (4.9)", () => {
@@ -27,6 +28,7 @@ describe("the title bar's AI apps status (4.9)", () => {
       enabled: true,
       address: "http://127.0.0.1:51234/mcp",
       moved: false,
+      unlisted: false,
       apps: [app("Claude", false)],
     };
     const onOpen = vi.fn();
@@ -54,6 +56,7 @@ describe("the title bar's AI apps status (4.9)", () => {
       enabled: true,
       address: "http://127.0.0.1:51234/mcp",
       moved: false,
+      unlisted: false,
       apps: [app("Test client", false)],
     };
     const mcp = {
@@ -67,7 +70,6 @@ describe("the title bar's AI apps status (4.9)", () => {
           open={open}
           mcp={mcp}
           copyText={async () => undefined}
-          copySecret={async () => undefined}
           notify={() => undefined}
           onClose={() => undefined}
         />
@@ -103,7 +105,6 @@ describe("the title bar's AI apps status (4.9)", () => {
         open={open}
         mcp={mcp}
         copyText={async () => undefined}
-        copySecret={async () => undefined}
         notify={() => undefined}
         onClose={() => undefined}
       />
@@ -125,6 +126,7 @@ describe("the title bar's AI apps status (4.9)", () => {
       enabled: true,
       address: "http://127.0.0.1:51234/mcp",
       moved: false,
+      unlisted: false,
       apps: [app("Claude", true, start + 30_000)],
     };
     render(<AiAppsStatus mcp={{ status: async () => status }} onOpen={() => undefined} />);
@@ -152,6 +154,7 @@ describe("the title bar's AI apps status (4.9)", () => {
       enabled: true,
       address: "http://127.0.0.1:51234/mcp",
       moved: false,
+      unlisted: false,
       // Main still lists the time it ended at: the title bar compares it with the clock.
       apps: [app("Claude", false, start + 1_000)],
     };
@@ -162,6 +165,58 @@ describe("the title bar's AI apps status (4.9)", () => {
     expect(screen.getByRole("button").getAttribute("aria-label")).toMatch(/without asking/);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1_000);
+    });
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+});
+
+describe("the title bar's AI apps status, for a program no listed app names (AIA-19)", () => {
+  const ADDRESS = "http://127.0.0.1:51234/mcp";
+
+  /** The title bar drawn from `status`, its first look taken. */
+  async function drawn(status: McpStatus) {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    render(<AiAppsStatus mcp={{ status: async () => status }} onOpen={() => undefined} />);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+  }
+
+  it("shows it as Unlisted AI app while it's connected, with no listed app connected", async () => {
+    await drawn({
+      enabled: true,
+      address: ADDRESS,
+      moved: false,
+      unlisted: true,
+      apps: [app("Claude", false)],
+    });
+    expect(
+      screen.getByRole("button", { name: "Connected AI apps: Unlisted AI app. Open AI apps." }),
+    ).toBeTruthy();
+  });
+
+  it("names it after the listed apps connected", async () => {
+    await drawn({
+      enabled: true,
+      address: ADDRESS,
+      moved: false,
+      unlisted: true,
+      apps: [app("Claude", true), app("Cursor", false)],
+    });
+    expect(
+      screen.getByRole("button", {
+        name: "Connected AI apps: Claude, Unlisted AI app. Open AI apps.",
+      }),
+    ).toBeTruthy();
+  });
+
+  it("shows nothing when nothing unlisted is connected, and no listed app is", async () => {
+    await drawn({
+      enabled: true,
+      address: ADDRESS,
+      moved: false,
+      unlisted: false,
+      apps: [app("Claude", false)],
     });
     expect(screen.queryByRole("button")).toBeNull();
   });
