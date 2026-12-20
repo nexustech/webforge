@@ -12,6 +12,10 @@ type Call = {
   readonly cost?: number;
   /** Never answers: a stalled stream. */
   readonly stall?: boolean;
+  /** Sends nothing for this long, then answers: a model reading its prompt (#2650). */
+  readonly startAfterMs?: number;
+  /** Sends its first chunk, then nothing more: a stream that stalls part way. */
+  readonly stallAfterFirst?: boolean;
 };
 
 /** A streamed answer to one call, as OpenRouter sends it; aborting `signal` ends it, as fetch's. */
@@ -39,11 +43,22 @@ function stream(call: Call, n: number, signal: AbortSignal | undefined): Respons
   events.push({ choices: [{ delta: {}, finish_reason: finish }] });
   events.push({ usage: { prompt_tokens: 10, completion_tokens: 5, cost: call.cost ?? 0.001 } });
   const text = `${events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join("")}data: [DONE]\n\n`;
-  if (call.stall === true) {
+  if (call.stall === true || call.stallAfterFirst === true || call.startAfterMs !== undefined) {
+    const encoded = (chunk: string) => new TextEncoder().encode(chunk);
     return new Response(
       new ReadableStream({
-        start: (controller) =>
-          signal?.addEventListener("abort", () => controller.error(signal.reason), { once: true }),
+        start: (controller) => {
+          signal?.addEventListener("abort", () => controller.error(signal.reason), { once: true });
+          if (call.stallAfterFirst === true) {
+            controller.enqueue(encoded(`data: ${JSON.stringify(events[0])}\n\n`));
+          } else if (call.startAfterMs !== undefined) {
+            setTimeout(() => {
+              if (signal?.aborted === true) return;
+              controller.enqueue(encoded(text));
+              controller.close();
+            }, call.startAfterMs);
+          }
+        },
       }),
     );
   }
@@ -340,6 +355,47 @@ describe("the assistant's loop (6.9b, ADR 0026 §1, §5)", () => {
 
     const stalled = await reply([{ stall: true }], {}, { idleMs: 20 });
     expect(stalled.outcome).toMatchObject({ status: "failed", error: "offline" });
+  });
+
+  it("waits longer for a server's first chunk where its endpoint says, but not for a stall (#2650)", async () => {
+    const local = { baseUrl: "http://192.168.1.101:1234/v1", firstChunkMs: 2_000 };
+    // A model reading its prompt sends nothing for a while: where the endpoint allows, it's waited for.
+    const slow = await reply(
+      [{ text: "Done.", startAfterMs: 120 }],
+      {},
+      { idleMs: 20, endpoint: local },
+    );
+    expect(slow.outcome).toMatchObject({ status: "done", stop: "end" });
+    expect(slow.text).toBe("Done.");
+    // Without it, as OpenRouter's, the same wait is a server that isn't answering.
+    const online = await reply([{ text: "Done.", startAfterMs: 120 }], {}, { idleMs: 20 });
+    expect(online.outcome).toMatchObject({ status: "failed", error: "offline" });
+    // Once it's sending, a stall is given up on as soon as anywhere else.
+    const started = Date.now();
+    const stalled = await reply(
+      [{ text: "Done.", stallAfterFirst: true }],
+      {},
+      { idleMs: 20, endpoint: local },
+    );
+    expect(stalled.outcome).toMatchObject({ status: "failed", error: "offline" });
+    expect(Date.now() - started).toBeLessThan(1_000);
+  });
+
+  it("ends the wait for a slow server's first chunk at once on Stop (#2650's review)", async () => {
+    const stop = new AbortController();
+    setTimeout(() => stop.abort(), 10);
+    const started = Date.now();
+    const stopped = await reply(
+      [{ text: "Done.", startAfterMs: 30_000 }],
+      {},
+      {
+        idleMs: 20_000,
+        endpoint: { baseUrl: "http://192.168.1.101:1234/v1", firstChunkMs: 60_000 },
+        signal: stop.signal,
+      },
+    );
+    expect(stopped.outcome).toMatchObject({ status: "done", stop: "stopped" });
+    expect(Date.now() - started).toBeLessThan(1_000);
   });
 
   it("makes no further call once its site isn't the open one (#1046's review)", async () => {

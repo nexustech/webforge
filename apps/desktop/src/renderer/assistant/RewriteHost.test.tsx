@@ -134,7 +134,14 @@ describe("rewriting selected text with the assistant (G25a, #873)", () => {
 
   it("words another server's refusal as the server's, not OpenRouter's (5.20)", async () => {
     const { ask } = setUp({
-      status: { provider: { kind: "server", baseUrl: "https://ai.example.com/v1", hasKey: true } },
+      status: {
+        provider: {
+          kind: "server",
+          baseUrl: "https://ai.example.com/v1",
+          hasKey: true,
+          onLocalNetwork: false,
+        },
+      },
       draft: () => ({ status: "unauthorized" }),
     });
     void ask();

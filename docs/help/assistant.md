@@ -4,7 +4,7 @@ id: assistant
 title: The assistant
 summary: Ask {appName}'s built-in assistant to change your site, and check, keep or undo what it changed.
 related: [settings, undo-and-history, version-history, ai-apps, what-you-get]
-updated: 2026-12-16
+updated: 2026-12-20
 status: partial
 ---
 
@@ -81,8 +81,8 @@ Before you use the words for your pages, {appName} says how many hold examples, 
 The **Assistant** panel is a tab in the left column, after **Version History**: the sparkles.
 
 1. Select the section or element you mean, if there is one: the assistant is told what's selected and which page you're on.
-2. Type what you'd like in **Message the assistant**, and press Enter or click **Send**. Shift+Enter starts a new line.
-3. The reply appears as it's written, with what it changed. Click **Stop** to stop it: changes it has made stay, and can be undone. A question it's waiting on closes, as if you'd clicked **Cancel**.
+2. Type what you'd like in **Message the assistant**, and press Enter or click **Send**. Shift+Enter starts a new line. The box grows as you type, so you can read a long message before you send it. Once it's a third of the panel's height, it scrolls instead, and while a message waits to send (below) it keeps to three lines. If you're at the end of the conversation above, it stays there.
+3. The reply appears as it's written, with what it changed. Click **Stop** to stop it: changes it has made stay, and can be undone. A question it's waiting on closes, as if you'd clicked **Cancel**. A model on this computer or your local network (Ollama, LM Studio, or _Another server_ at a local address) can take a few minutes to start its first reply, while it reads what {appName} sends: the panel shows _Replying…_ until it starts, and **Stop** ends the wait.
 
 Not sure what to ask? Click **Things You Can Ask…** under the box, or choose **Help › Things You Can Ask the Assistant…**: examples by topic (words, images, sections, pages, the theme with its colours, fonts, corners and animations, and search engines), with a box to search them. **Try It** puts an example in the assistant's box without sending it, so you can change it first. If the assistant isn't set up yet, the panel asks for that first.
 
@@ -146,5 +146,15 @@ If a message can't be sent, or a reply stops part way, the panel says why, and a
 - **Add Credit on OpenRouter** opens OpenRouter's page in your browser when your account there has run out of credit. With your own server, the message says the server refused, and its account is the place to look.
 
 Only the last reply's problem has buttons. While the assistant is still replying, use **Stop**.
+
+### When a model on this computer or your network didn't answer
+
+With Ollama, LM Studio or another server on this computer or your local network, the message names the server by its address, such as "LM Studio at 192.168.1.101:1234 didn't answer". No internet is involved, so check the server and the computer it runs on:
+
+- **LM Studio:** its server is started, with the **Start server** switch on LM Studio's Developer tab. When it runs on another computer, turn on **Serve on Local Network** there too, so other computers can reach it.
+- **Ollama:** it's running. When it runs on another computer, it must be set to listen beyond that computer: set `OLLAMA_HOST` to `0.0.0.0` there, then restart Ollama.
+- **The computer it runs on** is on, awake and on the same network as this one.
+
+Then click **Try Again**.
 
 If Settings › Assistant can't read the assistant's settings as it opens, it says so: close it and open it again.

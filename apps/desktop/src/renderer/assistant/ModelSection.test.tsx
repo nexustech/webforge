@@ -117,7 +117,7 @@ describe("which model answers (AIA-8, ADR 0026 §2)", () => {
   it("reads the list again for a new server address, never offering the old one's", async () => {
     const at = (baseUrl: string): AssistantStatus => ({
       ...FAKE_STATUS,
-      provider: { kind: "server", baseUrl, hasKey: false },
+      provider: { kind: "server", baseUrl, hasKey: false, onLocalNetwork: false },
       model: null,
     });
     let answer: (models: AssistantModel[]) => void = () => undefined;
