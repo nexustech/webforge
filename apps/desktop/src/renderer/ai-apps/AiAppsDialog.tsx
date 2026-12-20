@@ -500,7 +500,7 @@ export function AiAppsDialog({
                         <Button
                           variant="outline"
                           size="sm"
-                          className="h-auto min-h-7 max-w-1/2 shrink whitespace-normal py-1 text-right [overflow-wrap:anywhere]"
+                          className="h-auto min-h-7 max-w-1/2 whitespace-normal py-1 text-right [overflow-wrap:anywhere]"
                           onClick={() => pairing.askRemove(app)}
                         >
                           {t("aiApps.remove", { name: app.name })}
