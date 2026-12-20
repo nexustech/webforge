@@ -4,7 +4,7 @@ import type { AssistantService } from "../assistant-ipc.js";
 import type { CredentialStore } from "../credential-store.js";
 import { logFailure } from "../log.js";
 import { OPENROUTER_KEY, PROVIDER_KEYS, providerOf } from "./assistant-providers.js";
-import type { AssistantSettings, KeysForSettings } from "./assistant-settings.js";
+import { type AssistantSettings, type KeysForSettings, listFor } from "./assistant-settings.js";
 import { preselected } from "./models.js";
 import type { OpenRouterSignIn } from "./openrouter-sign-in.js";
 
@@ -123,25 +123,18 @@ export function createAssistantKeys(options: AssistantKeysOptions): AssistantKey
         options.credentials,
       );
       if (result.status !== "ok") return result;
-      // A list is what was asked for: kept only while that's still what's chosen (#2532). The
-      // provider's whole settings name its list, its kind and a local app's or server's address
-      // (`baseUrl`: LM Studio on another port lists other models); *Allow models that may keep
-      // requests* decides which of OpenRouter's are listed. A late answer goes to the caller,
-      // whose own key drops it, and is kept nowhere.
+      // A list is kept only while the settings are still for what it was asked for (#2532). A
+      // late answer goes to the caller, whose own key drops it, and is kept nowhere.
+      const asked = listFor(file);
       const now = await options.settings.read();
-      if (
-        !sameJson(now.provider, file.provider) ||
-        now.allowRetainingModels !== file.allowRetainingModels
-      ) {
-        return result;
-      }
+      if (!sameJson(listFor(now), asked)) return result;
       listed = result.models;
-      // A first list preselects Webforge's tested default (§2), for the provider it lists.
+      // A first list preselects Webforge's tested default (§2), checked again as it's written.
       const first = preselected(result.models);
       if (
         now.model === null &&
         first !== null &&
-        (await options.settings.preselect(first, now.provider))
+        (await options.settings.preselect(first, asked))
       ) {
         await options.changed();
       }

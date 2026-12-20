@@ -109,6 +109,20 @@ export const emptyFile = (date: Date): AssistantFile => ({
   sites: {},
 });
 
+/**
+ * What a model list is for (#2532): the provider's whole settings, its kind and a local app's or
+ * server's address (`baseUrl`: LM Studio on another port lists other models), and *Allow models
+ * that may keep requests*, which decides which of OpenRouter's are listed. A list asked for one
+ * is kept, and preselects, only while the settings are still for the same.
+ */
+export type ListFor = Pick<AssistantFile, "provider" | "allowRetainingModels">;
+
+/** What a list asked now would be for. */
+export const listFor = ({ provider, allowRetainingModels }: AssistantFile): ListFor => ({
+  provider,
+  allowRetainingModels,
+});
+
 /** What the settings ask of the keys: the models last listed, and letting keys go. */
 export type KeysForSettings = {
   /**
@@ -147,10 +161,10 @@ export type AssistantSettings = Pick<
   /** The file, with last month's spend let go. */
   read(): Promise<AssistantFile>;
   /**
-   * Chooses `model` where none is chosen yet and the provider is still `provider`, whose list
-   * gave it: a first list's tested default (§2). Whether it was chosen.
+   * Chooses `model` where none is chosen yet and the settings are still for what its list was
+   * (`asked`): a first list's tested default (§2). Whether it was chosen.
    */
-  preselect(model: AssistantModel, provider: AssistantFile["provider"]): Promise<boolean>;
+  preselect(model: AssistantModel, asked: ListFor): Promise<boolean>;
 };
 
 /** The assistant's settings, in `options.dir`'s `assistant.json`. */
@@ -177,11 +191,11 @@ export function createAssistantSettings(options: AssistantSettingsOptions): Assi
 
   return {
     read,
-    preselect: async (model, provider) => {
+    preselect: async (model, asked) => {
       let chosen = false;
-      // Checked as it's written: a provider changed since the list was read keeps its own choice.
+      // Checked as it's written: settings changed since the list was asked keep their own choice.
       await write((file) => {
-        chosen = file.model === null && sameJson(file.provider, provider);
+        chosen = file.model === null && sameJson(listFor(file), asked);
         return chosen ? { ...file, model } : file;
       });
       return chosen;

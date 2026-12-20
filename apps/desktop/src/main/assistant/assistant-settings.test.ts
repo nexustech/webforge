@@ -50,7 +50,7 @@ describe("the assistant's settings (#2004)", () => {
     expect(keys.forgetAll).toHaveBeenCalledTimes(1);
   });
 
-  it("preselects only for the provider whose list gave the model, and only where none is chosen (#2532)", async () => {
+  it("preselects only for the settings its list was asked for, and only where none is chosen (#2532)", async () => {
     const { settings } = setUp({ now: new Date(2026, 11, 15) });
     const model = (id: string) => ({
       id,
@@ -63,12 +63,17 @@ describe("the assistant's settings (#2004)", () => {
     });
     const local = { kind: "lmstudio", baseUrl: "http://localhost:1234/v1" } as const;
     await settings.update({ provider: local });
-    // A list OpenRouter gave, read before the change: not this provider's.
-    expect(await settings.preselect(model("openrouter/model"), { kind: "openrouter" })).toBe(false);
+    const asked = { provider: local, allowRetainingModels: false };
+    // A list OpenRouter gave, asked before the change: not this provider's.
+    const openRouter = { provider: { kind: "openrouter" }, allowRetainingModels: false } as const;
+    expect(await settings.preselect(model("openrouter/model"), openRouter)).toBe(false);
+    // One asked while models that may keep requests were allowed, since turned off (AIA-7).
+    const allowing = { ...asked, allowRetainingModels: true };
+    expect(await settings.preselect(model("keeps/model"), allowing)).toBe(false);
     expect((await settings.read()).model).toBeNull();
 
-    expect(await settings.preselect(model("qwen"), local)).toBe(true);
-    expect(await settings.preselect(model("llama"), local)).toBe(false);
+    expect(await settings.preselect(model("qwen"), asked)).toBe(true);
+    expect(await settings.preselect(model("llama"), asked)).toBe(false);
     expect((await settings.read()).model?.id).toBe("qwen");
   });
 });

@@ -6,7 +6,7 @@ import { createCredentialStore } from "../credential-store.js";
 import { reversingCipher } from "../credential-store.test-helper.js";
 import { createAssistantKeys } from "./assistant-keys.js";
 import { OPENROUTER_KEY, SERVER_KEY } from "./assistant-providers.js";
-import { type AssistantFile, emptyFile } from "./assistant-settings.js";
+import { type AssistantFile, emptyFile, type ListFor } from "./assistant-settings.js";
 
 // No model is marked tested until 6.9b's trials, so nothing would be preselected: here the first
 // listed is, so that a preselection from a late list would show.
@@ -25,9 +25,7 @@ async function setUp(provider: AssistantFile["provider"]) {
   const file: { current: AssistantFile } = {
     current: { ...emptyFile(new Date(2026, 11, 15)), provider },
   };
-  const preselect = vi.fn(
-    async (_model: AssistantModel, _provider: AssistantFile["provider"]) => true,
-  );
+  const preselect = vi.fn(async (_model: AssistantModel, _asked: ListFor) => true);
   const credentials = createCredentialStore(join(tempDir(), "credentials.json"), reversingCipher());
   await credentials.set(OPENROUTER_KEY, "sk-or");
   const set = vi.spyOn(credentials, "set");
@@ -135,7 +133,10 @@ describe("a model list that comes late (#2532)", () => {
     release();
     await answer;
     expect(keys.listed()).toMatchObject([QWEN]);
-    expect(preselect).toHaveBeenCalledWith(expect.objectContaining(QWEN), LM_STUDIO);
+    expect(preselect).toHaveBeenCalledWith(expect.objectContaining(QWEN), {
+      provider: LM_STUDIO,
+      allowRetainingModels: false,
+    });
   });
 
   it("lets the list go on leaving the provider", async () => {
