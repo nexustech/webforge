@@ -123,7 +123,7 @@ export function StudioOwnColours(props: StudioOwnColoursProps) {
       {/* empty state: the section's hint, which reads differently once it has colours */}
       <p className="m-0 text-xs text-muted-foreground">
         {full
-          ? t("theme.studio.own.full", { count: OWN_COLORS_MAX })
+          ? plural("theme.studio.own.full", OWN_COLORS_MAX)
           : colors.length === 0
             ? t("theme.studio.own.none")
             : t("theme.studio.own.about")}

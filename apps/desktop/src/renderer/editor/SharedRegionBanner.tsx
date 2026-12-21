@@ -1,4 +1,4 @@
-import { t } from "@webforge/i18n";
+import { plural, t } from "@webforge/i18n";
 import { collectionById, collectionItems, type PageId, type SiteDoc } from "@webforge/model";
 import type { EditorSession } from "./editor-session.js";
 import { pagesShowing, sharedHomeOf, sharedRegionOf, shownLayout } from "./shared-layout.js";
@@ -11,8 +11,11 @@ function copyBanner(site: SiteDoc, pageId: PageId, nodeId: string | null): strin
   if (selected === undefined) return undefined;
   const { name } = selected.shared;
   const { copies, pages } = reachOf(site, selected.shared.id);
-  const key = copies === 1 ? "one" : pages === 1 ? "onePage" : "pages";
-  return t(`canvas.sharedSectionBanner.${key}`, { name, copies, pages });
+  return t("canvas.sharedSectionBanner", {
+    name,
+    copies: plural("canvas.sharedSectionBanner.copies", copies),
+    pages: plural("canvas.sharedSectionBanner.pages", pages),
+  });
 }
 
 /**
@@ -31,7 +34,7 @@ function designBanner(site: SiteDoc, pageId: PageId, nodeId: string | null): str
   if (home === undefined || typeof home === "string") return undefined;
   const name = collectionById(site, home.collection)?.name ?? "";
   const count = collectionItems(site, home.collection).length;
-  return t(count === 1 ? "blog.banner.one" : "blog.banner.many", { name, count });
+  return plural("blog.banner", count, { name });
 }
 
 /** What the banner says for the element `nodeId` of page `pageId`, if it's in a shared place. */
@@ -41,8 +44,10 @@ function bannerText(site: SiteDoc, pageId: PageId, nodeId: string | null): strin
   const region = nodeId === null ? undefined : sharedRegionOf(shownLayout(site, pageId), nodeId);
   if (region === undefined) return copyBanner(site, pageId, nodeId);
   const count = pagesShowing(site, region);
-  const reach = count === 1 ? "one" : count === Object.keys(site.pages).length ? "all" : "some";
-  return t(`canvas.sharedBanner.${reach}`, { region: t(`canvas.sharedRegion.${region}`), count });
+  const reach = count === Object.keys(site.pages).length ? "all" : "some";
+  return plural(`canvas.sharedBanner.${reach}`, count, {
+    region: t(`canvas.sharedRegion.${region}`),
+  });
 }
 
 export function SharedRegionBanner({ session }: { readonly session: EditorSession }) {

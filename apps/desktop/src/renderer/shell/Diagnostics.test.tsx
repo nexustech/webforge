@@ -35,7 +35,7 @@ const SHOWN: Diagnostics = {
   ],
   timings: [
     { field: "startup", samples: 3, medianMs: 1100 },
-    { field: "openSite", samples: 0, medianMs: 0 },
+    { field: "openSite", samples: 1, medianMs: 400 },
     { field: "export", samples: 0, medianMs: 0 },
     { field: "preview", samples: 0, medianMs: 0 },
   ],
@@ -181,6 +181,8 @@ describe("Help › Diagnostics… (5.41, BD-2)", () => {
     expect(computer).toMatch(/, in English$/);
     expect(computer.split(" ").at(-1)).not.toMatch(/^[a-z]{2,3}(-[A-Za-z]+)?$/);
     expect(dialog.getByText("Starting Webforge: 1.1 s in the middle of 3 times")).toBeDefined();
+    // Timed once is said so, never "in the middle of 1 times" (#1754).
+    expect(dialog.getByText("Opening a site: 0.4 s, timed once")).toBeDefined();
     // Sections with nothing counted say so.
     expect(
       dialog.getAllByText(/^Nothing counted yet: it fills in as you use /).length,

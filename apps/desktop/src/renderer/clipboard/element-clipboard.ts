@@ -446,7 +446,7 @@ export async function pasteElements(
   const label =
     copies.length === 1
       ? t("site.clipboard.history.pasted", { item })
-      : t("site.clipboard.history.pastedMany", { count: copies.length });
+      : plural("site.clipboard.history.pastedCount", copies.length);
   session.edit(
     "insert",
     label,
@@ -606,7 +606,7 @@ function pasteMedia(
         ? t("site.clipboard.addedToMedia", {
             name: item.fileName,
           })
-        : t("site.clipboard.addedManyToMedia", { count: items.length }),
+        : plural("site.clipboard.addedCountToMedia", items.length),
     );
     return true;
   }

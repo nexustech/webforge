@@ -25,8 +25,9 @@ export const shell = {
   "shell.undoSteps": "Undo several steps",
   "shell.undoSteps.title": "Undo back to…",
   "shell.undoSteps.hint": "Undoes the step you choose and every later one.",
-  "shell.undoSteps.one": "Undoes this step",
-  "shell.undoSteps.many": "Undoes {count} steps",
+  // plural("shell.undoSteps.count", n): the steps undoing an entry takes back, itself included.
+  "shell.undoSteps.count.one": "Undoes this step",
+  "shell.undoSteps.count.other": "Undoes {count} steps",
   "ui.close": "Close",
   // A list's remove button, by its row's own name, so each is told apart (#1736, UI rules §8.3).
   "ui.removeNamed": "Remove “{name}”",
@@ -61,11 +62,14 @@ export const shell = {
   // device's, a new or renamed theme's.
   "form.held.noName": "No name yet: type one first.",
   "form.held.nameTaken": "That name is taken: choose another.",
-  "form.held.tooLong": "“{label}” is too long: shorten it to {max} characters or fewer.",
+  "form.held.tooLong.one": "“{label}” is too long: shorten it to {count} character or fewer.",
+  "form.held.tooLong.other": "“{label}” is too long: shorten it to {count} characters or fewer.",
   // The same, naming the field, where the form knows its label (#1737): as it's shown, in quotes.
   "form.error.emptyNamed": "Fill in “{label}”.",
-  "form.error.tooShort": "Use at least {min} characters.",
-  "form.error.tooLong": "Use at most {max} characters.",
+  "form.error.tooShort.one": "Use at least {count} character.",
+  "form.error.tooShort.other": "Use at least {count} characters.",
+  "form.error.tooLong.one": "Use at most {count} character.",
+  "form.error.tooLong.other": "Use at most {count} characters.",
   "form.error.atLeast": "Use {min} or more.",
   "form.error.atMost": "Use {max} or less.",
   "form.error.number": "Use a whole number.",
@@ -548,8 +552,9 @@ export const shell = {
   "shell.mode.content": "Content",
   // Site-wide confirmations (D7, F-ED-14): actions that change more than the page shown.
   // Each with the line its notice says once made without asking (#2543), from the same numbers.
-  "confirm.siteWide.affectsOne": "1 page of your site will change. You can undo it afterwards.",
-  "confirm.siteWide.affectsMany":
+  "confirm.siteWide.affects.one":
+    "{count} page of your site will change. You can undo it afterwards.",
+  "confirm.siteWide.affects.other":
     "{count} pages of your site will change. You can undo it afterwards.",
   "confirm.siteWide.changed.one": "1 page of your site changed",
   "confirm.siteWide.changed.other": "{count} pages of your site changed",

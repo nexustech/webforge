@@ -121,7 +121,9 @@ export const shared = {
   "colour.hexCode": "hex code",
   // A one-off made one of the person's colours (TC-3, #1221): offered once it's used twice.
   "colour.addToColours": "Add to Your Colours…",
-  "colour.addUsed":
+  "colour.addUsed.one":
+    "This colour is used {count} time on your site. Add it to your colours to use it by name, and change it everywhere at once.",
+  "colour.addUsed.other":
     "This colour is used {count} times on your site. Add it to your colours to use it by name, and change it everywhere at once.",
   "colour.addAbout":
     "Add this colour to your colours to use it by name, and change it everywhere at once.",

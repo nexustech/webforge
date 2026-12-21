@@ -221,6 +221,10 @@ describe("registerSiteCheckPanel (3.6, F-CHK-1)", () => {
     const { recheck } = driveRecheck();
     const { session, rule } = setUp(siteWith({ slug: "con", folder: "aux/shop" }));
     expect(rule("deviceNames").dataset.status).toBe("fail");
+    // Its verdict counts in the singular, as plural() picks it (#1754).
+    expect(rule("deviceNames").textContent).toContain(
+      "1 page has a name Windows can't use as a file name",
+    );
     expect(screen.getByRole("status").textContent).toMatch(/^1 must fix · /);
     // Must fix can't be ignored.
     expect(within(rule("deviceNames")).queryByRole("button", { name: /Ignore/ })).toBeNull();
@@ -249,6 +253,9 @@ describe("registerSiteCheckPanel (3.6, F-CHK-1)", () => {
       pageOrder: [...site.pageOrder, cakes.id, taken.id],
     });
 
+    expect(rule("deviceNames").textContent).toContain(
+      "2 pages have a name Windows can't use as a file name",
+    );
     const [first] = within(rule("deviceNames")).getAllByRole("button", { name: /^Fix: / });
     if (first === undefined) throw new Error("no Fix");
     fireEvent.click(first);

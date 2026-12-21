@@ -1,6 +1,6 @@
 import { ConfirmDialog, type ConfirmDialogProps } from "@webforge/editor-ui";
 import type { HistoryCommand } from "@webforge/engine";
-import { t } from "@webforge/i18n";
+import { plural, t } from "@webforge/i18n";
 import { emitter } from "@webforge/model/emitter";
 import { useSyncExternalStore } from "react";
 import type { CommandRegistry } from "./commands.js";
@@ -321,12 +321,7 @@ export function SiteWideConfirmDialog({
   const asked = useSyncExternalStore(confirm.subscribe, confirm.current, confirm.current);
   // The last question stays shown while the dialog fades out.
   const action = useSyncExternalStore(confirm.subscribe, confirm.last, confirm.last);
-  const pages =
-    action === null
-      ? ""
-      : action.affectedPages === 1
-        ? t("confirm.siteWide.affectsOne")
-        : t("confirm.siteWide.affectsMany", { count: action.affectedPages });
+  const pages = action === null ? "" : plural("confirm.siteWide.affects", action.affectedPages);
   return (
     <ConfirmDialog
       open={asked !== null}

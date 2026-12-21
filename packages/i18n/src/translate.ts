@@ -50,12 +50,19 @@ export type PluralKeyIn<C extends Catalogue> = {
     : never;
 }[keyof C & string];
 
-/** What `plural(base, count, …)` takes after the count: the params besides `{count}`. */
-export type PluralParamsIn<C extends Catalogue, B extends string> = `${B}.other` extends keyof C
-  ? [ParamsIn<C, `${B}.other`>] extends ["count" | never]
+/**
+ * What `plural(base, count, …)` takes after the count: the params besides `{count}`. A base typed
+ * only as any plural of `C` (one chosen at run time, through `isPluralKey`) can't be checked, so it
+ * takes any params, as {@link ParamsArgIn} does for a key.
+ */
+export type PluralParamsIn<C extends Catalogue, B extends string> =
+  PluralKeyIn<C> extends B
     ? [params?: MessageParams]
-    : [params: Readonly<Record<Exclude<ParamsIn<C, `${B}.other`>, "count">, string | number>>]
-  : never;
+    : `${B}.other` extends keyof C
+      ? [ParamsIn<C, `${B}.other`>] extends ["count" | never]
+        ? [params?: MessageParams]
+        : [params: Readonly<Record<Exclude<ParamsIn<C, `${B}.other`>, "count">, string | number>>]
+      : never;
 
 /** {@link ParamsIn} for the app's own catalogue. */
 export type ParamsOf<K extends MessageKey> = ParamsIn<typeof en, K>;
@@ -95,6 +102,15 @@ export function template(key: MessageKey): string {
  */
 export function isMessageKey(key: string): key is MessageKey {
   return app.has(key);
+}
+
+/**
+ * Whether `base` names a plural of the catalogue, `base.one` and `base.other`: for a base built
+ * from data, such as a Site Check rule's verdict (`siteCheck.rule.<id>.fail`), which the compiler
+ * can't check.
+ */
+export function isPluralKey(base: string): base is PluralKey {
+  return app.has(`${base}.one`) && app.has(`${base}.other`);
 }
 
 /**

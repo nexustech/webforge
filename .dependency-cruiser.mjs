@@ -201,6 +201,9 @@ export default {
         pathNot: [
           "^packages/$2/",
           "^packages/[^/]+/src/index\\.tsx?$",
+          // Declared subpath export: @webforge/i18n/lookup (the placeholder pattern t() fills, for
+          // the strings check to read messages as the app does, #1754).
+          "^packages/i18n/src/lookup\\.ts$",
           // Declared subpath export: @webforge/pipeline/node (the Node-only resource loader).
           "^packages/pipeline/src/node-resources\\.ts$",
           // Declared subpath exports: @webforge/pipeline/light and @webforge/publish/light (what

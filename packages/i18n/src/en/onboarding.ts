@@ -10,7 +10,7 @@ export const onboarding = {
   "tour.offer.notNow": "Not Now",
   // The steps (OB-2), each beside the control it's about.
   "tour.region": "Tour: {title}",
-  "tour.step": "Step {step} of {count}",
+  "tour.step": "Step {step} of {total}",
   "tour.words.title": "Change your words",
   "tour.words.text": "Click any text on your page and type. Its options are in the Edit panel.",
   "tour.preview.title": "See it as visitors will",

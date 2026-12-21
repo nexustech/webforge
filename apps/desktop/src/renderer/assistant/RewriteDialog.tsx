@@ -9,7 +9,7 @@ import {
   DialogTitle,
 } from "@webforge/editor-ui";
 import type { RewriteHow } from "@webforge/engine";
-import { t } from "@webforge/i18n";
+import { plural, t } from "@webforge/i18n";
 import { useId } from "react";
 import {
   type AssistantErrorCode,
@@ -63,7 +63,7 @@ export function RewriteDialog(props: RewriteDialogProps) {
     state.step === "denied"
       ? t("assistant.siteDenied")
       : state.step === "too-long"
-        ? t("assistant.rewrite.tooLong", { count: DRAFT_TEXT_MAX.toLocaleString() })
+        ? plural("assistant.rewrite.tooLong", DRAFT_TEXT_MAX)
         : state.step === "failed"
           ? errorMessage(state.error, state.provider)
           : undefined;

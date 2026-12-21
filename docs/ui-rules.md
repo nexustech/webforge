@@ -195,11 +195,11 @@ The three reviews ran one synthetic site, on Windows, at two window sizes. These
 
 ### 9.5 Writing
 
-| Rule                                                                                                                                                | Source                                               |
-| --------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| **Plain words, the important one first.** Short sentences, no blame in an error, and a reading level to test against.                               | Plain-language practice; the glossary                |
-| **Strings are ready for another language.** No sentence built by joining pieces, plurals through the catalogue, and room for text 30 to 40% longer. | Localisation practice; ties to 8.5's longest content |
-| **Search forgives.** The command box and Help take a misspelling and an everyday word for the app's own, and an empty result suggests something.    | Nielsen, flexibility and efficiency                  |
+| Rule                                                                                                                                                                                                          | Source                                               |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| **Plain words, the important one first.** Short sentences, no blame in an error, and a reading level to test against.                                                                                         | Plain-language practice; the glossary                |
+| **Strings are ready for another language.** No sentence built by joining pieces, plurals through the catalogue, and room for text 30 to 40% longer. `pnpm ui-strings` fails a count outside a plural (#1754). | Localisation practice; ties to 8.5's longest content |
+| **Search forgives.** The command box and Help take a misspelling and an everyday word for the app's own, and an empty result suggests something.                                                              | Nielsen, flexibility and efficiency                  |
 
 ### 9.6 Two practices not adopted
 

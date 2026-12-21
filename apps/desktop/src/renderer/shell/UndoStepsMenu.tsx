@@ -9,7 +9,7 @@ import {
   DropdownMenuTrigger,
 } from "@webforge/editor-ui";
 import type { HistoryState, ReadonlyStore } from "@webforge/history";
-import { reason, t } from "@webforge/i18n";
+import { plural, reason, t } from "@webforge/i18n";
 import { ChevronDownIcon } from "lucide-react";
 import { useState, useSyncExternalStore } from "react";
 import { reasonOf } from "./CommandLabel.js";
@@ -80,21 +80,14 @@ export function UndoStepsMenu({ state: store, undoTo }: UndoStepsMenuProps) {
             onSelect={() => undoTo?.(entry.id)}
           >
             <span className="truncate">{entry.label}</span>
-            <span className="sr-only">
-              ,{" "}
-              {index === 0
-                ? t("shell.undoSteps.one")
-                : t("shell.undoSteps.many", { count: index + 1 })}
-            </span>
+            <span className="sr-only">, {plural("shell.undoSteps.count", index + 1)}</span>
           </DropdownMenuItem>
         ))}
         <DropdownMenuSeparator />
         <p aria-hidden className="m-0 px-2 py-1 text-xs text-muted-foreground">
           {focused === null
             ? t("shell.undoSteps.hint")
-            : focused === 0
-              ? t("shell.undoSteps.one")
-              : t("shell.undoSteps.many", { count: focused + 1 })}
+            : plural("shell.undoSteps.count", focused + 1)}
         </p>
       </DropdownMenuContent>
     </DropdownMenu>

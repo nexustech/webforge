@@ -11,7 +11,7 @@ import {
   EmptyState,
   Loading,
 } from "@webforge/editor-ui";
-import { languageName, reason, t } from "@webforge/i18n";
+import { languageName, plural, reason, t } from "@webforge/i18n";
 import { useId, useState } from "react";
 import {
   type DiagnosticCount,
@@ -172,7 +172,7 @@ export function DiagnosticsDialog(props: DiagnosticsDialogProps) {
                             <li key={`${field}/${name ?? ""}`}>
                               {t("diagnostics.row", {
                                 words: countWords(field, name, props.commandLabel),
-                                count,
+                                number: count,
                               })}
                             </li>
                           ))}
@@ -194,9 +194,8 @@ export function DiagnosticsDialog(props: DiagnosticsDialogProps) {
                             ? t("diagnostics.timing.none", {
                                 words: t(`diagnostics.timing.${field}`),
                               })
-                            : t("diagnostics.timing", {
+                            : plural("diagnostics.timing", samples, {
                                 words: t(`diagnostics.timing.${field}`),
-                                samples,
                                 seconds: (medianMs / 1000).toFixed(1),
                               })}
                         </li>
