@@ -28,7 +28,7 @@ export type Run = (command: string, args: readonly string[]) => string;
 export type Copy = { readonly name: string; readonly version: string; readonly path: string };
 
 /** An advisory's vulnerable range for one npm package. */
-export type Affected = { readonly name: string; readonly range: string };
+type Affected = { readonly name: string; readonly range: string };
 
 /** An ignored advisory, and the npm packages it is about. */
 export type Advisory = { readonly id: string; readonly affected: readonly Affected[] };
@@ -77,7 +77,7 @@ export function readAdvisory(id: string, run: Run): Advisory {
 }
 
 /** `a` against `b`, as versions: negative, zero or positive. A pre-release comes before its release. */
-export function compareVersions(a: string, b: string): number {
+function compareVersions(a: string, b: string): number {
   const [mainA = "", preA] = a.trim().split("-", 2);
   const [mainB = "", preB] = b.trim().split("-", 2);
   const left = mainA.split(".").map(Number);
