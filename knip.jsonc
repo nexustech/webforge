@@ -40,6 +40,8 @@
     // it is a subpath too (./e2e-groups, ./ci-of). Listing src/*.ts clears that, as an entry named
     // here is checked. It matches the top-level *.test.ts files too, on purpose: a test that
     // exports a helper only it uses fails the gate like any other entry.
+    // knip never reports an entry as unused, so it no longer reports a script nothing runs:
+    // tools/src/scripts-reached.test.ts does.
     "tools": { "includeEntryExports": true, "entry": ["src/*.ts"] },
     "bench": {
       // Imported by @webforge/storage, which the bundles inline; kept external, since it finds its
