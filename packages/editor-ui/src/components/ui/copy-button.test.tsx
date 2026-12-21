@@ -35,6 +35,18 @@ describe("CopyButton (#2692)", () => {
     expect(screen.getByRole("button", { name: "Copy this app's address: Cursor" })).toBeTruthy();
   });
 
+  it("once copied, is named Copied, its aria-label aside, as it shows (WCAG 2.5.3)", () => {
+    render(
+      <CopyButton
+        aria-label="Copy this app's address: Cursor"
+        copied
+        label="Copy this app's address"
+        copiedLabel="Copied"
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Copied" })).toBeTruthy();
+  });
+
   it("shows an icon only when asked, a tick once copied", () => {
     const { rerender } = render(<CopyButton copied={false} label="Copy" copiedLabel="Copied" />);
     expect(screen.getByRole("button").querySelector("svg")).toBeNull();

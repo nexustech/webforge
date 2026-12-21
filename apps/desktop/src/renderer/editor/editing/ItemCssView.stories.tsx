@@ -107,11 +107,8 @@ export const Copied: Story = {
   ...Item,
   play: async (context) => {
     await advancedTab("Stylesheet rules")(context);
-    const canvas = within(context.canvasElement);
-    const copy = canvas.getByRole("button", { name: "Copy Markup" });
-    const row = copy.closest<HTMLElement>("section > div");
-    if (row === null) throw new Error("No heading row round Copy Markup");
-    await pressKeepsSizes(copy, () => within(row).findByRole("button", { name: "Copied" }), row);
+    const copy = within(context.canvasElement).getByRole("button", { name: "Copy Markup" });
+    await pressKeepsSizes(copy, "Copied", "section > div");
   },
 };
 

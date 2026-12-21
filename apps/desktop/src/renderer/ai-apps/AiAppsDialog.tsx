@@ -93,7 +93,7 @@ function CopyRow({
 }: {
   readonly label: string;
   readonly value: string;
-  /** What its button says at rest: Copied once it has copied. */
+  /** What its button says at rest; `copied`, Copied in its place. */
   readonly copyLabel: string;
   readonly copied: boolean;
   /** The button's name, where its label alone would be another row's too: the label, and more. */
@@ -243,8 +243,7 @@ function AppAddress({
         value={address}
         copyLabel={t("aiApps.added.copyAddress")}
         copied={copied}
-        // Its name holds what it shows (WCAG 2.5.3): Copied names itself.
-        copyName={copied || name === undefined ? undefined : t("aiApps.row.copyAddress", { name })}
+        copyName={name === undefined ? undefined : t("aiApps.row.copyAddress", { name })}
         onCopy={() => onCopy(address)}
       />
     </dl>

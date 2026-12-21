@@ -16,19 +16,21 @@ export type CopyButtonProps = Omit<ButtonProps, "children"> & {
 
 /**
  * A button that copies and says so (#2692): as wide as the longer of its two labels, whichever it
- * shows, so pressing it moves nothing beside it, nor itself from under the pointer. Its name is the
- * label it shows, or its `aria-label`. The caller keeps whether it has copied, and for how long.
+ * shows, so pressing it moves nothing beside it, nor itself from under the pointer. Its name is its
+ * `aria-label` at rest, else its label; once copied, it's `copiedLabel`, what it shows (WCAG
+ * 2.5.3). The caller keeps whether it has copied, and for how long.
  */
 export function CopyButton({
   copied,
   label,
   copiedLabel,
   icon = false,
+  "aria-label": name,
   ...props
 }: CopyButtonProps) {
   const Icon = copied ? CheckIcon : CopyIcon;
   return (
-    <Button {...props}>
+    <Button {...props} aria-label={copied ? undefined : name}>
       {icon ? <Icon aria-hidden /> : null}
       {/* Centred in its room, as a button's label is in the button. */}
       <RoomFor room={copied ? label : copiedLabel} className="text-center">

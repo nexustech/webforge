@@ -4,7 +4,7 @@
  * which is for Vitest only and settles toasts after each test: Storybook loads no Vitest. The app
  * never imports this entry.
  */
-import { expect, userEvent } from "storybook/test";
+import { expect, userEvent, within } from "storybook/test";
 import { Toaster } from "./components/ui/sonner.js";
 
 /** Storybook's globals, as a story's render gets them: the theme toolbar's choice among them. */
@@ -34,22 +34,27 @@ export function StoryToaster({ globals }: { readonly globals: StoryGlobals }) {
 const sizeOf = (element: HTMLElement) => `${element.offsetWidth} × ${element.offsetHeight}`;
 
 /**
- * Presses `button`, waits for `pressed` (what it says once pressed), and expects it and each of
- * `around` (its row, its column) to keep their size (#2692): a label that swaps moves nothing, and
- * the button stays under the pointer.
+ * Presses `button`, waits for it to say `says`, and expects it and what's `around` it to keep their
+ * size (#2692): a label that swaps moves nothing, and the button stays under the pointer. Each of
+ * `around` is a selector for the button's nearest holder that matches it: its row, its list.
  */
 export async function pressKeepsSizes(
   button: HTMLElement,
-  pressed: () => Promise<unknown>,
-  ...around: readonly HTMLElement[]
+  says: string,
+  ...around: readonly string[]
 ): Promise<void> {
-  const watched = [button, ...around];
+  const holders = around.map((selector) => {
+    const holder = button.closest<HTMLElement>(selector);
+    if (holder === null) throw new Error(`No ${selector} round the button`);
+    return holder;
+  });
+  const watched = [button, ...holders];
   const before = watched.map(sizeOf);
   await userEvent.click(button);
-  await pressed();
+  await within(button).findByText(says);
   const after = watched.map(sizeOf);
-  watched.forEach((element, index) => {
-    const name = index === 0 ? "the button" : `${element.tagName.toLowerCase()} round it`;
+  watched.forEach((_, index) => {
+    const name = index === 0 ? "the button" : `${around[index - 1]} round it`;
     expect(after[index], `${name}'s size after the press`).toBe(before[index]);
   });
 }

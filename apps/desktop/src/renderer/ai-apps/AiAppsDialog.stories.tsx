@@ -91,13 +91,6 @@ export const Paired: Story = {
   },
 };
 
-/** What a Copy button that says Copied is in: its row, or the list of rows it's in. */
-const holderOf = (button: HTMLElement, selector: string): HTMLElement => {
-  const holder = button.closest<HTMLElement>(selector);
-  if (holder === null) throw new Error(`No ${selector} round the button`);
-  return holder;
-};
-
 /**
  * An app's own address copied from its row (#2665): its button says so, the others don't. The
  * button and its row keep their size, so nothing moves under the pointer (#2692).
@@ -105,11 +98,7 @@ const holderOf = (button: HTMLElement, selector: string): HTMLElement => {
 export const AddressCopied: Story = {
   play: async () => {
     const copy = await screen.findByRole("button", { name: "Copy this app's address: Cursor" });
-    await pressKeepsSizes(
-      copy,
-      () => screen.findByRole("button", { name: "Copied" }),
-      holderOf(copy, "li"),
-    );
+    await pressKeepsSizes(copy, "Copied", "li");
   },
 };
 
@@ -118,7 +107,7 @@ export const AddressLineCopied: Story = {
   play: async () => {
     const line = await screen.findByRole("region", { name: "Address for AI apps" });
     const copy = within(line).getByRole("button", { name: "Copy the address" });
-    await pressKeepsSizes(copy, () => within(line).findByRole("button", { name: "Copied" }), line);
+    await pressKeepsSizes(copy, "Copied", "section");
   },
 };
 
@@ -252,17 +241,9 @@ export const ClaudeCodeCopied: Story = {
   play: async () => {
     await addAs("Claude Code")();
     const address = screen.getByRole("button", { name: "Copy this app's address" });
-    await pressKeepsSizes(
-      address,
-      () => screen.findByRole("button", { name: "Copied" }),
-      holderOf(address, "dl"),
-    );
+    await pressKeepsSizes(address, "Copied", "dl");
     const command = screen.getByRole("button", { name: "Copy the add command" });
-    await pressKeepsSizes(
-      command,
-      () => within(holderOf(command, "li")).findByRole("button", { name: "Copied" }),
-      holderOf(command, "li"),
-    );
+    await pressKeepsSizes(command, "Copied", "li");
   },
 };
 

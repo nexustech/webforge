@@ -15,7 +15,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /** A Copy button that says Copied once pressed, beside what it copies, as AI Apps has it. */
-function Row({ icon }: { readonly icon?: boolean }) {
+function Row({ icon = false }: { readonly icon?: boolean }) {
   const [copied, setCopied] = useState(false);
   return (
     <div data-testid="row" className="flex w-64 items-center gap-2 text-sm">
@@ -23,7 +23,7 @@ function Row({ icon }: { readonly icon?: boolean }) {
       <CopyButton
         variant="outline"
         size="sm"
-        icon={icon === true}
+        icon={icon}
         copied={copied}
         label={icon ? "Copy" : "Copy this address"}
         copiedLabel="Copied"
@@ -49,8 +49,8 @@ export const PressedInARow: Story = {
     const canvas = within(canvasElement);
     await pressKeepsSizes(
       canvas.getByRole("button", { name: "Copy this address" }),
-      () => canvas.findByRole("button", { name: "Copied" }),
-      canvas.getByTestId("row"),
+      "Copied",
+      "[data-testid=row]",
     );
   },
 };
@@ -62,8 +62,8 @@ export const PressedWithIcon: Story = {
     const canvas = within(canvasElement);
     await pressKeepsSizes(
       canvas.getByRole("button", { name: "Copy" }),
-      () => canvas.findByRole("button", { name: "Copied" }),
-      canvas.getByTestId("row"),
+      "Copied",
+      "[data-testid=row]",
     );
   },
 };
