@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { Socket } from "node:net";
+import type { Readable } from "node:stream";
 import type { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { isInitializeRequest } from "@modelcontextprotocol/sdk/types.js";
@@ -100,11 +101,17 @@ function notPaired(res: ServerResponse, message: string): void {
 }
 
 /**
- * `req`'s body as JSON, or why not: too large (413), not JSON (400). Past the cap it keeps only
- * reading, keeping nothing, so the caller gets its answer rather than a reset connection.
+ * `req`'s body as JSON, or why not: too large (413), not JSON (400).
+ *
+ * Past the cap it keeps reading to the end, keeping nothing, and only then says 413. Answering
+ * sooner closes the socket with the rest of the body unread, which resets the connection: on macOS
+ * the reset reaches the caller before the answer does, so it sees `ECONNRESET`, not 413 (#2701).
+ * The reading needs no byte limit of its own: the listener is loopback-only, and the server's
+ * `requestTimeout` ends a request that takes too long. The same bound covers a challenge, whose
+ * 1 KB body is read before it's checked.
  */
-function bodyOf(
-  req: IncomingMessage,
+export function bodyOf(
+  req: Readable,
   max = MAX_BODY_BYTES,
 ): Promise<{ readonly json: unknown } | number> {
   return new Promise((resolve) => {
@@ -112,16 +119,12 @@ function bodyOf(
     let size = 0;
     req.on("data", (chunk: Buffer) => {
       size += chunk.length;
-      if (size > max) {
-        chunks.length = 0;
-        resolve(413);
-      } else {
-        chunks.push(chunk);
-      }
+      if (size > max) chunks.length = 0;
+      else chunks.push(chunk);
     });
     req.on("error", () => resolve(400));
     req.on("end", () => {
-      if (size > max) return;
+      if (size > max) return resolve(413);
       try {
         resolve({ json: JSON.parse(Buffer.concat(chunks).toString("utf8")) });
       } catch {
