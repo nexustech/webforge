@@ -9,6 +9,7 @@ import { usablePort } from "@webforge/publish/ports";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MCP_HOST, MCP_PATH } from "./mcp-address.js";
 import {
+  bodyOf,
   MAX_CHALLENGES_IN_FLIGHT,
   MAX_SESSIONS_PER_APP,
   type McpListener,
@@ -490,5 +491,42 @@ describe("the listener under a flood of requests (S28, #794)", () => {
       Array(MAX_CHALLENGES_IN_FLIGHT).fill(200),
     );
     expect((await challenge()).status).toBe(200);
+  });
+});
+
+describe("a request's body, which the listener reads before it answers", () => {
+  /** Whether `promise` has settled once the events already waiting have run. */
+  async function settled(promise: Promise<unknown>): Promise<boolean> {
+    let done = false;
+    void promise.then(() => {
+      done = true;
+    });
+    await new Promise((resolve) => setImmediate(resolve));
+    return done;
+  }
+
+  it("is read to its end past its cap before it says 413, so the connection isn't reset (#2701)", async () => {
+    const body = new PassThrough();
+    const read = bodyOf(body, 4);
+
+    body.write("12345");
+    expect(await settled(read)).toBe(false);
+    body.write("67890");
+    expect(await settled(read)).toBe(false);
+
+    body.end();
+    expect(await read).toBe(413);
+  });
+
+  it("gives a body at or under its cap as its JSON, and one that isn't JSON as 400", async () => {
+    const body = new PassThrough();
+    const read = bodyOf(body, 8);
+    body.end('{"a":1}');
+    expect(await read).toEqual({ json: { a: 1 } });
+
+    const broken = new PassThrough();
+    const notJson = bodyOf(broken, 8);
+    broken.end("{");
+    expect(await notJson).toBe(400);
   });
 });
