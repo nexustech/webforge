@@ -1,5 +1,5 @@
 import { Button, cn, ScrollArea } from "@webforge/editor-ui";
-import { isMessageKey, plural, t } from "@webforge/i18n";
+import { isMessageKey, isPluralKey, plural, t } from "@webforge/i18n";
 import type { CheckReport, Finding, RuleResult } from "@webforge/site-check";
 import { ExternalLinkIcon } from "lucide-react";
 import type { ReactNode } from "react";
@@ -41,12 +41,13 @@ const DOT: Readonly<Record<Status, string>> = {
 };
 
 /**
- * A rule's text, `siteCheck.rule.<id>` and its `.pass` and `.fail` verdicts: `count`'s `.one` or
- * `.other` for a verdict that counts. The rule's own key when the catalogue has none for it.
+ * A rule's text, `siteCheck.rule.<id>` and its `.pass` and `.fail` verdicts: a verdict that counts
+ * is a plural, which {@link plural} picks for `count` (#1754). The rule's own key when the catalogue
+ * has none for it.
  */
 function ruleText(key: string, count?: number): string {
-  const counted = count === undefined ? key : `${key}.${count === 1 ? "one" : "other"}`;
-  return isMessageKey(counted) ? t(counted, count === undefined ? undefined : { count }) : key;
+  if (count !== undefined) return isPluralKey(key) ? plural(key, count) : key;
+  return isMessageKey(key) ? t(key) : key;
 }
 
 /** The section of the Site Check help page that explains `result`'s rule (5.4b). */
@@ -346,7 +347,7 @@ export function SiteCheckPanel(props: SiteCheckPanelProps) {
           // Folded until opened: #1164's recommended default, which the plan takes.
           <details>
             <summary className="mb-1 cursor-pointer text-xs font-semibold uppercase text-muted-foreground">
-              {t("siteCheck.passed", { count: passed.length })}
+              {t("siteCheck.passed", { number: passed.length })}
             </summary>
             <ul className="flex flex-col gap-1">
               {passed.map((result) => (

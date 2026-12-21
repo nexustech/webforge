@@ -201,6 +201,9 @@ export default {
         pathNot: [
           "^packages/$2/",
           "^packages/[^/]+/src/index\\.tsx?$",
+          // Declared subpath export: @webforge/i18n/lookup (the placeholder pattern t() fills, for
+          // the strings check to read messages as the app does, #1754).
+          "^packages/i18n/src/lookup\\.ts$",
           // Declared subpath export: @webforge/pipeline/node (the Node-only resource loader).
           "^packages/pipeline/src/node-resources\\.ts$",
           // Declared subpath exports: @webforge/pipeline/light and @webforge/publish/light (what
@@ -239,6 +242,9 @@ export default {
           // Declared subpath export: @webforge/editor-ui/simple-mode (what Simple mode never shows,
           // and a render or a story at either level, #1738), for tests and stories only.
           "^packages/editor-ui/src/simple-mode\\.ts$",
+          // Declared subpath export: @webforge/editor-ui/stories (the notices in a story's
+          // appearance, #2689), for stories only.
+          "^packages/editor-ui/src/stories\\.tsx$",
           // Declared subpath export: @webforge/editor-ui/select-chrome (a select's padding, edge and
           // arrow, which E2E's cut-select check measures with, without loading React, #2050).
           "^packages/editor-ui/src/lib/select-chrome\\.ts$",
@@ -574,6 +580,15 @@ export default {
         "stories; the app takes the level from useEditorLevel.",
       from: { pathNot: ["\\.test\\.tsx?$", "\\.stories\\.tsx$", "(^|/)vitest\\.[^/]+\\.ts$"] },
       to: { path: "^packages/editor-ui/src/simple-mode\\.ts$" },
+    },
+    {
+      name: "editor-ui-stories-only-in-stories",
+      severity: "error",
+      comment:
+        "@webforge/editor-ui/stories (#2689) draws a story's notices in its appearance; the app " +
+        "mounts its own Toaster in the window's.",
+      from: { pathNot: ["\\.test\\.tsx?$", "\\.stories\\.tsx$"] },
+      to: { path: "^packages/editor-ui/src/stories\\.tsx$" },
     },
     {
       name: "no-orphans",

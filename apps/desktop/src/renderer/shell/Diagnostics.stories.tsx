@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { t } from "@webforge/i18n";
 import { screen, userEvent } from "storybook/test";
 import type { Diagnostics } from "../../shared/diagnostics.js";
 import { DiagnosticsDialog } from "./Diagnostics.js";
@@ -35,7 +36,8 @@ const SUMMARY: Diagnostics = {
   timings: [
     { field: "startup", samples: 3, medianMs: 1100 },
     { field: "openSite", samples: 2, medianMs: 2400 },
-    { field: "export", samples: 0, medianMs: 0 },
+    // One export, timed once (#1754): its line says so rather than "in the middle of 1 times".
+    { field: "export", samples: 1, medianMs: 6200 },
     { field: "preview", samples: 0, medianMs: 0 },
   ],
 };
@@ -92,6 +94,17 @@ export const EveryKindOfName: Story = {
         ],
       },
     },
+  },
+};
+
+/**
+ * The summary scrolled to how long things took, the window's last section: a timing taken once
+ * reads "timed once", one never taken "not timed yet" (#1754).
+ */
+export const Timings: Story = {
+  play: async () => {
+    const heading = await screen.findByRole("heading", { name: t("diagnostics.section.timings") });
+    heading.scrollIntoView({ block: "start" });
   },
 };
 

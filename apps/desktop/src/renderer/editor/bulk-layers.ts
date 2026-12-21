@@ -1,4 +1,4 @@
-import { t } from "@webforge/i18n";
+import { plural, t } from "@webforge/i18n";
 import {
   copiedNodeId,
   eachNode,
@@ -82,7 +82,7 @@ export function deleteSelected(session: LayersSession): BulkResult {
     named(
       layers,
       (item) => t("history.deleted", { item }),
-      t("history.deletedMany", { count: layers.length }),
+      plural("history.deletedCount", layers.length),
     ),
     (draft) => {
       const content = draft.pages[current.pageId]?.doc.content;
@@ -146,7 +146,7 @@ export function duplicateSelected(session: LayersSession): BulkResult {
     named(
       layers,
       (item) => t("history.duplicated", { item }),
-      t("history.duplicatedMany", { count: layers.length }),
+      plural("history.duplicatedCount", layers.length),
     ),
     (draft) => {
       const page = draft.pages[current.pageId]?.doc.content;
@@ -174,12 +174,12 @@ export function toggleSelectedHidden(session: LayersSession): BulkResult {
     ? named(
         layers,
         (item) => t("layers.history.hid", { item }),
-        t("history.hidMany", { count: layers.length }),
+        plural("history.hidCount", layers.length),
       )
     : named(
         layers,
         (item) => t("layers.history.showed", { item }),
-        t("history.showedMany", { count: layers.length }),
+        plural("history.showedCount", layers.length),
       );
   session.edit(
     "props",
@@ -226,7 +226,7 @@ export function moveSelected(session: LayersSession, direction: "up" | "down"): 
     named(
       layers,
       (item) => t("history.moved", { item }),
-      t("history.movedMany", { count: layers.length }),
+      plural("history.movedCount", layers.length),
     ),
     (draft) => {
       const page = draft.pages[current.pageId]?.doc.content;

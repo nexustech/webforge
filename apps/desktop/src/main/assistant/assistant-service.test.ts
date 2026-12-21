@@ -77,6 +77,8 @@ function setUp(
     safety?: "saved" | "held" | "failed";
     /** The settings' folder: another service's, as after a restart. */
     dir?: string;
+    /** A key the credential store can't delete, as with a locked keychain (#2533). */
+    undeletable?: string;
   } = {},
 ) {
   const dir = options.dir ?? tempDir();
@@ -103,6 +105,7 @@ function setUp(
         keys.set(key, secret);
       },
       delete: async (key) => {
+        if (key === options.undeletable) throw new Error("The keychain is locked");
         keys.delete(key);
       },
     },
@@ -251,6 +254,37 @@ describe("the assistant's service (6.9a, ADR 0026)", () => {
     const off = await service.setEnabled(false, ASSISTANT_CONSENT_VERSION);
     expect(off).toMatchObject({ enabled: false, provider: { signedIn: false } });
     expect(keys.size).toBe(0);
+  });
+
+  it("turns off even when a key can't be deleted: the others go, and the window hears it's off (#2533)", async () => {
+    const { service, keys, events } = setUp({ undeletable: "assistant/openrouter" });
+    await service.setEnabled(true, ASSISTANT_CONSENT_VERSION);
+    await service.signIn("browser");
+    keys.set("assistant/server", "sk-for-a-server");
+
+    await expect(service.setEnabled(false, ASSISTANT_CONSENT_VERSION)).rejects.toThrow("locked");
+    // Settings takes its state from this event: the call's failure is only logged there.
+    expect(events.at(-1)).toMatchObject({ type: "status", status: { enabled: false } });
+    expect((await service.status()).enabled).toBe(false);
+    expect([...keys.keys()]).toEqual(["assistant/openrouter"]);
+  });
+
+  it("stays on a server whose key can't be deleted: the key never goes to another address (#2533)", async () => {
+    const { service, keys, events, fetchFn } = setUp({ undeletable: "assistant/server" });
+    const first = { kind: "server", baseUrl: "https://ai.example.com/v1" } as const;
+    await service.update({ provider: first });
+    keys.set("assistant/server", "sk-for-ai-example");
+    const told = events.length;
+
+    await expect(
+      service.update({ provider: { kind: "server", baseUrl: "https://other.example/v1" } }),
+    ).rejects.toThrow("locked");
+    // Nothing changed, so the window hears nothing, and the key is still the first server's.
+    expect(events).toHaveLength(told);
+    expect((await service.status()).provider).toMatchObject({ ...first, hasKey: true });
+    await service.models();
+    const sent = vi.mocked(fetchFn).mock.calls.map(([url]) => String(url));
+    expect(sent.filter((url) => url.startsWith("https://other.example"))).toEqual([]);
   });
 
   it("checks a pasted key before keeping it", async () => {

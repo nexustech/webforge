@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { AssistantModel, AssistantStatus } from "../../shared/ipc/assistant.js";
 import { createCredentialStore } from "../credential-store.js";
 import { reversingCipher } from "../credential-store.test-helper.js";
+import { loggedLines, MARKER } from "../log-capture.test-helper.js";
 import { createAssistantKeys } from "./assistant-keys.js";
 import { OPENROUTER_KEY, SERVER_KEY } from "./assistant-providers.js";
 import { type AssistantFile, emptyFile, type ListFor } from "./assistant-settings.js";
@@ -70,11 +71,11 @@ describe("the assistant's keys (#2004)", () => {
   it("forgets a server's key on leaving that server, and nothing on leaving another", async () => {
     const { keys, credentials } = await setUp({ kind: "openrouter" });
     await credentials.set(SERVER_KEY, "sk-server");
-    await keys.leaving({ kind: "openrouter" });
-    await keys.leaving({ kind: "ollama", baseUrl: "http://localhost:11434/v1" });
+    await keys.forgetKeyOf({ kind: "openrouter" });
+    await keys.forgetKeyOf({ kind: "ollama", baseUrl: "http://localhost:11434/v1" });
     expect(await credentials.get(SERVER_KEY)).toBe("sk-server");
 
-    await keys.leaving({ kind: "server", baseUrl: "https://models.example/v1" });
+    await keys.forgetKeyOf({ kind: "server", baseUrl: "https://models.example/v1" });
     expect(await credentials.get(SERVER_KEY)).toBeNull();
     expect(await credentials.get(OPENROUTER_KEY)).toBe("sk-or");
   });
@@ -85,6 +86,39 @@ describe("the assistant's keys (#2004)", () => {
     expect(signIn.cancel).toHaveBeenCalledTimes(1);
     expect(remove.mock.calls.map(([name]) => name)).toEqual([OPENROUTER_KEY, SERVER_KEY]);
     expect(await credentials.get(OPENROUTER_KEY)).toBeNull();
+  });
+});
+
+describe("a key the store can't delete (#2533)", () => {
+  /** A store failure whose message names a key and a secret, as no log may. */
+  const locked = (name: string) =>
+    Object.assign(new Error(`could not delete ${name}: ${MARKER}`), { code: "EACCES" });
+
+  it("still deletes every other key on turning off, and reports the one it couldn't", async () => {
+    const { keys, credentials, remove, signIn } = await setUp({ kind: "openrouter" });
+    await credentials.set(SERVER_KEY, "sk-server");
+    const failure = locked(OPENROUTER_KEY);
+    // OpenRouter's is deleted first; the server's goes through to the store.
+    remove.mockRejectedValueOnce(failure);
+
+    await expect(keys.forgetAll()).rejects.toBe(failure);
+    expect(signIn.cancel).toHaveBeenCalledTimes(1);
+    expect(remove.mock.calls.map(([name]) => name)).toEqual([OPENROUTER_KEY, SERVER_KEY]);
+    expect(await credentials.get(SERVER_KEY)).toBeNull();
+  });
+
+  it("throws the first it couldn't delete, and logs the second by its code alone", async () => {
+    const lines = loggedLines();
+    const { keys, remove } = await setUp({ kind: "openrouter" });
+    const first = locked(OPENROUTER_KEY);
+    remove.mockImplementation(async (name) => {
+      throw name === OPENROUTER_KEY ? first : locked(name);
+    });
+
+    await expect(keys.forgetAll()).rejects.toBe(first);
+    expect(lines).toEqual([
+      "Webforge could not delete one of the assistant's keys (code=Error EACCES)",
+    ]);
   });
 });
 
@@ -143,7 +177,7 @@ describe("a model list that comes late (#2532)", () => {
     const { keys, answer, release } = await held();
     release();
     await answer;
-    await keys.leaving(LM_STUDIO);
+    keys.leaving();
     expect(keys.listed()).toEqual([]);
   });
 });

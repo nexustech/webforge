@@ -71,16 +71,16 @@ function described(summary: PlanSummary, switches: readonly string[]): string {
       .slice(0, MOST_LISTED)
       .map((name) => t("history.namedItem", { name: shortTitle(name) }));
     const more = all.length - shown.length;
-    return more > 0
-      ? `${shown.join(", ")} ${t("ai.plan.more", { count: more })}`
-      : shown.join(", ");
+    return more > 0 ? `${shown.join(", ")} ${plural("ai.plan.more", more)}` : shown.join(", ");
   };
   const changes: string[] = [];
   if (summary.pagesAdded.length > 0) {
-    changes.push(t("ai.plan.pagesAdded", { pages: list(summary.pagesAdded) }));
+    const pages = list(summary.pagesAdded);
+    changes.push(plural("ai.plan.pagesAdded", summary.pagesAdded.length, { pages }));
   }
   if (summary.pagesRemoved.length > 0) {
-    changes.push(t("ai.plan.pagesRemoved", { pages: list(summary.pagesRemoved) }));
+    const pages = list(summary.pagesRemoved);
+    changes.push(plural("ai.plan.pagesRemoved", summary.pagesRemoved.length, { pages }));
   }
   for (const { from, to } of summary.pagesRenamed.slice(0, MOST_LISTED)) {
     changes.push(t("ai.plan.pageRenamed", { from: shortTitle(from), to: shortTitle(to) }));
@@ -89,7 +89,8 @@ function described(summary: PlanSummary, switches: readonly string[]): string {
     changes.push(plural("ai.plan.moreRenamed", summary.pagesRenamed.length - MOST_LISTED));
   }
   if (summary.pagesMoved.size > 0) {
-    changes.push(t("ai.plan.pagesMoved", { pages: list(summary.pagesMoved) }));
+    const pages = list(summary.pagesMoved);
+    changes.push(plural("ai.plan.pagesMoved", summary.pagesMoved.size, { pages }));
   }
   if (summary.pagesSet.size > 0) {
     changes.push(t("ai.plan.pageSettings", { pages: list(summary.pagesSet) }));

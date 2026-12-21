@@ -103,7 +103,7 @@ export const canvas = {
   "canvas.rename": "Rename…",
   // Why Rename… is off (#1677): more than one element selected; one Layers renames; one inside a
   // linked copy of a shared section.
-  "canvas.rename.many": "More than one selected: select just one element to rename it.",
+  "canvas.rename.several": "More than one selected: select just one element to rename it.",
   "canvas.rename.inLayers": "Part of the shared {region}: rename it in Layers.",
   "canvas.rename.inDesign": "Part of the blog's design: rename it in Layers.",
   "canvas.rename.inCopy": "Inside a linked copy: detach the copy to rename this element.",
@@ -129,18 +129,21 @@ export const canvas = {
   // Asked before an element of a shared section goes from every copy of it (1.29, D7, F-ED-23).
   "canvas.sharedSectionDelete.title": "Delete {item} from the Shared Section “{name}”?",
   "canvas.sharedSectionCut.title": "Cut {item} from the Shared Section “{name}”?",
-  "canvas.sharedSectionChange.one": "The section's 1 copy shows the change.",
-  "canvas.sharedSectionChange.many": "All {copies} copies of the section show the change.",
-  "canvas.sharedBanner.all": "Editing shared {region}: changes apply to all {count} pages",
-  "canvas.sharedBanner.some": "Editing shared {region}: changes apply to {count} pages",
-  "canvas.sharedBanner.one": "Editing shared {region}: changes apply to 1 page",
+  "canvas.sharedSectionChange.one": "The section's {count} copy shows the change.",
+  "canvas.sharedSectionChange.other": "All {count} copies of the section show the change.",
+  // On every page of the site, or on some of them.
+  "canvas.sharedBanner.all.one": "Editing shared {region}: changes apply to {count} page",
+  "canvas.sharedBanner.all.other": "Editing shared {region}: changes apply to all {count} pages",
+  "canvas.sharedBanner.some.one": "Editing shared {region}: changes apply to {count} page",
+  "canvas.sharedBanner.some.other": "Editing shared {region}: changes apply to {count} pages",
   // An element of a linked copy of a shared section selected (1.29, F-ED-23).
-  "canvas.sharedSectionBanner.one":
-    "Editing shared section “{name}”: changes apply to 1 copy on 1 page",
-  "canvas.sharedSectionBanner.onePage":
-    "Editing shared section “{name}”: changes apply to {copies} copies on 1 page",
-  "canvas.sharedSectionBanner.pages":
-    "Editing shared section “{name}”: changes apply to {copies} copies on {pages} pages",
+  // {copies} and {pages} are each a count of its own: "3 copies", "2 pages".
+  "canvas.sharedSectionBanner":
+    "Editing shared section “{name}”: changes apply to {copies} on {pages}",
+  "canvas.sharedSectionBanner.copies.one": "{count} copy",
+  "canvas.sharedSectionBanner.copies.other": "{count} copies",
+  "canvas.sharedSectionBanner.pages.one": "{count} page",
+  "canvas.sharedSectionBanner.pages.other": "{count} pages",
   "canvas.saveSharedSection": "Save as Shared Section…",
   "canvas.detachSharedSection": "Detach from Shared Section",
   // Why the shared-section commands are disabled (#1010).
@@ -176,7 +179,8 @@ export const canvas = {
   "editPanel.style": "Style",
   "editPanel.empty": "Select an element on the page, or in Layers, to edit it.",
   // While several elements are selected (1.31).
-  "editPanel.several": "{count} elements selected",
+  "editPanel.several.one": "{count} element selected",
+  "editPanel.several.other": "{count} elements selected",
   // A Hero that opens its page leads to the Header's Background, set for every page (HH-1).
   "editPanel.headerBackground": "Header",
   "editPanel.headerBackground.own": "The Header has a band of its own above this section.",

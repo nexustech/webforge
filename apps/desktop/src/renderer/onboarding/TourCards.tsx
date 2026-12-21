@@ -63,7 +63,7 @@ export function TourCards({ tour, help, library }: TourCardsProps) {
       title={t(`tour.${step.id}.title`)}
       step={
         stage < NUMBERED_STEPS
-          ? t("tour.step", { step: stage + 1, count: NUMBERED_STEPS })
+          ? t("tour.step", { step: stage + 1, total: NUMBERED_STEPS })
           : undefined
       }
       anchor={anchor === undefined ? undefined : () => anchor(document)}

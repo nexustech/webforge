@@ -6,7 +6,7 @@
 // Each check is a module of tools/src/ui-strings/, with its tests beside it; main() below runs
 // them in this order, stopping at the first that fails: nothing-to-check, hard-coded, titles,
 // empty-states, class-rules, and with `--catalogue`, app-name, quoted-names, unquoted-names,
-// name-quoters, avoided-words and unused-keys. Each module's header says what it checks.
+// name-quoters, avoided-words, unused-keys and counts. Each module's header says what it checks.
 // What several share is in syntax.ts (swc's tree), catalogue.ts and source-files.ts.
 //
 // This file has no relative imports so Node can run it directly with type stripping: it imports
@@ -26,6 +26,7 @@ import {
   formatClassRuleViolations,
   isClassCheckedFile,
 } from "@webforge/tools/ui-strings/class-rules";
+import { checkCatalogueCounts, failsCounts, formatCounts } from "@webforge/tools/ui-strings/counts";
 import {
   checkEmptyStateFolders,
   checkLetThrough,
@@ -195,6 +196,13 @@ function main(): void {
     process.exitCode = 1;
     return;
   }
+  const counts = catalogue === undefined ? [] : checkCatalogueCounts(catalogue, process.cwd());
+  const uncounted = counts.filter(failsCounts);
+  if (uncounted.length > 0) {
+    console.error(formatCounts(uncounted));
+    process.exitCode = 1;
+    return;
+  }
   console.log(`No hard-coded UI strings in ${folders.join(", ")}.`);
   const noTitles = [...new Set([...titled, ...titledProperties])];
   if (noTitles.length > 0) console.log(`No title attributes in ${noTitles.join(", ")}.`);
@@ -229,6 +237,12 @@ function main(): void {
     }
     console.log(`Every key in ${catalogue} is read. Kept though unread:`);
     for (const { key, why } of UNUSED_KEY_EXCEPTIONS) console.log(`  ${key}: ${why}`);
+    console.log(`Every count in ${catalogue} is a plural. Let through:`);
+    for (const violation of counts) {
+      console.log(
+        `  ${violation.file}:${violation.line}  ${violation.where}: ${violation.escaped}`,
+      );
+    }
   }
 }
 

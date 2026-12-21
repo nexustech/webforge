@@ -1,4 +1,4 @@
-import { t } from "@webforge/i18n";
+import { plural } from "@webforge/i18n";
 import {
   type CollectionId,
   collectionById,
@@ -100,10 +100,7 @@ export function importPosts(
   const ids = posts.map(() => newId("page"));
   const [first] = ids;
   if (first === undefined) return 0;
-  const label =
-    posts.length === 1
-      ? t("blog.history.imported.one")
-      : t("blog.history.imported.other", { count: posts.length });
+  const label = plural("blog.history.imported", posts.length);
   editShowing(session, "insert", label, first, (draft) => {
     posts.forEach((post, index) => {
       const id = ids[index];

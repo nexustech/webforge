@@ -196,7 +196,9 @@ export const theme = {
     "Your business's own colours, beside the theme's. Use them in any colour field, with their shades.",
   "theme.studio.own.none":
     "Add your business's own colours, to use in any colour field beside the theme's.",
-  "theme.studio.own.full":
+  "theme.studio.own.full.one":
+    "A theme can have {count} colour of your own. Delete it to add another.",
+  "theme.studio.own.full.other":
     "A theme can have {count} colours of your own. Delete one to add another.",
   "theme.studio.own.add": "Add a Colour",
   // Why Add a Colour is off (#2187).

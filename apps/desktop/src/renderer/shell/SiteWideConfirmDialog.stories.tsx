@@ -113,7 +113,9 @@ export const LongPlan: Story = {
           }),
         ].join(" "),
         [
-          t("ai.plan.pagesAdded", { pages: `${addedPages} ${t("ai.plan.more", { count: 140 })}` }),
+          plural("ai.plan.pagesAdded", 150, {
+            pages: `${addedPages} ${plural("ai.plan.more", 140)}`,
+          }),
           t("ai.plan.elements", { added: 300, changed: 150, moved: 0, removed: 0 }),
         ].join(" "),
         [
@@ -127,6 +129,26 @@ export const LongPlan: Story = {
       confirm: t("ai.confirm.allow"),
       destructive: false,
       affectedPages: 152,
+      skippable: false,
+    },
+  },
+};
+
+/**
+ * An AI app's small plan (4.12a): one page added and one moved, each said of "the page", as
+ * plural() picks it for one (#1754).
+ */
+export const SmallPlan: Story = {
+  args: {
+    action: {
+      action: t("ai.confirm.plan", { app: "Claude Desktop", title: "Add a contact page" }),
+      description: [
+        plural("ai.plan.pagesAdded", 1, { pages: t("history.namedItem", { name: "Contact" }) }),
+        plural("ai.plan.pagesMoved", 1, { pages: t("history.namedItem", { name: "About us" }) }),
+      ].join(" "),
+      confirm: t("ai.confirm.allow"),
+      destructive: false,
+      affectedPages: 2,
       skippable: false,
     },
   },
