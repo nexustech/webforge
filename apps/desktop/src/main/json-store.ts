@@ -2,6 +2,7 @@ import * as fs from "node:fs/promises";
 import { basename, dirname, extname, join } from "node:path";
 import { errnoOf } from "@webforge/errors";
 import type { z } from "zod";
+import { createTurns } from "./in-turn.js";
 
 /** The file operations a JSON store uses: Node's, or a stand-in in tests. */
 export type JsonStoreFiles = {
@@ -91,14 +92,8 @@ export function createJsonStore<T>(
   const pause =
     options.pause ??
     ((attempt: number) => new Promise<void>((resolve) => setTimeout(resolve, 100 * attempt)));
-  let queue: Promise<unknown> = Promise.resolve();
-
   /** Runs `job` after every job asked before it, whether they worked or not. */
-  function inTurn<R>(job: () => Promise<R>): Promise<R> {
-    const result = queue.then(job, job);
-    queue = result.catch(() => undefined);
-    return result;
-  }
+  const inTurn = createTurns();
 
   /** Renames `from` to `to`, a few times while either is briefly locked. */
   const rename = async (from: string, to: string) => {

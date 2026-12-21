@@ -34,6 +34,7 @@ import { fontsChannels } from "../shared/ipc/fonts.js";
 import type { CallsFeature } from "./app-feature.js";
 import { type BundleFetch, bodyOf } from "./bundle/bundle-download.js";
 import { createFontReader, type ExpectedFont, type FontReader } from "./fonts.js";
+import { createTurns } from "./in-turn.js";
 import { registerDomain } from "./ipc.js";
 import { log, logFailure } from "./log.js";
 
@@ -215,7 +216,7 @@ export function createFontLibrary({
   /** Downloads under way, by id: asking twice waits for the same one. */
   const downloading = new Map<string, Promise<FontDownloadResult>>();
   /** Manifest writes, one after another, so none leaves out a family another one kept. */
-  let writing: Promise<unknown> = Promise.resolve();
+  const writing = createTurns();
 
   const remember = (family: CatalogueFont, into: Map<string, CatalogueFont>) => {
     into.set(family.id, family);
@@ -369,7 +370,7 @@ export function createFontLibrary({
   ) => {
     await mkdir(dir, { recursive: true });
     for (const file of data) await writeAtomically(join(dir, file.name), file.data);
-    const write = writing.then(async () => {
+    await writing(async () => {
       const next = new Map(await loaded());
       next.set(family.id, family);
       const manifest = { families: [...next.values()] };
@@ -377,8 +378,6 @@ export function createFontLibrary({
       // Listed once the manifest on disk lists it too.
       remember(family, await loaded());
     });
-    writing = write.catch(() => undefined);
-    await write;
   };
 
   const download = async (id: string): Promise<FontDownloadResult> => {
