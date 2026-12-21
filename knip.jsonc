@@ -33,6 +33,12 @@
       // The configs name their CI reporters by path (stall-watch.reporter.ts, #2043).
       "entry": ["export/*.setup.ts", "perf/*.perf.ts", "*.reporter.ts"]
     },
+    // Each subpath tools/package.json exports (./lib/*, ./scaffold/*, ./ui-strings/* and the rest)
+    // is an entry. Without this, an export left behind there when a check or a scaffold changes
+    // would go unseen (#2646). knip never checks the exports of a file a package.json script or
+    // a workflow runs, even one that is also a subpath, so ./e2e-groups and ./ci-of go unchecked
+    // (#2686).
+    "tools": { "includeEntryExports": true },
     "bench": {
       // Imported by @webforge/storage, which the bundles inline; kept external, since it finds its
       // native file from its own path, so bench/dist/ resolves it from here (#2226).

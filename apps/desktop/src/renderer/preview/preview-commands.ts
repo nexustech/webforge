@@ -172,8 +172,11 @@ export function registerPreviewCommands(
         label: t("command.stopPhonePreview"),
         menu: "file",
         run: () => {
-          // Logged only: the phone's commands stay, so Stop can be tried again (#2596).
-          void callMain(() => api.stopPhone(), { context: "preview.stopPhone" }).then((stopped) => {
+          // Said and logged (#2611): the phone's commands stay, so Stop can be tried again (#2596).
+          void callMain(() => api.stopPhone(), {
+            context: "preview.stopPhone",
+            failed: t("preview.phone.stopFailed"),
+          }).then((stopped) => {
             if (stopped === undefined) return;
             phoneOff();
             if (phone.getState().status === "ready") phone.setState({ status: "closed" }, true);

@@ -447,16 +447,23 @@ describe("registerPreviewCommands (3.2)", () => {
     expect(toast.error).not.toHaveBeenCalled();
   });
 
-  it("keeps the phone's commands when stopping it failed, and only logs it (#2596)", async () => {
+  it("says once that stopping the phone's preview failed, logs it once, and keeps its commands (#2611, #2596)", async () => {
     const { logged } = failureContexts();
-    const { registry, api } = setUp();
+    const { registry, api, phoneState } = setUp();
     await runSettled(registry, COMMAND_IDS.previewOnPhone);
     await vi.waitFor(() => expect(registry.get(COMMAND_IDS.stopPhonePreview)).toBeDefined());
     api.stopPhone.mockRejectedValueOnce(new Error("gone"));
     await runSettled(registry, COMMAND_IDS.stopPhonePreview);
-    await vi.waitFor(() => expect(logged).toEqual(["preview.stopPhone"]));
+    await vi.waitFor(() =>
+      expect(toast.error).toHaveBeenCalledExactlyOnceWith(
+        "Webforge couldn't stop the phone preview. Try again, or choose File › Close Site, which stops it.",
+      ),
+    );
+    expect(logged).toEqual(["preview.stopPhone"]);
+    // Stop can be tried again, and the address is still offered.
     expect(registry.get(COMMAND_IDS.stopPhonePreview)).toBeDefined();
-    expect(toast.error).not.toHaveBeenCalled();
+    expect(registry.get(COMMAND_IDS.showPhonePreview)).toBeDefined();
+    expect(phoneState.getState()).toMatchObject({ status: "ready" });
   });
 
   it("says so when the preview couldn't open", async () => {
@@ -545,6 +552,8 @@ describe("registerPreviewCommands (3.2)", () => {
     await vi.waitFor(() => expect(registry.get(COMMAND_IDS.stopPhonePreview)).toBeUndefined());
     expect(api.stopPhone).toHaveBeenCalledOnce();
     expect(phoneState.getState()).toEqual({ status: "closed" });
+    // A stop that worked says nothing more: the cue going is the result.
+    expect(toast.error).not.toHaveBeenCalled();
 
     // No network: nothing to stop.
     const offline = setUp({ status: "offline" });
