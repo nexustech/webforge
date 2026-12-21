@@ -55,7 +55,7 @@ export type QuarantineFault = {
 };
 
 /** How many days after which a quarantine is overdue: fixed or deleted within a week. */
-export const OVERDUE_DAYS = 7;
+const OVERDUE_DAYS = 7;
 
 const FIXME = /^\s*(?:await\s+)?(?:test(?:\.describe)?|setup)\.fixme\(/;
 const SKIP = /^\s*(?:it|test|describe|test\.describe)\.(?:skip|skipIf)\(/;
