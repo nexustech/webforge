@@ -66,10 +66,30 @@ function registrationFile(): string {
   return registration[1];
 }
 
+/**
+ * Capitalised keys, as `docs/commands.md` describes them: functions under them at module level and
+ * a plain value in a render pass, but the function under one in the render is reported: once.
+ */
+const KEYS = `const MOVES = { ArrowLeft: () => -1, ArrowRight: () => 1 };
+
+export function Keys({ move }: { readonly move: (by: number) => void }) {
+  const keys = { ArrowLeft: () => move(-1) };
+  const steps = { ArrowLeft: -1 };
+  return (
+    <button
+      type="button"
+      onClick={() => move(MOVES.ArrowRight() + steps.ArrowLeft)}
+      onKeyDown={() => keys.ArrowLeft()}
+    />
+  );
+}
+`;
+
 const PLANTED = {
   "domain-rules.tsx": DOMAIN_RULES,
   "nested.tsx": NESTED,
   "registered.tsx": REGISTERED,
+  "keys.tsx": KEYS,
 } as const;
 
 const FOLDERS = ["packages/site-components/src", "apps/desktop/src/renderer"] as const;
@@ -126,6 +146,11 @@ describe("Biome's React rules (#2649)", () => {
   const scratchDir = tempDirFactory("react-lint-");
 
   it("fail `biome ci` on set HTML, an index key and a component defined in another's render", () => {
+    // The scaffold still makes its panel's component inside the function that registers it, or the
+    // registered.tsx case below would test nothing.
+    expect(REGISTERED).toMatch(
+      /export function registerPlantedPanel\([^)]*\)[^{]*\{\n {2}function Planted\(\) \{/,
+    );
     const reports = reportsIn(scratchDir(), true);
     for (const folder of FOLDERS) {
       expect(reports(folder, "domain-rules.tsx"), folder).toEqual(
@@ -137,6 +162,9 @@ describe("Biome's React rules (#2649)", () => {
       // A panel's component made once when it registers, as the editor makes its panels, overlays
       // and field renderers (#2697): the rule passes it, as `docs/commands.md` says.
       expect(reportsOf([NESTED_RULE], reports(folder, "registered.tsx")), folder).toEqual([]);
+      expect(reportsOf([NESTED_RULE], reports(folder, "keys.tsx")), folder).toEqual([
+        `${NESTED_RULE}: error`,
+      ]);
     }
   }, 60_000);
 
