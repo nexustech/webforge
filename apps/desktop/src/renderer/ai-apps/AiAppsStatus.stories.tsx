@@ -51,6 +51,23 @@ type Story = StoryObj<typeof meta>;
 /** An app connected (4.9): its name in the tooltip, and a click opens AI apps. */
 export const Connected: Story = {};
 
+/** Three apps connected: their names in the tooltip, joined as the language joins a list (#1754). */
+export const SeveralConnected: Story = {
+  args: {
+    mcp: mcpWith(
+      statusOf({
+        apps: CONNECTED.flatMap((app) =>
+          ["Claude Desktop", "Cursor", "VS Code"].map((name, index) => ({
+            ...app,
+            id: `0b0c8f4e-2a6d-4c1e-9e10-3f6b1b2c4d5${index}`,
+            name,
+          })),
+        ),
+      }),
+    ),
+  },
+};
+
 /**
  * A program no listed app names connected, with no app of AI apps connected (AIA-19, #2653): the
  * sign shows it as *Unlisted AI app*.

@@ -106,6 +106,7 @@ const CONFIRMATIONS: ReadonlyMap<string, boolean> = new Map([
   ["dialogs-publish-outcome--replace-other-site", true],
   ["dialogs-theme-studio-your-colours--deleting-one-in-use", false],
   ["panels-media--deleting-one-in-use", false],
+  ["panels-media--deleting-one-in-shared-sections", false],
   ["panels-pages--delete-blog", false],
   ["panels-registered-versionhistory--restore-asked", false],
   ["panels-registered-versionhistory--delete-asked", true],

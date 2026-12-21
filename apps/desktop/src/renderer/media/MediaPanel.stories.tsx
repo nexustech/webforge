@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import type { ImageMeta, MediaId, MediaMeta } from "@webforge/model";
+import type { ImageMeta, MediaId, MediaMeta, SharedSectionId } from "@webforge/model";
 import { userEvent, within } from "storybook/test";
 import { askFirstForTest, sessionWith } from "../testing/fixtures.js";
 import { MediaPanel } from "./MediaPanel.js";
@@ -98,6 +98,17 @@ export const ImageChosen: Story = {
   },
 };
 
+/** Chooses Shop front.jpg and asks to delete it. */
+const deleteShopFront = async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+  const item = [...canvasElement.querySelectorAll("li button")].find((button) =>
+    button.textContent?.includes("Shop front.jpg"),
+  );
+  if (!(item instanceof HTMLButtonElement)) throw new Error("No Shop front.jpg in the list");
+  item.click();
+  await userEvent.click(await within(canvasElement).findByRole("button", { name: "Delete" }));
+  await within(canvasElement.ownerDocument.body).findByRole("alertdialog");
+};
+
 /**
  * Deleting an image a page uses asks first, saying where. Undo brings it back for every place, so
  * its button is the ordinary primary, not red (#1445).
@@ -115,13 +126,35 @@ export const DeletingOneInUse: Story = {
       return session;
     })(),
   },
-  play: async ({ canvasElement }) => {
-    const item = [...canvasElement.querySelectorAll("li button")].find((button) =>
-      button.textContent?.includes("Shop front.jpg"),
-    );
-    if (!(item instanceof HTMLButtonElement)) throw new Error("No Shop front.jpg in the list");
-    item.click();
-    await userEvent.click(await within(canvasElement).findByRole("button", { name: "Delete" }));
-    await within(canvasElement.ownerDocument.body).findByRole("alertdialog");
+  play: deleteShopFront,
+};
+
+/**
+ * Deleting an image only shared sections use, none of them on a page yet (F-ED-23): the question
+ * names them as a list, joined as the language joins one (#1754).
+ */
+export const DeletingOneInSharedSections: Story = {
+  args: {
+    session: (() => {
+      const session = sessionWithMedia(ITEMS);
+      session.edit("insert", "Added shared sections", (draft) => {
+        for (const [id, name] of [
+          ["offer", "Weekly offer"],
+          ["hours", "Opening hours"],
+          ["visit", "Visit us"],
+        ] as const) {
+          draft.sharedSections[id as SharedSectionId] = {
+            id: id as SharedSectionId,
+            name,
+            section: {
+              type: "Hero",
+              props: { id: `hero-${id}`, title: name, image: { mediaId: "a1" as MediaId } },
+            },
+          };
+        }
+      });
+      return session;
+    })(),
   },
+  play: deleteShopFront,
 };
