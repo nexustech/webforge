@@ -50,7 +50,8 @@ const RULES = ["lint/security/noDangerouslySetInnerHtml", "lint/suspicious/noArr
 /**
  * Makes `root` a checkout with the repository's `biome.json` (less its overrides' plugins, whose
  * files aren't there, and with `domains` as `keepDomains` says), React listed as every package
- * lists it, and {@link PLANTED} at each of {@link FILES}. What Biome reports there, by file.
+ * lists it, and {@link PLANTED} at each of {@link FILES}. What Biome reports there, by file, as
+ * `<category>: <severity>`: only an error fails `biome ci`.
  */
 function reportsIn(root: string, keepDomains: boolean): Map<string, string[]> {
   const config = configSchema.parse(JSON.parse(readFileSync(join(repo, "biome.json"), "utf8")));
@@ -71,8 +72,8 @@ function reportsIn(root: string, keepDomains: boolean): Map<string, string[]> {
     writeFileSync(join(root, file), PLANTED);
   }
   const byFile = new Map<string, string[]>(FILES.map((file) => [file, []]));
-  for (const { category, path } of lintDiagnostics(FILES, root, root)) {
-    byFile.get(path)?.push(category);
+  for (const { category, severity, path } of lintDiagnostics(FILES, root, root)) {
+    byFile.get(path)?.push(`${category}: ${severity}`);
   }
   return byFile;
 }
@@ -80,16 +81,16 @@ function reportsIn(root: string, keepDomains: boolean): Map<string, string[]> {
 describe("Biome's React rules (#2649)", () => {
   const scratchDir = tempDirFactory("react-lint-");
 
-  it("report set HTML and an index key in the site components and the renderer", () => {
-    for (const [file, categories] of reportsIn(scratchDir(), true)) {
-      expect(categories, file).toEqual(expect.arrayContaining(RULES));
+  it("fail `biome ci` on set HTML and an index key in the site components and the renderer", () => {
+    for (const [file, reports] of reportsIn(scratchDir(), true)) {
+      expect(reports, file).toEqual(expect.arrayContaining(RULES.map((rule) => `${rule}: error`)));
     }
   }, 60_000);
 
   it("report neither without the domain set by hand, as React's catalog version isn't read", () => {
-    for (const [file, categories] of reportsIn(scratchDir(), false)) {
+    for (const [file, reports] of reportsIn(scratchDir(), false)) {
       expect(
-        categories.filter((category) => RULES.includes(category)),
+        reports.filter((report) => RULES.some((rule) => report.startsWith(`${rule}:`))),
         file,
       ).toEqual([]);
     }

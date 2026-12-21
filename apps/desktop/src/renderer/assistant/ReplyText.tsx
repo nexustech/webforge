@@ -1,4 +1,4 @@
-// biome-ignore-all lint/suspicious/noArrayIndexKey: the keys of a reply's Markdown as React (inline tokens, block tokens and list items) are each token's place in text parsed afresh on each render; a reply only grows at its end, and the rows hold no state.
+// biome-ignore-all lint/suspicious/noArrayIndexKey: the keys of a reply's Markdown as React (inline tokens, block tokens and list items) are each token's place in text parsed afresh on each render; a reply only grows at its end, no row holds an input or value, and a link's tooltip state follows its place.
 import { WithTooltip } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { Lexer, type Token, type Tokens } from "marked";

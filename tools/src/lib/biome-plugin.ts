@@ -20,9 +20,13 @@ export interface PluginDiagnostic {
   readonly line: number;
 }
 
-/** Any of Biome's lint diagnostics: its category (`lint/security/…`, `plugin`) and its file. */
+/**
+ * Any of Biome's lint diagnostics: its category (`lint/security/…`, `plugin`), its severity (`error`
+ * fails `biome ci`, `warning` and `information` don't) and its file.
+ */
 export interface LintDiagnostic {
   readonly category: string;
+  readonly severity: string;
   readonly path: string;
 }
 
@@ -32,6 +36,7 @@ const reportSchema = z.object({
   diagnostics: z.array(
     z.object({
       category: z.string().optional(),
+      severity: z.string().optional(),
       message: z.string().optional(),
       location: z
         .object({ path: z.string().optional(), start: z.object({ line: z.number() }).optional() })
@@ -65,10 +70,13 @@ export function lintDiagnostics(
   configFolder?: string,
 ): LintDiagnostic[] {
   const { parsed, what } = biomeLintReport(targets, cwd, configFolder);
-  return checkedReport(parsed, what).diagnostics.map(({ category = "", location }) => ({
-    category,
-    path: slashed(location?.path ?? ""),
-  }));
+  return checkedReport(parsed, what).diagnostics.map(
+    ({ category = "", severity = "", location }) => ({
+      category,
+      severity,
+      path: slashed(location?.path ?? ""),
+    }),
+  );
 }
 
 /**
