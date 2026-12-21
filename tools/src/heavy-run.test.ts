@@ -9,6 +9,7 @@ import {
   freePort,
   PROBE_PNPM,
   readProbe,
+  readProbes,
   runNode,
   serverFactory,
 } from "./lib/heavy-run-lock.test-helper.js";
@@ -69,7 +70,75 @@ describe("heavy-run.ts", () => {
   ])("runs the script without claiming %s", async (_, env) => {
     const { code, out } = await wrapper(["check"], env);
     expect(code).toBe(0);
-    expect(readProbe(out)).toEqual({ argv: ["run", "check:run"], heavyRun: "1", portHeld: false });
+    // The same steps as when it claims (#2722): the static checks, then the tests without them.
+    expect(readProbes(out).map(({ argv, portHeld }) => ({ argv, portHeld }))).toEqual([
+      { argv: ["run", "check:static"], portHeld: false },
+      { argv: ["run", "check:tests"], portHeld: false },
+    ]);
+  });
+
+  describe("the static checks first, before the claim (#2722)", () => {
+    it("never claims when they fail, and exits with their code", async () => {
+      const { code, out, port, stderr } = await wrapper(["check:quick", "a.ts"], {
+        PROBE_FAIL: "check:static",
+      });
+      expect(code).toBe(1);
+      expect(readProbes(out)).toEqual([
+        { argv: ["run", "check:static"], heavyRun: null, portHeld: false },
+      ]);
+      expect(stderr).toContain(
+        "The static checks failed, so check:quick never claimed the machine.",
+      );
+      expect(await holderOf(port)).toEqual({ kind: "free" });
+    });
+
+    it.each([
+      ["check:quick", ["check:quick:run", "--static-checked", "a.ts"]],
+      ["check", ["check:tests", "a.ts"]],
+    ])("claims for %s once they pass, and runs it without them", async (script, claimed) => {
+      const { code, out } = await wrapper([script, "a.ts"]);
+      expect(code).toBe(0);
+      expect(readProbes(out)).toEqual([
+        { argv: ["run", "check:static"], heavyRun: null, portHeld: false },
+        { argv: ["run", ...claimed], heavyRun: "1", portHeld: true },
+      ]);
+    });
+
+    it("runs in full, the static checks again, when the worktree changed while it waited", async () => {
+      const port = await freePort();
+      const out = join(tempDir(), "probe.json");
+      const held = await claim({ run: "e2e", worktree: "w", pid: 1 }, [port]);
+      if (held.kind !== "claimed") throw new Error(held.kind);
+      locks.push(held.lock);
+      let edits = 0;
+      const lines: string[] = [];
+      const running = heavyRun(["check:quick", "a.ts"], {
+        env: claimingEnv(port, { npm_execpath: PROBE_PNPM, PROBE_OUT: out }),
+        platform: process.platform,
+        nodePath: process.execPath,
+        log: (line) => lines.push(line),
+        state: () => `state ${edits}`,
+      });
+      await expect
+        .poll(() => lines.some((line) => line.startsWith("Waiting for e2e")), { timeout: 5_000 })
+        .toBe(true);
+      edits++;
+      await held.lock.release();
+      expect(await running).toBe(0);
+      expect(readProbes(out).map((call) => call.argv)).toEqual([
+        ["run", "check:static"],
+        ["run", "check:quick:run", "a.ts"],
+      ]);
+      expect(lines).toContain(
+        "The worktree changed since the static checks began, so check:quick runs in full, " +
+          "the static checks included, holding the machine.",
+      );
+    });
+
+    it("leaves every other script as it was", async () => {
+      const { out } = await wrapper(["e2e"]);
+      expect(readProbes(out).map((call) => call.argv)).toEqual([["run", "e2e:run"]]);
+    });
   });
 
   it("stops, exit 2, when the port is taken by something else", async () => {
@@ -132,6 +201,15 @@ describe("the root package.json", () => {
     expect(scripts[name]).toBe(`node tools/src/heavy-run.ts ${name}`);
     expect(scripts[`${name}:run`]).toBeDefined();
     expect(scripts[`${name}:run`]).not.toContain("heavy-run.ts");
+  });
+
+  it("runs try-scaffolds itself, which claims for its tests only (#2722)", () => {
+    expect(scripts["try-scaffolds"]).toBe("node tools/src/try-scaffolds.ts");
+    expect(scripts["try-scaffolds:run"]).toBeUndefined();
+  });
+
+  it("runs check's tests without its static checks in check:tests (#2722)", () => {
+    expect(scripts["check:run"]).toBe("pnpm check:static && pnpm check:tests");
   });
 
   it("claims in no other script", () => {

@@ -5,7 +5,11 @@
 //
 // Usage (the root "check:quick" script, before a PR and after each fix; it runs this as
 // "check:quick:run" once it has the machine, tools/src/heavy-run.ts):
-//   node tools/src/check-quick.ts [--except <folder>]… [<file>…]
+//   node tools/src/check-quick.ts [--static-checked] [--except <folder>]… [<file>…]
+//
+// `--static-checked` leaves the static checks out, and says so: heavy-run.ts and try-scaffolds.ts
+// pass it when they have run them already, unclaimed, on the same worktree (#2722). Given by hand
+// it checks less than a quick check does.
 //
 // Run from the repository root. Which tests run:
 // - those Vitest finds through the module graph from each file changed since the branch left
@@ -149,8 +153,11 @@ export type Steps = {
  * that runs every test runs here. */
 export const CONFIGS = ["vitest.config.ts", "vitest.compiled.config.ts"] as const;
 
-/** Runs the quick check with `steps`, logs what it did and didn't check: true when it passed. */
-export async function runQuickCheck(steps: Steps): Promise<boolean> {
+/**
+ * Runs the quick check with `steps`, logs what it did and didn't check: true when it passed. With
+ * `staticChecked`, the static checks have passed already, before the claim (#2722): it skips them.
+ */
+export async function runQuickCheck(steps: Steps, staticChecked = false): Promise<boolean> {
   const times: string[] = [];
   const timed = async (name: string, step: () => boolean | Promise<boolean>) => {
     const start = steps.now();
@@ -169,7 +176,15 @@ export async function runQuickCheck(steps: Steps): Promise<boolean> {
     );
   }
 
-  let passed = await timed("static checks", steps.staticChecks);
+  let passed: boolean;
+  if (staticChecked) {
+    times.push("static checks skipped");
+    steps.log(
+      "[quick] Static checks skipped (--static-checked): they passed before the machine was " +
+        "claimed, on this worktree as it is.",
+    );
+    passed = true;
+  } else passed = await timed("static checks", steps.staticChecks);
   if (passed) {
     const extra = (() => {
       if (plan.kind === "all") return [];
@@ -308,15 +323,22 @@ export function exceptFolder(root: string, folder: string): string {
 }
 
 /**
- * The command line's changed files, and the folders whose tests it leaves out: each
- * `--except <folder>` (#2366).
+ * The command line's changed files, the folders whose tests it leaves out (each
+ * `--except <folder>`, #2366), and whether the static checks have passed already
+ * (`--static-checked`, #2722).
  */
-export function argsOf(argv: readonly string[]): { files: string[]; except: string[] } {
+export function argsOf(argv: readonly string[]): {
+  files: string[];
+  except: string[];
+  staticChecked: boolean;
+} {
   const files: string[] = [];
   const except: string[] = [];
+  let staticChecked = false;
   for (let index = 0; index < argv.length; index++) {
     const arg = argv[index] ?? "";
-    if (arg !== "--except") files.push(arg);
+    if (arg === "--static-checked") staticChecked = true;
+    else if (arg !== "--except") files.push(arg);
     else {
       const folder = argv[++index];
       if (folder === undefined || folder.startsWith("--")) {
@@ -325,7 +347,7 @@ export function argsOf(argv: readonly string[]): { files: string[]; except: stri
       except.push(folder);
     }
   }
-  return { files, except };
+  return { files, except, staticChecked };
 }
 
 /**
@@ -337,29 +359,34 @@ async function main(
   root = process.cwd(),
   files: readonly string[] = [],
   except: readonly string[] = [],
+  staticChecked = false,
 ): Promise<void> {
   // A folder it can't leave out is refused now, not after the static checks.
   for (const folder of except) exceptFolder(root, folder);
   const workspaces = workspacesIn(root);
-  const passed = await runQuickCheck({
-    changed: () => (files.length > 0 ? nulSeparated(files.join("\0")) : changedSinceMain(root)),
-    staticChecks: () =>
-      // One command line, with the shell that finds pnpm's shim on Windows.
-      spawnSync("pnpm run check:static", { cwd: root, stdio: "inherit", shell: true }).status === 0,
-    tests: (config, selection) =>
-      vitestRun(root, config, selection, startVitest, console.log, except),
-    workspaces: () => workspaces,
-    diskReadingTests: () =>
-      testFilesIn(root, workspaces).filter((file) =>
-        readsFromDisk(readFileSync(join(root, file), "utf8")),
-      ),
-    log: (line) => console.log(line),
-    now: () => performance.now(),
-  });
+  const passed = await runQuickCheck(
+    {
+      changed: () => (files.length > 0 ? nulSeparated(files.join("\0")) : changedSinceMain(root)),
+      staticChecks: () =>
+        // One command line, with the shell that finds pnpm's shim on Windows.
+        spawnSync("pnpm run check:static", { cwd: root, stdio: "inherit", shell: true }).status ===
+        0,
+      tests: (config, selection) =>
+        vitestRun(root, config, selection, startVitest, console.log, except),
+      workspaces: () => workspaces,
+      diskReadingTests: () =>
+        testFilesIn(root, workspaces).filter((file) =>
+          readsFromDisk(readFileSync(join(root, file), "utf8")),
+        ),
+      log: (line) => console.log(line),
+      now: () => performance.now(),
+    },
+    staticChecked,
+  );
   if (!passed) process.exitCode = 1;
 }
 
 if (import.meta.main) {
-  const { files, except } = argsOf(process.argv.slice(2));
-  await main(process.cwd(), files, except);
+  const { files, except, staticChecked } = argsOf(process.argv.slice(2));
+  await main(process.cwd(), files, except, staticChecked);
 }

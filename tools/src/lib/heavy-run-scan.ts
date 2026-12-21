@@ -56,7 +56,10 @@ export type HeavyRun = {
 /** Is this folder a checkout of the repository (the main one or a worktree)? */
 export type IsCheckout = (folder: string) => boolean;
 
-/** The scripts that claim the machine (`tools/src/heavy-run.ts`), each running `<name>:run`. */
+/**
+ * The scripts that claim the machine through `tools/src/heavy-run.ts`, each running `<name>:run`.
+ * `try-scaffolds` claims it itself, for its tests only (`tools/src/try-scaffolds.ts`, #2722).
+ */
 export const CLAIMING_SCRIPTS = [
   "check",
   "check:quick",
@@ -67,13 +70,13 @@ export const CLAIMING_SCRIPTS = [
   "visual",
   "visual:docker",
   "template-thumbnails",
-  "try-scaffolds",
 ] as const satisfies readonly RunName[];
 
 /**
  * The pnpm scripts that are heavy runs, by name (as `pnpm <script>` or `pnpm run <script>`): each
  * claiming script, its `<name>:run` (the run itself, which the claiming one starts, and CI runs),
- * and the scripts those start.
+ * `try-scaffolds`, and the scripts those start (`check:tests`, what `check` runs once its static
+ * checks have passed).
  */
 const HEAVY_SCRIPTS: Readonly<Record<string, RunName>> = {
   ...Object.fromEntries(
@@ -82,6 +85,8 @@ const HEAVY_SCRIPTS: Readonly<Record<string, RunName>> = {
       [`${name}:run`, name],
     ]),
   ),
+  "try-scaffolds": "try-scaffolds",
+  "check:tests": "check",
   test: "test",
   "test:compiled": "test:compiled",
   "e2e:visual": "visual",
@@ -213,14 +218,21 @@ export function claimedRunName(command: string, args: readonly string[]): string
   return commandRun(all) ?? program(all[0] ?? command);
 }
 
+/** Whether a command line is try-scaffolds.ts, which claims the machine for its tests (#2722). */
+function isTryScaffolds(all: readonly string[]): boolean {
+  return all.some((word) => word.endsWith("tools/src/try-scaffolds.ts"));
+}
+
 /**
- * Does this command claim the machine before it starts a run: `tools/src/heavy-run.ts`, or
+ * Does this command claim the machine before it starts a run: `tools/src/heavy-run.ts`,
+ * `tools/src/try-scaffolds.ts` (whose tree, scaffolds and static checks go before its claim), or
  * `tools/src/machine-busy.ts --claim -- <command…>`? One that waits is no run; the run is what it
  * starts once it holds the machine.
  */
 export function isClaimer(command: string): boolean {
   const all = words(command);
   if (all.some((word) => word.endsWith("tools/src/heavy-run.ts"))) return true;
+  if (isTryScaffolds(all)) return true;
   const script = all.findIndex((word) => word.endsWith("tools/src/machine-busy.ts"));
   if (script < 0) return false;
   const args = all.slice(script + 1);
@@ -311,7 +323,7 @@ function runsWithPids(
   processes: readonly Process[],
   lookups: Lookups,
 ): { readonly pid: number; readonly run: HeavyRun }[] {
-  const { ancestors, descendants } = familyOf(processes);
+  const { ancestors, byPid, descendants } = familyOf(processes);
 
   const runs = new Map<number, RunName>();
   for (const each of processes) {
@@ -349,10 +361,23 @@ function runsWithPids(
     return undefined;
   };
 
+  // The quick check try-scaffolds.ts runs holding the machine is its run, as its claim names it.
+  const nameOf = (pid: number, run: RunName): RunName => {
+    const claimer = ancestors(pid)
+      .map((each) => byPid.get(each)?.command ?? "")
+      .find(isClaimer);
+    return claimer !== undefined && isTryScaffolds(words(claimer)) ? "try-scaffolds" : run;
+  };
+
   return processes.flatMap((each) => {
     const run = runs.get(each.pid);
     if (run === undefined || ancestors(each.pid).some((pid) => runs.has(pid))) return [];
-    return [{ pid: each.pid, run: { run, worktree: worktreeOf(each), started: each.started } }];
+    return [
+      {
+        pid: each.pid,
+        run: { run: nameOf(each.pid, run), worktree: worktreeOf(each), started: each.started },
+      },
+    ];
   });
 }
 

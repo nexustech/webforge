@@ -272,6 +272,77 @@ describe("heavyRuns, on a script that claims the machine", () => {
   });
 });
 
+describe("heavyRuns, on static checks taken before the claim (#2722)", () => {
+  const at = (minute: number) => new Date(Date.UTC(2026, 11, 21, 9, minute));
+  const folder = STREAM_C.replaceAll("/", "\\");
+  const tree = "C:\\Users\\me\\AppData\\Local\\Temp\\webforge-scaffolds-a1\\tree";
+  const checking = (launcher: string, claimer: string): Process[] => [
+    { pid: 1, ppid: 0, command: launcher, started: at(0) },
+    { pid: 2, ppid: 1, command: claimer, started: at(0) },
+    { pid: 3, ppid: 2, command: "pnpm.exe run check:static", started: at(1) },
+    {
+      pid: 4,
+      ppid: 3,
+      command: `node ${folder}\\node_modules\\typescript\\bin\\tsc -b`,
+      started: at(1),
+    },
+  ];
+
+  it("isn't a run while check:quick's or check's static checks go", () => {
+    for (const script of ["check:quick", "check"]) {
+      const claimer = `node ${folder}\\tools\\src\\heavy-run.ts ${script}`;
+      expect(found(checking(`pnpm.exe ${script}`, claimer))).toEqual([]);
+    }
+  });
+
+  it("is check once check's tests start without them", () => {
+    const claimer = `node ${folder}\\tools\\src\\heavy-run.ts check`;
+    const running: Process[] = [
+      ...checking("pnpm.exe check", claimer).slice(0, 2),
+      { pid: 5, ppid: 2, command: "pnpm.exe run check:tests", started: at(4) },
+      { pid: 6, ppid: 5, command: "pnpm.exe test", started: at(4) },
+      {
+        pid: 7,
+        ppid: 6,
+        command: `node ${folder}\\node_modules\\vitest\\vitest.mjs run --coverage`,
+        started: at(4),
+      },
+    ];
+    expect(heavyRuns(running, { isCheckout })).toEqual([
+      { run: "check", worktree: STREAM_C, started: at(4) },
+    ]);
+  });
+
+  it("isn't a run while try-scaffolds installs its tree and checks it", () => {
+    const claimer = `node ${folder}\\tools\\src\\try-scaffolds.ts`;
+    expect(isClaimer(claimer)).toBe(true);
+    const preparing: Process[] = [
+      ...checking("pnpm.exe try-scaffolds", claimer),
+      {
+        pid: 5,
+        ppid: 2,
+        command: "pnpm.exe install --frozen-lockfile --prefer-offline",
+        started: at(0),
+      },
+    ];
+    expect(found(preparing)).toEqual([]);
+  });
+
+  it("is try-scaffolds once its quick check holds the machine", () => {
+    const claimer = `node ${folder}\\tools\\src\\try-scaffolds.ts`;
+    const running: Process[] = [
+      ...checking("pnpm.exe try-scaffolds", claimer).slice(0, 2),
+      {
+        pid: 5,
+        ppid: 2,
+        command: `C:\\nodejs\\node.exe tools/src/check-quick.ts --static-checked --except tools/ ${tree}\\a.ts`,
+        started: at(9),
+      },
+    ];
+    expect(heavyRuns(running, { isCheckout }).map((each) => each.run)).toEqual(["try-scaffolds"]);
+  });
+});
+
 describe("heavyRuns, on machine-busy --claim", () => {
   const at = (minute: number) => new Date(Date.UTC(2026, 11, 7, 9, minute));
   const folder = STREAM_C.replaceAll("/", "\\");
@@ -548,7 +619,7 @@ describe("classify", () => {
     ["pnpm run visual:run", "visual"],
     ["pnpm run visual:docker:run --update", "visual:docker"],
     ["pnpm run template-thumbnails:run", "template-thumbnails"],
-    ["pnpm run try-scaffolds:run", "try-scaffolds"],
+    ["pnpm run check:tests", "check"],
   ])("finds %s as %s", (command, run) => {
     expect(classify(command)).toBe(run);
   });

@@ -1,4 +1,5 @@
-import { type ChildProcess, spawn } from "node:child_process";
+import { type ChildProcess, spawn, spawnSync } from "node:child_process";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { scaledTestTimeout, tempDirFactory } from "@webforge/test-utils/vitest";
@@ -29,6 +30,7 @@ import {
   type Waiting,
   waitAndClaim,
   waitingLine,
+  worktreeState,
 } from "./heavy-run-lock.js";
 import {
   claimingEnv,
@@ -37,6 +39,7 @@ import {
   freePorts,
   PROBE_PNPM,
   readProbe,
+  readProbes,
   serverFactory,
 } from "./heavy-run-lock.test-helper.js";
 import type { HeavyRun } from "./heavy-run-scan.js";
@@ -920,6 +923,115 @@ describe("runClaimed", () => {
     // The machine was held by another: it ran anyway, and claimed nothing.
     expect(readProbe(out)).toMatchObject({ heavyRun: "1", portHeld: true });
     expect(await holderOf(port)).toEqual({ kind: "held", holder: holding.holder });
+  });
+});
+
+describe("runClaimed with a first step (#2722)", () => {
+  const tempDir = tempDirFactory("webforge-heavy-run-");
+
+  /** A run of the stand-in for pnpm, from `cwd`, after a first step of it with `stepArgs`. */
+  const withFirst = (port: number, cwd: string, more: NodeJS.ProcessEnv = {}) => {
+    const lines: string[] = [];
+    const running = runClaimed({
+      run: "check:quick",
+      worktree: "stream-b",
+      cwd,
+      command: process.execPath,
+      args: [PROBE_PNPM, "full"],
+      first: {
+        command: process.execPath,
+        args: [PROBE_PNPM, "static"],
+        name: "the static checks",
+        state: () => "same",
+        passedArgs: [PROBE_PNPM, "skipping"],
+      },
+      // A relative file: it lands in the folder the steps run from.
+      env: claimingEnv(port, { PROBE_OUT: "probe.json", ...more }),
+      platform: process.platform,
+      log: (line) => lines.push(line),
+      pollMs: 20,
+    });
+    return { running, lines };
+  };
+
+  it("takes the step unclaimed, then claims for the run without it, both from cwd", async () => {
+    const port = await freePort();
+    const cwd = tempDir();
+    const { running, lines } = withFirst(port, cwd);
+    expect(await running).toBe(0);
+    expect(readProbes(join(cwd, "probe.json"))).toEqual([
+      { argv: ["static"], heavyRun: null, portHeld: false },
+      { argv: ["skipping"], heavyRun: "1", portHeld: true },
+    ]);
+    expect(lines).toEqual(["The static checks first, before check:quick claims the machine."]);
+  });
+
+  it("never claims, nor waits, when the step fails", async () => {
+    const port = await freePort();
+    const holding = await claimed("e2e", port);
+    const cwd = tempDir();
+    const { running, lines } = withFirst(port, cwd, { PROBE_FAIL: "static" });
+    expect(await running).toBe(1);
+    expect(readProbes(join(cwd, "probe.json")).map((call) => call.argv)).toEqual([["static"]]);
+    expect(lines.at(-1)).toBe(
+      "The static checks failed, so check:quick never claimed the machine.",
+    );
+    expect(lines.some((line) => line.startsWith("Waiting"))).toBe(false);
+    expect(await holderOf(port)).toEqual({ kind: "held", holder: holding.holder });
+  });
+
+  it("takes the step on CI too, then the run without it, claiming nothing", async () => {
+    const port = await freePort();
+    const cwd = tempDir();
+    const { running } = withFirst(port, cwd, { CI: "true" });
+    expect(await running).toBe(0);
+    expect(readProbes(join(cwd, "probe.json"))).toEqual([
+      { argv: ["static"], heavyRun: null, portHeld: false },
+      { argv: ["skipping"], heavyRun: "1", portHeld: false },
+    ]);
+  });
+});
+
+describe("worktreeState (#2722)", () => {
+  const tempDir = tempDirFactory("webforge-worktree-state-");
+  const git = (cwd: string, ...args: string[]) =>
+    expect(spawnSync("git", args, { cwd }).status).toBe(0);
+
+  it("changes with a tracked file's content, an untracked file's name or content, and the index", () => {
+    const cwd = tempDir();
+    git(cwd, "init", "-q");
+    writeFileSync(join(cwd, "a.ts"), "export const a = 1;\n");
+    git(cwd, "add", "a.ts");
+    const start = worktreeState(cwd);
+    expect(start).toMatch(/^[0-9a-f]{64}$/);
+    expect(worktreeState(cwd)).toBe(start);
+
+    writeFileSync(join(cwd, "a.ts"), "export const a = 2;\n");
+    const edited = worktreeState(cwd);
+    expect(edited).not.toBe(start);
+    writeFileSync(join(cwd, "a.ts"), "export const a = 1;\n");
+    expect(worktreeState(cwd)).toBe(start);
+
+    writeFileSync(join(cwd, "b.ts"), "export {};\n");
+    const added = worktreeState(cwd);
+    expect(added).not.toBe(start);
+    writeFileSync(join(cwd, "b.ts"), "export const b = 1;\n");
+    expect(worktreeState(cwd)).not.toBe(added);
+  });
+
+  it("leaves out what git ignores", () => {
+    const cwd = tempDir();
+    git(cwd, "init", "-q");
+    writeFileSync(join(cwd, ".gitignore"), "dist/\n");
+    const start = worktreeState(cwd);
+    mkdirSync(join(cwd, "dist"));
+    writeFileSync(join(cwd, "dist", "x.js"), "x\n");
+    expect(worktreeState(cwd)).toBe(start);
+  });
+
+  it("is the same empty string, never changing, outside a git checkout", () => {
+    const cwd = tempDir();
+    expect(worktreeState(join(cwd, "missing"))).toBe("");
   });
 });
 

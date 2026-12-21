@@ -148,9 +148,13 @@ describe("runQuickCheck (#1472)", () => {
     const calls: Call[] = [];
     const lines: string[] = [];
     let clock = 0;
+    let staticRuns = 0;
     const run: Steps = {
       changed: () => changed,
-      staticChecks: () => outcome.static ?? true,
+      staticChecks: () => {
+        staticRuns++;
+        return outcome.static ?? true;
+      },
       tests: async (config, selection) => {
         calls.push({ config, selection });
         return outcome.tests ?? true;
@@ -160,7 +164,7 @@ describe("runQuickCheck (#1472)", () => {
       log: (line) => lines.push(line),
       now: () => (clock += 1000),
     };
-    return { run, calls, lines };
+    return { run, calls, lines, staticRuns: () => staticRuns };
   }
 
   it("runs the related tests and the touched workspaces' disk-reading ones, on source only", async () => {
@@ -205,6 +209,21 @@ describe("runQuickCheck (#1472)", () => {
     expect(await runQuickCheck(run)).toBe(false);
     expect(calls).toEqual([]);
     expect(lines.join("\n")).toContain("Failed: static checks");
+  });
+
+  it("skips the static checks, saying so, when they passed before the claim (#2722)", async () => {
+    const { run, calls, lines, staticRuns } = steps(["tools/src/a.ts"], { static: false });
+    expect(await runQuickCheck(run, true)).toBe(true);
+    expect(staticRuns()).toBe(0);
+    expect(calls).toHaveLength(1);
+    expect(lines.join("\n")).toContain("[quick] Static checks skipped (--static-checked)");
+    expect(lines.join("\n")).toContain("Passed: static checks skipped, tests");
+  });
+
+  it("runs the static checks once without --static-checked", async () => {
+    const { run, staticRuns } = steps(["tools/src/a.ts"]);
+    expect(await runQuickCheck(run)).toBe(true);
+    expect(staticRuns()).toBe(1);
   });
 
   it("stops after the first config whose tests fail", async () => {
@@ -414,8 +433,17 @@ describe("argsOf (#2366)", () => {
     expect(argsOf(["--except", "tools/", "a.ts", "--except", "e2e", "b.ts"])).toEqual({
       files: ["a.ts", "b.ts"],
       except: ["tools/", "e2e"],
+      staticChecked: false,
     });
-    expect(argsOf([])).toEqual({ files: [], except: [] });
+    expect(argsOf([])).toEqual({ files: [], except: [], staticChecked: false });
+  });
+
+  it("reads --static-checked anywhere, never as a file (#2722)", () => {
+    expect(argsOf(["--static-checked", "--except", "tools/", "a.ts"])).toEqual({
+      files: ["a.ts"],
+      except: ["tools/"],
+      staticChecked: true,
+    });
   });
 
   it("refuses --except without its folder", () => {

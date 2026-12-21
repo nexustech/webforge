@@ -5,8 +5,15 @@
 // and passes its own tests and the repository's, as `docs/extending.md` promises. Nothing it
 // writes is kept.
 //
-// Usage (the root "try-scaffolds" script, a heavy run: tools/src/heavy-run.ts):
+// Usage (the root "try-scaffolds" script, a heavy run that claims the machine itself):
 //   node tools/src/try-scaffolds.ts
+//
+// It claims the machine only for the tests (#2722). The tree, its install, the scaffolds and the
+// static checks of what they wrote (`pnpm check:static` in the tree) go first, unclaimed, so a
+// scaffold that writes a type error fails at once and never waits its turn. Holding the machine,
+// it then runs the quick check there without them (`--static-checked`), or with them if the tree
+// changed meanwhile (`runClaimed` in tools/src/lib/heavy-run-lock.ts). The process scan counts it
+// as a claimer, never a run, until then (tools/src/lib/heavy-run-scan.ts).
 //
 // On GitHub's runners (`GITHUB_ACTIONS`), it writes into the job's own checkout, which is thrown
 // away, and refuses one with changes. Anywhere else it writes into a worktree of HEAD in the
@@ -21,6 +28,13 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import {
+  type ClaimedRun,
+  pnpmCommand,
+  runClaimed,
+  thisWorktree,
+  worktreeState,
+} from "@webforge/tools/lib/heavy-run-lock";
 
 /** A scaffold to try: the tool in tools/src, and its arguments. */
 export type Trial = { readonly tool: "scaffold" | "new-component"; readonly args: string[] };
@@ -63,11 +77,16 @@ export type TrySteps = {
   readonly run: (command: string, args: readonly string[], cwd: string) => number;
   /** The files changed or added in `root` since HEAD. */
   readonly changed: (root: string) => string[];
+  /** The quick check of `files` in `root`, holding the machine for its tests: its exit code. */
+  readonly check: (root: string, files: readonly string[]) => Promise<number>;
   readonly log: (line: string) => void;
 };
 
 /** Writes every scaffold in its own tree and checks the result: true when it all passed. */
-export function tryScaffolds(steps: TrySteps, trials: readonly Trial[] = TRIALS): boolean {
+export async function tryScaffolds(
+  steps: TrySteps,
+  trials: readonly Trial[] = TRIALS,
+): Promise<boolean> {
   const { root, remove } = steps.tree();
   try {
     for (const { tool, args } of trials) {
@@ -79,15 +98,53 @@ export function tryScaffolds(steps: TrySteps, trials: readonly Trial[] = TRIALS)
     }
     const files = steps.changed(root);
     steps.log(`[scaffolds] Checking the ${files.length} file(s) they wrote or changed.`);
-    // Not the tools' own tests: they test the scaffolds against the repository as it is, which
-    // the scaffolds have just changed; CI's unit tests run them on the real tree.
-    const check = ["tools/src/check-quick.ts", "--except", "tools/", ...files];
-    const passed = steps.run("node", check, root) === 0;
+    const passed = (await steps.check(root, files)) === 0;
     steps.log(`[scaffolds] ${passed ? "Passed" : "Failed: what a scaffold wrote fails a check"}.`);
     return passed;
   } finally {
     remove();
   }
+}
+
+/** What runs the quick check: the pnpm and Node to start, the environment and the log. */
+export type CheckContext = {
+  readonly env: NodeJS.ProcessEnv;
+  readonly platform: NodeJS.Platform;
+  readonly nodePath: string;
+  readonly log: (line: string) => void;
+};
+
+/**
+ * The quick check of `files` in the tree at `root`, as `runClaimed` runs it (#2722): the static
+ * checks first, unclaimed, then the tests holding the machine, without the static checks while the
+ * tree is as they found it. Not the tools' own tests: they test the scaffolds against the
+ * repository as it is, which the scaffolds have just changed; CI's unit tests run them on the real
+ * tree.
+ */
+export function checkRun(
+  root: string,
+  files: readonly string[],
+  context: CheckContext,
+): ClaimedRun {
+  const pnpm = pnpmCommand(context.env, context.nodePath, context.platform);
+  const check = ["tools/src/check-quick.ts", "--except", "tools/", ...files];
+  return {
+    run: "try-scaffolds",
+    worktree: thisWorktree(),
+    cwd: root,
+    command: context.nodePath,
+    args: check,
+    first: {
+      command: pnpm.command,
+      args: [...pnpm.prefix, "run", "check:static"],
+      name: "the static checks",
+      state: () => worktreeState(root),
+      passedArgs: ["tools/src/check-quick.ts", "--static-checked", ...check.slice(1)],
+    },
+    env: context.env,
+    platform: context.platform,
+    log: context.log,
+  };
 }
 
 /** The paths in `git status --porcelain -z --no-renames` output: each file changed or added. */
@@ -220,11 +277,13 @@ if (import.meta.main) {
   // leaves goes when the next run starts.
   process.on("SIGINT", () => {});
   const log = (line: string) => console.log(line);
-  const passed = tryScaffolds({
+  const context = { env: process.env, platform: process.platform, nodePath: process.execPath, log };
+  const passed = await tryScaffolds({
     tree: () => (inPlace(process.env) ? thisCheckout() : worktree(log)),
     run,
     changed: (root) =>
       changedIn(git(["status", "--porcelain", "-z", "-uall", "--no-renames"], root)),
+    check: (root, files) => runClaimed(checkRun(root, files, context)),
     log,
   });
   if (!passed) process.exitCode = 1;
