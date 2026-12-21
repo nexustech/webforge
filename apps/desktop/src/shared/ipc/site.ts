@@ -37,6 +37,7 @@ const exportDocumentSchema = z.strictObject({
 import type { ExportChoices } from "@webforge/model";
 import type { DomainApi } from "../ipc-api.js";
 import type { IpcEvent } from "../ipc-event.js";
+import { whatToFixSchema } from "../what-to-fix.js";
 
 export type { ExportChoices };
 
@@ -150,10 +151,7 @@ const exportResultSchema = z.discriminatedUnion("status", [
   z.strictObject({
     status: z.literal("failed"),
     reason: exportFailureReasonSchema,
-    /** The page to fix, by its title, for `reserved-name`. */
-    page: z.string().max(500).optional(),
-    /** The Media image to replace, by its id, for `unreadable-image`. */
-    image: z.string().max(500).optional(),
+    ...whatToFixSchema.shape,
   }),
 ]);
 
