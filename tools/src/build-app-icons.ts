@@ -26,12 +26,12 @@ import { Resvg } from "@resvg/resvg-js";
 
 const DESKTOP = join(import.meta.dirname, "../../apps/desktop");
 /** The logo's masters: vector files with the letters outlined, never a font. */
-export const BRANDING_DIR = join(DESKTOP, "branding");
+const BRANDING_DIR = join(DESKTOP, "branding");
 /** electron-builder's `buildResources`. */
 export const BUILD_DIR = join(DESKTOP, "build");
 
 /** The largest size drawn from the small master. */
-export const SMALL_UP_TO = 32;
+const SMALL_UP_TO = 32;
 
 /** The sizes in the Windows icon. */
 export const ICO_SIZES = [16, 24, 32, 48, 64, 128, 256] as const;
@@ -156,7 +156,7 @@ export function encodeIcns(entries: readonly { type: string; png: Uint8Array }[]
 }
 
 /** What the icons are drawn from, with the build that draws them: the record the test checks. */
-export const SOURCES = [
+const SOURCES = [
   join(BRANDING_DIR, "icon.svg"),
   join(BRANDING_DIR, "icon-small.svg"),
   import.meta.filename,
@@ -176,7 +176,7 @@ export function sourcesRecord(paths: readonly string[] = SOURCES): string {
 }
 
 /** Every icon file, by its path under {@link BUILD_DIR}. */
-export function buildAppIcons(masters: Masters): Map<string, Uint8Array> {
+function buildAppIcons(masters: Masters): Map<string, Uint8Array> {
   const files = new Map<string, Uint8Array>();
   files.set(
     "icon.ico",

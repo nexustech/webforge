@@ -25,7 +25,7 @@ import { z } from "zod";
 //     deletes a PR's screenshots, if ever needed
 
 /** Where each pull request's screenshots go: `<SHOTS_REF>/<PR number>`. */
-export const SHOTS_REF = "refs/pr-screenshots";
+const SHOTS_REF = "refs/pr-screenshots";
 
 /** The kinds of file a description can show. */
 const IMAGE = /^\.(png|jpe?g|webp)$/i;

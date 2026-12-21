@@ -68,16 +68,40 @@ describe("the assistant's keys (#2004)", () => {
     expect(await credentials.get(SERVER_KEY)).toBe("sk-secret");
   });
 
-  it("forgets a server's key on leaving that server, and nothing on leaving another", async () => {
+  it("forgets a server's key on leaving that server or going to one, and nothing otherwise", async () => {
     const { keys, credentials } = await setUp({ kind: "openrouter" });
+    const ollama = { kind: "ollama", baseUrl: "http://localhost:11434/v1" } as const;
+    const server = { kind: "server", baseUrl: "https://models.example/v1" } as const;
     await credentials.set(SERVER_KEY, "sk-server");
-    await keys.forgetKeyOf({ kind: "openrouter" });
-    await keys.forgetKeyOf({ kind: "ollama", baseUrl: "http://localhost:11434/v1" });
+    await keys.forgetKeysOf({ kind: "openrouter" }, ollama);
+    await keys.forgetKeysOf(ollama, { kind: "openrouter" });
     expect(await credentials.get(SERVER_KEY)).toBe("sk-server");
 
-    await keys.forgetKeyOf({ kind: "server", baseUrl: "https://models.example/v1" });
+    await keys.forgetKeysOf(server, { kind: "openrouter" });
     expect(await credentials.get(SERVER_KEY)).toBeNull();
     expect(await credentials.get(OPENROUTER_KEY)).toBe("sk-or");
+
+    // A key left where a server's would be, as after a damaged settings file read as OpenRouter,
+    // never goes to the server chosen next (#2702).
+    await credentials.set(SERVER_KEY, "sk-left");
+    await keys.forgetKeysOf({ kind: "openrouter" }, server);
+    expect(await credentials.get(SERVER_KEY)).toBeNull();
+  });
+
+  it("forgets a server's key it can't read now, as in a locked keychain, all the same (#2702)", async () => {
+    const { keys, credentials } = await setUp({ kind: "openrouter" });
+    const server = { kind: "server", baseUrl: "https://models.example/v1" } as const;
+    const other = { kind: "server", baseUrl: "https://other.example/v1" } as const;
+    const locked = vi.spyOn(credentials, "get").mockResolvedValue(null);
+
+    await credentials.set(SERVER_KEY, "sk-for-server");
+    await keys.forgetKeysOf(server, other);
+    expect(await credentials.has(SERVER_KEY)).toBe(false);
+
+    await credentials.set(SERVER_KEY, "sk-left");
+    await keys.forgetKeysOf({ kind: "openrouter" }, server);
+    expect(await credentials.has(SERVER_KEY)).toBe(false);
+    locked.mockRestore();
   });
 
   it("ends any sign-in and deletes every kind's key when the assistant is turned off", async () => {
@@ -85,6 +109,22 @@ describe("the assistant's keys (#2004)", () => {
     await keys.forgetAll();
     expect(signIn.cancel).toHaveBeenCalledTimes(1);
     expect(remove.mock.calls.map(([name]) => name)).toEqual([OPENROUTER_KEY, SERVER_KEY]);
+    expect(await credentials.get(OPENROUTER_KEY)).toBeNull();
+  });
+});
+
+describe("a key that comes after the assistant was turned off (#2702)", () => {
+  it("keeps no OpenRouter key from a sign-in that finished after turning off", async () => {
+    const { keys, credentials, signIn } = await setUp({ kind: "openrouter" });
+    const signedIn = Promise.withResolvers<{ status: "signed-in"; key: string }>();
+    signIn.start.mockReturnValueOnce(signedIn.promise);
+    const signing = keys.signIn("browser");
+    await vi.waitFor(() => expect(signIn.start).toHaveBeenCalled());
+
+    await keys.turn(() => keys.forgetAll());
+    // The browser's answer was already on its way: cancelling the sign-in didn't stop it.
+    signedIn.resolve({ status: "signed-in", key: "sk-or-late" });
+    expect(await signing).toEqual({ status: "failed" });
     expect(await credentials.get(OPENROUTER_KEY)).toBeNull();
   });
 });

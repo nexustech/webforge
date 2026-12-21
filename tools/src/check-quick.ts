@@ -29,7 +29,7 @@ import { isAbsolute, join, relative, resolve } from "node:path";
 import type { createVitest as CreateVitest, TestSpecification, Vitest } from "vitest/node";
 
 /** A file a change can reach that no module imports, so every test runs, and why. */
-export const RUN_ALL_TRIGGERS: readonly { readonly match: RegExp; readonly why: string }[] = [
+const RUN_ALL_TRIGGERS: readonly { readonly match: RegExp; readonly why: string }[] = [
   { match: /(^|\/)package\.json$/, why: "a package.json changed (dependencies or scripts)" },
   { match: /^pnpm-(lock|workspace)\.yaml$/, why: "the workspace or its lockfile changed" },
   { match: /^\.npmrc$/, why: "pnpm's settings changed" },
@@ -79,7 +79,7 @@ export function planQuickCheck(
 }
 
 /** The workspace `file` is in, if any. */
-export function workspaceOf(file: string, workspaces: readonly string[]): string | undefined {
+function workspaceOf(file: string, workspaces: readonly string[]): string | undefined {
   return workspaces.find((ws) => file.startsWith(`${ws}/`));
 }
 
@@ -333,7 +333,7 @@ export function argsOf(argv: readonly string[]): { files: string[]; except: stri
  * when given (`node tools/src/check-quick.ts <file>…`), stand for the changed files; the tests
  * under a folder of `except` don't run (`--except tools/`).
  */
-export async function main(
+async function main(
   root = process.cwd(),
   files: readonly string[] = [],
   except: readonly string[] = [],

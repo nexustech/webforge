@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
+import * as fs from "node:fs/promises";
 import { join } from "node:path";
 import { scaledTestTimeout, tempDirFactory } from "@webforge/test-utils/vitest";
 import { beforeAll, describe, expect, it, vi } from "vitest";
@@ -8,6 +9,7 @@ import {
   type AssistantEvent,
   type DraftRequest,
 } from "../../shared/ipc/assistant.js";
+import type { JsonStoreFiles } from "../json-store.js";
 import type { ToolClient } from "./assistant-calls.js";
 import { createAssistantService } from "./assistant-service.js";
 
@@ -65,6 +67,27 @@ function openRouter(url: string, init?: RequestInit): Response {
 }
 
 /** A service in a fresh folder, with its keys, sign-in and events in memory. */
+/**
+ * Holds each request `held` picks until `release`, then answers it with `reply`, or as `fetchFn`
+ * would have. Every other request is answered at once.
+ */
+function holdFetch(
+  fetchFn: typeof fetch,
+  held: (url: string) => boolean = () => true,
+  reply?: () => Response,
+) {
+  const answer = vi.mocked(fetchFn).getMockImplementation();
+  const { promise: gate, resolve: release } = Promise.withResolvers<void>();
+  const answered = (url: Parameters<typeof fetch>[0], init?: RequestInit) =>
+    answer === undefined ? new Response("", { status: 500 }) : answer(url, init);
+  vi.mocked(fetchFn).mockImplementation(async (url, init) => {
+    if (!held(String(url))) return answered(url, init);
+    await gate;
+    return reply === undefined ? answered(url, init) : reply();
+  });
+  return release;
+}
+
 function setUp(
   options: {
     project?: string | undefined;
@@ -79,6 +102,10 @@ function setUp(
     dir?: string;
     /** A key the credential store can't delete, as with a locked keychain (#2533). */
     undeletable?: string;
+    /** The settings' disk: a stand-in that holds a write open (#2702). */
+    files?: JsonStoreFiles;
+    /** Awaited before each key is kept: a keep held part way (#2702). */
+    keeping?: () => Promise<void>;
   } = {},
 ) {
   const dir = options.dir ?? tempDir();
@@ -99,9 +126,12 @@ function setUp(
   const connections = { open: 0 };
   const service = createAssistantService({
     dir,
+    ...(options.files === undefined ? {} : { files: options.files }),
     credentials: {
       get: async (key) => keys.get(key) ?? null,
+      has: async (key) => keys.has(key),
       set: async (key, secret) => {
+        await options.keeping?.();
         keys.set(key, secret);
       },
       delete: async (key) => {
@@ -287,6 +317,141 @@ describe("the assistant's service (6.9a, ADR 0026)", () => {
     expect(sent.filter((url) => url.startsWith("https://other.example"))).toEqual([]);
   });
 
+  describe("a key checked while what it's for changes (#2702)", () => {
+    const a = { kind: "server", baseUrl: "https://a.example/v1" } as const;
+    const b = { kind: "server", baseUrl: "https://b.example/v1" } as const;
+
+    /**
+     * Holds `a`'s key check open until `release`, then takes the key: a key refused after that is
+     * refused for what changed, not by the server.
+     */
+    const holdCheck = (fetchFn: typeof fetch) =>
+      holdFetch(
+        fetchFn,
+        (url) => url === `${a.baseUrl}/models`,
+        () => Response.json({ data: [] }),
+      );
+
+    /** The key, if any, that each request to `base` carried. */
+    const keysSentTo = (fetchFn: typeof fetch, base: string) =>
+      vi
+        .mocked(fetchFn)
+        .mock.calls.filter(([url]) => String(url).startsWith(base))
+        .map(([, init]) => new Headers(init?.headers).get("authorization"));
+
+    it("keeps no key whose check ends after the address changed, and sends it nowhere new", async () => {
+      const { service, keys, fetchFn } = setUp();
+      await service.update({ provider: a });
+      const release = holdCheck(fetchFn);
+      const setting = service.setKey("sk-for-a");
+      await until(() =>
+        expect(fetchFn).toHaveBeenCalledWith(`${a.baseUrl}/models`, expect.anything()),
+      );
+
+      await service.update({ provider: b });
+      release();
+      expect(await setting).toEqual({ status: "failed" });
+      expect(keys.has("assistant/server")).toBe(false);
+      expect((await service.status()).provider).toMatchObject({ ...b, hasKey: false });
+      await service.models();
+      const sent = keysSentTo(fetchFn, b.baseUrl);
+      expect(sent.length).toBeGreaterThan(0);
+      expect(sent.filter((authorization) => authorization !== null)).toEqual([]);
+    });
+
+    it("keeps none whose check ends while the new address is written: it reads the file as written", async () => {
+      // The settings' write to `b` is held open: the old key has gone, and the file still says `a`.
+      // The key's check, read through the settings' own store, waits for the write and sees `b`.
+      const { promise: writing, resolve: write } = Promise.withResolvers<void>();
+      let holding = false;
+      const renamed = Promise.withResolvers<void>();
+      const files: JsonStoreFiles = {
+        ...fs,
+        rename: async (from, to) => {
+          if (holding) {
+            renamed.resolve();
+            await writing;
+          }
+          await fs.rename(from, to);
+        },
+      };
+      const { service, keys, fetchFn } = setUp({ files });
+      await service.update({ provider: a });
+      const release = holdCheck(fetchFn);
+      const setting = service.setKey("sk-for-a");
+      await until(() =>
+        expect(fetchFn).toHaveBeenCalledWith(`${a.baseUrl}/models`, expect.anything()),
+      );
+      holding = true;
+      const changing = service.update({ provider: b });
+      await renamed.promise;
+
+      release();
+      holding = false;
+      write();
+      await changing;
+      expect(await setting).toEqual({ status: "failed" });
+      expect(keys.has("assistant/server")).toBe(false);
+    });
+
+    it("changes the address only once a key being kept is in: it goes with the old address", async () => {
+      // The key is checked and found still for `a`; the change to `b` is asked while it's being
+      // kept. Without the keys' turn, `b` is written and the key lands after, under the name `b`'s
+      // requests read.
+      const { promise: kept, resolve: keep } = Promise.withResolvers<void>();
+      const keeping = Promise.withResolvers<void>();
+      let holding = false;
+      const wroteB = Promise.withResolvers<void>();
+      const files: JsonStoreFiles = {
+        ...fs,
+        rename: async (from, to) => {
+          await fs.rename(from, to);
+          if (holding) wroteB.resolve();
+        },
+      };
+      const { service, keys, fetchFn } = setUp({
+        files,
+        keeping: async () => {
+          keeping.resolve();
+          await kept;
+        },
+      });
+      await service.update({ provider: a });
+      holdCheck(fetchFn)();
+      const setting = service.setKey("sk-for-a");
+      await keeping.promise;
+
+      holding = true;
+      const changing = service.update({ provider: b });
+      // In turn, `b` waits for the key: the pause only ends the wait for a write that won't come.
+      await Promise.race([wroteB.promise, new Promise((resolve) => setTimeout(resolve, 250))]);
+      keep();
+      expect(await setting).toEqual({ status: "signed-in" });
+      await changing;
+      expect(keys.has("assistant/server")).toBe(false);
+      expect((await service.status()).provider).toMatchObject({ ...b, hasKey: false });
+      await service.models();
+      expect(keysSentTo(fetchFn, b.baseUrl).filter((key) => key !== null)).toEqual([]);
+    });
+
+    it("keeps none whose check ends after the assistant was turned off, even if on again", async () => {
+      const { service, keys, fetchFn } = setUp();
+      await service.setEnabled(true, ASSISTANT_CONSENT_VERSION);
+      await service.update({ provider: a });
+      const release = holdCheck(fetchFn);
+      const setting = service.setKey("sk-for-a");
+      await until(() =>
+        expect(fetchFn).toHaveBeenCalledWith(`${a.baseUrl}/models`, expect.anything()),
+      );
+
+      await service.setEnabled(false, ASSISTANT_CONSENT_VERSION);
+      await service.setEnabled(true, ASSISTANT_CONSENT_VERSION);
+      release();
+      expect(await setting).toEqual({ status: "failed" });
+      expect(keys.size).toBe(0);
+    });
+  });
+
   it("checks a pasted key before keeping it", async () => {
     const { service, keys } = setUp();
     expect(await service.setKey("sk-or-v1-bad")).toEqual({ status: "refused" });
@@ -349,12 +514,7 @@ describe("the assistant's service (6.9a, ADR 0026)", () => {
 
   it("keeps no list, and no prices, from one that comes after the provider changed (#2532)", async () => {
     const { service, fetchFn } = setUp();
-    const answer = vi.mocked(fetchFn).getMockImplementation();
-    const { promise: gate, resolve: release } = Promise.withResolvers<void>();
-    vi.mocked(fetchFn).mockImplementation(async (url, init) => {
-      await gate;
-      return answer === undefined ? new Response("", { status: 500 }) : answer(url, init);
-    });
+    const release = holdFetch(fetchFn);
     // OpenRouter's list is slow; meanwhile the person picks LM Studio.
     const late = service.models();
     await until(() => expect(fetchFn).toHaveBeenCalled());
