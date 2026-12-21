@@ -1,10 +1,10 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { messagesIn } from "./catalogue.js";
 import { checkCatalogueCounts, failsCounts, findCounts, formatCounts } from "./counts.js";
 
-/** The keys of `source`'s messages, as the check reads them across the catalogue. */
-const keysOf = (source: string) =>
-  new Set([...source.matchAll(/"([\w.]+)":/g)].map((match) => match[1] ?? ""));
+/** The keys of `source`'s messages, read as the check reads them across the catalogue. */
+const keysOf = (source: string) => new Set(messagesIn(source).map(({ key }) => key));
 
 describe("counts in the catalogue are plurals (#1754)", () => {
   const CATALOGUE = join(import.meta.dirname, "../../../packages/i18n/src/en");

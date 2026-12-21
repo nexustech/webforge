@@ -74,6 +74,15 @@ describe("plural (B10)", () => {
     expect(plural("ui.picker.match", 3)).toBe("3 matches");
   });
 
+  it("writes the count as the catalogue's language does, whatever the computer's (#1754)", () => {
+    // Before, a caller that wanted "10,000" formatted it itself and passed it again by another
+    // name, in the computer's language rather than the catalogue's.
+    expect(plural("ui.picker.match", 12500)).toBe("12,500 matches");
+    expect(plural("assistant.rewrite.tooLong", 10000)).toBe(
+      "Select less text: the assistant rewrites up to 10,000 characters at a time.",
+    );
+  });
+
   it("takes only keys with a message for one and for other", () => {
     expectTypeOf<"ui.picker.match">().toExtend<PluralKey>();
     const checks = () => {

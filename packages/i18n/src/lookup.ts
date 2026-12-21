@@ -47,11 +47,17 @@ export function partsOf(message: string): MessagePart[] {
     );
 }
 
-/** The plural categories a count can fall in, as `Intl.PluralRules` names them. */
-const CATEGORIES = ["zero", "one", "two", "few", "many", "other"] as const;
+/**
+ * The plural categories a count can fall in, as `Intl.PluralRules` names them: a plural's forms
+ * are its base and one of these (`pages.one`, `pages.other`), and the strings check reads them so.
+ */
+export const PLURAL_CATEGORIES = ["zero", "one", "two", "few", "many", "other"] as const;
 
 /** The catalogue's plural rules: "1 page", "2 pages". */
 const RULES = new Intl.PluralRules(CATALOGUE_LANGUAGE);
+
+/** A count as the catalogue's language writes it: "10,000". */
+const NUMBERS = new Intl.NumberFormat(CATALOGUE_LANGUAGE);
 
 /**
  * The lookups over `catalogue`, untyped: each entry point (`@webforge/i18n`, its `/components`
@@ -72,10 +78,10 @@ export function lookups(catalogue: Catalogue) {
     plural: (base: string, count: number, params?: MessageParams) => {
       const category = RULES.select(count);
       const key =
-        CATEGORIES.includes(category) && Object.hasOwn(catalogue, `${base}.${category}`)
+        PLURAL_CATEGORIES.includes(category) && Object.hasOwn(catalogue, `${base}.${category}`)
           ? `${base}.${category}`
           : `${base}.other`;
-      return t(key, { ...(params ?? {}), count });
+      return t(key, { ...(params ?? {}), count: NUMBERS.format(count) });
     },
   };
 }

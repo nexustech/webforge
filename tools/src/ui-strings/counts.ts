@@ -5,7 +5,7 @@
 // into a language with more forms than English's two.
 
 import { readFileSync } from "node:fs";
-import { PLACEHOLDER } from "@webforge/i18n/lookup";
+import { PLACEHOLDER, PLURAL_CATEGORIES } from "@webforge/i18n/lookup";
 import { repoPath } from "@webforge/tools/lib/files";
 import {
   catalogueFilesButMain,
@@ -14,11 +14,14 @@ import {
 } from "@webforge/tools/ui-strings/catalogue";
 import type { UiStringViolation } from "@webforge/tools/ui-strings/syntax";
 
+/** One of a catalogue file's messages, as the check reads it. */
+type Message = ReturnType<typeof messagesIn>[number];
+
 /** A comment that lets the message under it through, with its reason. */
 const COUNT_ESCAPE = /^\s*\/\/\s*count:\s*(\S.*)$/;
 
 /** A key that is one of a plural's forms, its base the first group and its form the second. */
-const PLURAL_FORM = /^(.+)\.(zero|one|two|few|many|other)$/;
+const PLURAL_FORM = new RegExp(`^(.+)\\.(${PLURAL_CATEGORIES.join("|")})$`);
 
 /** What is wrong with a message: a count outside a plural, a form with no other, or no fault. */
 type CountFault = "count" | "form" | "none";
@@ -63,12 +66,25 @@ export function findCounts(
   file: string,
   keys: ReadonlySet<string>,
 ): CountViolation[] {
+  return countsIn(source, messagesIn(source), file, keys);
+}
+
+/** {@link findCounts} over `messages`, the messages of `source` already read. */
+function countsIn(
+  source: string,
+  messages: readonly Message[],
+  file: string,
+  keys: ReadonlySet<string>,
+): CountViolation[] {
+  // A message's texts (both sides of a `?:`) are one message, reported once, at its first.
+  const byLine = new Map<number, { readonly first: Message; readonly texts: string[] }>();
+  for (const message of messages) {
+    const found = byLine.get(message.line);
+    if (found === undefined) byLine.set(message.line, { first: message, texts: [message.text] });
+    else found.texts.push(message.text);
+  }
   const lines = source.split("\n");
-  const messages = messagesIn(source);
-  return messages.flatMap(({ key, text, line }, index) => {
-    // A message's texts (both sides of a `?:`) are one message, reported once, at its first.
-    if (messages.findIndex((message) => message.line === line) !== index) return [];
-    const texts = messages.filter((message) => message.line === line).map((each) => each.text);
+  return [...byLine.values()].flatMap(({ first: { key, text, line }, texts }) => {
     const fault = faultOf(key, texts, keys);
     const reason = reasonAbove(lines, line, COUNT_ESCAPE);
     if (fault === "none" && reason === undefined) return [];
@@ -83,12 +99,14 @@ export function findCounts(
  * which `pnpm main-strings` copies from the others. Paths are relative to `root`.
  */
 export function checkCatalogueCounts(folder: string, root: string): CountViolation[] {
-  const sources = catalogueFilesButMain(folder).map((path) => ({
-    path,
-    source: readFileSync(path, "utf8"),
-  }));
-  const keys = new Set(sources.flatMap(({ source }) => messagesIn(source).map(({ key }) => key)));
-  return sources.flatMap(({ path, source }) => findCounts(source, repoPath(root, path), keys));
+  const files = catalogueFilesButMain(folder).map((path) => {
+    const source = readFileSync(path, "utf8");
+    return { path, source, messages: messagesIn(source) };
+  });
+  const keys = new Set(files.flatMap(({ messages }) => messages.map(({ key }) => key)));
+  return files.flatMap(({ path, source, messages }) =>
+    countsIn(source, messages, repoPath(root, path), keys),
+  );
 }
 
 /** Whether `violation` fails the check: a fault with no reason, or an unneeded escape. */

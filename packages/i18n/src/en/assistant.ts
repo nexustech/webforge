@@ -338,11 +338,10 @@ export const assistant = {
   "assistant.rewrite.suggestion": "Suggestion",
   "assistant.rewrite.writing": "Writing…",
   "assistant.rewrite.formatting": "Bold, italic, colours and links in this text aren't kept.",
-  // {max} is the count, written with its thousands separator.
   "assistant.rewrite.tooLong.one":
-    "Select less text: the assistant rewrites up to {max} character at a time.",
+    "Select less text: the assistant rewrites up to {count} character at a time.",
   "assistant.rewrite.tooLong.other":
-    "Select less text: the assistant rewrites up to {max} characters at a time.",
+    "Select less text: the assistant rewrites up to {count} characters at a time.",
   "assistant.rewrite.use": "Use This",
   // Why Use This is off, while the text is empty (#1451).
   "assistant.rewrite.use.empty": "No text yet: write it first.",

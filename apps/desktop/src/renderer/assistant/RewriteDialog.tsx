@@ -63,9 +63,7 @@ export function RewriteDialog(props: RewriteDialogProps) {
     state.step === "denied"
       ? t("assistant.siteDenied")
       : state.step === "too-long"
-        ? plural("assistant.rewrite.tooLong", DRAFT_TEXT_MAX, {
-            max: DRAFT_TEXT_MAX.toLocaleString(),
-          })
+        ? plural("assistant.rewrite.tooLong", DRAFT_TEXT_MAX)
         : state.step === "failed"
           ? errorMessage(state.error, state.provider)
           : undefined;
