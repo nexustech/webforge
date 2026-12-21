@@ -296,12 +296,18 @@ describe("the assistant's service (6.9a, ADR 0026)", () => {
     const a = { kind: "server", baseUrl: "https://a.example/v1" } as const;
     const b = { kind: "server", baseUrl: "https://b.example/v1" } as const;
 
-    /** Holds `a`'s key check open until `release`; every other request is answered at once. */
+    /**
+     * Holds `a`'s key check open until `release`, then takes the key: a key refused after that is
+     * refused for what changed, not by the server. Every other request is answered at once.
+     */
     function holdCheck(fetchFn: typeof fetch) {
       const answer = vi.mocked(fetchFn).getMockImplementation();
       const { promise: gate, resolve: release } = Promise.withResolvers<void>();
       vi.mocked(fetchFn).mockImplementation(async (url, init) => {
-        if (String(url) === `${a.baseUrl}/models`) await gate;
+        if (String(url) === `${a.baseUrl}/models`) {
+          await gate;
+          return Response.json({ data: [] });
+        }
         return answer === undefined ? new Response("", { status: 500 }) : answer(url, init);
       });
       return release;
@@ -334,8 +340,9 @@ describe("the assistant's service (6.9a, ADR 0026)", () => {
       expect(sent.filter((authorization) => authorization !== null)).toEqual([]);
     });
 
-    it("keeps none whose check ends between the old key's delete and the new address's write", async () => {
+    it("keeps none whose check ends while the new address is written: it reads the file as written", async () => {
       // The settings' write to `b` is held open: the old key has gone, and the file still says `a`.
+      // The key's check, read through the settings' own store, waits for the write and sees `b`.
       const { promise: writing, resolve: write } = Promise.withResolvers<void>();
       let holding = false;
       const renamed = Promise.withResolvers<void>();
