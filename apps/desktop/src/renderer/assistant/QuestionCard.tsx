@@ -86,7 +86,7 @@ export function QuestionCard({
                   unavailable={busy && reason("assistant.answering.reason")}
                   onClick={() => choose(each)}
                 >
-                  <span>{each}</span>
+                  {each}
                   {index === 0 && answers.length > 1 ? (
                     <span className="shrink-0 text-2xs font-normal">
                       {t("assistant.question.recommended")}
