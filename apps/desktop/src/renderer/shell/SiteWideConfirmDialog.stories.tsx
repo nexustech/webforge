@@ -134,6 +134,26 @@ export const LongPlan: Story = {
   },
 };
 
+/**
+ * An AI app's small plan (4.12a): one page added and one moved, each said of "the page", as
+ * plural() picks it for one (#1754).
+ */
+export const SmallPlan: Story = {
+  args: {
+    action: {
+      action: t("ai.confirm.plan", { app: "Claude Desktop", title: "Add a contact page" }),
+      description: [
+        plural("ai.plan.pagesAdded", 1, { pages: t("history.namedItem", { name: "Contact" }) }),
+        plural("ai.plan.pagesMoved", 1, { pages: t("history.namedItem", { name: "About us" }) }),
+      ].join(" "),
+      confirm: t("ai.confirm.allow"),
+      destructive: false,
+      affectedPages: 2,
+      skippable: false,
+    },
+  },
+};
+
 /** A picture for the stories, as an SVG with no text, so it draws the same everywhere. */
 const svg = (width: number, height: number, shapes: string) =>
   `data:image/svg+xml,${encodeURIComponent(
