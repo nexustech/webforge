@@ -1,9 +1,10 @@
 import { join } from "node:path";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AssistantModel, AssistantStatus } from "../../shared/ipc/assistant.js";
 import { createCredentialStore } from "../credential-store.js";
 import { reversingCipher } from "../credential-store.test-helper.js";
+import { setLogSink } from "../log.js";
 import { createAssistantKeys } from "./assistant-keys.js";
 import { OPENROUTER_KEY, SERVER_KEY } from "./assistant-providers.js";
 import { type AssistantFile, emptyFile, type ListFor } from "./assistant-settings.js";
@@ -85,6 +86,57 @@ describe("the assistant's keys (#2004)", () => {
     expect(signIn.cancel).toHaveBeenCalledTimes(1);
     expect(remove.mock.calls.map(([name]) => name)).toEqual([OPENROUTER_KEY, SERVER_KEY]);
     expect(await credentials.get(OPENROUTER_KEY)).toBeNull();
+  });
+});
+
+describe("a key the store can't delete (#2533)", () => {
+  /** A store failure whose message names a key and its value, as no log may. */
+  const locked = (name: string) =>
+    Object.assign(new Error(`could not delete ${name}: sk-or sk-server`), { code: "EACCES" });
+
+  afterEach(() => {
+    setLogSink();
+  });
+
+  it("still deletes every other key on turning off, and reports the one it couldn't", async () => {
+    const { keys, credentials, remove, signIn } = await setUp({ kind: "openrouter" });
+    await credentials.set(SERVER_KEY, "sk-server");
+    const failure = locked(OPENROUTER_KEY);
+    // OpenRouter's is deleted first; the server's goes through to the store.
+    remove.mockRejectedValueOnce(failure);
+
+    await expect(keys.forgetAll()).rejects.toBe(failure);
+    expect(signIn.cancel).toHaveBeenCalledTimes(1);
+    expect(remove.mock.calls.map(([name]) => name)).toEqual([OPENROUTER_KEY, SERVER_KEY]);
+    expect(await credentials.get(SERVER_KEY)).toBeNull();
+  });
+
+  it("throws the first it couldn't delete, and logs the second by its code alone", async () => {
+    const lines: string[] = [];
+    setLogSink((_level, line) => lines.push(line));
+    const { keys, remove } = await setUp({ kind: "openrouter" });
+    const first = locked(OPENROUTER_KEY);
+    remove.mockImplementation(async (name) => {
+      throw name === OPENROUTER_KEY ? first : locked(name);
+    });
+
+    await expect(keys.forgetAll()).rejects.toBe(first);
+    expect(lines).toEqual([
+      "Webforge could not delete one of the assistant's keys (code=Error EACCES)",
+    ]);
+  });
+
+  it("lets the list go on leaving a server whose key it can't delete (#2532)", async () => {
+    const server = { kind: "server", baseUrl: "https://models.example/v1" } as const;
+    const { keys, remove, fetchFn } = await setUp(server);
+    fetchFn.mockImplementation(async () => Response.json({ data: [{ id: "qwen" }] }));
+    expect(await keys.models()).toMatchObject({ status: "ok" });
+    expect(keys.listed()).not.toEqual([]);
+    const failure = locked(SERVER_KEY);
+    remove.mockRejectedValue(failure);
+
+    await expect(keys.leaving(server)).rejects.toBe(failure);
+    expect(keys.listed()).toEqual([]);
   });
 });
 

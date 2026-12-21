@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { reportLater, runEach, throwAfter } from "./run-each.js";
+import { reportLater, runEach, runEachAsync, throwAfter } from "./run-each.js";
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -23,6 +23,37 @@ describe("runEach (#2437, #2461)", () => {
 
   it("returns no errors when none throws", () => {
     expect(runEach([1, 2], () => undefined)).toEqual([]);
+  });
+});
+
+describe("runEachAsync (#2533)", () => {
+  it("awaits every item in turn when the first rejects, and returns the errors in order", async () => {
+    const ran: string[] = [];
+    const errors = await runEachAsync(["a", "b", "c"], async (item) => {
+      ran.push(`${item} started`);
+      await Promise.resolve();
+      ran.push(`${item} ended`);
+      if (item !== "b") throw new Error(`${item} failed`);
+    });
+
+    expect(ran).toEqual(["a started", "a ended", "b started", "b ended", "c started", "c ended"]);
+    expect(errors.map((error) => (error as Error).message)).toEqual(["a failed", "c failed"]);
+  });
+
+  it("collects a throw before a promise is returned, as a rejection is", async () => {
+    const ran: number[] = [];
+    const errors = await runEachAsync([1, 2], (item) => {
+      ran.push(item);
+      if (item === 1) throw new Error("thrown at once");
+      return Promise.resolve();
+    });
+
+    expect(ran).toEqual([1, 2]);
+    expect(errors.map((error) => (error as Error).message)).toEqual(["thrown at once"]);
+  });
+
+  it("returns no errors when none throws", async () => {
+    expect(await runEachAsync([1, 2], async () => undefined)).toEqual([]);
   });
 });
 

@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { runEachAsync } from "@webforge/errors";
 import { sameJson } from "@webforge/model";
 import { z } from "zod";
 import {
@@ -10,6 +11,7 @@ import {
 } from "../../shared/ipc/assistant.js";
 import type { AssistantService } from "../assistant-ipc.js";
 import { createJsonStore, type JsonStoreFiles } from "../json-store.js";
+import { logFailures } from "../log.js";
 import { providerOf, settingsOf } from "./assistant-providers.js";
 import { preselected } from "./models.js";
 
@@ -185,6 +187,19 @@ export function createAssistantSettings(options: AssistantSettingsOptions): Assi
   const write = async (change: (file: AssistantFile) => AssistantFile) => {
     await store.update((file) => change(current(file)));
   };
+  /**
+   * Tells the window the status that stands, then throws the first of `errors` (#2533): the rest,
+   * and a telling that fails after them, are logged under `event`.
+   */
+  const failAfterTelling = async (errors: readonly unknown[], event: string): Promise<never> => {
+    const all = [...errors];
+    await options.changed().catch((error: unknown) => {
+      all.push(error);
+    });
+    const [first, ...rest] = all;
+    logFailures(event)(rest);
+    throw first;
+  };
   /** Whether the models last listed say `id` keeps no requests: unknown counts as no. */
   const isZdr = (id: string): boolean =>
     options.keys.listed().find((each) => each.id === id)?.zdr === true;
@@ -205,9 +220,19 @@ export function createAssistantSettings(options: AssistantSettingsOptions): Assi
         // The consent covers where requests go now: the wording the person saw named it.
         await write((file) => ({ ...file, consentVersion: version, consentReach: reachOf(file) }));
       } else {
-        // Turn off: the keys go from this computer; the sites' answers name no secret, and stay.
-        await options.keys.forgetAll();
-        await write((file) => ({ ...file, consentVersion: null, consentReach: null }));
+        // Turn off: the keys go from this computer; the sites' answers name no secret, and stay. A
+        // key the store can't delete doesn't keep the assistant on (#2533): the consent is cleared
+        // and the window hears it's off before the failure is reported.
+        const errors = await runEachAsync(
+          [
+            () => options.keys.forgetAll(),
+            () => write((file) => ({ ...file, consentVersion: null, consentReach: null })),
+          ],
+          (step) => step(),
+        );
+        if (errors.length > 0) {
+          return failAfterTelling(errors, "Webforge could not finish turning the assistant off");
+        }
       }
       return options.changed();
     },
@@ -257,8 +282,19 @@ export function createAssistantSettings(options: AssistantSettingsOptions): Assi
         }
         return next;
       });
-      // The keys let go of one given for the old provider's address alone.
-      if (left !== null) await options.keys.leaving(left);
+      // The keys let go of one given for the old provider's address alone, called straight after the
+      // write with nothing awaited between, so its list goes at once (#2532). A key it can't delete
+      // doesn't keep the window from hearing the new provider (#2533).
+      if (left !== null) {
+        try {
+          await options.keys.leaving(left);
+        } catch (error) {
+          return failAfterTelling(
+            [error],
+            "Webforge could not finish changing the assistant's provider",
+          );
+        }
+      }
       return options.changed();
     },
     siteConsent: async (session) => {

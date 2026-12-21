@@ -1,6 +1,7 @@
 import { tempDirFactory } from "@webforge/test-utils/vitest";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AssistantStatus } from "../../shared/ipc/assistant.js";
+import { setLogSink } from "../log.js";
 import { covers, createAssistantSettings } from "./assistant-settings.js";
 
 const tempDir = tempDirFactory("webforge-assistant-settings-");
@@ -13,15 +14,17 @@ function setUp(clock: { now: Date }) {
     forgetAll: vi.fn(async () => undefined),
   };
   const emit = vi.fn();
+  // What the status is doesn't matter here: that the window was told does.
+  const changed = vi.fn(async () => ({}) as AssistantStatus);
   const settings = createAssistantSettings({
     dir: tempDir(),
     now: () => clock.now,
     keys,
     projectOf: () => undefined,
     emit,
-    changed: vi.fn<() => Promise<AssistantStatus>>(),
+    changed,
   });
-  return { settings, keys, emit };
+  return { settings, keys, emit, changed };
 }
 
 describe("the assistant's settings (#2004)", () => {
@@ -97,5 +100,48 @@ describe("consent's reach (§4)", () => {
     expect(covers(local, openRouter)).toBe(false);
     expect(covers(local, server("a.example"))).toBe(false);
     expect(covers(null, local)).toBe(false);
+  });
+});
+
+describe("a key the store can't delete (#2533)", () => {
+  const failure = Object.assign(new Error("could not delete assistant/openrouter"), {
+    code: "EACCES",
+  });
+
+  afterEach(() => {
+    setLogSink();
+  });
+
+  it("turns off all the same: the consent cleared, the window told, then the failure", async () => {
+    const { settings, keys, changed } = setUp({ now: new Date(2026, 11, 15) });
+    await settings.setEnabled(true, 1);
+    changed.mockClear();
+    keys.forgetAll.mockRejectedValueOnce(failure);
+
+    await expect(settings.setEnabled(false, 1)).rejects.toBe(failure);
+    expect(await settings.read()).toMatchObject({ consentVersion: null, consentReach: null });
+    expect(changed).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports the keys' failure, and logs a telling that fails after it by its code", async () => {
+    const lines: string[] = [];
+    setLogSink((_level, line) => lines.push(line));
+    const { settings, keys, changed } = setUp({ now: new Date(2026, 11, 15) });
+    keys.forgetAll.mockRejectedValueOnce(failure);
+    changed.mockRejectedValueOnce(new TypeError("status unreadable"));
+
+    await expect(settings.setEnabled(false, 1)).rejects.toBe(failure);
+    expect(lines).toEqual(["Webforge could not finish turning the assistant off (code=TypeError)"]);
+  });
+
+  it("keeps a new provider whose old key it can't delete, tells the window, then fails", async () => {
+    const { settings, keys, changed } = setUp({ now: new Date(2026, 11, 15) });
+    keys.leaving.mockRejectedValueOnce(failure);
+    const lmStudio = { kind: "lmstudio", baseUrl: "http://localhost:1234/v1" } as const;
+
+    await expect(settings.update({ provider: lmStudio })).rejects.toBe(failure);
+    expect(keys.leaving.mock.calls).toEqual([[{ kind: "openrouter" }]]);
+    expect((await settings.read()).provider).toEqual(lmStudio);
+    expect(changed).toHaveBeenCalledTimes(1);
   });
 });
