@@ -75,14 +75,17 @@ export function ModelSection({ status, api, onStatus }: ModelSectionProps) {
           : listed.value.status;
   // Try Again goes as the list loads, and the dialog keeps the focus meanwhile; once the list or
   // the error is back, the focus moves to its first control, the model list or Try Again, unless
-  // the person has gone on to another while a slow server answered.
+  // the person has gone on to another while a slow server answered. `refocus` is the try whose
+  // answer moves it: the effect of the answer before it can still be waiting when Try Again is
+  // pressed, and mustn't take the focus move meant for the next one (#2716). The new try never
+  // matches an old answer: `useLoaded` gives loading in the same render as the new `tries`.
   const list = useRef<HTMLDivElement>(null);
-  const refocus = useRef(false);
+  const refocus = useRef<number | undefined>(undefined);
   useEffect(() => {
-    if (models === undefined || !refocus.current) return;
-    refocus.current = false;
+    if (models === undefined || refocus.current !== tries) return;
+    refocus.current = undefined;
     focusIfFallen(list.current, "select, button");
-  }, [models]);
+  }, [models, tries]);
   /** Changes a setting in main, keeping the status it answers. */
   const change = (settings: Parameters<AssistantApi["update"]>[0]) =>
     void api
@@ -110,8 +113,8 @@ export function ModelSection({ status, api, onStatus }: ModelSectionProps) {
             <ErrorActions
               actions={errorActions(models, status.provider)}
               onRetry={() => {
-                refocus.current = true;
-                setTries((count) => count + 1);
+                refocus.current = tries + 1;
+                setTries(tries + 1);
               }}
             />
           </div>
