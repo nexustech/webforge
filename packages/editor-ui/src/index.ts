@@ -96,6 +96,7 @@ export {
   filterForgiving,
 } from "./components/ui/command.js";
 export { ConfirmDialog, type ConfirmDialogProps } from "./components/ui/confirm-dialog.js";
+export { CopyButton } from "./components/ui/copy-button.js";
 export {
   Dialog,
   DialogCancel,
@@ -178,6 +179,10 @@ export {
   type ResizablePanelGroupHandle,
   type ResizablePanelHandle,
 } from "./components/ui/resizable.js";
+export {
+  /** @public: docs/extending.md, "Strings" */
+  RoomFor,
+} from "./components/ui/room-for.js";
 export {
   type MenuPoint,
   MenuPointTrigger,

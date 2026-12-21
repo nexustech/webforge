@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { FieldRenderersProvider } from "@webforge/editor-ui";
 import { inAdvancedMode } from "@webforge/editor-ui/simple-mode";
+import { pressKeepsSizes } from "@webforge/editor-ui/stories";
 import type { NodeDoc, SiteDoc } from "@webforge/model";
 import { useState } from "react";
 import { userEvent, within } from "storybook/test";
@@ -96,6 +97,22 @@ export const Item: Story = {
     site: siteWithHeading({ lookColor: "primary", lookShadow: "large" }),
   }),
   play: advancedTab("Stylesheet rules"),
+};
+
+/**
+ * Its markup copied: Copy says Copied, with a tick, in the same size, and its heading's row keeps
+ * its size too, so nothing moves under the pointer (#2692).
+ */
+export const Copied: Story = {
+  ...Item,
+  play: async (context) => {
+    await advancedTab("Stylesheet rules")(context);
+    const canvas = within(context.canvasElement);
+    const copy = canvas.getByRole("button", { name: "Copy Markup" });
+    const row = copy.closest<HTMLElement>("section > div");
+    if (row === null) throw new Error("No heading row round Copy Markup");
+    await pressKeepsSizes(copy, () => within(row).findByText("Copied"), row);
+  },
 };
 
 /** Hidden in Layers: the export leaves it out, and the tab says so. */

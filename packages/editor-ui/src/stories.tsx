@@ -1,8 +1,10 @@
 /**
  * Helpers for stories (#2689), as `@webforge/editor-ui/stories`: the notices drawn in the story's
- * appearance, as the app draws them. Not `./testing`, which is for Vitest only and settles toasts
- * after each test: Storybook loads no Vitest. The app never imports this entry.
+ * appearance, as the app draws them, and a press that must move nothing (#2692). Not `./testing`,
+ * which is for Vitest only and settles toasts after each test: Storybook loads no Vitest. The app
+ * never imports this entry.
  */
+import { expect, userEvent } from "storybook/test";
 import { Toaster } from "./components/ui/sonner.js";
 
 /** Storybook's globals, as a story's render gets them: the theme toolbar's choice among them. */
@@ -23,4 +25,27 @@ export function storyTheme(globals: StoryGlobals): "dark" | "light" {
  */
 export function StoryToaster({ globals }: { readonly globals: StoryGlobals }) {
   return <Toaster theme={storyTheme(globals)} />;
+}
+
+/** An element's width and height, as drawn. */
+const sizeOf = (element: Element) => {
+  const { width, height } = element.getBoundingClientRect();
+  return { width, height };
+};
+
+/**
+ * Presses `button`, waits for `pressed` (what it says once pressed), and expects it and each of
+ * `around` (its row, its column) to keep their size (#2692): a label that swaps moves nothing, and
+ * the button stays under the pointer.
+ */
+export async function pressKeepsSizes(
+  button: HTMLElement,
+  pressed: () => Promise<unknown>,
+  ...around: readonly HTMLElement[]
+): Promise<void> {
+  const watched = [button, ...around];
+  const before = watched.map(sizeOf);
+  await userEvent.click(button);
+  await pressed();
+  expect(watched.map(sizeOf)).toEqual(before);
 }

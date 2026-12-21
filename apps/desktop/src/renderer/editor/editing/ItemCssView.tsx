@@ -1,6 +1,5 @@
-import { Button, EmptyState, Loading } from "@webforge/editor-ui";
+import { Button, CopyButton, EmptyState, Loading } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
-import { CheckIcon, CopyIcon } from "lucide-react";
 import { type ReactNode, useEffect, useId, useState } from "react";
 import type { WebforgeApi } from "../../../shared/webforge-api.js";
 import { reportFailure } from "../../log.js";
@@ -48,7 +47,7 @@ export type ItemCssViewProps = ItemCssServices & {
 };
 
 /** A part's Copy button, which says so for a moment once it has copied. */
-function CopyButton({
+function PartCopy({
   part,
   text,
   copyText,
@@ -64,19 +63,20 @@ function CopyButton({
     return () => clearTimeout(timer);
   }, [copied]);
   return (
-    <Button
+    <CopyButton
       size="sm"
       variant="ghost"
       aria-label={t("itemCss.copy.label", { part })}
+      icon
+      copied={copied}
+      label={t("itemCss.copy")}
+      copiedLabel={t("itemCss.copied")}
       onClick={() => {
         copyText(text)
           .then(() => setCopied(true))
           .catch((error: unknown) => reportFailure("itemCss.copy", error));
       }}
-    >
-      {copied ? <CheckIcon aria-hidden /> : <CopyIcon aria-hidden />}
-      {t(copied ? "itemCss.copied" : "itemCss.copy")}
-    </Button>
+    />
   );
 }
 
@@ -104,7 +104,7 @@ function Part({
         </h4>
         {copy === undefined ? null : (
           <span className="ml-auto">
-            <CopyButton part={title} text={copy} copyText={copyText} />
+            <PartCopy part={title} text={copy} copyText={copyText} />
           </span>
         )}
       </div>
