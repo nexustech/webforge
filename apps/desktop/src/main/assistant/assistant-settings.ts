@@ -188,15 +188,20 @@ export function createAssistantSettings(options: AssistantSettingsOptions): Assi
     await store.update((file) => change(current(file)));
   };
   /**
-   * Tells the window the status that stands, then throws the first of `errors` (#2533): the rest,
-   * and a telling that fails after them, are logged under `event`.
+   * Tells the window the status that stands, and gives it; with `failed`, throws the first after
+   * telling (#2533), the rest, and a telling that fails after them, logged under `event`.
    */
-  const failAfterTelling = async (errors: readonly unknown[], event: string): Promise<never> => {
-    const all = [...errors];
+  const changedAfter = async (
+    failed: readonly unknown[],
+    event: string,
+  ): Promise<AssistantStatus> => {
+    if (failed.length === 0) return options.changed();
+    const errors = [...failed];
     await options.changed().catch((error: unknown) => {
-      all.push(error);
+      errors.push(error);
     });
-    const [first, ...rest] = all;
+    // `throwAfter`'s rule, written out: its `void` wouldn't tell TypeScript that it threw.
+    const [first, ...rest] = errors;
     logFailures(event)(rest);
     throw first;
   };
@@ -230,9 +235,7 @@ export function createAssistantSettings(options: AssistantSettingsOptions): Assi
           ],
           (step) => step(),
         );
-        if (errors.length > 0) {
-          return failAfterTelling(errors, "Webforge could not finish turning the assistant off");
-        }
+        return changedAfter(errors, "Webforge could not finish turning the assistant off");
       }
       return options.changed();
     },
@@ -285,17 +288,14 @@ export function createAssistantSettings(options: AssistantSettingsOptions): Assi
       // The keys let go of one given for the old provider's address alone, called straight after the
       // write with nothing awaited between, so its list goes at once (#2532). A key it can't delete
       // doesn't keep the window from hearing the new provider (#2533).
-      if (left !== null) {
-        try {
-          await options.keys.leaving(left);
-        } catch (error) {
-          return failAfterTelling(
-            [error],
-            "Webforge could not finish changing the assistant's provider",
-          );
-        }
-      }
-      return options.changed();
+      const failed =
+        left === null
+          ? []
+          : await options.keys.leaving(left).then(
+              (): unknown[] => [],
+              (error: unknown) => [error],
+            );
+      return changedAfter(failed, "Webforge could not finish changing the assistant's provider");
     },
     siteConsent: async (session) => {
       const file = await read();

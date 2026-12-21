@@ -1,10 +1,10 @@
 import { join } from "node:path";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { AssistantModel, AssistantStatus } from "../../shared/ipc/assistant.js";
 import { createCredentialStore } from "../credential-store.js";
 import { reversingCipher } from "../credential-store.test-helper.js";
-import { setLogSink } from "../log.js";
+import { loggedLines, MARKER } from "../log-capture.test-helper.js";
 import { createAssistantKeys } from "./assistant-keys.js";
 import { OPENROUTER_KEY, SERVER_KEY } from "./assistant-providers.js";
 import { type AssistantFile, emptyFile, type ListFor } from "./assistant-settings.js";
@@ -90,13 +90,9 @@ describe("the assistant's keys (#2004)", () => {
 });
 
 describe("a key the store can't delete (#2533)", () => {
-  /** A store failure whose message names a key and its value, as no log may. */
+  /** A store failure whose message names a key and a secret, as no log may. */
   const locked = (name: string) =>
-    Object.assign(new Error(`could not delete ${name}: sk-or sk-server`), { code: "EACCES" });
-
-  afterEach(() => {
-    setLogSink();
-  });
+    Object.assign(new Error(`could not delete ${name}: ${MARKER}`), { code: "EACCES" });
 
   it("still deletes every other key on turning off, and reports the one it couldn't", async () => {
     const { keys, credentials, remove, signIn } = await setUp({ kind: "openrouter" });
@@ -112,8 +108,7 @@ describe("a key the store can't delete (#2533)", () => {
   });
 
   it("throws the first it couldn't delete, and logs the second by its code alone", async () => {
-    const lines: string[] = [];
-    setLogSink((_level, line) => lines.push(line));
+    const lines = loggedLines();
     const { keys, remove } = await setUp({ kind: "openrouter" });
     const first = locked(OPENROUTER_KEY);
     remove.mockImplementation(async (name) => {

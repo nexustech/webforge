@@ -1,7 +1,7 @@
 import { tempDirFactory } from "@webforge/test-utils/vitest";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { AssistantStatus } from "../../shared/ipc/assistant.js";
-import { setLogSink } from "../log.js";
+import { loggedLines } from "../log-capture.test-helper.js";
 import { covers, createAssistantSettings } from "./assistant-settings.js";
 
 const tempDir = tempDirFactory("webforge-assistant-settings-");
@@ -108,10 +108,6 @@ describe("a key the store can't delete (#2533)", () => {
     code: "EACCES",
   });
 
-  afterEach(() => {
-    setLogSink();
-  });
-
   it("turns off all the same: the consent cleared, the window told, then the failure", async () => {
     const { settings, keys, changed } = setUp({ now: new Date(2026, 11, 15) });
     await settings.setEnabled(true, 1);
@@ -124,8 +120,7 @@ describe("a key the store can't delete (#2533)", () => {
   });
 
   it("reports the keys' failure, and logs a telling that fails after it by its code", async () => {
-    const lines: string[] = [];
-    setLogSink((_level, line) => lines.push(line));
+    const lines = loggedLines();
     const { settings, keys, changed } = setUp({ now: new Date(2026, 11, 15) });
     keys.forgetAll.mockRejectedValueOnce(failure);
     changed.mockRejectedValueOnce(new TypeError("status unreadable"));
