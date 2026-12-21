@@ -154,8 +154,12 @@ function raw(proxy: string, method: string, path: string, headers: Record<string
   });
 }
 
-/** Waits for the proxy to record, which it does once the answer has ended. */
-const settled = (ms = 30) => new Promise((resolve) => setTimeout(resolve, ms));
+/**
+ * Waits until the proxy has recorded `count` calls. It records a call once its answer has ended,
+ * so a client can have the whole answer first (#2700): a wait on the records, never on a time.
+ */
+const recorded = (records: readonly CallRecord[], count: number) =>
+  expect.poll(() => records).toHaveLength(count);
 
 async function proxyFor(options: Partial<ProxyOptions> & Pick<ProxyOptions, "upstream">) {
   const records: CallRecord[] = [];
@@ -170,7 +174,7 @@ describe("createRecordingProxy: what it records", () => {
     const { proxy, records } = await proxyFor({ upstream: await fakeUpstream() });
     const answer = await chat(proxy, "stream");
     expect(await answer.text()).toBe(streamed);
-    await settled();
+    await recorded(records, 1);
     expect(records).toEqual([
       expect.objectContaining({
         kind: "call",
@@ -193,7 +197,7 @@ describe("createRecordingProxy: what it records", () => {
   it("records an answer that isn't streamed, and a call cut at its max_tokens", async () => {
     const { proxy, records } = await proxyFor({ upstream: await fakeUpstream() });
     await (await chat(proxy, "json")).text();
-    await settled();
+    await recorded(records, 1);
     expect(records[0]).toMatchObject({
       stream: false,
       finishReason: "length",
@@ -207,8 +211,7 @@ describe("createRecordingProxy: what it records", () => {
     const { proxy, records } = await proxyFor({ upstream: await fakeUpstream() });
     await (await chat(proxy, "stream")).text();
     await (await chat(proxy, "json")).text();
-    await settled();
-    expect(records).toHaveLength(2);
+    await recorded(records, 2);
     const written = JSON.stringify(records);
     for (const secret of SECRETS) expect(written).not.toContain(secret);
   });
@@ -216,10 +219,10 @@ describe("createRecordingProxy: what it records", () => {
   it("records a call that fails part way, and one the server never answers, as failed", async () => {
     const { proxy, records } = await proxyFor({ upstream: await fakeUpstream() });
     await (await chat(proxy, "break")).text().catch(() => "");
-    await settled(60);
+    await recorded(records, 1);
     const unreachable = await proxyFor({ upstream: "http://127.0.0.1:9/v1" });
     expect((await chat(unreachable.proxy, "json")).status).toBe(502);
-    await settled();
+    await recorded(unreachable.records, 1);
     expect(records).toEqual([expect.objectContaining({ failed: true, status: 200 })]);
     expect(unreachable.records).toEqual([expect.objectContaining({ failed: true, status: 502 })]);
   });
@@ -231,8 +234,9 @@ describe("createRecordingProxy: what it records", () => {
     const answer = await chat(proxy, "slow", { extra: {}, signal: giveUp.signal });
     expect(answer.status).toBe(200);
     giveUp.abort();
-    await settled(100);
-    expect(seen.closedEarly).toBe(1);
+    // The proxy cancels its own call, and the server sees it go (#2700).
+    await expect.poll(() => seen.closedEarly).toBe(1);
+    await recorded(records, 1);
     expect(records).toEqual([expect.objectContaining({ failed: true })]);
   });
 });
@@ -287,7 +291,7 @@ describe("createRecordingProxy: what it forwards", () => {
     const { proxy, records } = await proxyFor({ upstream: await fakeUpstream(seen) });
     await (await chat(proxy, "json", { extra: { max_tokens: 100_000 } })).text();
     await (await chat(proxy, "json", { extra: {} })).text();
-    await settled();
+    await recorded(records, 2);
     expect(seen.calls.map((call) => call.max_tokens)).toEqual([32768, 32768]);
     expect(records.map((record) => record.maxTokens)).toEqual([32768, 32768]);
   });
@@ -347,12 +351,13 @@ describe("createRecordingProxy: the cost cap", () => {
     });
     // At most 0.041: forwarded. The server says it cost 0.25, so the next is refused.
     await (await chat(proxy, "stream")).text();
-    await settled();
+    // What it cost counts once it's recorded.
+    await recorded(records, 1);
     expect((await chat(proxy, "stream", { extra: { max_tokens: 10 } })).status).toBe(402);
     // 32768 tokens could cost 0.33: refused before it's sent, though nothing is spent yet.
     const fresh = await proxyFor({ upstream: await fakeUpstream(seen), costCapUsd: 0.05, price });
     expect((await chat(fresh.proxy, "stream", { extra: { max_tokens: 32768 } })).status).toBe(402);
-    await settled();
+    // A refused call is recorded before its 402 is sent, and never reaches the server.
     expect(seen.calls).toHaveLength(1);
     expect(seen.calls[0]).toMatchObject({ usage: { include: true } });
     expect(records.map((record) => record.refused)).toEqual([null, "cost-cap"]);
@@ -366,10 +371,9 @@ describe("createRecordingProxy: the cost cap", () => {
       price,
     });
     await (await chat(proxy, "break")).text().catch(() => "");
-    await settled(60);
+    await recorded(records, 1);
     // 0.041 counted for the failed call; another 0.041 would pass 0.06.
     expect((await chat(proxy, "json")).status).toBe(402);
-    await settled();
     expect(records.map((record) => [record.failed, record.refused])).toEqual([
       [true, null],
       [false, "cost-cap"],
@@ -398,13 +402,13 @@ describe("createRecordingProxy: the cost cap", () => {
     const answers = await Promise.all([chat(proxy, "json"), chat(proxy, "json")]);
     expect(answers.map((answer) => answer.status).sort()).toEqual([200, 402]);
     await Promise.all(answers.map((answer) => answer.text()));
-    await settled();
+    await recorded(records, 2);
     expect(seen.calls).toHaveLength(1);
     expect(records.map((record) => record.refused).sort()).toEqual(["cost-cap", null]);
   });
 
   it("gives back what a call held beyond what it cost, so the next fits", async () => {
-    const { proxy } = await proxyFor({
+    const { proxy, records } = await proxyFor({
       upstream: await fakeUpstream(),
       costCapUsd: 0.05,
       price,
@@ -412,11 +416,11 @@ describe("createRecordingProxy: the cost cap", () => {
     // json answers with no cost: it stays at its most. stream reports 0.25 itself.
     const cheap = await proxyFor({ upstream: await fakeUpstream(), costCapUsd: 0.3, price });
     await (await chat(cheap.proxy, "stream")).text();
-    await settled();
+    await recorded(cheap.records, 1);
     // 0.25 spent of 0.3: a call whose most is 0.041 fits.
     expect((await chat(cheap.proxy, "stream")).status).toBe(200);
     await (await chat(proxy, "json")).text();
-    await settled();
+    await recorded(records, 1);
     expect((await chat(proxy, "json")).status).toBe(402);
   });
 });
