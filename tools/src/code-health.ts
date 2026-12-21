@@ -21,7 +21,7 @@ import { z } from "zod";
 // change against an earlier one.
 
 /** The snapshot's format; raise it when its fields change. */
-export const SNAPSHOT_VERSION = 1;
+const SNAPSHOT_VERSION = 1;
 
 const count0 = z.number().int().nonnegative();
 
