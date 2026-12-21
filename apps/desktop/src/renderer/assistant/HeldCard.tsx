@@ -63,7 +63,7 @@ export function HeldCard({ held, links, outcome, applying, onApply, onDiscard }:
       <p className="m-0 text-muted-foreground">{t("assistant.held.description")}</p>
       <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
         {held.map((change, index) => (
-          // Two changes can read the same.
+          // biome-ignore lint/suspicious/noArrayIndexKey: two changes can read the same; the list is fixed for the turn, and a row is text alone, with no input, focus or value of its own.
           <li key={`${index}:${change.label}`} className="px-1">
             {change.label.replace(LABEL_PREFIX, "")}
           </li>

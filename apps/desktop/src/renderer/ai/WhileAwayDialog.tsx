@@ -72,7 +72,7 @@ export function WhileAwayDialog({
                   )}
                   <ul className="m-0 list-disc pl-5 text-sm">
                     {page.changes.map((change, index) => (
-                      // The same change can be made twice on a page.
+                      // biome-ignore lint/suspicious/noArrayIndexKey: the same change can be made twice on a page; a finished visit's list never reorders, and a row is text alone.
                       <li key={`${index}:${change}`}>{change}</li>
                     ))}
                   </ul>

@@ -50,7 +50,7 @@ const socialLinks = defineComponent({
         {profiles.map((profile, index) => {
           const name = socialName(profile);
           return (
-            // Profiles have no ids, and render in the order Site Settings keep them.
+            // biome-ignore lint/suspicious/noArrayIndexKey: profiles have no ids, render in the order Site Settings keep them, and hold no state.
             <li key={index}>
               {/* rel="me": the page is the site's own profile there (Mastodon verifies it). */}
               <a href={profile.url} rel="me" aria-label={name} title={name}>

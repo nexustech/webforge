@@ -46,7 +46,7 @@ const customCode = defineComponent({
     const className = `site-custom-code${marginClasses(values.margin)}`;
     if (context.rawCustomCode === true) {
       if (code.trim() === "") return null;
-      // The person's own code, for the export. (Biome's React rules are off: #2649.)
+      // biome-ignore lint/security/noDangerouslySetInnerHtml: the person's own code, for the export.
       return <div className={className} dangerouslySetInnerHTML={{ __html: code }} />;
     }
     return (
@@ -55,7 +55,7 @@ const customCode = defineComponent({
         {code.trim() === "" ? (
           <p style={{ opacity: 0.75, fontStyle: "italic" }}>{t("field.customCode.empty")}</p>
         ) : (
-          // Sanitised, for the editor's view. (Biome's React rules are off: #2649.)
+          // biome-ignore lint/security/noDangerouslySetInnerHtml: sanitised, for the editor's view.
           <div dangerouslySetInnerHTML={{ __html: sanitizeCustomCode(code) }} />
         )}
       </div>

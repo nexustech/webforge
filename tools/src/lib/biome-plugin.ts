@@ -6,7 +6,8 @@ import { z } from "zod";
 
 // Running Biome with one grit plugin and reading what it reports (#2276): the plugins' own tests
 // (`grit-probes.test-helper.ts`) and `pnpm code-health`'s guard counts both lint this way, so a
-// count and a test see the same diagnostics. Imported as `@webforge/tools/lib/biome-plugin`.
+// count and a test see the same diagnostics. Imported as `@webforge/tools/lib/biome-plugin`. The
+// React rules' test (`react-lint.test.ts`, #2649) reads every rule's diagnostics the same way.
 
 /** Biome's command, as the repository has it. */
 const BIOME = fileURLToPath(
@@ -19,12 +20,23 @@ export interface PluginDiagnostic {
   readonly line: number;
 }
 
+/**
+ * Any of Biome's lint diagnostics: its category (`lint/security/…`, `plugin`), its severity (`error`
+ * fails `biome ci`, `warning` and `information` don't) and its file.
+ */
+export interface LintDiagnostic {
+  readonly category: string;
+  readonly severity: string;
+  readonly path: string;
+}
+
 /** Biome's `--reporter=json` report, as far as it's read here. */
 const reportSchema = z.object({
   summary: z.object({ changed: z.number(), unchanged: z.number() }),
   diagnostics: z.array(
     z.object({
       category: z.string().optional(),
+      severity: z.string().optional(),
       message: z.string().optional(),
       location: z
         .object({ path: z.string().optional(), start: z.object({ line: z.number() }).optional() })
@@ -44,6 +56,38 @@ export function pluginDiagnostics(
   cwd: string,
   configFolder?: string,
 ): PluginDiagnostic[] {
+  const { parsed, what } = biomeLintReport(targets, cwd, configFolder);
+  return diagnosticsIn(parsed, what);
+}
+
+/**
+ * Every diagnostic from Biome linting `targets` in `cwd` with the config in `configFolder`, rules'
+ * and plugins' alike, with the same checks as {@link pluginDiagnostics} that the run went right.
+ */
+export function lintDiagnostics(
+  targets: readonly string[],
+  cwd: string,
+  configFolder?: string,
+): LintDiagnostic[] {
+  const { parsed, what } = biomeLintReport(targets, cwd, configFolder);
+  return checkedReport(parsed, what).diagnostics.map(
+    ({ category = "", severity = "", location }) => ({
+      category,
+      severity,
+      path: slashed(location?.path ?? ""),
+    }),
+  );
+}
+
+/**
+ * Biome's JSON report of linting `targets` in `cwd`, unread, and `what`, the run's name for an
+ * error; or an error when Biome gave no report.
+ */
+function biomeLintReport(
+  targets: readonly string[],
+  cwd: string,
+  configFolder?: string,
+): { readonly parsed: unknown; readonly what: string } {
   const config = configFolder === undefined ? [] : [`--config-path=${configFolder}`];
   const run = spawnSync(
     process.execPath,
@@ -51,21 +95,15 @@ export function pluginDiagnostics(
     { cwd, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 },
   );
   if (run.error) throw run.error;
-  let parsed: unknown;
   try {
-    parsed = JSON.parse(run.stdout);
+    return { parsed: JSON.parse(run.stdout), what: `${cwd} (${targets.join(" ")})` };
   } catch {
     throw new Error(`Biome gave no report (exit ${run.status}): ${run.stderr}`);
   }
-  return diagnosticsIn(parsed, `${cwd} (${targets.join(" ")})`);
 }
 
-/**
- * The plugins' diagnostics in Biome's JSON report of a run over `what`, or an error when the run
- * went wrong: an internal error, no file read, or a plugin diagnostic with no file or line, or one
- * a plugin's own runtime error gave (at line 0, or as "errored:").
- */
-export function diagnosticsIn(parsed: unknown, what: string): PluginDiagnostic[] {
+/** Biome's report, or an error when the run went wrong: an internal error, or no file read. */
+function checkedReport(parsed: unknown, what: string): z.infer<typeof reportSchema> {
   const report = reportSchema.parse(parsed);
   const internal = report.diagnostics.find(({ category }) => category?.startsWith("internalError"));
   if (internal !== undefined) {
@@ -74,8 +112,17 @@ export function diagnosticsIn(parsed: unknown, what: string): PluginDiagnostic[]
   if (report.summary.changed + report.summary.unchanged === 0) {
     throw new Error(`Biome read no file in ${what}`);
   }
-  return report.diagnostics
-    .filter(({ category }) => category === "plugin")
+  return report;
+}
+
+/**
+ * The plugins' diagnostics in Biome's JSON report of a run over `what`, or an error when the run
+ * went wrong: an internal error, no file read, or a plugin diagnostic with no file or line, or one
+ * a plugin's own runtime error gave (at line 0, or as "errored:").
+ */
+export function diagnosticsIn(parsed: unknown, what: string): PluginDiagnostic[] {
+  return checkedReport(parsed, what)
+    .diagnostics.filter(({ category }) => category === "plugin")
     .map(({ location, message = "" }) => {
       const line = location?.start?.line ?? 0;
       const path = location?.path;
@@ -85,7 +132,7 @@ export function diagnosticsIn(parsed: unknown, what: string): PluginDiagnostic[]
       if (path === undefined || path === "") {
         throw new Error(`A plugin reported with no file: ${message}`);
       }
-      return { path: path.replaceAll("\\", "/"), line };
+      return { path: slashed(path), line };
     });
 }
 
