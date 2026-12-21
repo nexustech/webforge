@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { runEachAsync } from "@webforge/errors";
 import { sameJson } from "@webforge/model";
 import { z } from "zod";
 import {
@@ -10,6 +11,7 @@ import {
 } from "../../shared/ipc/assistant.js";
 import type { AssistantService } from "../assistant-ipc.js";
 import { createJsonStore, type JsonStoreFiles } from "../json-store.js";
+import { logFailures } from "../log.js";
 import { providerOf, settingsOf } from "./assistant-providers.js";
 import { preselected } from "./models.js";
 
@@ -131,11 +133,13 @@ export type KeysForSettings = {
    */
   listed(): readonly AssistantModel[];
   /**
-   * The provider was `from` and is now another: its list goes, and a key given for its address
-   * alone.
+   * The provider is about to change from `from`: a key given for its address alone is deleted
+   * first, so it never goes to another address (#2533). Rejects when the store can't delete it.
    */
-  leaving(from: AssistantFile["provider"]): Promise<void>;
-  /** *Turn off*: ends any sign-in and deletes every kind's key. */
+  forgetKeyOf(from: AssistantFile["provider"]): Promise<void>;
+  /** The provider has just changed: the old one's list goes, at once (#2532). */
+  leaving(): void;
+  /** *Turn off*: ends any sign-in, then tries every kind's key and rejects with the first failure. */
   forgetAll(): Promise<void>;
 };
 
@@ -185,6 +189,24 @@ export function createAssistantSettings(options: AssistantSettingsOptions): Assi
   const write = async (change: (file: AssistantFile) => AssistantFile) => {
     await store.update((file) => change(current(file)));
   };
+  /**
+   * Tells the window the status that stands, and gives it; with `failed`, throws the first after
+   * telling (#2533), the rest, and a telling that fails after them, logged under `event`.
+   */
+  const changedAfter = async (
+    failed: readonly unknown[],
+    event: string,
+  ): Promise<AssistantStatus> => {
+    if (failed.length === 0) return options.changed();
+    const errors = [...failed];
+    await options.changed().catch((error: unknown) => {
+      errors.push(error);
+    });
+    // `throwAfter`'s rule, written out: its `void` wouldn't tell TypeScript that it threw.
+    const [first, ...rest] = errors;
+    logFailures(event)(rest);
+    throw first;
+  };
   /** Whether the models last listed say `id` keeps no requests: unknown counts as no. */
   const isZdr = (id: string): boolean =>
     options.keys.listed().find((each) => each.id === id)?.zdr === true;
@@ -205,9 +227,17 @@ export function createAssistantSettings(options: AssistantSettingsOptions): Assi
         // The consent covers where requests go now: the wording the person saw named it.
         await write((file) => ({ ...file, consentVersion: version, consentReach: reachOf(file) }));
       } else {
-        // Turn off: the keys go from this computer; the sites' answers name no secret, and stay.
-        await options.keys.forgetAll();
-        await write((file) => ({ ...file, consentVersion: null, consentReach: null }));
+        // Turn off: the keys go from this computer; the sites' answers name no secret, and stay. A
+        // key the store can't delete doesn't keep the assistant on (#2533): the consent is cleared
+        // and the window hears it's off before the failure is reported.
+        const errors = await runEachAsync(
+          [
+            () => options.keys.forgetAll(),
+            () => write((file) => ({ ...file, consentVersion: null, consentReach: null })),
+          ],
+          (step) => step(),
+        );
+        return changedAfter(errors, "Webforge could not finish turning the assistant off");
       }
       return options.changed();
     },
@@ -224,16 +254,26 @@ export function createAssistantSettings(options: AssistantSettingsOptions): Assi
               perReplyUsd: null,
               pricey: false,
             });
-      let left: AssistantFile["provider"] | null = null;
+      // A key given for a server's address alone is deleted before the provider changes from it,
+      // so it never goes to another address (#2533). One the store can't delete leaves everything
+      // as it was, and the call fails: the window has nothing to hear.
+      const asked = settings.provider === undefined ? undefined : settingsOf(settings.provider);
+      const from = asked === undefined ? undefined : (await read()).provider;
+      if (asked !== undefined && from !== undefined && !sameJson(asked, from)) {
+        await options.keys.forgetKeyOf(from);
+      }
+      let left = false;
       await write((file) => {
         let next = { ...file };
-        if (settings.provider !== undefined) {
-          const provider = settingsOf(settings.provider);
-          // Another provider's models aren't this one's: the choice starts again.
-          if (!sameJson(provider, file.provider)) {
-            next = { ...next, provider, model: null };
-            left = file.provider;
-          }
+        // Another provider's models aren't this one's: the choice starts again. The provider
+        // changes only from the one whose key went first: another change since keeps its own.
+        if (
+          asked !== undefined &&
+          !sameJson(asked, file.provider) &&
+          sameJson(file.provider, from)
+        ) {
+          next = { ...next, provider: asked, model: null };
+          left = true;
         }
         if (model !== undefined) next = { ...next, model };
         if (settings.monthlyLimitUsd !== undefined)
@@ -257,8 +297,8 @@ export function createAssistantSettings(options: AssistantSettingsOptions): Assi
         }
         return next;
       });
-      // The keys let go of one given for the old provider's address alone.
-      if (left !== null) await options.keys.leaving(left);
+      // The old provider's list goes straight after the write, with nothing awaited between (#2532).
+      if (left) options.keys.leaving();
       return options.changed();
     },
     siteConsent: async (session) => {

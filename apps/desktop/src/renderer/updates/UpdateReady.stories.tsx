@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Toaster } from "@webforge/editor-ui";
+import { StoryToaster } from "@webforge/editor-ui/stories";
 import { useEffect } from "react";
 import { showUpdateReady } from "./update-ready.js";
 
@@ -26,7 +26,7 @@ type Story = StoryObj<typeof meta>;
 export const Ready: Story = {
   render: (args, { globals }) => (
     <div className="h-40">
-      <Toaster theme={globals.theme === "light" ? "light" : "dark"} />
+      <StoryToaster globals={globals} />
       <UpdateReadyNotice {...args} />
     </div>
   ),

@@ -21,6 +21,26 @@ export function runEach<T>(items: Iterable<T>, run: (item: T) => void): unknown[
 }
 
 /**
+ * Awaits `run` for every item in turn, each even when one before it throws or rejects, and returns
+ * what they threw, in order: {@link runEach} for steps that wait (#2533). A `run` that throws before
+ * it returns a promise is caught the same way.
+ */
+export async function runEachAsync<T>(
+  items: Iterable<T>,
+  run: (item: T) => Promise<void> | void,
+): Promise<unknown[]> {
+  const errors: unknown[] = [];
+  for (const item of items) {
+    try {
+      await run(item);
+    } catch (error) {
+      errors.push(error);
+    }
+  }
+  return errors;
+}
+
+/**
  * Throws the first of `errors` now, and hands each further one to `reportRest`; nothing when there
  * are none. By default the rest go to {@link reportLater}, each on a tick of its own, for renderer
  * code, where a throw from a timer reaches the window's error reporting:
