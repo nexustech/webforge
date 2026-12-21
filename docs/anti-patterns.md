@@ -218,6 +218,14 @@ The examples are the ones the reviews gave; most have been fixed since, and they
 - **The check a reviewer runs:** for each `.then` (or `await`) in a dialog that sets state, ask what happens if the dialog is closed and opened again before it answers. Its test holds the answer, closes and reopens the dialog, then lets it come, and expects nothing from it.
 - **Found by:** the author's review of PR 2520 (#2474) and of PR 2527 (#2528).
 
+### 37. A button whose label changes width as it's pressed
+
+- **Looks like:** a button that says one thing at rest and another while it works or once it's done, each as wide as its own words: `{busy ? t("…ing") : t("…")}` inside a `Button`. AI Apps' Copy buttons narrowed from 154 px to 58 px as they said Copied, and the address beside them wrapped again (#2692). The assistant's held-change card's Apply Changes says Applying… while it applies, so Discard, beside it in a footer laid out from the right, moves sideways as it's pressed (#2717).
+- **Why it hurts:** the button shrinks or grows under the pointer, so a second click meant for it lands on its neighbour, and whatever is beside it jumps. Every test of the label passes.
+- **Instead:** wrap the label in `RoomFor` from `@webforge/editor-ui`, with the label that isn't shown as its `room`, as `CopyButton` does: the button is then as wide as the longer label, and the room is hidden, so it isn't read out or in a test's `textContent`. A Copy button is `CopyButton` itself. Search for a `Button` whose label is a choice between two strings before adding one.
+- **The check:** a story of the button runs `pressKeepsSizes` (`@webforge/editor-ui/stories`) in its play: it presses the button, waits for the new label, and fails if the button or what's round it changed size. It checks only the stories that call it, so a new button that swaps its label needs such a story.
+- **Found by:** #2692 (fixed in PR 2711, which added `RoomFor` and `CopyButton`), found in PR 2677's merge review; then #2717, filed from a review on 21 Dec 2026. `RoomFor` is the Box px field's pattern (#1945), moved to editor-ui for its second use.
+
 ## Tests
 
 ### 19. Measuring once what the app or the platform settles a moment later
