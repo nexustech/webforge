@@ -101,7 +101,9 @@ export const Item: Story = {
 
 /**
  * Its markup copied: Copy says Copied, with a tick, in the same size, and its heading's row keeps
- * its size too, so nothing moves under the pointer (#2692).
+ * its size too, so nothing moves under the pointer (#2692). The play ends once it says Copy again,
+ * 1.5 s on, so its picture is always that state, never a race with the reset: Copied with its tick
+ * is Base/CopyButton's PressedWithIcon.
  */
 export const Copied: Story = {
   ...Item,
@@ -109,6 +111,7 @@ export const Copied: Story = {
     await advancedTab("Stylesheet rules")(context);
     const copy = within(context.canvasElement).getByRole("button", { name: "Copy Markup" });
     await pressKeepsSizes(copy, "Copied", "section > div");
+    await within(copy).findByText("Copy", undefined, { timeout: 3000 });
   },
 };
 

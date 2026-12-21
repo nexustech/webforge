@@ -3,7 +3,7 @@ import { Button, type ButtonProps } from "./button.js";
 import { RoomFor } from "./room-for.js";
 
 /** Props of {@link CopyButton}. */
-export type CopyButtonProps = Omit<ButtonProps, "children"> & {
+export type CopyButtonProps = Omit<ButtonProps, "children" | "asChild"> & {
   /** Whether it has just copied: its label says so, for as long as its caller keeps it true. */
   readonly copied: boolean;
   /** What it says at rest ("Copy", "Copy this app's address"). */
