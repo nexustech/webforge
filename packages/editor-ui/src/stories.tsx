@@ -27,11 +27,11 @@ export function StoryToaster({ globals }: { readonly globals: StoryGlobals }) {
   return <Toaster theme={storyTheme(globals)} />;
 }
 
-/** An element's width and height, as drawn. */
-const sizeOf = (element: Element) => {
-  const { width, height } = element.getBoundingClientRect();
-  return { width, height };
-};
+/**
+ * Its laid-out size, which a transform leaves alone: a dialog zooms in as it opens, and its scale
+ * in the bounding box would read as a change while a play runs.
+ */
+const sizeOf = (element: HTMLElement) => `${element.offsetWidth} × ${element.offsetHeight}`;
 
 /**
  * Presses `button`, waits for `pressed` (what it says once pressed), and expects it and each of
@@ -47,5 +47,9 @@ export async function pressKeepsSizes(
   const before = watched.map(sizeOf);
   await userEvent.click(button);
   await pressed();
-  expect(watched.map(sizeOf)).toEqual(before);
+  const after = watched.map(sizeOf);
+  watched.forEach((element, index) => {
+    const name = index === 0 ? "the button" : `${element.tagName.toLowerCase()} round it`;
+    expect(after[index], `${name}'s size after the press`).toBe(before[index]);
+  });
 }

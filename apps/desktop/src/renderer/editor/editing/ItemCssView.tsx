@@ -66,7 +66,8 @@ function PartCopy({
     <CopyButton
       size="sm"
       variant="ghost"
-      aria-label={t("itemCss.copy.label", { part })}
+      // Its name holds what it shows (WCAG 2.5.3): Copied names itself.
+      aria-label={copied ? undefined : t("itemCss.copy.label", { part })}
       icon
       copied={copied}
       label={t("itemCss.copy")}
