@@ -6,7 +6,8 @@ import { z } from "zod";
 
 // Running Biome with one grit plugin and reading what it reports (#2276): the plugins' own tests
 // (`grit-probes.test-helper.ts`) and `pnpm code-health`'s guard counts both lint this way, so a
-// count and a test see the same diagnostics. Imported as `@webforge/tools/lib/biome-plugin`.
+// count and a test see the same diagnostics. Imported as `@webforge/tools/lib/biome-plugin`. The
+// React rules' test (`react-lint.test.ts`, #2649) reads every rule's diagnostics the same way.
 
 /** Biome's command, as the repository has it. */
 const BIOME = fileURLToPath(
@@ -17,6 +18,12 @@ const BIOME = fileURLToPath(
 export interface PluginDiagnostic {
   readonly path: string;
   readonly line: number;
+}
+
+/** Any of Biome's lint diagnostics: its category (`lint/security/…`, `plugin`) and its file. */
+export interface LintDiagnostic {
+  readonly category: string;
+  readonly path: string;
 }
 
 /** Biome's `--reporter=json` report, as far as it's read here. */
@@ -44,6 +51,32 @@ export function pluginDiagnostics(
   cwd: string,
   configFolder?: string,
 ): PluginDiagnostic[] {
+  return diagnosticsIn(
+    biomeLintReport(targets, cwd, configFolder),
+    `${cwd} (${targets.join(" ")})`,
+  );
+}
+
+/**
+ * Every diagnostic from Biome linting `targets` in `cwd` with the config in `configFolder`, rules'
+ * and plugins' alike, with the same checks as {@link pluginDiagnostics} that the run went right.
+ */
+export function lintDiagnostics(
+  targets: readonly string[],
+  cwd: string,
+  configFolder?: string,
+): LintDiagnostic[] {
+  const what = `${cwd} (${targets.join(" ")})`;
+  return checkedReport(biomeLintReport(targets, cwd, configFolder), what).diagnostics.map(
+    ({ category = "", location }) => ({
+      category,
+      path: (location?.path ?? "").replaceAll("\\", "/"),
+    }),
+  );
+}
+
+/** Biome's JSON report of linting `targets` in `cwd`, unread, or an error when it gave none. */
+function biomeLintReport(targets: readonly string[], cwd: string, configFolder?: string): unknown {
   const config = configFolder === undefined ? [] : [`--config-path=${configFolder}`];
   const run = spawnSync(
     process.execPath,
@@ -57,15 +90,11 @@ export function pluginDiagnostics(
   } catch {
     throw new Error(`Biome gave no report (exit ${run.status}): ${run.stderr}`);
   }
-  return diagnosticsIn(parsed, `${cwd} (${targets.join(" ")})`);
+  return parsed;
 }
 
-/**
- * The plugins' diagnostics in Biome's JSON report of a run over `what`, or an error when the run
- * went wrong: an internal error, no file read, or a plugin diagnostic with no file or line, or one
- * a plugin's own runtime error gave (at line 0, or as "errored:").
- */
-export function diagnosticsIn(parsed: unknown, what: string): PluginDiagnostic[] {
+/** Biome's report, or an error when the run went wrong: an internal error, or no file read. */
+function checkedReport(parsed: unknown, what: string): z.infer<typeof reportSchema> {
   const report = reportSchema.parse(parsed);
   const internal = report.diagnostics.find(({ category }) => category?.startsWith("internalError"));
   if (internal !== undefined) {
@@ -74,8 +103,17 @@ export function diagnosticsIn(parsed: unknown, what: string): PluginDiagnostic[]
   if (report.summary.changed + report.summary.unchanged === 0) {
     throw new Error(`Biome read no file in ${what}`);
   }
-  return report.diagnostics
-    .filter(({ category }) => category === "plugin")
+  return report;
+}
+
+/**
+ * The plugins' diagnostics in Biome's JSON report of a run over `what`, or an error when the run
+ * went wrong: an internal error, no file read, or a plugin diagnostic with no file or line, or one
+ * a plugin's own runtime error gave (at line 0, or as "errored:").
+ */
+export function diagnosticsIn(parsed: unknown, what: string): PluginDiagnostic[] {
+  return checkedReport(parsed, what)
+    .diagnostics.filter(({ category }) => category === "plugin")
     .map(({ location, message = "" }) => {
       const line = location?.start?.line ?? 0;
       const path = location?.path;

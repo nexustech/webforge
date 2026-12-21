@@ -59,5 +59,9 @@ export function atLevel(level: EditorLevel) {
 
 /** A story's decorator that draws it in Advanced mode, as {@link atLevel} does a test's render. */
 export function inAdvancedMode(Story: ComponentType): ReactElement {
-  return createElement(EditorLevelProvider, { level: "advanced", children: createElement(Story) });
+  return createElement(EditorLevelProvider, {
+    level: "advanced",
+    // biome-ignore lint/correctness/noChildrenProp: a module with no JSX; createElement's types want the children a component requires among its props, as atLevel passes them.
+    children: createElement(Story),
+  });
 }

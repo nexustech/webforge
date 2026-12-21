@@ -146,11 +146,16 @@ const table = defineComponent({
               {headings.map((heading, index) =>
                 // Above the rows' names, an empty corner, not a heading with no name (#1258).
                 index === 0 && rowsNamed(headings) ? (
-                  // biome-ignore lint/a11y/noRedundantRoles: kept while visually hidden
-                  <td key={index} className="px-3 py-2" role="cell" />
+                  <td
+                    // biome-ignore lint/suspicious/noArrayIndexKey: a heading's place is its column: it never moves.
+                    key={index}
+                    className="px-3 py-2"
+                    // biome-ignore lint/a11y/noRedundantRoles: kept while visually hidden
+                    role="cell"
+                  />
                 ) : (
                   <th
-                    // A heading's place is its column: it never moves.
+                    // biome-ignore lint/suspicious/noArrayIndexKey: a heading's place is its column: it never moves.
                     key={index}
                     className="px-3 py-2 align-bottom font-semibold"
                     // biome-ignore lint/a11y/noRedundantRoles: kept while visually hidden
@@ -184,15 +189,26 @@ function TableRowView({ cells }: { readonly cells: readonly ReactNode[] }) {
     // biome-ignore lint/a11y/noRedundantRoles: kept while drawn as a block (see the Table's comment)
     <tr className="site-table-row max-md:block" role="row">
       {headings.map((heading, index) =>
-        // A cell's place is its column, its key.
         index === 0 && named ? (
-          // biome-ignore lint/a11y/noRedundantRoles: kept while drawn as a block
-          <th key={index} className={ROW_HEADING_CLASSES} role="rowheader" scope="row">
+          <th
+            // biome-ignore lint/suspicious/noArrayIndexKey: a cell's place is its column, its key.
+            key={index}
+            className={ROW_HEADING_CLASSES}
+            // biome-ignore lint/a11y/noRedundantRoles: kept while drawn as a block
+            role="rowheader"
+            scope="row"
+          >
             {cells[index]}
           </th>
         ) : (
-          // biome-ignore lint/a11y/noRedundantRoles: kept while drawn as a grid
-          <td key={index} className={CELL_CLASSES} data-label={heading} role="cell">
+          <td
+            // biome-ignore lint/suspicious/noArrayIndexKey: a cell's place is its column, its key.
+            key={index}
+            className={CELL_CLASSES}
+            data-label={heading}
+            // biome-ignore lint/a11y/noRedundantRoles: kept while drawn as a grid
+            role="cell"
+          >
             {cells[index]}
           </td>
         ),

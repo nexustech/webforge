@@ -1,3 +1,4 @@
+// biome-ignore-all lint/suspicious/noArrayIndexKey: the keys of the help page's Markdown as React (inline tokens, block tokens, list items, table cells and rows) are each token's place in a page parsed once and never reordered, and the rows hold no state.
 import { WithTooltip } from "@webforge/editor-ui";
 import type { HelpPage, Token, Tokens } from "@webforge/help";
 import { t } from "@webforge/i18n";

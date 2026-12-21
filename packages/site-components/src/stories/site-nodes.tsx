@@ -184,6 +184,7 @@ export function SitePage({
   return (
     <div
       className="flex flex-col bg-base-100 text-base-content"
+      // biome-ignore lint/security/noDangerouslySetInnerHtml: the export's own page, its header and main as the export writes them.
       dangerouslySetInnerHTML={{ __html: `${page.header}<main id="main">${page.main}</main>` }}
     />
   );
@@ -205,7 +206,7 @@ export function SiteNodes({
   return (
     <div
       className="bg-base-100 text-base-content"
-      // The export's own sanitised HTML. (Biome's React rules are off: #2649.)
+      // biome-ignore lint/security/noDangerouslySetInnerHtml: the export's own sanitised HTML.
       dangerouslySetInnerHTML={{ __html: html }}
     />
   );

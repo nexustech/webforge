@@ -163,8 +163,7 @@ function Report({
             <ul className="list-disc space-y-1 pl-5">
               {report.noWebAddress ? <li>{t("export.report.noWebAddress")}</li> : null}
               {report.issues.map((issue, at) => (
-                // The same problem can be listed twice (two broken links on a page), and the list
-                // never reorders, so its place is its key. (Biome's React rules are off: #2649.)
+                // biome-ignore lint/suspicious/noArrayIndexKey: the same problem can be listed twice (two broken links on a page), and the list never reorders, so its place is its key.
                 <li key={at}>{issue}</li>
               ))}
             </ul>

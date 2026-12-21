@@ -75,7 +75,7 @@ export function QuestionCard({
             className="m-0 flex list-none flex-col gap-1 p-0"
           >
             {answers.map((each, index) => (
-              // Two answers can read the same.
+              // biome-ignore lint/suspicious/noArrayIndexKey: two answers can read the same; the list is fixed for the question, a row is one button with no input or value of its own, and its key carries the answer, so a focused button never takes another's place.
               <li key={`${index}:${each}`}>
                 <Button
                   size="sm"

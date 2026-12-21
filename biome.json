@@ -43,6 +43,9 @@
   },
   "linter": {
     "enabled": true,
+    "domains": {
+      "react": "recommended"
+    },
     "rules": {
       "preset": "recommended",
       "a11y": {
@@ -57,6 +60,7 @@
         "useValidAnchor": "error"
       },
       "correctness": {
+        "noComponentHookFactories": "off",
         "useExhaustiveDependencies": "error",
         "useHookAtTopLevel": "error",
         "noPrivateImports": "error"

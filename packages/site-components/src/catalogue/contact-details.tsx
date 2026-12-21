@@ -78,7 +78,10 @@ function Detail({
           .split(/\r?\n/)
           .map((line) => line.trim())
           .filter((line) => line !== "")
-          .flatMap((line, index) => (index === 0 ? [line] : [<br key={index} />, line]))
+          .flatMap((line, index) =>
+            // biome-ignore lint/suspicious/noArrayIndexKey: a line break between the address's lines, which hold no state.
+            index === 0 ? [line] : [<br key={index} />, line],
+          )
       ) : href === undefined ? (
         value
       ) : (
