@@ -1,0 +1,24 @@
+/** Runs a job after every job asked before it: see {@link createTurns}. */
+export type Turns = <R>(job: () => Promise<R>) => Promise<R>;
+
+/**
+ * Jobs that take turns: each runs after every job asked before it, whether they worked or not,
+ * and gives its own result or failure. A JSON store's reads and writes take turns so a write never
+ * lands on another's half (`json-store.ts`); the assistant's keys keep a key and change the
+ * provider in turn, so a key is never kept for an address that has changed (#2702).
+ *
+ * - **A job never waits on its own turns.** A job that awaits a call taking the same turns waits
+ *   for itself, for ever. Nothing guards against it: each user keeps its jobs from doing so, and
+ *   says how where it takes them.
+ * - **Each set of turns is its own.** A job may wait on another set (a keys' job reads the settings
+ *   through the settings store's turns) only while that set never waits on this one: the store's
+ *   jobs touch nothing but its file.
+ */
+export function createTurns(): Turns {
+  let queue: Promise<unknown> = Promise.resolve();
+  return <R>(job: () => Promise<R>): Promise<R> => {
+    const result = queue.then(job, job);
+    queue = result.catch(() => undefined);
+    return result;
+  };
+}

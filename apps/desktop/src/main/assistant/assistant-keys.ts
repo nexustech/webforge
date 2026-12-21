@@ -3,6 +3,7 @@ import { sameJson } from "@webforge/model";
 import type { AssistantApi, AssistantModel, AssistantStatus } from "../../shared/ipc/assistant.js";
 import type { AssistantService } from "../assistant-ipc.js";
 import type { CredentialStore } from "../credential-store.js";
+import { createTurns } from "../in-turn.js";
 import { logFailure, logFailures } from "../log.js";
 import { OPENROUTER_KEY, PROVIDER_KEYS, providerOf } from "./assistant-providers.js";
 import { type AssistantSettings, type KeysForSettings, listFor } from "./assistant-settings.js";
@@ -13,6 +14,9 @@ import type { OpenRouterSignIn } from "./openrouter-sign-in.js";
  * The assistant's keys (#2004): OpenRouter's sign-in, a key typed for a server, and the model
  * list, which a provider gives with its key. Keys are kept only in the credential store (ADR
  * 0026 §2); a key typed in Settings is checked with one request before it's kept.
+ *
+ * Keeping a key and letting keys go take turns (#2702): a key is kept only for the provider it
+ * was given for, and never after the assistant was turned off while it was being checked.
  */
 
 /** What signing in to OpenRouter came to, as the window hears it. */
@@ -44,6 +48,13 @@ export function createAssistantKeys(options: AssistantKeysOptions): AssistantKey
   let listed: readonly AssistantModel[] = [];
   /** The sign-in under way, whose answer keeps the key: a pasted code's ends it. */
   let signingIn: Promise<SignInResult> | null = null;
+  /** Keeping a key, changing the provider and turning off, one at a time (#2702). */
+  const turn = createTurns();
+  /**
+   * How many times the assistant was turned off: a key asked for before one isn't kept after it,
+   * even if it was turned on again meanwhile (#2702).
+   */
+  let turnedOff = 0;
   /** A key, checked with one request before it's kept: OpenRouter's `/key`, a server's `/models`. */
   const checkKey = async (url: string, key: string) => {
     try {
@@ -67,18 +78,39 @@ export function createAssistantKeys(options: AssistantKeysOptions): AssistantKey
     }
   };
 
+  /**
+   * Keeps `key` under `name` in a turn, unless `still()` says what it was asked for has gone: the
+   * provider changed, or the assistant was turned off. `gone` keeps nothing.
+   */
+  const keepIf = (name: string, key: string, still: () => Promise<boolean>) =>
+    turn(async () => {
+      if (!(await still())) return "gone";
+      return (await keep(name, key)) ? "kept" : "keychain-unavailable";
+    });
+
   return {
     listed: () => listed,
-    forgetKeyOf: async (from) => {
-      // A server's key was given for that server: it never goes to another address.
-      const { key } = providerOf(from);
-      if (key?.forAddress === true) await options.credentials.delete(key.name);
+    turn,
+    forgetKeysOf: async (from, to) => {
+      // A server's key was given for that server: it never goes to another address. One left where
+      // the new provider's would be, as after a damaged settings file read as OpenRouter, goes too.
+      const names = new Set(
+        [from, to].flatMap((provider) => {
+          const { key } = providerOf(provider);
+          return key?.forAddress === true ? [key.name] : [];
+        }),
+      );
+      // Only a key that's there: a store that can't delete doesn't keep a keyless server away.
+      for (const name of names) {
+        if ((await options.credentials.get(name)) !== null) await options.credentials.delete(name);
+      }
     },
     leaving: () => {
       // Another provider's models aren't this one's: none are listed until its list comes.
       listed = [];
     },
     forgetAll: async () => {
+      turnedOff += 1;
       options.signIn.cancel();
       // Every key is tried, whatever the store does with one before it (#2533): the first failure
       // is the caller's, and the rest are logged.
@@ -87,9 +119,13 @@ export function createAssistantKeys(options: AssistantKeysOptions): AssistantKey
     },
     signIn: (mode) => {
       const signing = (async (): Promise<SignInResult> => {
+        const before = await turn(async () => turnedOff);
         const outcome = await options.signIn.start(mode);
         if (outcome.status !== "signed-in") return { status: outcome.status };
-        if (!(await keep(OPENROUTER_KEY, outcome.key))) return { status: "keychain-unavailable" };
+        // OpenRouter's key isn't for an address: only turning off, meanwhile, keeps it from being kept.
+        const kept = await keepIf(OPENROUTER_KEY, outcome.key, async () => turnedOff === before);
+        if (kept === "gone") return { status: "failed" };
+        if (kept !== "kept") return { status: kept };
         await options.changed();
         return { status: "signed-in" };
       })();
@@ -110,14 +146,30 @@ export function createAssistantKeys(options: AssistantKeysOptions): AssistantKey
       options.signIn.cancel();
     },
     setKey: async (key) => {
-      const provider = providerOf((await options.settings.read()).provider);
+      // What the key is for, as one turn sees it: no change of provider or turning off half done.
+      const asked = await turn(async () => ({
+        provider: (await options.settings.read()).provider,
+        turnedOff,
+      }));
+      const provider = providerOf(asked.provider);
       // A local server takes no key.
       if (provider.key === null) return { status: "failed" };
       // A key for a server over plain http that isn't on this computer is never kept (#976).
       if (!provider.keySafe) return { status: "insecure-server" };
       const checked = await checkKey(provider.key.checkUrl, key);
       if (checked !== "ok") return { status: checked };
-      if (!(await keep(provider.key.name, key))) return { status: "keychain-unavailable" };
+      // Checked over the network outside the turn, kept in it: only for the provider it was
+      // checked with, read again through the settings' own store, so a key typed for one address
+      // is never kept under the name another's requests read (#2702).
+      const kept = await keepIf(
+        provider.key.name,
+        key,
+        async () =>
+          turnedOff === asked.turnedOff &&
+          sameJson((await options.settings.read()).provider, asked.provider),
+      );
+      if (kept === "gone") return { status: "failed" };
+      if (kept !== "kept") return { status: kept };
       await options.changed();
       return { status: "signed-in" };
     },
