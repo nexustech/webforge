@@ -154,10 +154,7 @@ function raw(proxy: string, method: string, path: string, headers: Record<string
   });
 }
 
-/**
- * Waits until the proxy has recorded `count` calls. It records a call once its answer has ended,
- * so a client can have the whole answer first (#2700): a wait on the records, never on a time.
- */
+/** Waits for the proxy to record `count` calls, which it does after the client has the answer. */
 const recorded = (records: readonly CallRecord[], count: number) =>
   expect.poll(() => records).toHaveLength(count);
 
@@ -234,7 +231,6 @@ describe("createRecordingProxy: what it records", () => {
     const answer = await chat(proxy, "slow", { extra: {}, signal: giveUp.signal });
     expect(answer.status).toBe(200);
     giveUp.abort();
-    // The proxy cancels its own call, and the server sees it go (#2700).
     await expect.poll(() => seen.closedEarly).toBe(1);
     await recorded(records, 1);
     expect(records).toEqual([expect.objectContaining({ failed: true })]);
