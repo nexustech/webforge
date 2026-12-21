@@ -1,5 +1,5 @@
 import { t } from "@webforge/i18n/components";
-import { createContext, type ReactNode, useContext } from "react";
+import { createContext, Fragment, type ReactNode, useContext } from "react";
 import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
 import { MARGIN_FIELD, marginClasses } from "../frame.js";
@@ -143,24 +143,25 @@ const table = defineComponent({
           <thead className="max-md:sr-only" role="rowgroup">
             {/* biome-ignore lint/a11y/noRedundantRoles: kept while visually hidden */}
             <tr className="border-b-2 border-base-300" role="row">
-              {headings.map((heading, index) =>
-                // Above the rows' names, an empty corner, not a heading with no name (#1258).
-                index === 0 && rowsNamed(headings) ? (
-                  // biome-ignore lint/a11y/noRedundantRoles: kept while visually hidden
-                  <td key={index} className="px-3 py-2" role="cell" />
-                ) : (
-                  <th
-                    // A heading's place is its column: it never moves.
-                    key={index}
-                    className="px-3 py-2 align-bottom font-semibold"
+              {headings.map((heading, index) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: a heading's place is its column: it never moves.
+                <Fragment key={index}>
+                  {/* Above the rows' names, an empty corner, not a heading with no name (#1258). */}
+                  {index === 0 && rowsNamed(headings) ? (
                     // biome-ignore lint/a11y/noRedundantRoles: kept while visually hidden
-                    role="columnheader"
-                    scope="col"
-                  >
-                    {heading}
-                  </th>
-                ),
-              )}
+                    <td className="px-3 py-2" role="cell" />
+                  ) : (
+                    <th
+                      className="px-3 py-2 align-bottom font-semibold"
+                      // biome-ignore lint/a11y/noRedundantRoles: kept while visually hidden
+                      role="columnheader"
+                      scope="col"
+                    >
+                      {heading}
+                    </th>
+                  )}
+                </Fragment>
+              ))}
             </tr>
           </thead>
           {/* The slot is the table's body: on the canvas, Puck's drop zone, its rows in it. */}
@@ -183,20 +184,22 @@ function TableRowView({ cells }: { readonly cells: readonly ReactNode[] }) {
   return (
     // biome-ignore lint/a11y/noRedundantRoles: kept while drawn as a block (see the Table's comment)
     <tr className="site-table-row max-md:block" role="row">
-      {headings.map((heading, index) =>
-        // A cell's place is its column, its key.
-        index === 0 && named ? (
-          // biome-ignore lint/a11y/noRedundantRoles: kept while drawn as a block
-          <th key={index} className={ROW_HEADING_CLASSES} role="rowheader" scope="row">
-            {cells[index]}
-          </th>
-        ) : (
-          // biome-ignore lint/a11y/noRedundantRoles: kept while drawn as a grid
-          <td key={index} className={CELL_CLASSES} data-label={heading} role="cell">
-            {cells[index]}
-          </td>
-        ),
-      )}
+      {headings.map((heading, index) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: a cell's place is its column, its key.
+        <Fragment key={index}>
+          {index === 0 && named ? (
+            // biome-ignore lint/a11y/noRedundantRoles: kept while drawn as a block
+            <th className={ROW_HEADING_CLASSES} role="rowheader" scope="row">
+              {cells[index]}
+            </th>
+          ) : (
+            // biome-ignore lint/a11y/noRedundantRoles: kept while drawn as a grid
+            <td className={CELL_CLASSES} data-label={heading} role="cell">
+              {cells[index]}
+            </td>
+          )}
+        </Fragment>
+      ))}
     </tr>
   );
 }

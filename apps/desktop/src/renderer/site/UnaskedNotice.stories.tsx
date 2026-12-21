@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Toaster, toast } from "@webforge/editor-ui";
+import { StoryToaster } from "@webforge/editor-ui/stories";
 import { useEffect } from "react";
 import { screen } from "storybook/test";
 import { announceSkipped } from "../editor/ask-first.js";
@@ -48,7 +49,7 @@ type Story = StoryObj<typeof meta>;
 export const DeletedPage: Story = {
   render: (_args, { globals }) => (
     <div className="h-40">
-      <Toaster theme={globals.theme === "light" ? "light" : "dark"} />
+      <StoryToaster globals={globals} />
       <DeletedUnasked />
     </div>
   ),

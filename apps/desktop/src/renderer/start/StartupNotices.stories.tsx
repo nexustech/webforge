@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Toaster, toast } from "@webforge/editor-ui";
+import { toast } from "@webforge/editor-ui";
+import { StoryToaster } from "@webforge/editor-ui/stories";
 import { plural, t } from "@webforge/i18n";
 import { useEffect } from "react";
 import { type StartupNotice, showCrashNotice, showStartupNotice } from "./startup-notices.js";
@@ -47,7 +48,7 @@ const meta = {
     <div className="h-48">
       {/* Each notice stays until the story is left, as the preview keeps every story's (#2057,
           #2553). */}
-      <Toaster theme={globals.theme === "light" ? "light" : "dark"} />
+      <StoryToaster globals={globals} />
       <Notice {...args} />
     </div>
   ),
