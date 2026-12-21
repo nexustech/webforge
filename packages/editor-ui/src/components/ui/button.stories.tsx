@@ -132,8 +132,9 @@ export const TitleBarActions: Story = {
 
 /**
  * Buttons whose labels wrap (#2678), in a column too narrow for them: each grows from its size's
- * height, a long word breaks, and an icon keeps its size beside the lines. Alignment and width are
- * the caller's: these fill the column, their labels to the left.
+ * height, a long word with nowhere to break breaks anyway (`overflow-wrap`), and an icon keeps its
+ * size beside the lines. Alignment and width are the caller's: these fill the column, their labels
+ * to the left.
  */
 export const Wrapping: Story = {
   render: () => (
@@ -150,7 +151,7 @@ export const Wrapping: Story = {
       </li>
       <li>
         <Button size="sm" variant="outline" wrap className="w-full justify-start text-left">
-          Remove “Claude-Code-on-the-studio-laptop-in-the-back-office”…
+          Remove “ClaudeCodeOnTheStudioLaptopInTheBackOffice”…
         </Button>
       </li>
       <li>

@@ -117,8 +117,8 @@ describe("Button", () => {
     const classesOf = (name: string): readonly string[] =>
       screen.getByRole("button", { name }).className.split(/\s+/);
 
-    // Every size, by a record of the size type: a size added without a `wrap` rule here (and in
-    // `buttonVariants`) doesn't compile.
+    // Every size, by a record of the size type: a size added without a row here doesn't compile,
+    // and one added without a `wrap` rule in `buttonVariants` fails its row here.
     const MINIMUM: Record<NonNullable<ButtonProps["size"]>, readonly string[]> = {
       default: ["h-auto", "min-h-7", "py-1"],
       sm: ["h-auto", "min-h-7", "py-1"],
