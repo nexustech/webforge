@@ -16,6 +16,8 @@ Each Monday the coordinating session reports to the product owner on the week be
 - the machine's load, from the coordinating session's load monitor while it runs (product owner, 2026-12-07): the minutes at 90% CPU or more, and heavy runs that overlapped, with when and for how long;
 - the code's health (product owner, 2026-12-10), to show whether the refactoring does what the code structure review meant it to, which a count of lines can't (the 26 refactoring PRs of 5–10 Dec added 858 net lines of product code): from `pnpm code-health` on `main` against the week before (#2276), the duplicate blocks of 10 or more lines, the product files over 400 and over 1,000 lines, the product lines per package, and what each refactoring guard still reports. The first baseline was taken by hand on 10 Dec at f21be1ac1, before the tool: 189,303 product lines, 95 files over 400 lines and 4 over 1,000, with duplicates not yet counted.
 
+It also brings `spec/04`'s queues up to date from the open issues' `Planned:` lines, in a docs PR with its own merge review: a new dated _Queues from …_ section in place of the last one, with every queue, the AI queue's included (product owner, 2026-12-21).
+
 It proposes one or two changes from them. Those the product owner adopts go into `CLAUDE.md`, and a mistake found a second time goes into `docs/anti-patterns.md`.
 
 ## Figures behind adopted rules

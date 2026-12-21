@@ -51,4 +51,4 @@ Each of these got past an approval and was caught at the merge review:
 
 ## 6. When the plan changes the item
 
-Changing a plan item changes five places: its table row, its entry under _Scope and acceptance criteria_, its Gantt line, its stream queue and its issue, plus a scope-change line in `spec/04` §3 when days change. Check the issue is still open first. Edit issue bodies as the `gh-safe-edit` skill says.
+Changing a plan item changes four places at once: its issue, its table row, its entry under _Scope and acceptance criteria_ and its Gantt line, plus a scope-change line in `spec/04` §3 when days change. A move in a queue changes only the `Planned:` lines; `spec/04`'s queues catch up at the next weekly look back. Check the issue is still open first. Edit issue bodies as the `gh-safe-edit` skill says.
