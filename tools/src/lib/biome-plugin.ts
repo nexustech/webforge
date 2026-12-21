@@ -51,10 +51,8 @@ export function pluginDiagnostics(
   cwd: string,
   configFolder?: string,
 ): PluginDiagnostic[] {
-  return diagnosticsIn(
-    biomeLintReport(targets, cwd, configFolder),
-    `${cwd} (${targets.join(" ")})`,
-  );
+  const { parsed, what } = biomeLintReport(targets, cwd, configFolder);
+  return diagnosticsIn(parsed, what);
 }
 
 /**
@@ -66,17 +64,22 @@ export function lintDiagnostics(
   cwd: string,
   configFolder?: string,
 ): LintDiagnostic[] {
-  const what = `${cwd} (${targets.join(" ")})`;
-  return checkedReport(biomeLintReport(targets, cwd, configFolder), what).diagnostics.map(
-    ({ category = "", location }) => ({
-      category,
-      path: (location?.path ?? "").replaceAll("\\", "/"),
-    }),
-  );
+  const { parsed, what } = biomeLintReport(targets, cwd, configFolder);
+  return checkedReport(parsed, what).diagnostics.map(({ category = "", location }) => ({
+    category,
+    path: slashed(location?.path ?? ""),
+  }));
 }
 
-/** Biome's JSON report of linting `targets` in `cwd`, unread, or an error when it gave none. */
-function biomeLintReport(targets: readonly string[], cwd: string, configFolder?: string): unknown {
+/**
+ * Biome's JSON report of linting `targets` in `cwd`, unread, and `what`, the run's name for an
+ * error; or an error when Biome gave no report.
+ */
+function biomeLintReport(
+  targets: readonly string[],
+  cwd: string,
+  configFolder?: string,
+): { readonly parsed: unknown; readonly what: string } {
   const config = configFolder === undefined ? [] : [`--config-path=${configFolder}`];
   const run = spawnSync(
     process.execPath,
@@ -84,13 +87,11 @@ function biomeLintReport(targets: readonly string[], cwd: string, configFolder?:
     { cwd, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 },
   );
   if (run.error) throw run.error;
-  let parsed: unknown;
   try {
-    parsed = JSON.parse(run.stdout);
+    return { parsed: JSON.parse(run.stdout), what: `${cwd} (${targets.join(" ")})` };
   } catch {
     throw new Error(`Biome gave no report (exit ${run.status}): ${run.stderr}`);
   }
-  return parsed;
 }
 
 /** Biome's report, or an error when the run went wrong: an internal error, or no file read. */
@@ -123,7 +124,7 @@ export function diagnosticsIn(parsed: unknown, what: string): PluginDiagnostic[]
       if (path === undefined || path === "") {
         throw new Error(`A plugin reported with no file: ${message}`);
       }
-      return { path: path.replaceAll("\\", "/"), line };
+      return { path: slashed(path), line };
     });
 }
 
