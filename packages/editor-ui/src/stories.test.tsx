@@ -1,5 +1,5 @@
-import { render, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
 import { toast } from "./components/ui/sonner.js";
 import { StoryToaster, storyTheme } from "./stories.js";
 
@@ -16,12 +16,16 @@ describe("storyTheme", () => {
 });
 
 describe("StoryToaster", () => {
+  // Each case's Toaster goes with it: one left mounted would draw the next case's notice too, and
+  // React would still have work for it once the test's window is gone.
+  afterEach(cleanup);
+
   it.each(["light", "dark"] as const)(
     "draws the story's notices in its %s appearance",
     async (theme) => {
-      const { container } = render(<StoryToaster globals={{ theme }} />);
+      render(<StoryToaster globals={{ theme }} />);
       toast("Deleted Heading");
-      const notice = await within(container).findByText("Deleted Heading");
+      const notice = await screen.findByText("Deleted Heading");
       expect(notice.closest("[data-sonner-toaster]")?.getAttribute("data-sonner-theme")).toBe(
         theme,
       );
