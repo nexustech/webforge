@@ -243,7 +243,7 @@ export default {
           // and a render or a story at either level, #1738), for tests and stories only.
           "^packages/editor-ui/src/simple-mode\\.ts$",
           // Declared subpath export: @webforge/editor-ui/stories (the notices in a story's
-          // appearance, #2689), for stories only.
+          // appearance, #2689), for stories and tests only.
           "^packages/editor-ui/src/stories\\.tsx$",
           // Declared subpath export: @webforge/editor-ui/select-chrome (a select's padding, edge and
           // arrow, which E2E's cut-select check measures with, without loading React, #2050).
