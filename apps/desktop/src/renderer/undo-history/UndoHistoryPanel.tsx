@@ -1,4 +1,4 @@
-import { cn, ScrollArea } from "@webforge/editor-ui";
+import { cn, ScrollArea, WithTooltip } from "@webforge/editor-ui";
 import type { HistoryManager, HistoryState } from "@webforge/history";
 import { t } from "@webforge/i18n";
 import { CheckIcon } from "lucide-react";
@@ -72,7 +72,9 @@ export function UndoHistoryPanel({ history, state }: UndoHistoryPanelProps) {
   };
 
   return (
-    <ScrollArea className="h-full">
+    // The viewport lays its content out as a table, which grows to a long label rather than cutting
+    // it (#2707): as a block, a step is the panel's width and its label ends in an ellipsis.
+    <ScrollArea className="h-full [&_[data-slot=scroll-area-viewport]>div]:!block">
       <ol aria-label={t("editor.undoHistory")} className="p-1" onKeyDown={onKeyDown}>
         {steps.map((step) => {
           const stepState = stateOf(step.position);
@@ -97,7 +99,11 @@ export function UndoHistoryPanel({ history, state }: UndoHistoryPanelProps) {
                   aria-hidden
                   className={cn("size-3.5 shrink-0", stepState !== "current" && "invisible")}
                 />
-                <span className="truncate">{step.label}</span>
+                {/* A long label (Site Settings' sections, #1754) is cut at the panel's width: its
+                    tooltip says it whole. On the label, as the step sets `data-state` itself. */}
+                <WithTooltip tooltip={step.label} whenCut>
+                  <span className="truncate">{step.label}</span>
+                </WithTooltip>
               </button>
             </li>
           );
