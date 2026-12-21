@@ -5,6 +5,7 @@ import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { lintDiagnostics } from "./lib/biome-plugin.js";
+import { planFor } from "./scaffold.js";
 
 // Biome's React rules run (#2649). Biome turns its `react` domain on only for a package whose
 // dependencies list `react@>=16`, and every package here lists `"react": "catalog:"`, which it
@@ -51,41 +52,25 @@ const NESTED = `export function Planted({ label }: { readonly label: string }) {
 `;
 
 /**
- * A component made once, when a panel registers, as `pnpm scaffold panel` writes it
- * (`tools/src/scaffold/panel.ts`), with the types it imports declared here.
+ * A component made once, when a panel registers: the registration file `pnpm scaffold panel`
+ * writes, from the scaffold's own plan, so it can't drift from what the scaffold writes.
  */
-const REGISTERED = `interface EditorSession {
-  readonly name: string;
-}
-interface PanelRegistry {
-  register(panel: { id: string; slot: string; title: string; component: () => unknown }): () => void;
-}
+const REGISTERED = registrationFile();
 
-function PlantedPanel({ session }: { readonly session: EditorSession }) {
-  return <p>{session.name}</p>;
+function registrationFile(): string {
+  const { files } = planFor("panel", "Planted", { root: repo, folder: "site" });
+  const registration = Object.entries(files).find(([path]) =>
+    path.endsWith("/register-planted-panel.tsx"),
+  );
+  if (registration === undefined) throw new Error("The panel scaffold wrote no registration file");
+  return registration[1];
 }
-
-/** Adds the Planted panel to the right column's bottom. Returns a function that removes it. */
-export function registerPlantedPanel(panels: PanelRegistry, session: EditorSession): () => void {
-  function Planted() {
-    return <PlantedPanel session={session} />;
-  }
-  return panels.register({
-    id: "planted",
-    slot: "right.bottom",
-    title: "Planted",
-    component: Planted,
-  });
-}
-`;
 
 const PLANTED = {
   "domain-rules.tsx": DOMAIN_RULES,
   "nested.tsx": NESTED,
   "registered.tsx": REGISTERED,
 } as const;
-
-type Planted = keyof typeof PLANTED;
 
 const FOLDERS = ["packages/site-components/src", "apps/desktop/src/renderer"] as const;
 
@@ -97,13 +82,13 @@ const NESTED_RULE = "lint/correctness/noNestedComponentDefinitions";
 /**
  * Makes `root` a checkout with the repository's `biome.json` (less its overrides' plugins, whose
  * files aren't there, and with `domains` as `keepDomains` says), React listed as every package
- * lists it, and each of {@link PLANTED} in each of {@link FOLDERS}. What Biome reports, by folder
- * and file, as `<category>: <severity>`: only an error fails `biome ci`.
+ * lists it, and each of {@link PLANTED} in each of {@link FOLDERS}. What Biome reports in a planted
+ * file, as `<category>: <severity>`: only an error fails `biome ci`.
  */
 function reportsIn(
   root: string,
   keepDomains: boolean,
-): Map<string, (file: Planted) => readonly string[]> {
+): (folder: string, file: keyof typeof PLANTED) => readonly string[] {
   const config = configSchema.parse(JSON.parse(readFileSync(join(repo, "biome.json"), "utf8")));
   const { $schema: _schema, vcs: _vcs, ...rest } = config;
   const { domains: _domains, ...linter } = config.linter;
@@ -117,24 +102,23 @@ function reportsIn(
     join(root, "package.json"),
     JSON.stringify({ dependencies: { react: "catalog:" } }),
   );
-  const paths = FOLDERS.flatMap((folder) =>
-    Object.entries(PLANTED).map(([file, text]) => {
-      mkdirSync(join(root, folder), { recursive: true });
+  const paths: string[] = [];
+  for (const folder of FOLDERS) {
+    mkdirSync(join(root, folder), { recursive: true });
+    for (const [file, text] of Object.entries(PLANTED)) {
       writeFileSync(join(root, folder, file), text);
-      return `${folder}/${file}`;
-    }),
-  );
-  const byPath = new Map<string, string[]>(paths.map((path) => [path, []]));
-  for (const { category, severity, path } of lintDiagnostics(paths, root, root)) {
-    byPath.get(path)?.push(`${category}: ${severity}`);
+      paths.push(`${folder}/${file}`);
+    }
   }
-  return new Map(
-    FOLDERS.map((folder) => [folder, (file: Planted) => byPath.get(`${folder}/${file}`) ?? []]),
-  );
+  const byPath = new Map<string, string[]>();
+  for (const { category, severity, path } of lintDiagnostics(paths, root, root)) {
+    byPath.set(path, [...(byPath.get(path) ?? []), `${category}: ${severity}`]);
+  }
+  return (folder, file) => byPath.get(`${folder}/${file}`) ?? [];
 }
 
-/** The reports of `rules` among `reports`. */
-function of(rules: readonly string[], reports: readonly string[]): string[] {
+/** The reports among `reports` that come from one of `rules`. */
+function reportsOf(rules: readonly string[], reports: readonly string[]): string[] {
   return reports.filter((report) => rules.some((rule) => report.startsWith(`${rule}:`)));
 }
 
@@ -142,23 +126,29 @@ describe("Biome's React rules (#2649)", () => {
   const scratchDir = tempDirFactory("react-lint-");
 
   it("fail `biome ci` on set HTML, an index key and a component defined in another's render", () => {
-    for (const [folder, reports] of reportsIn(scratchDir(), true)) {
-      expect(reports("domain-rules.tsx"), folder).toEqual(
+    const reports = reportsIn(scratchDir(), true);
+    for (const folder of FOLDERS) {
+      expect(reports(folder, "domain-rules.tsx"), folder).toEqual(
         expect.arrayContaining(DOMAIN.map((rule) => `${rule}: error`)),
       );
-      expect(of([NESTED_RULE], reports("nested.tsx")), folder).toEqual([`${NESTED_RULE}: error`]);
+      expect(reportsOf([NESTED_RULE], reports(folder, "nested.tsx")), folder).toEqual([
+        `${NESTED_RULE}: error`,
+      ]);
       // A panel's component made once when it registers, as the editor makes its panels, overlays
       // and field renderers (#2697): the rule passes it, as `docs/commands.md` says.
-      expect(of([NESTED_RULE], reports("registered.tsx")), folder).toEqual([]);
+      expect(reportsOf([NESTED_RULE], reports(folder, "registered.tsx")), folder).toEqual([]);
     }
   }, 60_000);
 
   it("report the domain's rules only with the domain set by hand, as React's catalog version isn't read", () => {
-    for (const [folder, reports] of reportsIn(scratchDir(), false)) {
-      expect(of(DOMAIN, reports("domain-rules.tsx")), folder).toEqual([]);
+    const reports = reportsIn(scratchDir(), false);
+    for (const folder of FOLDERS) {
+      expect(reportsOf(DOMAIN, reports(folder, "domain-rules.tsx")), folder).toEqual([]);
       // A domain's rule that `biome.json` sets by name runs without the domain (#2697), so a change
       // to the domain setting can't turn it off.
-      expect(of([NESTED_RULE], reports("nested.tsx")), folder).toEqual([`${NESTED_RULE}: error`]);
+      expect(reportsOf([NESTED_RULE], reports(folder, "nested.tsx")), folder).toEqual([
+        `${NESTED_RULE}: error`,
+      ]);
     }
   }, 60_000);
 });
