@@ -1,4 +1,4 @@
-import { t } from "@webforge/i18n";
+import { CATALOGUE_LANGUAGE, t } from "@webforge/i18n";
 import {
   type BindableSetting,
   exportedAddress,
@@ -225,5 +225,5 @@ export function sampleNode(library: ComponentLibrary, type: string): NodeDoc | u
 }
 
 /** "phone number and email address": in English, as the editor is (#1785). */
-// British English, as the app's words are: no comma before "and" (#1736).
-export const SAMPLE_LIST = new Intl.ListFormat("en-GB", { type: "conjunction" });
+// In the catalogue's British English: no comma before "and" (#1736).
+export const SAMPLE_LIST = new Intl.ListFormat(CATALOGUE_LANGUAGE, { type: "conjunction" });

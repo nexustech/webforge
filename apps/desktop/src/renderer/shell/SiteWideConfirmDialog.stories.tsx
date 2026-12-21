@@ -113,7 +113,9 @@ export const LongPlan: Story = {
           }),
         ].join(" "),
         [
-          t("ai.plan.pagesAdded", { pages: `${addedPages} ${t("ai.plan.more", { count: 140 })}` }),
+          plural("ai.plan.pagesAdded", 150, {
+            pages: `${addedPages} ${plural("ai.plan.more", 140)}`,
+          }),
           t("ai.plan.elements", { added: 300, changed: 150, moved: 0, removed: 0 }),
         ].join(" "),
         [

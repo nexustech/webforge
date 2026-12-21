@@ -4,7 +4,17 @@ type Catalogue = Readonly<Record<string, string>>;
 /** Values substituted into `{placeholder}`s of a message. */
 type MessageParams = Readonly<Record<string, string | number>>;
 
-const PLACEHOLDER = /\{(\w+)\}/g;
+/**
+ * A message's `{placeholder}`, its name the first group: what {@link filled} fills, and what the
+ * strings check reads a message's placeholders with (`pnpm ui-strings`, #1754).
+ */
+export const PLACEHOLDER = /\{(\w+)\}/g;
+
+/**
+ * The language the catalogue is written in, British English (Q8): what its plurals are chosen by,
+ * and its lists joined in.
+ */
+export const CATALOGUE_LANGUAGE = "en-GB";
 
 /**
  * `message` with its `{placeholder}`s replaced by `params`; one without a matching param is left
@@ -23,8 +33,8 @@ export function filled(message: string, params: MessageParams | undefined): stri
 /** The plural categories a count can fall in, as `Intl.PluralRules` names them. */
 const CATEGORIES = ["zero", "one", "two", "few", "many", "other"] as const;
 
-/** English's plural rules: "1 page", "2 pages". The catalogue is English (Q8). */
-const RULES = new Intl.PluralRules("en");
+/** The catalogue's plural rules: "1 page", "2 pages". */
+const RULES = new Intl.PluralRules(CATALOGUE_LANGUAGE);
 
 /**
  * The lookups over `catalogue`, untyped: each entry point (`@webforge/i18n`, its `/components`

@@ -265,7 +265,7 @@ function StepList({
             )}
           >
             <span className="text-xs font-normal text-muted-foreground">
-              {t("quickStart.stepOf", { step: index + 1, count: QUICK_START_STEPS.length })}
+              {t("quickStart.stepOf", { step: index + 1, total: QUICK_START_STEPS.length })}
             </span>
             {t(`quickStart.step.${id}`)}
           </button>

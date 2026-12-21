@@ -1,4 +1,4 @@
-import { formatFileSize } from "@webforge/i18n";
+import { formatFileSize, plural } from "@webforge/i18n";
 import { t } from "@webforge/i18n/components";
 import type { ColorRole, MenuItem, SiteDoc } from "@webforge/model";
 import type { Finding } from "@webforge/site-check";
@@ -154,7 +154,7 @@ export function describeDetail(
   if (typeof values.headings === "number") {
     return values.headings === 0
       ? t("siteCheck.detail.noHeading")
-      : t("siteCheck.detail.headings", { count: values.headings });
+      : plural("siteCheck.detail.headings", values.headings);
   }
   // The page it's the same as: by its file in Advanced mode, by its name in Simple mode.
   if (typeof values.sameAs === "string") {

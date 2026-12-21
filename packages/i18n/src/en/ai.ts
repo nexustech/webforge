@@ -18,10 +18,14 @@ export const ai = {
   "ai.confirm.removePage": "Allow {app} to Delete the Page “{title}”?",
   // A plan (4.12a): one question for a build of many changes, its title the app's.
   "ai.confirm.plan": "Allow {app} to Make These Changes: {title}?",
-  "ai.plan.pagesAdded": "It adds the pages {pages}.",
-  "ai.plan.pagesRemoved": "It deletes the pages {pages}.",
+  // By how many pages {pages} names, each in quotes.
+  "ai.plan.pagesAdded.one": "It adds the page {pages}.",
+  "ai.plan.pagesAdded.other": "It adds the pages {pages}.",
+  "ai.plan.pagesRemoved.one": "It deletes the page {pages}.",
+  "ai.plan.pagesRemoved.other": "It deletes the pages {pages}.",
   "ai.plan.pageRenamed": "It renames the page “{from}” to “{to}”.",
-  "ai.plan.pagesMoved": "It moves the pages {pages}.",
+  "ai.plan.pagesMoved.one": "It moves the page {pages}.",
+  "ai.plan.pagesMoved.other": "It moves the pages {pages}.",
   "ai.plan.pageSettings": "It changes the Page Settings of {pages}.",
   // A page newly hidden or shown: '"Home": Hide this page from search engines, from no to yes.'
   "ai.plan.pageSwitch": "“{page}”: {field}, from {from} to {to}.",
@@ -33,7 +37,8 @@ export const ai = {
   "ai.plan.first":
     "Check these first: they change where visitors' payments and details go, or your Site Settings.",
   // A list cut short: '"Home", "About", … and 140 more'.
-  "ai.plan.more": "and {count} more",
+  "ai.plan.more.one": "and {count} more",
+  "ai.plan.more.other": "and {count} more",
   // Counts: plural("ai.plan.moreRenamed", n) picks one or other (B10).
   "ai.plan.moreRenamed.one": "It renames {count} more page.",
   "ai.plan.moreRenamed.other": "It renames {count} more pages.",

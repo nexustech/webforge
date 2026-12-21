@@ -60,7 +60,8 @@ export const exportSite = {
     "The copy of “{file}” kept with your site is missing from its file, so your site loads it from the other website again. Download and bundle it again from Site Check.",
   "export.report.notMinified":
     "“{page}” wasn't made smaller: its Custom Code isn't valid HTML. It was saved as it is.",
-  "export.report.more": "And {count} more.",
+  "export.report.more.one": "And {count} more.",
+  "export.report.more.other": "And {count} more.",
   "export.report.noWebAddress":
     "Your site has no web address, so search engines get no sitemap and link previews may show no image. You can add it in Site Settings.",
   "export.report.openFolder": "Open in Browser",

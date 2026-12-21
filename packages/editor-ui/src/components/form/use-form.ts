@@ -1,4 +1,4 @@
-import { type DisabledReasonText, reason, t } from "@webforge/i18n";
+import { type DisabledReasonText, pluralReason, t } from "@webforge/i18n";
 import { sameJson } from "@webforge/model";
 import { useState } from "react";
 import type { FieldKind, FieldSpec, ListChange, ListItem } from "../edit/field-spec.js";
@@ -280,7 +280,7 @@ export function heldTooLong<V extends FormValues>(
   const label = field?.kind === "list" ? itemFieldAt(field, first.path)?.label : field?.label;
   return label === undefined
     ? undefined
-    : reason("form.held.tooLong", { label, max: first.maxLength });
+    : pluralReason("form.held.tooLong", first.maxLength, { label });
 }
 
 /** Whether `field` shows `issue`: as its own, or at an item's field ({@link itemFieldAt}). */

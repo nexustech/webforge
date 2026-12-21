@@ -13,7 +13,7 @@ import {
   useEditorLevel,
 } from "@webforge/editor-ui";
 import { reason } from "@webforge/i18n";
-import { type ComponentMessageKey, componentReason, t } from "@webforge/i18n/components";
+import { type ComponentMessageKey, componentReason, plural, t } from "@webforge/i18n/components";
 import {
   COLOR_ROLES,
   type ColorRef,
@@ -605,7 +605,7 @@ export function AddToColours({
       onSubmit={add}
     >
       <p id={titleId} className="m-0">
-        {uses >= 2 ? t("colour.addUsed", { count: uses }) : t("colour.addAbout")}
+        {uses >= 2 ? plural("colour.addUsed", uses) : t("colour.addAbout")}
       </p>
       <label htmlFor={nameId} className="text-muted-foreground">
         {t("colour.addName")}

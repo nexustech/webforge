@@ -16,7 +16,7 @@ import {
   FormDialog,
   type FormSpec,
 } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { plural, t } from "@webforge/i18n";
 import { useState, useSyncExternalStore } from "react";
 import { z } from "zod";
 import type { ExportChoices } from "../../shared/ipc/site.js";
@@ -168,7 +168,7 @@ function Report({
                 <li key={at}>{issue}</li>
               ))}
             </ul>
-            {report.more > 0 ? <p>{t("export.report.more", { count: report.more })}</p> : null}
+            {report.more > 0 ? <p>{plural("export.report.more", report.more)}</p> : null}
           </section>
         )}
         {/* As Your Site Is Live has them (#1444): its other actions, then Done, the primary. */}

@@ -1,6 +1,7 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import {
   isMessageKey,
+  isPluralKey,
   type MessageKey,
   type ParamsOf,
   type PluralKey,
@@ -79,5 +80,20 @@ describe("plural (B10)", () => {
       plural("app.name", 2);
     };
     expect(checks).toBeTypeOf("function");
+  });
+});
+
+describe("isPluralKey (#1754)", () => {
+  it("tells a plural's base built from data from a key that isn't one", () => {
+    expect(isPluralKey("siteCheck.rule.deviceNames.fail")).toBe(true);
+    // A key of its own, with no forms.
+    expect(isPluralKey("siteCheck.rule.deviceNames")).toBe(false);
+    expect(isPluralKey("siteCheck.rule.nonexistent.fail")).toBe(false);
+  });
+
+  it("lets a base it has told apart be counted with any params", () => {
+    const base: string = "siteCheck.rule.deviceNames.fail";
+    if (!isPluralKey(base)) throw new Error("not a plural");
+    expect(plural(base, 2)).toBe("2 pages have a name Windows can't use as a file name");
   });
 });
