@@ -3,8 +3,8 @@ export type Turns = <R>(job: () => Promise<R>) => Promise<R>;
 
 /**
  * Jobs that take turns: each runs after every job asked before it, whether they worked or not,
- * and gives its own result or failure. A JSON store's reads and writes take turns so a write never
- * lands on another's half (`json-store.ts`); the assistant's keys keep a key and change the
+ * and gives its own result or failure, which the turns don't hold on to. A JSON store's reads and writes take turns so a write never
+ * lands on another's half (`json-store.ts`), and so do a font library's manifest writes; the assistant's keys keep a key and change the
  * provider in turn, so a key is never kept for an address that has changed (#2702).
  *
  * - **A job never waits on its own turns.** A job that awaits a call taking the same turns waits
@@ -18,7 +18,10 @@ export function createTurns(): Turns {
   let queue: Promise<unknown> = Promise.resolve();
   return <R>(job: () => Promise<R>): Promise<R> => {
     const result = queue.then(job, job);
-    queue = result.catch(() => undefined);
+    queue = result.then(
+      () => undefined,
+      () => undefined,
+    );
     return result;
   };
 }

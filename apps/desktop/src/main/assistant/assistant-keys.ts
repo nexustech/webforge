@@ -79,14 +79,21 @@ export function createAssistantKeys(options: AssistantKeysOptions): AssistantKey
   };
 
   /**
-   * Keeps `key` under `name` in a turn, unless `still()` says what it was asked for has gone: the
-   * provider changed, or the assistant was turned off. `gone` keeps nothing.
+   * Keeps `key` under `name` in a turn, unless `still()` says what it was asked for has gone (the
+   * provider changed, or the assistant was turned off), and tells the window once it's kept.
    */
-  const keepIf = (name: string, key: string, still: () => Promise<boolean>) =>
-    turn(async () => {
-      if (!(await still())) return "gone";
-      return (await keep(name, key)) ? "kept" : "keychain-unavailable";
+  const keepIf = async (
+    name: string,
+    key: string,
+    still: () => Promise<boolean>,
+  ): Promise<SignInResult> => {
+    const status = await turn(async () => {
+      if (!(await still())) return "failed";
+      return (await keep(name, key)) ? "signed-in" : "keychain-unavailable";
     });
+    if (status === "signed-in") await options.changed();
+    return { status };
+  };
 
   return {
     listed: () => listed,
@@ -119,15 +126,11 @@ export function createAssistantKeys(options: AssistantKeysOptions): AssistantKey
     },
     signIn: (mode) => {
       const signing = (async (): Promise<SignInResult> => {
-        const before = await turn(async () => turnedOff);
+        const before = turnedOff;
         const outcome = await options.signIn.start(mode);
         if (outcome.status !== "signed-in") return { status: outcome.status };
         // OpenRouter's key isn't for an address: only turning off, meanwhile, keeps it from being kept.
-        const kept = await keepIf(OPENROUTER_KEY, outcome.key, async () => turnedOff === before);
-        if (kept === "gone") return { status: "failed" };
-        if (kept !== "kept") return { status: kept };
-        await options.changed();
-        return { status: "signed-in" };
+        return keepIf(OPENROUTER_KEY, outcome.key, async () => turnedOff === before);
       })();
       signingIn = signing;
       void signing.finally(() => {
@@ -161,17 +164,13 @@ export function createAssistantKeys(options: AssistantKeysOptions): AssistantKey
       // Checked over the network outside the turn, kept in it: only for the provider it was
       // checked with, read again through the settings' own store, so a key typed for one address
       // is never kept under the name another's requests read (#2702).
-      const kept = await keepIf(
+      return keepIf(
         provider.key.name,
         key,
         async () =>
           turnedOff === asked.turnedOff &&
           sameJson((await options.settings.read()).provider, asked.provider),
       );
-      if (kept === "gone") return { status: "failed" };
-      if (kept !== "kept") return { status: kept };
-      await options.changed();
-      return { status: "signed-in" };
     },
     models: async () => {
       const file = await options.settings.read();

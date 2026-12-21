@@ -273,18 +273,19 @@ export function createAssistantSettings(options: AssistantSettingsOptions): Assi
       // so it never goes to another address (#2533). The provider is read, the key deleted and the
       // file written in the keys' turn, so no key being checked is kept in between (#2702).
       const asked = settings.provider === undefined ? undefined : settingsOf(settings.provider);
-      let forgot = false;
+      /** The provider changing to, once the keys that mustn't follow it have gone. */
+      let moving: AssistantFile["provider"] | undefined;
       try {
         await options.keys.turn(async () => {
-          const from = (await read()).provider;
-          if (asked !== undefined && !sameJson(asked, from)) {
+          const from = asked === undefined ? undefined : (await read()).provider;
+          if (asked !== undefined && from !== undefined && !sameJson(asked, from)) {
             await options.keys.forgetKeysOf(from, asked);
-            forgot = true;
+            moving = asked;
           }
           await write((file) => {
             let next = { ...file };
             // Another provider's models aren't this one's: the choice starts again.
-            if (forgot && asked !== undefined) next = { ...next, provider: asked, model: null };
+            if (moving !== undefined) next = { ...next, provider: moving, model: null };
             if (model !== undefined) next = { ...next, model };
             if (settings.monthlyLimitUsd !== undefined)
               next = { ...next, limitUsd: settings.monthlyLimitUsd };
@@ -310,13 +311,13 @@ export function createAssistantSettings(options: AssistantSettingsOptions): Assi
           });
           // The old provider's list goes straight after the write, with nothing awaited between
           // (#2532).
-          if (forgot) options.keys.leaving();
+          if (moving !== undefined) options.keys.leaving();
         });
       } catch (error) {
         // A key the store can't delete leaves everything as it was, and the call fails: the window
-        // has nothing to hear. A key deleted before a write that failed has gone, though the
-        // provider stayed: the window hears it has no key (#2702).
-        if (!forgot) throw error;
+        // has nothing to hear. Once the keys have gone, a write that fails leaves the provider as
+        // it was, without its key: the window hears so (#2702).
+        if (moving === undefined) throw error;
         return changedAfter([error], "Webforge could not finish changing the assistant's provider");
       }
       return options.changed();

@@ -67,6 +67,27 @@ function openRouter(url: string, init?: RequestInit): Response {
 }
 
 /** A service in a fresh folder, with its keys, sign-in and events in memory. */
+/**
+ * Holds each request `held` picks until `release`, then answers it with `reply`, or as `fetchFn`
+ * would have. Every other request is answered at once.
+ */
+function holdFetch(
+  fetchFn: typeof fetch,
+  held: (url: string) => boolean = () => true,
+  reply?: () => Response,
+) {
+  const answer = vi.mocked(fetchFn).getMockImplementation();
+  const { promise: gate, resolve: release } = Promise.withResolvers<void>();
+  const answered = (url: Parameters<typeof fetch>[0], init?: RequestInit) =>
+    answer === undefined ? new Response("", { status: 500 }) : answer(url, init);
+  vi.mocked(fetchFn).mockImplementation(async (url, init) => {
+    if (!held(String(url))) return answered(url, init);
+    await gate;
+    return reply === undefined ? answered(url, init) : reply();
+  });
+  return release;
+}
+
 function setUp(
   options: {
     project?: string | undefined;
@@ -298,22 +319,16 @@ describe("the assistant's service (6.9a, ADR 0026)", () => {
 
     /**
      * Holds `a`'s key check open until `release`, then takes the key: a key refused after that is
-     * refused for what changed, not by the server. Every other request is answered at once.
+     * refused for what changed, not by the server.
      */
-    function holdCheck(fetchFn: typeof fetch) {
-      const answer = vi.mocked(fetchFn).getMockImplementation();
-      const { promise: gate, resolve: release } = Promise.withResolvers<void>();
-      vi.mocked(fetchFn).mockImplementation(async (url, init) => {
-        if (String(url) === `${a.baseUrl}/models`) {
-          await gate;
-          return Response.json({ data: [] });
-        }
-        return answer === undefined ? new Response("", { status: 500 }) : answer(url, init);
-      });
-      return release;
-    }
+    const holdCheck = (fetchFn: typeof fetch) =>
+      holdFetch(
+        fetchFn,
+        (url) => url === `${a.baseUrl}/models`,
+        () => Response.json({ data: [] }),
+      );
 
-    /** What went to `b`, and whether any of it carried a key. */
+    /** The key, if any, that each request to `base` carried. */
     const keysSentTo = (fetchFn: typeof fetch, base: string) =>
       vi
         .mocked(fetchFn)
@@ -455,12 +470,7 @@ describe("the assistant's service (6.9a, ADR 0026)", () => {
 
   it("keeps no list, and no prices, from one that comes after the provider changed (#2532)", async () => {
     const { service, fetchFn } = setUp();
-    const answer = vi.mocked(fetchFn).getMockImplementation();
-    const { promise: gate, resolve: release } = Promise.withResolvers<void>();
-    vi.mocked(fetchFn).mockImplementation(async (url, init) => {
-      await gate;
-      return answer === undefined ? new Response("", { status: 500 }) : answer(url, init);
-    });
+    const release = holdFetch(fetchFn);
     // OpenRouter's list is slow; meanwhile the person picks LM Studio.
     const late = service.models();
     await until(() => expect(fetchFn).toHaveBeenCalled());
