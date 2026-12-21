@@ -20,7 +20,7 @@ import {
   useForm,
   useUnsavedChanges,
 } from "@webforge/editor-ui";
-import { plural, t } from "@webforge/i18n";
+import { formatFacts, plural, t } from "@webforge/i18n";
 import { DEFAULT_THEME, SITE_DESCRIPTION_MAX, SITE_NAME_MAX, sameJson } from "@webforge/model";
 import { type BusinessDetails, TEMPLATE_CATEGORIES } from "@webforge/templates";
 import { hexOf, type ImageColour, imageColours } from "@webforge/themes";
@@ -407,7 +407,10 @@ function LookStep({
                 // Its business type only while every type's are shown: the heading names it otherwise.
                 subtitle={
                   answers.category === null
-                    ? `${t(`template.category.${template.category}`)} · ${plural("newSite.pages", template.pages)}`
+                    ? formatFacts([
+                        t(`template.category.${template.category}`),
+                        plural("newSite.pages", template.pages),
+                      ])
                     : plural("newSite.pages", template.pages)
                 }
                 details={() => setDetails(template)}

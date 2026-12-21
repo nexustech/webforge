@@ -1,4 +1,4 @@
-import { type DisabledReasonText, reason, t } from "@webforge/i18n";
+import { type DisabledReasonText, formatFacts, formatList, reason, t } from "@webforge/i18n";
 import { shortened } from "@webforge/model";
 import { ArrowDownIcon, ArrowUpIcon, ChevronRightIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -51,7 +51,7 @@ function shownValue(field: ListItemFieldSpec, value: unknown): string {
       return labelOf(value) ?? "";
     case "multiChoice":
       return Array.isArray(value)
-        ? value.flatMap((choice) => labelOf(choice) ?? []).join(", ")
+        ? formatList(value.flatMap((choice) => labelOf(choice) ?? []))
         : "";
     case "time":
       return typeof value === "string" ? value : "";
@@ -62,7 +62,7 @@ function shownValue(field: ListItemFieldSpec, value: unknown): string {
 
 /**
  * What an item's row shows: its first text, as the user wrote it; without one, its choices and
- * times ("Tue, Wed · 07:00 · 15:00", PH2-13).
+ * times ("Tue and Wed · 07:00 · 15:00", PH2-13).
  */
 function summaryOf(item: ListItem, fields: readonly ListItemFieldSpec[]): string {
   for (const field of fields) {
@@ -71,10 +71,9 @@ function summaryOf(item: ListItem, fields: readonly ListItemFieldSpec[]): string
       return value.trim();
     }
   }
-  return fields
-    .map((field) => shownValue(field, item[field.name]))
-    .filter((shown) => shown !== "")
-    .join(" · ");
+  return formatFacts(
+    fields.map((field) => shownValue(field, item[field.name])).filter((shown) => shown !== ""),
+  );
 }
 
 /** The most characters of a row's name in its buttons' labels, before "…" (#1934). */

@@ -9,7 +9,7 @@ import {
   useMenuDialog,
   useRowMenus,
 } from "@webforge/editor-ui";
-import { formatFileSize, reason, t } from "@webforge/i18n";
+import { formatFacts, formatFileSize, reason, t } from "@webforge/i18n";
 import { VERSION_NAME_MAX } from "@webforge/model";
 import { BrushCleaningIcon, HistoryIcon, InfoIcon, SaveIcon, XIcon } from "lucide-react";
 import { useState } from "react";
@@ -189,9 +189,11 @@ export function VersionHistoryPanel({
                   <div className="min-w-0 flex-1 break-words">
                     <p className="m-0 text-xs font-medium">{name}</p>
                     <p className="m-0 text-xs text-muted-foreground">
-                      {versionDate(version, locale)}
-                      {version.reason === "manual" ? null : ` · ${t("versionHistory.automatic")}`}
-                      {version.keptBy === "person" ? ` · ${t("versionHistory.kept")}` : null}
+                      {formatFacts([
+                        versionDate(version, locale),
+                        ...(version.reason === "manual" ? [] : [t("versionHistory.automatic")]),
+                        ...(version.keptBy === "person" ? [t("versionHistory.kept")] : []),
+                      ])}
                     </p>
                     {published === undefined ? null : (
                       <p className="m-0 text-xs text-muted-foreground">{published}</p>

@@ -1,5 +1,5 @@
 import { EmptyState, formatShortcut, isMac } from "@webforge/editor-ui";
-import { type MessageKey, plural, t } from "@webforge/i18n";
+import { listParts, type MessageKey, plural, t } from "@webforge/i18n";
 import { type Command, onKeyboard } from "./commands.js";
 import {
   COMMAND_SHORTCUTS,
@@ -127,6 +127,28 @@ export function filterSheet(sheet: Sheet, search: string): Sheet {
  * second key goes under its first when there isn't room beside it, so no row is wider than its
  * column and the sheet never scrolls sideways (#1410).
  */
+/**
+ * A row's keys with the words that join them as a list ("⌘K or ⌘P", "A, B or C"), as the
+ * catalogue's language joins one (#1754). Words up to a separator's first space stay with the key
+ * before them (the comma); the rest go before the next key ("or"), kept together when it wraps.
+ */
+function keysAsList(keys: readonly string[]): { key: string; before: string; after: string }[] {
+  const rows = keys.map((key) => ({ key, before: "", after: "" }));
+  let index = -1;
+  for (const part of listParts(keys.length, "or")) {
+    if ("item" in part) {
+      index = part.item;
+      continue;
+    }
+    const space = part.words.indexOf(" ");
+    const previous = rows[index];
+    const next = rows[index + 1];
+    if (previous) previous.after += space < 0 ? part.words : part.words.slice(0, space);
+    if (next && space >= 0) next.before += part.words.slice(space).trim();
+  }
+  return rows;
+}
+
 export function SheetGroups({
   commands,
   idPrefix,
@@ -172,15 +194,14 @@ export function SheetGroups({
                 <div key={row.label} className="flex items-baseline justify-between gap-4 py-0.5">
                   <dt className="min-w-0 text-muted-foreground">{row.label}</dt>
                   <dd className="flex flex-wrap justify-end gap-x-1 gap-y-0.5 text-right">
-                    {row.keys.map((key, index) => (
+                    {keysAsList(row.keys).map(({ key, before, after }) => (
                       // A key with the "or" before it, kept together when the second wraps.
                       <span key={key} className="whitespace-nowrap">
-                        {index > 0 && (
-                          <span className="pe-1 text-muted-foreground">{t("keys.or")}</span>
-                        )}
+                        {before && <span className="pe-1 text-muted-foreground">{before}</span>}
                         <kbd className="rounded border border-border bg-muted px-1 font-sans">
                           {key}
                         </kbd>
+                        {after && <span className="text-muted-foreground">{after}</span>}
                       </span>
                     ))}
                   </dd>

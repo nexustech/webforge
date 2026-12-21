@@ -31,6 +31,7 @@ type PreviewDevice = (typeof PREVIEW_DEVICES)[number];
  * What can take the focus, for the first of the controls to take it as the dialog opens: never
  * one the keyboard skips (`tabindex="-1"`), such as a tab not chosen, which focus would choose.
  */
+// pieces: CSS selectors, which are code
 const FOCUSABLE = [
   "button:not([disabled])",
   "input:not([disabled])",

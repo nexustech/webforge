@@ -224,6 +224,7 @@ function LayerName({ row }: { readonly row: TreeRow }) {
       )}
       {row.insideUnpublished && (
         // Said for a screen reader: the row's own eye only says how this layer itself shows.
+        // pieces: a screen reader's pause between the layer's name and its state
         <span className="sr-only">{`, ${t("layers.insideUnpublished")}`}</span>
       )}
       {layer.note !== undefined && (
@@ -234,6 +235,7 @@ function LayerName({ row }: { readonly row: TreeRow }) {
               aria-hidden
               className="ml-1 inline size-3.5 align-[-2px] text-warning"
             />
+            {/* pieces: a screen reader's pause between the layer's name and its note */}
             <span className="sr-only">{`, ${t("notes.marker")}`}</span>
           </span>
         </WithTooltip>

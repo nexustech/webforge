@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { plural, t } from "@webforge/i18n";
+import { formatList, plural, t } from "@webforge/i18n";
 import { useState } from "react";
 import {
   createSiteWideConfirm,
@@ -82,7 +82,7 @@ export const SharedFooterElement: Story = {
 };
 
 /** The pages an AI app's long plan adds: ten named, and the rest counted. */
-const addedPages = Array.from({ length: 10 }, (_, at) => `"Service ${at + 1}"`).join(", ");
+const addedPages = Array.from({ length: 10 }, (_, at) => `"Service ${at + 1}"`);
 
 /**
  * An AI app's long plan (S30, #795): its payment link and Site Settings changes first, set apart,
@@ -114,7 +114,7 @@ export const LongPlan: Story = {
         ].join(" "),
         [
           plural("ai.plan.pagesAdded", 150, {
-            pages: `${addedPages} ${plural("ai.plan.more", 140)}`,
+            pages: formatList(addedPages, { more: 140 }),
           }),
           t("ai.plan.elements", { added: 300, changed: 150, moved: 0, removed: 0 }),
         ].join(" "),

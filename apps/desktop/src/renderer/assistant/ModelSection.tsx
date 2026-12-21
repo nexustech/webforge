@@ -7,7 +7,7 @@ import {
   Select,
   useUnsavedChanges,
 } from "@webforge/editor-ui";
-import { reason, t } from "@webforge/i18n";
+import { formatFacts, reason, t } from "@webforge/i18n";
 import { useEffect, useId, useRef, useState } from "react";
 import type { AssistantApi, AssistantModel, AssistantStatus } from "../../shared/ipc/assistant.js";
 import { useLoaded } from "../editor/use-loaded.js";
@@ -33,7 +33,7 @@ function labelOf(model: AssistantModel): string {
     parts.push(t("assistant.model.perReply", { cost: money(model.perReplyUsd) }));
   }
   if (model.tested) parts.push(t("assistant.model.tested"));
-  return parts.join(" · ");
+  return formatFacts(parts);
 }
 
 /**

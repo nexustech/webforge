@@ -94,7 +94,7 @@ function inline(tokens: readonly Token[] | undefined, open: (href: string) => vo
       case "image":
         return (
           <span key={index} className="text-muted-foreground italic">
-            [{t("assistant.image", { alt: token.text })}]
+            {t("assistant.image", { alt: token.text })}
           </span>
         );
       default:

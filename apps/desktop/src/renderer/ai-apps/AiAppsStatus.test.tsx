@@ -45,7 +45,7 @@ describe("the title bar's AI apps status (4.9)", () => {
     });
 
     const button = screen.getByRole("button", {
-      name: "Connected AI apps: Claude, Cursor. Open AI apps.",
+      name: "Connected AI apps: Claude and Cursor. Open AI apps.",
     });
     await userEvent.setup({ delay: null }).click(button);
     expect(onOpen).toHaveBeenCalledOnce();
@@ -214,7 +214,7 @@ describe("the title bar's AI apps status, for a program no listed app names (AIA
     });
     expect(
       screen.getByRole("button", {
-        name: "Connected AI apps: Claude, Unlisted AI app. Open AI apps.",
+        name: "Connected AI apps: Claude and Unlisted AI app. Open AI apps.",
       }),
     ).toBeTruthy();
   });

@@ -80,6 +80,7 @@ export function UndoStepsMenu({ state: store, undoTo }: UndoStepsMenuProps) {
             onSelect={() => undoTo?.(entry.id)}
           >
             <span className="truncate">{entry.label}</span>
+            {/* pieces: a screen reader's pause between the step's name and its count */}
             <span className="sr-only">, {plural("shell.undoSteps.count", index + 1)}</span>
           </DropdownMenuItem>
         ))}

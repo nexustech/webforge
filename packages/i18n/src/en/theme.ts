@@ -297,9 +297,9 @@ export const theme = {
   "theme.studio.leading.tight": "Tight",
   "theme.studio.leading.normal": "Normal",
   "theme.studio.leading.relaxed": "Relaxed",
-  "theme.studio.linkBefore": "See",
+  // The sample sentence round a link, one message so a language can put the link where it falls (#1754).
+  "theme.studio.sample": "See {link} before you visit.",
   "theme.studio.linkText": "our opening times",
-  "theme.studio.linkAfter": "before you visit.",
 
   // A palette from an image (2.3b, PG-2): brand colours proposed from a logo or photo in Media.
   "theme.image.title": "Colours from an image",

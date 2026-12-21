@@ -166,6 +166,7 @@ export {
   MenubarSubTrigger,
   MenubarTrigger,
 } from "./components/ui/menubar.js";
+export { Message } from "./components/ui/message.js";
 export { Picker, type PickerItem } from "./components/ui/picker.js";
 export type { ScreenBox } from "./components/ui/place-card.js";
 export { POPOVER_EDGE_ROOM, PointPopover } from "./components/ui/point-popover.js";

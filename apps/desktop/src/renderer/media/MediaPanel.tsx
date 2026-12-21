@@ -12,7 +12,7 @@ import {
   toast,
   WithTooltip,
 } from "@webforge/editor-ui";
-import { formatFileSize, plural, t } from "@webforge/i18n";
+import { formatFileSize, formatList, plural, t } from "@webforge/i18n";
 import type { FileMeta, ImageMeta, MediaId, MediaMeta } from "@webforge/model";
 import { ImageIcon, ImagePlusIcon } from "lucide-react";
 import { type DragEvent, type KeyboardEvent, type PointerEvent, useId, useState } from "react";
@@ -101,7 +101,7 @@ function usageLines(
   if (pages > 0) {
     return { asked: plural(keys.asked, pages), done: plural(keys.done, pages) };
   }
-  const names = shared.map((each) => t("history.namedItem", { name: each })).join(", ");
+  const names = formatList(shared.map((each) => t("history.namedItem", { name: each })));
   return {
     asked: plural(keys.sharedAsked, shared.length, { names }),
     done: plural(keys.sharedDone, shared.length, { names }),

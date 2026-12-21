@@ -1,4 +1,4 @@
-import { t } from "@webforge/i18n";
+import { formatList, t } from "@webforge/i18n";
 import {
   type MediaId,
   mediaItem,
@@ -29,6 +29,7 @@ type Part = (typeof PARTS)[number];
  */
 const notTheirs = {
   error: (issue: { code?: string; keys?: readonly string[] }) =>
+    // pieces: an answer to an AI app, in English
     issue.code === "unrecognized_keys"
       ? `AI apps can't change ${(issue.keys ?? []).join(", ")}: only the business's name, description, language and type, its logo, logo for dark backgrounds and icon (pictures already in Media), its web address, contact details, opening hours, social profiles and search settings. Publishing, forms, analytics, code and search engines' verification codes stay the person's, and an app adds no picture itself.`
       : undefined,
@@ -163,6 +164,7 @@ function notAPicture(site: SiteDoc, change: SettingsChange): Failure | undefined
     const pictures = Object.values(site.media)
       .filter((each) => each.kind === "image")
       .map((each) => each.id);
+    // pieces: an answer to an AI app, in English
     const listed = pictures.slice(0, LISTED_MAX).join(", ");
     const more = pictures.length > LISTED_MAX ? ", and more: the media query lists them all" : "";
     return invalid(
@@ -223,13 +225,12 @@ function namedChanges(site: SiteDoc, before: SiteSettings, after: SiteSettings):
   const urls = (settings: SiteSettings, network: string) =>
     settings.social.profiles
       .filter((profile) => profile.network === network)
-      .map((profile) => profile.url)
-      .join(", ");
+      .map((profile) => profile.url);
   const networks = new Set(
     [...before.social.profiles, ...after.social.profiles].map((profile) => profile.network),
   );
   for (const network of networks) {
-    const [from, to] = [urls(before, network), urls(after, network)];
+    const [from, to] = [formatList(urls(before, network)), formatList(urls(after, network))];
     if (from !== to) lines.push(line(t(`site.settings.network.${network}`), from, to));
   }
   return lines;
@@ -260,7 +261,7 @@ export const updateSettings = defineCommand({
     const after = parsed.data;
     const parts = PARTS.filter((part: Part) => !sameJson(before[part], after[part]));
     if (parts.length === 0) return invalid("Site Settings are already like that.");
-    const sections = parts.map((part) => t(`site.settings.section.${part}`)).join(", ");
+    const sections = formatList(parts.map((part) => t(`site.settings.section.${part}`)));
     const lines = namedChanges(site, before, after);
     // Each new logo or icon, shown small in the question (UA-8); one cleared shows nothing.
     const pictures: ConfirmPicture[] = PICTURES.flatMap(({ key, label }) => {

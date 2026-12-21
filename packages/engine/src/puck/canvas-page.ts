@@ -86,6 +86,7 @@ function checkEcho(shown: CanvasDocs, next: CanvasDocs): void {
     (part) => !sameJson(shown[part], next[part]),
   );
   if (differs.length > 0) {
+    // pieces: a developer's error, in English, never shown in the app
     throw new Error(
       `The app changed an edit as it took it over (${differs.join(", ")}): the canvas no longer shows the document (A24).`,
     );

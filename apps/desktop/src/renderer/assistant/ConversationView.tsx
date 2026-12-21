@@ -122,11 +122,11 @@ function Turn({
   return (
     <li className="flex flex-col gap-2">
       <div className="self-end rounded-md bg-accent px-3 py-2 text-sm text-accent-foreground">
-        <span className="sr-only">{t("assistant.you")}: </span>
+        <span className="sr-only">{t("ui.labelBefore", { label: t("assistant.you") })} </span>
         <span className="whitespace-pre-wrap">{turn.message}</span>
       </div>
       <div className="flex flex-col gap-2">
-        <span className="sr-only">{t("assistant.name")}:</span>
+        <span className="sr-only">{t("ui.labelBefore", { label: t("assistant.name") })}</span>
         {turn.reply === "" && !ended ? (
           <p className="m-0 text-sm text-muted-foreground">{t("assistant.replying")}</p>
         ) : (

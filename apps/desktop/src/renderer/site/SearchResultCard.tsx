@@ -21,9 +21,7 @@ export function SearchResultCard({ preview }: { readonly preview: PagePreview })
     <PreviewSection
       label={t("pageSettings.preview.search")}
       hint={
-        preview.inherited
-          ? `${t("pageSettings.preview.inherited")} ${t("pageSettings.preview.hint")}`
-          : t("pageSettings.preview.hint")
+        preview.inherited ? t("pageSettings.preview.inherited") : t("pageSettings.preview.hint")
       }
     >
       <div className="grid w-full max-w-[22rem] gap-0.5 rounded-md border border-border bg-card p-3">

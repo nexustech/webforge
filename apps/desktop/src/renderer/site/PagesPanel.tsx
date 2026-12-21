@@ -250,8 +250,10 @@ export function PagesPanel({
         >
           <Icon aria-hidden className="mt-px size-3.5 shrink-0" />
           <span className="min-w-0 break-words">{page.title}</span>
-          {home && <span className="sr-only">({t("pages.home")})</span>}
-          {notFound && <span className="sr-only">({t("pages.notFound")})</span>}
+          {home && <span className="sr-only">{t("ui.aside", { aside: t("pages.home") })}</span>}
+          {notFound && (
+            <span className="sr-only">{t("ui.aside", { aside: t("pages.notFound") })}</span>
+          )}
           {isDraft && (
             // A draft (G37, #864): kept in the site, not on the website.
             <span className="ml-auto shrink-0 rounded-sm border border-border px-1 text-2xs leading-[14px] text-muted-foreground">
@@ -267,7 +269,9 @@ export function PagesPanel({
                   !isDraft && "ml-auto",
                 )}
               />
-              <span className="sr-only">({t("pages.hiddenFromNavigation")})</span>
+              <span className="sr-only">
+                {t("ui.aside", { aside: t("pages.hiddenFromNavigation") })}
+              </span>
             </>
           )}
         </button>
@@ -371,7 +375,10 @@ export function PagesPanel({
                     variant="ghost"
                     size="icon-sm"
                     className="ml-auto size-7"
-                    aria-label={`${t("blog.newPost")} (${row.collection.name})`}
+                    aria-label={t("ui.withAside", {
+                      label: t("blog.newPost"),
+                      aside: row.collection.name,
+                    })}
                     tooltip={t("blog.newPost")}
                     onClick={() => actions.addPost(row.collection.id)}
                   >

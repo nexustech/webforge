@@ -58,6 +58,7 @@ export function blogDesign(
               type: "Text",
               props: {
                 id: id(),
+                // pieces: one message in a paragraph's HTML
                 text: `<p>${t("blog.design.date")}</p>`,
                 bindings: { text: "item.date" },
               },

@@ -190,11 +190,12 @@ export function postShowingDesign(
 }
 
 /**
- * The words a change to collection `id`'s design is named with (#936): " in the design of “Blog”",
- * after what the change did ("Renamed Heading to “Date”").
+ * The name of a change to collection `id`'s design (#936): what the change did (`change`, "Renamed
+ * Heading to “Date”") in the design of “Blog”, as one message (#1754).
  */
-export const inDesign = (site: SiteDoc, id: CollectionId): string =>
+export const inDesign = (site: SiteDoc, id: CollectionId, change: string): string =>
   t("blog.history.inDesign", {
+    change,
     name: collectionById(site, id)?.name ?? "",
   });
 

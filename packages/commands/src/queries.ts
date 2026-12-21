@@ -229,7 +229,8 @@ export const QUERIES = {
       if (type === undefined) return { data: componentSummaries(place) };
       const detail = componentDetail(type, { styles: styles === true });
       return detail === undefined
-        ? invalid(
+        ? // pieces: an answer to an AI app, in English
+          invalid(
             `There is no component "${type}". There are: ${usableComponents()
               .map(([each]) => each)
               .join(", ")}.`,

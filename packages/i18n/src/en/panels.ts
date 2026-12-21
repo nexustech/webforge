@@ -337,8 +337,9 @@ export const panels = {
   "pageSettings.preview.search": "In search results",
   "pageSettings.preview.hint":
     "Google shows about this much on a phone. It may show more or less, or words of its own.",
+  // The hint when the site's description stands in: both sentences, one message (#1754).
   "pageSettings.preview.inherited":
-    "This is the site's description, as the page has none of its own.",
+    "This is the site's description, as the page has none of its own. Google shows about this much on a phone. It may show more or less, or words of its own.",
   "pageSettings.preview.noDescription": "No description: search engines pick words from the page.",
   "pageSettings.preview.hidden.page":
     "This page is hidden from search engines, so it isn't shown in their results.",
