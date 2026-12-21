@@ -283,8 +283,9 @@ describe("the model list's Try Again (#2666)", () => {
     const pressed = new Promise<void>((done) => {
       let once = false;
       const committed = () => {
+        if (once) return;
         const button = screen.queryByRole("button", { name: "Try Again" });
-        if (once || button === null) return;
+        if (button === null) return;
         once = true;
         void Promise.resolve().then(() => {
           fireEvent.click(button);
