@@ -1,4 +1,4 @@
-import { t } from "@webforge/i18n";
+import { formatList, t } from "@webforge/i18n";
 import type { NodeDoc, Theme } from "@webforge/model";
 import type { RenderContext } from "@webforge/site-components";
 import { themeValuesCss } from "@webforge/themes";
@@ -14,7 +14,7 @@ import {
 import { SITE_CSS_DEBOUNCE_MS } from "../editor/site-css.js";
 import type { ThemePreview, ThemePreviewStore } from "../editor/theme-preview.js";
 import { reportFailure } from "../log.js";
-import { DEFAULT_ITEM_CONTEXT, type ItemContext, SAMPLE_LIST } from "./preview-samples.js";
+import { DEFAULT_ITEM_CONTEXT, type ItemContext } from "./preview-samples.js";
 import {
   type Drawn,
   drawNode,
@@ -334,7 +334,7 @@ function ItemPreview({
       {note && drawn?.drawn.samples !== undefined && (
         <p className="mt-1 text-xs text-muted-foreground">
           {t("style.preview.sample", {
-            details: SAMPLE_LIST.format(
+            details: formatList(
               drawn.drawn.samples.map((detail) => t(`style.preview.sample.${detail}`)),
             ),
             section: t("site.settings.section.contact"),

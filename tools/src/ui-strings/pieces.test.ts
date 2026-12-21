@@ -1,12 +1,6 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import {
-  checkPiecesFolders,
-  failsPieces,
-  findPieces,
-  formatPieces,
-  isPiecesCheckedFile,
-} from "./pieces.js";
+import { checkPiecesFolders, failsPieces, findPieces, formatPieces } from "./pieces.js";
 
 /** Each piece `source` holds, as `line kind`. */
 const piecesIn = (source: string, file = "a.tsx") =>
@@ -78,14 +72,6 @@ describe("sentences built from pieces in code (#1754)", () => {
       [8, "unneeded", "nothing below this is a piece"],
     ]);
     expect(found.filter(failsPieces).map(({ line }) => line)).toEqual([8]);
-  });
-
-  it("checks sources, not their tests, stories or types", () => {
-    expect(isPiecesCheckedFile("src/a.ts")).toBe(true);
-    expect(isPiecesCheckedFile("src/a.tsx")).toBe(true);
-    expect(isPiecesCheckedFile("src/a.test.ts")).toBe(false);
-    expect(isPiecesCheckedFile("src/a.stories.tsx")).toBe(false);
-    expect(isPiecesCheckedFile("src/a.d.ts")).toBe(false);
   });
 
   it("finds nothing failing in a folder the check reads, its escapes included", () => {

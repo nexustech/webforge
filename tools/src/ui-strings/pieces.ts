@@ -14,6 +14,8 @@
 // let through fails, so an escape doesn't outlive its piece.
 
 import { checkFolders as checkEach } from "@webforge/tools/lib/files";
+import { escapeComment, reasonNear } from "@webforge/tools/ui-strings/catalogue";
+import { isClassCheckedFile } from "@webforge/tools/ui-strings/class-rules";
 import { type AstNode, isNode, parsed, walkAll } from "@webforge/tools/ui-strings/syntax";
 
 /** The calls that give a message of the catalogue. */
@@ -22,8 +24,8 @@ const MESSAGE_CALLS: ReadonlySet<string> = new Set(["t", "plural", "template"]);
 /** What `.join()` joins a list a person reads with: `formatList` does it for the language. */
 const LIST_JOINS: ReadonlySet<string> = new Set([", ", " and ", " or ", ", and ", ", or "]);
 
-/** A comment that lets the line under it (or its own) through, with its reason. */
-const PIECES_ESCAPE = /(?:\/\/|\/\*)[ \t]*pieces:[ \t]+([^*\n]+)/;
+/** The word of a comment that lets the line under it (or its own) through, with its reason. */
+const PIECES_ESCAPE = "pieces:";
 
 /** What is built from pieces, as the report says it. */
 type PiecesKind = "template" | "plus" | "jsx" | "join" | "unneeded";
@@ -150,19 +152,19 @@ export function findPieces(source: string, file: string): PiecesViolation[] {
   const found = new Map<number, PiecesKind>();
   for (const node of walkAll(ast)) {
     const kind = piecesOf(node);
-    const line = lineAt(node.span);
+    if (kind === undefined) continue;
     // One report a line: an element and the template inside it are one sentence.
-    if (kind !== undefined && !found.has(line)) found.set(line, kind);
+    const line = lineAt(node.span);
+    if (!found.has(line)) found.set(line, kind);
   }
-  const reasonAt = (line: number) =>
-    PIECES_ESCAPE.exec(lines.slice(Math.max(0, line - 3), line).join("\n"))?.[1]?.trim();
   const violations: PiecesViolation[] = [...found].map(([line, kind]) => {
-    const reason = reasonAt(line);
+    const reason = reasonNear(lines, line, PIECES_ESCAPE);
     return { file, line, kind, ...(reason === undefined ? {} : { escaped: reason }) };
   });
   // An escape that lets nothing through: none of its line and the two below it is a piece.
+  const escapeLine = escapeComment(PIECES_ESCAPE);
   lines.forEach((text, index) => {
-    const reason = PIECES_ESCAPE.exec(text)?.[1]?.trim();
+    const reason = escapeLine.exec(text)?.[1]?.trim();
     const line = index + 1;
     if (reason === undefined || [line, line + 1, line + 2].some((each) => found.has(each))) return;
     violations.push({ file, line, kind: "unneeded", escaped: reason });
@@ -170,14 +172,9 @@ export function findPieces(source: string, file: string): PiecesViolation[] {
   return violations.toSorted((a, b) => a.line - b.line);
 }
 
-/** Whether a file is checked: sources, not their tests or stories. */
-export function isPiecesCheckedFile(path: string): boolean {
-  return /\.tsx?$/.test(path) && !/\.(test|stories)\.tsx?$/.test(path) && !path.endsWith(".d.ts");
-}
-
 /** Checks every file under `folders` with {@link findPieces}. Paths are relative to `root`. */
 export function checkPiecesFolders(folders: readonly string[], root: string): PiecesViolation[] {
-  return checkEach(folders, root, isPiecesCheckedFile, findPieces);
+  return checkEach(folders, root, isClassCheckedFile, findPieces);
 }
 
 /** Whether `violation` fails the check: a piece with no reason, or an unneeded escape. */

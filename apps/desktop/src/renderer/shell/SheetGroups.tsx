@@ -123,11 +123,6 @@ export function filterSheet(sheet: Sheet, search: string): Sheet {
 }
 
 /**
- * The sheet's groups, in as many columns as fit (three, two or one), filtered by a search. A row's
- * second key goes under its first when there isn't room beside it, so no row is wider than its
- * column and the sheet never scrolls sideways (#1410).
- */
-/**
  * A row's keys with the words that join them as a list ("⌘K or ⌘P", "A, B or C"), as the
  * catalogue's language joins one (#1754). Words up to a separator's first space stay with the key
  * before them (the comma); the rest go before the next key ("or"), kept together when it wraps.
@@ -149,6 +144,11 @@ function keysAsList(keys: readonly string[]): { key: string; before: string; aft
   return rows;
 }
 
+/**
+ * The sheet's groups, in as many columns as fit (three, two or one), filtered by a search. A row's
+ * second key goes under its first when there isn't room beside it, so no row is wider than its
+ * column and the sheet never scrolls sideways (#1410).
+ */
 export function SheetGroups({
   commands,
   idPrefix,

@@ -35,6 +35,28 @@ export function catalogueFilesButMain(folder: string): string[] {
 export const VISITOR_TEXT = "siteText.";
 
 /**
+ * A comment that lets a line through, by `word` and its reason (the first group): `// word <reason>`,
+ * or a block comment in JSX that starts the same way.
+ */
+export function escapeComment(word: string): RegExp {
+  return new RegExp(`(?://|/\\*)[ \\t]*${word}[ \\t]+([^*\\n]+)`);
+}
+
+/**
+ * The reason of the first `word` comment ({@link escapeComment}) on line `line` (1-based) of
+ * `lines`, or on one of the two above it.
+ */
+export function reasonNear(
+  lines: readonly string[],
+  line: number,
+  word: string,
+): string | undefined {
+  return escapeComment(word)
+    .exec(lines.slice(Math.max(0, line - 3), line).join("\n"))?.[1]
+    ?.trim();
+}
+
+/**
  * The reason in the comments just above line `line` (1-based) of `lines` that `comment` matches
  * (its first group), if one of them does: `// words: <reason>`, `// names: <reason>`.
  */

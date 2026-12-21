@@ -47,12 +47,7 @@ import {
   foldersWithNothingToCheck,
   formatFoldersWithNothingToCheck,
 } from "@webforge/tools/ui-strings/nothing-to-check";
-import {
-  checkPiecesFolders,
-  failsPieces,
-  formatPieces,
-  isPiecesCheckedFile,
-} from "@webforge/tools/ui-strings/pieces";
+import { checkPiecesFolders, failsPieces, formatPieces } from "@webforge/tools/ui-strings/pieces";
 import {
   checkCatalogueQuotes,
   formatQuotedNameViolations,
@@ -124,7 +119,7 @@ function main(): void {
     { option: "--no-title-property", folders: titledProperties, keep: isTitleCheckedFile },
     { option: "--class-rules", folders: classChecked, keep: isClassCheckedFile },
     { option: "--empty-states", folders: emptyChecked, keep: isCheckedFile },
-    { option: "--pieces", folders: piecesChecked, keep: isPiecesCheckedFile },
+    { option: "--pieces", folders: piecesChecked, keep: isClassCheckedFile },
     { option: "(folder)", folders, keep: isCheckedFile },
   ]);
   if (bare.length > 0) {
