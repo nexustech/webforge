@@ -4,7 +4,7 @@ import {
   type ConversationTurn,
 } from "../../shared/ipc/assistant.js";
 import type { AssistantService } from "../assistant-ipc.js";
-import type { CredentialStore } from "../credential-store.js";
+import type { FileCredentialStore } from "../credential-store.js";
 import type { JsonStoreFiles } from "../json-store.js";
 import { createAssistantHeld } from "./assistant-held.js";
 import { createAssistantKeys } from "./assistant-keys.js";
@@ -42,7 +42,7 @@ export type AssistantServiceOptions = Pick<
   | "cancelQuestions"
 > & {
   readonly dir: string;
-  readonly credentials: CredentialStore;
+  readonly credentials: FileCredentialStore;
   readonly signIn: OpenRouterSignIn;
   /** The app's name, for OpenRouter's title header: it carries no content. */
   readonly appName: string;
@@ -79,7 +79,8 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
     // Each part asks another only once all are built: never while one is being built.
     keys: {
       listed: () => keys.listed(),
-      forgetKeyOf: (from) => keys.forgetKeyOf(from),
+      turn: (work) => keys.turn(work),
+      forgetKeysOf: (from, to) => keys.forgetKeysOf(from, to),
       leaving: () => keys.leaving(),
       forgetAll: () => keys.forgetAll(),
     },

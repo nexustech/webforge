@@ -4,7 +4,7 @@ import { assistantChannels, type DraftRequest } from "../shared/ipc/assistant.js
 import type { SaveVersionResult } from "../shared/ipc/versions.js";
 import type { AssistantServiceOptions } from "./assistant/assistant-service.js";
 import { assistantFeature } from "./assistant-feature.js";
-import type { CredentialStore } from "./credential-store.js";
+import type { FileCredentialStore } from "./credential-store.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { fakePageWindow } from "./window-pages.test-helper.js";
 
@@ -37,7 +37,7 @@ function registered(saved: SaveVersionResult, page = fakePageWindow()) {
   const window = { webContents: Object.assign(page.window.webContents, { send: vi.fn() }) };
   const feature = assistantFeature({
     userData: "/no/such/folder",
-    credentials: {} as CredentialStore,
+    credentials: {} as FileCredentialStore,
     electron: () => ({ net: { fetch: vi.fn() }, shell: { openExternal: vi.fn() } }),
     window: () => window,
     site: { staleReason: () => "stale-session", projectId: () => "project" },
