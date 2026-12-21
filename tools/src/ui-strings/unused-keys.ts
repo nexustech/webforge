@@ -6,6 +6,7 @@
 
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { PLURAL_CATEGORIES } from "@webforge/i18n/lookup";
 import { repoPath } from "@webforge/tools/lib/files";
 import { catalogueFilesButMain, messagesIn } from "@webforge/tools/ui-strings/catalogue";
 import { sourceFiles } from "@webforge/tools/ui-strings/source-files";
@@ -102,7 +103,7 @@ export function addJsonReads(json: string, reads: KeyReads): void {
 }
 
 /** A plural's endings: `t(key, { count })` reads `key.one`, `key.other` and the rest. */
-const PLURAL = /\.(zero|one|two|few|many|other)$/;
+const PLURAL = new RegExp(`\\.(${PLURAL_CATEGORIES.join("|")})$`);
 
 /**
  * Whether `reads` reads `key`: whole, by a literal ending in a dot that starts it (`"publish.failed."
