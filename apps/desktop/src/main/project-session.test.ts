@@ -1,13 +1,5 @@
 import { createHash } from "node:crypto";
-import {
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  statSync,
-  utimesSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import {
   changedDocuments,
@@ -27,30 +19,21 @@ import {
   ReadOnlyProjectError,
   readSiteZip,
   SiteFileWriter,
-  type StoredBlob,
 } from "@webforge/storage";
 import { TEMPLATES_DIR } from "@webforge/templates/node";
 import { heroPhoto } from "@webforge/test-utils";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
-import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { projectChannels } from "../shared/ipc/project.js";
 import { writerOutcome } from "../shared/storage-writer-protocol.js";
 import { createWriterJobs } from "../worker/writer-jobs.js";
+import { CLEAN_UP_WAIT_MS } from "./clean-up.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import type { NewSiteTarget } from "./new-site.js";
 import { projectFeature } from "./project-ipc.js";
-import {
-  type BoundToSite,
-  bindToSite,
-  CLEAN_UP_WAIT_MS,
-  type ProjectSession,
-  type SessionSite,
-  type SiteOperations,
-  type SiteStoreAccess,
-} from "./project-session.js";
+import type { ProjectSession } from "./project-session.js";
 import { projectDepsForTest, scoped, sessionForTest } from "./project-session.test-helper.js";
-import { findProjectArgument, withProjectExtension } from "./site/site-paths.js";
-import type { SiteStore } from "./site/site-store.js";
+import type { SiteStoreAccess } from "./project-session-events.js";
 import { createStorageWriter, type StorageWriter } from "./storage-writer.js";
 import { inlineStorageWriter } from "./storage-writer.test-helper.js";
 import { createStoreGate } from "./store-gate.js";
@@ -121,121 +104,6 @@ describe("ProjectSession", () => {
       status: "opened",
       project: { name: "site" },
     });
-  });
-
-  it("collects the file's garbage as the site closes, keeping what it and its versions use (A1)", async () => {
-    const path = join(dir, "site.wforge");
-    const site = createSite({
-      name: "Rosa's",
-      language: "en",
-      homeTitle: "Home",
-      notFoundTitle: "Oops",
-    });
-    // A photo in Media, a version, and bytes nothing names (an import that was undone).
-    const store = ProjectStore.create(path, { name: "Rosa's" });
-    const { hash: photo } = store.putAsset({
-      mediaId: "shop",
-      data: heroPhoto(),
-      mime: "image/jpeg",
-      originalName: "shop.jpg",
-    });
-    const shop = "shop" as MediaId;
-    site.media[shop] = {
-      id: shop,
-      kind: "image",
-      hash: photo,
-      name: "shop",
-      fileName: "shop.jpg",
-      mimeType: "image/jpeg",
-      width: 1600,
-      height: 1000,
-      alt: "",
-    };
-    store.saveSite(site);
-    store.saveVersion("First", "manual");
-    const unused = store.putBlob(new Uint8Array([1, 2, 3]), "application/octet-stream");
-    store.close();
-
-    // The home page saved twice, as autosave does while it is edited.
-    await session.open(path);
-    const home = pageDocumentId(site.homePageId);
-    const page = site.pages[site.homePageId];
-    const saves = ["Fresh bread", "Fresh rolls"].map((title) => ({ ...page, title }));
-    for (const content of saves) {
-      expect(await session.commit([{ type: "put", id: home, kind: "page", content }])).toEqual({
-        status: "saved",
-      });
-    }
-    await session.close();
-
-    const blobOf = (content: unknown) =>
-      createHash("sha256").update(JSON.stringify(content)).digest("hex");
-    const after = ProjectStore.open(path);
-    try {
-      expect(after.hasBlob(blobOf(saves[0]))).toBe(false);
-      expect(after.hasBlob(unused)).toBe(false);
-      expect(after.hasBlob(blobOf(saves[1]))).toBe(true);
-      expect(after.hasBlob(photo)).toBe(true);
-      expect(after.readAsset("shop")?.hash).toBe(photo);
-      const [version] = after.listVersions();
-      expect(after.readVersion(version?.id ?? "")).toContainEqual({
-        id: home,
-        kind: "page",
-        content: JSON.parse(JSON.stringify(page)),
-      });
-    } finally {
-      after.close();
-    }
-  });
-
-  it("still closes the site when its file can't be cleaned up, and logs why", async () => {
-    const path = join(dir, "site.wforge");
-    await session.create(path);
-    vi.spyOn(SiteFileWriter.prototype, "cleanUp").mockImplementation(() => {
-      throw new Error("disk full");
-    });
-
-    await session.close();
-
-    expect(session.current()).toBeNull();
-    expect(vi.mocked(console.error)).toHaveBeenCalled();
-    // The file is closed: another connection can open it for writing.
-    ProjectStore.open(path).close();
-  });
-
-  it("leaves the file of a site opened and closed unchanged as it was: no sync, no backup", async () => {
-    const path = join(dir, "site.wforge");
-    await session.create(path);
-    await session.close();
-    const before = readFileSync(path);
-    // An hour ago, so a write in this test can't share its modified time.
-    const then = new Date(Date.now() - 3_600_000);
-    utimesSync(path, then, then);
-
-    await session.open(path);
-    await session.close();
-
-    expect(statSync(path).mtimeMs).toBe(then.getTime());
-    expect(readFileSync(path).equals(before)).toBe(true);
-  });
-
-  it("leaves a read-only site's file alone as it closes, without logging a failure", async () => {
-    const path = join(dir, "site.wforge");
-    await session.create(path);
-    // A store the editor shows read-only, as a newer format will be once it can show one.
-    const info = Object.getOwnPropertyDescriptor(ProjectStore.prototype, "info")?.get;
-    vi.spyOn(ProjectStore.prototype, "info", "get").mockImplementation(function (
-      this: ProjectStore,
-    ) {
-      return { ...info?.call(this), readOnly: true };
-    });
-    // The clean-up a site's close runs on the storage writer (#1992: the store has no collector).
-    const cleanUp = vi.spyOn(SiteFileWriter.prototype, "cleanUp");
-
-    await session.close();
-
-    expect(cleanUp).not.toHaveBeenCalled();
-    expect(vi.mocked(console.error)).not.toHaveBeenCalled();
   });
 
   it("replaces the current site when it creates one over the same file", async () => {
@@ -1060,116 +928,6 @@ describe("ProjectSession storeCopiedMedia (1.25)", () => {
     await answered.close();
   });
 
-  it("moves the suggestion's mark after a Clean up whose collection committed, and only then (#2255)", async () => {
-    const cases = [
-      [{ status: "cleaned", blobs: 0, bytes: 0, assets: 0, vacuumed: true, freedBytes: 0 }, true],
-      // Its VACUUM failed after the collection committed: nothing of this sitting is left over.
-      [{ status: "failed", collected: true }, true],
-      // Its collection failed and rolled back: this sitting's leftovers are still there.
-      [{ status: "failed" }, false],
-    ] as const;
-    for (const [index, [answer, moves]] of cases.entries()) {
-      const inline = inlineStorageWriter();
-      const answering: StorageWriter = {
-        ...inline,
-        ask: async (type, request) =>
-          type === "clean-up" ? writerOutcome(type, answer) : inline.ask(type, request),
-      };
-      let made: ProjectStore | undefined;
-      const watched = sessionForTest(
-        {},
-        {
-          writer: answering,
-          createStore: (path, name) => {
-            made = ProjectStore.create(path, { name });
-            return made;
-          },
-        },
-      );
-      await watched.create(join(dir, `Mark ${index}.wforge`));
-      if (made === undefined) throw new Error("No store made");
-      const noted = vi.spyOn(made, "noteCleanedUp");
-
-      await watched.cleanUp(watched.current()?.sessionId ?? "");
-
-      expect(noted, JSON.stringify(answer)).toHaveBeenCalledTimes(moves ? 1 : 0);
-      await watched.close();
-    }
-  });
-
-  it("measures what Clean up would give back keeping what Clean up keeps (#2255)", async () => {
-    const inline = inlineStorageWriter();
-    const cleanUpKeeps: string[][] = [];
-    const recording: StorageWriter = {
-      ...inline,
-      ask: async (type, request) => {
-        if (type === "clean-up" && "keep" in request) cleanUpKeeps.push([...(request.keep ?? [])]);
-        return inline.ask(type, request);
-      },
-    };
-    let made: ProjectStore | undefined;
-    const watched = sessionForTest(
-      {},
-      {
-        writer: recording,
-        createStore: (path, name) => {
-          made = ProjectStore.create(path, { name });
-          return made;
-        },
-      },
-    );
-    await watched.create(join(dir, "Same keep.wforge"));
-    if (made === undefined) throw new Error("No store made");
-    const measured = vi.spyOn(made, "reclaimable");
-    // Something Undo can bring back, which both keep.
-    const code = new TextEncoder().encode("window.kept = 1;");
-    const stored = await scoped(watched).storeBlobs([{ data: code, mime: "text/javascript" }]);
-    expect(stored.status).toBe("stored");
-    const sessionId = watched.current()?.sessionId ?? "";
-
-    await watched.forSession(sessionId).listVersions();
-    await watched.cleanUp(sessionId);
-
-    const [listKeep] = measured.mock.calls.at(-1) ?? [];
-    expect([...(listKeep ?? [])].sort()).toEqual([...(cleanUpKeeps[0] ?? [])].sort());
-    expect(cleanUpKeeps[0]?.length).toBeGreaterThan(0);
-    await watched.close();
-  });
-
-  it("tells the close's clean-up when the opening saved a change, and only then (#2247, #661)", async () => {
-    const inline = inlineStorageWriter();
-    const closes: unknown[] = [];
-    const recording: StorageWriter = {
-      ...inline,
-      ask: async (type, request) => {
-        if (type === "clean-up") closes.push(request);
-        return inline.ask(type, request);
-      },
-    };
-    const watched = sessionForTest({}, { writer: recording });
-    const path = join(dir, "Edited.wforge");
-    await watched.create(path);
-    await watched.close();
-    await watched.open(path);
-    const edit = createSite({
-      name: "Edited",
-      language: "en",
-      homeTitle: "Home",
-      notFoundTitle: "Not found",
-    });
-    await watched.commit(changedDocuments(undefined, edit), watched.current()?.sessionId);
-    await watched.close();
-    // Opened again, unedited: nothing to tell.
-    await watched.open(path);
-    await watched.close();
-
-    expect(closes).toEqual([
-      { sitePath: path },
-      { sitePath: path, edited: true },
-      { sitePath: path },
-    ]);
-  });
-
   it("lets the site's writer only prepare outside the writer's turn, at run time too (R13b, #1989)", async () => {
     const inline = inlineStorageWriter();
     const asked: string[] = [];
@@ -1249,30 +1007,6 @@ describe("ProjectSession storeCopiedMedia (1.25)", () => {
       status: "failed",
       reason: "read-only",
     });
-  });
-});
-
-describe("withProjectExtension", () => {
-  it("adds .wforge only when it is missing", () => {
-    expect(withProjectExtension("site")).toBe("site.wforge");
-    expect(withProjectExtension("site.wforge")).toBe("site.wforge");
-    expect(withProjectExtension("SITE.WFORGE")).toBe("SITE.WFORGE");
-  });
-});
-
-describe("findProjectArgument", () => {
-  it("finds a .wforge path among the command-line arguments", () => {
-    expect(findProjectArgument(["Webforge.exe", "C:\\Sites\\Bakery.wforge"])).toBe(
-      "C:\\Sites\\Bakery.wforge",
-    );
-    expect(
-      findProjectArgument(["electron", "apps/desktop", "--flag=x.wforge", "/sites/A.WFORGE"]),
-    ).toBe("/sites/A.WFORGE");
-  });
-
-  it("ignores the executable and other arguments", () => {
-    expect(findProjectArgument(["/Applications/x.wforge"])).toBeUndefined();
-    expect(findProjectArgument(["Webforge.exe", "--remote-debugging-port=0"])).toBeUndefined();
   });
 });
 
@@ -1552,56 +1286,5 @@ describe("ProjectSession and the store gate (R13b)", () => {
       copy.close();
     }
     expect(readdirSync(dir).filter((name) => name.endsWith(".tmp"))).toEqual([]);
-  });
-});
-
-describe("the site's operations, written once (#2418)", () => {
-  it("are each the call's own arguments and answer, without the site", () => {
-    type Bound = BoundToSite<{
-      readonly op: (site: SiteStore, count: number, name: string) => Promise<boolean>;
-      readonly none: (site: SiteStore) => string;
-    }>;
-
-    expectTypeOf<Bound["op"]>().toEqualTypeOf<(count: number, name: string) => Promise<boolean>>();
-    expectTypeOf<Bound["none"]>().toEqualTypeOf<() => string>();
-    // A readonly rest parameter, which the table's `satisfies` lets through, is bound too.
-    expectTypeOf<
-      BoundToSite<{
-        readonly rest: (site: SiteStore, ...names: readonly string[]) => number;
-      }>["rest"]
-    >().toEqualTypeOf<(...names: readonly string[]) => number>();
-    // An operation of something else than a site is no call of one.
-    expectTypeOf<
-      BoundToSite<{ readonly odd: (count: number) => string }>["odd"]
-    >().toEqualTypeOf<never>();
-    // As the session's are, from their own modules.
-    expectTypeOf<SessionSite["readMedia"]>().toEqualTypeOf<
-      (hash: string) => Promise<StoredBlob | undefined>
-    >();
-    expectTypeOf<SessionSite["saveSiteZip"]>().parameters.toEqualTypeOf<[path: string]>();
-  });
-
-  it("refuses an operation whose first argument isn't the site, where it's listed", () => {
-    const listed = {
-      readMedia: (site: SiteStore, hash: string) => `${String(site)}${hash}`,
-      // @ts-expect-error A number isn't a site: the table refuses it, rather than giving `never`.
-      wrong: (count: number) => count,
-    } as const satisfies SiteOperations;
-
-    expect(Object.keys(listed)).toEqual(["readMedia", "wrong"]);
-  });
-
-  it("are called with the site, then the call's own arguments", () => {
-    const site = { name: "site" } as unknown as SiteStore;
-    const operations = {
-      two: (on: SiteStore, first: number, second: string) => ({ on, first, second }),
-      none: (on: SiteStore) => on,
-    } as const satisfies SiteOperations;
-
-    const bound = bindToSite(operations, site);
-
-    expect(bound.two(1, "b")).toEqual({ on: site, first: 1, second: "b" });
-    expect(bound.none()).toBe(site);
-    expect(Object.keys(bound)).toEqual(["two", "none"]);
   });
 });
