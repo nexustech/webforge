@@ -133,11 +133,13 @@ export type KeysForSettings = {
    */
   listed(): readonly AssistantModel[];
   /**
-   * The provider was `from` and is now another: its list goes, and a key given for its address
-   * alone.
+   * The provider is about to change from `from`: a key given for its address alone is deleted
+   * first, so it never goes to another address (#2533). Rejects when the store can't delete it.
    */
-  leaving(from: AssistantFile["provider"]): Promise<void>;
-  /** *Turn off*: ends any sign-in and deletes every kind's key. */
+  forgetKeyOf(from: AssistantFile["provider"]): Promise<void>;
+  /** The provider has just changed: the old one's list goes, at once (#2532). */
+  leaving(): void;
+  /** *Turn off*: ends any sign-in, then tries every kind's key and rejects with the first failure. */
   forgetAll(): Promise<void>;
 };
 
@@ -252,16 +254,26 @@ export function createAssistantSettings(options: AssistantSettingsOptions): Assi
               perReplyUsd: null,
               pricey: false,
             });
-      let left: AssistantFile["provider"] | null = null;
+      // A key given for a server's address alone is deleted before the provider changes from it,
+      // so it never goes to another address (#2533). One the store can't delete leaves everything
+      // as it was, and the call fails: the window has nothing to hear.
+      const asked = settings.provider === undefined ? undefined : settingsOf(settings.provider);
+      const from = asked === undefined ? undefined : (await read()).provider;
+      if (asked !== undefined && from !== undefined && !sameJson(asked, from)) {
+        await options.keys.forgetKeyOf(from);
+      }
+      let left = false;
       await write((file) => {
         let next = { ...file };
-        if (settings.provider !== undefined) {
-          const provider = settingsOf(settings.provider);
-          // Another provider's models aren't this one's: the choice starts again.
-          if (!sameJson(provider, file.provider)) {
-            next = { ...next, provider, model: null };
-            left = file.provider;
-          }
+        // Another provider's models aren't this one's: the choice starts again. The provider
+        // changes only from the one whose key went first: another change since keeps its own.
+        if (
+          asked !== undefined &&
+          !sameJson(asked, file.provider) &&
+          sameJson(file.provider, from)
+        ) {
+          next = { ...next, provider: asked, model: null };
+          left = true;
         }
         if (model !== undefined) next = { ...next, model };
         if (settings.monthlyLimitUsd !== undefined)
@@ -285,17 +297,9 @@ export function createAssistantSettings(options: AssistantSettingsOptions): Assi
         }
         return next;
       });
-      // The keys let go of one given for the old provider's address alone, called straight after the
-      // write with nothing awaited between, so its list goes at once (#2532). A key it can't delete
-      // doesn't keep the window from hearing the new provider (#2533).
-      const failed =
-        left === null
-          ? []
-          : await options.keys.leaving(left).then(
-              (): unknown[] => [],
-              (error: unknown) => [error],
-            );
-      return changedAfter(failed, "Webforge could not finish changing the assistant's provider");
+      // The old provider's list goes straight after the write, with nothing awaited between (#2532).
+      if (left) options.keys.leaving();
+      return options.changed();
     },
     siteConsent: async (session) => {
       const file = await read();

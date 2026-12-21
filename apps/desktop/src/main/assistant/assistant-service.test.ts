@@ -269,15 +269,22 @@ describe("the assistant's service (6.9a, ADR 0026)", () => {
     expect([...keys.keys()]).toEqual(["assistant/openrouter"]);
   });
 
-  it("tells the window of a new server whose old key can't be deleted (#2533)", async () => {
-    const { service, keys, events } = setUp({ undeletable: "assistant/server" });
-    await service.update({ provider: { kind: "server", baseUrl: "https://ai.example.com/v1" } });
+  it("stays on a server whose key can't be deleted: the key never goes to another address (#2533)", async () => {
+    const { service, keys, events, fetchFn } = setUp({ undeletable: "assistant/server" });
+    const first = { kind: "server", baseUrl: "https://ai.example.com/v1" } as const;
+    await service.update({ provider: first });
     keys.set("assistant/server", "sk-for-ai-example");
-    const other = { kind: "server", baseUrl: "https://other.example/v1" } as const;
+    const told = events.length;
 
-    await expect(service.update({ provider: other })).rejects.toThrow("locked");
-    expect(events.at(-1)).toMatchObject({ type: "status", status: { provider: other } });
-    expect((await service.status()).provider).toMatchObject(other);
+    await expect(
+      service.update({ provider: { kind: "server", baseUrl: "https://other.example/v1" } }),
+    ).rejects.toThrow("locked");
+    // Nothing changed, so the window hears nothing, and the key is still the first server's.
+    expect(events).toHaveLength(told);
+    expect((await service.status()).provider).toMatchObject({ ...first, hasKey: true });
+    await service.models();
+    const sent = vi.mocked(fetchFn).mock.calls.map(([url]) => String(url));
+    expect(sent.filter((url) => url.startsWith("https://other.example"))).toEqual([]);
   });
 
   it("checks a pasted key before keeping it", async () => {

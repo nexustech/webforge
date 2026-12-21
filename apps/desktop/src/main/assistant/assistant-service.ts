@@ -79,7 +79,8 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
     // Each part asks another only once all are built: never while one is being built.
     keys: {
       listed: () => keys.listed(),
-      leaving: (from) => keys.leaving(from),
+      forgetKeyOf: (from) => keys.forgetKeyOf(from),
+      leaving: () => keys.leaving(),
       forgetAll: () => keys.forgetAll(),
     },
     projectOf: options.projectOf,

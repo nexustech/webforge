@@ -71,11 +71,11 @@ describe("the assistant's keys (#2004)", () => {
   it("forgets a server's key on leaving that server, and nothing on leaving another", async () => {
     const { keys, credentials } = await setUp({ kind: "openrouter" });
     await credentials.set(SERVER_KEY, "sk-server");
-    await keys.leaving({ kind: "openrouter" });
-    await keys.leaving({ kind: "ollama", baseUrl: "http://localhost:11434/v1" });
+    await keys.forgetKeyOf({ kind: "openrouter" });
+    await keys.forgetKeyOf({ kind: "ollama", baseUrl: "http://localhost:11434/v1" });
     expect(await credentials.get(SERVER_KEY)).toBe("sk-server");
 
-    await keys.leaving({ kind: "server", baseUrl: "https://models.example/v1" });
+    await keys.forgetKeyOf({ kind: "server", baseUrl: "https://models.example/v1" });
     expect(await credentials.get(SERVER_KEY)).toBeNull();
     expect(await credentials.get(OPENROUTER_KEY)).toBe("sk-or");
   });
@@ -119,19 +119,6 @@ describe("a key the store can't delete (#2533)", () => {
     expect(lines).toEqual([
       "Webforge could not delete one of the assistant's keys (code=Error EACCES)",
     ]);
-  });
-
-  it("lets the list go on leaving a server whose key it can't delete (#2532)", async () => {
-    const server = { kind: "server", baseUrl: "https://models.example/v1" } as const;
-    const { keys, remove, fetchFn } = await setUp(server);
-    fetchFn.mockImplementation(async () => Response.json({ data: [{ id: "qwen" }] }));
-    expect(await keys.models()).toMatchObject({ status: "ok" });
-    expect(keys.listed()).not.toEqual([]);
-    const failure = locked(SERVER_KEY);
-    remove.mockRejectedValue(failure);
-
-    await expect(keys.leaving(server)).rejects.toBe(failure);
-    expect(keys.listed()).toEqual([]);
   });
 });
 
@@ -190,7 +177,7 @@ describe("a model list that comes late (#2532)", () => {
     const { keys, answer, release } = await held();
     release();
     await answer;
-    await keys.leaving(LM_STUDIO);
+    keys.leaving();
     expect(keys.listed()).toEqual([]);
   });
 });

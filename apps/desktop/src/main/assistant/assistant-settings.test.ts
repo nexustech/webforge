@@ -10,7 +10,8 @@ const tempDir = tempDirFactory("webforge-assistant-settings-");
 function setUp(clock: { now: Date }) {
   const keys = {
     listed: () => [],
-    leaving: vi.fn(async (_from: unknown) => undefined),
+    forgetKeyOf: vi.fn(async (_from: unknown) => undefined),
+    leaving: vi.fn(),
     forgetAll: vi.fn(async () => undefined),
   };
   const emit = vi.fn();
@@ -47,7 +48,8 @@ describe("the assistant's settings (#2004)", () => {
     await settings.update({ provider: first });
     await settings.update({ provider: first });
     await settings.update({ provider: { kind: "server", baseUrl: "https://other.example/v1" } });
-    expect(keys.leaving.mock.calls).toEqual([[{ kind: "openrouter" }], [first]]);
+    expect(keys.forgetKeyOf.mock.calls).toEqual([[{ kind: "openrouter" }], [first]]);
+    expect(keys.leaving).toHaveBeenCalledTimes(2);
 
     await settings.setEnabled(false, 1);
     expect(keys.forgetAll).toHaveBeenCalledTimes(1);
@@ -129,14 +131,29 @@ describe("a key the store can't delete (#2533)", () => {
     expect(lines).toEqual(["Webforge could not finish turning the assistant off (code=TypeError)"]);
   });
 
-  it("keeps a new provider whose old key it can't delete, tells the window, then fails", async () => {
+  it("leaves the provider as it was when the old one's key can't be deleted, telling nothing", async () => {
     const { settings, keys, changed } = setUp({ now: new Date(2026, 11, 15) });
-    keys.leaving.mockRejectedValueOnce(failure);
+    keys.forgetKeyOf.mockRejectedValueOnce(failure);
     const lmStudio = { kind: "lmstudio", baseUrl: "http://localhost:1234/v1" } as const;
 
-    await expect(settings.update({ provider: lmStudio })).rejects.toBe(failure);
-    expect(keys.leaving.mock.calls).toEqual([[{ kind: "openrouter" }]]);
-    expect((await settings.read()).provider).toEqual(lmStudio);
-    expect(changed).toHaveBeenCalledTimes(1);
+    await expect(settings.update({ provider: lmStudio, monthlyLimitUsd: 9 })).rejects.toBe(failure);
+    expect(keys.forgetKeyOf.mock.calls).toEqual([[{ kind: "openrouter" }]]);
+    expect(await settings.read()).toMatchObject({ provider: { kind: "openrouter" }, limitUsd: 5 });
+    expect(keys.leaving).not.toHaveBeenCalled();
+    expect(changed).not.toHaveBeenCalled();
+  });
+
+  it("changes the provider only from the one whose key went first", async () => {
+    const { settings, keys } = setUp({ now: new Date(2026, 11, 15) });
+    const lmStudio = { kind: "lmstudio", baseUrl: "http://localhost:1234/v1" } as const;
+    const server = { kind: "server", baseUrl: "https://models.example/v1" } as const;
+    // While OpenRouter's key goes, another change moves to a server: that change stands.
+    keys.forgetKeyOf.mockImplementationOnce(async () => {
+      await settings.update({ provider: server });
+    });
+
+    await settings.update({ provider: lmStudio });
+    expect((await settings.read()).provider).toEqual(server);
+    expect(keys.leaving).toHaveBeenCalledTimes(1);
   });
 });

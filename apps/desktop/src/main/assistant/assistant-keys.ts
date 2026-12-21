@@ -69,12 +69,14 @@ export function createAssistantKeys(options: AssistantKeysOptions): AssistantKey
 
   return {
     listed: () => listed,
-    leaving: async (from) => {
-      // Another provider's models aren't this one's: none are listed until its list comes.
-      listed = [];
+    forgetKeyOf: async (from) => {
       // A server's key was given for that server: it never goes to another address.
       const { key } = providerOf(from);
       if (key?.forAddress === true) await options.credentials.delete(key.name);
+    },
+    leaving: () => {
+      // Another provider's models aren't this one's: none are listed until its list comes.
+      listed = [];
     },
     forgetAll: async () => {
       options.signIn.cancel();
