@@ -16,7 +16,8 @@
       "entry": ["src/worker/export-worker.ts", "src/preload/help.ts", "src/renderer/help/main.tsx"],
       // Imported by @webforge/publish, which is bundled from source. Listed as a dependency so
       // electron-vite keeps it external and electron-builder packages it (ADR 0006). better-sqlite3
-      // is listed for the same reason (ADR 0003), and a test imports it, so knip finds it in use.
+      // is listed for the same reason, as @webforge/storage imports it (ADR 0003), and a test
+      // imports it, so knip finds it in use.
       "ignoreDependencies": ["ssh2"],
       // A system tool on macOS and Linux: a test makes a named pipe with it (R13b).
       "ignoreBinaries": ["mkfifo"]
@@ -32,6 +33,12 @@
       // The configs name their CI reporters by path (stall-watch.reporter.ts, #2043).
       "entry": ["export/*.setup.ts", "perf/*.perf.ts", "*.reporter.ts"]
     },
+    // Each subpath tools/package.json exports (./lib/*, ./scaffold/*, ./ui-strings/* and the rest)
+    // is an entry. Without this, an export left behind there when a check or a scaffold changes
+    // would go unseen (#2646). knip never checks the exports of a file a package.json script or
+    // a workflow runs, even one that is also a subpath, so ./e2e-groups and ./ci-of go unchecked
+    // (#2686).
+    "tools": { "includeEntryExports": true },
     "bench": {
       // Imported by @webforge/storage, which the bundles inline; kept external, since it finds its
       // native file from its own path, so bench/dist/ resolves it from here (#2226).

@@ -8,13 +8,13 @@ import { join } from "node:path";
 // Imported as `@webforge/tools/lib/product-files`.
 
 /** The folders product code is in, from the repository's root. */
-export const PRODUCT_ROOTS = ["packages", "apps", "tools"] as const;
+const PRODUCT_ROOTS = ["packages", "apps", "tools"] as const;
 
 /**
  * Paths holding any of these aren't product code: tests, stories, fixtures, golden files, test
  * helpers, generated files, and what's built or installed.
  */
-export const NOT_PRODUCT = [
+const NOT_PRODUCT = [
   ".test.",
   ".spec.",
   ".stories.",
@@ -47,7 +47,7 @@ export function isProductFile(path: string): boolean {
 }
 
 /** The product folders the checkout at `root` has. */
-export const productRootsIn = (root: string) =>
+const productRootsIn = (root: string) =>
   PRODUCT_ROOTS.filter((folder) => existsSync(join(root, folder)));
 
 /** Folders never walked into: installed, built or the tools' own. */

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describedText } from "@webforge/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -144,6 +144,37 @@ describe("which model answers (AIA-8, ADR 0026 §2)", () => {
     expect([...(list as HTMLSelectElement).options].map((option) => option.value)).toEqual([
       "",
       "example/model-large",
+    ]);
+  });
+
+  it("drops the old provider's list that comes after the change, loading the new one's (#2532)", async () => {
+    const answers: ((models: AssistantModel[]) => void)[] = [];
+    const api = {
+      models: vi.fn<AssistantApi["models"]>(
+        () => new Promise((resolve) => answers.push((models) => resolve({ status: "ok", models }))),
+      ),
+      update: vi.fn<AssistantApi["update"]>(),
+      setKey: vi.fn<AssistantApi["setKey"]>(),
+    };
+    const { rerender } = render(<ModelSection status={FAKE_STATUS} api={api} onStatus={vi.fn()} />);
+    const local: AssistantStatus = {
+      ...FAKE_STATUS,
+      provider: { kind: "lmstudio", baseUrl: "http://localhost:1234/v1", onLocalNetwork: false },
+      model: null,
+    };
+    // OpenRouter's list is still being read when LM Studio is picked.
+    rerender(<ModelSection status={local} api={api} onStatus={vi.fn()} />);
+    expect(api.models).toHaveBeenCalledTimes(2);
+    // The late answer, with what it sets settled.
+    await act(async () => answers[0]?.([PRICEY]));
+    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(screen.getByRole("status")).toBeDefined();
+
+    answers[1]?.([FAKE_MODEL]);
+    const list = await screen.findByRole("combobox", { name: "The model that answers" });
+    expect([...(list as HTMLSelectElement).options].map((option) => option.value)).toEqual([
+      "",
+      FAKE_MODEL.id,
     ]);
   });
 
