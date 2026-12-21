@@ -3,6 +3,7 @@ import {
   Check,
   Checkbox,
   ConfirmDialog,
+  CopyButton,
   cn,
   Dialog,
   DialogCancel,
@@ -86,12 +87,15 @@ function CopyRow({
   label,
   value,
   copyLabel,
+  copied,
   copyName,
   onCopy,
 }: {
   readonly label: string;
   readonly value: string;
+  /** What its button says at rest; `copied`, Copied in its place. */
   readonly copyLabel: string;
+  readonly copied: boolean;
   /** The button's name, where its label alone would be another row's too: the label, and more. */
   readonly copyName?: string | undefined;
   readonly onCopy: () => void;
@@ -101,9 +105,15 @@ function CopyRow({
       <dt>{label}</dt>
       <dd className="contents">
         <code className="break-all font-mono select-text">{value}</code>
-        <Button variant="outline" size="sm" aria-label={copyName} onClick={onCopy}>
-          {copyLabel}
-        </Button>
+        <CopyButton
+          variant="outline"
+          size="sm"
+          aria-label={copyName}
+          copied={copied}
+          label={copyLabel}
+          copiedLabel={t("aiApps.added.copied")}
+          onClick={onCopy}
+        />
       </dd>
     </>
   );
@@ -147,13 +157,14 @@ function SetupSteps({
                     <code className="min-w-0 flex-1 break-all rounded-sm bg-muted px-1.5 py-1 font-mono text-xs">
                       {step.command.value}
                     </code>
-                    <Button
+                    <CopyButton
                       variant="outline"
                       size="sm"
+                      copied={copied === what}
+                      label={step.command.copyLabel}
+                      copiedLabel={t("aiApps.added.copied")}
                       onClick={() => onCopy(what, step.command?.value ?? "")}
-                    >
-                      {copied === what ? t("aiApps.added.copied") : step.command.copyLabel}
-                    </Button>
+                    />
                   </span>
                 )}
               </div>
@@ -188,9 +199,14 @@ function AddressLine({
         <dt className="col-span-2">{t("aiApps.address")}</dt>
         <dd className="contents">
           <code className="break-all font-mono select-text">{address}</code>
-          <Button variant="outline" size="sm" onClick={onCopy}>
-            {copied ? t("aiApps.added.copied") : t("aiApps.address.copy")}
-          </Button>
+          <CopyButton
+            variant="outline"
+            size="sm"
+            copied={copied}
+            label={t("aiApps.address.copy")}
+            copiedLabel={t("aiApps.added.copied")}
+            onClick={onCopy}
+          />
         </dd>
       </dl>
       {moved ? (
@@ -225,9 +241,9 @@ function AppAddress({
       <CopyRow
         label={t("aiApps.added.address")}
         value={address}
-        copyLabel={copied ? t("aiApps.added.copied") : t("aiApps.added.copyAddress")}
-        // Its name holds what it shows (WCAG 2.5.3): Copied names itself.
-        copyName={copied || name === undefined ? undefined : t("aiApps.row.copyAddress", { name })}
+        copyLabel={t("aiApps.added.copyAddress")}
+        copied={copied}
+        copyName={name === undefined ? undefined : t("aiApps.row.copyAddress", { name })}
         onCopy={() => onCopy(address)}
       />
     </dl>
@@ -319,7 +335,8 @@ function ShownSetup({
           <CopyRow
             label={extra.label()}
             value={extra.value(shown.address)}
-            copyLabel={copied === what ? t("aiApps.added.copied") : extra.copyLabel()}
+            copyLabel={extra.copyLabel()}
+            copied={copied === what}
             onCopy={() => onCopy(what, extra.value(shown.address))}
           />
         </dl>

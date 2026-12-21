@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { screen, userEvent } from "storybook/test";
+import { pressKeepsSizes } from "@webforge/editor-ui/stories";
+import { screen, userEvent, within } from "storybook/test";
 import { claudeDesktop } from "../../shared/ai-clients/claude-desktop.js";
 import type { McpApi, McpStatus } from "../../shared/ipc/mcp.js";
 import { AiAppsDialog } from "./AiAppsDialog.js";
@@ -90,13 +91,23 @@ export const Paired: Story = {
   },
 };
 
-/** An app's own address copied from its row (#2665): its button says so, the others don't. */
+/**
+ * An app's own address copied from its row (#2665): its button says so, the others don't. The
+ * button and its row keep their size, so nothing moves under the pointer (#2692).
+ */
 export const AddressCopied: Story = {
   play: async () => {
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Copy this app's address: Cursor" }),
-    );
-    await screen.findByRole("button", { name: "Copied" });
+    const copy = await screen.findByRole("button", { name: "Copy this app's address: Cursor" });
+    await pressKeepsSizes(copy, "Copied", "li");
+  },
+};
+
+/** The address AI apps reach {appName} at, copied: the same size, Copied in its place (#2692). */
+export const AddressLineCopied: Story = {
+  play: async () => {
+    const line = await screen.findByRole("region", { name: "Address for AI apps" });
+    const copy = within(line).getByRole("button", { name: "Copy the address" });
+    await pressKeepsSizes(copy, "Copied", "section");
   },
 };
 
@@ -219,6 +230,21 @@ export const ClaudeDesktopAdded: Story = {
 export const ClaudeCodeAdded: Story = {
   args: { mcp: pairing() },
   play: addAs("Claude Code"),
+};
+
+/**
+ * Claude Code's setup, its address then its command copied: each button keeps its size, and so do
+ * the address's list and the command's step, so nothing moves under the pointer (#2692).
+ */
+export const ClaudeCodeCopied: Story = {
+  args: { mcp: pairing() },
+  play: async () => {
+    await addAs("Claude Code")();
+    const address = screen.getByRole("button", { name: "Copy this app's address" });
+    await pressKeepsSizes(address, "Copied", "dl");
+    const command = screen.getByRole("button", { name: "Copy the add command" });
+    await pressKeepsSizes(command, "Copied", "li");
+  },
 };
 
 /** Claude Code connected, while the dialog is still open (#1245). */
