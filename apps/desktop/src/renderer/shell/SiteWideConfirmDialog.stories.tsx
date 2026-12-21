@@ -154,6 +154,31 @@ export const SmallPlan: Story = {
   },
 };
 
+/** Page names as a plan lists them, each in quotation marks. */
+const named = (names: readonly string[]) => names.map((name) => t("history.namedItem", { name }));
+
+/**
+ * An AI app's plan that adds three pages and deletes two (#1754): each list joined as the
+ * catalogue's language joins one, "“Services”, “Prices” and “Contact”", with none left out.
+ */
+export const FewPages: Story = {
+  args: {
+    action: {
+      action: t("ai.confirm.plan", { app: "Claude Desktop", title: "Rework the menu" }),
+      description: [
+        plural("ai.plan.pagesAdded", 3, {
+          pages: formatList(named(["Services", "Prices", "Contact"])),
+        }),
+        plural("ai.plan.pagesRemoved", 2, { pages: formatList(named(["About us", "Home"])) }),
+      ].join(" "),
+      confirm: t("ai.confirm.allow"),
+      destructive: false,
+      affectedPages: 5,
+      skippable: false,
+    },
+  },
+};
+
 /** A picture for the stories, as an SVG with no text, so it draws the same everywhere. */
 const svg = (width: number, height: number, shapes: string) =>
   `data:image/svg+xml,${encodeURIComponent(
