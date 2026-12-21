@@ -1,8 +1,9 @@
+import { runEachAsync, throwAfter } from "@webforge/errors";
 import { sameJson } from "@webforge/model";
 import type { AssistantApi, AssistantModel, AssistantStatus } from "../../shared/ipc/assistant.js";
 import type { AssistantService } from "../assistant-ipc.js";
 import type { CredentialStore } from "../credential-store.js";
-import { logFailure } from "../log.js";
+import { logFailure, logFailures } from "../log.js";
 import { OPENROUTER_KEY, PROVIDER_KEYS, providerOf } from "./assistant-providers.js";
 import { type AssistantSettings, type KeysForSettings, listFor } from "./assistant-settings.js";
 import { preselected } from "./models.js";
@@ -68,16 +69,21 @@ export function createAssistantKeys(options: AssistantKeysOptions): AssistantKey
 
   return {
     listed: () => listed,
-    leaving: async (from) => {
-      // Another provider's models aren't this one's: none are listed until its list comes.
-      listed = [];
+    forgetKeyOf: async (from) => {
       // A server's key was given for that server: it never goes to another address.
       const { key } = providerOf(from);
       if (key?.forAddress === true) await options.credentials.delete(key.name);
     },
+    leaving: () => {
+      // Another provider's models aren't this one's: none are listed until its list comes.
+      listed = [];
+    },
     forgetAll: async () => {
       options.signIn.cancel();
-      for (const name of PROVIDER_KEYS) await options.credentials.delete(name);
+      // Every key is tried, whatever the store does with one before it (#2533): the first failure
+      // is the caller's, and the rest are logged.
+      const errors = await runEachAsync(PROVIDER_KEYS, (name) => options.credentials.delete(name));
+      throwAfter(errors, logFailures("Webforge could not delete one of the assistant's keys"));
     },
     signIn: (mode) => {
       const signing = (async (): Promise<SignInResult> => {
