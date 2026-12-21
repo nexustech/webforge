@@ -104,6 +104,8 @@ function setUp(
     undeletable?: string;
     /** The settings' disk: a stand-in that holds a write open (#2702). */
     files?: JsonStoreFiles;
+    /** Awaited before each key is kept: a keep held part way (#2702). */
+    keeping?: () => Promise<void>;
   } = {},
 ) {
   const dir = options.dir ?? tempDir();
@@ -127,7 +129,9 @@ function setUp(
     ...(options.files === undefined ? {} : { files: options.files }),
     credentials: {
       get: async (key) => keys.get(key) ?? null,
+      has: async (key) => keys.has(key),
       set: async (key, secret) => {
+        await options.keeping?.();
         keys.set(key, secret);
       },
       delete: async (key) => {
@@ -388,6 +392,46 @@ describe("the assistant's service (6.9a, ADR 0026)", () => {
       await changing;
       expect(await setting).toEqual({ status: "failed" });
       expect(keys.has("assistant/server")).toBe(false);
+    });
+
+    it("changes the address only once a key being kept is in: it goes with the old address", async () => {
+      // The key is checked and found still for `a`; the change to `b` is asked while it's being
+      // kept. Without the keys' turn, `b` is written and the key lands after, under the name `b`'s
+      // requests read.
+      const { promise: kept, resolve: keep } = Promise.withResolvers<void>();
+      const keeping = Promise.withResolvers<void>();
+      let holding = false;
+      const wroteB = Promise.withResolvers<void>();
+      const files: JsonStoreFiles = {
+        ...fs,
+        rename: async (from, to) => {
+          await fs.rename(from, to);
+          if (holding) wroteB.resolve();
+        },
+      };
+      const { service, keys, fetchFn } = setUp({
+        files,
+        keeping: async () => {
+          keeping.resolve();
+          await kept;
+        },
+      });
+      await service.update({ provider: a });
+      holdCheck(fetchFn)();
+      const setting = service.setKey("sk-for-a");
+      await keeping.promise;
+
+      holding = true;
+      const changing = service.update({ provider: b });
+      // In turn, `b` waits for the key: the pause only ends the wait for a write that won't come.
+      await Promise.race([wroteB.promise, new Promise((resolve) => setTimeout(resolve, 250))]);
+      keep();
+      expect(await setting).toEqual({ status: "signed-in" });
+      await changing;
+      expect(keys.has("assistant/server")).toBe(false);
+      expect((await service.status()).provider).toMatchObject({ ...b, hasKey: false });
+      await service.models();
+      expect(keysSentTo(fetchFn, b.baseUrl).filter((key) => key !== null)).toEqual([]);
     });
 
     it("keeps none whose check ends after the assistant was turned off, even if on again", async () => {

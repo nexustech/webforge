@@ -236,8 +236,11 @@ export function createAssistantSettings(options: AssistantSettingsOptions): Assi
     },
     setEnabled: async (enabled, version) => {
       if (enabled) {
-        // The consent covers where requests go now: the wording the person saw named it.
-        await write((file) => ({ ...file, consentVersion: version, consentReach: reachOf(file) }));
+        // The consent covers where requests go now: the wording the person saw named it. Written in
+        // the keys' turn, so a turn-off asked just before can't clear it after (#2702).
+        await options.keys.turn(() =>
+          write((file) => ({ ...file, consentVersion: version, consentReach: reachOf(file) })),
+        );
       } else {
         // Turn off: the keys go from this computer; the sites' answers name no secret, and stay. A
         // key the store can't delete doesn't keep the assistant on (#2533): the consent is cleared

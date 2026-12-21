@@ -83,6 +83,7 @@ async function assistant(
     dir,
     credentials: {
       get: async (key) => keys.get(key) ?? null,
+      has: async (key) => keys.has(key),
       set: async (key, secret) => {
         keys.set(key, secret);
       },

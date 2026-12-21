@@ -2,7 +2,7 @@ import { runEachAsync, throwAfter } from "@webforge/errors";
 import { sameJson } from "@webforge/model";
 import type { AssistantApi, AssistantModel, AssistantStatus } from "../../shared/ipc/assistant.js";
 import type { AssistantService } from "../assistant-ipc.js";
-import type { CredentialStore } from "../credential-store.js";
+import type { FileCredentialStore } from "../credential-store.js";
 import { createTurns } from "../in-turn.js";
 import { logFailure, logFailures } from "../log.js";
 import { OPENROUTER_KEY, PROVIDER_KEYS, providerOf } from "./assistant-providers.js";
@@ -23,7 +23,8 @@ import type { OpenRouterSignIn } from "./openrouter-sign-in.js";
 type SignInResult = Awaited<ReturnType<AssistantApi["signIn"]>>;
 
 export type AssistantKeysOptions = {
-  readonly credentials: CredentialStore;
+  /** Its `has` tells a key that's kept but can't be read, as in a locked keychain, from none. */
+  readonly credentials: FileCredentialStore;
   readonly signIn: OpenRouterSignIn;
   /** Electron's `net.fetch`, for the system's proxy. */
   readonly fetchFn: typeof fetch;
@@ -99,17 +100,25 @@ export function createAssistantKeys(options: AssistantKeysOptions): AssistantKey
     listed: () => listed,
     turn,
     forgetKeysOf: async (from, to) => {
-      // A server's key was given for that server: it never goes to another address. One left where
-      // the new provider's would be, as after a damaged settings file read as OpenRouter, goes too.
-      const names = new Set(
-        [from, to].flatMap((provider) => {
-          const { key } = providerOf(provider);
-          return key?.forAddress === true ? [key.name] : [];
-        }),
-      );
-      // Only a key that's there: a store that can't delete doesn't keep a keyless server away.
-      for (const name of names) {
-        if ((await options.credentials.get(name)) !== null) await options.credentials.delete(name);
+      const forAddress = (provider: typeof from) => {
+        const { key } = providerOf(provider);
+        return key?.forAddress === true ? key.name : undefined;
+      };
+      // A server's key was given for that server: it never goes to another address. Deleted
+      // whether or not it can be read now: a locked keychain's key is read again once it unlocks.
+      // A store that can't delete it keeps the provider as it is (#2533).
+      const leaving = forAddress(from);
+      if (leaving !== undefined) await options.credentials.delete(leaving);
+      // One left where the new provider's would be, as after a damaged settings file read as
+      // OpenRouter, goes too (#2702). Only one that's kept, readable or not: a store that can't
+      // delete doesn't keep a keyless server away, and a file that can't be read holds none to send.
+      const arriving = forAddress(to);
+      if (
+        arriving !== undefined &&
+        arriving !== leaving &&
+        (await options.credentials.has(arriving).catch(() => false))
+      ) {
+        await options.credentials.delete(arriving);
       }
     },
     leaving: () => {

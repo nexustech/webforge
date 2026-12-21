@@ -88,6 +88,22 @@ describe("the assistant's keys (#2004)", () => {
     expect(await credentials.get(SERVER_KEY)).toBeNull();
   });
 
+  it("forgets a server's key it can't read now, as in a locked keychain, all the same (#2702)", async () => {
+    const { keys, credentials } = await setUp({ kind: "openrouter" });
+    const server = { kind: "server", baseUrl: "https://models.example/v1" } as const;
+    const other = { kind: "server", baseUrl: "https://other.example/v1" } as const;
+    const locked = vi.spyOn(credentials, "get").mockResolvedValue(null);
+
+    await credentials.set(SERVER_KEY, "sk-for-server");
+    await keys.forgetKeysOf(server, other);
+    expect(await credentials.has(SERVER_KEY)).toBe(false);
+
+    await credentials.set(SERVER_KEY, "sk-left");
+    await keys.forgetKeysOf({ kind: "openrouter" }, server);
+    expect(await credentials.has(SERVER_KEY)).toBe(false);
+    locked.mockRestore();
+  });
+
   it("ends any sign-in and deletes every kind's key when the assistant is turned off", async () => {
     const { keys, credentials, remove, signIn } = await setUp({ kind: "openrouter" });
     await keys.forgetAll();
