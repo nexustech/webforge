@@ -61,7 +61,7 @@ export function atLevel(level: EditorLevel) {
 export function inAdvancedMode(Story: ComponentType): ReactElement {
   return createElement(EditorLevelProvider, {
     level: "advanced",
-    // biome-ignore lint/correctness/noChildrenProp: a module with no JSX; createElement's types want the children a component requires among its props, as atLevel passes them.
+    // biome-ignore lint/correctness/noChildrenProp: EditorLevelProvider's props require children, so createElement's types take them only among the props, in this module with no JSX (as atLevel does).
     children: createElement(Story),
   });
 }
