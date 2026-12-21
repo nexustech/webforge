@@ -9,7 +9,7 @@ import { createStore } from "zustand/vanilla";
 import { TITLE_BAR_HEIGHT } from "../../shared/title-bar.js";
 import type { AutosaveState } from "../storage/autosave.js";
 import { SaveStatus } from "../storage/SaveStatus.js";
-import { LONG_NAMES } from "../testing/fixtures.js";
+import { LONG_NAMES, longStepLabel } from "../testing/fixtures.js";
 import { AdvancedModeMark } from "./AdvancedModeMark.js";
 import { CommandRegistryProvider } from "./command-context.js";
 import { COMMAND_IDS } from "./command-ids.js";
@@ -377,7 +377,7 @@ export const OpenRecentEmpty: Story = {
   play: openRecent,
 };
 
-/** A site's steps so far; the last was undone. */
+/** A site's steps so far, the newest a long one (#2708); the last was undone. */
 const STEPS = createStore<HistoryState<unknown>>()(() => ({
   entries: [
     "Opened page",
@@ -385,6 +385,7 @@ const STEPS = createStore<HistoryState<unknown>>()(() => ({
     "Edited Hero title",
     "Changed Hero padding",
     "Added Text",
+    longStepLabel(),
     "Deleted Heading",
   ].map((label, index) => ({
     id: `step-${index}`,
@@ -397,11 +398,19 @@ const STEPS = createStore<HistoryState<unknown>>()(() => ({
     createdAt: 0,
     updatedAt: 0,
   })),
-  cursor: 5,
+  cursor: 6,
   canUndo: true,
   canRedo: true,
   transaction: null,
 }));
+
+/** Opens the arrow beside Undo; the long step is the newest, so first. */
+const openUndoSteps = async (canvasElement: HTMLElement) => {
+  await userEvent.click(within(canvasElement).getByRole("button", { name: "Undo several steps" }));
+  return within(canvasElement.ownerDocument.body).findByRole("menuitem", {
+    name: /^Changed Site Settings/,
+  });
+};
 
 /** The arrow beside Undo open: the latest steps to undo back to (UX-16). */
 export const UndoSteps: Story = {
@@ -412,9 +421,25 @@ export const UndoSteps: Story = {
     />
   ),
   play: async ({ canvasElement }) => {
-    await userEvent.click(
-      within(canvasElement).getByRole("button", { name: "Undo several steps" }),
-    );
+    await openUndoSteps(canvasElement);
+  },
+};
+
+/** Waits for the tooltip that says the long step whole, beside the menu (#2708). */
+const longStepTooltip = async (canvasElement: HTMLElement) => {
+  const tooltip = await within(canvasElement.ownerDocument.body).findByRole("tooltip");
+  await expect(tooltip).toHaveTextContent(longStepLabel());
+};
+
+/**
+ * The long step pointed at (#2708): cut at the menu's width, which can't grow, it shows whole in
+ * a tooltip beside the menu, clear of the steps above and below it.
+ */
+export const UndoStepsLongStep: Story = {
+  ...UndoSteps,
+  play: async ({ canvasElement }) => {
+    await userEvent.hover(await openUndoSteps(canvasElement));
+    await longStepTooltip(canvasElement);
   },
 };
 

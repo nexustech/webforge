@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { HistoryEntry, HistoryState } from "@webforge/history";
-import { formatList, t } from "@webforge/i18n";
 import { userEvent, within } from "storybook/test";
+import { longStepLabel } from "../testing/fixtures.js";
 import { UndoHistoryPanel } from "./UndoHistoryPanel.js";
 
 const entry = (id: string, label: string): HistoryEntry<null> => ({
@@ -64,19 +64,7 @@ export const SiteSettingsChanged: Story = {
     await within(canvasElement.ownerDocument.body).findByRole("tooltip");
   },
   args: {
-    state: state(3, [
-      ...ENTRIES.slice(0, 2),
-      entry(
-        "6",
-        t("site.settings.historySections", {
-          sections: formatList(
-            (["general", "contact", "search"] as const).map((part) =>
-              t(`site.settings.section.${part}`),
-            ),
-          ),
-        }),
-      ),
-    ]),
+    state: state(3, [...ENTRIES.slice(0, 2), entry("6", longStepLabel())]),
   },
 };
 

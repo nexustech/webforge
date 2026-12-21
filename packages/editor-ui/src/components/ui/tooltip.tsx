@@ -143,6 +143,8 @@ export function useTooltipRoot(whenCut: boolean) {
  * - `className`: the wrapper's (a `disableable` control's), placing it in its parent's layout as
  *   the control would sit there (`self-start`, `ml-auto`, `w-full`, #2187).
  * - `whenCut`: only while its text is cut short, to show the whole of it.
+ * - `side`: where it opens, above unless said (`"right"` beside a menu's row, so it covers none of
+ *   the rows the pointer moves to next, #2708), and `sideOffset`, how far from the element.
  * - `tooltip` undefined, null, false or "": none for now, with its wrapper kept, so one that comes and goes
  *   (an unavailable button's reason, #1451) doesn't remount its control.
  *
@@ -154,12 +156,16 @@ export function WithTooltip({
   disableable = false,
   className,
   whenCut = false,
+  side,
+  sideOffset,
   children,
 }: {
   readonly tooltip: ReactNode | undefined;
   readonly disableable?: boolean;
   readonly className?: string | undefined;
   readonly whenCut?: boolean;
+  readonly side?: ComponentProps<typeof TooltipContent>["side"];
+  readonly sideOffset?: number | undefined;
   readonly children: ReactElement<{
     readonly "aria-describedby"?: string | undefined;
     readonly disabled?: boolean | undefined;
@@ -177,6 +183,11 @@ export function WithTooltip({
     : tooltipRoot.root;
   const open = !none && tooltipRoot.open;
   const description = useId();
+  // Radix's own defaults where none is given: an `undefined` it would take as a value.
+  const placement = {
+    ...(side === undefined ? {} : { side }),
+    ...(sideOffset === undefined ? {} : { sideOffset }),
+  };
   // What it says, on the trigger, for the check that cut text has a tooltip saying it whole
   // (e2e/visual/cut-text-faults.ts, #1731).
   const text = typeof tooltip === "string" && tooltip !== "" ? tooltip : undefined;
@@ -186,7 +197,7 @@ export function WithTooltip({
         <TooltipTrigger asChild ref={trigger} data-tooltip-text={text}>
           {children}
         </TooltipTrigger>
-        <TooltipContent>{tooltip}</TooltipContent>
+        <TooltipContent {...placement}>{tooltip}</TooltipContent>
       </Tooltip>
     );
   }
@@ -222,7 +233,7 @@ export function WithTooltip({
           )}
         </span>
       </TooltipTrigger>
-      <TooltipContent>{tooltip}</TooltipContent>
+      <TooltipContent {...placement}>{tooltip}</TooltipContent>
     </Tooltip>
   );
 }
