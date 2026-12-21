@@ -8,9 +8,11 @@ import { heroPhoto } from "@webforge/test-utils";
 import { unzipSync } from "fflate";
 import { aiAppRow } from "./ai-apps-rows.js";
 import { editor, showUndoHistoryAtStart } from "./editor.js";
+import { fitFaults, fitOf, sizeWindow } from "./fits.js";
 import { needsKeychain, type WebforgeApp, waitForCanvas } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
 import { answerQuestion } from "./questions.js";
+import { settled } from "./settled.js";
 import { openPreview, stubFileDialogs } from "./sites.js";
 import { expect, test } from "./test.js";
 
@@ -385,6 +387,43 @@ test("Claude Code's command adds its own address, and it connects with no key (5
   await row.getByRole("button", { name: "Copy this app's address: Claude Code" }).click();
   await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe(url);
   await expect(row.getByRole("button", { name: "Copied" })).toBeVisible();
+});
+
+// A long name, at the smallest window and at 125% text (#2665, #2678; UI rules §1): the row's
+// Remove wraps inside its row, at most half of it, and AI Apps stays inside the window with nothing
+// scrolling sideways.
+test("a long app name wraps in its row and in its Remove, at 960 × 600 and at 125% text", async ({
+  app,
+}) => {
+  const name = "Claude Code on the studio laptop in the back office beside the till";
+  await pairAnotherApp(app, name);
+  for (const zoom of [1, 1.25]) {
+    // Sized with AI Apps closed: View's zoom keys don't reach a dialog's fields.
+    await sizeWindow(app, page, { width: 960, height: 600, zoom });
+    await chooseFromMenu(app, page, "File", "AI Apps…");
+    const row = aiAppRow(dialog(), name).locator("> div").first();
+    const remove = row.getByRole("button", { name: `Remove “${name}”` });
+    // Read once AI Apps has settled (anti-pattern 19): it opens zooming in from 95%.
+    const removeBox = await settled(remove, "AI Apps' Remove for the long name");
+    const rowBox = await row.boundingBox();
+    if (rowBox === null) {
+      throw new Error(`AI Apps' row for the long name isn't drawn at zoom ${zoom}`);
+    }
+    // Wrapped: taller than its one-line minimum.
+    const minHeight = await remove.evaluate((button) =>
+      parseFloat(getComputedStyle(button).minHeight),
+    );
+    expect(removeBox.height, `Remove's height at zoom ${zoom}`).toBeGreaterThan(minHeight * 1.5);
+    // Inside its row, at most half of it.
+    expect(removeBox.x).toBeGreaterThanOrEqual(rowBox.x - 0.5);
+    expect(removeBox.x + removeBox.width).toBeLessThanOrEqual(rowBox.x + rowBox.width + 0.5);
+    expect(removeBox.width).toBeLessThanOrEqual(rowBox.width / 2 + 0.5);
+    // AI Apps inside the window and below the title bar, nothing in it scrolling sideways: dialog-fit's
+    // rules 2 and 3.
+    expect(fitFaults(await fitOf(dialog()), [2, 3]), `at zoom ${zoom}`).toEqual([]);
+    await dialog().getByRole("button", { name: "Close", exact: true }).first().click();
+    await expect(dialog()).toHaveCount(0);
+  }
 });
 
 /** Adds "Another app" called `name` in AI apps…, turned on: its own address. */
