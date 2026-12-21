@@ -51,7 +51,7 @@ import { spread } from "@webforge/tools/lib/stats";
 import { z } from "zod";
 
 /** A step main timed in an opening, with its ms. */
-export type Step = { readonly step: string; readonly ms: number };
+type Step = { readonly step: string; readonly ms: number };
 
 /** Where a line came from: its run, and the job's name. */
 export type Source = { readonly run: string; readonly job: string };
@@ -72,13 +72,13 @@ export type Work = Source & {
 const ADVICE = "give a shorter window, --os, or --max-calls";
 
 /** A step slower than this is listed, with its opening. */
-export const SLOW_MS = 200;
+const SLOW_MS = 200;
 
 /** A step slower than this is a stall (#1625's criterion). */
-export const STALL_MS = 1000;
+const STALL_MS = 1000;
 
 /** The most openings with a slow step that are listed, slowest first. */
-export const LISTED = 20;
+const LISTED = 20;
 
 const STEPS_LINE =
   /\[steps\] (.+?): Each step after Create, its ms \(and when it ended, after Create\): (.+)$/;

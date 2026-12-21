@@ -14,7 +14,7 @@ import { join } from "node:path";
 import { businessTypesIn, TEMPLATES_FOLDER } from "@webforge/tools/lib/templates";
 
 /** The module written, from the repository root. */
-export const TEMPLATE_INDEX = "packages/templates/src/template-index.ts";
+const TEMPLATE_INDEX = "packages/templates/src/template-index.ts";
 
 /** A template as the index needs it: its folder's name, its id, and its business type. */
 export type IndexedTemplate = { readonly id: string; readonly category: string | null };
@@ -93,7 +93,7 @@ export function templatesIn(root: string): IndexedTemplate[] {
 }
 
 /** Writes the index for `root`'s templates, formatted as the repository formats it. */
-export function buildTemplateIndex(root = "."): void {
+function buildTemplateIndex(root = "."): void {
   const templates = inNewSiteOrder(templatesIn(root), businessTypesIn(root));
   writeFileSync(join(root, TEMPLATE_INDEX), templateIndexModule(templates));
   // One command line: the path is the repository's own, nothing to escape.

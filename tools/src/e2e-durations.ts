@@ -71,13 +71,13 @@ import { spread } from "@webforge/tools/lib/stats";
 import { z } from "zod";
 
 /** Each system's runs to take the median over, by default. */
-export const RUNS = 10;
+const RUNS = 10;
 
 /** The most recent runs of ci.yml it looks through. */
-export const RUNS_LOOKED_AT = 100;
+const RUNS_LOOKED_AT = 100;
 
 /** The GitHub API calls it may make, by default. */
-export const MAX_CALLS = 400;
+const MAX_CALLS = 400;
 
 /** What to do when the budget would be passed. */
 const ADVICE = "give fewer --runs, or more --max-calls";
@@ -209,7 +209,7 @@ export type PartTime = {
 };
 
 /** The share of Playwright's limit a part's slowest run may take before {@link headroom} warns. */
-export const HEADROOM = 0.75;
+const HEADROOM = 0.75;
 
 /**
  * Each app part's slowest run in `times` against Playwright's limit on its system
