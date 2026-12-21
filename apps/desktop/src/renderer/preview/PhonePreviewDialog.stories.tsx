@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Toaster, toast } from "@webforge/editor-ui";
+import { toast } from "@webforge/editor-ui";
+import { StoryToaster } from "@webforge/editor-ui/stories";
 import { t } from "@webforge/i18n";
 import { useState } from "react";
 import { screen, userEvent } from "storybook/test";
@@ -37,9 +38,9 @@ export const Ready: Story = { args: { state: READY } };
 
 /**
  * Stop Phone Preview pressed, and main couldn't stop it (#2611): the dialog stays, and the notice
- * says so over it. The `Toaster` is mounted as `App.tsx` mounts it, beside the dialog's portal at
- * the window's root, with the same props, so the notice stacks as the app's does. The message is
- * the one the command gives (`preview-commands.test.ts` holds that it does, once).
+ * says so over it. `StoryToaster` mounts the `Toaster` as `App.tsx` mounts it, beside the dialog's
+ * portal at the window's root, with the same props, so the notice stacks as the app's does. The
+ * message is the one the command gives (`preview-commands.test.ts` holds that it does, once).
  */
 export const StopFailed: Story = {
   // In the app's smallest window (960 × 600), where the notice and the dialog meet.
@@ -48,7 +49,7 @@ export const StopFailed: Story = {
   render: ({ state }, { globals }) => (
     <>
       <Showing state={state} onStop={() => toast.error(t("preview.phone.stopFailed"))} />
-      <Toaster theme={globals.theme === "light" ? "light" : "dark"} />
+      <StoryToaster globals={globals} />
     </>
   ),
   play: async () => {
