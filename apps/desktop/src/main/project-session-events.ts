@@ -11,7 +11,7 @@ export type SiteStoreAccess = <T>(
 ) => Promise<T | undefined>;
 
 /**
- * What a {@link ProjectSession} tells its listeners, e.g. the backup schedule and the app's
+ * What a `ProjectSession` tells its listeners, e.g. the backup schedule and the app's
  * features (A12).
  */
 export type ProjectSessionEvents = {

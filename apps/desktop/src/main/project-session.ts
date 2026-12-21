@@ -39,16 +39,11 @@ import {
 import { dailyVersionCheck } from "./daily-version.js";
 import { setUiState, uiState } from "./editor-state.js";
 import { log, logFailure } from "./log.js";
-import type { NewSiteFill } from "./new-site.js";
+import { type NewSiteFill, newSiteStore } from "./new-site.js";
 import { failure, summarise } from "./project-results.js";
 import { type ProjectSessionEvents, type SiteStoreAccess, tell } from "./project-session-events.js";
 import { bindToSite, type SessionSite, SITE_OPERATIONS } from "./session-site.js";
-import {
-  newSiteStore,
-  type SessionStoreOptions,
-  type SessionStores,
-  sessionStores,
-} from "./session-stores.js";
+import { type SessionStoreOptions, type SessionStores, sessionStores } from "./session-stores.js";
 import { readMedia } from "./site/site-media.js";
 import { samePath, withProjectExtension } from "./site/site-paths.js";
 import { type SiteStore, storeFailure } from "./site/site-store.js";
@@ -102,8 +97,7 @@ export class ProjectSession {
   readonly #stores: SessionStores;
   readonly #writer: StorageWriter;
   readonly #cleanUpWaitMs: number;
-  /** Takes the daily version before the first change of the day; none without the option. */
-  readonly #takeDailyVersion: ((store: ProjectStore, sessionId?: string) => void) | undefined;
+  readonly #takeDailyVersion: ReturnType<typeof dailyVersionCheck> | undefined;
   /** The import the storage writer is writing to the open site's file now, holding the gate. */
   #writing: object | undefined;
   /** What a clean-up of the open site keeps for Undo and the held manifests (4.6). */
@@ -433,11 +427,7 @@ export class ProjectSession {
     }
   }
 
-  /**
-   * Holds `manifest` (a publish's documents, read as it started, 4.5) until the returned function
-   * is called: a clean-up of the open site keeps every blob it reaches, so the version saved once
-   * the publish has gone live still has them. Closing the site lets go of it.
-   */
+  /** Holds a publish's documents for Clean up until it lets go: see {@link UndoReach.hold}. */
   holdManifest(manifest: VersionManifest): () => void {
     return this.#reach.hold(manifest);
   }

@@ -1,8 +1,5 @@
 import { ProjectStore, type StagedProject, type StoredFormats } from "@webforge/storage";
-import { logFailure } from "./log.js";
-import { type NewSiteFill, newSiteImporter } from "./new-site.js";
 import { timeStep, writeTimer } from "./step-timings.js";
-import type { StorageWriter } from "./storage-writer.js";
 
 /** How a `ProjectSession` gets a site's file, each injectable for tests. */
 export type SessionStoreOptions = {
@@ -24,11 +21,9 @@ export type SessionStoreOptions = {
 };
 
 /** A `ProjectSession`'s ways to a site's file: the options' own, or the storage's. */
-export type SessionStores = {
-  readonly openStore: (path: string) => ProjectStore;
-  readonly createStore: (path: string, name: string) => ProjectStore;
-  readonly stageStore: (path: string, name: string) => StagedProject;
-};
+export type SessionStores = Required<
+  Pick<SessionStoreOptions, "openStore" | "createStore" | "stageStore">
+>;
 
 /**
  * `options`' ways to a site's file, each the storage's own where it gives none: opening with the
@@ -62,37 +57,4 @@ export function sessionStores(options: SessionStoreOptions): SessionStores {
     stageStore:
       options.stageStore ?? ((path, name) => ProjectStore.stage(path, { name, timed: timeStep })),
   };
-}
-
-/**
- * A new site's file at `path`, filled as New Site asked, if it did. A site New Site fills is
- * built and filled under a temporary name beside `path`, then moved over it (#1870): a file there
- * is replaced only by a whole new site, so a fill that fails (a damaged template image, a full
- * disk) or a crash leaves it as it was, and the temporary file goes. Its images go through
- * `writer`.
- */
-export async function newSiteStore(
-  stores: SessionStores,
-  writer: StorageWriter,
-  path: string,
-  name: string,
-  newSite?: NewSiteFill,
-): Promise<ProjectStore> {
-  if (newSite === undefined) return stores.createStore(path, name);
-  const staged = stores.stageStore(path, name);
-  try {
-    await newSite.fill({
-      store: staged.store,
-      ...newSiteImporter(writer, staged.tempPath),
-    });
-    return staged.place();
-  } catch (error) {
-    try {
-      staged.discard();
-    } catch (discardError) {
-      // The fill's own error is the one to report.
-      logFailure("Webforge could not remove a new site it couldn't make", discardError);
-    }
-    throw error;
-  }
 }

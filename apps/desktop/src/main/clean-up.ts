@@ -60,10 +60,8 @@ function noteCleanedUp(store: ProjectStore): void {
  */
 export class UndoReach {
   /**
-   * The blobs a clean-up of the open site keeps though nothing in the file names them now
-   * (Version History's Clean up, 4.6): what this opening stored or imported, what the working copy
-   * reached before its first change, and what a version read this opening (to restore) reaches.
-   * Undo can bring any of them back.
+   * What Undo can bring back: what this opening stored or imported, what the working copy reached
+   * before its first change, and what a version read this opening (to restore) reaches.
    */
   #undoable = new Set<string>();
   /**
@@ -72,7 +70,7 @@ export class UndoReach {
    * Clean up can't know what Undo needs and does nothing.
    */
   #openReach: "pending" | "taken" | "lost" = "pending";
-  /** Manifests held for later (4.5's publish), whose blobs a clean-up keeps; see {@link hold}. */
+  /** Manifests held for later (4.5's publish), whose blobs a clean-up keeps; see {@link UndoReach.hold}. */
   readonly #held = new Set<VersionManifest>();
 
   /** Keeps `hashes` while the site is open: Undo can bring back what they name. */
@@ -93,9 +91,8 @@ export class UndoReach {
   }
 
   /**
-   * What a clean-up of the open site keeps though nothing in the file names it: what Undo can
-   * bring back ({@link #undoable}) and what the held manifests reach. `undefined` when that can't
-   * be known, and then nothing is cleaned up. Inside the gate only.
+   * What a clean-up of the open site keeps now. `undefined` when that can't be known, and then
+   * nothing is cleaned up. Inside the gate only.
    */
   keep(store: ProjectStore): ReadonlySet<string> | undefined {
     const keep = new Set<string>();
@@ -130,9 +127,9 @@ export class UndoReach {
 
   /**
    * Forgets the closed site's: nothing it reached is kept for the next one, and no manifest stays
-   * held, though its publish never let go (`clean-up.test.ts`). The held set is cleared in place,
-   * as it always was: a release {@link hold} gave reads it when called, so one that comes after
-   * the close finds nothing of its own to let go of.
+   * held, though its publish never let go (`clean-up.test.ts`). A release {@link UndoReach.hold}
+   * gave reads the held set when called, so one that comes after the close finds nothing of its
+   * own to let go of.
    */
   reset(): void {
     this.#undoable = new Set();

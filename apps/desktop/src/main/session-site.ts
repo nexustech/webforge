@@ -21,7 +21,7 @@ export type SiteOperations = Readonly<
 /**
  * The open site's operations that need nothing but the site (A13), each its own module's function
  * of the site and the call's arguments. {@link SessionSite} has each without the site, and
- * {@link ProjectSession.forSession} binds each to the site of an opening, so an operation is added
+ * `ProjectSession.forSession` binds each to the site of an opening, so an operation is added
  * here once (#2418). One that needs more of the session, or does more, is written out in both.
  */
 export const SITE_OPERATIONS = {
@@ -80,16 +80,16 @@ export function bindToSite<Operations extends SiteOperations>(
 
 /**
  * The open site as one renderer's call may read or change it (R6, #663):
- * {@link ProjectSession.forSession}, the only way to its Media, its export choices and its copy as
+ * `ProjectSession.forSession`, the only way to its Media, its export choices and its copy as
  * a ZIP. Each method checks the session again, so a call that waited (for a dialog, the clipboard,
  * or an export) while a hand-off replaced the site reads and changes nothing in the new one. Each is
- * an operation of its own module on {@link ProjectSession.site} (A13): {@link SITE_OPERATIONS},
+ * an operation of its own module on `ProjectSession.site` (A13): {@link SITE_OPERATIONS},
  * and the four written out here.
  */
 export type SessionSite = BoundToSite<typeof SITE_OPERATIONS> & {
   /** The open site, or `null`. */
   current(): ProjectSummary | null;
-  /** Why the call can't use the open site now (see {@link ProjectSession.staleReason}). */
+  /** Why the call can't use the open site now (see `ProjectSession.staleReason`). */
   staleReason(): StaleReason | undefined;
   /** The site's versions and the space they take (4.6); with the session's own clean-up. */
   listVersions(): Promise<ListVersionsResult>;
