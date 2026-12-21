@@ -3,6 +3,7 @@
 // with nothing in its place.
 
 import { checkFolders as checkEach } from "@webforge/tools/lib/files";
+import { reasonNear } from "@webforge/tools/ui-strings/catalogue";
 import {
   type AstNode,
   classText,
@@ -142,13 +143,7 @@ export function findClassRuleViolations(
           continue;
         }
         const line = lineAt(node.span);
-        const around = lines.slice(Math.max(0, line - 3), line).join("\n");
-        const reason =
-          escapeWord === undefined
-            ? undefined
-            : new RegExp(`(?://|/\\*)[ \\t]*${escapeWord}[ \\t]+([^*\\n]+)`)
-                .exec(around)?.[1]
-                ?.trim();
+        const reason = escapeWord === undefined ? undefined : reasonNear(lines, line, escapeWord);
         violations.push({
           file,
           line,

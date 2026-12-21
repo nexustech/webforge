@@ -7,7 +7,7 @@ import {
   type FormSchema,
   type FormSpec,
 } from "@webforge/editor-ui";
-import { reason, t } from "@webforge/i18n";
+import { formatFacts, reason, t } from "@webforge/i18n";
 import { optionsOf } from "@webforge/i18n/components";
 import {
   DEFAULT_PORTS,
@@ -461,16 +461,16 @@ function showFor(result: ConnectionResult | undefined, form: FormActions) {
 
 /** What More Options holds while it's folded, in a few words: "SFTP · port 2222 · /site". */
 function settingsSummary(values: FileTransferValues): string {
-  return [
-    t(`publish.fileTransfer.summary.${values.protocol}`),
-    values.port.trim() === ""
-      ? undefined
-      : t("publish.fileTransfer.summary.port", { port: values.port.trim() }),
-    values.folder.trim() === "" ? undefined : values.folder.trim(),
-    values.redirectRules ? t("publish.fileTransfer.summary.redirects") : undefined,
-  ]
-    .filter((part) => part !== undefined)
-    .join(" · ");
+  return formatFacts(
+    [
+      t(`publish.fileTransfer.summary.${values.protocol}`),
+      values.port.trim() === ""
+        ? undefined
+        : t("publish.fileTransfer.summary.port", { port: values.port.trim() }),
+      values.folder.trim() === "" ? undefined : values.folder.trim(),
+      values.redirectRules ? t("publish.fileTransfer.summary.redirects") : undefined,
+    ].filter((part) => part !== undefined),
+  );
 }
 
 /** What Test connection found, in the person's words: for the list of destinations too. */

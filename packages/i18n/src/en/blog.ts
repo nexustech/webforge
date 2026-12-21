@@ -61,7 +61,8 @@ export const blog = {
   "blog.item": "post “{name}”",
   "blog.history.addedBlog": "Added a blog",
   "blog.history.editedDesign": "Edited the design of “{name}”",
-  "blog.history.inDesign": " in the design of “{name}”",
+  // What a change did, done in a design (#936), one message so a language orders it (#1754).
+  "blog.history.inDesign": "{change} in the design of “{name}”",
   "blog.history.changedPost": "Changed post settings",
   "blog.history.binding": "{item} shows the post's {field}",
   // Renaming a blog, its folder with it, and deleting it while it has no posts (#937).

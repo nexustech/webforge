@@ -106,6 +106,7 @@ const CONFIRMATIONS: ReadonlyMap<string, boolean> = new Map([
   ["dialogs-publish-outcome--replace-other-site", true],
   ["dialogs-theme-studio-your-colours--deleting-one-in-use", false],
   ["panels-media--deleting-one-in-use", false],
+  ["panels-media--deleting-one-in-shared-sections", false],
   ["panels-pages--delete-blog", false],
   ["panels-registered-versionhistory--restore-asked", false],
   ["panels-registered-versionhistory--delete-asked", true],
@@ -114,6 +115,7 @@ const CONFIRMATIONS: ReadonlyMap<string, boolean> = new Map([
   ["shell-sitewideconfirmdialog--shared-footer-element", false],
   ["shell-sitewideconfirmdialog--long-plan", false],
   ["shell-sitewideconfirmdialog--small-plan", false],
+  ["shell-sitewideconfirmdialog--few-pages", false],
   ["shell-sitewideconfirmdialog--ai-app-sets-logo", false],
 ]);
 

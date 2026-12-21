@@ -1,12 +1,12 @@
 // UI-string guard: user-facing text in editor components must come from t() (CLAUDE.md, standards §4).
 //
 // Usage (see the root "ui-strings" script):
-//   node tools/src/check-ui-strings.ts [--catalogue <folder>] <folder>...
+//   node tools/src/check-ui-strings.ts [--catalogue <folder>] [--pieces <folder>]... <folder>...
 //
 // Each check is a module of tools/src/ui-strings/, with its tests beside it; main() below runs
 // them in this order, stopping at the first that fails: nothing-to-check, hard-coded, titles,
 // empty-states, class-rules, and with `--catalogue`, app-name, quoted-names, unquoted-names,
-// name-quoters, avoided-words, unused-keys and counts. Each module's header says what it checks.
+// name-quoters, avoided-words, unused-keys and counts, and with `--pieces`, pieces. Each module's header says what it checks.
 // What several share is in syntax.ts (swc's tree), catalogue.ts and source-files.ts.
 //
 // This file has no relative imports so Node can run it directly with type stripping: it imports
@@ -47,6 +47,7 @@ import {
   foldersWithNothingToCheck,
   formatFoldersWithNothingToCheck,
 } from "@webforge/tools/ui-strings/nothing-to-check";
+import { checkPiecesFolders, failsPieces, formatPieces } from "@webforge/tools/ui-strings/pieces";
 import {
   checkCatalogueQuotes,
   formatQuotedNameViolations,
@@ -74,6 +75,7 @@ function main(): void {
   const titledProperties: string[] = [];
   const classChecked: string[] = [];
   const emptyChecked: string[] = [];
+  const piecesChecked: string[] = [];
   let catalogue: string | undefined;
   let missing = false;
   for (let index = 0; index < args.length; index += 1) {
@@ -83,7 +85,8 @@ function main(): void {
       arg === "--no-title" ||
       arg === "--no-title-property" ||
       arg === "--class-rules" ||
-      arg === "--empty-states"
+      arg === "--empty-states" ||
+      arg === "--pieces"
     ) {
       const value = args[index + 1];
       index += 1;
@@ -92,6 +95,7 @@ function main(): void {
       else if (arg === "--no-title") titled.push(value);
       else if (arg === "--class-rules") classChecked.push(value);
       else if (arg === "--empty-states") emptyChecked.push(value);
+      else if (arg === "--pieces") piecesChecked.push(value);
       else titledProperties.push(value);
     } else {
       folders.push(arg);
@@ -99,7 +103,7 @@ function main(): void {
   }
   if (folders.length === 0 || missing) {
     console.error(
-      "Usage: node tools/src/check-ui-strings.ts [--catalogue <folder>] [--no-title <folder>]... [--no-title-property <folder>]... [--class-rules <folder>]... [--empty-states <folder>]... <folder>... Run it from the repository's root, as EMPTY_STATES_LET_THROUGH's paths are from there.",
+      "Usage: node tools/src/check-ui-strings.ts [--catalogue <folder>] [--no-title <folder>]... [--no-title-property <folder>]... [--class-rules <folder>]... [--empty-states <folder>]... [--pieces <folder>]... <folder>... Run it from the repository's root, as EMPTY_STATES_LET_THROUGH's paths are from there.",
     );
     process.exitCode = 2;
     return;
@@ -115,6 +119,7 @@ function main(): void {
     { option: "--no-title-property", folders: titledProperties, keep: isTitleCheckedFile },
     { option: "--class-rules", folders: classChecked, keep: isClassCheckedFile },
     { option: "--empty-states", folders: emptyChecked, keep: isCheckedFile },
+    { option: "--pieces", folders: piecesChecked, keep: isClassCheckedFile },
     { option: "(folder)", folders, keep: isCheckedFile },
   ]);
   if (bare.length > 0) {
@@ -203,6 +208,13 @@ function main(): void {
     process.exitCode = 1;
     return;
   }
+  const pieces = checkPiecesFolders(piecesChecked, process.cwd());
+  const built = pieces.filter(failsPieces);
+  if (built.length > 0) {
+    console.error(formatPieces(built));
+    process.exitCode = 1;
+    return;
+  }
   console.log(`No hard-coded UI strings in ${folders.join(", ")}.`);
   const noTitles = [...new Set([...titled, ...titledProperties])];
   if (noTitles.length > 0) console.log(`No title attributes in ${noTitles.join(", ")}.`);
@@ -216,6 +228,12 @@ function main(): void {
       console.log(
         `  ${violation.file}:${violation.line}  ${violation.className}: ${violation.escaped}`,
       );
+    }
+  }
+  if (piecesChecked.length > 0) {
+    console.log(`No sentence in ${piecesChecked.join(", ")} is built from pieces. Let through:`);
+    for (const violation of pieces) {
+      console.log(`  ${violation.file}:${violation.line}  ${violation.escaped}`);
     }
   }
   if (catalogue !== undefined) {

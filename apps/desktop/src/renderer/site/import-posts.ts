@@ -47,6 +47,7 @@ function postOf(
   if (DATE.test(date)) entry.date = date;
   const summary = (fields.summary ?? fields.description ?? "").trim();
   if (summary !== "") entry.summary = summary.slice(0, ITEM_VALUE_MAX);
+  // pieces: tags as the site keeps them, which its pages split at commas
   const tags = tagNames(fields.tags ?? "").join(", ");
   if (tags !== "") entry.tags = tags.slice(0, ITEM_VALUE_MAX);
   return { title, entry, body: markdownToRichText(markdown) };

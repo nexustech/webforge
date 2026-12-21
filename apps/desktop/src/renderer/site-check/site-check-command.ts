@@ -1,5 +1,5 @@
 import type { ReadonlyStore } from "@webforge/history";
-import { plural, t } from "@webforge/i18n";
+import { formatFacts, plural, t } from "@webforge/i18n";
 import type { CheckReport } from "@webforge/site-check";
 import { disposers } from "../editor/disposers.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
@@ -25,7 +25,7 @@ export function siteCheckStatus(report: CheckReport): {
     ...(tips === 0 ? [] : [plural("siteCheck.count.tip", tips)]),
   ];
   const [first = t("siteCheck.button.clear")] = parts;
-  return { status: parts.length === 0 ? first : parts.join(" · "), shortStatus: first };
+  return { status: parts.length === 0 ? first : formatFacts(parts), shortStatus: first };
 }
 
 /** What Site Check's command takes besides the command registry. */

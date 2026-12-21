@@ -365,9 +365,7 @@ function editNode(
   const selectionAfter = select ? { ...current, nodeId: id, others: [] } : current;
   const site = session.history.document.getState();
   const named =
-    home === undefined || typeof home === "string"
-      ? label
-      : label + inDesign(site, home.collection);
+    home === undefined || typeof home === "string" ? label : inDesign(site, home.collection, label);
   session.edit(
     kind,
     named,

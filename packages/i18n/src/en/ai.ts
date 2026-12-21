@@ -36,9 +36,6 @@ export const ai = {
   // A plan's changes to where visitors' money or details go, and to Site Settings, first (S30).
   "ai.plan.first":
     "Check these first: they change where visitors' payments and details go, or your Site Settings.",
-  // A list cut short: '"Home", "About", … and 140 more'.
-  "ai.plan.more.one": "and {count} more",
-  "ai.plan.more.other": "and {count} more",
   // Counts: plural("ai.plan.moreRenamed", n) picks one or other (B10).
   "ai.plan.moreRenamed.one": "It renames {count} more page.",
   "ai.plan.moreRenamed.other": "It renames {count} more pages.",

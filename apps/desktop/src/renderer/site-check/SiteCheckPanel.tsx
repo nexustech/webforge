@@ -1,5 +1,5 @@
 import { Button, cn, ScrollArea } from "@webforge/editor-ui";
-import { isMessageKey, isPluralKey, plural, t } from "@webforge/i18n";
+import { formatFacts, isMessageKey, isPluralKey, plural, t } from "@webforge/i18n";
 import type { CheckReport, Finding, RuleResult } from "@webforge/site-check";
 import { ExternalLinkIcon } from "lucide-react";
 import type { ReactNode } from "react";
@@ -64,9 +64,11 @@ function helpTopicOf(result: RuleResult): HelpTopic {
 function summary(report: CheckReport): string {
   const counts = countsByLevel(report);
   if (LEVELS.every((level) => counts[level] === 0)) return t("siteCheck.allClear");
-  return LEVELS.flatMap((level) =>
-    counts[level] === 0 ? [] : [plural(`siteCheck.count.${level}`, counts[level])],
-  ).join(" · ");
+  return formatFacts(
+    LEVELS.flatMap((level) =>
+      counts[level] === 0 ? [] : [plural(`siteCheck.count.${level}`, counts[level])],
+    ),
+  );
 }
 
 /**
@@ -228,7 +230,10 @@ function RuleRow({
         <span aria-hidden className={cn("size-2 shrink-0 self-center rounded-full", DOT[status])} />
         {/* The level's own words, as its heading and the summary say them (#1164). */}
         <span className="sr-only">
-          {status === "pass" ? t("siteCheck.status.pass") : t(`siteCheck.badge.${result.level}`)}:{" "}
+          {t("ui.labelBefore", {
+            label:
+              status === "pass" ? t("siteCheck.status.pass") : t(`siteCheck.badge.${result.level}`),
+          })}{" "}
         </span>
         <span className="font-medium">{ruleText(name)}</span>
         {badge ? (

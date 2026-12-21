@@ -58,7 +58,7 @@ test.describe(() => {
 
     await page.getByRole("tab", { name: "Undo History" }).click();
     await expect(editor(page).undoSteps.first()).toHaveText(
-      "Changed Site Settings: General, Contact & hours",
+      "Changed Site Settings: General and Contact & hours",
     );
     await expect(status).toHaveText("Saved", { timeout: 10_000 });
 

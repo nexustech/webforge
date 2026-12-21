@@ -10,7 +10,7 @@ export const assistant = {
   "assistant.replying": "Replying…",
   // A link in a reply (product/14 §6.4): its address is always shown, and it opens only when clicked.
   "assistant.link.open": "Open {address} in your browser",
-  "assistant.image": "Image not shown: {alt}",
+  "assistant.image": "[Image not shown: {alt}]",
   // Main opens only a web address the reply holds (ADR 0026 §7).
   "assistant.link.refused":
     "This link can't be opened from here: copy it, then open it in your browser.",

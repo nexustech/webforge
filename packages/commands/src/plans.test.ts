@@ -147,7 +147,7 @@ describe("a plan (4.12a, AIB-6)", () => {
     expect(description).toContain("It renames the page “About us” to “Our story”.");
     // One page moved is "the page", as plural() picks it (#1754).
     expect(description).toContain("It moves the page “About us”.");
-    expect(description).toContain("It changes the Page Settings of “About us”, “Home”.");
+    expect(description).toContain("It changes the Page Settings of “About us” and “Home”.");
     // The switches that decide whether a page is found, from and to, by its title after.
     expect(description).toContain("“Home”: Hide this page from search engines, from no to yes.");
     expect(description).toContain("“Our story”: Hide in menu, from no to yes.");

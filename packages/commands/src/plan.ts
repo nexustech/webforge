@@ -46,6 +46,7 @@ export function clearedAltNote(cleared: readonly ClearedAlt[]): string {
     seen.add(place);
     places.push(place);
   }
+  // pieces: an answer to an AI app, in English
   return `A new picture cleared the alt text that described the old one, in ${places.join(", ")}. Ask the person to describe each new picture, or set it with updateFields as { mediaId, alt }.`;
 }
 

@@ -1,4 +1,4 @@
-import { cn, Select } from "@webforge/editor-ui";
+import { cn, Message, Select } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { optionsOf } from "@webforge/i18n/components";
 import {
@@ -171,16 +171,21 @@ export function StudioText({
             } as CSSProperties
           }
         >
-          {t("theme.studio.linkBefore")}{" "}
-          <span
-            className={cn(
-              "text-(--link) hover:underline",
-              theme.links.underline === "always" && "underline",
-            )}
-          >
-            {t("theme.studio.linkText")}
-          </span>{" "}
-          {t("theme.studio.linkAfter")}
+          <Message
+            k="theme.studio.sample"
+            parts={{
+              link: (
+                <span
+                  className={cn(
+                    "text-(--link) hover:underline",
+                    theme.links.underline === "always" && "underline",
+                  )}
+                >
+                  {t("theme.studio.linkText")}
+                </span>
+              ),
+            }}
+          />
         </p>
       </div>
     </div>

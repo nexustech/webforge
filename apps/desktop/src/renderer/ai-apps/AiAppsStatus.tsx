@@ -1,5 +1,5 @@
 import { Button } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { formatList, t } from "@webforge/i18n";
 import { BotIcon, ZapIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { McpApi, McpStatus } from "../../shared/ipc/mcp.js";
@@ -69,8 +69,8 @@ export function AiAppsStatus({ mcp, onOpen }: AiAppsStatusProps) {
   if (connected.length === 0 && unasked.length === 0) return null;
   const label =
     unasked.length > 0
-      ? t("aiApps.indicatorUnasked", { names: unasked.join(", ") })
-      : t("aiApps.indicator", { names: connected.join(", ") });
+      ? t("aiApps.indicatorUnasked", { names: formatList(unasked) })
+      : t("aiApps.indicator", { names: formatList(connected) });
   return (
     <Button variant="ghost" size="sm" aria-label={label} tooltip={label} onClick={onOpen}>
       {unasked.length > 0 ? (

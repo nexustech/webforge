@@ -239,6 +239,7 @@ export function ItemCssView({
                       </dd>
                       {tokens.length === 0 ? null : (
                         <dd className="text-xs text-muted-foreground">
+                          {/* pieces: a list of the theme's token names, which are code */}
                           {t("itemCss.classes.tokens", { tokens: tokens.join(", ") })}
                         </dd>
                       )}

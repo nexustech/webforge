@@ -29,6 +29,19 @@ export const shell = {
   "shell.undoSteps.count.one": "Undoes this step",
   "shell.undoSteps.count.other": "Undoes {count} steps",
   "ui.close": "Close",
+  // The last of a list's items left out, counted (#1754): formatList(names, { more: n }) ends the
+  // list with it, "“Home”, “About” and 3 more".
+  "list.more.one": "{count} more",
+  "list.more.other": "{count} more",
+  // A label with words beside it in brackets, as a language writes them (#1754): "New post (Blog)",
+  // "Close (Esc)", "Home (Home page)" read out.
+  "ui.withAside": "{label} ({aside})",
+  // Words that say what follows them, as a language marks them (#1754): "You:" before a message
+  // read out, "Must fix:" before a rule.
+  "ui.labelBefore": "{label}:",
+  // Words a screen reader says after a name, set aside as a language sets them (#1754): "Home
+  // (home page)".
+  "ui.aside": "({aside})",
   // A list's remove button, by its row's own name, so each is told apart (#1736, UI rules §8.3).
   "ui.removeNamed": "Remove “{name}”",
   // A secret field's button (#1735), by what the field holds: a toggle, pressed while it's shown,
@@ -385,7 +398,6 @@ export const shell = {
   // which joins no keys with "+": ⌘+ and ⌘−.
   "keys.plus": "Plus",
   "keys.minus": "Minus",
-  "keys.or": "or",
 
   // The Keyboard shortcuts sheet (F-ED-27): Help menu and `?`.
   "shortcuts.title": "Keyboard Shortcuts",

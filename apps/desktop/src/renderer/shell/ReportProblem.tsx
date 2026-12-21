@@ -43,6 +43,7 @@ const KEEP_AFTER_MS = 500;
 
 /** The report's text as {@link ReportProblem} copies it: the message, the version and system. */
 function reportText(text: string, info: ReportInfo): string {
+  // pieces: the person's own words, then a paragraph of details under them
   return `${text.trim()}\n\n${t("help.report.details", { version: info.version, system: info.system })}`;
 }
 

@@ -1,5 +1,5 @@
 import { en } from "./en.js";
-import { lookups } from "./lookup.js";
+import { lookups, type MessagePart, partsOf } from "./lookup.js";
 
 export { filled, lookups } from "./lookup.js";
 
@@ -94,6 +94,14 @@ export function t<K extends MessageKey>(key: K, ...[params]: ParamsArg<K>): stri
  */
 export function template(key: MessageKey): string {
   return app.template(key);
+}
+
+/**
+ * The message for `key` split at its `{placeholders}`, for one with an element inside it, which a
+ * string can't fill (#1754): editor-ui's `Message` draws it. The app's name is filled in.
+ */
+export function messageParts(key: MessageKey): MessagePart[] {
+  return partsOf(app.template(key));
 }
 
 /**

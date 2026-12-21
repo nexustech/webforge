@@ -30,6 +30,23 @@ export function filled(message: string, params: MessageParams | undefined): stri
   });
 }
 
+/** A part of a message: its words, or the name of a placeholder an element fills. */
+export type MessagePart = { readonly text: string } | { readonly placeholder: string };
+
+/**
+ * `message` split at its `{placeholders}`, in order, for a message with an element inside it (a
+ * link, a key) that a string can't fill: "See {link} before you visit." gives its words before, the
+ * placeholder `link`, and its words after. Empty words are left out.
+ */
+export function partsOf(message: string): MessagePart[] {
+  // Split at a pattern with a group, the group's matches come between the words: names at odd places.
+  return message
+    .split(PLACEHOLDER)
+    .flatMap((piece, index): MessagePart[] =>
+      index % 2 === 1 ? [{ placeholder: piece }] : piece === "" ? [] : [{ text: piece }],
+    );
+}
+
 /**
  * The plural categories a count can fall in, as `Intl.PluralRules` names them: a plural's forms
  * are its base and one of these (`pages.one`, `pages.other`), and the strings check reads them so.

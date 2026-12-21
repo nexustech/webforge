@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { HistoryEntry, HistoryState } from "@webforge/history";
+import { formatList, t } from "@webforge/i18n";
+import { userEvent, within } from "storybook/test";
 import { UndoHistoryPanel } from "./UndoHistoryPanel.js";
 
 const entry = (id: string, label: string): HistoryEntry<null> => ({
@@ -50,6 +52,33 @@ export const Empty: Story = { args: { state: state(0, []) } };
 
 /** Every step applied; the newest is current. */
 export const AllApplied: Story = {};
+
+/**
+ * Site Settings saved with three of its sections changed: one step, its sections joined as the
+ * language joins a list (#1754), as the Site Settings command names it. Its label is cut at the
+ * panel's width, so pointing at it shows it whole.
+ */
+export const SiteSettingsChanged: Story = {
+  play: async ({ canvasElement }) => {
+    await userEvent.hover(await within(canvasElement).findByText(/^Changed Site Settings/));
+    await within(canvasElement.ownerDocument.body).findByRole("tooltip");
+  },
+  args: {
+    state: state(3, [
+      ...ENTRIES.slice(0, 2),
+      entry(
+        "6",
+        t("site.settings.historySections", {
+          sections: formatList(
+            (["general", "contact", "search"] as const).map((part) =>
+              t(`site.settings.section.${part}`),
+            ),
+          ),
+        }),
+      ),
+    ]),
+  },
+};
 
 /** After undoing two steps: they stay listed, greyed, until a new edit discards them. */
 export const WithRedoableSteps: Story = { args: { state: state(3) } };
