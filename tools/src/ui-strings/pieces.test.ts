@@ -95,7 +95,7 @@ describe("sentences built from pieces in code (#1754)", () => {
       "packages/editor-ui/src",
       "packages/engine/src",
       "packages/commands/src",
-    ];
+    ].map((folder) => join(root, folder));
 
     expect(checkPiecesFolders(folders, root).filter(failsPieces)).toEqual([]);
   });
