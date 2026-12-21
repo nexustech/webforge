@@ -313,6 +313,47 @@ describe("the assistant's service (6.9a, ADR 0026)", () => {
     expect(await old.service.endpoint()).toMatchObject(priced);
   });
 
+  it("keeps no list, and no prices, from one that comes after the provider changed (#2532)", async () => {
+    const { service, fetchFn } = setUp();
+    const answer = vi.mocked(fetchFn).getMockImplementation();
+    const { promise: gate, resolve: release } = Promise.withResolvers<void>();
+    vi.mocked(fetchFn).mockImplementation(async (url, init) => {
+      await gate;
+      return answer === undefined ? new Response("", { status: 500 }) : answer(url, init);
+    });
+    // OpenRouter's list is slow; meanwhile the person picks LM Studio.
+    const late = service.models();
+    await until(() => expect(fetchFn).toHaveBeenCalled());
+    expect((await service.update({ provider: { kind: "lmstudio" } })).model).toBeNull();
+    release();
+    expect(await late).toMatchObject({ status: "ok" });
+
+    // Nothing of it was chosen, and a model of the same id has none of OpenRouter's details,
+    // so no call to LM Studio is priced at OpenRouter's rates.
+    expect((await service.status()).model).toBeNull();
+    const chosen = await service.update({ modelId: "anthropic/claude-model" });
+    expect(chosen.model).toMatchObject({ name: "anthropic/claude-model", maker: null });
+    const found = await service.endpoint();
+    expect(found.status === "ok" && found.endpoint).not.toHaveProperty("pricesUsd");
+  });
+
+  it("lets the old provider's list go on a change: no details, prices or ZDR from it (#2532)", async () => {
+    const { service } = setUp();
+    await service.update({ allowRetainingModels: true });
+    await service.models();
+    await service.update({ provider: { kind: "lmstudio" } });
+    const chosen = await service.update({ modelId: "anthropic/claude-model" });
+    expect(chosen.model).toMatchObject({ name: "anthropic/claude-model", maker: null });
+    const found = await service.endpoint();
+    expect(found.status === "ok" && found.endpoint).not.toHaveProperty("pricesUsd");
+
+    // Back on OpenRouter before its list is read again: no list says the model keeps nothing, so
+    // turning off models that may keep requests leaves none chosen (AIA-7).
+    await service.update({ provider: { kind: "openrouter" } });
+    await service.update({ modelId: "anthropic/claude-model" });
+    expect((await service.update({ allowRetainingModels: false })).model).toBeNull();
+  });
+
   it("turning off models that may keep requests clears one that may (AIA-7)", async () => {
     const { service } = setUp();
     await service.update({ allowRetainingModels: true });

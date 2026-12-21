@@ -109,11 +109,31 @@ export const emptyFile = (date: Date): AssistantFile => ({
   sites: {},
 });
 
+/**
+ * What a model list is for (#2532): the provider's whole settings, its kind and a local app's or
+ * server's address (`baseUrl`: LM Studio on another port lists other models), and *Allow models
+ * that may keep requests*, which decides which of OpenRouter's are listed. A list asked for one
+ * is kept, and preselects, only while the settings are still for the same.
+ */
+export type ListFor = Pick<AssistantFile, "provider" | "allowRetainingModels">;
+
+/** What a list asked now would be for. */
+export const listFor = ({ provider, allowRetainingModels }: AssistantFile): ListFor => ({
+  provider,
+  allowRetainingModels,
+});
+
 /** What the settings ask of the keys: the models last listed, and letting keys go. */
 export type KeysForSettings = {
-  /** The models last listed, for `update({ modelId })` to keep the chosen one's details. */
+  /**
+   * The models last listed for the provider chosen now, for `update({ modelId })` to keep the
+   * chosen one's details.
+   */
   listed(): readonly AssistantModel[];
-  /** The provider was `from` and is now another: a key given for its address alone goes. */
+  /**
+   * The provider was `from` and is now another: its list goes, and a key given for its address
+   * alone.
+   */
   leaving(from: AssistantFile["provider"]): Promise<void>;
   /** *Turn off*: ends any sign-in and deletes every kind's key. */
   forgetAll(): Promise<void>;
@@ -140,8 +160,11 @@ export type AssistantSettings = Pick<
   addCost(usd: number): Promise<AssistantStatus["month"]>;
   /** The file, with last month's spend let go. */
   read(): Promise<AssistantFile>;
-  /** Chooses `model` where none is chosen yet: a first list's tested default (§2). */
-  preselect(model: AssistantModel): Promise<void>;
+  /**
+   * Chooses `model` where none is chosen yet and the settings are still for what its list was
+   * (`asked`): a first list's tested default (§2). Whether it was chosen.
+   */
+  preselect(model: AssistantModel, asked: ListFor): Promise<boolean>;
 };
 
 /** The assistant's settings, in `options.dir`'s `assistant.json`. */
@@ -168,7 +191,15 @@ export function createAssistantSettings(options: AssistantSettingsOptions): Assi
 
   return {
     read,
-    preselect: (model) => write((file) => (file.model === null ? { ...file, model } : file)),
+    preselect: async (model, asked) => {
+      let chosen = false;
+      // Checked as it's written: settings changed since the list was asked keep their own choice.
+      await write((file) => {
+        chosen = file.model === null && sameJson(listFor(file), asked);
+        return chosen ? { ...file, model } : file;
+      });
+      return chosen;
+    },
     setEnabled: async (enabled, version) => {
       if (enabled) {
         // The consent covers where requests go now: the wording the person saw named it.

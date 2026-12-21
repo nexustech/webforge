@@ -1,9 +1,10 @@
+import { sameJson } from "@webforge/model";
 import type { AssistantApi, AssistantModel, AssistantStatus } from "../../shared/ipc/assistant.js";
 import type { AssistantService } from "../assistant-ipc.js";
 import type { CredentialStore } from "../credential-store.js";
 import { logFailure } from "../log.js";
 import { OPENROUTER_KEY, PROVIDER_KEYS, providerOf } from "./assistant-providers.js";
-import type { AssistantSettings, KeysForSettings } from "./assistant-settings.js";
+import { type AssistantSettings, type KeysForSettings, listFor } from "./assistant-settings.js";
 import { preselected } from "./models.js";
 import type { OpenRouterSignIn } from "./openrouter-sign-in.js";
 
@@ -35,7 +36,10 @@ export type AssistantKeys = Pick<
 
 /** The assistant's keys, kept in `options.credentials`. */
 export function createAssistantKeys(options: AssistantKeysOptions): AssistantKeys {
-  /** The models last listed, for `update({ modelId })` to keep the chosen one's details. */
+  /**
+   * The models last listed for the provider chosen now, for `update({ modelId })` to keep the
+   * chosen one's details: let go when the provider changes, never another provider's (#2532).
+   */
   let listed: readonly AssistantModel[] = [];
   /** The sign-in under way, whose answer keeps the key: a pasted code's ends it. */
   let signingIn: Promise<SignInResult> | null = null;
@@ -65,6 +69,8 @@ export function createAssistantKeys(options: AssistantKeysOptions): AssistantKey
   return {
     listed: () => listed,
     leaving: async (from) => {
+      // Another provider's models aren't this one's: none are listed until its list comes.
+      listed = [];
       // A server's key was given for that server: it never goes to another address.
       const { key } = providerOf(from);
       if (key?.forAddress === true) await options.credentials.delete(key.name);
@@ -117,11 +123,19 @@ export function createAssistantKeys(options: AssistantKeysOptions): AssistantKey
         options.credentials,
       );
       if (result.status !== "ok") return result;
+      // A list is kept only while the settings are still for what it was asked for (#2532). A
+      // late answer goes to the caller, whose own key drops it, and is kept nowhere.
+      const asked = listFor(file);
+      const now = await options.settings.read();
+      if (!sameJson(listFor(now), asked)) return result;
       listed = result.models;
-      // A first list preselects Webforge's tested default (§2).
+      // A first list preselects Webforge's tested default (§2), checked again as it's written.
       const first = preselected(result.models);
-      if (file.model === null && first !== null) {
-        await options.settings.preselect(first);
+      if (
+        now.model === null &&
+        first !== null &&
+        (await options.settings.preselect(first, asked))
+      ) {
         await options.changed();
       }
       return result;
