@@ -2,13 +2,13 @@ import type { FitRule } from "../fits.js";
 
 // The rounds every dialog and panel is opened in (#1433): each window size, appearance and text
 // size, and the rules checked there. Split out of dialog-fit.spec.ts (#1984). Each round runs in a
-// spec file of its own, `dialog-fit-<slug>.spec.ts` (#2739), which `dialog-fit-checks.spec.ts`
+// spec file of its own beside this one, `<slug>.spec.ts` (#2739), which `dialog-fit-checks.spec.ts`
 // checks is there.
 
 /** A round: one window size, appearance and text size, with the rules checked in it. */
 export type Round = {
   readonly name: string;
-  /** Its spec file's name: `dialog-fit-<slug>.spec.ts`, which calls `fitRound("<slug>")`. */
+  /** Its spec file's name in this folder: `<slug>.spec.ts` (`round.ts`' `fitRound`). */
   readonly slug: string;
   readonly width: number;
   readonly height: number;

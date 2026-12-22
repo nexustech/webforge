@@ -1,3 +1,4 @@
+import { basename } from "node:path";
 import { expect, test } from "@playwright/test";
 import { timeForRun } from "../budget.js";
 import { sideTab } from "../editor.js";
@@ -26,28 +27,23 @@ import { closeAll, removeFolders } from "./state.js";
 // that leaves something open relaunches the app for the next. A fault known and filed is listed
 // in KNOWN_FAULTS, which asserts that exact fault is still there until its fix removes the entry.
 //
-// Each round is a spec file of its own, `dialog-fit-<slug>.spec.ts`: CI's E2E parts are groups of
-// whole files, and the six rounds in one file took over half a part on every system (#2739). The
-// file calls `test()` itself, with what {@link fitRound} gives: Playwright places a test, in its
-// report and in the logs `pnpm e2e-durations` reads, where `test()` is called, so a call here
-// would put every round under this file's name. `dialog-fit-checks.spec.ts` checks every round
-// in ROUNDS has its file, and every file its round.
+// Each round is a spec file of its own in this folder, `<slug>.spec.ts`: CI's E2E parts are groups
+// of whole files, and the six rounds in one file took over half a part on every system (#2739).
+// Every round's file is the same: `test(...fitRound(import.meta.filename))`. It calls `test()`
+// itself because Playwright places a test, in its report and in the logs `pnpm e2e-durations`
+// reads, where `test()` is called: a call here would put every round under this file's name.
+// `dialog-fit-checks.spec.ts` checks every round in ROUNDS has its file, and every file its round.
 
 /** How many cases a round may fail to check before it stops: past that, what they share is broken. */
 const GIVE_UP_AFTER = 5;
 
-/** A round's test, for its spec file to give `test()`: `test(round.title, round.check)`. */
-export interface FitRound {
-  readonly title: string;
-  readonly check: () => Promise<void>;
-}
-
 /**
- * The round in ROUNDS whose slug is `slug`, as its spec file runs it: every case in CASES that
- * the round opens, then the title bar with its optional controls showing. Removes the folders it
- * made after the file's tests (`removeFolders`).
+ * The test of the round its spec `file` is named for (`<slug>.spec.ts`), as `test()` takes it: its
+ * title, and every case in CASES the round opens, then the title bar with its optional controls
+ * showing. Removes the folders it made after the file's tests (`removeFolders`).
  */
-export function fitRound(slug: string): FitRound {
+export function fitRound(file: string): readonly [title: string, check: () => Promise<void>] {
+  const slug = basename(file, ".spec.ts");
   const round = ROUNDS.find((each) => each.slug === slug);
   if (round === undefined) {
     throw new Error(
@@ -59,7 +55,7 @@ export function fitRound(slug: string): FitRound {
 
   const title = `every dialog and panel fits the window, ${round.name} (#1433)`;
   const check = async () => {
-    // About forty cases, each opened, measured and closed: 40 s to 3 minutes a round in CI, the
+    // About sixty cases, each opened, measured and closed: 40 s to 3 minutes a round in CI, the
     // rounds that drive each case's changes of state the longest. A round whose cases can't be
     // checked stops after GIVE_UP_AFTER of them, each given up in 10 s, well within this: Add Page
     // › Blog's case gives its click, its post's check and the switch back to Home 30 s each on CI,
@@ -177,5 +173,5 @@ export function fitRound(slug: string): FitRound {
     }
     expect(unchecked, `${round.name}: cases that couldn't be checked`).toEqual([]);
   };
-  return { title, check };
+  return [title, check];
 }

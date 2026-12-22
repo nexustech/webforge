@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { expect, type Locator, test } from "@playwright/test";
 import { type KnownFault, shown } from "./dialog-fit/cases.js";
 import { ROUNDS } from "./dialog-fit/rounds.js";
@@ -26,35 +26,32 @@ import { chooseFromMenu } from "./menus.js";
 
 test.afterAll(removeFolders);
 
-/** A round's spec file: `dialog-fit-<slug>.spec.ts`, beside this one and the Link dialog's. */
-const ROUND_FILE = /^dialog-fit-(?!checks\.|link\.)(.+)\.spec\.ts$/;
-
-test("every round in ROUNDS has one spec file, and every round file runs its own round, once (#2739)", () => {
-  const files = readdirSync(import.meta.dirname).flatMap((file) => {
-    const slug = ROUND_FILE.exec(file)?.[1];
-    return slug === undefined ? [] : [{ file, slug }];
-  });
-  const slugs = ROUNDS.map((round) => round.slug);
+test("every round in ROUNDS has one spec file, and every round file runs its own round (#2739)", () => {
+  // Each round's file is dialog-fit/<slug>.spec.ts, the same two lines in each (dialog-fit/round.ts).
+  const folder = join(import.meta.dirname, "dialog-fit");
+  const files = readdirSync(folder).filter((file) => file.endsWith(".spec.ts"));
   const wrong: string[] = [];
   for (const round of ROUNDS) {
-    if (!files.some((each) => each.slug === round.slug)) {
-      wrong.push(`${round.name} has no file: add dialog-fit-${round.slug}.spec.ts`);
+    if (!files.includes(`${round.slug}.spec.ts`)) {
+      wrong.push(`${round.name} has no file: add dialog-fit/${round.slug}.spec.ts`);
     }
   }
-  for (const { file, slug } of files) {
-    const text = readFileSync(join(import.meta.dirname, file), "utf8");
-    const calls = [...text.matchAll(/fitRound\("([^"]*)"\)/g)].map((call) => call[1]);
-    if (!slugs.includes(slug)) wrong.push(`${file} has no round in ROUNDS with the slug "${slug}"`);
-    if (!text.includes("\ntest(round.title, round.check);\n")) {
-      wrong.push(`${file} doesn't run its round: it needs test(round.title, round.check)`);
-    }
-    if (calls.length !== 1 || calls[0] !== slug) {
+  for (const file of files) {
+    if (!ROUNDS.some((round) => `${round.slug}.spec.ts` === file)) {
       wrong.push(
-        `${file} calls ${calls.length === 0 ? "no fitRound()" : calls.map((call) => `fitRound("${call}")`).join(", ")}, not only fitRound("${slug}")`,
+        `dialog-fit/${file} has no round in ROUNDS with the slug "${basename(file, ".spec.ts")}"`,
+      );
+    }
+    if (
+      !/\bfitRound\(\s*import\.meta\.filename\s*\)/.test(readFileSync(join(folder, file), "utf8"))
+    ) {
+      wrong.push(
+        `dialog-fit/${file} doesn't run its round: it needs test(...fitRound(import.meta.filename))`,
       );
     }
   }
-  expect(new Set(slugs).size, "each round's slug is its own").toBe(slugs.length);
+  const slugs = new Set(ROUNDS.map((round) => round.slug));
+  expect(slugs.size, "each round's slug is its own").toBe(ROUNDS.length);
   expect(wrong).toEqual([]);
 });
 
