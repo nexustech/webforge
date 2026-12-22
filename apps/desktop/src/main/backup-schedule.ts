@@ -1,6 +1,6 @@
 import type { Backups } from "./backups.js";
 import { logFailure } from "./log.js";
-import type { SiteStoreAccess } from "./project-session.js";
+import type { SiteStoreAccess } from "./project-session-events.js";
 
 /** How often an edited site is backed up again (1.7: every 30 min while editing). */
 const INTERVAL_MS = 30 * 60 * 1_000;

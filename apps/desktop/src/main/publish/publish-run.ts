@@ -20,7 +20,7 @@ import { failedRunResult } from "../failed-run.js";
 import { registerDomain } from "../ipc.js";
 import { logFailure } from "../log.js";
 import { createOperations, readMediaOrAbort } from "../operations.js";
-import type { SessionSite } from "../project-session.js";
+import type { SessionSite } from "../session-site.js";
 import type { SiteFonts } from "../site/site-fonts.js";
 import type { SiteStore } from "../site/site-store.js";
 import { recordUsage } from "../usage/usage.js";

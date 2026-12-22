@@ -10,6 +10,8 @@ import type {
   PrepareOutcome,
   StoreOutcome,
 } from "../shared/storage-writer-protocol.js";
+import { logFailure } from "./log.js";
+import type { SessionStores } from "./session-stores.js";
 import { timeStep, timeStepLater } from "./step-timings.js";
 import type { StorageWriter } from "./storage-writer.js";
 
@@ -72,6 +74,39 @@ export function newSiteImporter(
       }),
     discard: (prepared) => writer.discard(prepared),
   };
+}
+
+/**
+ * A new site's file at `path`, filled as New Site asked, if it did. A site New Site fills is
+ * built and filled under a temporary name beside `path`, then moved over it (#1870): a file there
+ * is replaced only by a whole new site, so a fill that fails (a damaged template image, a full
+ * disk) or a crash leaves it as it was, and the temporary file goes. Its images go through
+ * `writer`.
+ */
+export async function newSiteStore(
+  stores: Pick<SessionStores, "createStore" | "stageStore">,
+  writer: StorageWriter,
+  path: string,
+  name: string,
+  newSite?: NewSiteFill,
+): Promise<ProjectStore> {
+  if (newSite === undefined) return stores.createStore(path, name);
+  const staged = stores.stageStore(path, name);
+  try {
+    await newSite.fill({
+      store: staged.store,
+      ...newSiteImporter(writer, staged.tempPath),
+    });
+    return staged.place();
+  } catch (error) {
+    try {
+      staged.discard();
+    } catch (discardError) {
+      // The fill's own error is the one to report.
+      logFailure("Webforge could not remove a new site it couldn't make", discardError);
+    }
+    throw error;
+  }
 }
 
 /**
