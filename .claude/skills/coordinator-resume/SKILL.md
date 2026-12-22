@@ -37,7 +37,7 @@ gh pr list --base main --json number,title,isDraft,headRefOid,autoMergeRequest,l
 
 - **Ready, green, auto-merge off:** each needs a review, a re-check, or arming. Run `merge-review` on it. The pinned issue **Stuck pull requests** lists the same.
 - **Armed:** check each has someone watching for its merge, and that none is CLEAN and green but unmerged (re-arm it: `--disable-auto`, then `--auto --squash`).
-- **Merged while you were away:** check none skipped its review, that each finishing PR's issue has its `Actual days` comment, archive each item's session whose clean-up is done, and start the session of any item a merge unblocks (_While running_). A merge doesn't wake an idle session.
+- **Merged while you were away:** check none skipped its review, that each finishing PR's issue has its `Actual days` comment, archive each item's session whose clean-up is done, and start the session of any item a merge unblocks, or tell the session already planning it to build (_While running_). A merge doesn't wake an idle session.
 
 ### 5. Read where each item's session stands
 
@@ -55,7 +55,8 @@ Merges since the last report, what is waiting on them, and nothing else. If the 
 - **The owner on a phone** can't open the other sessions and sees no buttons: message the streams for them, read their transcripts to report, and write any question and its choices in plain text.
 - **A session outside the streams that opens PRs** is told the routine: its PR number to you once ready, and no auto-merge turned on by itself.
 - **Report merges together** in the next status, not one by one.
-- **Each item gets a fresh session** (`CLAUDE.md`, _Working the plan_). Start it with a short brief: the issue, "run `/item-plan`, then `/ship-pr`", and any PR in flight on the same files. Never hand an item to a session that has had one. When the item's session reports its PR merged, `Actual days` posted and its clean-up done, check those three, archive the session (never delete it), and start the stream's next item.
+- **Each item gets a fresh session** (`CLAUDE.md`, _Working the plan_). Start it with a short brief: the issue, "run `/item-plan`, then `/ship-pr`", and any PR in flight on the same files. Never hand an item to a session that has had one. When the item's session reports its PR merged, `Actual days` posted and its clean-up done, check those three, archive the session (never delete it), and start the stream's next item, or tell the session already planning it to build once its own dependencies have merged.
+- **Plan ahead in owner turns** (product owner, 2026-12-22): the app lets you start a session only in a turn the owner's own message begins. In each such turn, start the next issue of every stream whose current item has no successor session yet. Its brief: the issue, "run `/item-plan` and have it critiqued, then write no code until I tell you to build", the current item and the files it changes. After a queue move puts another issue first, tell the planning session to stop and archive it.
 
 ## Before a restart
 
