@@ -119,9 +119,10 @@ function cancelWriting(writing: { current: Writing | null }) {
 /**
  * One draft at a time of the writing help (#873), for its dialogs: `ask` starts one, asking this
  * site's question first unless the model is on this computer (ADR 0026 §4); `again` asks once
- * more; `answerSite` keeps the person's answer to the site's question. An answer for a draft that
- * has since been asked again, or closed, is dropped, and main stops waiting for it (#2660), as it
- * does for one still being written when the dialog's host goes.
+ * more, the same way; `answerSite` keeps the person's answer to the site's question. An answer
+ * for a draft that has since been asked again, or closed, is dropped, a failure included (#2582),
+ * and main stops waiting for it (#2660), as it does for one still being written when the dialog's
+ * host goes.
  */
 export function useDraft(
   api: DraftApi,
@@ -139,8 +140,10 @@ export function useDraft(
   // A host that goes while a draft is written, its dialog with it, leaves main nothing to wait for.
   useEffect(() => () => cancelWriting(writing), []);
 
-  const write = async (request: DraftRequest) => {
-    const turn = turns.current;
+  /** Whether `turn` is still the draft asked for: not asked again since, nor closed. */
+  const isAsking = (turn: number) => asking.current?.turn === turn;
+
+  const write = async (turn: number, request: DraftRequest) => {
     // One draft at a time for this hook: an earlier one's answer would be dropped.
     cancelWriting(writing);
     const mine: Writing = { api, sessionId, id: crypto.randomUUID() };
@@ -149,7 +152,26 @@ export function useDraft(
     const result = await draftOrFailure(api, sessionId, request, mine.id);
     if (writing.current === mine) writing.current = null;
     const next = stateOf(result, status?.provider);
-    if (asking.current?.turn === turn) setState(next);
+    if (isAsking(turn)) setState(next);
+  };
+
+  /**
+   * Drafts for `turn`, asking this site's question first when there's no answer for it kept in
+   * main: as a draft is asked for, and again on Try Again, so a site answer that failed to save is
+   * asked again rather than drafted without (#2738).
+   */
+  const start = async (turn: number, request: DraftRequest) => {
+    const away = status === null ? null : reachOf(status);
+    if (away === null || away.kind === "this-computer") return write(turn, request);
+    setState({ step: "writing" });
+    const consent = await api.siteConsent(sessionId).catch((error: unknown) => {
+      reportFailure("assistant.siteConsent", error);
+      return { asked: false, allowed: false };
+    });
+    if (!isAsking(turn)) return;
+    if (!consent.asked) setState({ step: "site", site: siteName, reach: away });
+    else if (!consent.allowed) setState({ step: "denied" });
+    else await write(turn, request);
   };
 
   const ask = useEffectEvent(async (request: DraftRequest, tooLong = false) => {
@@ -160,34 +182,26 @@ export function useDraft(
       setState({ step: "too-long" });
       return;
     }
-    const away = status === null ? null : reachOf(status);
-    if (away === null || away.kind === "this-computer") return write(request);
-    setState({ step: "writing" });
-    const consent = await api.siteConsent(sessionId).catch((error: unknown) => {
-      reportFailure("assistant.siteConsent", error);
-      return { asked: false, allowed: false };
-    });
-    if (asking.current?.turn !== turn) return;
-    if (!consent.asked) setState({ step: "site", site: siteName, reach: away });
-    else if (!consent.allowed) setState({ step: "denied" });
-    else await write(request);
+    await start(turn, request);
   });
 
   const again = () => {
     const current = asking.current;
-    if (current !== null) void write(current.request);
+    if (current !== null) void start(current.turn, current.request);
   };
 
   const answerSite = (allowed: boolean) => {
     const current = asking.current;
     void api.setSiteConsent(sessionId, allowed).then(
       () => {
-        if (current === null || asking.current !== current) return;
-        if (allowed) void write(current.request);
+        if (current === null || !isAsking(current.turn)) return;
+        if (allowed) void write(current.turn, current.request);
         else setState({ step: "denied" });
       },
       (error: unknown) => {
         reportFailure("assistant.siteConsent", error);
+        // An answer for a draft asked again, or closed, since: nothing to show (#2582).
+        if (current === null || !isAsking(current.turn)) return;
         setState({ step: "failed", error: "failed" });
       },
     );

@@ -4,7 +4,7 @@ id: assistant
 title: The assistant
 summary: Ask {appName}'s built-in assistant to change your site, and check, keep or undo what it changed.
 related: [settings, undo-and-history, version-history, ai-apps, what-you-get]
-updated: 2026-12-20
+updated: 2026-12-22
 status: partial
 ---
 
@@ -36,7 +36,7 @@ Each of these buttons, and **Set Limit**, waits for what it needs: until then it
 
 ## Each site asks first
 
-The first time you use the assistant on a site, {appName} asks whether to use it there, and says who will receive the site's content. Click **Use on This Site** or **Not Now**. Your answer stays on this computer, never in the site file. A model on this computer doesn't ask, because nothing leaves it.
+The first time you use the assistant on a site, {appName} asks whether to use it there, and says who will receive the site's content. Click **Use on This Site** or **Not Now**. Your answer stays on this computer, never in the site file. A model on this computer doesn't ask, because nothing leaves it. If your answer can't be kept, a rewrite or draft says so: click **Try Again** to be asked again.
 
 **Stop Using on This Site**, at the top of the panel, takes your yes back. **Use on This Site** gives it again.
 

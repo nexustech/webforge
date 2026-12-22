@@ -1,16 +1,24 @@
 // @vitest-environment happy-dom
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { DraftRequest, DraftResult } from "../../shared/ipc/assistant.js";
+import type { AssistantStatus, DraftRequest, DraftResult } from "../../shared/ipc/assistant.js";
+import { setFailureLog } from "../log.js";
+import { FAKE_STATUS } from "../testing/fake-assistant.js";
 import { type DraftApi, useDraft } from "./use-draft.js";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  setFailureLog(undefined);
+});
 
 const SESSION = "1c2d3e4f-5a6b-4c7d-8e9f-a0b1c2d3e4f5";
 const REWRITE: DraftRequest = { kind: "rewrite", how: "shorter", text: "We bake every day." };
 
-/** A draft hook on calls whose drafts answer only when a test says, and what it was asked. */
-function setUp() {
+/**
+ * A draft hook on calls whose drafts answer only when a test says, and what it was asked. With no
+ * status, the draft is asked for at once, with no site question first.
+ */
+function setUp(status: AssistantStatus | null = null) {
   const answers: ((result: DraftResult) => void)[] = [];
   const api: DraftApi = {
     status: vi.fn(() => new Promise<never>(() => undefined)),
@@ -25,8 +33,7 @@ function setUp() {
     ),
     cancelDraft: vi.fn(async () => null),
   };
-  // No status yet: the draft is asked for at once, with no site question first.
-  const hook = renderHook(() => useDraft(api, SESSION, "Rise Bakery", null));
+  const hook = renderHook(() => useDraft(api, SESSION, "Rise Bakery", status));
   /** The id main was given for the `n`th draft. */
   const idOf = (n: number) => vi.mocked(api.draft).mock.calls[n]?.[2];
   return { api, hook, answers, idOf };
@@ -85,5 +92,159 @@ describe("a draft's Cancel (#2660)", () => {
     const [cancelled] = vi.mocked(api.cancelDraft).mock.invocationCallOrder;
     const [, second] = vi.mocked(api.draft).mock.invocationCallOrder;
     expect(cancelled).toBeLessThan(second ?? 0);
+  });
+});
+
+type SiteAnswer = Awaited<ReturnType<DraftApi["siteConsent"]>>;
+
+const NOT_ASKED: SiteAnswer = { asked: false, allowed: false };
+const ALLOWED: SiteAnswer = { asked: true, allowed: true };
+
+/**
+ * A draft hook on a model away from this computer (OpenRouter), so a draft asks this site's
+ * question first. Each read of the site's answer, and each save of one, waits for the test: one
+ * held promise per call, in the order they were made.
+ */
+function setUpAway() {
+  const { api, hook, answers } = setUp(FAKE_STATUS);
+  const reads: PromiseWithResolvers<SiteAnswer>[] = [];
+  vi.mocked(api.siteConsent).mockImplementation(() => {
+    const read = Promise.withResolvers<SiteAnswer>();
+    reads.push(read);
+    return read.promise;
+  });
+  const saves: PromiseWithResolvers<null>[] = [];
+  vi.mocked(api.setSiteConsent).mockImplementation(() => {
+    const save = Promise.withResolvers<null>();
+    saves.push(save);
+    return save.promise;
+  });
+  const failures = vi.fn(async () => null);
+  setFailureLog(failures);
+  /** Asks for a draft, and answers its read of the site with `answer`. */
+  const ask = async (answer: SiteAnswer = NOT_ASKED) => {
+    await act(async () => {
+      void hook.result.current.ask(REWRITE);
+    });
+    await act(async () => reads.at(-1)?.resolve(answer));
+  };
+  return { api, hook, answers, reads, saves, failures, ask };
+}
+
+const QUESTION = {
+  step: "site",
+  site: "Rise Bakery",
+  reach: { kind: "openrouter", maker: "Example AI" },
+};
+
+describe("the answer to this site's question, for the turn it was asked in (#2582)", () => {
+  it("shows nothing from a failed save once the dialog was closed and opened again", async () => {
+    const { hook, saves, failures, ask } = setUpAway();
+    await ask();
+    expect(hook.result.current.state).toEqual(QUESTION);
+    act(() => hook.result.current.answerSite(true));
+    act(() => hook.result.current.close());
+    await ask();
+
+    await act(async () => saves[0]?.reject(new Error("The settings couldn't be saved")));
+    // The new opening's own question, not a failure it never asked about.
+    expect(hook.result.current.state).toEqual(QUESTION);
+    expect(failures).toHaveBeenCalledWith("assistant.siteConsent", expect.any(String));
+  });
+
+  it("shows nothing from a failed save once the dialog was closed", async () => {
+    const { hook, saves, failures, ask } = setUpAway();
+    await ask();
+    act(() => hook.result.current.answerSite(true));
+    act(() => hook.result.current.close());
+
+    await act(async () => saves[0]?.reject(new Error("The settings couldn't be saved")));
+    expect(hook.result.current.state).toEqual(QUESTION);
+    expect(failures).toHaveBeenCalledTimes(1);
+  });
+
+  it("still shows a failed save in the opening that asked", async () => {
+    const { hook, saves, ask } = setUpAway();
+    await ask();
+    act(() => hook.result.current.answerSite(true));
+
+    await act(async () => saves[0]?.reject(new Error("The settings couldn't be saved")));
+    expect(hook.result.current.state).toEqual({ step: "failed", error: "failed" });
+  });
+
+  it("shows no earlier opening's no in the next one", async () => {
+    const { hook, saves, ask } = setUpAway();
+    await ask();
+    act(() => hook.result.current.answerSite(false));
+    act(() => hook.result.current.close());
+    await ask();
+
+    await act(async () => saves[0]?.resolve(null));
+    expect(hook.result.current.state).toEqual(QUESTION);
+  });
+});
+
+describe("Try Again after the site's answer failed to save (#2738)", () => {
+  /** Asks, answers the site's question with `allowed`, and has the save fail. */
+  async function failedAnswer(allowed: boolean) {
+    const away = setUpAway();
+    await away.ask();
+    act(() => away.hook.result.current.answerSite(allowed));
+    await act(async () => away.saves[0]?.reject(new Error("The settings couldn't be saved")));
+    expect(away.hook.result.current.state).toEqual({ step: "failed", error: "failed" });
+    return away;
+  }
+
+  it("asks this site's question again after a yes that wasn't kept, drafting nothing", async () => {
+    const { api, hook, reads } = await failedAnswer(true);
+    act(() => hook.result.current.again());
+    expect(hook.result.current.state).toEqual({ step: "writing" });
+    expect(reads).toHaveLength(2);
+
+    await act(async () => reads[1]?.resolve(NOT_ASKED));
+    expect(hook.result.current.state).toEqual(QUESTION);
+    expect(api.draft).not.toHaveBeenCalled();
+  });
+
+  it("asks this site's question again after a no that wasn't kept", async () => {
+    const { api, hook, reads } = await failedAnswer(false);
+    act(() => hook.result.current.again());
+
+    await act(async () => reads[1]?.resolve(NOT_ASKED));
+    expect(hook.result.current.state).toEqual(QUESTION);
+    expect(api.draft).not.toHaveBeenCalled();
+  });
+
+  it("drafts if main kept the yes after all, without asking twice", async () => {
+    const { api, hook, reads } = await failedAnswer(true);
+    act(() => hook.result.current.again());
+
+    await act(async () => reads[1]?.resolve(ALLOWED));
+    expect(api.draft).toHaveBeenCalledTimes(1);
+    expect(hook.result.current.state).toEqual({ step: "writing" });
+  });
+
+  it("drafts again after a draft's own failure, the site's yes kept", async () => {
+    const { api, hook, answers, reads, ask } = setUpAway();
+    await ask(ALLOWED);
+    await act(async () => answers[0]?.({ status: "offline" }));
+    expect(hook.result.current.state).toMatchObject({ step: "failed", error: "offline" });
+
+    act(() => hook.result.current.again());
+    await act(async () => reads[1]?.resolve(ALLOWED));
+    expect(api.draft).toHaveBeenCalledTimes(2);
+  });
+
+  it("drops Try Again's read of the site once the dialog was closed and opened again", async () => {
+    const { api, hook, reads, ask } = await failedAnswer(true);
+    act(() => hook.result.current.again());
+    act(() => hook.result.current.close());
+    await ask();
+    expect(reads).toHaveLength(3);
+
+    // Try Again's read answers last, with a yes: the new opening asks its question, and drafts nothing.
+    await act(async () => reads[1]?.resolve(ALLOWED));
+    expect(hook.result.current.state).toEqual(QUESTION);
+    expect(api.draft).not.toHaveBeenCalled();
   });
 });
