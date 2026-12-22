@@ -6,7 +6,7 @@
 
 ## Context
 
-The product owner adopted custom components on 7 Dec 2026 (MO-7). A person or an AI writes a component in TypeScript and React, and the export writes it as static HTML, with no React in the site (MO-9). An AI may write one, behind the check, the hidden view, the review card and trusted code (MO-10). The build comes after the first beta sessions (MO-11).
+The product owner adopted custom components on 7 Dec 2026 (MO-7). A person or an AI writes a component in TypeScript and React, and the export writes it as static HTML, with no React in the site (MO-9). An AI may write one, behind the check, the hidden view, the review card and trusted code (MO-10). The build comes after the first beta sessions (MO-11) (before the beta since 22 Dec 2026, PH6-22).
 
 Three of the project's rules stand in the way, and none of them is relaxed:
 
