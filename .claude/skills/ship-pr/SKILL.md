@@ -86,4 +86,4 @@ Once the coordinating session has turned auto-merge on, start a background check
 - On the PR that finished the item, comment on the issue exactly `Actual days: <n>`, with nothing after it. Context goes in a separate comment before it.
 - Delete the branch locally and on GitHub, after checking its tip is the PR's merged head. Never delete `main`, a branch with an open PR, or a branch another open PR targets as its base.
 - Remove the worktree if nothing uses it and it has no uncommitted changes; `git worktree prune`.
-- Back to an up-to-date `main`. If the PR finished the item, tell the coordinating session the PR merged, `Actual days` is posted and the clean-up is done, then stop: it archives this session and starts the next item in a fresh one. Otherwise go on to the item's next PR.
+- Back to an up-to-date `main`. If the PR finished the item, tell the coordinating session the PR merged, `Actual days` is posted and the clean-up is done, then stop: it archives this session and starts the next item in a fresh one, or tells the session already planning it to build. Otherwise go on to the item's next PR.
