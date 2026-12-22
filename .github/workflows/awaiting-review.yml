@@ -6,7 +6,9 @@ name: Awaiting merge review
 # Auto-fix wakes a stream only when CI fails, so a green PR could sit unseen: on 28 Nov 2026 three
 # sat for eight hours.
 # - An open, ready PR into `main` with auto-merge off and its CI green on its head gets the label
-#   `awaiting merge review` and, once per head, a comment saying so.
+#   `awaiting merge review`. No comment goes on the PR: one could wake its session through Auto-fix
+#   for nothing, so the label and the pinned issue are the signal (#2723; product owner, 21 Dec
+#   2026).
 # - It loses the label once auto-merge is on, it goes back to draft or closes, or a new push starts
 #   CI again.
 # `tools/src/awaiting-review.ts` decides and acts. This runs it when a CI run starts or finishes and
@@ -19,7 +21,8 @@ name: Awaiting merge review
 # when the run that woke it was started by a fork's pull request. That is why it checks out `main`
 # (the branch chosen, on "Run workflow"), never the pull request's code, and reads nothing from the
 # run that woke it: the script reads numbers, SHAs and dates from GitHub's API and passes them to
-# `gh` as arguments, never through a shell; the token can do no more than label and comment.
+# `gh` as arguments, never through a shell. The script only adds and takes off labels; the job's
+# `issues: write` and `pull-requests: write` are what labels need through the issues API.
 on:
   workflow_run:
     # Each by its `name:`, which must match.
@@ -74,7 +77,7 @@ jobs:
       - name: Install the tools' dependencies
         run: pnpm install --frozen-lockfile --filter @webforge/tools --prod --ignore-scripts
 
-      - name: Label and comment
+      - name: Label
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

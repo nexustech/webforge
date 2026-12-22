@@ -132,7 +132,7 @@ jobs:
       cancel-in-progress: false
     permissions:
       contents: read
-      # Labels and comments on the PRs green with auto-merge off.
+      # Labels on the PRs green with auto-merge off.
       pull-requests: write
       actions: read
       issues: write

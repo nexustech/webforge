@@ -3,11 +3,9 @@ import type { Gh } from "@webforge/tools/lib/gh";
 import { describe, expect, it } from "vitest";
 import {
   type CiRun,
-  comment,
   flagAwaitingReview,
   isCandidate,
   LABEL,
-  marker,
   type PullRequest,
   parseArgs,
   passedAt,
@@ -76,32 +74,24 @@ describe("when CI passed on a head", () => {
 describe("the plan", () => {
   const passed = new Map([[1, "2026-11-29T11:00:00Z"]]);
 
-  it("labels a green PR and comments once for its head", () => {
-    const first = plan({ open: [pr(1)], labelled: [], passed, commented: new Map() });
-    expect(first.add).toEqual([1]);
-    expect(first.comment.map((p) => p.number)).toEqual([1]);
-    expect(first.remove).toEqual([]);
+  it("labels a green PR once", () => {
+    const first = plan({ open: [pr(1)], labelled: [], passed });
+    expect(first).toMatchObject({ add: [1], remove: [] });
 
-    // The next run finds the label and the comment, and changes nothing.
-    const again = plan({
-      open: [pr(1, { labels: LABELLED })],
-      labelled: [],
-      passed,
-      commented: new Map([[1, new Set([HEAD])]]),
-    });
-    expect(again).toMatchObject({ add: [], comment: [], remove: [] });
+    // The next run finds the label, and changes nothing.
+    const again = plan({ open: [pr(1, { labels: LABELLED })], labelled: [], passed });
+    expect(again).toMatchObject({ add: [], remove: [] });
     expect(again.waiting.map((p) => p.number)).toEqual([1]);
   });
 
-  it("comments again when a new head passes, keeping the label", () => {
+  it("keeps the label, changing nothing, when a new head passes", () => {
     const changes = plan({
       open: [pr(1, { labels: LABELLED, headRefOid: NEW_HEAD })],
       labelled: [1],
       passed,
-      commented: new Map([[1, new Set([HEAD])]]),
     });
     expect(changes).toMatchObject({ add: [], remove: [] });
-    expect(changes.comment.map((p) => p.head)).toEqual([NEW_HEAD]);
+    expect(changes.waiting.map((p) => p.number)).toEqual([1]);
   });
 
   it("takes the label off once auto-merge is on, it's a draft or its CI runs again", () => {
@@ -118,9 +108,8 @@ describe("the plan", () => {
         [1, "2026-11-29T11:00:00Z"],
         [2, "2026-11-29T11:00:00Z"],
       ]),
-      commented: new Map(),
     });
-    expect(changes).toMatchObject({ add: [], comment: [], remove: [1, 2, 3], waiting: [] });
+    expect(changes).toMatchObject({ add: [], remove: [1, 2, 3], waiting: [] });
   });
 
   it("takes it off a PR that closed, merged or left main, found by search alone", () => {
@@ -128,7 +117,6 @@ describe("the plan", () => {
       open: [pr(1, { labels: LABELLED })],
       labelled: [7, 1, 5],
       passed,
-      commented: new Map(),
     });
     expect(changes.add).toEqual([]);
     expect(changes.remove).toEqual([5, 7]);
@@ -140,7 +128,6 @@ describe("the plan", () => {
       open: [pr(1), pr(2, { labels: LABELLED, isDraft: true })],
       labelled: [1],
       passed,
-      commented: new Map(),
     });
     expect(changes).toMatchObject({ add: [1], remove: [2] });
   });
@@ -154,29 +141,12 @@ describe("the plan", () => {
         [2, "2026-11-29T09:00:00Z"],
         [3, "2026-11-29T09:00:00Z"],
       ]),
-      commented: new Map(),
     });
     expect(changes.waiting.map((p) => p.number)).toEqual([2, 3, 1]);
   });
 });
 
 describe("what it writes", () => {
-  it("comments with the short head and a marker found again by the full one", () => {
-    const body = comment(HEAD);
-    expect(body.startsWith(marker(HEAD))).toBe(true);
-    expect(body).toContain("CI passed on `aaaaaaa`, with auto-merge off.");
-    expect(body).toContain(LABEL);
-  });
-
-  it("says whose move it is now that a PR is sent for review while CI runs (#1921)", () => {
-    const body = comment(HEAD);
-    // Sent already, as a rule: its stream says it's green, or sends it if it hasn't yet.
-    expect(body).toContain(
-      "Its stream tells the coordinating session it's green, or sends it for its merge review if it hasn't yet.",
-    );
-    expect(body).not.toContain("waits for its merge review");
-  });
-
   it("says how long in hours and minutes", () => {
     expect(waited("2026-11-29T11:59:30Z", NOW)).toBe("0 min");
     expect(waited("2026-11-29T11:15:00Z", NOW)).toBe("45 min");
@@ -192,7 +162,6 @@ describe("what it writes", () => {
           number: 12,
           title: "fix(a|b): @someone's \\ change",
           url: "https://github.com/o/r/pull/12",
-          head: HEAD,
           passedAt: "2026-11-29T11:50:00Z",
         },
       ],
@@ -219,14 +188,13 @@ describe("the command line", () => {
 });
 
 /**
- * A `gh` that answers the reads from `open`, `labelled`, `runs` (by head) and `comments` (heads
- * already commented, by PR), fails the writes `failing` matches, and records every write.
+ * A `gh` that answers the reads from `open`, `labelled` and `runs` (by head), fails the writes
+ * `failing` matches, and records every other call as a write.
  */
 function fakeGh(state: {
   open: PullRequest[];
   labelled?: number[];
   runs?: Record<string, CiRun[]>;
-  comments?: Record<number, string[]>;
   failing?: RegExp;
 }): { gh: Gh; writes: string[] } {
   const writes: string[] = [];
@@ -240,11 +208,6 @@ function fakeGh(state: {
       const head = args[args.indexOf("--commit") + 1] ?? "";
       return JSON.stringify(state.runs?.[head] ?? []);
     }
-    const comments = /^api repos\/\{owner\}\/\{repo\}\/issues\/(\d+)\/comments --paginate/.exec(
-      line,
-    );
-    if (comments)
-      return (state.comments?.[Number(comments[1])] ?? []).map((h) => `${h}\n`).join("");
     if (state.failing?.test(line)) throw new Error("HTTP 404: Not Found\nmore detail");
     writes.push(line.split("\n")[0] ?? "");
     return "";
@@ -255,7 +218,7 @@ function fakeGh(state: {
 describe("flagging the pull requests on GitHub", () => {
   const green = { [HEAD]: [run("2026-11-29T11:00:00Z", "completed", "success")] };
 
-  it("creates the label, labels, comments and takes labels off", () => {
+  it("creates the label, labels and takes labels off", () => {
     const { gh, writes } = fakeGh({
       open: [pr(1), pr(2, { isDraft: true, labels: LABELLED }), pr(3, { autoMergeRequest: {} })],
       labelled: [9],
@@ -265,13 +228,38 @@ describe("flagging the pull requests on GitHub", () => {
     expect(writes).toEqual([
       `label create ${LABEL} --color fbca04 --description CI passed, auto-merge off: its merge review, or auto-merge once reviewed --force`,
       `api -X POST repos/{owner}/{repo}/issues/1/labels -f labels[]=${LABEL}`,
-      `api -X POST repos/{owner}/{repo}/issues/1/comments -f body=${marker(HEAD)}`,
       "api -X DELETE repos/{owner}/{repo}/issues/2/labels/awaiting%20merge%20review",
       "api -X DELETE repos/{owner}/{repo}/issues/9/labels/awaiting%20merge%20review",
     ]);
     expect(result.lines).toContain(`Done: label #1 "${LABEL}".`);
     expect(result.lines).toContain("#1 is green with auto-merge off: CI passed 30 min ago.");
     expect(result.section).toContain("| [#1](https://github.com/o/r/pull/1) PR 1 | 30 min |");
+  });
+
+  it("labels and lists a green PR without a comment, and unlabels it once armed or closed (#2723)", () => {
+    // A comment could wake the PR's session through Auto-fix for nothing: the label and the
+    // pinned issue are the signal. No call of any kind reaches a PR's comments.
+    const green1 = fakeGh({ open: [pr(1)], runs: green });
+    const result = flagAwaitingReview({ dryRun: false, now: NOW }, green1.gh);
+    expect(green1.writes.filter((write) => write.includes("/labels"))).toEqual([
+      `api -X POST repos/{owner}/{repo}/issues/1/labels -f labels[]=${LABEL}`,
+    ]);
+    expect(result.section).toContain("| [#1](https://github.com/o/r/pull/1) PR 1 | 30 min |");
+    expect(green1.writes.some((write) => write.includes("comments"))).toBe(false);
+
+    // Auto-merge turned on, then the PR closed (found by search alone): the label comes off.
+    const armed = fakeGh({
+      open: [pr(1, { labels: LABELLED, autoMergeRequest: {} })],
+      runs: green,
+    });
+    flagAwaitingReview({ dryRun: false, now: NOW }, armed.gh);
+    const closed = fakeGh({ open: [], labelled: [1], runs: green });
+    flagAwaitingReview({ dryRun: false, now: NOW }, closed.gh);
+    for (const { writes } of [armed, closed]) {
+      expect(writes).toEqual([
+        "api -X DELETE repos/{owner}/{repo}/issues/1/labels/awaiting%20merge%20review",
+      ]);
+    }
   });
 
   it("changes nothing on a dry run, and says what it would do", () => {
@@ -281,18 +269,13 @@ describe("flagging the pull requests on GitHub", () => {
     expect(result.lines).toEqual([
       `Would make sure the label "${LABEL}" exists.`,
       `Would label #1 "${LABEL}".`,
-      "Would comment on #1: CI passed on aaaaaaa.",
       `Would take "${LABEL}" off #4.`,
       "#1 is green with auto-merge off: CI passed 30 min ago.",
     ]);
   });
 
-  it("doesn't comment twice on a head, and says when nothing waits", () => {
-    const labelledGreen = fakeGh({
-      open: [pr(1, { labels: LABELLED })],
-      runs: green,
-      comments: { 1: [HEAD] },
-    });
+  it("changes nothing for a PR already labelled, and says when nothing waits", () => {
+    const labelledGreen = fakeGh({ open: [pr(1, { labels: LABELLED })], runs: green });
     expect(flagAwaitingReview({ dryRun: false, now: NOW }, labelledGreen.gh).lines).toEqual([
       "#1 is green with auto-merge off: CI passed 30 min ago.",
     ]);
@@ -323,7 +306,7 @@ describe("flagging the pull requests on GitHub", () => {
     const { lines } = flagAwaitingReview({ dryRun: false, now: NOW }, gh);
     expect(lines[0]).toMatch(/^::warning::Couldn't make sure the label/);
     expect(writes.some((write) => write.includes("/labels "))).toBe(false);
-    expect(writes.some((write) => write.includes("/comments"))).toBe(true);
+    expect(writes).toEqual([]);
   });
 
   it("refuses what GitHub gives in a shape it doesn't expect", () => {
