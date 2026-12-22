@@ -48,19 +48,18 @@ const WEBSOCKET_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
  */
 function acceptWebSocket(key: string, socket: Duplex): void {
   const accept = createHash("sha1").update(`${key}${WEBSOCKET_GUID}`).digest("base64");
-  socket.write(
-    [
-      "HTTP/1.1 101 Switching Protocols",
-      "Upgrade: websocket",
-      "Connection: Upgrade",
-      `Sec-WebSocket-Accept: ${accept}`,
-      "",
-      "",
-    ].join("\r\n"),
-  );
+  const answer = [
+    "HTTP/1.1 101 Switching Protocols",
+    "Upgrade: websocket",
+    "Connection: Upgrade",
+    `Sec-WebSocket-Accept: ${accept}`,
+    "",
+    "",
+  ].join("\r\n");
   const greeting = Buffer.from(SERVED_GREETING);
   // A final text frame (0x81), unmasked as a server's are, its length in the one byte under 126.
-  socket.write(Buffer.concat([Buffer.from([0x81, greeting.length]), greeting]));
+  const frame = Buffer.concat([Buffer.from([0x81, greeting.length]), greeting]);
+  socket.write(Buffer.concat([Buffer.from(answer), frame]));
 }
 
 /** An exported site served over http on this computer, as a host would serve it. */

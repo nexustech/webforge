@@ -97,22 +97,6 @@ export type OutsideRequests = {
  */
 const NOT_A_FILE = /^(?!(?:file|data|blob|about):)/;
 
-/**
- * Every WebSocket address. Playwright routes WebSockets apart from requests: `context.route` never
- * sees one (#2647).
- */
-const A_WEBSOCKET = /^wss?:/;
-
-/**
- * The origin a WebSocket's handshake goes to, `http:` for `ws:` and `https:` for `wss:`: a socket to
- * `ws://127.0.0.1:<port>` is one to the site served at `http://127.0.0.1:<port>`.
- */
-function handshakeOrigin(url: string): string {
-  const address = new URL(url);
-  address.protocol = address.protocol === "wss:" ? "https:" : "http:";
-  return address.origin;
-}
-
 /** Whether a test is running: Playwright's `test.info()` answers only inside one (#2563). */
 function inTest(): boolean {
   try {
@@ -246,36 +230,41 @@ export const test = base.extend<
       // The served sites this test's pages have asked for: still the site itself once the test has
       // closed its server, while a page may yet ask it for a late image or font.
       const own = new Set<string>();
-      await context.route(NOT_A_FILE, async (route) => {
-        const url = route.request().url();
-        const { origin } = new URL(url);
-        // A site the worker serves is the site itself. Any other address on this computer is
-        // blocked too: a visitor's has no dev server at localhost:5173.
+      // A site the worker serves is the site itself. Any other address on this computer is blocked
+      // too: a visitor's has no dev server at localhost:5173.
+      const isOwn = (origin: string) => {
         if (isServedOrigin(origin)) own.add(origin);
-        if (own.has(origin)) {
-          await route.fallback();
-          return;
-        }
-        const request = { url, method: route.request().method() };
+        return own.has(origin);
+      };
+      const record = (request: OutsideRequest) => {
         if (!allowed.some((match) => match(request))) left.push(request);
-        // A request made as the test ends can reach here as its page closes, when aborting it
-        // throws: the request is recorded, and there's nothing left to stop.
-        await route.abort().catch(() => undefined);
-      });
-      await context.routeWebSocket(A_WEBSOCKET, async (socket) => {
-        const url = socket.url();
-        const origin = handshakeOrigin(url);
-        if (isServedOrigin(origin)) own.add(origin);
-        if (own.has(origin)) {
-          socket.connectToServer();
-          return;
-        }
-        const request = { url, method: "WEBSOCKET" };
-        if (!allowed.some((match) => match(request))) left.push(request);
-        // Never connected to its server, it never leaves the computer. Recorded before it's closed:
-        // closing one opened as its page closes throws, with nothing left to stop.
-        await socket.close().catch(() => undefined);
-      });
+      };
+      // Requests and WebSockets are routed apart: `context.route` never sees a socket (#2647).
+      await Promise.all([
+        context.route(NOT_A_FILE, async (route) => {
+          const url = route.request().url();
+          if (isOwn(new URL(url).origin)) {
+            await route.fallback();
+            return;
+          }
+          record({ url, method: route.request().method() });
+          // A request made as the test ends can reach here as its page closes, when aborting it
+          // throws: the request is recorded, and there's nothing left to stop.
+          await route.abort().catch(() => undefined);
+        }),
+        context.routeWebSocket(/^wss?:/, async (socket) => {
+          const url = socket.url();
+          // Its handshake's origin: `ws://127.0.0.1:<port>` is the site at `http://127.0.0.1:<port>`.
+          if (isOwn(new URL(url.replace(/^ws/, "http")).origin)) {
+            socket.connectToServer();
+            return;
+          }
+          record({ url, method: "WEBSOCKET" });
+          // Never connected to its server, it never leaves the computer. Closing one opened as its
+          // page closes throws: it's recorded, and there's nothing left to stop.
+          await socket.close().catch(() => undefined);
+        }),
+      ]);
       const take = (match: (request: OutsideRequest) => boolean = () => true) => {
         const taken = left.filter(match);
         left = left.filter((request) => !match(request));
