@@ -220,7 +220,7 @@ function QuickStartBody({
         )}
       </div>
       <DialogFooter className="items-center">
-        <Button type="button" variant="link" className="mr-auto px-0" onClick={onChooseTemplate}>
+        <Button type="button" variant="link" className="mr-auto" onClick={onChooseTemplate}>
           {t("quickStart.chooseTemplate")}
         </Button>
         {/* Other actions, Cancel, then Back beside the primary, the pair people step with (#1444). */}

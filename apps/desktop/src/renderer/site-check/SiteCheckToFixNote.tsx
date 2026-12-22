@@ -16,7 +16,7 @@ export function SiteCheckToFixNote({
   return (
     <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
       <span>{plural("siteCheck.report.toFix", count)}</span>
-      <Button variant="link" className="h-auto p-0" onClick={onShow}>
+      <Button variant="link" className="-my-1" onClick={onShow}>
         {t("siteCheck.report.show")}
       </Button>
     </p>
