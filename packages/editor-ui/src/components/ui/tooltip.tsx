@@ -183,7 +183,8 @@ export function WithTooltip({
     : tooltipRoot.root;
   const open = !none && tooltipRoot.open;
   const description = useId();
-  // Radix's own defaults where none is given: an `undefined` it would take as a value.
+  // Left out where not given (`exactOptionalPropertyTypes` lets no `undefined` through), so
+  // `TooltipContent`'s own defaults apply: above, 4 px away.
   const placement = {
     ...(side === undefined ? {} : { side }),
     ...(sideOffset === undefined ? {} : { sideOffset }),

@@ -76,7 +76,7 @@ export const LONG_NAMES = {
 /**
  * A long step's label, for the long state of a list of steps (#1754, #2707, #2708): Site Settings
  * saved with three of its sections changed, its sections joined as the language joins a list, as
- * the Site Settings command names it.
+ * the Site Settings command names it (`savedLabel` in `site-settings/settings-form.ts`).
  */
 export const longStepLabel = (): string =>
   t("site.settings.historySections", {

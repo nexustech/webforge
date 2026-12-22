@@ -177,6 +177,7 @@ const MARK_ICON = "mr-1 inline size-3.5 align-[-2px]";
  */
 function LayerName({ row }: { readonly row: TreeRow }) {
   const { layer } = row;
+  const whole = layer.name === undefined ? layer.kind : `${layer.name} ${layer.kind}`;
   return (
     <span
       className={cn(
@@ -219,10 +220,7 @@ function LayerName({ row }: { readonly row: TreeRow }) {
           <SparklesIcon aria-hidden className={MARK_ICON} />
         </Mark>
       )}
-      <WithTooltip
-        tooltip={layer.name === undefined ? layer.kind : `${layer.name} ${layer.kind}`}
-        whenCut
-      >
+      <WithTooltip tooltip={whole} whenCut>
         <span className="min-w-0 truncate">
           {layer.name === undefined ? (
             layer.kind

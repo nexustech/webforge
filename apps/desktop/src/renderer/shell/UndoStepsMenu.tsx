@@ -20,8 +20,11 @@ import { COMMAND_IDS } from "./command-ids.js";
 /** How many of the latest steps the menu lists; the Undo History panel lists them all. */
 const UNDO_STEPS_SHOWN = 10;
 
-/** From a step's right edge to the menu's outside: the menu's padding (`p-1`) and its border. */
-const MENU_EDGE = 5;
+/**
+ * How far a step's tooltip opens from the step: past the menu's padding and border (`p-1` and 1 px,
+ * editor-ui's `menuStyles.content`), then a tooltip's usual 4 px.
+ */
+const TOOLTIP_OFFSET = 9;
 
 /** Props of {@link UndoStepsMenu}. */
 export type UndoStepsMenuProps = {
@@ -76,16 +79,14 @@ export function UndoStepsMenu({ state: store, undoTo }: UndoStepsMenuProps) {
       <DropdownMenuContent align="start" className="w-64">
         <DropdownMenuLabel>{t("shell.undoSteps.title")}</DropdownMenuLabel>
         {steps.map((entry, index) => (
-          // A long step (Site Settings' sections, #1754) is cut at the menu's width, which can't
-          // grow: its tooltip says it whole, on pointing and as the arrow keys reach it (#2708).
-          // Beside the menu, clear of its edge (the row's 4 px inset and the border), so it covers
-          // none of the steps the pointer moves to next.
+          // A long step (#1754) is cut at the menu's width, which can't grow: its tooltip says it
+          // whole, on pointing and on the arrow keys' focus, beside the menu, covering no step (#2708).
           <WithTooltip
             key={entry.id}
             tooltip={entry.label}
             whenCut
             side="right"
-            sideOffset={MENU_EDGE + 4}
+            sideOffset={TOOLTIP_OFFSET}
           >
             <DropdownMenuItem
               // Everything above the step in focus goes with it.

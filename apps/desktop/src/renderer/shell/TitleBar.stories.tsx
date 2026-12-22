@@ -425,12 +425,6 @@ export const UndoSteps: Story = {
   },
 };
 
-/** Waits for the tooltip that says the long step whole, beside the menu (#2708). */
-const longStepTooltip = async (canvasElement: HTMLElement) => {
-  const tooltip = await within(canvasElement.ownerDocument.body).findByRole("tooltip");
-  await expect(tooltip).toHaveTextContent(longStepLabel());
-};
-
 /**
  * The long step pointed at (#2708): cut at the menu's width, which can't grow, it shows whole in
  * a tooltip beside the menu, clear of the steps above and below it.
@@ -439,7 +433,8 @@ export const UndoStepsLongStep: Story = {
   ...UndoSteps,
   play: async ({ canvasElement }) => {
     await userEvent.hover(await openUndoSteps(canvasElement));
-    await longStepTooltip(canvasElement);
+    const tooltip = await within(canvasElement.ownerDocument.body).findByRole("tooltip");
+    await expect(tooltip).toHaveTextContent(longStepLabel());
   },
 };
 

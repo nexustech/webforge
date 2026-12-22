@@ -15,10 +15,8 @@ export function ScrollArea({
       {...props}
     >
       {/* Focusable, so keyboard users can scroll it even when it holds no controls (WCAG 2.1.1).
-          Radix wraps the content in a `display: table` box, which grows to its widest row rather
-          than letting a long label end in an ellipsis at the edge (#2707); a block is the
-          viewport's width, and content wider than it still scrolls sideways under a horizontal
-          `ScrollBar`. */}
+          Its content a block, not Radix's table, which grows to the widest row: a long label ends
+          in "…" at the edge (#2707), and wider content still scrolls under a `ScrollBar`. */}
       <ScrollAreaPrimitive.Viewport
         data-slot="scroll-area-viewport"
         tabIndex={0}
