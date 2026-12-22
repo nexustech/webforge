@@ -4,7 +4,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import type { Layer } from "../editor/layers.js";
 import { SIDE_DEFAULT_WIDTH, SIDE_MIN_PX } from "../shell/narrow-window.js";
 import { canvasPointerForTest } from "../testing/fixtures.js";
-import { LayersPanel, type LayersPanelActions } from "./LayersPanel.js";
+import { LayersPanel, type LayersPanelActions, type LayersPanelProps } from "./LayersPanel.js";
 
 const layer = (id: string, kind: string, extra: Partial<Layer> = {}): Layer => ({
   id,
@@ -29,6 +29,15 @@ const actions: LayersPanelActions = {
   remove: noop,
 };
 
+/** The panel in a frame as wide as the left column is at `width`. */
+function inColumn(width: number | string) {
+  return (args: LayersPanelProps) => (
+    <div className="h-72 border border-border-strong bg-panel" style={{ width }}>
+      <LayersPanel {...args} />
+    </div>
+  );
+}
+
 const meta = {
   title: "Panels/Layers",
   component: LayersPanel,
@@ -49,14 +58,7 @@ const meta = {
     canvas: canvasPointerForTest(),
   },
   // In a panel-sized frame, as the left column first draws it.
-  render: (args) => (
-    <div
-      className="h-72 border border-border-strong bg-panel"
-      style={{ width: SIDE_DEFAULT_WIDTH }}
-    >
-      <LayersPanel {...args} />
-    </div>
-  ),
+  render: inColumn(SIDE_DEFAULT_WIDTH),
 } satisfies Meta<typeof LayersPanel>;
 
 export default meta;
@@ -133,11 +135,7 @@ export const Empty: Story = { args: { layers: [], selectedId: null } };
  * toolbar's "…" menu, shown open, and nothing in the toolbar is cut.
  */
 export const Narrowest: Story = {
-  render: (args) => (
-    <div className="h-72 border border-border-strong bg-panel" style={{ width: SIDE_MIN_PX }}>
-      <LayersPanel {...args} />
-    </div>
-  ),
+  render: inColumn(SIDE_MIN_PX),
   play: async ({ canvasElement }) => {
     const toolbar = within(canvasElement).getByRole("toolbar", { name: "Layer actions" });
     await waitFor(() => expect(cutOffIn(toolbar)).toEqual([]));

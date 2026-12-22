@@ -123,12 +123,14 @@ export function LayersPanel({
   // arrow), go into "…".
   const toolbar = useRef<HTMLDivElement>(null);
   const folded = useFitLevel(toolbar, 1) >= 1;
-  // Rename chosen from "…" starts once the menu has closed, so the focus goes to the name field,
-  // not back to "…".
-  const renameFromMenu = useMenuDialog<"rename">(() => {
+  /** Renames the element selected now, from a menu (the right-click one, or "…"). */
+  const renameSelected = () => {
     const id = latestSelected();
     if (id !== null) setRenaming(id);
-  });
+  };
+  // Rename chosen from "…" starts once the menu has closed, so the focus goes to the name field,
+  // not back to "…".
+  const renameFromMenu = useMenuDialog<"rename">(renameSelected);
 
   const events: LayerRowEvents = {
     click,
@@ -376,10 +378,7 @@ export function LayersPanel({
         <Menu
           at={menuAt}
           onClose={() => setMenuAt(null)}
-          onRename={() => {
-            const id = latestSelected();
-            if (id !== null) setRenaming(id);
-          }}
+          onRename={renameSelected}
           onCloseFocus={focusSelected}
         />
       )}

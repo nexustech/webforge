@@ -363,7 +363,7 @@ const STEADY_MS = 5_000;
 
 /** `side`'s column, its edge and its width now. */
 function column(page: Page, side: "left" | "right") {
-  const region = side === "left" ? editor(page).left : editor(page).right;
+  const region = editor(page)[side];
   return {
     edge: page.getByRole("separator", { name: `Resize the ${side} panels`, exact: true }),
     width: async () => (await region.boundingBox())?.width ?? 0,
@@ -393,35 +393,16 @@ export async function narrowestColumn(page: Page, side: "left" | "right"): Promi
 
 /**
  * Widens `side`'s column with its edge's arrow key until it's `wide` px or as wide as it goes (its
- * 360 px maximum, or the canvas's least), and gives its width: the layout a case found, put back
- * for the cases after it ({@link narrowestColumn} gives the width it had).
+ * 360 px maximum, or the canvas's least): the layout a case found, put back for the cases after it
+ * ({@link narrowestColumn} gives the width it had). A press past the maximum does nothing.
  */
-export async function widenColumn(
-  page: Page,
-  side: "left" | "right",
-  wide: number,
-): Promise<number> {
+export async function widenColumn(page: Page, side: "left" | "right", wide: number): Promise<void> {
   const { edge, width } = column(page, side);
   await edge.focus();
   const wider = side === "left" ? "ArrowRight" : "ArrowLeft";
-  let now = await width();
-  for (let step = 0; step < 40 && now < wide - 1; step++) {
+  for (let step = 0; step < 40 && (await width()) < wide - 1; step++) {
     await page.keyboard.press(wider);
-    let next = await width();
-    if (next <= now) {
-      // Drawn two frames on, at the latest: still no wider, it's as wide as it goes.
-      await page.evaluate(
-        () =>
-          new Promise<void>((resolve) =>
-            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-          ),
-      );
-      next = await width();
-      if (next <= now) break;
-    }
-    now = next;
   }
-  return now;
 }
 
 /**

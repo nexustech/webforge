@@ -907,7 +907,7 @@ describe("LayersPanel's toolbar at the side column's narrowest (#2729)", () => {
     // The column widened: the three come back, and "…" goes.
     widths.clientWidth = 300;
     const toolbar = screen.getByRole("toolbar", { name: "Layer actions" });
-    act(() => observers.resize(toolbar));
+    observers.resize(toolbar);
     expect(screen.getByRole("button", { name: "Rename" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Expand all" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "More layer actions" })).toBeNull();
