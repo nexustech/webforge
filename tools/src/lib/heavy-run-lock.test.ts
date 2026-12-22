@@ -992,11 +992,12 @@ describe("runClaimed with a first step (#2722)", () => {
       first: {
         command: process.execPath,
         args: [PROBE_PNPM, "static"],
-        // It waits for the step's record a while before it looks, so a step started alongside
-        // it, rather than after it, is seen.
+        // It waits for the step's record a while (under a second: well beyond a spawn and a write,
+        // well within the test's budget) before it looks, so a step started alongside it, rather
+        // than after it, is seen.
         state: async () => {
           const record = join(cwd, "probe.json");
-          for (let waited = 0; waited < 2_000 && !existsSync(record); waited += 50) {
+          for (let waited = 0; waited < 750 && !existsSync(record); waited += 50) {
             await new Promise((done) => setTimeout(done, 50));
           }
           seen.push(existsSync(record));
