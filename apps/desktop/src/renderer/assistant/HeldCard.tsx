@@ -1,4 +1,4 @@
-import { Button } from "@webforge/editor-ui";
+import { Button, RoomFor } from "@webforge/editor-ui";
 import { plural, reason, t } from "@webforge/i18n";
 import { useId } from "react";
 
@@ -96,7 +96,13 @@ export function HeldCard({ held, links, outcome, applying, onApply, onDiscard }:
           unavailable={applying && reason("assistant.held.applying.reason")}
           onClick={onApply}
         >
-          {applying ? t("assistant.held.applying") : t("assistant.held.apply")}
+          {/* As wide as the longer label, whichever it shows, so neither button moves (#2717). */}
+          <RoomFor
+            room={applying ? t("assistant.held.apply") : t("assistant.held.applying")}
+            className="text-center"
+          >
+            {applying ? t("assistant.held.applying") : t("assistant.held.apply")}
+          </RoomFor>
         </Button>
       </div>
     </section>

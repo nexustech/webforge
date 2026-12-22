@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { userEvent, within } from "storybook/test";
 import { type FindGroup, FindReplacePanel } from "./FindReplacePanel.js";
 
 // Find and Replace's panel (6.2): what was found, by page, and what was typed.
@@ -79,6 +80,24 @@ type Story = StoryObj<typeof meta>;
 
 /** Five matches in three places, each with the text around it and its own Replace. */
 export const Found: Story = {};
+
+/**
+ * The bottom panel as wide as it is in a 960 × 600 window (#2707): each match is cut short beside
+ * its Replace, which stays in view, and pointing at one shows it whole.
+ */
+export const FoundInANarrowWindow: Story = {
+  decorators: [
+    (Story) => (
+      <div className="h-full w-[20rem] border-r border-border">
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    await userEvent.hover(within(canvasElement).getByRole("button", { name: /^About us · Text/ }));
+    await within(canvasElement.ownerDocument.body).findByRole("tooltip");
+  },
+};
 
 /** Typed, but not anywhere in the site. */
 export const NothingFound: Story = {

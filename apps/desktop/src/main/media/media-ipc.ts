@@ -3,7 +3,8 @@ import { MAX_MEDIA_FILES, mediaChannels, mediaInternalChannels } from "../../sha
 import type { MediaImportResult } from "../../shared/ipc-contract.js";
 import type { CallsFeature } from "../app-feature.js";
 import { registerDomain } from "../ipc.js";
-import type { ProjectSession, SessionSite } from "../project-session.js";
+import type { ProjectSession } from "../project-session.js";
+import type { SessionSite } from "../session-site.js";
 import { recordUsage } from "../usage/usage.js";
 import { staleFailure, withSite } from "../with-site.js";
 import { importMediaFiles } from "./media-import.js";

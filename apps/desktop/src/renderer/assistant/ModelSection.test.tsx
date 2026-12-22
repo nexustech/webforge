@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describedText } from "@webforge/test-utils";
+import { Profiler } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AssistantApi, AssistantModel, AssistantStatus } from "../../shared/ipc/assistant.js";
 import { FAKE_MODEL, FAKE_STATUS } from "../testing/fake-assistant.js";
@@ -212,8 +213,8 @@ describe("the model list's Try Again (#2666)", () => {
     provider: { kind: "lmstudio", baseUrl: "http://192.168.1.101:1234/v1", onLocalNetwork: true },
   };
 
-  /** The section, its list answered in turn by each of `answers`: a code, or the models. */
-  function failing(status: AssistantStatus, ...answers: (string | AssistantModel[])[]) {
+  /** Main for the section: its list answered in turn by each of `answers`, a code or the models. */
+  function answering(...answers: (string | AssistantModel[])[]) {
     let release: () => void = () => undefined;
     const api = {
       models: vi.fn<AssistantApi["models"]>(async () => {
@@ -228,8 +229,14 @@ describe("the model list's Try Again (#2666)", () => {
       update: vi.fn<AssistantApi["update"]>(),
       setKey: vi.fn<AssistantApi["setKey"]>(),
     };
+    return { api, release: () => release() };
+  }
+
+  /** The section, its list answered in turn by each of `answers`: a code, or the models. */
+  function failing(status: AssistantStatus, ...answers: (string | AssistantModel[])[]) {
+    const { api, release } = answering(...answers);
     render(<ModelSection status={status} api={api} onStatus={vi.fn()} />);
-    return { api, release: () => release(), user: userEvent.setup({ delay: null }) };
+    return { api, release, user: userEvent.setup({ delay: null }) };
   }
 
   for (const [code, status, message] of [
@@ -263,6 +270,39 @@ describe("the model list's Try Again (#2666)", () => {
     const again = await screen.findByRole("button", { name: "Try Again" });
     expect(screen.getByRole("alert").textContent).toMatch(/didn't answer/);
     expect(api.models).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(document.activeElement).toBe(again));
+  });
+
+  it("moves the focus to Try Again pressed before the first failure's effects ran (#2716)", async () => {
+    const { api, release } = answering("offline", "offline");
+    // Pressed between the commit that draws Try Again and its effects. Shown on React 19.3.1: the
+    // compiled run (ADR 0010) leaves those effects to the scheduler, so such a press comes first;
+    // the uncompiled run flushes them with the commit (a child's update in it is sync), so there
+    // this passes either way. A React that flushed them with every commit would make it pass on the
+    // old code too.
+    const pressed = new Promise<void>((done) => {
+      let once = false;
+      const committed = () => {
+        if (once) return;
+        const button = screen.queryByRole("button", { name: "Try Again" });
+        if (button === null) return;
+        once = true;
+        void Promise.resolve().then(() => {
+          fireEvent.click(button);
+          done();
+        });
+      };
+      render(
+        <Profiler id="model-section" onRender={committed}>
+          <ModelSection status={NEARBY} api={api} onStatus={vi.fn()} />
+        </Profiler>,
+      );
+    });
+    await pressed;
+    expect(api.models).toHaveBeenCalledTimes(2);
+    release();
+
+    const again = await screen.findByRole("button", { name: "Try Again" });
     await waitFor(() => expect(document.activeElement).toBe(again));
   });
 

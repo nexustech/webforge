@@ -1,5 +1,5 @@
 import type { IpcMain } from "electron";
-import type { ProjectSessionEvents } from "./project-session.js";
+import type { ProjectSessionEvents } from "./project-session-events.js";
 
 /**
  * A feature of the app (A12): the IPC calls it handles, what it does as a site opens, is saved and

@@ -9,7 +9,7 @@ import { failedRunResult } from "../failed-run.js";
 import { registerDomain } from "../ipc.js";
 import { log, logFailure } from "../log.js";
 import { createOperations, readMediaOrAbort } from "../operations.js";
-import type { SessionSite } from "../project-session.js";
+import type { SessionSite } from "../session-site.js";
 import { recordUsage } from "../usage/usage.js";
 
 /** Native dialogs, injected so the handler can be tested without Electron. */

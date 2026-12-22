@@ -184,3 +184,13 @@ auditConfig:
     - GHSA-9239-v992-p74f
     - GHSA-5qxq-cgm8-6j7r
     - GHSA-343g-5v7x-x325
+    # plist before 5.0.1 can be made to exhaust its memory by a small binary property list whose
+    # shared object references point back at each other (GHSA-rwwr-mcmf-whxp, high, 6 Nov 2026;
+    # #2728, 22 Dec 2026). The fault is in parseBinary, the binary property-list parser, which
+    # first appears in the 4.x and 5.x rewrite. The lockfile's plist is 3.1.0, which reads and
+    # writes XML property lists only: it has no binary parser at all, so the code the advisory is
+    # about isn't there. It is reached only through electron-builder (app-builder-lib pins 3.1.0;
+    # @electron/osx-sign and @electron/universal ask for ^3), at packaging time, on the app's own
+    # Info.plist and entitlements, never on a file from a user or the network, and the app doesn't
+    # ship it. Remove this once app-builder-lib takes plist 5.0.1 or later.
+    - GHSA-rwwr-mcmf-whxp
