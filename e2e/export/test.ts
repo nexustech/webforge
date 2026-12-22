@@ -63,7 +63,10 @@ export function firstPagesOfThisWorker(): readonly (string | undefined)[] {
   return firstPages;
 }
 
-/** A request a test's page made to an address outside the computer, which was blocked (#1983). */
+/**
+ * A request a test's page made to an address outside the computer, which was blocked (#1983): its
+ * method is `WEBSOCKET` for a WebSocket the page opened (#2647).
+ */
 type OutsideRequest = { readonly url: string; readonly method: string };
 
 /**
@@ -93,6 +96,22 @@ export type OutsideRequests = {
  * come to the test's process.
  */
 const NOT_A_FILE = /^(?!(?:file|data|blob|about):)/;
+
+/**
+ * Every WebSocket address. Playwright routes WebSockets apart from requests: `context.route` never
+ * sees one (#2647).
+ */
+const A_WEBSOCKET = /^wss?:/;
+
+/**
+ * The origin a WebSocket's handshake goes to, `http:` for `ws:` and `https:` for `wss:`: a socket to
+ * `ws://127.0.0.1:<port>` is one to the site served at `http://127.0.0.1:<port>`.
+ */
+function handshakeOrigin(url: string): string {
+  const address = new URL(url);
+  address.protocol = address.protocol === "wss:" ? "https:" : "http:";
+  return address.origin;
+}
 
 /** Whether a test is running: Playwright's `test.info()` answers only inside one (#2563). */
 function inTest(): boolean {
@@ -213,6 +232,9 @@ export const test = base.extend<
   ],
   // Every test blocks what would leave the computer, and fails if a page asked for any it didn't
   // take (#1983): before, four specs each blocked it in their own way and the rest didn't at all.
+  // WebSockets too, by the same rule (#2647). Playwright routes a socket by replacing the page's
+  // `WebSocket`, in each page and frame loaded after this fixture has run, which is every one a test
+  // opens; a socket opened from a Web Worker isn't routed, and exported sites start none.
   // A spec that routes for itself (consent-served's stand-in for Google) answers first, as
   // Playwright tries the newest route first. After failureReport, so it ends first: a test this
   // fails still gets that report. A test that failed for another reason has them attached and in
@@ -239,6 +261,20 @@ export const test = base.extend<
         // A request made as the test ends can reach here as its page closes, when aborting it
         // throws: the request is recorded, and there's nothing left to stop.
         await route.abort().catch(() => undefined);
+      });
+      await context.routeWebSocket(A_WEBSOCKET, async (socket) => {
+        const url = socket.url();
+        const origin = handshakeOrigin(url);
+        if (isServedOrigin(origin)) own.add(origin);
+        if (own.has(origin)) {
+          socket.connectToServer();
+          return;
+        }
+        const request = { url, method: "WEBSOCKET" };
+        if (!allowed.some((match) => match(request))) left.push(request);
+        // Never connected to its server, it never leaves the computer. Recorded before it's closed:
+        // closing one opened as its page closes throws, with nothing left to stop.
+        await socket.close().catch(() => undefined);
       });
       const take = (match: (request: OutsideRequest) => boolean = () => true) => {
         const taken = left.filter(match);
