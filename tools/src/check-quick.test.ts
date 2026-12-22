@@ -5,10 +5,8 @@ import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { describe, expect, it, vi } from "vitest";
 import type { TestSpecification, Vitest } from "vitest/node";
 import {
-  argsOf,
   CONFIGS,
   changedSinceMain,
-  exceptFolder,
   nulSeparated,
   planQuickCheck,
   readsFromDisk,
@@ -148,9 +146,13 @@ describe("runQuickCheck (#1472)", () => {
     const calls: Call[] = [];
     const lines: string[] = [];
     let clock = 0;
+    let staticRuns = 0;
     const run: Steps = {
       changed: () => changed,
-      staticChecks: () => outcome.static ?? true,
+      staticChecks: () => {
+        staticRuns++;
+        return outcome.static ?? true;
+      },
       tests: async (config, selection) => {
         calls.push({ config, selection });
         return outcome.tests ?? true;
@@ -160,7 +162,7 @@ describe("runQuickCheck (#1472)", () => {
       log: (line) => lines.push(line),
       now: () => (clock += 1000),
     };
-    return { run, calls, lines };
+    return { run, calls, lines, staticRuns: () => staticRuns };
   }
 
   it("runs the related tests and the touched workspaces' disk-reading ones, on source only", async () => {
@@ -205,6 +207,21 @@ describe("runQuickCheck (#1472)", () => {
     expect(await runQuickCheck(run)).toBe(false);
     expect(calls).toEqual([]);
     expect(lines.join("\n")).toContain("Failed: static checks");
+  });
+
+  it("skips the static checks, saying so, when they passed before the claim (#2722)", async () => {
+    const { run, calls, lines, staticRuns } = steps(["tools/src/a.ts"], { static: false });
+    expect(await runQuickCheck(run, true)).toBe(true);
+    expect(staticRuns()).toBe(0);
+    expect(calls).toHaveLength(1);
+    expect(lines.join("\n")).toContain("[quick] Static checks skipped (--static-checked)");
+    expect(lines.join("\n")).toContain("Passed: static checks skipped, tests");
+  });
+
+  it("runs the static checks once without --static-checked", async () => {
+    const { run, staticRuns } = steps(["tools/src/a.ts"]);
+    expect(await runQuickCheck(run)).toBe(true);
+    expect(staticRuns()).toBe(1);
   });
 
   it("stops after the first config whose tests fail", async () => {
@@ -407,43 +424,4 @@ describe("vitestRun (#1472)", () => {
     ).toBe(false);
     expect(calls.closed).toBe(1);
   });
-});
-
-describe("argsOf (#2366)", () => {
-  it("reads the changed files and each --except folder, in any order", () => {
-    expect(argsOf(["--except", "tools/", "a.ts", "--except", "e2e", "b.ts"])).toEqual({
-      files: ["a.ts", "b.ts"],
-      except: ["tools/", "e2e"],
-    });
-    expect(argsOf([])).toEqual({ files: [], except: [] });
-  });
-
-  it("refuses --except without its folder", () => {
-    expect(() => argsOf(["a.ts", "--except"])).toThrow("--except needs a folder");
-    expect(() => argsOf(["--except", "--except", "x"])).toThrow("--except needs a folder");
-  });
-});
-
-describe("exceptFolder (#2366)", () => {
-  const root = resolve("/repo");
-
-  it.each(["tools", "tools/", "./tools", "tools\\", ".\\tools\\"])(
-    "reads %s as tools/",
-    (folder) => {
-      expect(exceptFolder(root, folder)).toBe("tools/");
-    },
-  );
-
-  it("keeps a folder inside one", () => {
-    expect(exceptFolder(root, "apps/desktop")).toBe("apps/desktop/");
-  });
-
-  it.each(["..", "../other", ".", ""])(
-    "refuses %s, outside the repository or all of it",
-    (folder) => {
-      expect(() => exceptFolder(root, folder)).toThrow(
-        "--except takes a folder inside the repository",
-      );
-    },
-  );
 });

@@ -1,13 +1,18 @@
-import { existsSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { EventEmitter } from "node:events";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { describe, expect, it } from "vitest";
 import { planOfArgs } from "./scaffold.js";
 import {
   changedIn,
+  checkRun,
   inPlace,
   isScratchTree,
   leftTrees,
+  onInterrupt,
   spawnOf,
   TRIALS,
   type TrySteps,
@@ -29,38 +34,41 @@ function recording(codes: (command: string) => number = () => 0) {
       return codes(line);
     },
     changed: () => ["apps/desktop/src/main/app-features.ts", "tools/new.ts"],
+    check: async (root, files) => {
+      const line = `${root}: check ${files.join(" ")}`;
+      ran.push(line);
+      return codes(line);
+    },
     log: (line) => logged.push(line),
   };
   return { steps, ran, logged, removed: () => removed };
 }
 
 describe("tryScaffolds (#2366)", () => {
-  it("writes each scaffold in the tree, then checks what they wrote and changed", () => {
+  it("writes each scaffold in the tree, then checks what they wrote and changed", async () => {
     const { steps, ran, removed } = recording();
-    expect(tryScaffolds(steps)).toBe(true);
+    expect(await tryScaffolds(steps)).toBe(true);
     expect(ran).toHaveLength(TRIALS.length + 1);
     expect(ran[0]).toBe("/trial: node tools/src/scaffold.ts area Trialarea");
-    expect(ran.at(-1)).toBe(
-      "/trial: node tools/src/check-quick.ts --except tools/ apps/desktop/src/main/app-features.ts tools/new.ts",
-    );
+    expect(ran.at(-1)).toBe("/trial: check apps/desktop/src/main/app-features.ts tools/new.ts");
     expect(removed()).toBe(1);
   });
 
-  it("fails, and checks nothing, when a scaffold refuses", () => {
+  it("fails, and checks nothing, when a scaffold refuses", async () => {
     const { steps, ran, logged, removed } = recording((line) => (line.includes("panel") ? 1 : 0));
-    expect(tryScaffolds(steps)).toBe(false);
-    expect(ran.some((line) => line.includes("check-quick"))).toBe(false);
+    expect(await tryScaffolds(steps)).toBe(false);
+    expect(ran.some((line) => line.includes(": check "))).toBe(false);
     expect(logged.at(-1)).toContain("pnpm scaffold panel");
     expect(removed()).toBe(1);
   });
 
-  it("fails when the check fails, and still removes its tree", () => {
-    const { steps, removed } = recording((line) => (line.includes("check-quick") ? 1 : 0));
-    expect(tryScaffolds(steps)).toBe(false);
+  it("fails when the check fails, and still removes its tree", async () => {
+    const { steps, removed } = recording((line) => (line.includes(": check ") ? 1 : 0));
+    expect(await tryScaffolds(steps)).toBe(false);
     expect(removed()).toBe(1);
   });
 
-  it("removes its tree when a step throws", () => {
+  it("removes its tree when a step throws", async () => {
     const { steps, removed } = recording();
     const throwing: TrySteps = {
       ...steps,
@@ -68,8 +76,75 @@ describe("tryScaffolds (#2366)", () => {
         throw new Error("git failed");
       },
     };
-    expect(() => tryScaffolds(throwing)).toThrow("git failed");
+    await expect(tryScaffolds(throwing)).rejects.toThrow("git failed");
     expect(removed()).toBe(1);
+  });
+});
+
+describe("onInterrupt (#2722)", () => {
+  const stopping = (childRunning: boolean) => {
+    const target = new EventEmitter();
+    const done: string[] = [];
+    onInterrupt(target, {
+      childRunning: () => childRunning,
+      remove: () => done.push("removed"),
+      log: (line) => done.push(line),
+      exit: (code) => done.push(`exit ${code}`),
+    });
+    return { target, done };
+  };
+
+  it("removes the tree and ends while no child runs, as while it waits for the machine", () => {
+    const { target, done } = stopping(false);
+    target.emit("SIGINT");
+    expect(done).toEqual(["[scaffolds] Stopped (Ctrl+C).", "removed", "exit 130"]);
+  });
+
+  it("leaves it to the child while one runs, which ends, and `finally` removes the tree", () => {
+    const { target, done } = stopping(true);
+    target.emit("SIGINT");
+    expect(done).toEqual([]);
+  });
+});
+
+describe("checkRun (#2722)", () => {
+  const tempDir = tempDirFactory("webforge-check-run-");
+  const context = {
+    env: { npm_execpath: "/pnpm/bin/pnpm.cjs" },
+    platform: "linux" as const,
+    nodePath: "/usr/bin/node",
+    log: () => {},
+  };
+
+  it("takes the tree's static checks first, unclaimed, then its tests without them", () => {
+    const run = checkRun("/trial", ["a.ts", "b c.ts"], context);
+    expect(run).toMatchObject({
+      run: "try-scaffolds",
+      cwd: "/trial",
+      command: "/usr/bin/node",
+      args: ["tools/src/check-quick.ts", "--except", "tools/", "a.ts", "b c.ts"],
+      first: {
+        command: "/usr/bin/node",
+        args: ["/pnpm/bin/pnpm.cjs", "run", "check:static"],
+        passedArgs: [
+          "tools/src/check-quick.ts",
+          "--except",
+          "tools/",
+          "a.ts",
+          "b c.ts",
+          "--static-checked",
+        ],
+      },
+    });
+  });
+
+  it("reads the state of the tree, not of this checkout", async () => {
+    const tree = tempDir();
+    expect(spawnSync("git", ["init", "-q"], { cwd: tree }).status).toBe(0);
+    const { first } = checkRun(tree, [], context);
+    const before = await first?.state();
+    writeFileSync(join(tree, "new.ts"), "export {};\n");
+    expect(await first?.state()).not.toBe(before);
   });
 });
 
@@ -185,6 +260,10 @@ describe("ci.yml's scaffolds", () => {
     "tools/src/try-scaffolds.ts",
     "tools/src/check-quick.ts",
     "tools/src/lib/text-edits.ts",
+    // What it claims the machine through, and how the quick check reads its arguments (#2722).
+    "tools/src/lib/heavy-run-lock.ts",
+    "tools/src/lib/heavy-run-scan.ts",
+    "tools/src/lib/check-quick-args.ts",
     // What the code they write imports, or new-component reads.
     "packages/site-components/src/frame.tsx",
     "packages/site-components/src/component-def.ts",

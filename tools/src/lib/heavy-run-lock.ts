@@ -1,4 +1,5 @@
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
+import { createHash, randomUUID } from "node:crypto";
 import { connect, createServer, type Socket } from "node:net";
 import { constants } from "node:os";
 import { basename, resolve } from "node:path";
@@ -35,6 +36,11 @@ import { z } from "zod";
 // Holding the lock, a claim then scans the machine's processes (`heavy-run-scan.ts`) before it
 // starts its run, leaving out its own: while the scan finds a heavy run, one not started through
 // the scripts or left going by a claimer that was killed, it lets go and waits for it.
+//
+// A run can take a first step before it claims (#2722): the static checks, which fail fast and
+// hold no one up, so a typo never waits its turn only to fail. The run claims once that passes,
+// and skips the step then, unless the worktree changed while it waited (`worktreeState`): then it
+// runs in full, the step included.
 
 /**
  * The ports the lock may listen on, in order, on 127.0.0.1 (#2131): the first that can be listened
@@ -748,10 +754,25 @@ export function passedOnSignals(
   return terminal ? ["SIGTERM", "SIGHUP"] : ["SIGINT", "SIGTERM", "SIGHUP"];
 }
 
+/** How many children {@link runChild} runs now. */
+let childrenRunning = 0;
+
+/**
+ * Whether a run's child is going now (the first step or the run), rather than this process
+ * waiting its turn: Ctrl+C then ends that child, which this process outlives.
+ */
+export function isChildRunning(): boolean {
+  return childrenRunning > 0;
+}
+
 /** Runs `call`, its output straight through, and gives its exit code ({@link passedOnSignals}). */
 function runChild(
   call: Invocation,
-  options: { readonly env: NodeJS.ProcessEnv; readonly platform: NodeJS.Platform },
+  options: {
+    readonly env: NodeJS.ProcessEnv;
+    readonly platform: NodeJS.Platform;
+    readonly cwd?: string | undefined;
+  },
 ): Promise<number> {
   const passed = passedOnSignals(options.platform, isatty(0));
   return new Promise((done, fail) => {
@@ -759,9 +780,14 @@ function runChild(
       stdio: "inherit",
       env: options.env,
       shell: call.shell,
+      cwd: options.cwd,
     });
+    childrenRunning++;
+    let running = true;
     const handlers = new Map<NodeJS.Signals, () => void>();
     const stopListening = () => {
+      if (running) childrenRunning--;
+      running = false;
       for (const [signal, handler] of handlers) process.off(signal, handler);
     };
     for (const signal of HANDLED) {
@@ -789,13 +815,103 @@ export function machineScan(env: NodeJS.ProcessEnv, platform: NodeJS.Platform): 
   return () => scanMachine({ platform, self: process.pid });
 }
 
+/** How a {@link worktreeState} that couldn't be read begins. */
+const UNREAD = "unread ";
+
+/**
+ * What a worktree holds, as a string that changes when it does (#2722): its HEAD, its changes
+ * since HEAD (or, before the first commit, all its tracked files) and its untracked files, names
+ * and contents. A read that fails (a folder git can't read, a diff over its buffer, an untracked
+ * nested repository, which `hash-object` refuses) gives a value no other read equals, so the
+ * change is never missed. Its git calls run in parallel and never block: a holder reads it while
+ * it must still answer the lock's callers.
+ */
+export async function worktreeState(cwd: string): Promise<string> {
+  const git = (args: readonly string[], input = "") =>
+    new Promise<Buffer | undefined>((done) => {
+      const child = execFile(
+        "git",
+        args,
+        { cwd, encoding: "buffer", maxBuffer: 256 * 1024 * 1024 },
+        (error, stdout) => done(error === null ? stdout : undefined),
+      );
+      // Git may end before it reads its input (it refuses a path): the callback says it failed.
+      child.stdin?.on("error", () => {});
+      child.stdin?.end(input);
+    });
+  // Before the first commit there's no HEAD: the changes are then from the empty tree.
+  const [head, untracked] = await Promise.all([
+    git(["rev-parse", "--verify", "--quiet", "HEAD"]).then(
+      (found) => found ?? git(["hash-object", "-t", "tree", "--stdin"]),
+    ),
+    git(["ls-files", "--others", "--exclude-standard", "-z"]),
+  ]);
+  const base = head?.toString("utf8").trim();
+  const names = untracked?.toString("utf8").split("\0").filter(Boolean) ?? [];
+  const [diff, contents] = await Promise.all([
+    base ? git(["diff", base, "--binary", "--no-ext-diff"]) : undefined,
+    names.length === 0 ? Buffer.alloc(0) : git(["hash-object", "--stdin-paths"], names.join("\n")),
+  ]);
+  const parts = [head, diff, untracked, contents];
+  if (!parts.every((part) => part !== undefined)) return `${UNREAD}${randomUUID()}`;
+  const hash = createHash("sha256");
+  for (const part of parts) {
+    hash.update(part).update("\0");
+  }
+  return hash.digest("hex");
+}
+
+/**
+ * The static checks, a step a run takes before it claims the machine (#2722), from the run's
+ * `cwd`: they hold no one up while they go. Their pass counts only while what they checked is
+ * unchanged.
+ */
+export type FirstStep = {
+  readonly command: string;
+  readonly args: readonly string[];
+  /** What they check, as a string that changes when that does: {@link worktreeState}. */
+  readonly state: () => Promise<string>;
+  /** The arguments, with the run's own command, once they've passed on an unchanged state. */
+  readonly passedArgs: readonly string[];
+};
+
+/**
+ * `pnpm run check:static` as a run's first step, with `state` for what it checks, and
+ * `passedArgs` for the run once it has passed (`check:quick:run --static-checked`, say).
+ */
+export function staticChecksFirst(
+  pnpm: { readonly command: string; readonly prefix: readonly string[] },
+  state: () => Promise<string>,
+  passedArgs: readonly string[],
+): FirstStep {
+  return {
+    command: pnpm.command,
+    args: [...pnpm.prefix, "run", "check:static"],
+    state,
+    passedArgs,
+  };
+}
+
+/** What a run needs from its process. */
+export type RunContext = {
+  readonly env: NodeJS.ProcessEnv;
+  readonly platform: NodeJS.Platform;
+  readonly nodePath: string;
+  readonly log: (line: string) => void;
+};
+
 /** A run that holds the machine while it goes. */
 export type ClaimedRun = {
   /** What it's called in the holder's answer. */
   readonly run: string;
   readonly worktree: string;
+  /** The run in full: with {@link first}, what it runs when the step's state changed meanwhile. */
   readonly command: string;
   readonly args: readonly string[];
+  /** Where the step and the run go: this process's folder when it's left out. */
+  readonly cwd?: string | undefined;
+  /** A step taken before the claim, which ends the run, unclaimed, if it fails. */
+  readonly first?: FirstStep | undefined;
   readonly env: NodeJS.ProcessEnv;
   readonly platform: NodeJS.Platform;
   readonly log: (line: string) => void;
@@ -810,11 +926,50 @@ export type ClaimedRun = {
  * finds one, and saying whom for), runs the command with `WEBFORGE_HEAVY_RUN=1` so a heavy run
  * inside it doesn't claim again, lets go and gives its exit code. On CI, or inside a run that
  * holds it, it doesn't claim. A command cmd.exe would change is refused at once, before any wait.
+ *
+ * With a {@link FirstStep}, it takes that step first, unclaimed, and gives its exit code without
+ * claiming if it fails. Once claimed, it runs the command with the step's `passedArgs`, or with
+ * its own `args`, the step included, if the step's state has changed since the step began.
  */
 export async function runClaimed(run: ClaimedRun): Promise<number> {
   const call = invocation(run.command, run.args, run.platform);
-  const child = { env: { ...run.env, WEBFORGE_HEAVY_RUN: "1" }, platform: run.platform };
-  if (!shouldClaim(run.env)) return runChild(call, child);
+  const child = {
+    env: { ...run.env, WEBFORGE_HEAVY_RUN: "1" },
+    platform: run.platform,
+    cwd: run.cwd,
+  };
+  const claiming = shouldClaim(run.env);
+  let atClaim = async () => call;
+  const { first } = run;
+  if (first) {
+    const passed = invocation(run.command, first.passedArgs, run.platform);
+    run.log(`The static checks first, before ${run.run} claims the machine.`);
+    // Read before the step reads a file, so a change it might miss shows; only a run that waits
+    // its turn reads it again.
+    const before = claiming ? await first.state() : undefined;
+    const code = await runChild(invocation(first.command, first.args, run.platform), {
+      env: run.env,
+      platform: run.platform,
+      cwd: run.cwd,
+    });
+    if (code !== 0) {
+      run.log(`The static checks failed, so ${run.run} never claimed the machine.`);
+      return code;
+    }
+    atClaim = async () => {
+      const after = await first.state();
+      if (before === undefined || after === before) return passed;
+      const why = after.startsWith(UNREAD)
+        ? "couldn't be read"
+        : "changed since the static checks began";
+      run.log(
+        `The worktree ${why}, so ${run.run} runs in full, ` +
+          "the static checks included, holding the machine.",
+      );
+      return call;
+    };
+  }
+  if (!claiming) return runChild(await atClaim(), child);
   const scan = run.scan ?? machineScan(run.env, run.platform);
   const lock = await waitAndClaim(
     { run: run.run, worktree: run.worktree, pid: process.pid },
@@ -827,7 +982,7 @@ export async function runClaimed(run: ClaimedRun): Promise<number> {
     },
   );
   try {
-    return await runChild(call, child);
+    return await runChild(await atClaim(), child);
   } finally {
     await lock.release();
   }
