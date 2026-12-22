@@ -184,6 +184,26 @@ describe("the conversation's safety version (S20, #2557)", () => {
     await later;
   });
 
+  it("leaves a new conversation's first change to save and name its own (#2557's review)", async () => {
+    const { safety, events, saves, settle } = setUp();
+    // The last conversation's change saves slowly, and another of its changes waits on it.
+    const saving = safety.first(SESSION, PROJECT, turnOf("reply-1"));
+    const waiting = safety.first(SESSION, PROJECT, turnOf("reply-1"));
+    safety.forget(PROJECT);
+    // The save fails once the new conversation has begun: the change that waited saves nothing.
+    await settle(0, FAILED);
+    await saving;
+    expect(saves).toHaveLength(1);
+    await waiting;
+
+    const turn = turnOf("reply-2");
+    const firstChange = safety.first(SESSION, PROJECT, turn);
+    await settle(1, saved("version-2"));
+    await firstChange;
+    expect(turn.safetyVersion).toEqual({ versionId: "version-2", label: LABEL });
+    expect(events).toMatchObject([{ type: "safety-version", replyId: "reply-2" }]);
+  });
+
   it("keeps each site's apart", async () => {
     const { safety, saves, settle } = setUp();
     const one = safety.first(SESSION, PROJECT, turnOf("reply-1"));
