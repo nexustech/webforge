@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { pressKeepsSizes } from "@webforge/editor-ui/stories";
 import { t } from "@webforge/i18n";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { expect, within } from "storybook/test";
 import { HeldCard, type HeldOutcome } from "./HeldCard.js";
 
@@ -17,10 +17,15 @@ const HELD = [
   { label: "AI (Assistant): Changed Brand colour" },
 ];
 
+/** The card's frame: a side panel's width and fill. */
+function Frame({ children }: { readonly children: ReactNode }) {
+  return <div className="w-80 rounded-md border border-border bg-panel p-3">{children}</div>;
+}
+
 /** The card waiting, applying, or after the changes went. */
 const card = (options: { applying?: boolean; outcome?: HeldOutcome }): Story => ({
   render: () => (
-    <div className="w-80 rounded-md border border-border bg-panel p-3">
+    <Frame>
       <HeldCard
         held={options.outcome === undefined ? HELD : []}
         links={[{ host: "business.example.com", href: "https://business.example.com/bakery" }]}
@@ -29,7 +34,7 @@ const card = (options: { applying?: boolean; outcome?: HeldOutcome }): Story => 
         onApply={() => undefined}
         onDiscard={() => undefined}
       />
-    </div>
+    </Frame>
   ),
 });
 
@@ -43,7 +48,7 @@ export const Applying: Story = card({ applying: true });
 function Pressable() {
   const [applying, setApplying] = useState(false);
   return (
-    <div className="w-80 rounded-md border border-border bg-panel p-3">
+    <Frame>
       <HeldCard
         held={HELD}
         links={[]}
@@ -51,7 +56,7 @@ function Pressable() {
         onApply={() => setApplying(true)}
         onDiscard={() => undefined}
       />
-    </div>
+    </Frame>
   );
 }
 

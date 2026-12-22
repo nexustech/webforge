@@ -43,15 +43,13 @@ describe("the card for a reply's held changes (6.9e, AIA-5)", () => {
     }
   });
 
-  it("is named by the label it shows, at rest and while applying, not the room kept for the other (#2717)", () => {
-    const { rerender } = render(
-      <HeldCard held={HELD} links={[]} applying={false} onApply={vi.fn()} onDiscard={vi.fn()} />,
-    );
-    for (const [applying, label] of [
-      [false, "Apply Changes"],
-      [true, "Applying…"],
-    ] as const) {
-      rerender(
+  it.each([
+    [false, "Apply Changes"],
+    [true, "Applying…"],
+  ])(
+    "is named by the label it shows, not the room kept for the other (applying: %s, #2717)",
+    (applying, label) => {
+      render(
         <HeldCard
           held={HELD}
           links={[]}
@@ -63,8 +61,8 @@ describe("the card for a reply's held changes (6.9e, AIA-5)", () => {
       const button = screen.getByRole("button", { name: label });
       expect(button.textContent).toBe(label);
       expect(button.hasAttribute("aria-label")).toBe(false);
-    }
-  });
+    },
+  );
 
   it("says why nothing is waiting any more: discarded, or dropped for a new message", () => {
     const { rerender } = render(
