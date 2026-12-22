@@ -68,8 +68,8 @@ export function createMainWindows(deps: MainWindowDeps): MainWindows {
   const shown = (choice: Preferences["theme"]) => shownTheme(choice, deps.computerDark());
   /** What hears of the editor's page: the app's features' `page` (#2682). */
   const pageListeners: PageEvents[] = [];
-  /** The window opened last: the editor's, while it's open. */
-  let current: BrowserWindow | undefined;
+  /** The window opened last, until its page has gone: the editor's. */
+  let openedLast: BrowserWindow | undefined;
   return {
     open(preferences) {
       const { window: saved, interfaceZoom } = preferences.get();
@@ -99,11 +99,15 @@ export function createMainWindows(deps: MainWindowDeps): MainWindows {
       // goes. Only this window's, while it's the one opened last: Electron may destroy an old
       // window's page after a new window has opened (a hand-off, or macOS's Dock, with none
       // open), and its going would end the new page's work.
-      current = window;
+      openedLast = window;
       const tell = (event: keyof PageEvents) => {
-        if (window === current) tellPage(pageListeners, event);
+        if (window === openedLast) tellPage(pageListeners, event);
       };
       watchPage(window, { loading: () => tell("loading"), gone: () => tell("gone") });
+      // Let go of it once its going has been told (listeners run in the order they're added).
+      window.webContents.once("destroyed", () => {
+        if (openedLast === window) openedLast = undefined;
+      });
       // Zoomed in, the smallest window grows, capped by the screen the window opens on.
       fitWindowToZoom(window, interfaceZoom, workAreaOf(window));
       // The canvas's frame loading, for the E2E tests' step times only (#1560): no listener otherwise.

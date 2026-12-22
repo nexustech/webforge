@@ -42,7 +42,8 @@ function bridge(options: { window?: AiWindow | undefined } = {}) {
   ai.register(fake.ipc, trustedSender);
   const { invoke, invokeRaw, invokeFrom } = fake;
   // The window's page, as its group passes it on (#2682): which loads count is `watchPage`'s.
-  const { loading: load, gone } = ai.pageEvents;
+  const load = () => ai.pageLoading();
+  const gone = () => ai.pageGone();
   return { ai, sent, crashed, invoke, invokeRaw, invokeFrom, open, load, gone };
 }
 
@@ -148,7 +149,7 @@ describe("aiFeature", () => {
     const command = ai.ask(addHero);
     expect(sent).toHaveLength(2);
 
-    load?.();
+    load();
     expect(await query).toEqual(said("not-found", "aiApps.answer.reloaded"));
     expect(await command).toEqual(said("not-found", "aiApps.answer.reloaded"));
     // Its answers, if they come, change nothing; and nothing more is sent until it listens again.
@@ -209,7 +210,7 @@ describe("aiFeature", () => {
     await invoke(aiInternalChannels.listening, SESSION, true);
     const another = ai.ask(addHero);
     await invoke(aiInternalChannels.asking, 2);
-    gone?.();
+    gone();
     expect(await another).toEqual(said("not-found", "aiApps.answer.siteClosed"));
     // Gone, it listens no more.
     expect((await ai.ask(outline)).status).toBe("not-found");

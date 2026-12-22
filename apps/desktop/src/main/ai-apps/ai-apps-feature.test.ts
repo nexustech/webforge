@@ -35,10 +35,8 @@ vi.mock("./ai-ipc.js", async (importOriginal) => {
           bridge.asked.push(asked);
           return real.ask(...asked);
         },
-        pageEvents: {
-          loading: () => heard.page.push("requests: loading"),
-          gone: () => heard.page.push("requests: gone"),
-        },
+        pageLoading: () => heard.page.push("requests: loading"),
+        pageGone: () => heard.page.push("requests: gone"),
       };
     },
   };
@@ -49,7 +47,7 @@ vi.mock("../site/site-brief.js", async (importOriginal) => {
     ...actual,
     createSiteBriefs: (...args: Parameters<typeof actual.createSiteBriefs>) => ({
       ...actual.createSiteBriefs(...args),
-      pageEvents: { loading: () => heard.page.push("briefs: loading") },
+      pageLoading: () => heard.page.push("briefs: loading"),
     }),
   };
 });
@@ -140,13 +138,10 @@ describe("aiAppsFeature (4.9, #985)", () => {
     expect(bridge.asked).toEqual([[request, "app-1", late]]);
   });
 
-  it("passes the window's page on to its requests and its briefs, once registered (#2682)", () => {
+  it("passes the window's page on to its requests and its briefs (#2682)", () => {
     const { feature, ipc } = setUp(true);
-    // Before Electron is ready: no parts, and no window, to tell.
-    feature.page?.loading?.();
-    expect(heard.page).toEqual([]);
-
     feature.register?.(ipc, trustedSender);
+
     feature.page?.loading?.();
     feature.page?.gone?.();
 

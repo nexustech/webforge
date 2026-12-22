@@ -18,7 +18,6 @@ import type { AiWindow } from "../ai-apps/ai-ipc.js";
 import { registerDomain } from "../ipc.js";
 import { businessKindKey, categoryKey, templateNameKey } from "../main-strings.js";
 import { sendEvent } from "../send-event.js";
-import type { PagePart } from "../window-pages.js";
 
 /** How long a brief waits for the person to create the site or close the quick start. */
 const BRIEF_TIMEOUT_MS = 30 * 60_000;
@@ -207,15 +206,14 @@ export function createSiteBriefs(options: SiteBriefsOptions) {
       : ANSWERS[outcome];
   };
 
-  const pageEvents: PagePart["pageEvents"] = {
-    // Starting over without having answered: another site opened, or the window reloaded (#2682).
-    loading: () => {
+  return {
+    /**
+     * The window starts loading its page again without having answered: another site opened, or
+     * the window reloaded or opened anew (#2682). The brief shown is declined.
+     */
+    pageLoading(): void {
       if (shown !== undefined) decide(shown, "declined");
     },
-  };
-
-  return {
-    pageEvents,
     register(ipc: Pick<IpcMain, "handle">, isTrustedSender: (senderUrl: string) => boolean): void {
       // `ai`'s one call that isn't ai-ipc.ts's: the window's answer to a brief it was sent.
       registerDomain(

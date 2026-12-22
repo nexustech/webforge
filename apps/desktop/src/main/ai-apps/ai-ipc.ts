@@ -13,7 +13,6 @@ import type { CallsFeature } from "../app-feature.js";
 import { e2eSwitch } from "../e2e-hooks.js";
 import { registerDomain } from "../ipc.js";
 import { type EventWindow, sendEvent } from "../send-event.js";
-import type { PagePart } from "../window-pages.js";
 import type { OpenSite } from "../with-site.js";
 
 /** How long a query waits for the renderer's answer. */
@@ -148,7 +147,13 @@ export type AiDeps = {
  * window starts loading again (a reload, a hand-off), it listens no more, and requests waiting on
  * it settle as `not-found` at once, rather than time out as `busy` and be tried again.
  */
-export function aiFeature(deps: AiDeps): CallsFeature & AiBridge & PagePart {
+export function aiFeature(deps: AiDeps): CallsFeature &
+  AiBridge & {
+    /** The window starts loading its page again: what waits on the old one settles (#2682). */
+    pageLoading(): void;
+    /** The window, or its renderer, has gone: what waits on it ends, as no decline (5.34). */
+    pageGone(): void;
+  } {
   const { window, site, timeouts = {} } = deps;
   const answerWithinMs = timeouts.answerWithinMs ?? ANSWER_WITHIN_MS;
   const keepMs = timeouts.keepMs ?? KEEP_MS;
@@ -199,17 +204,15 @@ export function aiFeature(deps: AiDeps): CallsFeature & AiBridge & PagePart {
   let nextId = 1;
 
   return {
-    // A new page, or none: what waits on the old one is settled (#663, #2682).
-    pageEvents: {
-      loading: () => {
-        listening = undefined;
-        settleAll(reloaded);
-      },
-      // Gone: nothing will answer what waits on it, a question without a time limit among them.
-      gone: () => {
-        listening = undefined;
-        settleAll(siteClosed);
-      },
+    // A new page: what waits on the old one is settled (#663), and it listens no more.
+    pageLoading() {
+      listening = undefined;
+      settleAll(reloaded);
+    },
+    // Gone: nothing will answer what waits on it, a question without a time limit among them.
+    pageGone() {
+      listening = undefined;
+      settleAll(siteClosed);
     },
     register(ipc, isTrustedSender) {
       registerDomain(

@@ -32,6 +32,16 @@ function emitter() {
     on(event: string, listener: Listener) {
       listeners.set(event, [...(listeners.get(event) ?? []), listener]);
     },
+    once(event: string, listener: Listener) {
+      const once: Listener = (...args) => {
+        listeners.set(
+          event,
+          (listeners.get(event) ?? []).filter((each) => each !== once),
+        );
+        return listener(...args);
+      };
+      listeners.set(event, [...(listeners.get(event) ?? []), once]);
+    },
     emit(event: string, ...args: unknown[]) {
       for (const listener of listeners.get(event) ?? []) listener(...args);
     },

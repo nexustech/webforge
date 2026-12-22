@@ -1,9 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { logFailure } from "./log.js";
+import { loggedLines } from "./log-capture.test-helper.js";
 import { tellPage, watchPage } from "./window-pages.js";
 import { fakePageWindow } from "./window-pages.test-helper.js";
-
-vi.mock("./log.js", () => ({ logFailure: vi.fn() }));
 
 /** A window watched as the editor's window watches its own, and what it tells. */
 function watched(options?: Parameters<typeof fakePageWindow>[0]) {
@@ -54,12 +52,13 @@ describe("watchPage (#2671, #2682)", () => {
 describe("tellPage (#2682)", () => {
   it("tells each listener in order, logs one that throws by the event, and still tells the rest", () => {
     const told: string[] = [];
+    const lines = loggedLines();
     tellPage(
       [
         { loading: () => told.push("first") },
         {
           loading: () => {
-            throw new Error("EIO");
+            throw Object.assign(new Error("EIO: C:\\Sites\\Bakery"), { code: "EIO" });
           },
         },
         { gone: () => told.push("not this one") },
@@ -68,9 +67,9 @@ describe("tellPage (#2682)", () => {
       "loading",
     );
     expect(told).toEqual(["first", "last"]);
-    expect(logFailure).toHaveBeenCalledExactlyOnceWith(
-      "Webforge could not act on the editor's page: loading",
-      expect.any(Error),
-    );
+    // By the event and the error's code only, as every failure main logs.
+    expect(lines).toEqual([
+      "Webforge could not act on the editor's page: loading (code=Error EIO)",
+    ]);
   });
 });

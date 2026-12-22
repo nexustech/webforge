@@ -51,7 +51,7 @@ function setUp(options: { window?: boolean; timeoutMs?: number; answerWithinMs?:
     sent,
     answer,
     // The window's page loading again, as the briefs' group passes it on (#2682).
-    startOver: () => briefs.pageEvents.loading?.(),
+    startOver: () => briefs.pageLoading(),
   };
 }
 

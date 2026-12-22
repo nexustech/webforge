@@ -40,12 +40,6 @@ export type PageEvents = {
 };
 
 /**
- * A part of a group of features (a `CallsFeature`, which can't have a `page`) that hears of the
- * editor's page through its group: the group's own `page` tells it (#2682).
- */
-export type PagePart = { readonly pageEvents: PageEvents };
-
-/**
  * Hooks the editor's window (#2682): `events` hear of its page going from its first load. The
  * window's maker calls it once, as it makes the window, so no feature watches a window of its own.
  */
