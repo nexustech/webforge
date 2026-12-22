@@ -29,9 +29,9 @@ export const buttonVariants = cva(
          * Text that looks like a link (#2695). It owns its height and padding: none of the size's
          * padding, and its label's height, but never under 24.5 px, the target every control
          * meets (LF-18). The size gives it only its text size. Inside a sentence, add
-         * `align-baseline` and a negative vertical margin of half of 24.5 px less the line's
-         * height (`-my-1` in a 17.5 px `text-sm` line, `-my-1.5` in a 14 px `text-xs` one), so
-         * the target takes the line's own room and the line doesn't grow.
+         * `align-baseline` and a negative vertical margin of at least half of 24.5 px less the
+         * line's height, rounded up so the line never grows: `-my-1` in the editor's 18 px
+         * `text-xs` and `text-sm` lines (`theme.css`). The target then takes the line's own room.
          */
         link: "text-info underline-offset-4 hover:underline aria-disabled:hover:no-underline",
       },
