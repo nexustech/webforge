@@ -260,6 +260,10 @@ describe("ci.yml's scaffolds", () => {
     "tools/src/try-scaffolds.ts",
     "tools/src/check-quick.ts",
     "tools/src/lib/text-edits.ts",
+    // What it claims the machine through, and how the quick check reads its arguments (#2722).
+    "tools/src/lib/heavy-run-lock.ts",
+    "tools/src/lib/heavy-run-scan.ts",
+    "tools/src/lib/check-quick-args.ts",
     // What the code they write imports, or new-component reads.
     "packages/site-components/src/frame.tsx",
     "packages/site-components/src/component-def.ts",

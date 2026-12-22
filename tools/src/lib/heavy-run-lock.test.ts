@@ -992,8 +992,14 @@ describe("runClaimed with a first step (#2722)", () => {
       first: {
         command: process.execPath,
         args: [PROBE_PNPM, "static"],
+        // It waits for the step's record a while before it looks, so a step started alongside
+        // it, rather than after it, is seen.
         state: async () => {
-          seen.push(existsSync(join(cwd, "probe.json")));
+          const record = join(cwd, "probe.json");
+          for (let waited = 0; waited < 2_000 && !existsSync(record); waited += 50) {
+            await new Promise((done) => setTimeout(done, 50));
+          }
+          seen.push(existsSync(record));
           return "same";
         },
         passedArgs: [PROBE_PNPM, "skipping"],
@@ -1006,6 +1012,39 @@ describe("runClaimed with a first step (#2722)", () => {
     expect(code).toBe(0);
     // Before the step, and again once claimed.
     expect(seen).toEqual([false, true]);
+  });
+
+  it("runs in full, saying the worktree couldn't be read, when its state can't be", async () => {
+    const port = await freePort();
+    const cwd = tempDir();
+    const lines: string[] = [];
+    let reads = 0;
+    const code = await runClaimed({
+      run: "check:quick",
+      worktree: "stream-b",
+      cwd,
+      command: process.execPath,
+      args: [PROBE_PNPM, "full"],
+      first: {
+        command: process.execPath,
+        args: [PROBE_PNPM, "static"],
+        state: async () => `unread ${++reads}`,
+        passedArgs: [PROBE_PNPM, "skipping"],
+      },
+      env: claimingEnv(port, { PROBE_OUT: "probe.json" }),
+      platform: process.platform,
+      log: (line) => lines.push(line),
+      pollMs: 20,
+    });
+    expect(code).toBe(0);
+    expect(readProbes(join(cwd, "probe.json")).map((call) => call.argv)).toEqual([
+      ["static"],
+      ["full"],
+    ]);
+    expect(lines).toContain(
+      "The worktree couldn't be read, so check:quick runs in full, the static checks included, " +
+        "holding the machine.",
+    );
   });
 
   it("takes the step on CI too, then the run without it, claiming nothing", async () => {

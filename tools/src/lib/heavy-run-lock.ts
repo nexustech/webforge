@@ -815,6 +815,9 @@ export function machineScan(env: NodeJS.ProcessEnv, platform: NodeJS.Platform): 
   return () => scanMachine({ platform, self: process.pid });
 }
 
+/** How a {@link worktreeState} that couldn't be read begins. */
+const UNREAD = "unread ";
+
 /**
  * What a worktree holds, as a string that changes when it does (#2722): its HEAD, its changes
  * since HEAD (or, before the first commit, all its tracked files) and its untracked files, names
@@ -850,7 +853,7 @@ export async function worktreeState(cwd: string): Promise<string> {
     names.length === 0 ? Buffer.alloc(0) : git(["hash-object", "--stdin-paths"], names.join("\n")),
   ]);
   const parts = [head, diff, untracked, contents];
-  if (!parts.every((part) => part !== undefined)) return `unread ${randomUUID()}`;
+  if (!parts.every((part) => part !== undefined)) return `${UNREAD}${randomUUID()}`;
   const hash = createHash("sha256");
   for (const part of parts) {
     hash.update(part).update("\0");
@@ -954,9 +957,13 @@ export async function runClaimed(run: ClaimedRun): Promise<number> {
       return code;
     }
     atClaim = async () => {
-      if (before === undefined || (await first.state()) === before) return passed;
+      const after = await first.state();
+      if (before === undefined || after === before) return passed;
+      const why = after.startsWith(UNREAD)
+        ? "couldn't be read"
+        : "changed since the static checks began";
       run.log(
-        `The worktree changed since the static checks began, so ${run.run} runs in full, ` +
+        `The worktree ${why}, so ${run.run} runs in full, ` +
           "the static checks included, holding the machine.",
       );
       return call;
