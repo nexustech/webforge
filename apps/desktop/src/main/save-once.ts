@@ -1,7 +1,7 @@
 /**
  * What came of a key's save for one caller: its own save's result (`own`), or the result of the
  * save it waited on, which another caller made. A caller that waited while the key was forgotten
- * saves nothing, and has no result.
+ * saves nothing: its result is that failed save's, or undefined if it rejected.
  */
 type SaveOnceResult<T> =
   | { readonly own: true; readonly result: T }
@@ -11,7 +11,8 @@ type SaveOnceResult<T> =
 export type SaveOnce<T> = {
   /**
    * `save` for `key`, unless a save for it is under way or has worked: then that one's result,
-   * waited for. A failure is a result `failed` says is one.
+   * waited for. A failure is a result `failed` says is one. One that waited on a failure saves
+   * again, unless `key` was forgotten meanwhile: then it saves nothing, with that failure's result.
    */
   run(key: string, save: () => Promise<T>): Promise<SaveOnceResult<T>>;
   /** Forgets `key`'s save, under way or done: the next `run` for it saves anew. */
