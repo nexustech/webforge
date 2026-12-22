@@ -177,6 +177,9 @@ export type CreateProjectStep =
   | "make the file"
   // Its one flush: the stalls on Windows runners were in the flushes (#1625).
   | "flush the new file"
+  // A New Site file's images and documents, inserted in the same transaction (#2614, ADR 0029).
+  | "store the images"
+  | "save the site"
   | "move into place"
   | "check the new file";
 

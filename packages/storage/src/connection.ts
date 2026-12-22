@@ -89,3 +89,23 @@ export const assetRow = (asset: Omit<NewAsset, "data">, hash: string) =>
 /** {@link INSERT_BLOB}'s parameters for `data`, stored under `hash` as `mime` (#1992). */
 export const blobRow = (hash: string, mime: string, data: Uint8Array) =>
   [hash, mime, data.byteLength, data] as const;
+
+/** A document's blob's type: its content as JSON text. */
+export const JSON_MIME = "application/json";
+
+/** Records a working-copy document: its id, its kind and the blob of its JSON (#2614). */
+export const UPSERT_DOCUMENT = `INSERT INTO documents (id, kind, blob_hash) VALUES (?, ?, ?)
+       ON CONFLICT (id) DO UPDATE SET kind = excluded.kind, blob_hash = excluded.blob_hash`;
+
+/**
+ * A document's content as the bytes of its blob: its JSON, in UTF-8. `ProjectStore` commits and
+ * `buildSiteFile` builds with it, so a new site's documents are stored as a saved site's are
+ * (#2614). Throws when the content has no JSON (`undefined`, a function).
+ */
+export function documentBytes(id: string, content: unknown): Uint8Array {
+  const json = JSON.stringify(content);
+  if (json === undefined) {
+    throw new TypeError(`Document "${id}" has no JSON content`);
+  }
+  return Buffer.from(json, "utf8");
+}

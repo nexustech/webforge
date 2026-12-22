@@ -1,9 +1,15 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { testSite } from "@webforge/model/testing";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import Database from "better-sqlite3";
 import { describe, expect, it } from "vitest";
-import { type CreateProjectStep, type CreateStepTimer, ProjectStore } from "../src/index.js";
+import {
+  buildSiteFile,
+  type CreateProjectStep,
+  type CreateStepTimer,
+  ProjectStore,
+} from "../src/index.js";
 
 // A new site's file is built with no journal and one flush (#1625, ADR 0003's one exception): the
 // temporary file nothing else opens, deleted on any failure, flushed once before its rename.
@@ -175,5 +181,136 @@ describe("ProjectStore.stage: a new site filled before it's placed (#1870)", () 
 
     expect(readFileSync(join(path, "keep.txt"), "utf8")).toBe("kept");
     expect(readdirSync(dir)).toEqual(["Bakery.wforge"]);
+  });
+});
+
+describe("buildSiteFile: a New Site file built whole, off main (#2614, ADR 0029)", () => {
+  const site = testSite();
+  const photo = {
+    mediaId: "photo",
+    data: new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]),
+    mime: "image/png",
+    width: 4,
+    height: 3,
+    originalName: "shop.png",
+  };
+  const content = { assets: [{ asset: photo }], site };
+
+  /** Every row of every table, but a new file's random id and the time it was made, and its stamp. */
+  function contentOf(path: string) {
+    const db = new Database(path, { readonly: true });
+    try {
+      const rows = (sql: string) => db.prepare(sql).raw().all();
+      return {
+        blobs: rows("SELECT hash, mime, size, data FROM blobs ORDER BY rowid"),
+        assets: rows("SELECT * FROM assets ORDER BY media_id"),
+        documents: rows("SELECT id, kind, blob_hash FROM documents ORDER BY id"),
+        versions: rows("SELECT * FROM versions"),
+        meta: rows(
+          "SELECT key, value FROM meta WHERE key NOT IN ('project_id', 'created_at') ORDER BY key",
+        ),
+        stamp: db.pragma("user_version", { simple: true }),
+        applicationId: db.pragma("application_id", { simple: true }),
+      };
+    } finally {
+      db.close();
+    }
+  }
+
+  it("makes the file staging it, putting its asset and saving its site made, row for row", () => {
+    const dir = tempDir();
+    const staged = ProjectStore.stage(join(dir, "Old.wforge"), { name: "Bakery" });
+    staged.store.putAsset(photo);
+    staged.store.saveSite(site);
+    staged.place().close();
+
+    buildSiteFile(join(dir, "Bakery.wforge"), "Bakery", content);
+
+    expect(contentOf(join(dir, "Bakery.wforge"))).toEqual(contentOf(join(dir, "Old.wforge")));
+    const store = ProjectStore.open(join(dir, "Bakery.wforge"));
+    try {
+      expect(store.readSite()).toEqual(site);
+      expect(store.info.name).toBe("Bakery");
+    } finally {
+      store.close();
+    }
+  });
+
+  it("builds in one transaction with no journal, then flushes once and moves it into place", () => {
+    const dir = tempDir();
+    const steps: string[] = [];
+    let duringSave: string[] = [];
+    const timed: CreateStepTimer = (step, run) => {
+      const result = run();
+      steps.push(step);
+      if (step === "save the site") duringSave = readdirSync(dir);
+      return result;
+    };
+
+    buildSiteFile(join(dir, "Bakery.wforge"), "Bakery", content, timed);
+
+    expect(steps).toEqual([
+      "make the file",
+      "store the images",
+      "save the site",
+      "flush the new file",
+      "move into place",
+    ]);
+    // The temporary file, alone: no `-journal` was made, nor left.
+    expect(duringSave).toHaveLength(1);
+    expect(duringSave[0]).toMatch(/^\.Bakery\.wforge\.[0-9a-f-]{36}\.tmp$/);
+    expect(readdirSync(dir)).toEqual(["Bakery.wforge"]);
+  });
+
+  it.each(["make the file", "store the images", "save the site", "flush the new file"] as const)(
+    "leaves a file at the path as it was, and no temporary file, when %s fails",
+    (step) => {
+      const dir = tempDir();
+      const path = join(dir, "Bakery.wforge");
+      const old = ProjectStore.create(path, { name: "Old" });
+      old.putBlob(new Uint8Array([1, 2, 3]), "image/png");
+      old.close();
+      const before = readFileSync(path);
+
+      expect(() =>
+        buildSiteFile(
+          path,
+          "Bakery",
+          content,
+          at(step, () => {
+            throw new Error("The disk went away");
+          }),
+        ),
+      ).toThrow("The disk went away");
+
+      expect(readdirSync(dir)).toEqual(["Bakery.wforge"]);
+      expect(readFileSync(path)).toEqual(before);
+    },
+  );
+
+  it("leaves what's at the path, and no temporary file, when the move fails", () => {
+    const dir = tempDir();
+    // A folder with something in it, which no file can be renamed over.
+    const path = join(dir, "Bakery.wforge");
+    mkdirSync(path);
+    writeFileSync(join(path, "keep.txt"), "kept");
+
+    expect(() => buildSiteFile(path, "Bakery", content)).toThrow();
+
+    expect(readFileSync(join(path, "keep.txt"), "utf8")).toBe("kept");
+    expect(readdirSync(dir)).toEqual(["Bakery.wforge"]);
+  });
+
+  it("writes with the rollback journal and full syncs once made, as every site does", () => {
+    const path = join(tempDir(), "Bakery.wforge");
+    buildSiteFile(path, "Bakery", content);
+
+    const db = new Database(path);
+    try {
+      expect(db.pragma("journal_mode", { simple: true })).toBe("delete");
+      expect(db.pragma("synchronous", { simple: true })).toBe(2);
+    } finally {
+      db.close();
+    }
   });
 });

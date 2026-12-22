@@ -9,11 +9,23 @@ import {
   rmSync,
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { connect } from "./connection.js";
+import { type SiteDoc, siteDocuments } from "@webforge/model";
+import type Database from "better-sqlite3";
+import {
+  assetRow,
+  blobRow,
+  connect,
+  documentBytes,
+  INSERT_BLOB,
+  JSON_MIME,
+  sha256,
+  UPSERT_ASSET,
+  UPSERT_DOCUMENT,
+} from "./connection.js";
 import { stampContent } from "./content-check.js";
 import { StoreWriteError } from "./errors.js";
 import { APPLICATION_ID, FORMAT_VERSION, SCHEMA } from "./schema.js";
-import type { CreateStepTimer } from "./store-types.js";
+import type { CreateStepTimer, NewAsset } from "./store-types.js";
 
 /** Each step run as it is, untimed. */
 export const untimed: CreateStepTimer = (_step, run) => run();
@@ -87,47 +99,106 @@ function flushFolderOf(path: string): void {
 }
 
 /**
- * Builds a new, empty project named `name` at `tempPath`, with one flush (#1625). Nothing opens
- * the temporary file but this, and a failure deletes it, so while it's built it needs neither a
- * journal nor a flush on every write (ADR 0003's one exception): on Windows runners, those flushes
- * and their journals now and then took seconds. In this order:
+ * What {@link buildSiteFile} fills a New Site file with (#2614): the template's images, as their
+ * Media items' assets, each with the hash its bytes have when the caller has it already, and the
+ * site.
+ */
+export type NewSiteContent = {
+  readonly assets: readonly { readonly asset: NewAsset; readonly hash?: string }[];
+  readonly site: SiteDoc;
+};
+
+/**
+ * Builds a new project named `name` at `tempPath`, with one flush (#1625): empty, or filled with
+ * `content` (#2614, ADR 0029). Nothing opens the temporary file but this, and a failure deletes
+ * it, so while it's built it needs neither a journal nor a flush on every write (ADR 0003's one
+ * exception): on Windows runners, those flushes and their journals now and then took seconds. In
+ * this order:
  * 1. built in one transaction, with `journal_mode = OFF` and `synchronous = OFF` on this
- *    connection only;
+ *    connection only: the tables and metadata ("make the file"), then any images ("store the
+ *    images") and the site's documents ("save the site"), and the content fingerprint;
  * 2. the connection closed;
  * 3. the file flushed (`fsyncSync`): from here, its bytes are on the disk.
  *
  * Neither setting is stored in the file: the next connection to it writes with `configureWrites`'
  * `DELETE` and `FULL`, as every connection does.
  */
-function buildProjectFile(tempPath: string, name: string, timed: CreateStepTimer): void {
-  timed("make the file", () => {
-    const db = connect(tempPath, { create: true });
-    try {
+function buildProjectFile(
+  tempPath: string,
+  name: string,
+  timed: CreateStepTimer,
+  content?: NewSiteContent,
+): void {
+  // Held here, not returned from the step, so it's closed however the step ends: a timer that
+  // throws once it has run would otherwise leave it open, and the file couldn't be deleted.
+  const file: { db?: Database.Database } = {};
+  try {
+    timed("make the file", () => {
+      const db = connect(tempPath, { create: true });
+      file.db = db;
       // Not `configureWrites`: no journal, and no flush until the whole file is written.
       db.pragma("journal_mode = OFF");
       db.pragma("synchronous = OFF");
+      db.exec("BEGIN");
+      db.pragma(`application_id = ${APPLICATION_ID}`);
+      for (const statement of SCHEMA) {
+        db.exec(statement);
+      }
+      const insert = db.prepare("INSERT INTO meta (key, value) VALUES (?, ?)");
       const meta = {
         format_version: String(FORMAT_VERSION),
         project_id: randomUUID(),
         name: name,
         created_at: new Date().toISOString(),
       };
-      db.transaction(() => {
-        db.pragma(`application_id = ${APPLICATION_ID}`);
-        for (const statement of SCHEMA) {
-          db.exec(statement);
-        }
-        const insert = db.prepare("INSERT INTO meta (key, value) VALUES (?, ?)");
-        for (const [key, value] of Object.entries(meta)) {
-          insert.run(key, value);
-        }
-        stampContent(db);
-      })();
-    } finally {
-      db.close();
+      for (const [key, value] of Object.entries(meta)) {
+        insert.run(key, value);
+      }
+      if (content === undefined) finish(db);
+    });
+    const { db } = file;
+    if (content !== undefined && db !== undefined) {
+      timed("store the images", () => insertAssets(db, content.assets));
+      timed("save the site", () => {
+        insertDocuments(db, content.site);
+        finish(db);
+      });
     }
-  });
+  } finally {
+    file.db?.close();
+  }
   timed("flush the new file", () => flushFile(tempPath));
+}
+
+/** Records the content fingerprint of what the build wrote (#295), and commits it. */
+function finish(db: Database.Database): void {
+  stampContent(db);
+  db.exec("COMMIT");
+}
+
+/**
+ * Stores the images' bytes, unmodified (X2), and their Media items' assets, in the order given, as
+ * `SiteFileWriter.putAll` does: the blobs before the documents', as they always were (#1852).
+ */
+function insertAssets(db: Database.Database, assets: NewSiteContent["assets"]): void {
+  const blob = db.prepare(INSERT_BLOB);
+  const asset = db.prepare(UPSERT_ASSET);
+  for (const { asset: each, hash = sha256(each.data) } of assets) {
+    blob.run(...blobRow(hash, each.mime, each.data));
+    asset.run(...assetRow(each, hash));
+  }
+}
+
+/** Stores the site's documents as `ProjectStore.saveSite` commits them to a new file. */
+function insertDocuments(db: Database.Database, site: SiteDoc): void {
+  const blob = db.prepare(INSERT_BLOB);
+  const document = db.prepare(UPSERT_DOCUMENT);
+  for (const { id, kind, content } of siteDocuments(site)) {
+    const data = documentBytes(id, content);
+    const hash = sha256(data);
+    blob.run(...blobRow(hash, JSON_MIME, data));
+    document.run(id, kind, hash);
+  }
 }
 
 /**
@@ -197,20 +268,59 @@ export function stageProjectFile(
   name: string,
   timed: CreateStepTimer = untimed,
 ): StagedFile {
-  for (const leftover of leftoversOf(path)) {
-    rmSync(leftover, { force: true });
-  }
-  const tempPath = tempPathFor(path);
-  try {
-    buildProjectFile(tempPath, name, timed);
-  } catch (error) {
-    // With no journal, a failed build can't be rolled back: the whole file goes.
-    discardFile(tempPath);
-    throw error;
-  }
+  const tempPath = builtBeside(path, name, timed);
   return {
     tempPath,
     place: () => moveIntoPlace(tempPath, path, timed),
     discard: () => discardFile(tempPath),
   };
+}
+
+/**
+ * Builds the new project named `name` beside `path`, under a temporary name, and gives that name:
+ * empty, or filled with `content`. First deletes what an earlier create of the same site left
+ * ({@link leftoversOf}). A failed build deletes its file.
+ */
+function builtBeside(
+  path: string,
+  name: string,
+  timed: CreateStepTimer,
+  content?: NewSiteContent,
+): string {
+  for (const leftover of leftoversOf(path)) {
+    rmSync(leftover, { force: true });
+  }
+  const tempPath = tempPathFor(path);
+  try {
+    buildProjectFile(tempPath, name, timed, content);
+  } catch (error) {
+    // With no journal, a failed build can't be rolled back: the whole file goes.
+    discardFile(tempPath);
+    throw error;
+  }
+  return tempPath;
+}
+
+/**
+ * Writes a New Site file named `name` at `path`, whole: its tables, the template's images and the
+ * site's documents in one transaction, with no journal and one flush, then renamed over `path`
+ * (#2614, ADR 0029). The storage writer runs it, off the main thread, while nothing has the file
+ * open. A file at `path` is replaced only by a whole new site: a build that fails, or a crash,
+ * leaves it as it was, and the temporary file goes (or, after a crash, goes with the next create
+ * of the same site). The made file holds what staging it, storing its images with the writer's
+ * `store-all` and `ProjectStore.saveSite` did, row for row.
+ */
+export function buildSiteFile(
+  path: string,
+  name: string,
+  content: NewSiteContent,
+  timed: CreateStepTimer = untimed,
+): void {
+  const tempPath = builtBeside(path, name, timed, content);
+  try {
+    moveIntoPlace(tempPath, path, timed);
+  } catch (error) {
+    discardFile(tempPath);
+    throw error;
+  }
 }

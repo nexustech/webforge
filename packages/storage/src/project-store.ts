@@ -27,9 +27,12 @@ import {
   blobRow,
   configureWrites,
   connect,
+  documentBytes,
   INSERT_BLOB,
+  JSON_MIME,
   sha256,
   UPSERT_ASSET,
+  UPSERT_DOCUMENT,
 } from "./connection.js";
 import { stamped } from "./content-check.js";
 import { createProjectFile, stageProjectFile, untimed, writeInPlace } from "./create-project.js";
@@ -72,8 +75,6 @@ import {
   type VersionUpdate,
   type WriteParts,
 } from "./store-types.js";
-
-const JSON_MIME = "application/json";
 
 /**
  * A new project built and opened under a temporary name, to be filled before it's placed (#1870):
@@ -348,19 +349,12 @@ export class ProjectStore {
   }
 
   #commit(changes: readonly DocumentChange[]): void {
-    const upsert = this.#prepare(
-      `INSERT INTO documents (id, kind, blob_hash) VALUES (?, ?, ?)
-       ON CONFLICT (id) DO UPDATE SET kind = excluded.kind, blob_hash = excluded.blob_hash`,
-    );
+    const upsert = this.#prepare(UPSERT_DOCUMENT);
     const remove = this.#prepare("DELETE FROM documents WHERE id = ?");
     this.#write(() => {
       for (const change of changes) {
         if (change.type === "put") {
-          const json = JSON.stringify(change.content);
-          if (json === undefined) {
-            throw new TypeError(`Document "${change.id}" has no JSON content`);
-          }
-          const data = Buffer.from(json, "utf8");
+          const data = documentBytes(change.id, change.content);
           upsert.run(change.id, change.kind, this.#insertBlob(data, JSON_MIME));
         } else {
           remove.run(change.id);

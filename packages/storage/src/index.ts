@@ -1,4 +1,5 @@
 export { reachableBlobs } from "./blob-reach.js";
+export { buildSiteFile, type NewSiteContent } from "./create-project.js";
 export {
   ProjectFileError,
   type ProjectFileErrorCode,
@@ -33,6 +34,7 @@ export type {
   CreateProjectStep,
   CreateStepTimer,
   DocumentChange,
+  NewAsset,
   StoredBlob,
   StoredFormats,
   VersionInfo,
