@@ -182,10 +182,18 @@ export function createPairingState(deps: PairingStateDeps): PairingStateApi {
   /** Sets state for what starts now, until `dispose`. */
   const setter = lifetime.setter;
   const failed = () => notify(t("aiApps.failed"));
+  /**
+   * Whether the status reads have failed since the dialog opened or main last answered with one
+   * (#2502): a run of failures is said and logged once, not at every poll.
+   */
+  let failing = false;
   /** Takes the status a change answers with, or says it failed. */
   const act = (set: (change: Change) => void, work: Promise<McpStatus>) =>
     work.then(
-      (next) => set({ status: { status: "ready", value: next } }),
+      (next) => {
+        failing = false;
+        set({ status: { status: "ready", value: next } });
+      },
       () => failed(),
     );
 
@@ -200,6 +208,7 @@ export function createPairingState(deps: PairingStateDeps): PairingStateApi {
       // Typed as never missing, but a test's or a story's main may answer nothing.
       (next: McpStatus | undefined) => {
         if (!set.live()) return;
+        failing = false;
         set(({ withoutAddress }) => ({
           status: next === undefined ? { status: "failed" } : { status: "ready", value: next },
           withoutAddress: next?.enabled === true && next.address === null ? withoutAddress + 1 : 0,
@@ -209,11 +218,15 @@ export function createPairingState(deps: PairingStateDeps): PairingStateApi {
           void mcp.seenMoved().catch((error: unknown) => reportFailure("aiApps.seenMoved", error));
         }
       },
-      () => {
+      (error: unknown) => {
         if (!set.live()) return;
         set(({ status }) => ({
           status: status.status === "ready" ? status : { status: "failed" },
         }));
+        // Said once a run: every STATUS_EVERY_MS would toast and log it again (#2502).
+        if (failing) return;
+        failing = true;
+        reportFailure("aiApps.status", error);
         failed();
       },
     );
@@ -233,6 +246,7 @@ export function createPairingState(deps: PairingStateDeps): PairingStateApi {
       if (isOpen) return;
       isOpen = true;
       openings.end();
+      failing = false;
       state.setState({ moved: false, copiedLine: null, withoutAddress: 0 });
       refresh();
       poll = setInterval(refresh, STATUS_EVERY_MS);
