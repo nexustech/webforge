@@ -6,7 +6,6 @@ import type { AssistantServiceOptions } from "./assistant/assistant-service.js";
 import { assistantFeature } from "./assistant-feature.js";
 import type { FileCredentialStore } from "./credential-store.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
-import { fakePageWindow } from "./window-pages.test-helper.js";
 
 const given = vi.hoisted(() => ({
   options: undefined as AssistantServiceOptions | undefined,
@@ -30,11 +29,10 @@ const OPENING = "9b2f6c1e-4d3a-4f7b-8e21-5c6d7a8b9c0d";
 const REWRITE: DraftRequest = { kind: "rewrite", how: "shorter", text: "We bake every day." };
 
 /** The assistant's service as registered, with Version History answering `saved`. */
-function registered(saved: SaveVersionResult, page = fakePageWindow()) {
+function registered(saved: SaveVersionResult) {
   const fake = fakeIpc();
   const tools = { connectAssistant: vi.fn(), cancel: vi.fn() };
-  // One window, its `webContents` the same object each time, as Electron's.
-  const window = { webContents: Object.assign(page.window.webContents, { send: vi.fn() }) };
+  const window = { webContents: { send: vi.fn() } };
   const feature = assistantFeature({
     userData: "/no/such/folder",
     credentials: {} as FileCredentialStore,
@@ -54,7 +52,6 @@ function registered(saved: SaveVersionResult, page = fakePageWindow()) {
     tools,
     feature,
     endAll: vi.mocked(given.service.endAll),
-    page,
     fake,
   };
 }
@@ -86,28 +83,16 @@ describe("assistantFeature (6.9a, #985)", () => {
 });
 
 describe("the end of an opening's drafts and replies (#2671)", () => {
-  it("ends them as the window reloads, closes or loses its renderer, once watched", async () => {
-    const { endAll, page, fake } = registered({ status: "skipped" });
-    // Not watched until a draft or a reply is asked for: the window's first load ends nothing.
-    page.navigate();
-    expect(endAll).not.toHaveBeenCalled();
+  it("ends them as the window's page loads again or goes, a draft or a reply asked for or not (#2682)", async () => {
+    const { feature, endAll, fake } = registered({ status: "skipped" });
+    // Which loads count is `watchPage`'s; the window tells every feature's `page` (app.test.ts).
+    feature.page?.loading?.();
+    expect(endAll).toHaveBeenCalledTimes(1);
     await fake.invoke(assistantChannels.draft, OPENING, REWRITE, randomUUID());
     await fake.invoke(assistantChannels.send, OPENING, "Make the header blue", {});
-    page.navigate({ isMainFrame: true, isSameDocument: true });
-    page.navigate({ isMainFrame: false, isSameDocument: false });
-    expect(endAll).not.toHaveBeenCalled();
-    page.navigate();
-    expect(endAll).toHaveBeenCalledTimes(1);
-    page.fire("render-process-gone");
-    page.fire("destroyed");
+    feature.page?.loading?.();
+    feature.page?.gone?.();
     expect(endAll).toHaveBeenCalledTimes(3);
-  });
-
-  it("watches the window from a reply too, when no draft came first", async () => {
-    const { endAll, page, fake } = registered({ status: "skipped" });
-    await fake.invoke(assistantChannels.send, OPENING, "Make the header blue", {});
-    page.navigate();
-    expect(endAll).toHaveBeenCalledTimes(1);
   });
 
   it("ends them as the site closes, or another opens over it", () => {

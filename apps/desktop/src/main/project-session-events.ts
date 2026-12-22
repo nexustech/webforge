@@ -1,5 +1,5 @@
 import type { ProjectStore } from "@webforge/storage";
-import { logFailure } from "./log.js";
+import { tellEach } from "./tell-each.js";
 
 /**
  * Work with the open site's store while it holds the gate's shared side (R13b), for the main
@@ -32,11 +32,5 @@ export function tell<E extends keyof ProjectSessionEvents>(
   event: E,
   ...args: Parameters<NonNullable<ProjectSessionEvents[E]>>
 ): void {
-  for (const listener of listeners) {
-    try {
-      (listener[event] as ((...each: typeof args) => void) | undefined)?.(...args);
-    } catch (error) {
-      logFailure(`Webforge could not act on the site being ${event}`, error);
-    }
-  }
+  tellEach(listeners, event, `Webforge could not act on the site being ${event}`, ...args);
 }

@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import type { FitFault } from "../fits.js";
 import { removeWhenFree } from "../launch.js";
 
-// What dialog-fit.spec.ts's cases and its runner share (#1984): the folders a round made, the
+// What dialog-fit's cases and its runner share (#1984): the folders a round made, the
 // faults a case found in a section, and closing whatever is open over the editor.
 
 /** The faults Settings' sections showed, kept by its change for its case to report. */
@@ -12,9 +12,10 @@ export const sectionFaults = new WeakMap<Page, FitFault[]>();
 export const folders: string[] = [];
 
 /**
- * Removes the folders the file's tests made, from both specs' `afterAll`: each spec can run on its
- * own, in another CI group from the other (#1984). Not awaited: it retries for as long as the app's
- * files stay locked, past the hook's timeout.
+ * Removes the folders the file's tests made, from the `afterAll` of each round's file
+ * (`fitRound`) and of the checks' spec: each can run on its own, in whichever CI group has it
+ * (#1984, #2739). Not awaited: it retries for as long as the app's files stay locked, past the
+ * hook's timeout.
  */
 export function removeFolders(): void {
   for (const folder of folders.splice(0)) void removeWhenFree(folder);

@@ -63,7 +63,10 @@ export function firstPagesOfThisWorker(): readonly (string | undefined)[] {
   return firstPages;
 }
 
-/** A request a test's page made to an address outside the computer, which was blocked (#1983). */
+/**
+ * A request a test's page made to an address outside the computer, which was blocked (#1983): its
+ * method is `WEBSOCKET` for a WebSocket the page opened (#2647).
+ */
 type OutsideRequest = { readonly url: string; readonly method: string };
 
 /**
@@ -213,6 +216,9 @@ export const test = base.extend<
   ],
   // Every test blocks what would leave the computer, and fails if a page asked for any it didn't
   // take (#1983): before, four specs each blocked it in their own way and the rest didn't at all.
+  // WebSockets too, by the same rule (#2647). Playwright routes a socket by replacing the page's
+  // `WebSocket`, in each page and frame loaded after this fixture has run, which is every one a test
+  // opens; a socket opened from a Web Worker isn't routed, and exported sites start none.
   // A spec that routes for itself (consent-served's stand-in for Google) answers first, as
   // Playwright tries the newest route first. After failureReport, so it ends first: a test this
   // fails still gets that report. A test that failed for another reason has them attached and in
@@ -224,22 +230,41 @@ export const test = base.extend<
       // The served sites this test's pages have asked for: still the site itself once the test has
       // closed its server, while a page may yet ask it for a late image or font.
       const own = new Set<string>();
-      await context.route(NOT_A_FILE, async (route) => {
-        const url = route.request().url();
-        const { origin } = new URL(url);
-        // A site the worker serves is the site itself. Any other address on this computer is
-        // blocked too: a visitor's has no dev server at localhost:5173.
+      // A site the worker serves is the site itself. Any other address on this computer is blocked
+      // too: a visitor's has no dev server at localhost:5173.
+      const isOwn = (origin: string) => {
         if (isServedOrigin(origin)) own.add(origin);
-        if (own.has(origin)) {
-          await route.fallback();
-          return;
-        }
-        const request = { url, method: route.request().method() };
+        return own.has(origin);
+      };
+      const record = (request: OutsideRequest) => {
         if (!allowed.some((match) => match(request))) left.push(request);
-        // A request made as the test ends can reach here as its page closes, when aborting it
-        // throws: the request is recorded, and there's nothing left to stop.
-        await route.abort().catch(() => undefined);
-      });
+      };
+      // Requests and WebSockets are routed apart: `context.route` never sees a socket (#2647).
+      await Promise.all([
+        context.route(NOT_A_FILE, async (route) => {
+          const url = route.request().url();
+          if (isOwn(new URL(url).origin)) {
+            await route.fallback();
+            return;
+          }
+          record({ url, method: route.request().method() });
+          // A request made as the test ends can reach here as its page closes, when aborting it
+          // throws: the request is recorded, and there's nothing left to stop.
+          await route.abort().catch(() => undefined);
+        }),
+        context.routeWebSocket(/^wss?:/, async (socket) => {
+          const url = socket.url();
+          // Its handshake's origin: `ws://127.0.0.1:<port>` is the site at `http://127.0.0.1:<port>`.
+          if (isOwn(new URL(url.replace(/^ws/, "http")).origin)) {
+            socket.connectToServer();
+            return;
+          }
+          record({ url, method: "WEBSOCKET" });
+          // Never connected to its server, it never leaves the computer. Closing one opened as its
+          // page closes throws: it's recorded, and there's nothing left to stop.
+          await socket.close().catch(() => undefined);
+        }),
+      ]);
       const take = (match: (request: OutsideRequest) => boolean = () => true) => {
         const taken = left.filter(match);
         left = left.filter((request) => !match(request));

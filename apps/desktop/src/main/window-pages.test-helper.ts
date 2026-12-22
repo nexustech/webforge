@@ -25,7 +25,6 @@ export function fakePageWindow({ shows = EDITOR_PAGE }: { readonly shows?: strin
   };
   return {
     window,
-    listeners,
     /** The window starts loading: a reload of the editor's page, unless `details` say otherwise. */
     navigate: (details: Partial<Navigation> = {}) => {
       const navigation = { url: EDITOR_PAGE, isMainFrame: true, isSameDocument: false, ...details };

@@ -1,14 +1,17 @@
 import { EventEmitter } from "node:events";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { t } from "@webforge/i18n";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { type AiRequest, aiInternalChannels } from "../shared/ipc/ai.js";
 import { appChannels } from "../shared/ipc/app.js";
 import { MEDIA_SCHEME } from "../shared/ipc/media.js";
 import { prefsChannels } from "../shared/ipc/prefs.js";
 import type { ProjectSummary } from "../shared/ipc/project.js";
 import { updatesChannels } from "../shared/ipc/updates.js";
 import { allChannels } from "../shared/ipc-contract.js";
+import type { AiBridge } from "./ai-apps/ai-ipc.js";
 import { startApp } from "./app.js";
 import type { AppElectron, AppParts } from "./app-parts.js";
 import { captureWindows } from "./capture-windows.js";
@@ -28,6 +31,16 @@ function emitter() {
   return {
     on(event: string, listener: Listener) {
       listeners.set(event, [...(listeners.get(event) ?? []), listener]);
+    },
+    once(event: string, listener: Listener) {
+      const once: Listener = (...args) => {
+        listeners.set(
+          event,
+          (listeners.get(event) ?? []).filter((each) => each !== once),
+        );
+        return listener(...args);
+      };
+      listeners.set(event, [...(listeners.get(event) ?? []), once]);
     },
     emit(event: string, ...args: unknown[]) {
       for (const listener of listeners.get(event) ?? []) listener(...args);
@@ -70,6 +83,7 @@ function fakeElectron(options: { primary?: boolean } = {}) {
       send: vi.fn(),
       isCrashed: () => false,
       setZoomFactor: vi.fn(),
+      getURL: () => APP_URL,
     });
     readonly options: unknown;
     destroyed = false;
@@ -625,6 +639,57 @@ describe("startApp", () => {
     fake.appEvents.emit("second-instance", {}, ["webforge"], fake.parts.dir);
 
     await vi.waitFor(() => expect(fake.windows).toHaveLength(1));
+  });
+
+  it("tells the features of the editor's page, in a window opened again too, but not of an old window's (#2682)", async () => {
+    // AI apps' bridge, as the E2E tests reach it: its requests wait on the window's page.
+    vi.stubEnv("WEBFORGE_E2E_AI", "1");
+    onTestFinished(() => {
+      Reflect.deleteProperty(globalThis, "webforgeAi");
+    });
+    vi.spyOn(ProjectSession.prototype, "staleReason").mockReturnValue(undefined);
+    const fake = fakeElectron();
+    await fake.start();
+    const { webforgeAi: ai } = globalThis as { webforgeAi?: Pick<AiBridge, "ask"> };
+    if (ai === undefined) throw new Error("AI apps' bridge isn't on main's globals");
+    const outline: AiRequest = { kind: "query", name: "outline", input: {} };
+    /** The window's page listens for an opening, and an AI app asks it something. */
+    const asked = async () => {
+      await fake.invoke(aiInternalChannels.listening, "9b2f6c1e-4d3a-4f7b-8e21-5c6d7a8b9c0d", true);
+      let answer: Awaited<ReturnType<AiBridge["ask"]>> | undefined;
+      void ai.ask(outline).then((given) => {
+        answer = given;
+      });
+      return () => answer;
+    };
+    const reloaded = { status: "not-found", message: t("aiApps.answer.reloaded") };
+    const reload = { url: APP_URL, isMainFrame: true, isSameDocument: false };
+
+    const first = fake.windows[0];
+    if (first === undefined) throw new Error("No window opened");
+    const firstAnswer = await asked();
+    first.webContents.emit("did-start-navigation", reload);
+    await vi.waitFor(() => expect(firstAnswer()).toEqual(reloaded));
+
+    // macOS: the window closed, and a hand-off opens another before the old one's page is gone.
+    first.close();
+    fake.appEvents.emit("second-instance", {}, ["webforge"], fake.parts.dir);
+    await vi.waitFor(() => expect(fake.windows).toHaveLength(1));
+    const second = fake.windows[0];
+    if (second === undefined || second === first) throw new Error("No window opened again");
+    const secondAnswer = await asked();
+    first.webContents.emit("destroyed");
+    first.webContents.emit("did-start-navigation", reload);
+    await Promise.resolve();
+    expect(secondAnswer()).toBeUndefined();
+    // Its own page is heard, though no feature asked to watch it.
+    second.webContents.emit("render-process-gone");
+    await vi.waitFor(() =>
+      expect(secondAnswer()).toEqual({
+        status: "not-found",
+        message: t("aiApps.answer.siteClosed"),
+      }),
+    );
   });
 
   it("never takes a window a page is drawn in for the editor's, listed first or not (#1561)", async () => {
