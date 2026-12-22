@@ -1,3 +1,4 @@
+import { formatList, t } from "@webforge/i18n";
 import {
   type FileMeta,
   type ImageMeta,
@@ -71,6 +72,18 @@ export const LONG_NAMES = {
   fileName: "Hightown Plumbing Heating & Bathroom Renovations 2026.wforge",
   folder: String.raw`D:\Customer websites\2026\Hightown Plumbing, Heating & Baths`,
 } as const;
+
+/**
+ * A long step's label, for the long state of a list of steps (#1754, #2707, #2708): Site Settings
+ * saved with three of its sections changed, its sections joined as the language joins a list, as
+ * the Site Settings command names it (`savedLabel` in `site-settings/settings-form.ts`).
+ */
+export const longStepLabel = (): string =>
+  t("site.settings.historySections", {
+    sections: formatList(
+      (["general", "contact", "search"] as const).map((part) => t(`site.settings.section.${part}`)),
+    ),
+  });
 
 /**
  * An editor session on `site` (a new site's starter page by default), with the site library, on

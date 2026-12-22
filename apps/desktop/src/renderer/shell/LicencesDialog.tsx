@@ -90,7 +90,7 @@ export function LicencesDialog({ open, onOpenChange, licences }: LicencesDialogP
             <p role="status" className="text-xs text-muted-foreground">
               {t("licences.count", { shown: shown.length, total: listing.packages.length })}
             </p>
-            {/* A plain scroller, as Version History's: the dialog keeps its height on screen. */}
+            {/* A plain scroller: the dialog keeps its height on screen. */}
             <ul
               aria-label={t("licences.list")}
               className="min-h-0 flex-1 divide-y overflow-y-auto rounded-md border"

@@ -6,6 +6,7 @@ import {
   EmptyState,
   Loading,
   RowActions,
+  ScrollArea,
   useMenuDialog,
   useRowMenus,
 } from "@webforge/editor-ui";
@@ -141,8 +142,7 @@ export function VersionHistoryPanel({
           </Button>
         </div>
       ) : null}
-      {/* A plain scroller: ScrollArea's table-like content box would stop long names being cut short. */}
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <ScrollArea className="min-h-0 flex-1">
         <Loading busy={state.status === "loading"} className="items-start p-3 text-xs">
           {t("versionHistory.loading")}
         </Loading>
@@ -261,7 +261,7 @@ export function VersionHistoryPanel({
             })}
           </ol>
         )}
-      </div>
+      </ScrollArea>
       {listing !== undefined ? (
         // The space the versions use, and Clean up (P3).
         <div className="flex items-center justify-between gap-2 border-t px-2 py-1.5">

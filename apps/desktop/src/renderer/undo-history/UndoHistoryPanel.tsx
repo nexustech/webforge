@@ -72,9 +72,7 @@ export function UndoHistoryPanel({ history, state }: UndoHistoryPanelProps) {
   };
 
   return (
-    // The viewport lays its content out as a table, which grows to a long label rather than cutting
-    // it (#2707): as a block, a step is the panel's width and its label ends in an ellipsis.
-    <ScrollArea className="h-full [&_[data-slot=scroll-area-viewport]>div]:!block">
+    <ScrollArea className="h-full">
       <ol aria-label={t("editor.undoHistory")} className="p-1" onKeyDown={onKeyDown}>
         {steps.map((step) => {
           const stepState = stateOf(step.position);

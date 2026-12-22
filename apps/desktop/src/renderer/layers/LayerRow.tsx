@@ -160,7 +160,7 @@ function LayerRowView({
 function Mark({ label, children }: { readonly label: string; readonly children: ReactNode }) {
   return (
     <WithTooltip tooltip={label}>
-      <span>
+      <span className="shrink-0">
         {children}
         <span className="sr-only">{label} </span>
       </span>
@@ -170,13 +170,18 @@ function Mark({ label, children }: { readonly label: string; readonly children: 
 
 const MARK_ICON = "mr-1 inline size-3.5 align-[-2px]";
 
-/** A layer's name and kind, with what marks it. */
+/**
+ * A layer's name and kind, with what marks it. The name and kind are cut short at the panel's
+ * width with their own tooltip saying them whole (#2707), apart from the marks, whose tooltips
+ * say what each means.
+ */
 function LayerName({ row }: { readonly row: TreeRow }) {
   const { layer } = row;
+  const whole = layer.name === undefined ? layer.kind : `${layer.name} ${layer.kind}`;
   return (
     <span
       className={cn(
-        "min-w-0 flex-1 truncate",
+        "flex min-w-0 flex-1 items-center",
         layer.hidden && "line-through",
         layer.editorHidden === true && !layer.hidden && "italic text-muted-foreground",
       )}
@@ -215,13 +220,17 @@ function LayerName({ row }: { readonly row: TreeRow }) {
           <SparklesIcon aria-hidden className={MARK_ICON} />
         </Mark>
       )}
-      {layer.name === undefined ? (
-        layer.kind
-      ) : (
-        <>
-          {layer.name} <span className="text-muted-foreground">{layer.kind}</span>
-        </>
-      )}
+      <WithTooltip tooltip={whole} whenCut>
+        <span className="min-w-0 truncate">
+          {layer.name === undefined ? (
+            layer.kind
+          ) : (
+            <>
+              {layer.name} <span className="text-muted-foreground">{layer.kind}</span>
+            </>
+          )}
+        </span>
+      </WithTooltip>
       {row.insideUnpublished && (
         // Said for a screen reader: the row's own eye only says how this layer itself shows.
         // pieces: a screen reader's pause between the layer's name and its state
@@ -230,7 +239,7 @@ function LayerName({ row }: { readonly row: TreeRow }) {
       {layer.note !== undefined && (
         // A note for the person (UX-17, #868), after the name, its text on pointing at it.
         <WithTooltip tooltip={layer.note}>
-          <span>
+          <span className="shrink-0">
             <StickyNoteIcon
               aria-hidden
               className="ml-1 inline size-3.5 align-[-2px] text-warning"

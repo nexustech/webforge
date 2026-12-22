@@ -7,6 +7,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  WithTooltip,
 } from "@webforge/editor-ui";
 import type { HistoryState, ReadonlyStore } from "@webforge/history";
 import { plural, reason, t } from "@webforge/i18n";
@@ -18,6 +19,12 @@ import { COMMAND_IDS } from "./command-ids.js";
 
 /** How many of the latest steps the menu lists; the Undo History panel lists them all. */
 const UNDO_STEPS_SHOWN = 10;
+
+/**
+ * How far a step's tooltip opens from the step: past the menu's padding and border (`p-1` and 1 px,
+ * editor-ui's `menuStyles.content`), then a tooltip's usual 4 px.
+ */
+const TOOLTIP_OFFSET = 9;
 
 /** Props of {@link UndoStepsMenu}. */
 export type UndoStepsMenuProps = {
@@ -72,17 +79,26 @@ export function UndoStepsMenu({ state: store, undoTo }: UndoStepsMenuProps) {
       <DropdownMenuContent align="start" className="w-64">
         <DropdownMenuLabel>{t("shell.undoSteps.title")}</DropdownMenuLabel>
         {steps.map((entry, index) => (
-          <DropdownMenuItem
+          // A long step (#1754) is cut at the menu's width, which can't grow: its tooltip says it
+          // whole, on pointing and on the arrow keys' focus, beside the menu, covering no step (#2708).
+          <WithTooltip
             key={entry.id}
-            // Everything above the step in focus goes with it.
-            className={cn(focused !== null && index < focused && "bg-hover")}
-            onFocus={() => setFocused(index)}
-            onSelect={() => undoTo?.(entry.id)}
+            tooltip={entry.label}
+            whenCut
+            side="right"
+            sideOffset={TOOLTIP_OFFSET}
           >
-            <span className="truncate">{entry.label}</span>
-            {/* pieces: a screen reader's pause between the step's name and its count */}
-            <span className="sr-only">, {plural("shell.undoSteps.count", index + 1)}</span>
-          </DropdownMenuItem>
+            <DropdownMenuItem
+              // Everything above the step in focus goes with it.
+              className={cn(focused !== null && index < focused && "bg-hover")}
+              onFocus={() => setFocused(index)}
+              onSelect={() => undoTo?.(entry.id)}
+            >
+              <span className="truncate">{entry.label}</span>
+              {/* pieces: a screen reader's pause between the step's name and its count */}
+              <span className="sr-only">, {plural("shell.undoSteps.count", index + 1)}</span>
+            </DropdownMenuItem>
+          </WithTooltip>
         ))}
         <DropdownMenuSeparator />
         <p aria-hidden className="m-0 px-2 py-1 text-xs text-muted-foreground">
