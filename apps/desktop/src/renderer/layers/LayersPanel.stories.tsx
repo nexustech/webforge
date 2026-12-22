@@ -140,8 +140,11 @@ export const Narrowest: Story = {
     const toolbar = within(canvasElement).getByRole("toolbar", { name: "Layer actions" });
     await waitFor(() => expect(cutOffIn(toolbar)).toEqual([]));
     await userEvent.click(within(toolbar).getByRole("button", { name: "More layer actions" }));
+    // Waited for: the menu fades in from opacity 0 (menu-styles.ts), and a story's run doesn't
+    // end its animations, so an item found at once may not be visible yet.
     for (const name of ["Rename", "Expand All", "Collapse All"]) {
-      await expect(await screen.findByRole("menuitem", { name })).toBeVisible();
+      const item = await screen.findByRole("menuitem", { name });
+      await waitFor(() => expect(item).toBeVisible());
     }
   },
 };
