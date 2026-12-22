@@ -1,6 +1,7 @@
 /**
  * Helpers for stories (#2689), as `@webforge/editor-ui/stories`: the notices drawn in the story's
- * appearance, as the app draws them, and a press that must move nothing (#2692). Not `./testing`,
+ * appearance, as the app draws them, a press that must move nothing (#2692), and a label that must
+ * wrap from its own left edge (#2695). Not `./testing`,
  * which is for Vitest only and settles toasts after each test: Storybook loads no Vitest. The app
  * never imports this entry.
  */
@@ -57,4 +58,49 @@ export async function pressKeepsSizes(
     const name = index === 0 ? "the button" : `${around[index - 1]} round it`;
     expect(after[index], `${name}'s size after the press`).toBe(before[index]);
   });
+}
+
+/** A box on the screen, as `getBoundingClientRect` and `getClientRects` give one. */
+type Box = Pick<DOMRect, "left" | "right" | "top" | "bottom">;
+
+/**
+ * What's wrong with a label's lines, `lines` (a range's boxes over its text), as a wrapped label
+ * inside `holder` (#2695): one line only, a line that starts anywhere but where the first does (a
+ * centred label), or one past the holder's right edge. Empty when it wraps as it should.
+ */
+export function wrapFaults(lines: readonly Box[], holder: Box): readonly string[] {
+  // One box a line: a line's text can come in more than one box, side by side at the same top.
+  const starts = new Map<number, number>();
+  for (const line of lines) {
+    const top = Math.round(line.top);
+    starts.set(top, Math.min(starts.get(top) ?? line.left, line.left));
+  }
+  const lefts = [...starts.entries()].sort(([a], [b]) => a - b).map(([, left]) => left);
+  const faults: string[] = [];
+  if (lefts.length < 2) faults.push(`it's on ${lefts.length} line, not wrapped`);
+  const first = lefts[0] ?? 0;
+  lefts.forEach((left, index) => {
+    // Rounding: a line drawn at a fractional scale can start a fraction of a pixel apart.
+    if (Math.abs(left - first) > 1) {
+      faults.push(`line ${index + 1} starts at ${Math.round(left)}, not ${Math.round(first)}`);
+    }
+  });
+  const right = Math.max(...lines.map((line) => line.right));
+  if (right > holder.right + 1) {
+    faults.push(`it reaches ${Math.round(right)}, past its holder's ${Math.round(holder.right)}`);
+  }
+  return faults;
+}
+
+/**
+ * Expects `label`'s text to wrap inside its nearest holder that matches `inside` (#2695): on two
+ * lines or more, each starting at the first one's left edge, none past the holder's right edge.
+ */
+export function expectWrapsInside(label: HTMLElement, inside: string): void {
+  const holder = label.closest<HTMLElement>(inside);
+  if (holder === null) throw new Error(`No ${inside} round the label`);
+  const range = document.createRange();
+  range.selectNodeContents(label);
+  const lines = [...range.getClientRects()].filter((box) => box.width > 0);
+  expect(wrapFaults(lines, holder.getBoundingClientRect()), "how the label wraps").toEqual([]);
 }

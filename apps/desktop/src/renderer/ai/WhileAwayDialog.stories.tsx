@@ -1,4 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expectWrapsInside } from "@webforge/editor-ui/stories";
+import { t } from "@webforge/i18n";
+import { screen } from "storybook/test";
 import { WhileAwayDialog } from "./WhileAwayDialog.js";
 
 const meta = {
@@ -42,4 +45,36 @@ export const Changes: Story = {
 /** Undo All under way: the buttons wait for it. */
 export const UndoingAll: Story = {
   args: { ...Changes.args, apps: Changes.args?.apps ?? [], undoing: "Claude Desktop" },
+};
+
+/** A page with a sixty-character title, the longest a screen is checked with (ui-rules §4). */
+const LONG_TITLE = "Seasonal menus, catering and private parties at Rosa's Bakery";
+
+/**
+ * A page with a long title (#2695): its Show link wraps inside the dialog's column, each line
+ * starting at the first one's left edge, rather than run past it.
+ */
+export const LongPageTitle: Story = {
+  args: {
+    apps: [
+      {
+        app: "Claude Desktop",
+        firstAt: 0,
+        pages: [
+          {
+            pageId: "seasonal",
+            title: LONG_TITLE,
+            changes: ["Edited Hero text", "Added Gallery"],
+          },
+          { pageId: "home", title: "Home", changes: ["Edited Hero text"] },
+        ],
+      },
+    ],
+  },
+  play: async () => {
+    const show = await screen.findByRole("button", {
+      name: t("ai.away.showPage", { page: LONG_TITLE }),
+    });
+    expectWrapsInside(show, "h4");
+  },
 };
