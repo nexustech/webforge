@@ -9,6 +9,7 @@ import {
   UNLISTED_APP_ID,
 } from "../../shared/ipc/ai.js";
 import { logFailure } from "../log.js";
+import { createSaveOnce } from "../save-once.js";
 import type { SiteBriefs } from "../site/site-brief.js";
 import { recordUsage } from "../usage/usage.js";
 import type { AiApps, AppKind, PairedApp, Pairing } from "./ai-apps.js";
@@ -93,11 +94,11 @@ export type McpServiceOptions = {
   readonly changeStatus: AiBridge["changeStatus"];
   readonly info: McpServerInfo;
   /**
-   * Saves an automatic version of the open site named `name`, after the window's last edits
-   * (reason `before-site-wide`): the one taken before an app's first change in each opening of the
-   * site (S20, S26). Version History's own (4.6a).
+   * Saves an automatic version named `name` of the site opened as `opening`, after the window's
+   * last edits (reason `before-site-wide`): the one taken before an app's first change in each
+   * opening of the site (S20, S26), and none once another has begun. Version History's own (4.6a).
    */
-  readonly saveVersionBefore: (name: string) => Promise<"saved" | "failed">;
+  readonly saveVersionBefore: (opening: string, name: string) => Promise<"saved" | "failed">;
   /** The opening of the site open now (its session id), or undefined while none is. */
   readonly opening: () => string | undefined;
   /**
@@ -180,7 +181,7 @@ export function createMcpService(options: McpServiceOptions): McpService {
    * The version "Before ‹app›'s changes" saved, or being saved, for each app in each opening of
    * the site, by `<app id> <session id>`: one an app's reconnections can't add to (S26).
    */
-  const firstVersions = new Map<string, Promise<boolean>>();
+  const firstVersions = createSaveOnce<boolean>((saved) => !saved);
 
   /**
    * `app`'s requests in one connection: before its first command in this opening of the site, a
@@ -193,9 +194,9 @@ export function createMcpService(options: McpServiceOptions): McpService {
    */
   const askFor = (app: McpApp) => {
     // Once a command is let through its limits: one refused for its rate takes no version.
-    const saveVersion = () =>
+    const saveVersion = (opening: string) =>
       options
-        .saveVersionBefore(t("ai.version.before", { app: app.name }))
+        .saveVersionBefore(opening, t("ai.version.before", { app: app.name }))
         .catch(() => "failed" as const)
         .then((result) => {
           if (result === "failed")
@@ -209,17 +210,7 @@ export function createMcpService(options: McpServiceOptions): McpService {
       const opening = options.opening();
       // With no site open there is nothing to keep, and the command changes nothing.
       if (opening === undefined) return;
-      const key = `${app.id} ${opening}`;
-      let saved = firstVersions.get(key);
-      if (saved === undefined) {
-        saved = saveVersion();
-        firstVersions.set(key, saved);
-        // One that wasn't saved added nothing: the app's next command tries again.
-        void saved.then((ok) => {
-          if (!ok) firstVersions.delete(key);
-        });
-      }
-      await saved;
+      await firstVersions.run(`${app.id} ${opening}`, () => saveVersion(opening));
     };
     return askWith(app, versionFirst);
   };

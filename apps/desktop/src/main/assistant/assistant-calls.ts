@@ -1,3 +1,4 @@
+import { setTimeout as wait } from "node:timers/promises";
 import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { z } from "zod";
 import type { HeldChange, ReplyLink, ReplyStep } from "../../shared/ipc/assistant.js";
@@ -82,19 +83,12 @@ const stateOf = (status: string): ToolEvent["state"] =>
 /** A tool call's arguments: always an object, as MCP's tools take. */
 const argumentsSchema = z.record(z.string(), z.unknown());
 
-/** Waits `ms`, or less if `signal` aborts. */
+/**
+ * Waits `ms`, or less if `signal` aborts: none if it has already. Node's timer leaves no listener
+ * on `signal`, which a reply's busy retries share (#2557).
+ */
 const pause = (ms: number, signal: AbortSignal) =>
-  new Promise<void>((resolve) => {
-    const timer = setTimeout(resolve, ms);
-    signal.addEventListener(
-      "abort",
-      () => {
-        clearTimeout(timer);
-        resolve();
-      },
-      { once: true },
-    );
-  });
+  wait(ms, undefined, { signal }).catch(() => undefined);
 
 /** One tool call: its arguments read, asked once more if the person's editing held it up. */
 export async function callTool(
@@ -142,7 +136,7 @@ export async function callTool(
   };
   let asked = await ask();
   // The person was editing: wait a moment and ask once more, then the model hears (§6.2).
-  if (asked.answer?.status === "busy" && !options.signal.aborted) {
+  if (asked.answer?.status === "busy") {
     await pause(options.busyRetryMs ?? BUSY_RETRY_MS, options.signal);
     if (!options.signal.aborted) asked = await ask();
   }
