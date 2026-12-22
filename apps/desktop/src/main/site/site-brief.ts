@@ -18,7 +18,7 @@ import type { AiWindow } from "../ai-apps/ai-ipc.js";
 import { registerDomain } from "../ipc.js";
 import { businessKindKey, categoryKey, templateNameKey } from "../main-strings.js";
 import { sendEvent } from "../send-event.js";
-import { pageWatcher } from "../window-pages.js";
+import type { PagePart } from "../window-pages.js";
 
 /** How long a brief waits for the person to create the site or close the quick start. */
 const BRIEF_TIMEOUT_MS = 30 * 60_000;
@@ -184,12 +184,6 @@ export function createSiteBriefs(options: SiteBriefsOptions) {
   /** The brief the person is checking now. */
   let shown: number | undefined;
   let nextId = 1;
-  // Starting over without having answered: another site opened, or the window reloaded.
-  const watch = pageWatcher({
-    loading: () => {
-      if (shown !== undefined) decide(shown, "declined");
-    },
-  });
 
   /** What the person decided about brief `id`: kept for the app, and told to any request waiting. */
   const decide = (id: number, outcome: BriefOutcome) => {
@@ -213,7 +207,15 @@ export function createSiteBriefs(options: SiteBriefsOptions) {
       : ANSWERS[outcome];
   };
 
+  const pageEvents: PagePart["pageEvents"] = {
+    // Starting over without having answered: another site opened, or the window reloaded (#2682).
+    loading: () => {
+      if (shown !== undefined) decide(shown, "declined");
+    },
+  };
+
   return {
+    pageEvents,
     register(ipc: Pick<IpcMain, "handle">, isTrustedSender: (senderUrl: string) => boolean): void {
       // `ai`'s one call that isn't ai-ipc.ts's: the window's answer to a brief it was sent.
       registerDomain(
@@ -240,7 +242,6 @@ export function createSiteBriefs(options: SiteBriefsOptions) {
       if (shown !== undefined) return BUSY;
       const target = options.window();
       if (target === undefined || target.webContents.isCrashed()) return NO_WINDOW;
-      watch(target);
       const id = nextId++;
       const kept: Kept = {
         app,

@@ -21,6 +21,8 @@ vi.mock("./mcp-service.js", () => ({
 }));
 /** What the bridge was asked, by whom: the real bridge's ask, watched. */
 const bridge = vi.hoisted(() => ({ asked: [] as unknown[][] }));
+/** What each part heard of the window's page, in order (#2682). */
+const heard = vi.hoisted(() => ({ page: [] as string[] }));
 vi.mock("./ai-ipc.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./ai-ipc.js")>();
   return {
@@ -33,8 +35,22 @@ vi.mock("./ai-ipc.js", async (importOriginal) => {
           bridge.asked.push(asked);
           return real.ask(...asked);
         },
+        pageEvents: {
+          loading: () => heard.page.push("requests: loading"),
+          gone: () => heard.page.push("requests: gone"),
+        },
       };
     },
+  };
+});
+vi.mock("../site/site-brief.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../site/site-brief.js")>();
+  return {
+    ...actual,
+    createSiteBriefs: (...args: Parameters<typeof actual.createSiteBriefs>) => ({
+      ...actual.createSiteBriefs(...args),
+      pageEvents: { loading: () => heard.page.push("briefs: loading") },
+    }),
   };
 });
 const sweep = vi.hoisted(() => vi.fn(async () => undefined));
@@ -75,6 +91,7 @@ function setUp(open: boolean, saved: SaveVersionResult = { status: "skipped" }) 
 beforeEach(() => {
   mcp.options = undefined;
   bridge.asked = [];
+  heard.page = [];
   vi.clearAllMocks();
 });
 
@@ -121,6 +138,20 @@ describe("aiAppsFeature (4.9, #985)", () => {
     await mcp.options?.ask(request, "app-1", late);
 
     expect(bridge.asked).toEqual([[request, "app-1", late]]);
+  });
+
+  it("passes the window's page on to its requests and its briefs, once registered (#2682)", () => {
+    const { feature, ipc } = setUp(true);
+    // Before Electron is ready: no parts, and no window, to tell.
+    feature.page?.loading?.();
+    expect(heard.page).toEqual([]);
+
+    feature.register?.(ipc, trustedSender);
+    feature.page?.loading?.();
+    feature.page?.gone?.();
+
+    // A brief shown is declined as the page loads again; nothing of it waits on a page gone.
+    expect(heard.page).toEqual(["requests: loading", "briefs: loading", "requests: gone"]);
   });
 
   it("gives the assistant the MCP server's tools, and closes the server when asked", async () => {

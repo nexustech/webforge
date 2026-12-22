@@ -268,8 +268,10 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     forkWorker,
     requestFlush,
   });
+  // Each hears of sites, and of the editor's page, in the features' order (#2682).
   for (const { feature } of features) {
     if (feature.site !== undefined) projectSession.listen(feature.site);
+    if (feature.page !== undefined) mainWindows.listen(feature.page);
   }
 
   async function start(): Promise<void> {

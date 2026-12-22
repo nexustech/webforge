@@ -6,6 +6,7 @@ import { createJsonStore } from "../json-store.js";
 import { logFailure } from "../log.js";
 import { createSiteBriefs, type SiteBriefsOptions } from "../site/site-brief.js";
 import type { Versions } from "../versions-ipc.js";
+import { type PagePart, tellPage } from "../window-pages.js";
 import { aiAppsFileSchema, createAiApps, NO_AI_APPS } from "./ai-apps.js";
 import {
   type AiBridge,
@@ -64,7 +65,14 @@ export type AiAppsFeature = AppFeature & {
 export function aiAppsFeature(deps: AiAppsFeatureDeps): AiAppsFeature {
   let bridge: AiBridge | undefined;
   let mcp: McpService | undefined;
+  /** Its parts that hear of the editor's page: none until `register`, nor any window (#2682). */
+  let pageParts: readonly PagePart["pageEvents"][] = [];
   return {
+    // The window's page going: its requests waiting settle, and the brief shown is declined.
+    page: {
+      loading: () => tellPage(pageParts, "loading"),
+      gone: () => tellPage(pageParts, "gone"),
+    },
     register(ipc, isTrustedSender) {
       const ai = aiFeature({ window: deps.window, site: deps.site });
       ai.register(ipc, isTrustedSender);
@@ -75,6 +83,7 @@ export function aiAppsFeature(deps: AiAppsFeatureDeps): AiAppsFeature {
       );
       const briefs = createSiteBriefs({ window: deps.window, templates: deps.templates });
       briefs.register(ipc, isTrustedSender);
+      pageParts = [ai.pageEvents, briefs.pageEvents];
       // Nothing listens until the person turns *AI apps* on.
       const service = createMcpService({
         apps: createAiApps(

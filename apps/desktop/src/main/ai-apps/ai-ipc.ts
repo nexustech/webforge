@@ -13,7 +13,7 @@ import type { CallsFeature } from "../app-feature.js";
 import { e2eSwitch } from "../e2e-hooks.js";
 import { registerDomain } from "../ipc.js";
 import { type EventWindow, sendEvent } from "../send-event.js";
-import { type PageWindow, pageWatcher } from "../window-pages.js";
+import type { PagePart } from "../window-pages.js";
 import type { OpenSite } from "../with-site.js";
 
 /** How long a query waits for the renderer's answer. */
@@ -72,13 +72,12 @@ const anotherWaits = (): AiResponse => ({
 const noChange = (): AiResponse => ({ status: "not-found", message: t("aiApps.answer.noChange") });
 
 /** The parts of the window an AI app's request goes to; a fake in tests. */
-export type AiWindow = EventWindow &
-  PageWindow & {
-    readonly webContents: {
-      /** A crashed renderer can't answer. */
-      isCrashed(): boolean;
-    };
+export type AiWindow = EventWindow & {
+  readonly webContents: {
+    /** A crashed renderer can't answer. */
+    isCrashed(): boolean;
   };
+};
 
 /** Whether the opening a window listens for is still the open site's (R6). */
 export type AiSite = OpenSite;
@@ -149,7 +148,7 @@ export type AiDeps = {
  * window starts loading again (a reload, a hand-off), it listens no more, and requests waiting on
  * it settle as `not-found` at once, rather than time out as `busy` and be tried again.
  */
-export function aiFeature(deps: AiDeps): CallsFeature & AiBridge {
+export function aiFeature(deps: AiDeps): CallsFeature & AiBridge & PagePart {
   const { window, site, timeouts = {} } = deps;
   const answerWithinMs = timeouts.answerWithinMs ?? ANSWER_WITHIN_MS;
   const keepMs = timeouts.keepMs ?? KEEP_MS;
@@ -198,20 +197,20 @@ export function aiFeature(deps: AiDeps): CallsFeature & AiBridge {
   // The opening of the site the window answers for, while it does.
   let listening: string | undefined;
   let nextId = 1;
-  // A new page, or none: what waits on the old one is settled.
-  const watch = pageWatcher({
-    loading: () => {
-      listening = undefined;
-      settleAll(reloaded);
-    },
-    // Gone: nothing will answer what waits on it, a question without a time limit among them.
-    gone: () => {
-      listening = undefined;
-      settleAll(siteClosed);
-    },
-  });
 
   return {
+    // A new page, or none: what waits on the old one is settled (#663, #2682).
+    pageEvents: {
+      loading: () => {
+        listening = undefined;
+        settleAll(reloaded);
+      },
+      // Gone: nothing will answer what waits on it, a question without a time limit among them.
+      gone: () => {
+        listening = undefined;
+        settleAll(siteClosed);
+      },
+    },
     register(ipc, isTrustedSender) {
       registerDomain(
         ipc,
@@ -231,7 +230,6 @@ export function aiFeature(deps: AiDeps): CallsFeature & AiBridge {
           listening: (sessionId, on) => {
             if (on) {
               listening = sessionId;
-              watch(window());
             } else if (listening === sessionId) {
               listening = undefined;
               // Its site closed: a question still waiting ends, as no decline (5.34).

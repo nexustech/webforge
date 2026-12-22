@@ -18,6 +18,7 @@ import {
   titleBarOverlay,
   windowBackground,
 } from "./window-options.js";
+import { type PageEvents, tellPage, watchPage } from "./window-pages.js";
 import { rememberWindowState } from "./window-state.js";
 
 /** What the editor's window is made with (#985): the parts of Electron, and the app's own. */
@@ -49,6 +50,12 @@ export type MainWindows = {
    * follows it (#1169). Returns what to call on each change.
    */
   follow(preferences: Pick<Preferences, "theme" | "interfaceZoom">): (next: Preferences) => void;
+  /**
+   * Tells `events` of the editor's page from then on, in every window it opens, from each one's
+   * first load (#2682): as `ProjectSession.listen` tells of sites. Told in the order added; one
+   * that throws is logged, and the others are still told.
+   */
+  listen(events: PageEvents): void;
 };
 
 /** The editor's window (#985), out of `startApp`. */
@@ -59,6 +66,10 @@ export function createMainWindows(deps: MainWindowDeps): MainWindows {
     screen.getDisplayMatching(window.getBounds()).workArea;
   /** The editor's look as shown for the person's `choice` (#1169). */
   const shown = (choice: Preferences["theme"]) => shownTheme(choice, deps.computerDark());
+  /** What hears of the editor's page: the app's features' `page` (#2682). */
+  const pageListeners: PageEvents[] = [];
+  /** The window opened last: the editor's, while it's open. */
+  let current: BrowserWindow | undefined;
   return {
     open(preferences) {
       const { window: saved, interfaceZoom } = preferences.get();
@@ -84,6 +95,15 @@ export function createMainWindows(deps: MainWindowDeps): MainWindows {
       });
       // Before its page starts loading (#891); only the first window's is logged.
       markStartup("window-created");
+      // Its page, from its first load (#2682): what waits on a page, or runs for it, ends as it
+      // goes. Only this window's, while it's the one opened last: Electron may destroy an old
+      // window's page after a new window has opened (a hand-off, or macOS's Dock, with none
+      // open), and its going would end the new page's work.
+      current = window;
+      const tell = (event: keyof PageEvents) => {
+        if (window === current) tellPage(pageListeners, event);
+      };
+      watchPage(window, { loading: () => tell("loading"), gone: () => tell("gone") });
       // Zoomed in, the smallest window grows, capped by the screen the window opens on.
       fitWindowToZoom(window, interfaceZoom, workAreaOf(window));
       // The canvas's frame loading, for the E2E tests' step times only (#1560): no listener otherwise.
@@ -112,6 +132,9 @@ export function createMainWindows(deps: MainWindowDeps): MainWindows {
       window.loadURL(editorPageAddress(deps.appUrl, theme)).catch((error: unknown) => {
         logFailure("Webforge could not load the editor window", error);
       });
+    },
+    listen(events) {
+      pageListeners.push(events);
     },
     follow(initial) {
       let windowTheme = shown(initial.theme);
