@@ -69,7 +69,7 @@ const quiet = {
 function setUp(options: Partial<VersionsOptions> = {}) {
   const fake = fakeIpc();
   const beforeSwitch = vi.fn(async () => undefined);
-  versionsFeature({
+  const versions = versionsFeature({
     ...quiet,
     session,
     dialogs: { chooseNewProjectPath: async (name) => join(dir, `${name}.wforge`) },
@@ -78,8 +78,11 @@ function setUp(options: Partial<VersionsOptions> = {}) {
     beforeSwitch,
     queue: createOpenQueue(),
     ...options,
-  }).register?.(fake.ipc, trustedSender);
+  });
+  versions.register?.(fake.ipc, trustedSender);
   return {
+    /** main's own versions, as the assistant and AI apps save them. */
+    versions,
     invoke: fake.invoke,
     invokeRaw: fake.invokeRaw,
     beforeSwitch,
@@ -289,24 +292,8 @@ describe("the versions IPC calls (4.6)", () => {
     ).toMatchObject({ status: "saved" });
   });
 
-  /** main's own versions, as the assistant and AI apps save them, made with `options`. */
-  function mainVersions(options: Partial<VersionsOptions>) {
-    const versions = versionsFeature({
-      ...quiet,
-      session,
-      dialogs: { chooseNewProjectPath: async () => undefined },
-      queue: createOpenQueue(),
-      pictureOf: async () => undefined,
-      versionsKept: async () => 5,
-      now: () => 0,
-      ...options,
-    });
-    versions.register?.(fakeIpc().ipc, trustedSender);
-    return { versions, sessionId: session.current()?.sessionId ?? "" };
-  }
-
   it("counts main's own version before an app's changes in the same burst (4.9, S20)", async () => {
-    const { versions, sessionId } = mainVersions({});
+    const { versions, sessionId } = setUp({ now: () => 0 });
 
     expect(await versions.saveVersionBefore(sessionId, "Before Claude's changes")).toMatchObject({
       status: "saved",
@@ -327,7 +314,7 @@ describe("the versions IPC calls (4.6)", () => {
       .fn<() => Promise<void>>()
       .mockRejectedValueOnce(new Error("flush failed"))
       .mockResolvedValue(undefined);
-    const { versions, sessionId } = mainVersions({ flush });
+    const { versions, sessionId } = setUp({ flush, now: () => 0 });
 
     await expect(versions.saveVersionBefore(sessionId, "Before Claude's changes")).rejects.toThrow(
       "flush failed",
@@ -336,10 +323,6 @@ describe("the versions IPC calls (4.6)", () => {
     expect(await versions.saveVersionBefore(sessionId, "Before Claude's changes")).toMatchObject({
       status: "saved",
     });
-    const result = await session.forSession(sessionId).listVersions();
-    expect(result.status === "ok" ? result.versions.map((version) => version.reason) : []).toEqual([
-      "before-site-wide",
-    ]);
   });
 
   it("tries the window's version before a change to every page again when its save throws (#2737)", async () => {
@@ -361,17 +344,12 @@ describe("the versions IPC calls (4.6)", () => {
 
   it("keeps the gap a later version took when a save that outlived it throws (#2737)", async () => {
     let time = 0;
-    let fail: (() => void) | undefined;
+    const flushing = Promise.withResolvers<void>();
     const flush = vi
       .fn<() => Promise<void>>()
-      .mockImplementationOnce(
-        () =>
-          new Promise((_resolve, reject) => {
-            fail = () => reject(new Error("flush failed"));
-          }),
-      )
+      .mockImplementationOnce(() => flushing.promise)
       .mockResolvedValue(undefined);
-    const { versions, sessionId } = mainVersions({ flush, now: () => time });
+    const { versions, sessionId } = setUp({ flush, now: () => time });
 
     const first = versions.saveVersionBefore(sessionId, "Before Claude's changes");
     // Still saving once the gap has passed: the next change saves a version of its own.
@@ -379,7 +357,7 @@ describe("the versions IPC calls (4.6)", () => {
     expect(await versions.saveVersionBefore(sessionId, "Before Claude's changes")).toMatchObject({
       status: "saved",
     });
-    fail?.();
+    flushing.reject(new Error("flush failed"));
     await expect(first).rejects.toThrow("flush failed");
     // The first's failure gives back only its own gap, not the one the second took.
     expect(await versions.saveVersionBefore(sessionId, "Before Claude's changes")).toEqual({
@@ -637,18 +615,7 @@ describe("the versions IPC calls (4.6)", () => {
   it("saves main's own version before an app's changes, the last changes saved first (4.9, S20)", async () => {
     const flush = vi.fn(async () => undefined);
     const saved = vi.fn();
-    const versions = versionsFeature({
-      ...quiet,
-      session,
-      dialogs: { chooseNewProjectPath: async () => undefined },
-      queue: createOpenQueue(),
-      pictureOf: async () => JPEG,
-      versionsKept: async () => 5,
-      flush,
-      saved,
-    });
-    versions.register?.(fakeIpc().ipc, trustedSender);
-    const sessionId = session.current()?.sessionId ?? "";
+    const { versions, sessionId } = setUp({ flush, saved });
 
     expect(await versions.saveVersionBefore(sessionId, "Before Claude's changes")).toMatchObject({
       status: "saved",

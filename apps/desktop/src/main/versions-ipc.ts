@@ -117,21 +117,24 @@ export function versionsFeature(options: VersionsOptions): AppFeature & Versions
             // Taken now, so a second request while this one saves is skipped too.
             lastBeforeSiteWide.set(sessionId, stamp);
           }
-          let kept = false;
+          let saved: SaveVersionResult | undefined;
           try {
             if (slowSaveMs > 0) await new Promise((resolve) => setTimeout(resolve, slowSaveMs));
             // The site as the person sees it: autosave's last changes saved first (ADR 0018 §3).
             await flush();
-            const saved = await session
+            saved = await session
               .forSession(sessionId)
               .saveVersion({ name, reason, kept: await versionsKept() });
-            kept = saved.status === "saved";
             if (saved.status === "saved") options.saved(sessionId, saved.version.id);
             return saved;
           } finally {
             // One that wasn't saved, or whose save threw, doesn't count: the next change tries
             // again (#2737). Only its own: one taken since, after the gap, is that one's.
-            if (throttled && !kept && lastBeforeSiteWide.get(sessionId) === stamp)
+            if (
+              throttled &&
+              saved?.status !== "saved" &&
+              lastBeforeSiteWide.get(sessionId) === stamp
+            )
               lastBeforeSiteWide.delete(sessionId);
           }
         },
