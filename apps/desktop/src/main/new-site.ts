@@ -42,7 +42,7 @@ export const shippedTemplateReader =
     readTemplate(id, dir);
 
 /** One of several prepared imports stored at once, and the Media item it's the asset of. */
-export type ImportItem = {
+type ImportItem = {
   readonly prepared: PreparedImport;
   readonly mediaId: string;
   readonly originalName: string;
@@ -67,7 +67,7 @@ export type NewSiteWriter = {
 };
 
 /** The new site's file as a site's ZIP, or a version, fills it before it opens (#1870). */
-export type NewSiteTarget = { readonly store: ProjectStore };
+type NewSiteTarget = { readonly store: ProjectStore };
 
 /**
  * How New Site has `writer` make the new site's file, off the main thread as imports are (R13b,
@@ -214,7 +214,7 @@ async function buildFile(
  * met there (`SqliteError SQLITE_FULL`, `Error ENOSPC`), so the log names it as it did when main
  * built the file. Never the error's message, which may hold a path.
  */
-export class SiteBuildError extends Error {
+class SiteBuildError extends Error {
   readonly code: string | undefined;
 
   constructor(message: string, writerCode: string | undefined) {
