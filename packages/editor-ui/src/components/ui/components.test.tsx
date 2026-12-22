@@ -167,27 +167,19 @@ describe("Button", () => {
     const classesOf = (name: string): readonly string[] =>
       screen.getByRole("button", { name }).className.split(/\s+/);
 
-    it.each(["default", "sm"] as const)(
-      "has no padding and a 24.5 px minimum at size %s",
-      (size) => {
-        render(
-          <Button variant="link" size={size}>
-            Label
-          </Button>,
-        );
-        const classes = classesOf("Label");
-        expect(classes).toEqual(expect.arrayContaining(["h-auto", "min-h-7", "p-0"]));
-        expect(classes.filter((each) => /^(h-\d|p[xy]?-[1-9])/.test(each))).toEqual([]);
-      },
-    );
-
-    it("takes only its text size from a size", () => {
+    // A size gives a link only its text size.
+    it.each([
+      ["default", "text-sm"],
+      ["sm", "text-xs"],
+    ] as const)("has no padding and a 24.5 px minimum at size %s, in %s", (size, text) => {
       render(
-        <Button variant="link" size="sm">
+        <Button variant="link" size={size}>
           Label
         </Button>,
       );
-      expect(classesOf("Label")).toContain("text-xs");
+      const classes = classesOf("Label");
+      expect(classes).toEqual(expect.arrayContaining(["h-auto", "min-h-7", "p-0", text]));
+      expect(classes.filter((each) => /^(h-\d|p[xy]?-[1-9])/.test(each))).toEqual([]);
     });
 
     it("wraps with no room added above and below its lines", () => {

@@ -34,6 +34,13 @@ export function StoryToaster({ globals }: { readonly globals: StoryGlobals }) {
  */
 const sizeOf = (element: HTMLElement) => `${element.offsetWidth} × ${element.offsetHeight}`;
 
+/** `element`'s nearest holder that matches `selector`; a play that finds none fails, naming `what`. */
+function holderOf(element: HTMLElement, selector: string, what: string): HTMLElement {
+  const holder = element.closest<HTMLElement>(selector);
+  if (holder === null) throw new Error(`No ${selector} round ${what}`);
+  return holder;
+}
+
 /**
  * Presses `button`, waits for it to say `says`, and expects it and what's `around` it to keep their
  * size (#2692): a label that swaps moves nothing, and the button stays under the pointer. Each of
@@ -44,11 +51,7 @@ export async function pressKeepsSizes(
   says: string,
   ...around: readonly string[]
 ): Promise<void> {
-  const holders = around.map((selector) => {
-    const holder = button.closest<HTMLElement>(selector);
-    if (holder === null) throw new Error(`No ${selector} round the button`);
-    return holder;
-  });
+  const holders = around.map((selector) => holderOf(button, selector, "the button"));
   const watched = [button, ...holders];
   const before = watched.map(sizeOf);
   await userEvent.click(button);
@@ -97,8 +100,7 @@ export function wrapFaults(lines: readonly Box[], holder: Box): readonly string[
  * lines or more, each starting at the first one's left edge, none past the holder's right edge.
  */
 export function expectWrapsInside(label: HTMLElement, inside: string): void {
-  const holder = label.closest<HTMLElement>(inside);
-  if (holder === null) throw new Error(`No ${inside} round the label`);
+  const holder = holderOf(label, inside, "the label");
   const range = document.createRange();
   range.selectNodeContents(label);
   const lines = [...range.getClientRects()].filter((box) => box.width > 0);
