@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { userEvent, within } from "storybook/test";
+import { cutOffIn } from "@webforge/test-utils/cut-off";
+import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import type { Layer } from "../editor/layers.js";
+import { SIDE_DEFAULT_WIDTH, SIDE_MIN_PX } from "../shell/narrow-window.js";
 import { canvasPointerForTest } from "../testing/fixtures.js";
 import { LayersPanel, type LayersPanelActions } from "./LayersPanel.js";
 
@@ -46,9 +48,12 @@ const meta = {
     actions,
     canvas: canvasPointerForTest(),
   },
-  // In a panel-sized frame, as in the left column.
+  // In a panel-sized frame, as the left column first draws it.
   render: (args) => (
-    <div className="h-72 w-60 border border-border-strong bg-panel">
+    <div
+      className="h-72 border border-border-strong bg-panel"
+      style={{ width: SIDE_DEFAULT_WIDTH }}
+    >
       <LayersPanel {...args} />
     </div>
   ),
@@ -122,3 +127,23 @@ export const NotPublished: Story = {
 
 /** A page with no sections yet. */
 export const Empty: Story = { args: { layers: [], selectedId: null } };
+
+/**
+ * The left column at its narrowest (#2729): Rename, Expand All and Collapse All are in the
+ * toolbar's "…" menu, shown open, and nothing in the toolbar is cut.
+ */
+export const Narrowest: Story = {
+  render: (args) => (
+    <div className="h-72 border border-border-strong bg-panel" style={{ width: SIDE_MIN_PX }}>
+      <LayersPanel {...args} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const toolbar = within(canvasElement).getByRole("toolbar", { name: "Layer actions" });
+    await waitFor(() => expect(cutOffIn(toolbar)).toEqual([]));
+    await userEvent.click(within(toolbar).getByRole("button", { name: "More layer actions" }));
+    for (const name of ["Rename", "Expand All", "Collapse All"]) {
+      await expect(await screen.findByRole("menuitem", { name })).toBeVisible();
+    }
+  },
+};

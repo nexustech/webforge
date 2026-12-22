@@ -8,6 +8,7 @@ import type { ComponentProps } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Layer } from "../editor/layers.js";
 import { canvasPointerForTest } from "../testing/fixtures.js";
+import { fakeResizeObservers } from "../testing/resize-observers.test-helper.js";
 import { dragRow, pickUp } from "../testing/row-drag.js";
 import { LayersPanel, type LayersPanelActions, type LayersPanelProps } from "./LayersPanel.js";
 import { dropIndex } from "./layer-rows.js";
@@ -863,5 +864,120 @@ describe("LayersPanel's shared Header and Footer (#673)", () => {
     // Among the page's own, as before.
     dragRow(row("s2"), row("s1"));
     expect(actions.move).toHaveBeenCalledWith("s2", 1);
+  });
+});
+
+describe("LayersPanel's toolbar at the side column's narrowest (#2729)", () => {
+  /** The toolbar's width and its content's, as a browser lays them out; every other box is 0. */
+  const widths = { clientWidth: 200, scrollWidth: 248 };
+
+  /** Measures the toolbar as `widths` says (200 px of room for 248 px of buttons, at first). */
+  function narrow() {
+    widths.clientWidth = 200;
+    widths.scrollWidth = 248;
+    for (const property of ["clientWidth", "scrollWidth"] as const) {
+      vi.spyOn(HTMLElement.prototype, property, "get").mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        return this.getAttribute("role") === "toolbar" ? widths[property] : 0;
+      });
+    }
+    return fakeResizeObservers();
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const more = () => screen.getByRole("button", { name: "More layer actions" });
+  const menuItem = (name: string) => screen.findByRole("menuitem", { name });
+
+  it("moves Rename, Expand all and Collapse all into its More menu, and back once there's room", () => {
+    const observers = narrow();
+    setUp("b");
+
+    for (const name of ["Rename", "Expand all", "Collapse all"]) {
+      expect(screen.queryByRole("button", { name })).toBeNull();
+    }
+    for (const name of ["Move up", "Move down", "Duplicate", "Don't publish “Hours”", "Delete"]) {
+      expect(screen.getByRole("button", { name })).toBeTruthy();
+    }
+    expect(more()).toBeTruthy();
+
+    // The column widened: the three come back, and "…" goes.
+    widths.clientWidth = 300;
+    const toolbar = screen.getByRole("toolbar", { name: "Layer actions" });
+    act(() => observers.resize(toolbar));
+    expect(screen.getByRole("button", { name: "Rename" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Expand all" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "More layer actions" })).toBeNull();
+  });
+
+  it("names its More button in the editor's own tooltip", async () => {
+    narrow();
+    setUp("b");
+    expect(await tooltipOf(more())).toBe("More layer actions");
+  });
+
+  it("expands and collapses the whole tree from the menu", async () => {
+    narrow();
+    setUp(null);
+
+    await userEvent.click(more());
+    await userEvent.click(await menuItem("Collapse All"));
+    expect(shown()).toEqual(["Section", "Section"]);
+    await userEvent.click(more());
+    await userEvent.click(await menuItem("Expand All"));
+    expect(shown()).toHaveLength(5);
+  });
+
+  it("renames the selected layer in place from the menu, the focus in its name field", async () => {
+    narrow();
+    setUp("b");
+
+    await userEvent.click(more());
+    await userEvent.click(await menuItem("Rename"));
+
+    const field = await screen.findByRole("textbox", { name: /^Name for this/ });
+    await waitFor(() => expect(document.activeElement).toBe(field));
+  });
+
+  it("has the menu's Rename off with nothing selected, saying why as the button did", async () => {
+    narrow();
+    setUp(null);
+
+    await userEvent.click(more());
+    const rename = await menuItem("Rename");
+    expect(rename.getAttribute("aria-disabled")).toBe("true");
+    expect(describedText(rename)).toBe("Nothing selected: select an element first.");
+    await userEvent.click(rename);
+    expect(screen.queryByRole("textbox")).toBeNull();
+  });
+
+  it("in Content mode, keeps the moves off with their reasons and the menu's three on", async () => {
+    narrow();
+    render(
+      <LayersPanel
+        canvas={canvasPointerForTest()}
+        layers={LAYERS}
+        selectedId="a"
+        actions={{ ...setUpActions(), reasons: { moveUp: reason("shell.disabled.layoutLocked") } }}
+        layoutLocked
+      />,
+    );
+
+    for (const name of ["Move up", "Move down", "Duplicate", "Delete"]) {
+      expect(screen.getByRole("button", { name }).getAttribute("aria-disabled")).toBe("true");
+    }
+    expect(await tooltipOf(screen.getByRole("button", { name: "Move up" }).parentElement)).toMatch(
+      /switch to Design mode/,
+    );
+    const hide = screen.getByRole("button", { name: /^Don't publish/ });
+    expect(await tooltipOf(hide.parentElement)).toMatch(/switch to Design mode/);
+
+    await userEvent.click(more());
+    for (const name of ["Rename", "Expand All", "Collapse All"]) {
+      expect((await menuItem(name)).getAttribute("aria-disabled")).toBeNull();
+    }
   });
 });

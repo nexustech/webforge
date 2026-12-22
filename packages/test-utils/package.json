@@ -8,6 +8,7 @@
     "./netlify": "./src/netlify.ts",
     "./renderer": "./src/renderer.ts",
     "./sources": "./src/sources.ts",
+    "./cut-off": "./src/cut-off.ts",
     "./sftp": "./src/sftp-server.ts",
     "./electron": "./src/electron.ts",
     "./vitest": "./src/vitest.ts"
