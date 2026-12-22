@@ -1,11 +1,8 @@
 import { createOpenQueue } from "./open-queue.js";
 import type { ProjectDeps } from "./project-ipc.js";
-import {
-  ProjectSession,
-  type ProjectSessionEvents,
-  type ProjectSessionOptions,
-  type SessionSite,
-} from "./project-session.js";
+import { ProjectSession, type ProjectSessionOptions } from "./project-session.js";
+import type { ProjectSessionEvents } from "./project-session-events.js";
+import type { SessionSite } from "./session-site.js";
 import { inlineStorageWriter } from "./storage-writer.test-helper.js";
 
 /**

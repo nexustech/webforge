@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { normalisedPath, samePath, siteFileId } from "./site-paths.js";
+import {
+  findProjectArgument,
+  normalisedPath,
+  samePath,
+  siteFileId,
+  withProjectExtension,
+} from "./site-paths.js";
 
 // One rule for whether two paths name one site file, and one id for it (#1969). "Café" is written
 // composed (NFC, as typed) and decomposed (NFD, as Finder and APFS give it).
@@ -72,5 +78,29 @@ describe("siteFileId (#1969)", () => {
     expect(siteFileId(WINDOWS_BAKERY, "win32")).toBe(
       siteFileId(String.raw`c:\users\ann\sites\BAKERY.wforge`, "win32"),
     );
+  });
+});
+
+describe("withProjectExtension", () => {
+  it("adds .wforge only when it is missing", () => {
+    expect(withProjectExtension("site")).toBe("site.wforge");
+    expect(withProjectExtension("site.wforge")).toBe("site.wforge");
+    expect(withProjectExtension("SITE.WFORGE")).toBe("SITE.WFORGE");
+  });
+});
+
+describe("findProjectArgument", () => {
+  it("finds a .wforge path among the command-line arguments", () => {
+    expect(findProjectArgument(["Webforge.exe", "C:\\Sites\\Bakery.wforge"])).toBe(
+      "C:\\Sites\\Bakery.wforge",
+    );
+    expect(
+      findProjectArgument(["electron", "apps/desktop", "--flag=x.wforge", "/sites/A.WFORGE"]),
+    ).toBe("/sites/A.WFORGE");
+  });
+
+  it("ignores the executable and other arguments", () => {
+    expect(findProjectArgument(["/Applications/x.wforge"])).toBeUndefined();
+    expect(findProjectArgument(["Webforge.exe", "--remote-debugging-port=0"])).toBeUndefined();
   });
 });

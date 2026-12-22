@@ -29,7 +29,7 @@ import type { MediaImportResult } from "../shared/ipc-contract.js";
 import type { AppFeature } from "./app-feature.js";
 import { logFailure } from "./log.js";
 import type { ImportFile } from "./media/media-import.js";
-import type { SessionSite } from "./project-session.js";
+import type { SessionSite } from "./session-site.js";
 
 /**
  * Webforge's own format on the system clipboard: copied elements, as JSON. Electron's clipboard
