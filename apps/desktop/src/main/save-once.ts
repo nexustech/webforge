@@ -1,5 +1,5 @@
 /** What came of a key's save: its result, and whether the caller's own save gave it. */
-export type SaveOnceResult<T> = { readonly result: T; readonly own: boolean };
+type SaveOnceResult<T> = { readonly result: T; readonly own: boolean };
 
 /** A save made once per key: see {@link createSaveOnce}. */
 export type SaveOnce<T> = {
