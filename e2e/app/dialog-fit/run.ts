@@ -30,7 +30,7 @@ import { keyboardFaults, tabRoundFaults } from "./keyboard.js";
 import type { Round } from "./rounds.js";
 import { folders, sectionFaults } from "./state.js";
 
-// How dialog-fit.spec.ts runs a case (#1433): the app started with its seeded site, each case
+// How dialog-fit's rounds run a case (#1433): the app started with its seeded site, each case
 // opened, held to its round's rules and closed, and the faults reported. Split out of
 // dialog-fit.spec.ts (#1984).
 

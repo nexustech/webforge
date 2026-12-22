@@ -1,22 +1,13 @@
 import { expect, test } from "@playwright/test";
-import { timeForRun } from "./budget.js";
-import { CASES, type Context, connectAiApp, failSaves } from "./dialog-fit/cases.js";
-import { ROUNDS } from "./dialog-fit/rounds.js";
-import {
-  checkCase,
-  expectFaults,
-  firstLines,
-  readyForRound,
-  seedSite,
-  start,
-} from "./dialog-fit/run.js";
-import { closeAll, removeFolders } from "./dialog-fit/state.js";
-import { sideTab } from "./editor.js";
-import { type FitFault, sizeWindow, titleBarFaults, titleBarLayout } from "./fits.js";
-import { chooseFromMenu } from "./menus.js";
-import { saveStatus } from "./save-status.js";
-import { settled } from "./settled.js";
-import { test as fixture } from "./test.js";
+import { timeForRun } from "../budget.js";
+import { sideTab } from "../editor.js";
+import { type FitFault, titleBarFaults, titleBarLayout } from "../fits.js";
+import { chooseFromMenu } from "../menus.js";
+import { saveStatus } from "../save-status.js";
+import { CASES, type Context, connectAiApp, failSaves } from "./cases.js";
+import { ROUNDS } from "./rounds.js";
+import { checkCase, expectFaults, firstLines, start } from "./run.js";
+import { closeAll, removeFolders } from "./state.js";
 
 // Every dialog and panel fits the window (product owner, 26 Nov 2026; #1433): each one the UX/UI
 // review of 25 Nov 2026 opened (its §2), at 960 × 600 and 1366 × 768, in Dark and Light, and at
@@ -34,19 +25,45 @@ import { test as fixture } from "./test.js";
 // One broken dialog doesn't hide the rest: each case is a step whose rules are soft, and a case
 // that leaves something open relaunches the app for the next. A fault known and filed is listed
 // in KNOWN_FAULTS, which asserts that exact fault is still there until its fix removes the entry.
-
-test.afterAll(removeFolders);
+//
+// Each round is a spec file of its own, `dialog-fit-<slug>.spec.ts`: CI's E2E parts are groups of
+// whole files, and the six rounds in one file took over half a part on every system (#2739). The
+// file calls `test()` itself, with what {@link fitRound} gives: Playwright places a test, in its
+// report and in the logs `pnpm e2e-durations` reads, where `test()` is called, so a call here
+// would put every round under this file's name. `dialog-fit-checks.spec.ts` checks every round
+// in ROUNDS has its file, and every file its round.
 
 /** How many cases a round may fail to check before it stops: past that, what they share is broken. */
 const GIVE_UP_AFTER = 5;
 
-for (const round of ROUNDS) {
-  test(`every dialog and panel fits the window, ${round.name} (#1433)`, async () => {
-    // About forty cases, each opened, measured and closed: under a minute and a half a round in CI,
-    // the whole file 3 to 4 minutes in one shard. A round whose cases can't be checked stops after
-    // GIVE_UP_AFTER of them, each given up in 10 s, well within this: Add Page › Blog's case
-    // gives its click, its post's check and the switch back to Home 30 s each on CI, beyond the
-    // 10 s every other step has (#2481). Locally, three times as long:
+/** A round's test, for its spec file to give `test()`: `test(round.title, round.check)`. */
+export interface FitRound {
+  readonly title: string;
+  readonly check: () => Promise<void>;
+}
+
+/**
+ * The round in ROUNDS whose slug is `slug`, as its spec file runs it: every case in CASES that
+ * the round opens, then the title bar with its optional controls showing. Removes the folders it
+ * made after the file's tests (`removeFolders`).
+ */
+export function fitRound(slug: string): FitRound {
+  const round = ROUNDS.find((each) => each.slug === slug);
+  if (round === undefined) {
+    throw new Error(
+      `No round in ROUNDS has the slug "${slug}": ${ROUNDS.map((each) => each.slug).join(", ")}`,
+    );
+  }
+
+  test.afterAll(removeFolders);
+
+  const title = `every dialog and panel fits the window, ${round.name} (#1433)`;
+  const check = async () => {
+    // About forty cases, each opened, measured and closed: 40 s to 3 minutes a round in CI, the
+    // rounds that drive each case's changes of state the longest. A round whose cases can't be
+    // checked stops after GIVE_UP_AFTER of them, each given up in 10 s, well within this: Add Page
+    // › Blog's case gives its click, its post's check and the switch back to Home 30 s each on CI,
+    // beyond the 10 s every other step has (#2481). Locally, three times as long:
     // a machine busy with other worktrees' checks ran rounds 4–10 times slower than CI (#1690).
     test.setTimeout(timeForRun(4 * 60_000));
     let context: Context | undefined = await start(round);
@@ -159,66 +176,6 @@ for (const round of ROUNDS) {
       await context?.app.close().catch(() => undefined);
     }
     expect(unchecked, `${round.name}: cases that couldn't be checked`).toEqual([]);
-  });
+  };
+  return { title, check };
 }
-
-/** The first round, which the Link dialog's test opens in. */
-const FIRST_ROUND = ROUNDS[0];
-
-/**
- * The app specs' fixture (test.ts) on the rounds' seeded site, in the first round's appearance:
- * the site written in the test's folder before the launch, which the fixture removes once the app
- * has closed.
- */
-const seeded = fixture.extend<{ seededSite: string }>({
-  seededSite: async ({ folder }, use) => {
-    await use(seedSite(folder));
-  },
-  launch: async ({ launch, seededSite }, use) => {
-    await use({
-      ...launch,
-      args: [...(launch.args ?? []), seededSite],
-      theme: FIRST_ROUND?.theme ?? "dark",
-    });
-  },
-});
-
-seeded(
-  "the Link dialog keeps its height through its link types after the window is resized (#1715)",
-  async ({ app, page }) => {
-    const round = FIRST_ROUND;
-    if (round === undefined) throw new Error("no rounds");
-    // Opened in a larger window, at 1366 × 768, which the case's context names as its round, as
-    // `start()` gives it elsewhere; the window is then made the round's size with it open.
-    const opened = { ...round, width: 1366, height: 768 };
-    await readyForRound(app, page, opened);
-    const context = { app, page, round: opened };
-    const link = CASES.find((each) => each.name === "Link");
-    if (link === undefined) throw new Error("no Link case");
-    const dialog = await link.open(context);
-    // Read once the box has settled (anti-pattern 19): a dialog opens zooming in from 95%, so a
-    // read during it is up to 5% short, as one on a slow macOS runner was (260 for 274, #1964).
-    const height = async () => Math.round((await settled(dialog, "the Link dialog")).height);
-    const choose = async (kind: string) => {
-      await dialog.getByRole("radio", { name: kind, exact: true }).click();
-      await expect(dialog.getByRole("radio", { name: kind, exact: true })).toBeChecked();
-    };
-    // Opened on Page, the tallest: what it keeps.
-    const kept = await height();
-    expect(kept).toBeGreaterThan(0);
-    const kinds = ["Email", "Phone", "Web address", "File", "Page"];
-    // Resized on a shorter type (Email), then back on the tallest (Page): neither resize loses it,
-    // so no type shows it shorter or taller after.
-    for (const [before, size] of [
-      ["Email", round],
-      ["Page", opened],
-    ] as const) {
-      await choose(before);
-      await sizeWindow(app, page, size);
-      for (const kind of kinds) {
-        await choose(kind);
-        expect(await height(), `resized on ${before}, then ${kind}`).toBe(kept);
-      }
-    }
-  },
-);

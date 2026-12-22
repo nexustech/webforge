@@ -43,9 +43,13 @@ describe("ci.yml's macos_paths", () => {
     "e2e/packaged/packaged-app.spec.ts",
     // The screen-fit checks, which measure macOS's traffic lights (#2307).
     "e2e/app/fits.ts",
-    "e2e/app/dialog-fit.spec.ts",
+    // dialog-fit's rounds, a spec file each (#2739), its own checks and its folder.
+    "e2e/app/dialog-fit-960-dark.spec.ts",
+    "e2e/app/dialog-fit-1440-150.spec.ts",
+    "e2e/app/dialog-fit-link.spec.ts",
     "e2e/app/dialog-fit-checks.spec.ts",
     "e2e/app/dialog-fit/cases.ts",
+    "e2e/app/dialog-fit/round.ts",
     "e2e/app/small-window.spec.ts",
   ])("turns macOS on for %s", (path) => {
     expect(rule.test(path)).toBe(true);
@@ -60,6 +64,11 @@ describe("ci.yml's macos_paths", () => {
     "e2e/app/pages.spec.ts",
     "e2e/app/launch.ts.orig",
     "e2e/app/dialog-fits.ts",
+    // Near misses of dialog-fit's spec files (#2739).
+    "e2e/app/dialog-fitting.spec.ts",
+    "e2e/app/dialog-fit.spec.ts",
+    "e2e/app/dialog-fit-.spec.ts",
+    "e2e/app/dialog-fit-960-dark.spec.ts.orig",
     "e2e/app/fits.ts.orig",
     // A dot escaped: any other character there isn't the file.
     "e2e/app/fitsXts",
