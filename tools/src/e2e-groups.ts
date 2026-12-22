@@ -36,7 +36,7 @@ export type System = (typeof SYSTEMS)[number];
 /**
  * How many `app-N` parts each system runs, as ci.yml's `app-groups` says (a test checks they
  * agree): macOS's runners are the slowest (#1808), and some run a whole part up to 1.9 times
- * slower than the rest (#2224). Windows' three parts reached 69% of the limit at the median as the
+ * slower than the rest (#2224). Windows' three parts reached 67% of the limit at the median as the
  * specs grew, so it runs four (#2724).
  */
 export const GROUPS: Readonly<Record<System, number>> = { linux: 3, windows: 4, macos: 5 };

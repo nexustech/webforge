@@ -31,8 +31,8 @@ name: CI
 #   runner's own speed cancels out. More than 20% slower than `main` in both rounds fails. Nightly,
 #   `main` is compared with itself, which shows the runner's spread.
 # - To keep runs short: E2E runs in parts side by side on every OS: the app's tests in groups of
-#   about equal time (three on Linux and Windows, five on macOS, whose runners vary most; #2133,
-#   #2224) and the exported-site tests in a job of their own (#1286). Storybook runs in three shards, and the unit tests in three beside the static checks,
+#   about equal time (three on Linux, four on Windows, five on macOS, whose runners vary most;
+#   #2133, #2224, #2724) and the exported-site tests in a job of their own (#1286). Storybook runs in three shards, and the unit tests in three beside the static checks,
 #   their coverage merged before the thresholds are checked (#1347). `export-browsers` waits only
 #   for Linux's E2E, whose export job's site it opens; and the static checks (lint, typecheck,
 #   boundaries, knip, UI strings, React Compiler) run on Linux only, as they read the same source
