@@ -224,8 +224,8 @@ describe("main", () => {
   function fakeGh(runs: number, seconds: (run: number) => number, failing?: string) {
     const calls: string[] = [];
     const systems = [
-      ["ubuntu-latest", 3],
-      ["windows-latest", 3],
+      ["ubuntu-latest", GROUPS.linux],
+      ["windows-latest", GROUPS.windows],
       ["macos-latest", GROUPS.macos],
     ] as const;
     const gh: GhAsync = async (args) => {
@@ -355,13 +355,17 @@ describe("main", () => {
 
   it("stops before reading the logs when they'd pass the budget", async () => {
     const { gh, calls } = fakeGh(3, () => 10);
+    // Each of the 3 runs' app parts, on every system.
+    const parts = 3 * (GROUPS.linux + GROUPS.windows + GROUPS.macos);
     await expect(
       main(["--runs", "3", "--max-calls", "20"], {
         gh,
         print: () => undefined,
         write: () => undefined,
       }),
-    ).rejects.toThrow("Reading the logs of 33 parts would take 33 more GitHub API calls");
+    ).rejects.toThrow(
+      `Reading the logs of ${parts} parts would take ${parts} more GitHub API calls`,
+    );
     expect(calls.some((call) => call.includes("/logs"))).toBe(false);
   });
 

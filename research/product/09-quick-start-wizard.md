@@ -202,12 +202,12 @@ About 8 days with QS-12.
 
 Product owner, 2026-12-07. Recorded in `spec/02` §7 item 87, and listed in `spec/04`'s Phase 9 (PH5-7).
 
-| #     | Decision                                                                                                                                                                                |
-| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| QS-9  | ✅ **After v1.0:** _Describe your site_ as a way to start a new site                                                                                                                    |
-| QS-10 | ✅ **On the start screen,** a third way in beside the quick start and _Choose a template yourself_. Amends SC-3 and QS-4 when it is built                                               |
-| QS-11 | ✅ **Shown to everyone;** without the assistant on, it leads to the assistant's setup first                                                                                             |
-| QS-12 | ✅ **Measured before it ships:** DG-4's set of briefs, run through this route with two models. This adopts DG-4 of [product/32](32-design-guidance-for-ai.md) (QS-12/DG-4: 5.63, PH5-9) |
+| #     | Decision                                                                                                                                                                                            |
+| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| QS-9  | ✅ **After v1.0:** _Describe your site_ as a way to start a new site. Amended 22 Dec 2026 (PH6-22): before v1.0, in Phase 5's AI queue ([#2124](https://github.com/nexustech/webforge/issues/2124)) |
+| QS-10 | ✅ **On the start screen,** a third way in beside the quick start and _Choose a template yourself_. Amends SC-3 and QS-4 when it is built                                                           |
+| QS-11 | ✅ **Shown to everyone;** without the assistant on, it leads to the assistant's setup first                                                                                                         |
+| QS-12 | ✅ **Measured before it ships:** DG-4's set of briefs, run through this route with two models. This adopts DG-4 of [product/32](32-design-guidance-for-ai.md) (QS-12/DG-4: 5.63, PH5-9)             |
 
 QS-13 (the wait) was not put and is still for decision. QS-14 proposes nothing.
 
