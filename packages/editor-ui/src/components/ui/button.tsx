@@ -25,6 +25,14 @@ export const buttonVariants = cva(
         secondary:
           "bg-secondary text-secondary-foreground hover:bg-secondary/80 disabled:bg-muted aria-disabled:bg-muted aria-disabled:hover:bg-muted",
         ghost: "hover:bg-hover aria-disabled:hover:bg-transparent",
+        /**
+         * Text that looks like a link (#2695). It owns its height and padding: none of the size's
+         * padding, and its label's height, but never under 24.5 px, the target every control
+         * meets (LF-18). The size gives it only its text size. Inside a sentence, add
+         * `align-baseline` and a negative vertical margin of half of 24.5 px less the line's
+         * height (`-my-1` in a 17.5 px `text-sm` line, `-my-1.5` in a 14 px `text-xs` one), so
+         * the target takes the line's own room and the line doesn't grow.
+         */
         link: "text-info underline-offset-4 hover:underline aria-disabled:hover:no-underline",
       },
       size: {
@@ -46,6 +54,9 @@ export const buttonVariants = cva(
     compoundVariants: [
       { wrap: true, size: ["default", "sm"], className: "min-h-7 py-1" },
       { wrap: true, size: ["icon", "icon-sm"], className: "size-auto min-h-7 min-w-7" },
+      // A link's height and padding, last so they win over its size's and over `wrap`'s room
+      // above and below (#2695): a wrapped link's lines sit as a sentence's do.
+      { variant: "link", className: "h-auto min-h-7 p-0" },
     ],
     defaultVariants: { variant: "default", size: "default" },
   },

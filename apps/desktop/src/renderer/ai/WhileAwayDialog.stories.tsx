@@ -47,7 +47,7 @@ export const UndoingAll: Story = {
   args: { ...Changes.args, apps: Changes.args?.apps ?? [], undoing: "Claude Desktop" },
 };
 
-/** A page with a sixty-character title, the longest a screen is checked with (ui-rules §4). */
+/** A page's title of more than the sixty characters a screen is checked with (ui-rules §4). */
 const LONG_TITLE = "Seasonal menus, catering and private parties at Rosa's Bakery";
 
 /**

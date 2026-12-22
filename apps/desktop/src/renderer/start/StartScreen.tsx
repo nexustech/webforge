@@ -472,7 +472,7 @@ function Welcome({ info, onOpen }: { readonly info: AppInfo; readonly onOpen: ()
             <Button
               type="button"
               variant="link"
-              className="-my-1 h-auto min-h-7 p-0 align-baseline text-sm"
+              className="-my-1 align-baseline"
               onClick={() => registry.run(whatYouGet.id)}
             >
               {t("site.start.offer.more")}
@@ -499,7 +499,7 @@ function Welcome({ info, onOpen }: { readonly info: AppInfo; readonly onOpen: ()
       <Button
         type="button"
         variant="link"
-        className="self-start px-0 text-base"
+        className="self-start text-base"
         onClick={() => registry.run(COMMAND_IDS.newSite)}
       >
         {t("site.start.new")}

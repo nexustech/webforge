@@ -181,7 +181,7 @@ export function ItemCssView({
           <Button
             size="sm"
             variant="link"
-            className="h-auto p-0 text-xs"
+            className="-my-1.5 align-baseline"
             onClick={onOpenStylesheet}
           >
             {t("itemCss.openStylesheet")}

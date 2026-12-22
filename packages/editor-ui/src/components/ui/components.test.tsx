@@ -161,6 +161,60 @@ describe("Button", () => {
       expect(classes).not.toContain("px-2.5");
     });
   });
+
+  // #2695: a link owns its height and padding, whatever its size, so no caller takes them off.
+  describe("link", () => {
+    const classesOf = (name: string): readonly string[] =>
+      screen.getByRole("button", { name }).className.split(/\s+/);
+
+    it.each(["default", "sm"] as const)(
+      "has no padding and a 24.5 px minimum at size %s",
+      (size) => {
+        render(
+          <Button variant="link" size={size}>
+            Label
+          </Button>,
+        );
+        const classes = classesOf("Label");
+        expect(classes).toEqual(expect.arrayContaining(["h-auto", "min-h-7", "p-0"]));
+        expect(classes.filter((each) => /^(h-\d|p[xy]?-[1-9])/.test(each))).toEqual([]);
+      },
+    );
+
+    it("takes only its text size from a size", () => {
+      render(
+        <Button variant="link" size="sm">
+          Label
+        </Button>,
+      );
+      expect(classesOf("Label")).toContain("text-xs");
+    });
+
+    it("wraps with no room added above and below its lines", () => {
+      render(
+        <Button variant="link" size="sm" wrap>
+          Label
+        </Button>,
+      );
+      const classes = classesOf("Label");
+      expect(classes).toEqual(
+        expect.arrayContaining(["whitespace-normal", "[overflow-wrap:anywhere]", "min-h-7", "p-0"]),
+      );
+      expect(classes).not.toContain("py-1");
+      expect(classes).not.toContain("whitespace-nowrap");
+    });
+
+    it("keeps a caller's place in a sentence", () => {
+      render(
+        <Button variant="link" className="-my-1 align-baseline">
+          Label
+        </Button>,
+      );
+      expect(classesOf("Label")).toEqual(
+        expect.arrayContaining(["-my-1", "align-baseline", "min-h-7", "p-0"]),
+      );
+    });
+  });
 });
 
 describe("Tabs", () => {

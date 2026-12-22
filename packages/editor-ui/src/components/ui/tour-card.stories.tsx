@@ -30,7 +30,7 @@ const meta = {
     children: (
       <>
         <p className="m-0">Preview shows your site in your browser, and on your phone.</p>
-        <Button variant="link" size="sm" className="self-start px-0">
+        <Button variant="link" size="sm" className="self-start">
           Learn more about Preview
         </Button>
       </>
@@ -71,7 +71,7 @@ export const LongLink: Story = {
     children: (
       <>
         <p className="m-0">Preview shows your site in your browser, and on your phone.</p>
-        <Button variant="link" size="sm" className="h-auto self-start p-0">
+        <Button variant="link" size="sm" wrap className="self-start text-left">
           {LONG_LINK}
         </Button>
       </>
