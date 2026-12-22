@@ -22,19 +22,20 @@ const turnOf = (replyId: string): ConversationTurn => ({
 /** The safety versions, over saves the test settles one by one, in the order they were asked. */
 function setUp() {
   const events: AssistantEvent[] = [];
-  const saves: ((saved: SafetySave) => void)[] = [];
+  const saves: { resolve: (saved: SafetySave) => void; reject: (error: Error) => void }[] = [];
   const safety = createSafetyVersions({
     emit: (event) => events.push(event),
     saveVersionBefore: (_session, _name) =>
-      new Promise<SafetySave>((settle) => {
-        saves.push(settle);
+      new Promise<SafetySave>((resolve, reject) => {
+        saves.push({ resolve, reject });
       }),
   });
-  /** Settles save `n` (from 0), then lets every change waiting on it go on. */
-  const settle = async (n: number, saved: SafetySave) => {
+  /** Settles save `n` (from 0) as `saved`, or throws `saved`, then lets each change go on. */
+  const settle = async (n: number, saved: SafetySave | Error) => {
     const save = saves[n];
     if (save === undefined) throw new Error(`no save ${n}`);
-    save(saved);
+    if (saved instanceof Error) save.reject(saved);
+    else save.resolve(saved);
     await new Promise((resolve) => setTimeout(resolve, 0));
   };
   return { safety, events, saves, settle };
@@ -113,20 +114,15 @@ describe("the conversation's safety version (S20, #2557)", () => {
   });
 
   it("counts a save that throws as failed, and tries again", async () => {
-    const events: AssistantEvent[] = [];
-    let asked = 0;
-    const safety = createSafetyVersions({
-      emit: (event) => events.push(event),
-      saveVersionBefore: async () => {
-        asked += 1;
-        if (asked === 1) throw new Error("disk full");
-        return saved("version-2");
-      },
-    });
-    await safety.first(SESSION, PROJECT, turnOf("reply-1"));
-    await safety.first(SESSION, PROJECT, turnOf("reply-2"));
+    const { safety, events, saves, settle } = setUp();
+    const firstChange = safety.first(SESSION, PROJECT, turnOf("reply-1"));
+    await settle(0, new Error("disk full"));
+    await firstChange;
+    const next = safety.first(SESSION, PROJECT, turnOf("reply-2"));
+    await settle(1, saved("version-2"));
+    await next;
 
-    expect(asked).toBe(2);
+    expect(saves).toHaveLength(2);
     expect(events).toMatchObject([{ type: "safety-version", replyId: "reply-2" }]);
   });
 

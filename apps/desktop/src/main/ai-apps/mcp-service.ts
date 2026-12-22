@@ -94,11 +94,11 @@ export type McpServiceOptions = {
   readonly changeStatus: AiBridge["changeStatus"];
   readonly info: McpServerInfo;
   /**
-   * Saves an automatic version of the open site named `name`, after the window's last edits
-   * (reason `before-site-wide`): the one taken before an app's first change in each opening of the
-   * site (S20, S26). Version History's own (4.6a).
+   * Saves an automatic version named `name` of the site opened as `opening`, after the window's
+   * last edits (reason `before-site-wide`): the one taken before an app's first change in each
+   * opening of the site (S20, S26), and none once another has begun. Version History's own (4.6a).
    */
-  readonly saveVersionBefore: (name: string) => Promise<"saved" | "failed">;
+  readonly saveVersionBefore: (opening: string, name: string) => Promise<"saved" | "failed">;
   /** The opening of the site open now (its session id), or undefined while none is. */
   readonly opening: () => string | undefined;
   /**
@@ -194,9 +194,9 @@ export function createMcpService(options: McpServiceOptions): McpService {
    */
   const askFor = (app: McpApp) => {
     // Once a command is let through its limits: one refused for its rate takes no version.
-    const saveVersion = () =>
+    const saveVersion = (opening: string) =>
       options
-        .saveVersionBefore(t("ai.version.before", { app: app.name }))
+        .saveVersionBefore(opening, t("ai.version.before", { app: app.name }))
         .catch(() => "failed" as const)
         .then((result) => {
           if (result === "failed")
@@ -210,7 +210,7 @@ export function createMcpService(options: McpServiceOptions): McpService {
       const opening = options.opening();
       // With no site open there is nothing to keep, and the command changes nothing.
       if (opening === undefined) return;
-      await firstVersions.run(`${app.id} ${opening}`, saveVersion);
+      await firstVersions.run(`${app.id} ${opening}`, () => saveVersion(opening));
     };
     return askWith(app, versionFirst);
   };

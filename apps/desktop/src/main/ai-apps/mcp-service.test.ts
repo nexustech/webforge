@@ -52,7 +52,9 @@ function setUp(
     };
   });
   const ports = [...drawn];
-  const saveVersionBefore = vi.fn(async (_name: string): Promise<"saved" | "failed"> => "saved");
+  const saveVersionBefore = vi.fn(
+    async (_opening: string, _name: string): Promise<"saved" | "failed"> => "saved",
+  );
   // The opening of the site open now, by its session id, and which site it is, by its project id.
   let opening: string | undefined = "session-1";
   let projectId: string | undefined = ROSA;
@@ -474,7 +476,10 @@ describe("the version before an AI app's changes (S20)", () => {
     expect(saveVersionBefore).not.toHaveBeenCalled();
     await first.callTool({ name: "addPage", arguments: { title: "Menu" } });
     await first.callTool({ name: "addPage", arguments: { title: "Team" } });
-    expect(saveVersionBefore).toHaveBeenCalledExactlyOnceWith("Before Claude's changes");
+    expect(saveVersionBefore).toHaveBeenCalledExactlyOnceWith(
+      "session-1",
+      "Before Claude's changes",
+    );
     expect(ask).toHaveBeenCalledTimes(4);
 
     // Reconnecting adds none: the app can't push its own version out with versions (S26).
@@ -487,7 +492,7 @@ describe("the version before an AI app's changes (S20)", () => {
     // Another app has its own; another opening of the site, another for each.
     const other = await connection(options, { id: "app-3", name: "Cursor" });
     await other.callTool({ name: "addPage", arguments: { title: "Blog" } });
-    expect(saveVersionBefore).toHaveBeenLastCalledWith("Before Cursor's changes");
+    expect(saveVersionBefore).toHaveBeenLastCalledWith("session-1", "Before Cursor's changes");
     open("session-2");
     const later = await connection(options, claude);
     await later.callTool({ name: "addPage", arguments: { title: "News" } });
@@ -532,27 +537,34 @@ describe("the version before an AI app's changes (S20)", () => {
     expect(saveVersionBefore).toHaveBeenCalledTimes(2);
   });
 
-  it("has a command that waited on a version that wasn't saved try again itself (#2557)", async () => {
-    const { service, listened, saveVersionBefore, ask } = setUp();
+  /**
+   * Two of Claude's commands at once, on a version save that waits to fail: the second command
+   * waits on the first's save. `failFirst` fails it.
+   */
+  const twoCommandsOnASlowSave = async () => {
+    const fixture = setUp();
     let failFirst: (result: "failed") => void = () => undefined;
-    saveVersionBefore.mockImplementationOnce(
+    fixture.saveVersionBefore.mockImplementationOnce(
       () =>
         new Promise((settle) => {
           failFirst = settle;
         }),
     );
-    await service.setEnabled(true);
-    const [options] = listened;
+    await fixture.service.setEnabled(true);
+    const [options] = fixture.listened;
     if (options === undefined) throw new Error("not listening");
     const client = await connection(options, claude);
-
-    // Two commands at once: the second waits on the first's version, which fails.
     const both = Promise.all([
       client.callTool({ name: "addPage", arguments: { title: "Menu" } }),
       client.callTool({ name: "addPage", arguments: { title: "News" } }),
     ]);
-    await vi.waitFor(() => expect(saveVersionBefore).toHaveBeenCalledOnce());
-    failFirst("failed");
+    await vi.waitFor(() => expect(fixture.saveVersionBefore).toHaveBeenCalledOnce());
+    return { ...fixture, client, both, failFirst: () => failFirst("failed") };
+  };
+
+  it("has a command that waited on a version that wasn't saved try again itself (#2557)", async () => {
+    const { client, both, failFirst, saveVersionBefore, ask } = await twoCommandsOnASlowSave();
+    failFirst();
     await both;
 
     expect(saveVersionBefore).toHaveBeenCalledTimes(2);
@@ -560,6 +572,21 @@ describe("the version before an AI app's changes (S20)", () => {
     // Saved by the second, so the next command saves none.
     await client.callTool({ name: "addPage", arguments: { title: "Shop" } });
     expect(saveVersionBefore).toHaveBeenCalledTimes(2);
+  });
+
+  it("tries again for the opening it waited in, never the one open now (#2557)", async () => {
+    const { client, both, failFirst, saveVersionBefore, open } = await twoCommandsOnASlowSave();
+    // Another site opens while the first's version is saved, which then fails.
+    open("session-2");
+    failFirst();
+    await both;
+
+    // The retry is for the opening before, which Version History refuses as ended.
+    expect(saveVersionBefore).toHaveBeenCalledTimes(2);
+    expect(saveVersionBefore).toHaveBeenLastCalledWith("session-1", "Before Claude's changes");
+    // The new opening's first command saves its own.
+    await client.callTool({ name: "addPage", arguments: { title: "Shop" } });
+    expect(saveVersionBefore).toHaveBeenLastCalledWith("session-2", "Before Claude's changes");
   });
 
   it("isn't saved for a brief, which is the app's by its id, not its name (4.12a)", async () => {

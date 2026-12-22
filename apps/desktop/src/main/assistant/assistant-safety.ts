@@ -50,6 +50,6 @@ export function createSafetyVersions(options: SafetyOptions) {
   return {
     first,
     /** Forgets `project`'s: a new conversation's first change saves a version of its own. */
-    forget: (project: string) => safety.forget(project),
+    forget: safety.forget,
   };
 }
