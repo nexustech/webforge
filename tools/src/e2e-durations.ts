@@ -31,8 +31,8 @@
 // The logs hold test names and timings only; it keeps spec paths and seconds.
 //
 // What it costs: the run list (one call a hundred runs), one call for each run's jobs, eight at a
-// time until it has enough runs, and one for each part's log (10 runs of 10 parts is 100): about
-// 110 calls when most recent runs passed (107 on 7 Dec), and up to about 200 when it must look
+// time until it has enough runs, and one for each part's log (10 runs of 12 parts is 120): about
+// 140 calls when most recent runs passed (135 on 22 Dec), and up to about 200 when it must look
 // through many runs with a failed part. It counts each against --max-calls (400), as
 // `lib/ci-runs.ts` says.
 //

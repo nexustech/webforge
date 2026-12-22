@@ -14,19 +14,10 @@ function bridge(options: { window?: AiWindow | undefined } = {}) {
   const fake = fakeIpc();
   const sent: unknown[][] = [];
   const crashed = { value: false };
-  type Load = (details: { url: string; isMainFrame: boolean; isSameDocument: boolean }) => void;
-  const loads: Load[] = [];
-  /** What the window calls once it has closed, or its renderer has gone. */
-  const gone: (() => void)[] = [];
   const window: AiWindow = {
     webContents: {
       send: (...args) => sent.push(args),
       isCrashed: () => crashed.value,
-      getURL: () => EDITOR_PAGE,
-      on: ((event: string, listener: Load & (() => void)) => {
-        if (event === "did-start-navigation") loads.push(listener);
-        else gone.push(listener);
-      }) as AiWindow["webContents"]["on"],
     },
   };
   // The opening of the site that is open now.
@@ -49,16 +40,12 @@ function bridge(options: { window?: AiWindow | undefined } = {}) {
     },
   });
   ai.register(fake.ipc, trustedSender);
-  /** The window starts loading a page: a reload, or only a part of the same one. */
-  const load = (isSameDocument = false) => {
-    for (const listener of loads) listener({ url: EDITOR_PAGE, isMainFrame: true, isSameDocument });
-  };
   const { invoke, invokeRaw, invokeFrom } = fake;
-  return { ai, sent, crashed, invoke, invokeRaw, invokeFrom, open, load, loads, gone };
+  // The window's page, as its group passes it on (#2682): which loads count is `watchPage`'s.
+  const load = () => ai.pageLoading();
+  const gone = () => ai.pageGone();
+  return { ai, sent, crashed, invoke, invokeRaw, invokeFrom, open, load, gone };
 }
-
-/** The editor's page, which a reload loads again. */
-const EDITOR_PAGE = "webforge-app://editor/index.html";
 
 /** The opening of the site the window was loaded for. */
 const SESSION = "11111111-1111-4111-8111-111111111111";
@@ -160,8 +147,6 @@ describe("aiFeature", () => {
     await invoke(aiInternalChannels.listening, SESSION, true);
     const query = ai.ask(outline);
     const command = ai.ask(addHero);
-    load(true);
-    // Only a part of the page: still listening.
     expect(sent).toHaveLength(2);
 
     load();
@@ -186,14 +171,12 @@ describe("aiFeature", () => {
     expect(sent).toEqual([]);
   });
 
-  it("stops listening only for the opening that listens, and watches each window once", async () => {
-    const { ai, sent, invoke, loads } = bridge();
+  it("stops listening only for the opening that listens", async () => {
+    const { ai, sent, invoke } = bridge();
     await invoke(aiInternalChannels.listening, SESSION, true);
     await invoke(aiInternalChannels.listening, "22222222-2222-4222-8222-222222222222", false);
     void ai.ask(outline);
     expect(sent).toHaveLength(1);
-    await invoke(aiInternalChannels.listening, SESSION, true);
-    expect(loads).toHaveLength(1);
   });
 
   it("lets a command wait for the person however long it takes, once the window is asking (5.34)", async () => {
@@ -227,7 +210,7 @@ describe("aiFeature", () => {
     await invoke(aiInternalChannels.listening, SESSION, true);
     const another = ai.ask(addHero);
     await invoke(aiInternalChannels.asking, 2);
-    for (const listener of gone) listener();
+    gone();
     expect(await another).toEqual(said("not-found", "aiApps.answer.siteClosed"));
     // Gone, it listens no more.
     expect((await ai.ask(outline)).status).toBe("not-found");
