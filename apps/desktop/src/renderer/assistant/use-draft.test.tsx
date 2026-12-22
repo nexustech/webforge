@@ -1,15 +1,13 @@
 // @vitest-environment happy-dom
 import { act, cleanup, renderHook } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { AssistantStatus, DraftRequest, DraftResult } from "../../shared/ipc/assistant.js";
-import { setFailureLog } from "../log.js";
 import { FAKE_STATUS } from "../testing/fake-assistant.js";
+import { failureContexts } from "../testing/log-watch.test-helper.js";
+import { reachOf } from "./Consent.js";
 import { type DraftApi, useDraft } from "./use-draft.js";
 
-afterEach(() => {
-  cleanup();
-  setFailureLog(undefined);
-});
+afterEach(cleanup);
 
 const SESSION = "1c2d3e4f-5a6b-4c7d-8e9f-a0b1c2d3e4f5";
 const REWRITE: DraftRequest = { kind: "rewrite", how: "shorter", text: "We bake every day." };
@@ -100,27 +98,33 @@ type SiteAnswer = Awaited<ReturnType<DraftApi["siteConsent"]>>;
 const NOT_ASKED: SiteAnswer = { asked: false, allowed: false };
 const ALLOWED: SiteAnswer = { asked: true, allowed: true };
 
+const SAVE_FAILED = new Error("The settings couldn't be saved");
+
+/** A call whose every answer waits for the test: one held promise per call, in call order. */
+function held<T>() {
+  const calls: PromiseWithResolvers<T>[] = [];
+  const call = () => {
+    const each = Promise.withResolvers<T>();
+    calls.push(each);
+    return each.promise;
+  };
+  return { calls, call };
+}
+
 /**
  * A draft hook on a model away from this computer (OpenRouter), so a draft asks this site's
- * question first. Each read of the site's answer, and each save of one, waits for the test: one
- * held promise per call, in the order they were made.
+ * question first, with each read of the site's answer, and each save of one, held for the test.
  */
 function setUpAway() {
   const { api, hook, answers } = setUp(FAKE_STATUS);
-  const reads: PromiseWithResolvers<SiteAnswer>[] = [];
-  vi.mocked(api.siteConsent).mockImplementation(() => {
-    const read = Promise.withResolvers<SiteAnswer>();
-    reads.push(read);
-    return read.promise;
-  });
-  const saves: PromiseWithResolvers<null>[] = [];
-  vi.mocked(api.setSiteConsent).mockImplementation(() => {
-    const save = Promise.withResolvers<null>();
-    saves.push(save);
-    return save.promise;
-  });
-  const failures = vi.fn(async () => null);
-  setFailureLog(failures);
+  const reading = held<SiteAnswer>();
+  vi.mocked(api.siteConsent).mockImplementation(reading.call);
+  const saving = held<null>();
+  vi.mocked(api.setSiteConsent).mockImplementation(saving.call);
+  const { calls: reads } = reading;
+  const { calls: saves } = saving;
+  const { logged, stop } = failureContexts();
+  onTestFinished(stop);
   /** Asks for a draft, and answers its read of the site with `answer`. */
   const ask = async (answer: SiteAnswer = NOT_ASKED) => {
     await act(async () => {
@@ -128,39 +132,35 @@ function setUpAway() {
     });
     await act(async () => reads.at(-1)?.resolve(answer));
   };
-  return { api, hook, answers, reads, saves, failures, ask };
+  return { api, hook, answers, reads, saves, logged, ask };
 }
 
-const QUESTION = {
-  step: "site",
-  site: "Rise Bakery",
-  reach: { kind: "openrouter", maker: "Example AI" },
-};
+const QUESTION = { step: "site", site: "Rise Bakery", reach: reachOf(FAKE_STATUS) };
 
 describe("the answer to this site's question, for the turn it was asked in (#2582)", () => {
   it("shows nothing from a failed save once the dialog was closed and opened again", async () => {
-    const { hook, saves, failures, ask } = setUpAway();
+    const { hook, saves, logged, ask } = setUpAway();
     await ask();
     expect(hook.result.current.state).toEqual(QUESTION);
     act(() => hook.result.current.answerSite(true));
     act(() => hook.result.current.close());
     await ask();
 
-    await act(async () => saves[0]?.reject(new Error("The settings couldn't be saved")));
+    await act(async () => saves[0]?.reject(SAVE_FAILED));
     // The new opening's own question, not a failure it never asked about.
     expect(hook.result.current.state).toEqual(QUESTION);
-    expect(failures).toHaveBeenCalledWith("assistant.siteConsent", expect.any(String));
+    expect(logged).toEqual(["assistant.siteConsent"]);
   });
 
   it("shows nothing from a failed save once the dialog was closed", async () => {
-    const { hook, saves, failures, ask } = setUpAway();
+    const { hook, saves, logged, ask } = setUpAway();
     await ask();
     act(() => hook.result.current.answerSite(true));
     act(() => hook.result.current.close());
 
-    await act(async () => saves[0]?.reject(new Error("The settings couldn't be saved")));
+    await act(async () => saves[0]?.reject(SAVE_FAILED));
     expect(hook.result.current.state).toEqual(QUESTION);
-    expect(failures).toHaveBeenCalledTimes(1);
+    expect(logged).toEqual(["assistant.siteConsent"]);
   });
 
   it("still shows a failed save in the opening that asked", async () => {
@@ -168,7 +168,7 @@ describe("the answer to this site's question, for the turn it was asked in (#258
     await ask();
     act(() => hook.result.current.answerSite(true));
 
-    await act(async () => saves[0]?.reject(new Error("The settings couldn't be saved")));
+    await act(async () => saves[0]?.reject(SAVE_FAILED));
     expect(hook.result.current.state).toEqual({ step: "failed", error: "failed" });
   });
 
@@ -190,30 +190,27 @@ describe("Try Again after the site's answer failed to save (#2738)", () => {
     const away = setUpAway();
     await away.ask();
     act(() => away.hook.result.current.answerSite(allowed));
-    await act(async () => away.saves[0]?.reject(new Error("The settings couldn't be saved")));
+    await act(async () => away.saves[0]?.reject(SAVE_FAILED));
     expect(away.hook.result.current.state).toEqual({ step: "failed", error: "failed" });
     return away;
   }
 
-  it("asks this site's question again after a yes that wasn't kept, drafting nothing", async () => {
-    const { api, hook, reads } = await failedAnswer(true);
-    act(() => hook.result.current.again());
-    expect(hook.result.current.state).toEqual({ step: "writing" });
-    expect(reads).toHaveLength(2);
+  it.each([
+    ["yes", true],
+    ["no", false],
+  ])(
+    "asks this site's question again after a %s that wasn't kept, drafting nothing",
+    async (_, allowed) => {
+      const { api, hook, reads } = await failedAnswer(allowed);
+      act(() => hook.result.current.again());
+      expect(hook.result.current.state).toEqual({ step: "writing" });
+      expect(reads).toHaveLength(2);
 
-    await act(async () => reads[1]?.resolve(NOT_ASKED));
-    expect(hook.result.current.state).toEqual(QUESTION);
-    expect(api.draft).not.toHaveBeenCalled();
-  });
-
-  it("asks this site's question again after a no that wasn't kept", async () => {
-    const { api, hook, reads } = await failedAnswer(false);
-    act(() => hook.result.current.again());
-
-    await act(async () => reads[1]?.resolve(NOT_ASKED));
-    expect(hook.result.current.state).toEqual(QUESTION);
-    expect(api.draft).not.toHaveBeenCalled();
-  });
+      await act(async () => reads[1]?.resolve(NOT_ASKED));
+      expect(hook.result.current.state).toEqual(QUESTION);
+      expect(api.draft).not.toHaveBeenCalled();
+    },
+  );
 
   it("drafts if main kept the yes after all, without asking twice", async () => {
     const { api, hook, reads } = await failedAnswer(true);
