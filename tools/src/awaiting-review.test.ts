@@ -305,7 +305,6 @@ describe("flagging the pull requests on GitHub", () => {
     const { gh, writes } = fakeGh({ open: [pr(1)], runs: green, failing: /^label create/ });
     const { lines } = flagAwaitingReview({ dryRun: false, now: NOW }, gh);
     expect(lines[0]).toMatch(/^::warning::Couldn't make sure the label/);
-    expect(writes.some((write) => write.includes("/labels "))).toBe(false);
     expect(writes).toEqual([]);
   });
 

@@ -132,8 +132,8 @@ jobs:
       cancel-in-progress: false
     permissions:
       contents: read
-      # Labels on the PRs green with auto-merge off.
-      pull-requests: write
+      # Reads the open PRs; their labels, and the pinned issue, change through the issues API.
+      pull-requests: read
       actions: read
       issues: write
     steps:

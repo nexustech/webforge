@@ -21,8 +21,9 @@ name: Awaiting merge review
 # when the run that woke it was started by a fork's pull request. That is why it checks out `main`
 # (the branch chosen, on "Run workflow"), never the pull request's code, and reads nothing from the
 # run that woke it: the script reads numbers, SHAs and dates from GitHub's API and passes them to
-# `gh` as arguments, never through a shell. The script only adds and takes off labels; the job's
-# `issues: write` and `pull-requests: write` are what labels need through the issues API.
+# `gh` as arguments, never through a shell. It only reads pull requests (`pull-requests: read`) and
+# adds and takes off labels through the issues API (`issues: write`), so the token can't comment
+# on, edit or review a pull request (#2723).
 on:
   workflow_run:
     # Each by its `name:`, which must match.
@@ -57,7 +58,8 @@ jobs:
       contents: read
       # The runs of CI on each PR's head.
       actions: read
-      pull-requests: write
+      # Reads the open PRs; their labels change through the issues API.
+      pull-requests: read
       issues: write
     steps:
       - name: Check out main
