@@ -532,6 +532,36 @@ describe("the version before an AI app's changes (S20)", () => {
     expect(saveVersionBefore).toHaveBeenCalledTimes(2);
   });
 
+  it("has a command that waited on a version that wasn't saved try again itself (#2557)", async () => {
+    const { service, listened, saveVersionBefore, ask } = setUp();
+    let failFirst: (result: "failed") => void = () => undefined;
+    saveVersionBefore.mockImplementationOnce(
+      () =>
+        new Promise((settle) => {
+          failFirst = settle;
+        }),
+    );
+    await service.setEnabled(true);
+    const [options] = listened;
+    if (options === undefined) throw new Error("not listening");
+    const client = await connection(options, claude);
+
+    // Two commands at once: the second waits on the first's version, which fails.
+    const both = Promise.all([
+      client.callTool({ name: "addPage", arguments: { title: "Menu" } }),
+      client.callTool({ name: "addPage", arguments: { title: "News" } }),
+    ]);
+    await vi.waitFor(() => expect(saveVersionBefore).toHaveBeenCalledOnce());
+    failFirst("failed");
+    await both;
+
+    expect(saveVersionBefore).toHaveBeenCalledTimes(2);
+    expect(ask).toHaveBeenCalledTimes(2);
+    // Saved by the second, so the next command saves none.
+    await client.callTool({ name: "addPage", arguments: { title: "Shop" } });
+    expect(saveVersionBefore).toHaveBeenCalledTimes(2);
+  });
+
   it("isn't saved for a brief, which is the app's by its id, not its name (4.12a)", async () => {
     const { service, listened, saveVersionBefore, briefs } = setUp();
     await service.setEnabled(true);
