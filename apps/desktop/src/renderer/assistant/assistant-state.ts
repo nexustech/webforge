@@ -12,6 +12,7 @@ import type {
   ReplyStep,
 } from "../../shared/ipc/assistant.js";
 import { reportFailure } from "../log.js";
+import { type ConsentReach, reachOf } from "./Consent.js";
 import type { TurnView } from "./ConversationView.js";
 import type { HeldOutcome } from "./HeldCard.js";
 
@@ -44,10 +45,11 @@ type AssistantPanelState = {
   /** This site's consent (ADR 0026 §4); unknown until it has loaded. */
   readonly site: { readonly asked: boolean; readonly allowed: boolean } | undefined;
   /**
-   * The site's answer couldn't be kept (#2749): said where it was given until it's given again,
-   * kept, or asked about somewhere else, as a change of where requests go asks it afresh.
+   * Where requests went when the site's answer couldn't be kept (#2749): said where it was given
+   * until it's given again and kept, and only while the question is about the same place, as a
+   * change of where requests go asks it afresh ({@link reachOf}, which words the question).
    */
-  readonly siteFailed: boolean;
+  readonly siteFailed: ConsentReach | undefined;
   readonly turns: readonly PanelTurn[];
   /** The reply under way, if any: one at a time per site. */
   readonly replying: string | undefined;
@@ -112,14 +114,6 @@ export function questionWaiting(
     : { ...last, replyId: replying };
 }
 
-/** Whether two statuses send requests to the same place: the site's question is the same. */
-function sameReach(before: AssistantStatus, after: AssistantStatus): boolean {
-  if (before.reach !== after.reach) return false;
-  const { provider: was } = before;
-  const { provider: now } = after;
-  return was.kind !== "server" || now.kind !== "server" || was.baseUrl === now.baseUrl;
-}
-
 /** The panel's state, and what changes it. */
 export type AssistantPanelModel = {
   readonly state: StoreApi<AssistantPanelState>;
@@ -174,7 +168,7 @@ export function createAssistantPanel(api: AssistantApi, session: string): Assist
   const state = createStore<AssistantPanelState>(() => ({
     status: undefined,
     site: undefined,
-    siteFailed: false,
+    siteFailed: undefined,
     turns: [],
     replying: undefined,
     refused: undefined,
@@ -240,10 +234,7 @@ export function createAssistantPanel(api: AssistantApi, session: string): Assist
     );
   const onEvent = (event: AssistantEvent) => {
     if (event.type === "status") {
-      state.setState(({ status, siteFailed }) => ({
-        status: event.status,
-        siteFailed: siteFailed && status !== undefined && sameReach(status, event.status),
-      }));
+      state.setState({ status: event.status });
       return;
     }
     if (event.type === "limit") {
@@ -458,17 +449,19 @@ export function createAssistantPanel(api: AssistantApi, session: string): Assist
       });
     },
     answerSite: async (allowed) => {
-      state.setState({ siteFailed: false });
+      if (state.getState().siteFailed !== undefined) state.setState({ siteFailed: undefined });
       // Recorded only once main has it: a yes the panel shows is one main keeps.
       if (
         (await api.setSiteConsent(session, allowed).then(() => true, failed("assistant.site"))) !==
         true
       ) {
         // Said where the answer was given (#2749), not only logged: it can be given again.
-        state.setState({ siteFailed: true });
+        state.setState(({ status }) => ({
+          siteFailed: status === undefined ? undefined : reachOf(status),
+        }));
         return;
       }
-      state.setState({ site: { asked: true, allowed }, siteFailed: false, refused: undefined });
+      state.setState({ site: { asked: true, allowed }, siteFailed: undefined, refused: undefined });
     },
     openLink: async (replyId, href) => {
       try {

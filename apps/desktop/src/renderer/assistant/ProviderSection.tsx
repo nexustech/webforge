@@ -1,9 +1,9 @@
-import { Button, Input, PasswordInput, useUnsavedChanges } from "@webforge/editor-ui";
+import { Button, ErrorText, Input, PasswordInput, useUnsavedChanges } from "@webforge/editor-ui";
 import { reason, t } from "@webforge/i18n";
 import { useId, useState } from "react";
 import type { AssistantApi, AssistantStatus } from "../../shared/ipc/assistant.js";
+import { callMain } from "../call-main.js";
 import { reportFailure } from "../log.js";
-import { AssistantAlert } from "./AssistantError.js";
 import { type SignInStatus, signInKey } from "./sign-in-words.js";
 
 /** The providers the person can choose (ADR 0026 §2). */
@@ -56,15 +56,11 @@ export function ProviderSection({ status, api, onStatus }: ProviderSectionProps)
    * address typed for another server stays, to use again (UI rules §2).
    */
   const use = (provider: Parameters<AssistantApi["update"]>[0]["provider"]) =>
-    void api.update({ provider }).then(
+    void callMain(() => api.update({ provider }), { context: "assistant.provider" }).then(
       (changed) => {
-        setFailed(false);
-        onStatus(changed);
-      },
-      (error: unknown) => {
-        reportFailure("assistant.provider", error);
-        setChosen(status.provider.kind);
-        setFailed(true);
+        setFailed(changed === undefined);
+        if (changed !== undefined) onStatus(changed);
+        else setChosen(status.provider.kind);
       },
     );
   /** Says how a sign-in step came out; one that fails in IPC is *failed*, logged without content. */
@@ -124,7 +120,7 @@ export function ProviderSection({ status, api, onStatus }: ProviderSectionProps)
           </label>
         ))}
       </fieldset>
-      {failed ? <AssistantAlert>{t("assistant.provider.failed")}</AssistantAlert> : null}
+      {failed ? <ErrorText role="alert" message={t("assistant.provider.failed")} /> : null}
       {chosen === "server" ? (
         <form
           className="flex items-end gap-2"

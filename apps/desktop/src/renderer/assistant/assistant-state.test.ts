@@ -160,63 +160,32 @@ describe("the assistant panel's state (6.9c, ADR 0026 §7)", () => {
   });
 
   it.each([true, false])(
-    "says when this site's answer (%s) couldn't be kept, until it's given again and kept (#2749)",
+    "keeps where requests went when this site's answer (%s) couldn't be kept, until it is (#2749)",
     async (allowed) => {
       const api = createFakeAssistant({ siteConsent: { asked: false, allowed: false } });
       const panel = createAssistantPanel(api, "site-1");
-      await vi.waitFor(() => expect(panel.state.getState().site).toBeDefined());
+      await vi.waitFor(() => expect(panel.state.getState().status).toBeDefined());
       const keep = vi.spyOn(api, "setSiteConsent").mockRejectedValueOnce(new Error("disk"));
 
       await panel.answerSite(allowed);
       expect(panel.state.getState()).toMatchObject({
         site: { asked: false, allowed: false },
-        siteFailed: true,
+        // The question it was: through OpenRouter, to the model's maker.
+        siteFailed: { kind: "openrouter", maker: "Example AI" },
       });
 
       const answering = panel.answerSite(allowed);
       // Asked again: not said while main has it.
-      expect(panel.state.getState().siteFailed).toBe(false);
+      expect(panel.state.getState().siteFailed).toBeUndefined();
       await answering;
       expect(keep).toHaveBeenCalledTimes(2);
       expect(panel.state.getState()).toMatchObject({
         site: { asked: true, allowed },
-        siteFailed: false,
+        siteFailed: undefined,
       });
       panel.dispose();
     },
   );
-
-  it("forgets an answer it couldn't keep once requests go somewhere else (#2749)", async () => {
-    const api = createFakeAssistant({ siteConsent: { asked: false, allowed: false } });
-    const panel = createAssistantPanel(api, "site-1");
-    await vi.waitFor(() => expect(panel.state.getState().status).toBeDefined());
-    vi.spyOn(api, "setSiteConsent").mockRejectedValueOnce(new Error("disk"));
-    await panel.answerSite(true);
-    expect(panel.state.getState().siteFailed).toBe(true);
-
-    // The month's spend, the same provider: the same question, still not answered.
-    api.emit({
-      type: "status",
-      status: { ...FAKE_STATUS, month: { ...FAKE_STATUS.month, spentUsd: 1 } },
-    });
-    expect(panel.state.getState().siteFailed).toBe(true);
-
-    const server = (baseUrl: string) => ({
-      ...FAKE_STATUS,
-      provider: { kind: "server" as const, baseUrl, hasKey: false, onLocalNetwork: false },
-      reach: "server" as const,
-    });
-    api.emit({ type: "status", status: server("https://one.example/") });
-    expect(panel.state.getState().siteFailed).toBe(false);
-
-    vi.spyOn(api, "setSiteConsent").mockRejectedValueOnce(new Error("disk"));
-    await panel.answerSite(true);
-    expect(panel.state.getState().siteFailed).toBe(true);
-    // Another server is asked about by its own name.
-    api.emit({ type: "status", status: server("https://two.example/") });
-    expect(panel.state.getState().siteFailed).toBe(false);
-    panel.dispose();
-  });
 });
 
 describe("held changes in the panel (6.9e, Review before applying)", () => {

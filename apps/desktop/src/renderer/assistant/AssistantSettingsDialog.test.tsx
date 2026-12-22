@@ -52,6 +52,7 @@ describe("the assistant's settings (6.9c, AIA-6, AIA-8)", () => {
   describe("a Turn Off main couldn't finish (#2696)", () => {
     const KEPT =
       "The assistant is off, but Webforge couldn't delete its key from this computer. Click Delete Key to try again.";
+    const NOT_OFF = "Webforge couldn't turn the assistant off. Try again.";
     /** Main turned it off, told the window, then couldn't delete a key (`changedAfter`). */
     const offButKeyKept = (api: ReturnType<typeof createFakeAssistant>) => {
       const turnOff = api.setEnabled.bind(api);
@@ -83,9 +84,7 @@ describe("the assistant's settings (6.9c, AIA-6, AIA-8)", () => {
       await user.click(await dialog.findByRole("button", { name: "Turn Off" }));
 
       await act(async () => turningOff.reject(new Error("keychain")));
-      expect((await dialog.findByRole("alert")).textContent).toBe(
-        "Webforge couldn't turn the assistant off. Try again.",
-      );
+      expect((await dialog.findByRole("alert")).textContent).toBe(NOT_OFF);
       act(() => api.emit({ type: "status", status: { ...FAKE_STATUS, enabled: false } }));
       expect(dialog.getByRole("alert").textContent).toBe(KEPT);
     });
@@ -95,9 +94,7 @@ describe("the assistant's settings (6.9c, AIA-6, AIA-8)", () => {
       vi.spyOn(api, "setEnabled").mockRejectedValueOnce(new Error("disk"));
       await user.click(await dialog.findByRole("button", { name: "Turn Off" }));
 
-      expect((await dialog.findByRole("alert")).textContent).toBe(
-        "Webforge couldn't turn the assistant off. Try again.",
-      );
+      expect((await dialog.findByRole("alert")).textContent).toBe(NOT_OFF);
       expect(dialog.getByText("The assistant is on")).toBeDefined();
       expect(dialog.queryByRole("button", { name: "Delete Key" })).toBeNull();
       await user.click(dialog.getByRole("button", { name: "Turn Off" }));

@@ -131,6 +131,33 @@ describe("the assistant's panel (6.9c)", () => {
     },
   );
 
+  it("says nothing of an answer it couldn't keep once requests go somewhere else (#2749)", async () => {
+    const { api, user } = shown({ siteConsent: { asked: false, allowed: false } });
+    vi.spyOn(api, "setSiteConsent").mockRejectedValueOnce(new Error("disk"));
+    await user.click(await screen.findByRole("button", { name: "Use on This Site" }));
+    expect(await screen.findByRole("alert")).toBeDefined();
+
+    // The month's spend: the same question, still not answered.
+    const spent = { ...FAKE_STATUS.month, spentUsd: 1 };
+    act(() => api.emit({ type: "status", status: { ...FAKE_STATUS, month: spent } }));
+    expect(screen.getByRole("alert")).toBeDefined();
+
+    // Another server: the question names it, asked afresh.
+    const server = {
+      ...FAKE_STATUS,
+      provider: {
+        kind: "server" as const,
+        baseUrl: "https://ai.example.org/v1",
+        hasKey: false,
+        onLocalNetwork: false,
+      },
+      reach: "server" as const,
+    };
+    act(() => api.emit({ type: "status", status: server }));
+    expect(await screen.findByText(/sent to ai\.example\.org/)).toBeDefined();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("opens a reply's link through main, as the reply wrote it", async () => {
     const { api, user } = shown({
       reply: { text: "See [our hours](HTTPS://Bakery.example/hours)." },

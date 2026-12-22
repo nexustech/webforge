@@ -1,6 +1,7 @@
 import { Button, Loading, Textarea } from "@webforge/editor-ui";
 import type { ReadonlyStore } from "@webforge/history";
 import { reason, t } from "@webforge/i18n";
+import { sameJson } from "@webforge/model";
 import { PlusIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "zustand";
@@ -137,11 +138,13 @@ export function AssistantPanel(props: AssistantPanelProps) {
     );
   }
   const reach = reachOf(status);
+  // Said only while the question is the one that was answered (#2749).
+  const answerFailed = siteFailed !== undefined && sameJson(siteFailed, reach);
   if (reach.kind !== "this-computer" && !site.allowed) {
     return site.asked ? (
       <div className="flex flex-col gap-2 p-3 text-sm">
         <p className="m-0">{t("assistant.siteDenied")}</p>
-        {siteFailed ? <AssistantError code="failed" /> : null}
+        {answerFailed ? <AssistantError code="failed" /> : null}
         <Button size="sm" className="self-start" onClick={() => void model.answerSite(true)}>
           {t("assistant.site.allow")}
         </Button>
@@ -151,7 +154,7 @@ export function AssistantPanel(props: AssistantPanelProps) {
         site={props.siteName}
         reach={reach}
         onAnswer={(allowed) => void model.answerSite(allowed)}
-        failed={siteFailed}
+        failed={answerFailed}
       />
     );
   }
@@ -215,7 +218,7 @@ export function AssistantPanel(props: AssistantPanelProps) {
         </div>
       </div>
       {/* Stop Using couldn't be kept (#2749): said under the controls, which stay where they are. */}
-      {siteFailed ? (
+      {answerFailed ? (
         <div className="border-b border-border px-2 py-1.5">
           <AssistantError code="failed" />
         </div>
