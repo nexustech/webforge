@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { McpApi, McpInstallResult, McpStatus } from "../../shared/ipc/mcp.js";
 import { setFailureLog } from "../log.js";
 import { siteSession } from "../storage/index.js";
+import { failureContexts } from "../testing/log-watch.test-helper.js";
 import {
   ADDED_ADDRESS,
   ADDED_ID,
@@ -31,13 +32,6 @@ function setUp(start: Partial<McpStatus> = {}) {
   const pairing = createPairingState({ mcp: fake.mcp, copyText, notify, changed });
   const now = () => pairing.state.getState();
   return { ...fake, pairing, now, copyText, notify, changed };
-}
-
-/** The app's log of handled failures, from now on: a spy of each `(context, code)`. */
-function logged() {
-  const log = vi.fn(async (_context: string, _code: string): Promise<unknown> => null);
-  setFailureLog(log);
-  return log;
 }
 
 /** `pairing` opened, its first status taken in. */
@@ -110,7 +104,7 @@ describe("the pairing state's status (#2010)", () => {
 
   it("says nothing of a failed read the dialog closed on, nor logs it", async () => {
     const { pairing, mcp, notify } = setUp();
-    const log = logged();
+    const { logged } = failureContexts();
     const late = Promise.withResolvers<McpStatus>();
     mcp.status.mockReturnValueOnce(late.promise);
     pairing.open();
@@ -118,25 +112,24 @@ describe("the pairing state's status (#2010)", () => {
     late.reject(new Error("main went away"));
     await settle();
     expect(notify).not.toHaveBeenCalled();
-    expect(log).not.toHaveBeenCalled();
+    expect(logged).toEqual([]);
   });
 
   it("says and logs a run of failed reads once, however many polls pass (#2502)", async () => {
     const { pairing, mcp, notify } = setUp();
-    const log = logged();
+    const { logged } = failureContexts();
     mcp.status.mockRejectedValue(new Error("main went away"));
     pairing.open();
     await vi.advanceTimersByTimeAsync(STATUS_EVERY_MS * 5);
     expect(mcp.status).toHaveBeenCalledTimes(6);
     expect(notify).toHaveBeenCalledOnce();
     expect(notify).toHaveBeenCalledWith(t("aiApps.failed"));
-    expect(log).toHaveBeenCalledOnce();
-    expect(log).toHaveBeenCalledWith("aiApps.status", expect.any(String));
+    expect(logged).toEqual(["aiApps.status"]);
   });
 
   it("says the next run of failures once a read has answered (#2502)", async () => {
     const { pairing, mcp, notify } = setUp();
-    const log = logged();
+    const { logged } = failureContexts();
     const away = new Error("main went away");
     mcp.status.mockRejectedValueOnce(away).mockRejectedValueOnce(away);
     pairing.open();
@@ -148,7 +141,7 @@ describe("the pairing state's status (#2010)", () => {
     mcp.status.mockRejectedValue(away);
     await vi.advanceTimersByTimeAsync(STATUS_EVERY_MS * 3);
     expect(notify).toHaveBeenCalledTimes(2);
-    expect(log).toHaveBeenCalledTimes(2);
+    expect(logged).toEqual(["aiApps.status", "aiApps.status"]);
   });
 
   it("says the next run of failures once a change has answered with the status (#2502)", async () => {
