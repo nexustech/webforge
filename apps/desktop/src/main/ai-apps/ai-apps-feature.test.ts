@@ -166,22 +166,16 @@ describe("aiAppsFeature (4.9, #985)", () => {
     expect(mcp.close).toHaveBeenCalledOnce();
   });
 
-  it("saves a version of the open site before an app's changes: one held counts as saved", async () => {
+  it("saves a version of the opening asked about before an app's changes: one held counts as saved", async () => {
     const held = setUp(true, { status: "skipped" });
     held.feature.register?.(held.ipc, trustedSender);
-    expect(await mcp.options?.saveVersionBefore("Before Claude's changes")).toBe("saved");
+    expect(await mcp.options?.saveVersionBefore(OPENING, "Before Claude's changes")).toBe("saved");
     expect(held.saveVersionBefore).toHaveBeenCalledWith(OPENING, "Before Claude's changes");
 
-    const failed = setUp(true, { status: "failed", reason: "read-only" });
+    // Another opening's, as Version History answers once it has ended (#2557).
+    const failed = setUp(true, { status: "failed", reason: "stale-session" });
     failed.feature.register?.(failed.ipc, trustedSender);
-    expect(await mcp.options?.saveVersionBefore("Before Claude's changes")).toBe("failed");
-  });
-
-  it("saves no version with no site open", async () => {
-    const { feature, ipc, saveVersionBefore } = setUp(false);
-    feature.register?.(ipc, trustedSender);
-
-    expect(await mcp.options?.saveVersionBefore("Before Claude's changes")).toBe("failed");
-    expect(saveVersionBefore).not.toHaveBeenCalled();
+    expect(await mcp.options?.saveVersionBefore("ended", "Before Claude's changes")).toBe("failed");
+    expect(failed.saveVersionBefore).toHaveBeenCalledWith("ended", "Before Claude's changes");
   });
 });

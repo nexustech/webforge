@@ -100,12 +100,10 @@ export function aiAppsFeature(deps: AiAppsFeatureDeps): AiAppsFeature {
         changeStatus: (input, appId) => ai.changeStatus(input, appId),
         briefs,
         info: deps.info,
-        // Version History's, for the site open now: none to save without one.
-        saveVersionBefore: async (name) => {
-          const open = deps.site.current();
-          if (open === null) return "failed";
+        // Version History's, for the opening asked about: none once another has begun.
+        saveVersionBefore: async (opening, name) => {
           // One from the last few minutes holds the site from before the changes already.
-          const saved = await deps.versions.saveVersionBefore(open.sessionId, name);
+          const saved = await deps.versions.saveVersionBefore(opening, name);
           return saved.status === "failed" ? "failed" : "saved";
         },
         opening: () => deps.site.current()?.sessionId,
