@@ -33,7 +33,7 @@ Main can't do these writes without waiting on them: better-sqlite3's calls are s
    - **What main opens:** once the file is in place, main opens it as any Open does ("check the new file").
    - **Failures:** a failure answers with the error's code only, which main logs as it logged the error before. The start screen says what it said before.
 5. **The open's read stays on main.** Opening the new file runs SQLite's quick check on main, as every Open does. The file has just been written, so its pages are in the system's cache. #2605 found only writes stalling. If a probe ever shows a read stalling, that gets its own issue.
-6. **New Site only.** Opening a site's ZIP and restoring from a site package also make a new file. Their fills write versions too, and still run on main through `ProjectStore.stage`. Whether the writer may write a new file's versions as well is the product owner's call, in [#2751](https://github.com/nexustech/webforge/issues/2751).
+6. **New Site only.** Opening a site's ZIP and opening a version as a new site also make a new file. Their fills write more than documents, blobs and assets: the ZIP's versions, and the version's project choices. They still run on main through `ProjectStore.stage`. Whether the writer may write those parts of a new file as well is the product owner's call, in [#2751](https://github.com/nexustech/webforge/issues/2751).
 
 ## Consequences
 
