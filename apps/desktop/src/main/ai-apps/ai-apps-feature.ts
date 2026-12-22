@@ -7,13 +7,7 @@ import { logFailure } from "../log.js";
 import { createSiteBriefs, type SiteBriefsOptions } from "../site/site-brief.js";
 import type { Versions } from "../versions-ipc.js";
 import { aiAppsFileSchema, createAiApps, NO_AI_APPS } from "./ai-apps.js";
-import {
-  type AiBridge,
-  type AiSite,
-  type AiWindow,
-  aiFeature,
-  exposeForE2eTests,
-} from "./ai-ipc.js";
+import { type AiSite, type AiWindow, aiFeature, exposeForE2eTests } from "./ai-ipc.js";
 import { createClaudeExtensions } from "./claude-extension.js";
 import { mcpFeature } from "./mcp-ipc.js";
 import type { McpServerInfo } from "./mcp-server.js";
@@ -62,18 +56,26 @@ export type AiAppsFeature = AppFeature & {
  * while *AI apps* is on. Claude Desktop's extensions are written in the person's own profile.
  */
 export function aiAppsFeature(deps: AiAppsFeatureDeps): AiAppsFeature {
-  let bridge: AiBridge | undefined;
+  // Made with the feature, as its `page` tells them; their calls are registered once Electron is
+  // ready. Until then nothing waits on the window, nor is a brief shown.
+  const ai = aiFeature({ window: deps.window, site: deps.site });
+  const briefs = createSiteBriefs({ window: deps.window, templates: deps.templates });
   let mcp: McpService | undefined;
   return {
+    // The window's page going: requests waiting settle, and the brief shown is declined (#2682).
+    page: {
+      loading: () => {
+        ai.pageLoading();
+        briefs.pageLoading();
+      },
+      gone: () => ai.pageGone(),
+    },
     register(ipc, isTrustedSender) {
-      const ai = aiFeature({ window: deps.window, site: deps.site });
       ai.register(ipc, isTrustedSender);
-      bridge = ai;
       exposeForE2eTests(
         { ask: ai.ask, cancel: ai.cancel, changeStatus: ai.changeStatus },
         deps.packaged,
       );
-      const briefs = createSiteBriefs({ window: deps.window, templates: deps.templates });
       briefs.register(ipc, isTrustedSender);
       // Nothing listens until the person turns *AI apps* on.
       const service = createMcpService({
@@ -137,7 +139,7 @@ export function aiAppsFeature(deps: AiAppsFeatureDeps): AiAppsFeature {
       return mcp.connectAssistant(beforeCommand, stage);
     },
     cancel(appId) {
-      bridge?.cancel(appId);
+      ai.cancel(appId);
     },
     async closing() {
       await mcp
