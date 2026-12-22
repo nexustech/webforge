@@ -931,6 +931,16 @@ describe("LayersPanel's toolbar at the side column's narrowest (#2729)", () => {
     expect(shown()).toHaveLength(5);
   });
 
+  it("puts the focus back on its More button when the menu closes without a choice", async () => {
+    narrow();
+    setUp("b");
+
+    await userEvent.click(more());
+    await menuItem("Rename");
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(document.activeElement).toBe(more()));
+  });
+
   it("renames the selected layer in place from the menu, the focus in its name field", async () => {
     narrow();
     setUp("b");
