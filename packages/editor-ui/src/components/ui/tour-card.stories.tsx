@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
+import { screen } from "storybook/test";
+import { expectWrapsInside } from "../../stories.js";
 import { Button } from "./button.js";
 import { TourCard } from "./tour-card.js";
 
@@ -28,7 +30,7 @@ const meta = {
     children: (
       <>
         <p className="m-0">Preview shows your site in your browser, and on your phone.</p>
-        <Button variant="link" size="sm" className="self-start px-0">
+        <Button variant="link" size="sm" className="self-start">
           Learn more about Preview
         </Button>
       </>
@@ -54,5 +56,28 @@ export const BesideAControl: Story = {
         )}
       </div>
     );
+  },
+};
+
+/** A help page's title longer than the card is wide. */
+const LONG_LINK = "Learn more about Previewing your site on a phone, a tablet and a computer";
+
+/**
+ * A link longer than the card is wide (#2695), as the tour's Learn more is with a long help page's
+ * title: it wraps inside the card, each line starting at the first one's left edge.
+ */
+export const LongLink: Story = {
+  args: {
+    children: (
+      <>
+        <p className="m-0">Preview shows your site in your browser, and on your phone.</p>
+        <Button variant="link" size="sm" wrap className="self-start text-left">
+          {LONG_LINK}
+        </Button>
+      </>
+    ),
+  },
+  play: async () => {
+    expectWrapsInside(await screen.findByRole("button", { name: LONG_LINK }), "section");
   },
 };

@@ -406,7 +406,7 @@ export function AssistantPanel(props: AssistantPanelProps) {
             size="sm"
             variant="link"
             type="button"
-            className="mr-auto px-0"
+            className="mr-auto"
             onClick={props.onOpenExamples}
           >
             {t("assistant.examples.open")}

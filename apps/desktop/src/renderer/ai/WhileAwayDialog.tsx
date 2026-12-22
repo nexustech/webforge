@@ -61,7 +61,9 @@ export function WhileAwayDialog({
                       <Button
                         variant="link"
                         size="sm"
-                        className="h-auto p-0"
+                        // A page's title can be long: it wraps in the column (#2695).
+                        wrap
+                        className="text-left"
                         onClick={() => {
                           if (page.pageId !== null) onShowPage(page.pageId);
                         }}
