@@ -101,6 +101,42 @@ describe("where the assistant's requests go (ADR 0026 §2–§3)", () => {
     });
   });
 
+  it("goes back to where requests go when main can't change it, and says so (#2696)", async () => {
+    const { api, user } = shown();
+    api.update.mockRejectedValueOnce(new Error("keychain"));
+    const ollama = screen.getByRole<HTMLInputElement>("radio", { name: /Ollama on this computer/ });
+
+    await user.click(ollama);
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Webforge couldn't change where requests go. Try again.",
+    );
+    expect(ollama.checked).toBe(false);
+    expect(screen.getByRole<HTMLInputElement>("radio", { name: /OpenRouter/ }).checked).toBe(true);
+
+    await user.click(ollama);
+    expect(api.update).toHaveBeenCalledTimes(2);
+    await vi.waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  });
+
+  it("keeps another server's address typed when main can't change to it (#2696)", async () => {
+    const { api, user } = shown();
+    api.update.mockRejectedValueOnce(new Error("keychain"));
+    await user.click(screen.getByRole("radio", { name: /Another server/ }));
+    await user.type(
+      screen.getByRole("textbox", { name: "Server address" }),
+      "https://ai.example.org/v1",
+    );
+
+    await user.click(screen.getByRole("button", { name: "Use This Server" }));
+    expect(await screen.findByRole("alert")).toBeDefined();
+    // Back on OpenRouter, where requests still go; the address waits to be used again (§2).
+    expect(screen.queryByRole("textbox", { name: "Server address" })).toBeNull();
+    await user.click(screen.getByRole("radio", { name: /Another server/ }));
+    expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Server address" }).value).toBe(
+      "https://ai.example.org/v1",
+    );
+  });
+
   it("takes only a web address for another server, and says a key won't go over http (#1020 review)", async () => {
     const { api, user } = shown();
     await user.click(screen.getByRole("radio", { name: /Another server/ }));

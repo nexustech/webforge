@@ -12,7 +12,7 @@ import {
   UnsavedChanges,
 } from "@webforge/editor-ui";
 import { reason, t } from "@webforge/i18n";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   ASSISTANT_CONSENT_VERSION,
   type AssistantApi,
@@ -21,6 +21,7 @@ import {
 import { type Loaded, loadedOr } from "../editor/loaded.js";
 import { reportFailure } from "../log.js";
 import { useOpeningState } from "../shell/command-dialog.js";
+import { AssistantAlert } from "./AssistantError.js";
 import { AppConsentDialog, reachOf } from "./Consent.js";
 import { ModelSection } from "./ModelSection.js";
 import { MonthReadout } from "./MonthReadout.js";
@@ -105,9 +106,39 @@ export function AssistantSettingsDialog({
   const [asking, setAsking] = useState(false);
   const [limit, setLimit] = useState("");
   const id = useId();
+  /**
+   * Turn Off, or Delete Key, came back failed (#2696), in this opening; said until one doesn't or
+   * the assistant is on again. What it says is read from the status: off means only a key
+   * couldn't be deleted, so it stays on this computer.
+   */
+  const [offFailed, setOffFailed] = useOpeningState<boolean>(opened);
+  const enabled = status?.enabled;
+  const wasEnabled = useRef(enabled);
+  useEffect(() => {
+    // Turned on again, here or in the panel: a key it couldn't delete then is the one it uses.
+    if (wasEnabled.current === false && enabled === true) setOffFailed(false);
+    wasEnabled.current = enabled;
+  }, [enabled, setOffFailed]);
   /** Calls main, keeping what it answers; a failure is logged without content. */
   const act = (call: Promise<AssistantStatus>, context: string) =>
     void call.then(setStatus).catch((error: unknown) => reportFailure(context, error));
+  /**
+   * Turns the assistant off, deleting its keys (`setEnabled(false)`, safe to ask again). Main tells
+   * the window the status before it throws (`changedAfter`), so a status saying off, with this
+   * failed, means a key is still here. One saying on means the consent couldn't be cleared,
+   * neither could be done, or both were and only telling the window failed: Try Again does them.
+   */
+  const turnOff = () =>
+    void api.setEnabled(false, ASSISTANT_CONSENT_VERSION).then(
+      (off) => {
+        setStatus(off);
+        setOffFailed(false);
+      },
+      (error: unknown) => {
+        reportFailure("assistant.off", error);
+        setOffFailed(true);
+      },
+    );
   const typed = Number(limit);
   const limitValid =
     limit !== "" && Number.isFinite(typed) && typed >= LIMIT.min && typed <= LIMIT.max;
@@ -133,13 +164,7 @@ export function AssistantSettingsDialog({
                 {t(status.enabled ? "assistant.settings.on" : "assistant.settings.off")}
               </h3>
               {status.enabled ? (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() =>
-                    act(api.setEnabled(false, ASSISTANT_CONSENT_VERSION), "assistant.off")
-                  }
-                >
+                <Button size="sm" variant="outline" onClick={turnOff}>
                   {t("assistant.settings.turnOff")}
                 </Button>
               ) : (
@@ -150,6 +175,18 @@ export function AssistantSettingsDialog({
               <p className="m-0 w-full text-xs text-muted-foreground">
                 {t(status.enabled ? "assistant.settings.onHint" : "assistant.settings.offHint")}
               </p>
+              {offFailed !== true ? null : status.enabled ? (
+                <AssistantAlert>{t("assistant.settings.turnOff.failed")}</AssistantAlert>
+              ) : (
+                <div className="flex w-full flex-wrap items-center gap-2">
+                  <div className="min-w-0 flex-1">
+                    <AssistantAlert>{t("assistant.settings.keyKept.failed")}</AssistantAlert>
+                  </div>
+                  <Button size="sm" variant="outline" onClick={turnOff}>
+                    {t("assistant.settings.deleteKey")}
+                  </Button>
+                </div>
+              )}
             </section>
             <ProviderSection status={status} api={api} onStatus={setStatus} />
             <ModelSection status={status} api={api} onStatus={setStatus} />

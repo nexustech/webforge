@@ -25,6 +25,64 @@ export const Off: Story = {
   ),
 };
 
+/**
+ * Turned off, but a key couldn't be deleted (#2696): it stays on this computer, said with Delete
+ * Key to try again, in the app's smallest window.
+ */
+export const KeyNotDeleted: Story = {
+  tags: ["short-window"],
+  render: () => {
+    const fake = createFakeAssistant();
+    return (
+      <AssistantSettingsDialog
+        opened={OPENING}
+        onOpenChange={() => undefined}
+        api={{
+          ...fake,
+          // Turned off and said so, as main does, then the key's delete fails (`changedAfter`).
+          setEnabled: async (enabled, version) => {
+            await fake.setEnabled(enabled, version);
+            throw new Error("The key couldn't be deleted.");
+          },
+        }}
+      />
+    );
+  },
+  play: async () => {
+    await userEvent.click(await screen.findByRole("button", { name: "Turn Off" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/couldn't delete its key/);
+    expect(screen.getByRole("button", { name: "Delete Key" })).toBeVisible();
+  },
+};
+
+/**
+ * A change of where requests go that main couldn't make (#2696): the choice goes back to where
+ * they still go, and says so.
+ */
+export const ProviderNotChanged: Story = {
+  tags: ["short-window"],
+  render: () => {
+    const fake = createFakeAssistant();
+    return (
+      <AssistantSettingsDialog
+        opened={OPENING}
+        onOpenChange={() => undefined}
+        api={{
+          ...fake,
+          update: async () => {
+            throw new Error("The old key couldn't be deleted.");
+          },
+        }}
+      />
+    );
+  },
+  play: async () => {
+    await userEvent.click(await screen.findByRole("radio", { name: /Ollama on this computer/ }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/couldn't change where/);
+    expect(screen.getByRole("radio", { name: /OpenRouter/ })).toBeChecked();
+  },
+};
+
 /** On, past 80% of this month's limit. */
 export const On: Story = {
   render: () => (

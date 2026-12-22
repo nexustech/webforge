@@ -106,6 +106,31 @@ describe("the assistant's panel (6.9c)", () => {
     expect(screen.queryByRole("textbox", { name: "Message the assistant" })).toBeNull();
   });
 
+  it.each([
+    ["Use on This Site", { asked: false, allowed: false }],
+    ["Not Now", { asked: false, allowed: false }],
+    ["Use on This Site", { asked: true, allowed: false }],
+    ["Stop Using on This Site", { asked: true, allowed: true }],
+  ] as const)(
+    "says where it was given that %s couldn't be kept, until it's given again (#2749)",
+    async (name, siteConsent) => {
+      const { api, user } = shown({ siteConsent });
+      const keep = vi.spyOn(api, "setSiteConsent").mockRejectedValueOnce(new Error("disk"));
+      const button = await screen.findByRole("button", { name });
+
+      await user.click(button);
+      expect((await screen.findByRole("alert")).textContent).toBe(
+        "Something went wrong. Try again.",
+      );
+      // Where it was: the same question, its button still there to answer again.
+      expect(screen.getByRole("button", { name })).toBe(button);
+
+      await user.click(button);
+      await waitFor(() => expect(keep).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    },
+  );
+
   it("opens a reply's link through main, as the reply wrote it", async () => {
     const { api, user } = shown({
       reply: { text: "See [our hours](HTTPS://Bakery.example/hours)." },

@@ -3,6 +3,7 @@ import { reason, t } from "@webforge/i18n";
 import { useId, useState } from "react";
 import type { AssistantApi, AssistantStatus } from "../../shared/ipc/assistant.js";
 import { reportFailure } from "../log.js";
+import { AssistantAlert } from "./AssistantError.js";
 import { type SignInStatus, signInKey } from "./sign-in-words.js";
 
 /** The providers the person can choose (ADR 0026 §2). */
@@ -38,6 +39,8 @@ export function ProviderSection({ status, api, onStatus }: ProviderSectionProps)
   const [code, setCode] = useState("");
   const [key, setKey] = useState("");
   const [said, setSaid] = useState<SignInStatus | undefined>(undefined);
+  /** The last change of provider main couldn't make (#2696), until one it answers. */
+  const [failed, setFailed] = useState(false);
   // A code, key or address typed and not used yet: Assistant settings asks before losing it (#1439).
   // The address only while another server is chosen: with another provider it's put aside, not
   // waiting to be used.
@@ -47,12 +50,23 @@ export function ProviderSection({ status, api, onStatus }: ProviderSectionProps)
       key !== "" ||
       (chosen === "server" && address !== savedAddress),
   );
-  /** Changes the provider in main, keeping the status it answers. */
+  /**
+   * Changes the provider in main, keeping the status it answers. One main couldn't make leaves
+   * requests going where they went (#2702): the choice goes back to it and says so (#2696), and an
+   * address typed for another server stays, to use again (UI rules §2).
+   */
   const use = (provider: Parameters<AssistantApi["update"]>[0]["provider"]) =>
-    void api
-      .update({ provider })
-      .then(onStatus)
-      .catch((error: unknown) => reportFailure("assistant.provider", error));
+    void api.update({ provider }).then(
+      (changed) => {
+        setFailed(false);
+        onStatus(changed);
+      },
+      (error: unknown) => {
+        reportFailure("assistant.provider", error);
+        setChosen(status.provider.kind);
+        setFailed(true);
+      },
+    );
   /** Says how a sign-in step came out; one that fails in IPC is *failed*, logged without content. */
   const outcome = (step: Promise<{ status: SignInStatus }>) =>
     step.catch((error: unknown) => {
@@ -110,6 +124,7 @@ export function ProviderSection({ status, api, onStatus }: ProviderSectionProps)
           </label>
         ))}
       </fieldset>
+      {failed ? <AssistantAlert>{t("assistant.provider.failed")}</AssistantAlert> : null}
       {chosen === "server" ? (
         <form
           className="flex items-end gap-2"

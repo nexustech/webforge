@@ -59,8 +59,19 @@ export type AssistantPanelProps = {
  */
 export function AssistantPanel(props: AssistantPanelProps) {
   const { model, history } = props;
-  const { status, site, turns, replying, refused, applying, answering, waiting, returned, tried } =
-    useStore(model.state);
+  const {
+    status,
+    site,
+    siteFailed,
+    turns,
+    replying,
+    refused,
+    applying,
+    answering,
+    waiting,
+    returned,
+    tried,
+  } = useStore(model.state);
   const position = useStore(history.state);
   const [kept, setKept] = useState<ReadonlySet<string>>(new Set());
   const [text, setText] = useState("");
@@ -130,6 +141,7 @@ export function AssistantPanel(props: AssistantPanelProps) {
     return site.asked ? (
       <div className="flex flex-col gap-2 p-3 text-sm">
         <p className="m-0">{t("assistant.siteDenied")}</p>
+        {siteFailed ? <AssistantError code="failed" /> : null}
         <Button size="sm" className="self-start" onClick={() => void model.answerSite(true)}>
           {t("assistant.site.allow")}
         </Button>
@@ -139,6 +151,7 @@ export function AssistantPanel(props: AssistantPanelProps) {
         site={props.siteName}
         reach={reach}
         onAnswer={(allowed) => void model.answerSite(allowed)}
+        failed={siteFailed}
       />
     );
   }
@@ -201,6 +214,12 @@ export function AssistantPanel(props: AssistantPanelProps) {
           )}
         </div>
       </div>
+      {/* Stop Using couldn't be kept (#2749): said under the controls, which stay where they are. */}
+      {siteFailed ? (
+        <div className="border-b border-border px-2 py-1.5">
+          <AssistantError code="failed" />
+        </div>
+      ) : null}
       <div
         {...conversation}
         // Reached by keyboard, as it scrolls with nothing to focus when a reply has no buttons yet
