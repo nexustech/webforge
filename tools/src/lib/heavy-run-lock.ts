@@ -1,5 +1,5 @@
 import { execFile, spawn } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { connect, createServer, type Socket } from "node:net";
 import { constants } from "node:os";
 import { basename, resolve } from "node:path";
@@ -818,8 +818,10 @@ export function machineScan(env: NodeJS.ProcessEnv, platform: NodeJS.Platform): 
 /**
  * What a worktree holds, as a string that changes when it does (#2722): its HEAD, its changes
  * since HEAD (or, before the first commit, all its tracked files) and its untracked files, names
- * and contents. A folder git can't read gives "", which never changes. Its git calls run in
- * parallel and never block: a holder reads it while it must still answer the lock's callers.
+ * and contents. A read that fails (a folder git can't read, a diff over its buffer, an untracked
+ * nested repository, which `hash-object` refuses) gives a value no other read equals, so the
+ * change is never missed. Its git calls run in parallel and never block: a holder reads it while
+ * it must still answer the lock's callers.
  */
 export async function worktreeState(cwd: string): Promise<string> {
   const git = (args: readonly string[], input = "") =>
@@ -830,6 +832,8 @@ export async function worktreeState(cwd: string): Promise<string> {
         { cwd, encoding: "buffer", maxBuffer: 256 * 1024 * 1024 },
         (error, stdout) => done(error === null ? stdout : undefined),
       );
+      // Git may end before it reads its input (it refuses a path): the callback says it failed.
+      child.stdin?.on("error", () => {});
       child.stdin?.end(input);
     });
   // Before the first commit there's no HEAD: the changes are then from the empty tree.
@@ -845,9 +849,10 @@ export async function worktreeState(cwd: string): Promise<string> {
     base ? git(["diff", base, "--binary", "--no-ext-diff"]) : undefined,
     names.length === 0 ? Buffer.alloc(0) : git(["hash-object", "--stdin-paths"], names.join("\n")),
   ]);
-  if (head === undefined || diff === undefined || untracked === undefined) return "";
+  const parts = [head, diff, untracked, contents];
+  if (!parts.every((part) => part !== undefined)) return `unread ${randomUUID()}`;
   const hash = createHash("sha256");
-  for (const part of [head, diff, untracked, contents ?? Buffer.from("unreadable")]) {
+  for (const part of parts) {
     hash.update(part).update("\0");
   }
   return hash.digest("hex");
@@ -936,8 +941,9 @@ export async function runClaimed(run: ClaimedRun): Promise<number> {
   if (first) {
     const passed = invocation(run.command, first.passedArgs, run.platform);
     run.log(`The static checks first, before ${run.run} claims the machine.`);
-    // Read as the step starts, alongside it; only a run that waits its turn reads it again.
-    const before = claiming ? first.state() : undefined;
+    // Read before the step reads a file, so a change it might miss shows; only a run that waits
+    // its turn reads it again.
+    const before = claiming ? await first.state() : undefined;
     const code = await runChild(invocation(first.command, first.args, run.platform), {
       env: run.env,
       platform: run.platform,
@@ -948,7 +954,7 @@ export async function runClaimed(run: ClaimedRun): Promise<number> {
       return code;
     }
     atClaim = async () => {
-      if (before === undefined || (await first.state()) === (await before)) return passed;
+      if (before === undefined || (await first.state()) === before) return passed;
       run.log(
         `The worktree changed since the static checks began, so ${run.run} runs in full, ` +
           "the static checks included, holding the machine.",

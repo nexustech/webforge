@@ -22,6 +22,7 @@
 // --static-checked`. If the worktree changed while they waited, they run in full, the static
 // checks included. On CI and inside a held run the steps are the same, with no claim.
 
+import { checkedArgs } from "@webforge/tools/lib/check-quick-args";
 import {
   pnpmCommand,
   type RunContext,
@@ -54,6 +55,15 @@ export async function heavyRun(argv: readonly string[], context: HeavyRunContext
   if (script === undefined || script === "" || script.startsWith("-")) {
     context.log("Usage: node tools/src/heavy-run.ts <script> [args…]");
     return 2;
+  }
+  if (script === "check:quick") {
+    // An argument check-quick refuses is refused now, before the static checks and the wait.
+    try {
+      checkedArgs(process.cwd(), args);
+    } catch (error) {
+      context.log(messageOf(error));
+      return 2;
+    }
   }
   const pnpm = pnpmCommand(context.env, context.nodePath, context.platform);
   const passed = STATIC_FIRST[script];

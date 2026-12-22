@@ -1,5 +1,5 @@
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { scaledTestTimeout, tempDirFactory } from "@webforge/test-utils/vitest";
@@ -979,6 +979,35 @@ describe("runClaimed with a first step (#2722)", () => {
     expect(await holderOf(port)).toEqual({ kind: "held", holder: holding.holder });
   });
 
+  it("reads what the step checks before the step starts", async () => {
+    const port = await freePort();
+    const cwd = tempDir();
+    const seen: boolean[] = [];
+    const code = await runClaimed({
+      run: "check:quick",
+      worktree: "stream-b",
+      cwd,
+      command: process.execPath,
+      args: [PROBE_PNPM, "full"],
+      first: {
+        command: process.execPath,
+        args: [PROBE_PNPM, "static"],
+        state: async () => {
+          seen.push(existsSync(join(cwd, "probe.json")));
+          return "same";
+        },
+        passedArgs: [PROBE_PNPM, "skipping"],
+      },
+      env: claimingEnv(port, { PROBE_OUT: "probe.json" }),
+      platform: process.platform,
+      log: () => {},
+      pollMs: 20,
+    });
+    expect(code).toBe(0);
+    // Before the step, and again once claimed.
+    expect(seen).toEqual([false, true]);
+  });
+
   it("takes the step on CI too, then the run without it, claiming nothing", async () => {
     const port = await freePort();
     const cwd = tempDir();
@@ -1028,9 +1057,24 @@ describe("worktreeState (#2722)", () => {
     expect(await worktreeState(cwd)).toBe(start);
   });
 
-  it("is the same empty string, never changing, outside a git checkout", async () => {
+  it("never matches itself when a read fails, as outside a git checkout", async () => {
+    const missing = join(tempDir(), "missing");
+    const first = await worktreeState(missing);
+    expect(first).toMatch(/^unread /);
+    expect(await worktreeState(missing)).not.toBe(first);
+  });
+
+  it("never matches itself with an untracked nested repository, which git can't hash", async () => {
     const cwd = tempDir();
-    expect(await worktreeState(join(cwd, "missing"))).toBe("");
+    git(cwd, "init", "-q");
+    // Sorted first, it fails git at once, with more names than a pipe holds still to write.
+    git(join(cwd), "init", "-q", "a-nested");
+    for (let index = 0; index < 1500; index++) {
+      writeFileSync(join(cwd, `z-${String(index).padStart(4, "0")}-${"x".repeat(40)}.ts`), "");
+    }
+    const first = await worktreeState(cwd);
+    expect(first).toMatch(/^unread /);
+    expect(await worktreeState(cwd)).not.toBe(first);
   });
 });
 

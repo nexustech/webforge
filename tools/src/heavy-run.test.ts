@@ -1,4 +1,5 @@
-import { existsSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, describe, expect, it } from "vitest";
@@ -30,8 +31,13 @@ async function wrapper(args: readonly string[], more: NodeJS.ProcessEnv = {}, on
   const port = onPort ?? (await freePort());
   const dir = tempDir();
   const out = join(dir, "probe.json");
+  // A checkout, as the scripts run in, apart from the record, which would change it: the static
+  // checks' pass counts only while the worktree's state can be read and is unchanged (#2722).
+  const repo = join(dir, "repo");
+  mkdirSync(repo);
+  expect(spawnSync("git", ["init", "-q"], { cwd: repo }).status).toBe(0);
   const env = claimingEnv(port, { npm_execpath: PROBE_PNPM, PROBE_OUT: out, ...more });
-  const ran = await runNode([HEAVY_RUN, ...args], { cwd: dir, env });
+  const ran = await runNode([HEAVY_RUN, ...args], { cwd: repo, env });
   return { ...ran, port, out };
 }
 
@@ -89,6 +95,17 @@ describe("heavy-run.ts", () => {
       expect(stderr).toContain(
         "The static checks failed, so check:quick never claimed the machine.",
       );
+      expect(await holderOf(port)).toEqual({ kind: "free" });
+    });
+
+    it.each([
+      [["--except", "../other"], "--except takes a folder inside the repository, not ../other"],
+      [["a.ts", "--except"], "--except needs a folder: --except tools/"],
+    ])("refuses check:quick %j before the static checks, never waiting", async (args, why) => {
+      const { code, out, port, stderr } = await wrapper(["check:quick", ...args]);
+      expect(code).toBe(2);
+      expect(existsSync(out)).toBe(false);
+      expect(stderr).toContain(why);
       expect(await holderOf(port)).toEqual({ kind: "free" });
     });
 
