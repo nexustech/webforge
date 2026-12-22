@@ -4,7 +4,7 @@ import { tabUntil } from "./tab-until.js";
 import { expect, test } from "./test.js";
 
 // Tabs and the keyboard (#1650): Shift+Tab leaves a list of tabs, first in a dialog or not, and
-// Tab comes back to the active tab in one stop. dialog-fit.spec.ts's rule 7 checks every dialog's
+// Tab comes back to the active tab in one stop. dialog-fit's rule 7 checks every dialog's
 // ends; this walks the two lists of tabs a person uses most, through them and out.
 
 test("Shift+Tab leaves Theme Studio's section tabs, and Tab comes back to the one chosen (#1650)", async ({
