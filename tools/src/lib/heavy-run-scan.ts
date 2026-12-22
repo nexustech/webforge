@@ -348,11 +348,12 @@ function runsWithPids(
     if (!checkouts.has(path)) checkouts.set(path, checkoutOf(path, lookups.isCheckout));
     return checkouts.get(path);
   };
-  const worktreeOf = (root: Process): string | undefined => {
+  // `alone`: from the process itself, never what it runs (whose paths may be another checkout's).
+  const worktreeOf = (root: Process, alone = false): string | undefined => {
     const cwd = lookups.cwdOf?.(root.pid);
     const fromCwd = cwd === undefined ? undefined : checkout(cwd.replaceAll("\\", "/"));
     if (fromCwd !== undefined) return fromCwd;
-    for (const each of [root, ...descendants(root.pid)]) {
+    for (const each of alone ? [root] : [root, ...descendants(root.pid)]) {
       for (const path of pathsIn(each.command)) {
         const found = checkout(path);
         if (found !== undefined) return found;
@@ -361,21 +362,28 @@ function runsWithPids(
     return undefined;
   };
 
-  // The quick check try-scaffolds.ts runs holding the machine is its run, as its claim names it.
-  const nameOf = (pid: number, run: RunName): RunName => {
-    const claimer = ancestors(pid)
-      .map((each) => byPid.get(each)?.command ?? "")
-      .find(isClaimer);
-    return claimer !== undefined && isTryScaffolds(words(claimer)) ? "try-scaffolds" : run;
+  // The quick check try-scaffolds.ts runs holding the machine is its run, as its claim names it,
+  // in the checkout try-scaffolds.ts runs in, not the scratch tree the quick check runs in: unknown
+  // when that names none (on Windows, `node tools/src/try-scaffolds.ts`), which machine-busy
+  // matches to the holder by its name alone.
+  const tryScaffoldsOf = (pid: number): Process | undefined => {
+    return ancestors(pid)
+      .map((each) => byPid.get(each))
+      .find((each) => each !== undefined && isTryScaffolds(words(each.command)));
   };
 
   return processes.flatMap((each) => {
     const run = runs.get(each.pid);
     if (run === undefined || ancestors(each.pid).some((pid) => runs.has(pid))) return [];
+    const claimer = tryScaffoldsOf(each.pid);
     return [
       {
         pid: each.pid,
-        run: { run: nameOf(each.pid, run), worktree: worktreeOf(each), started: each.started },
+        run: {
+          run: claimer === undefined ? run : "try-scaffolds",
+          worktree: claimer === undefined ? worktreeOf(each) : worktreeOf(claimer, true),
+          started: each.started,
+        },
       },
     ];
   });

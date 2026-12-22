@@ -30,8 +30,11 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import {
   type ClaimedRun,
+  isChildRunning,
   pnpmCommand,
+  type RunContext,
   runClaimed,
+  staticChecksFirst,
   thisWorktree,
   worktreeState,
 } from "@webforge/tools/lib/heavy-run-lock";
@@ -106,14 +109,6 @@ export async function tryScaffolds(
   }
 }
 
-/** What runs the quick check: the pnpm and Node to start, the environment and the log. */
-export type CheckContext = {
-  readonly env: NodeJS.ProcessEnv;
-  readonly platform: NodeJS.Platform;
-  readonly nodePath: string;
-  readonly log: (line: string) => void;
-};
-
 /**
  * The quick check of `files` in the tree at `root`, as `runClaimed` runs it (#2722): the static
  * checks first, unclaimed, then the tests holding the machine, without the static checks while the
@@ -121,11 +116,7 @@ export type CheckContext = {
  * repository as it is, which the scaffolds have just changed; CI's unit tests run them on the real
  * tree.
  */
-export function checkRun(
-  root: string,
-  files: readonly string[],
-  context: CheckContext,
-): ClaimedRun {
+export function checkRun(root: string, files: readonly string[], context: RunContext): ClaimedRun {
   const pnpm = pnpmCommand(context.env, context.nodePath, context.platform);
   const check = ["tools/src/check-quick.ts", "--except", "tools/", ...files];
   return {
@@ -134,13 +125,7 @@ export function checkRun(
     cwd: root,
     command: context.nodePath,
     args: check,
-    first: {
-      command: pnpm.command,
-      args: [...pnpm.prefix, "run", "check:static"],
-      name: "the static checks",
-      state: () => worktreeState(root),
-      passedArgs: ["tools/src/check-quick.ts", "--static-checked", ...check.slice(1)],
-    },
+    first: staticChecksFirst(pnpm, () => worktreeState(root), [...check, "--static-checked"]),
     env: context.env,
     platform: context.platform,
     log: context.log,
@@ -270,16 +255,49 @@ function thisCheckout(): { root: string; remove: () => void } {
   return { root: ".", remove: () => {} };
 }
 
+/** What {@link onInterrupt} listens on: this process, in the tool. */
+type Interruptible = { on(event: "SIGINT", listener: () => void): unknown };
+
+/**
+ * What Ctrl+C does. It reaches this process and the one it's running alike: that one ends, its run
+ * returns non-zero and `finally` removes the tree, so while a child runs (`childRunning`: the
+ * heavy-run lock's {@link isChildRunning}) it does nothing here; without a handler, Node would end here
+ * first. With no child, waiting its turn for the machine (#2722), it removes the tree and ends.
+ * Only Ctrl+C: a stop sent to this process alone (SIGTERM, SIGHUP) still ends it, and the tree it
+ * leaves goes when the next run starts.
+ */
+export function onInterrupt(
+  target: Interruptible,
+  stop: {
+    readonly childRunning: () => boolean;
+    readonly remove: () => void;
+    readonly log: (line: string) => void;
+    readonly exit: (code: number) => void;
+  },
+): void {
+  target.on("SIGINT", () => {
+    if (stop.childRunning()) return;
+    stop.log("[scaffolds] Stopped (Ctrl+C).");
+    stop.remove();
+    stop.exit(130);
+  });
+}
+
 if (import.meta.main) {
-  // Ctrl+C reaches this process and the one it's running alike: that one ends, its run returns
-  // non-zero and `finally` removes the tree. Without a handler, Node would end here first. Only
-  // Ctrl+C: a stop sent to this process alone (SIGTERM, SIGHUP) still ends it, and the tree it
-  // leaves goes when the next run starts.
-  process.on("SIGINT", () => {});
   const log = (line: string) => console.log(line);
+  let scratch: { root: string; remove: () => void } | undefined;
+  onInterrupt(process, {
+    childRunning: isChildRunning,
+    remove: () => scratch?.remove(),
+    log,
+    exit: (code) => process.exit(code),
+  });
   const context = { env: process.env, platform: process.platform, nodePath: process.execPath, log };
   const passed = await tryScaffolds({
-    tree: () => (inPlace(process.env) ? thisCheckout() : worktree(log)),
+    tree: () => {
+      scratch = inPlace(process.env) ? thisCheckout() : worktree(log);
+      return scratch;
+    },
     run,
     changed: (root) =>
       changedIn(git(["status", "--porcelain", "-z", "-uall", "--no-renames"], root)),

@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { EventEmitter } from "node:events";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,6 +12,7 @@ import {
   inPlace,
   isScratchTree,
   leftTrees,
+  onInterrupt,
   spawnOf,
   TRIALS,
   type TrySteps,
@@ -79,6 +81,32 @@ describe("tryScaffolds (#2366)", () => {
   });
 });
 
+describe("onInterrupt (#2722)", () => {
+  const stopping = (childRunning: boolean) => {
+    const target = new EventEmitter();
+    const done: string[] = [];
+    onInterrupt(target, {
+      childRunning: () => childRunning,
+      remove: () => done.push("removed"),
+      log: (line) => done.push(line),
+      exit: (code) => done.push(`exit ${code}`),
+    });
+    return { target, done };
+  };
+
+  it("removes the tree and ends while no child runs, as while it waits for the machine", () => {
+    const { target, done } = stopping(false);
+    target.emit("SIGINT");
+    expect(done).toEqual(["[scaffolds] Stopped (Ctrl+C).", "removed", "exit 130"]);
+  });
+
+  it("leaves it to the child while one runs, which ends, and `finally` removes the tree", () => {
+    const { target, done } = stopping(true);
+    target.emit("SIGINT");
+    expect(done).toEqual([]);
+  });
+});
+
 describe("checkRun (#2722)", () => {
   const tempDir = tempDirFactory("webforge-check-run-");
   const context = {
@@ -100,23 +128,23 @@ describe("checkRun (#2722)", () => {
         args: ["/pnpm/bin/pnpm.cjs", "run", "check:static"],
         passedArgs: [
           "tools/src/check-quick.ts",
-          "--static-checked",
           "--except",
           "tools/",
           "a.ts",
           "b c.ts",
+          "--static-checked",
         ],
       },
     });
   });
 
-  it("reads the state of the tree, not of this checkout", () => {
+  it("reads the state of the tree, not of this checkout", async () => {
     const tree = tempDir();
     expect(spawnSync("git", ["init", "-q"], { cwd: tree }).status).toBe(0);
     const { first } = checkRun(tree, [], context);
-    const before = first?.state();
+    const before = await first?.state();
     writeFileSync(join(tree, "new.ts"), "export {};\n");
-    expect(first?.state()).not.toBe(before);
+    expect(await first?.state()).not.toBe(before);
   });
 });
 

@@ -339,7 +339,25 @@ describe("heavyRuns, on static checks taken before the claim (#2722)", () => {
         started: at(9),
       },
     ];
-    expect(heavyRuns(running, { isCheckout }).map((each) => each.run)).toEqual(["try-scaffolds"]);
+    // The scratch tree is a worktree too: the run is still the checkout's that started it, as
+    // the lock's holder names it, so machine-busy lists it once.
+    const withTree = (path: string) => isCheckout(path) || path === tree.replaceAll("\\", "/");
+    expect(heavyRuns(running, { isCheckout: withTree })).toEqual([
+      { run: "try-scaffolds", worktree: STREAM_C, started: at(9) },
+    ]);
+    // As pnpm starts it on Windows, by a relative path: unknown, never the tree its tests name.
+    const relative = running.map((each) =>
+      each.pid === 2 ? { ...each, command: "node  tools/src/try-scaffolds.ts" } : each,
+    );
+    const vitest: Process = {
+      pid: 6,
+      ppid: 5,
+      command: `C:\\nodejs\\node.exe ${tree}\\node_modules\\vitest\\vitest.mjs`,
+      started: at(9),
+    };
+    expect(heavyRuns([...relative, vitest], { isCheckout: withTree })).toEqual([
+      { run: "try-scaffolds", worktree: undefined, started: at(9) },
+    ]);
   });
 });
 

@@ -941,8 +941,7 @@ describe("runClaimed with a first step (#2722)", () => {
       first: {
         command: process.execPath,
         args: [PROBE_PNPM, "static"],
-        name: "the static checks",
-        state: () => "same",
+        state: async () => "same",
         passedArgs: [PROBE_PNPM, "skipping"],
       },
       // A relative file: it lands in the folder the steps run from.
@@ -997,41 +996,41 @@ describe("worktreeState (#2722)", () => {
   const git = (cwd: string, ...args: string[]) =>
     expect(spawnSync("git", args, { cwd }).status).toBe(0);
 
-  it("changes with a tracked file's content, an untracked file's name or content, and the index", () => {
+  it("changes with a tracked file's content and an untracked file's name or content", async () => {
     const cwd = tempDir();
     git(cwd, "init", "-q");
     writeFileSync(join(cwd, "a.ts"), "export const a = 1;\n");
     git(cwd, "add", "a.ts");
-    const start = worktreeState(cwd);
+    const start = await worktreeState(cwd);
     expect(start).toMatch(/^[0-9a-f]{64}$/);
-    expect(worktreeState(cwd)).toBe(start);
+    expect(await worktreeState(cwd)).toBe(start);
 
     writeFileSync(join(cwd, "a.ts"), "export const a = 2;\n");
-    const edited = worktreeState(cwd);
+    const edited = await worktreeState(cwd);
     expect(edited).not.toBe(start);
     writeFileSync(join(cwd, "a.ts"), "export const a = 1;\n");
-    expect(worktreeState(cwd)).toBe(start);
+    expect(await worktreeState(cwd)).toBe(start);
 
     writeFileSync(join(cwd, "b.ts"), "export {};\n");
-    const added = worktreeState(cwd);
+    const added = await worktreeState(cwd);
     expect(added).not.toBe(start);
     writeFileSync(join(cwd, "b.ts"), "export const b = 1;\n");
-    expect(worktreeState(cwd)).not.toBe(added);
+    expect(await worktreeState(cwd)).not.toBe(added);
   });
 
-  it("leaves out what git ignores", () => {
+  it("leaves out what git ignores", async () => {
     const cwd = tempDir();
     git(cwd, "init", "-q");
     writeFileSync(join(cwd, ".gitignore"), "dist/\n");
-    const start = worktreeState(cwd);
+    const start = await worktreeState(cwd);
     mkdirSync(join(cwd, "dist"));
     writeFileSync(join(cwd, "dist", "x.js"), "x\n");
-    expect(worktreeState(cwd)).toBe(start);
+    expect(await worktreeState(cwd)).toBe(start);
   });
 
-  it("is the same empty string, never changing, outside a git checkout", () => {
+  it("is the same empty string, never changing, outside a git checkout", async () => {
     const cwd = tempDir();
-    expect(worktreeState(join(cwd, "missing"))).toBe("");
+    expect(await worktreeState(join(cwd, "missing"))).toBe("");
   });
 });
 

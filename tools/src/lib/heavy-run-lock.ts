@@ -1,4 +1,4 @@
-import { spawn, spawnSync } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { connect, createServer, type Socket } from "node:net";
 import { constants } from "node:os";
@@ -754,6 +754,17 @@ export function passedOnSignals(
   return terminal ? ["SIGTERM", "SIGHUP"] : ["SIGINT", "SIGTERM", "SIGHUP"];
 }
 
+/** How many children {@link runChild} runs now. */
+let childrenRunning = 0;
+
+/**
+ * Whether a run's child is going now (the first step or the run), rather than this process
+ * waiting its turn: Ctrl+C then ends that child, which this process outlives.
+ */
+export function isChildRunning(): boolean {
+  return childrenRunning > 0;
+}
+
 /** Runs `call`, its output straight through, and gives its exit code ({@link passedOnSignals}). */
 function runChild(
   call: Invocation,
@@ -769,10 +780,14 @@ function runChild(
       stdio: "inherit",
       env: options.env,
       shell: call.shell,
-      ...(options.cwd === undefined ? {} : { cwd: options.cwd }),
+      cwd: options.cwd,
     });
+    childrenRunning++;
+    let running = true;
     const handlers = new Map<NodeJS.Signals, () => void>();
     const stopListening = () => {
+      if (running) childrenRunning--;
+      running = false;
       for (const [signal, handler] of handlers) process.off(signal, handler);
     };
     for (const signal of HANDLED) {
@@ -803,28 +818,34 @@ export function machineScan(env: NodeJS.ProcessEnv, platform: NodeJS.Platform): 
 /**
  * What a worktree holds, as a string that changes when it does (#2722): its HEAD, its changes
  * since HEAD (or, before the first commit, all its tracked files) and its untracked files, names
- * and contents. A folder git can't read gives "", which never changes.
+ * and contents. A folder git can't read gives "", which never changes. Its git calls run in
+ * parallel and never block: a holder reads it while it must still answer the lock's callers.
  */
-export function worktreeState(cwd: string): string {
-  const git = (args: readonly string[], input = "") => {
-    const result = spawnSync("git", args, {
-      cwd,
-      input,
-      maxBuffer: 256 * 1024 * 1024,
+export async function worktreeState(cwd: string): Promise<string> {
+  const git = (args: readonly string[], input = "") =>
+    new Promise<Buffer | undefined>((done) => {
+      const child = execFile(
+        "git",
+        args,
+        { cwd, encoding: "buffer", maxBuffer: 256 * 1024 * 1024 },
+        (error, stdout) => done(error === null ? stdout : undefined),
+      );
+      child.stdin?.end(input);
     });
-    return result.status === 0 ? result.stdout : undefined;
-  };
   // Before the first commit there's no HEAD: the changes are then from the empty tree.
-  const head =
-    git(["rev-parse", "--verify", "--quiet", "HEAD"]) ??
-    git(["hash-object", "-t", "tree", "--stdin"]);
+  const [head, untracked] = await Promise.all([
+    git(["rev-parse", "--verify", "--quiet", "HEAD"]).then(
+      (found) => found ?? git(["hash-object", "-t", "tree", "--stdin"]),
+    ),
+    git(["ls-files", "--others", "--exclude-standard", "-z"]),
+  ]);
   const base = head?.toString("utf8").trim();
-  const diff = base ? git(["diff", base, "--binary", "--no-ext-diff"]) : undefined;
-  const untracked = git(["ls-files", "--others", "--exclude-standard", "-z"]);
+  const names = untracked?.toString("utf8").split("\0").filter(Boolean) ?? [];
+  const [diff, contents] = await Promise.all([
+    base ? git(["diff", base, "--binary", "--no-ext-diff"]) : undefined,
+    names.length === 0 ? Buffer.alloc(0) : git(["hash-object", "--stdin-paths"], names.join("\n")),
+  ]);
   if (head === undefined || diff === undefined || untracked === undefined) return "";
-  const names = untracked.toString("utf8").split("\0").filter(Boolean);
-  const contents =
-    names.length === 0 ? Buffer.alloc(0) : git(["hash-object", "--stdin-paths"], names.join("\n"));
   const hash = createHash("sha256");
   for (const part of [head, diff, untracked, contents ?? Buffer.from("unreadable")]) {
     hash.update(part).update("\0");
@@ -833,19 +854,42 @@ export function worktreeState(cwd: string): string {
 }
 
 /**
- * A step a run takes before it claims the machine (#2722), from the run's `cwd`: one that holds
- * no one up while it goes, such as the static checks. Its pass counts only while what it checked
- * is unchanged.
+ * The static checks, a step a run takes before it claims the machine (#2722), from the run's
+ * `cwd`: they hold no one up while they go. Their pass counts only while what they checked is
+ * unchanged.
  */
 export type FirstStep = {
   readonly command: string;
   readonly args: readonly string[];
-  /** What it's called in the log: "the static checks". */
-  readonly name: string;
-  /** What it checks, as a string that changes when that does: {@link worktreeState}. */
-  readonly state: () => string;
-  /** The run's arguments once the step has passed on an unchanged state: they skip the step. */
+  /** What they check, as a string that changes when that does: {@link worktreeState}. */
+  readonly state: () => Promise<string>;
+  /** The arguments, with the run's own command, once they've passed on an unchanged state. */
   readonly passedArgs: readonly string[];
+};
+
+/**
+ * `pnpm run check:static` as a run's first step, with `state` for what it checks, and
+ * `passedArgs` for the run once it has passed (`check:quick:run --static-checked`, say).
+ */
+export function staticChecksFirst(
+  pnpm: { readonly command: string; readonly prefix: readonly string[] },
+  state: () => Promise<string>,
+  passedArgs: readonly string[],
+): FirstStep {
+  return {
+    command: pnpm.command,
+    args: [...pnpm.prefix, "run", "check:static"],
+    state,
+    passedArgs,
+  };
+}
+
+/** What a run needs from its process. */
+export type RunContext = {
+  readonly env: NodeJS.ProcessEnv;
+  readonly platform: NodeJS.Platform;
+  readonly nodePath: string;
+  readonly log: (line: string) => void;
 };
 
 /** A run that holds the machine while it goes. */
@@ -857,9 +901,9 @@ export type ClaimedRun = {
   readonly command: string;
   readonly args: readonly string[];
   /** Where the step and the run go: this process's folder when it's left out. */
-  readonly cwd?: string;
+  readonly cwd?: string | undefined;
   /** A step taken before the claim, which ends the run, unclaimed, if it fails. */
-  readonly first?: FirstStep;
+  readonly first?: FirstStep | undefined;
   readonly env: NodeJS.ProcessEnv;
   readonly platform: NodeJS.Platform;
   readonly log: (line: string) => void;
@@ -881,33 +925,38 @@ export type ClaimedRun = {
  */
 export async function runClaimed(run: ClaimedRun): Promise<number> {
   const call = invocation(run.command, run.args, run.platform);
-  const { first } = run;
-  const passed = first && invocation(run.command, first.passedArgs, run.platform);
-  const firstCall = first && invocation(first.command, first.args, run.platform);
   const child = {
     env: { ...run.env, WEBFORGE_HEAVY_RUN: "1" },
     platform: run.platform,
     cwd: run.cwd,
   };
-  let chosen = () => call;
-  if (first !== undefined && firstCall !== undefined && passed !== undefined) {
-    const before = first.state();
-    run.log(`${capitalised(first.name)} first, before ${run.run} claims the machine.`);
-    const code = await runChild(firstCall, { env: run.env, platform: run.platform, cwd: run.cwd });
+  const claiming = shouldClaim(run.env);
+  let atClaim = async () => call;
+  const { first } = run;
+  if (first) {
+    const passed = invocation(run.command, first.passedArgs, run.platform);
+    run.log(`The static checks first, before ${run.run} claims the machine.`);
+    // Read as the step starts, alongside it; only a run that waits its turn reads it again.
+    const before = claiming ? first.state() : undefined;
+    const code = await runChild(invocation(first.command, first.args, run.platform), {
+      env: run.env,
+      platform: run.platform,
+      cwd: run.cwd,
+    });
     if (code !== 0) {
-      run.log(`${capitalised(first.name)} failed, so ${run.run} never claimed the machine.`);
+      run.log(`The static checks failed, so ${run.run} never claimed the machine.`);
       return code;
     }
-    chosen = () => {
-      if (first.state() === before) return passed;
+    atClaim = async () => {
+      if (before === undefined || (await first.state()) === (await before)) return passed;
       run.log(
-        `The worktree changed since ${first.name} began, so ${run.run} runs in full, ` +
-          `${first.name} included, holding the machine.`,
+        `The worktree changed since the static checks began, so ${run.run} runs in full, ` +
+          "the static checks included, holding the machine.",
       );
       return call;
     };
   }
-  if (!shouldClaim(run.env)) return runChild(chosen(), child);
+  if (!claiming) return runChild(await atClaim(), child);
   const scan = run.scan ?? machineScan(run.env, run.platform);
   const lock = await waitAndClaim(
     { run: run.run, worktree: run.worktree, pid: process.pid },
@@ -920,13 +969,8 @@ export async function runClaimed(run: ClaimedRun): Promise<number> {
     },
   );
   try {
-    return await runChild(chosen(), child);
+    return await runChild(await atClaim(), child);
   } finally {
     await lock.release();
   }
-}
-
-/** `text` with its first letter a capital. */
-function capitalised(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1);
 }

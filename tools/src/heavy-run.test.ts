@@ -117,7 +117,7 @@ describe("heavy-run.ts", () => {
         platform: process.platform,
         nodePath: process.execPath,
         log: (line) => lines.push(line),
-        state: () => `state ${edits}`,
+        state: async () => `state ${edits}`,
       });
       await expect
         .poll(() => lines.some((line) => line.startsWith("Waiting for e2e")), { timeout: 5_000 })

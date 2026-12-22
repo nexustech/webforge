@@ -23,22 +23,19 @@
 // checks included. On CI and inside a held run the steps are the same, with no claim.
 
 import {
-  type FirstStep,
   pnpmCommand,
+  type RunContext,
   runClaimed,
+  staticChecksFirst,
   thisWorktree,
   worktreeState,
 } from "@webforge/tools/lib/heavy-run-lock";
 import { messageOf } from "@webforge/tools/lib/run";
 
 /** What a heavy run needs from its process. */
-export type HeavyRunContext = {
-  readonly env: NodeJS.ProcessEnv;
-  readonly platform: NodeJS.Platform;
-  readonly nodePath: string;
-  readonly log: (line: string) => void;
+export type HeavyRunContext = RunContext & {
   /** What the static checks checked: {@link worktreeState} of this folder when it's left out. */
-  readonly state?: () => string;
+  readonly state?: () => Promise<string>;
 };
 
 /**
@@ -60,19 +57,15 @@ export async function heavyRun(argv: readonly string[], context: HeavyRunContext
   }
   const pnpm = pnpmCommand(context.env, context.nodePath, context.platform);
   const passed = STATIC_FIRST[script];
-  const first: FirstStep | undefined = passed && {
-    command: pnpm.command,
-    args: [...pnpm.prefix, "run", "check:static"],
-    name: "the static checks",
-    state: context.state ?? (() => worktreeState(process.cwd())),
-    passedArgs: [...pnpm.prefix, "run", ...passed, ...args],
-  };
+  const state = context.state ?? (() => worktreeState(process.cwd()));
+  const first =
+    passed && staticChecksFirst(pnpm, state, [...pnpm.prefix, "run", ...passed, ...args]);
   return runClaimed({
     run: script,
     worktree: thisWorktree(),
     command: pnpm.command,
     args: [...pnpm.prefix, "run", `${script}:run`, ...args],
-    ...(first === undefined ? {} : { first }),
+    first,
     env: context.env,
     platform: context.platform,
     log: context.log,
