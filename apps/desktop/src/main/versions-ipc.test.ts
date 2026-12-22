@@ -289,7 +289,8 @@ describe("the versions IPC calls (4.6)", () => {
     ).toMatchObject({ status: "saved" });
   });
 
-  it("counts main's own version before an app's changes in the same burst (4.9, S20)", async () => {
+  /** main's own versions, as the assistant and AI apps save them, made with `options`. */
+  function mainVersions(options: Partial<VersionsOptions>) {
     const versions = versionsFeature({
       ...quiet,
       session,
@@ -298,9 +299,14 @@ describe("the versions IPC calls (4.6)", () => {
       pictureOf: async () => undefined,
       versionsKept: async () => 5,
       now: () => 0,
+      ...options,
     });
     versions.register?.(fakeIpc().ipc, trustedSender);
-    const sessionId = session.current()?.sessionId ?? "";
+    return { versions, sessionId: session.current()?.sessionId ?? "" };
+  }
+
+  it("counts main's own version before an app's changes in the same burst (4.9, S20)", async () => {
+    const { versions, sessionId } = mainVersions({});
 
     expect(await versions.saveVersionBefore(sessionId, "Before Claude's changes")).toMatchObject({
       status: "saved",
@@ -313,6 +319,72 @@ describe("the versions IPC calls (4.6)", () => {
 
     const result = await session.forSession(sessionId).listVersions();
     expect(result.status === "ok" ? result.versions.length : 0).toBe(1);
+  });
+
+  it("tries main's own version again at the next change when its save throws (#2737)", async () => {
+    // Autosave's last changes can't be saved the first time.
+    const flush = vi
+      .fn<() => Promise<void>>()
+      .mockRejectedValueOnce(new Error("flush failed"))
+      .mockResolvedValue(undefined);
+    const { versions, sessionId } = mainVersions({ flush });
+
+    await expect(versions.saveVersionBefore(sessionId, "Before Claude's changes")).rejects.toThrow(
+      "flush failed",
+    );
+    // Within the gap: the one that threw holds no site from before the changes.
+    expect(await versions.saveVersionBefore(sessionId, "Before Claude's changes")).toMatchObject({
+      status: "saved",
+    });
+    const result = await session.forSession(sessionId).listVersions();
+    expect(result.status === "ok" ? result.versions.map((version) => version.reason) : []).toEqual([
+      "before-site-wide",
+    ]);
+  });
+
+  it("tries the window's version before a change to every page again when its save throws (#2737)", async () => {
+    // Thrown after autosave's last changes are saved, as the version's own save can.
+    const versionsKept = vi
+      .fn<() => Promise<number>>()
+      .mockRejectedValueOnce(new Error("settings unreadable"))
+      .mockResolvedValue(5);
+    const { invoke, sessionId } = setUp({ now: () => 0, versionsKept });
+
+    // The window is told it failed, and tries again at the next change.
+    expect(
+      await invoke(versionsChannels.save, sessionId, { name: "", reason: "before-site-wide" }),
+    ).toEqual({ status: "failed", reason: "unknown" });
+    expect(
+      await invoke(versionsChannels.save, sessionId, { name: "", reason: "before-site-wide" }),
+    ).toMatchObject({ status: "saved" });
+  });
+
+  it("keeps the gap a later version took when a save that outlived it throws (#2737)", async () => {
+    let time = 0;
+    let fail: (() => void) | undefined;
+    const flush = vi
+      .fn<() => Promise<void>>()
+      .mockImplementationOnce(
+        () =>
+          new Promise((_resolve, reject) => {
+            fail = () => reject(new Error("flush failed"));
+          }),
+      )
+      .mockResolvedValue(undefined);
+    const { versions, sessionId } = mainVersions({ flush, now: () => time });
+
+    const first = versions.saveVersionBefore(sessionId, "Before Claude's changes");
+    // Still saving once the gap has passed: the next change saves a version of its own.
+    time = BEFORE_SITE_WIDE_GAP_MS;
+    expect(await versions.saveVersionBefore(sessionId, "Before Claude's changes")).toMatchObject({
+      status: "saved",
+    });
+    fail?.();
+    await expect(first).rejects.toThrow("flush failed");
+    // The first's failure gives back only its own gap, not the one the second took.
+    expect(await versions.saveVersionBefore(sessionId, "Before Claude's changes")).toEqual({
+      status: "skipped",
+    });
   });
 
   it("cleans up once the renderer has saved its last changes, for its own opening only (P3)", async () => {
