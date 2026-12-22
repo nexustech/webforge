@@ -133,8 +133,11 @@ describe("the command line", () => {
     expect(
       "out" in result && result.out.split(" ").every((spec) => spec.endsWith(".spec.ts")),
     ).toBe(true);
-    const all = [1, 2, 3].flatMap((group) => {
-      const each = run(["linux", `${group}/3`], root);
+  });
+
+  it.each(SYSTEMS)("runs every spec once across %s's GROUPS parts", (system) => {
+    const all = Array.from({ length: GROUPS[system] }, (_, at) => at + 1).flatMap((group) => {
+      const each = run([system, `${group}/${GROUPS[system]}`], root);
       return "out" in each ? each.out.split(" ") : [];
     });
     expect(all.toSorted()).toEqual(appSpecs(join(root, "e2e")));
