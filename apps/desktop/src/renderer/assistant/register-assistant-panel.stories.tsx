@@ -85,13 +85,22 @@ export const SiteAnswerFailed: Story = {
  * where they were; the conversation moves down by its line, no more.
  */
 export const StopUsingFailed: Story = {
-  ...story({ siteConsentFails: true }, "Say we open on Saturdays"),
+  // A conversation from before, so Stop Using isn't off while a reply is under way.
+  ...story({
+    siteConsentFails: true,
+    conversation: [
+      earlierTurn(
+        "Say we open on Saturdays",
+        "I've rewritten the Hero's heading to say you open on Saturdays.",
+      ),
+    ],
+  }),
   tags: ["short-window"],
   play: async ({ canvas, userEvent }) => {
     const stop = await canvas.findByRole("button", { name: "Stop Using on This Site" });
     // The conversation: the panel's scrolling region, reached by keyboard.
-    const conversation =
-      stop.parentElement?.parentElement?.parentElement?.querySelector(':scope > [tabindex="0"]');
+    const conversation = canvas.getByText("Say we open on Saturdays").closest('[tabindex="0"]');
+    expect(conversation).not.toBeNull();
     const conversationTop = () => conversation?.getBoundingClientRect().top;
     const before = { stop: stop.getBoundingClientRect().top, conversation: conversationTop() };
 
