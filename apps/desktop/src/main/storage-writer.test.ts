@@ -3,13 +3,16 @@ import { statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setFlagsFromString } from "node:v8";
 import { Worker } from "node:worker_threads";
+import { testSite } from "@webforge/model/testing";
 import { ProjectStore } from "@webforge/storage";
+import { TEMPLATES_DIR } from "@webforge/templates/node";
 import { heroPhoto, TYPESCRIPT_HOOK } from "@webforge/test-utils";
 import { scaledTestTimeout, tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, beforeAll, describe, expect, expectTypeOf, it, vi } from "vitest";
 import { MAX_MEDIA_BYTES } from "../shared/ipc/media.js";
 import type { CleanUpOutcome, PrepareOutcome } from "../shared/storage-writer-protocol.js";
 import { log } from "./log.js";
+import { makeNewSite, shippedTemplateReader } from "./new-site.js";
 import { ProjectSession } from "./project-session.js";
 import { scoped } from "./project-session.test-helper.js";
 import type { SiteStore } from "./site/site-store.js";
@@ -174,7 +177,7 @@ describe("createStorageWriter", () => {
     expect(await wrong).toEqual({ status: "failed" });
   });
 
-  it("stores several prepared imports in one step, by their tokens, in order (#1852)", async () => {
+  it("builds a New Site file in one step, with its images by their tokens, in order (#2614)", async () => {
     const fake = fakeThread();
     const writer = createStorageWriter(() => fake.thread);
     const first = writer.ask("prepare", { fileName: "a.jpg", source: bytes(1) });
@@ -185,31 +188,40 @@ describe("createStorageWriter", () => {
     const b = await second;
     if (a.status !== "prepared" || b.status !== "prepared") throw new Error("Not prepared");
 
+    const site = testSite();
     const request = {
       sitePath: "site.wforge",
+      name: "Bakery",
+      site,
       items: [
         { prepared: b.token, mediaId: "oven", originalName: "b.jpg" },
         { prepared: a.token, mediaId: "shop", originalName: "a.jpg" },
       ],
     };
-    const stored = writer.ask("store-all", request);
-    const hashes = ["a".repeat(64), "a".repeat(64)];
-    fake.emit("message", { id: 3, outcome: { status: "stored", hashes } });
-    expect(await stored).toEqual({ status: "stored", hashes });
+    const built = writer.ask("build-site", request);
+    const steps = [{ step: "make the file", ms: 3.2, at: 1_000 }] as const;
+    fake.emit("message", { id: 3, outcome: { status: "built", steps } });
+    expect(await built).toEqual({ status: "built", steps });
     expect(fake.sent.at(-1)?.message).toEqual({
       id: 3,
-      type: "store-all",
+      type: "build-site",
       sitePath: "site.wforge",
+      name: "Bakery",
+      site,
       items: [
         { prepared: 2, mediaId: "oven", originalName: "b.jpg" },
         { prepared: 1, mediaId: "shop", originalName: "a.jpg" },
       ],
     });
 
-    // Another step's answer is no answer: failed, not stored.
-    const again = writer.ask("store-all", request);
-    fake.emit("message", { id: 4, outcome: { status: "skipped" } });
+    // Another step's answer is no answer: failed, not built.
+    const again = writer.ask("build-site", request);
+    fake.emit("message", { id: 4, outcome: { status: "stored", hashes: [] } });
     expect(await again).toEqual({ status: "failed" });
+    // Nor is a failure that names more than an error's code.
+    const named = writer.ask("build-site", request);
+    fake.emit("message", { id: 5, outcome: { status: "failed", code: "Error ENOSPC C:\\Sites" } });
+    expect(await named).toEqual({ status: "failed" });
   });
 
   it("tells the thread to forget an import that goes no further", async () => {
@@ -449,6 +461,79 @@ describe("the storage writer thread (R13b)", () => {
    */
   const threadSession = (cleanUpWaitMs = scaledTestTimeout(60_000)) =>
     new ProjectSession({}, { writer: createStorageWriter(startThread), cleanUpWaitMs });
+
+  /** The stall the slowed writer holds its build's flush for, as a disk stalled on writes would. */
+  const STALL_MS = 3_000;
+
+  // Making the Café through a writer thread whose flush stalls (#2614, #2605): main's thread
+  // waits on a promise, so its timers keep running. The gap allowed is a third of the stall, so a
+  // busy machine's pauses don't fail it, but a stall held on main would.
+  it(
+    "makes a site from a template while main's thread stays free, its build held 3 s (#2614)",
+    async () => {
+      const stalledThread = () => {
+        const thread = new Worker(
+          new URL("../worker/stalled-storage-writer.test-helper.ts", import.meta.url),
+          {
+            execArgv: ["--disable-warning=ExperimentalWarning", "--import", TYPESCRIPT_HOOK],
+            workerData: { step: "flush the new file", ms: STALL_MS },
+          },
+        );
+        threads.push(thread);
+        return thread;
+      };
+      const session = new ProjectSession({}, { writer: createStorageWriter(stalledThread) });
+      const sitePath = join(tempDir(), "Rosa's Bakery.wforge");
+      // Nothing that writes the site's file runs on this thread.
+      const writes = [
+        vi.spyOn(ProjectStore, "create"),
+        vi.spyOn(ProjectStore, "stage"),
+        vi.spyOn(ProjectStore.prototype, "saveSite"),
+        vi.spyOn(ProjectStore.prototype, "commit"),
+        vi.spyOn(ProjectStore.prototype, "putAsset"),
+        vi.spyOn(ProjectStore.prototype, "putBlob"),
+      ];
+      let longestGap = 0;
+      let last = performance.now();
+      const heartbeat = setInterval(() => {
+        const now = performance.now();
+        longestGap = Math.max(longestGap, now - last);
+        last = now;
+      }, 10);
+      try {
+        const began = performance.now();
+        const made = await session.create(sitePath, {
+          name: "Rosa's Bakery",
+          build: (writer, at) =>
+            makeNewSite(
+              writer,
+              at,
+              { name: "Rosa's Bakery", theme: "atelier", template: "cafe" },
+              shippedTemplateReader(TEMPLATES_DIR),
+            ),
+        });
+        const took = performance.now() - began;
+
+        expect(made.status).toBe("opened");
+        // The stall happened, inside the time measured.
+        expect(took).toBeGreaterThanOrEqual(STALL_MS);
+        expect(longestGap).toBeLessThan(STALL_MS / 3);
+        for (const write of writes) expect(write).not.toHaveBeenCalled();
+      } finally {
+        clearInterval(heartbeat);
+        for (const write of writes) write.mockRestore();
+        await session.close();
+      }
+      const store = ProjectStore.open(sitePath);
+      try {
+        expect(store.readSite().settings.general.name).toBe("Rosa's Bakery");
+        expect(store.listAssets().length).toBeGreaterThan(0);
+      } finally {
+        store.close();
+      }
+    },
+    scaledTestTimeout(60_000),
+  );
 
   it(
     "cleans a closing site's file up without keeping the main thread busy (#664)",

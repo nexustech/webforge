@@ -86,10 +86,10 @@ describe("projectFeature", () => {
 
     await expect(invoke(projectChannels.create, bakery)).resolves.toEqual(opened);
     expect(chooseNewProjectPath).toHaveBeenCalledWith("Rosa's Bakery");
-    // Named as typed, whatever the file is called, and filled by New Site (2.14a).
+    // Named as typed, whatever the file is called, and built by the storage writer (2.14a, #2614).
     expect(session.create).toHaveBeenCalledWith("/sites/Bakery.wforge", {
       name: "Rosa's Bakery",
-      fill: expect.any(Function),
+      build: expect.any(Function),
     });
   });
 

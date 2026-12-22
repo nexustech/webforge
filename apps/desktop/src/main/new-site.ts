@@ -1,25 +1,33 @@
 import { join } from "node:path";
-import { DEFAULT_THEME } from "@webforge/model";
+import { DEFAULT_THEME, type SiteDoc } from "@webforge/model";
 import type { ProjectStore } from "@webforge/storage";
 import { BLANK_TEMPLATE_ID, siteFromTemplate, type TemplateId } from "@webforge/templates";
 import { readTemplate, type TemplateFolder } from "@webforge/templates/node";
 import { themePreset } from "@webforge/themes";
 import type { NewSiteRequest } from "../shared/ipc/project.js";
 import type {
+  BuildSiteOutcome,
   PreparedImport,
   PrepareOutcome,
-  StoreOutcome,
 } from "../shared/storage-writer-protocol.js";
 import { logFailure } from "./log.js";
 import type { SessionStores } from "./session-stores.js";
-import { timeStep, timeStepLater } from "./step-timings.js";
+import { recordSteps, timeStep, timeStepLater } from "./step-timings.js";
 import type { StorageWriter } from "./storage-writer.js";
 
-/** What New Site makes of a new site (2.14a): its name, and what writes its content. */
-export type NewSiteFill = {
-  readonly name: string;
-  readonly fill: (target: NewSiteTarget) => Promise<void>;
-};
+/**
+ * What makes a new site's content, and its name (2.14a):
+ * - `build`: New Site. The storage writer builds the whole file at the site's path, off the main
+ *   thread, and main only opens it (#2614, ADR 0029).
+ * - `fill`: a site's ZIP and a version opened as a new site. Main fills a staged file, under a
+ *   temporary name beside the path (#1870); #2751 asks whether the writer may build these too.
+ */
+export type NewSiteFill =
+  | {
+      readonly name: string;
+      readonly build: (writer: NewSiteWriter, path: string) => Promise<void>;
+    }
+  | { readonly name: string; readonly fill: (target: NewSiteTarget) => Promise<void> };
 
 /** Reads the shipped template `id`, or throws when it is missing or doesn't pass its schemas. */
 export type TemplateReader = (id: TemplateId) => TemplateFolder;
@@ -40,32 +48,39 @@ export type ImportItem = {
   readonly originalName: string;
 };
 
-/** How New Site puts files into the new site's file: {@link newSiteImporter}. */
-export type NewSiteImports = {
+/** How New Site has the storage writer make the new site's file: {@link newSiteWriter}. */
+export type NewSiteWriter = {
   /** Reads, checks and hashes the file at `path`, off the main thread, without writing. */
   readonly prepare: (fileName: string, path: string) => Promise<PrepareOutcome>;
-  /** Stores prepared files as Media items' assets, in one transaction, all or none (#1852). */
-  readonly storeAll: (items: readonly ImportItem[]) => Promise<StoreOutcome>;
+  /**
+   * Builds the new site's file at `sitePath` whole: its prepared images as Media items' assets,
+   * and `site` (#2614). Each prepared image is used up, built or not.
+   */
+  readonly build: (
+    sitePath: string,
+    name: string,
+    site: SiteDoc,
+    items: readonly ImportItem[],
+  ) => Promise<BuildSiteOutcome>;
   /** Forgets a prepared file that goes no further. */
   readonly discard: (prepared: PreparedImport) => void;
 };
 
-/** The new site's file as New Site fills it, before it opens (2.14a). */
-export type NewSiteTarget = NewSiteImports & { readonly store: ProjectStore };
+/** The new site's file as a site's ZIP, or a version, fills it before it opens (#1870). */
+export type NewSiteTarget = { readonly store: ProjectStore };
 
 /**
- * How New Site puts files into the new site's file at `sitePath`: through the storage writer, off
- * the main thread as imports are (R13b). No gate: the file isn't the open site's yet.
+ * How New Site has `writer` make the new site's file, off the main thread as imports are (R13b,
+ * ADR 0029). No gate: the file isn't the open site's, and nothing else has it open.
  */
-export function newSiteImporter(
-  writer: Pick<StorageWriter, "ask" | "discard">,
-  sitePath: string,
-): NewSiteImports {
+export function newSiteWriter(writer: Pick<StorageWriter, "ask" | "discard">): NewSiteWriter {
   return {
     prepare: (fileName, path) => writer.ask("prepare", { fileName, source: { path } }),
-    storeAll: (items) =>
-      writer.ask("store-all", {
+    build: (sitePath, name, site, items) =>
+      writer.ask("build-site", {
         sitePath,
+        name,
+        site,
         items: items.map(({ prepared, mediaId, originalName }) => ({
           prepared: prepared.token,
           mediaId,
@@ -77,26 +92,30 @@ export function newSiteImporter(
 }
 
 /**
- * A new site's file at `path`, filled as New Site asked, if it did. A site New Site fills is
- * built and filled under a temporary name beside `path`, then moved over it (#1870): a file there
- * is replaced only by a whole new site, so a fill that fails (a damaged template image, a full
- * disk) or a crash leaves it as it was, and the temporary file goes. Its images go through
- * `writer`.
+ * A new site's file at `path`, made as `newSite` says, if it says, and opened:
+ * - **built** by the storage writer (New Site), which moves it over `path` only once whole, then
+ *   opened here ("check the new file"), the one step on main, a read as every opening's is;
+ * - **filled** on main (a site's ZIP, a version opened as a new site), under a temporary name
+ *   beside `path`, then moved over it (#1870).
+ *
+ * Either way a file at `path` is replaced only by a whole new site: one that fails (a damaged
+ * template image, a full disk) or a crash leaves it as it was, and the temporary file goes.
  */
 export async function newSiteStore(
-  stores: Pick<SessionStores, "createStore" | "stageStore">,
+  stores: Pick<SessionStores, "openStore" | "createStore" | "stageStore">,
   writer: StorageWriter,
   path: string,
   name: string,
   newSite?: NewSiteFill,
 ): Promise<ProjectStore> {
   if (newSite === undefined) return stores.createStore(path, name);
+  if ("build" in newSite) {
+    await newSite.build(newSiteWriter(writer), path);
+    return timeStep("check the new file", () => stores.openStore(path));
+  }
   const staged = stores.stageStore(path, name);
   try {
-    await newSite.fill({
-      store: staged.store,
-      ...newSiteImporter(writer, staged.tempPath),
-    });
+    await newSite.fill({ store: staged.store });
     return staged.place();
   } catch (error) {
     try {
@@ -110,49 +129,48 @@ export async function newSiteStore(
 }
 
 /**
- * Writes the site New Site asked for into a new site's file (2.14a, F-SITE-1): the template's
- * pages, Header and Footer, menu and settings, with its images as Media assets, or the Blank
- * template's without one (2.15c). Named as typed, in the chosen theme preset (the default theme
- * for a preset this build doesn't have). Main does it, since the images go into the site file.
+ * Makes the site New Site asked for at `path` (2.14a, F-SITE-1): the template's pages, Header and
+ * Footer, menu and settings, with its images as Media assets, or the Blank template's without one
+ * (2.15c). Named as typed, in the chosen theme preset (the default theme for a preset this build
+ * doesn't have).
  *
- * The images go through the storage writer, off the main thread as imports do (R13b), all in one
- * transaction ({@link storeImages}).
+ * Nothing of it is written on the main thread (#2614): each image is read, checked and hashed by
+ * the storage writer, then the writer builds the whole file, images and site, in one transaction
+ * with one flush, and moves it into place ({@link buildFile}).
  */
-export async function fillNewSite(
-  target: NewSiteTarget,
+export async function makeNewSite(
+  writer: NewSiteWriter,
+  path: string,
   request: NewSiteRequest,
   template: TemplateReader,
 ): Promise<void> {
   // The quick start's own colours on the preset (3.11b), or the preset as it is.
   const theme = request.themeTokens ?? themePreset(request.theme) ?? DEFAULT_THEME;
   const folder = template(request.template ?? BLANK_TEMPLATE_ID);
-  await storeImages(target, folder);
+  const items = await prepareImages(writer, folder);
   const site = siteFromTemplate(folder.template, folder.images, {
     name: request.name,
     theme,
     ...(request.business === undefined ? {} : { business: request.business }),
     ...(request.pages === undefined ? {} : { pages: request.pages }),
   });
-  timeStep("save the site", () => target.store.saveSite(site));
+  await buildFile(writer, path, request.name, site, items, folder);
 }
 
 /**
- * Puts the template's images into the new site's file (#1852): each read, checked and hashed off
- * the main thread, then all of them stored in one transaction. Every image must hash as its
- * manifest says, which the site's Media items name, before anything is written: a shipped file
- * that differs (re-encoded, or a stale copy) fails the site clearly instead of making one whose
- * photos are missing. One commit, not one an image: on Windows, a commit's flush now and then waits
- * a second or more (#1625).
+ * Reads, checks and hashes the template's images off the main thread (#1852). Every image must
+ * hash as its manifest says, which the site's Media items name, before anything is written: a
+ * shipped file that differs (re-encoded, or a stale copy) fails the site clearly instead of making
+ * one whose photos are missing. An image prepared before one that fails is discarded.
  */
-async function storeImages(target: NewSiteImports, folder: TemplateFolder): Promise<void> {
+async function prepareImages(writer: NewSiteWriter, folder: TemplateFolder): Promise<ImportItem[]> {
   const { images } = folder;
   const items: ImportItem[] = [];
-  let handedOver = false;
   try {
     for (const [index, image] of images.entries()) {
       // Numbered, never named, in the E2E tests' step times (#1560).
       const outcome = await timeStepLater(`prepare image ${index + 1} of ${images.length}`, () =>
-        target.prepare(image.file, join(folder.imagesDir, image.file)),
+        writer.prepare(image.file, join(folder.imagesDir, image.file)),
       );
       if (outcome.status === "prepared") {
         items.push({ prepared: outcome, mediaId: image.mediaId, originalName: image.file });
@@ -164,14 +182,45 @@ async function storeImages(target: NewSiteImports, folder: TemplateFolder): Prom
         );
       }
     }
-    if (items.length === 0) return;
-    handedOver = true;
-    const stored = await timeStepLater("store the images", () => target.storeAll(items));
-    if (stored.status !== "stored") {
-      throw new Error(`Template ${folder.template.id}'s images couldn't be stored`);
-    }
-  } finally {
-    // Once handed to the writer, each is used up, stored or not.
-    if (!handedOver) for (const item of items) target.discard(item.prepared);
+    return items;
+  } catch (error) {
+    for (const item of items) writer.discard(item.prepared);
+    throw error;
+  }
+}
+
+/**
+ * Has the writer build the file at `path`, with the prepared images and the site, and records the
+ * steps it timed (#1560): their names as they were when main ran them. A build that fails throws
+ * with the writer's error code, so the log says what it said when main built the file.
+ */
+async function buildFile(
+  writer: NewSiteWriter,
+  path: string,
+  name: string,
+  site: SiteDoc,
+  items: readonly ImportItem[],
+  folder: TemplateFolder,
+): Promise<void> {
+  const built = await writer.build(path, name, site, items);
+  if (built.status !== "built") {
+    throw new SiteBuildError(`Template ${folder.template.id}'s site couldn't be built`, built.code);
+  }
+  recordSteps(built.steps);
+}
+
+/**
+ * A new site's file the storage writer couldn't build, under the name and code of the error it
+ * met there (`SqliteError SQLITE_FULL`, `Error ENOSPC`), so the log names it as it did when main
+ * built the file. Never the error's message, which may hold a path.
+ */
+export class SiteBuildError extends Error {
+  readonly code: string | undefined;
+
+  constructor(message: string, writerCode: string | undefined) {
+    super(message);
+    const [name, code] = (writerCode ?? "").split(" ");
+    this.name = name === undefined || name === "" ? "SiteBuildError" : name;
+    this.code = code;
   }
 }
