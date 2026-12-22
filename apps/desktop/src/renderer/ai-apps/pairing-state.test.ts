@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { McpApi, McpInstallResult, McpStatus } from "../../shared/ipc/mcp.js";
 import { setFailureLog } from "../log.js";
 import { siteSession } from "../storage/index.js";
+import { failureContexts } from "../testing/log-watch.test-helper.js";
 import {
   ADDED_ADDRESS,
   ADDED_ID,
@@ -101,8 +102,9 @@ describe("the pairing state's status (#2010)", () => {
     expect(notify).toHaveBeenCalledTimes(2);
   });
 
-  it("says nothing of a failed read the dialog closed on", async () => {
+  it("says nothing of a failed read the dialog closed on, nor logs it", async () => {
     const { pairing, mcp, notify } = setUp();
+    const { logged } = failureContexts();
     const late = Promise.withResolvers<McpStatus>();
     mcp.status.mockReturnValueOnce(late.promise);
     pairing.open();
@@ -110,6 +112,62 @@ describe("the pairing state's status (#2010)", () => {
     late.reject(new Error("main went away"));
     await settle();
     expect(notify).not.toHaveBeenCalled();
+    expect(logged).toEqual([]);
+  });
+
+  it("says and logs a run of failed reads once, however many polls pass (#2502)", async () => {
+    const { pairing, mcp, notify } = setUp();
+    const { logged } = failureContexts();
+    mcp.status.mockRejectedValue(new Error("main went away"));
+    pairing.open();
+    await vi.advanceTimersByTimeAsync(STATUS_EVERY_MS * 5);
+    expect(mcp.status).toHaveBeenCalledTimes(6);
+    expect(notify).toHaveBeenCalledOnce();
+    expect(notify).toHaveBeenCalledWith(t("aiApps.failed"));
+    expect(logged).toEqual(["aiApps.status"]);
+  });
+
+  it("says the next run of failures once a read has answered (#2502)", async () => {
+    const { pairing, mcp, notify } = setUp();
+    const { logged } = failureContexts();
+    const away = new Error("main went away");
+    mcp.status.mockRejectedValueOnce(away).mockRejectedValueOnce(away);
+    pairing.open();
+    await vi.advanceTimersByTimeAsync(STATUS_EVERY_MS);
+    expect(notify).toHaveBeenCalledOnce();
+
+    // Answered, then failing again: said again, once.
+    await vi.advanceTimersByTimeAsync(STATUS_EVERY_MS);
+    mcp.status.mockRejectedValue(away);
+    await vi.advanceTimersByTimeAsync(STATUS_EVERY_MS * 3);
+    expect(notify).toHaveBeenCalledTimes(2);
+    expect(logged).toEqual(["aiApps.status", "aiApps.status"]);
+  });
+
+  it("says the next run of failures once a change has answered with the status (#2502)", async () => {
+    const { pairing, mcp, notify } = await opened();
+    mcp.status.mockRejectedValue(new Error("main went away"));
+    await vi.advanceTimersByTimeAsync(STATUS_EVERY_MS * 2);
+    expect(notify).toHaveBeenCalledOnce();
+
+    pairing.setEnabled(false);
+    await settle();
+    expect(notify).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(STATUS_EVERY_MS * 2);
+    expect(notify).toHaveBeenCalledTimes(2);
+  });
+
+  it("says a run of failures again in each opening (#2502)", async () => {
+    const { pairing, mcp, notify } = setUp();
+    mcp.status.mockRejectedValue(new Error("main went away"));
+    pairing.open();
+    await vi.advanceTimersByTimeAsync(STATUS_EVERY_MS * 2);
+    expect(notify).toHaveBeenCalledOnce();
+
+    pairing.close();
+    pairing.open();
+    await vi.advanceTimersByTimeAsync(STATUS_EVERY_MS * 2);
+    expect(notify).toHaveBeenCalledTimes(2);
   });
 
   it("says the address changed while it's open, and tells main it was seen (S27, #794)", async () => {
