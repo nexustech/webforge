@@ -70,6 +70,28 @@ describe("ReviewCard (AIA-5, WF-2)", () => {
     expect(card.getByRole("status").textContent).toMatch(/These changes are undone/);
     expect(card.queryAllByRole("button", { name: /Keep|Undo/ })).toHaveLength(0);
   });
+
+  it("says how many changes couldn't be made, and why, above them (#2033)", () => {
+    render(
+      <ReviewCard
+        steps={STEPS}
+        links={[]}
+        undo={{ kind: "undo", to: null }}
+        refused={[{ label: "AI (Assistant): Edited Footer text" }]}
+        onKeep={vi.fn()}
+        onUndo={vi.fn()}
+        onOpenVersions={vi.fn()}
+        onShowStep={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByText(
+        "1 change below couldn't be made, as the page has changed since: ask again to make it.",
+      ),
+    ).toBeDefined();
+    expect(screen.getByText("Edited Footer text")).toBeDefined();
+  });
 });
 
 describe("ReviewCard's examples (#1228, WN-3)", () => {

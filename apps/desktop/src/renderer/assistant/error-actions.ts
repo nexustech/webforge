@@ -69,5 +69,7 @@ export function errorMessage(code: string | undefined, provider?: Provider): str
       return t(`assistant.error.offline-${provider.kind}`, { host: serverHost(provider.baseUrl) });
     }
   }
+  // Six of these are refusals (`consent-needed`, `not-signed-in`, `no-model`, `limit-reached`,
+  // `busy`, `no-site`), held to UR-11 in `REFUSAL_KEYS`; the rest are errors, so it stays `t` (#2033).
   return t(`assistant.error.${each}`);
 }

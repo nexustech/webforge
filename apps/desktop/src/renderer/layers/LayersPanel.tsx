@@ -1,5 +1,5 @@
 import { Button, EmptyState, Input, type MenuPoint, ScrollArea } from "@webforge/editor-ui";
-import { type DisabledReasonText, reason, t } from "@webforge/i18n";
+import { type DisabledReasonText, reason, refusal, t } from "@webforge/i18n";
 import {
   ArrowDownIcon,
   ArrowUpIcon,
@@ -217,7 +217,7 @@ export function LayersPanel({
       {/* While a layer is over a row it can't go to, why: browsers show no tooltips in a drag. */}
       <p role="status" className="shrink-0 px-2 text-xs text-destructive-text empty:hidden">
         {dragging !== null && drag.rowDrag.drop?.allowed === false
-          ? t("layers.dropNotAllowed", { item: layerItem(dragging.layer) })
+          ? refusal("layers.dropNotAllowed", { item: layerItem(dragging.layer) })
           : ""}
       </p>
 

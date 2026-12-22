@@ -1,4 +1,4 @@
-import { type DisabledReasonText, plural, reason, t } from "@webforge/i18n";
+import { type DisabledReasonText, plural, reason, refusal, t } from "@webforge/i18n";
 import {
   type CollectionId,
   elementsAt,
@@ -446,7 +446,7 @@ export function applyLookToAll(
   const change = lookChange(session, scope);
   if (change === undefined) return Promise.resolve(false);
   if (change.targets.length === 0) {
-    notify(t(`look.same.${scope}`, { item: change.item }));
+    notify(refusal(`look.same.${scope}`, { item: change.item }));
     return Promise.resolve(false);
   }
   const { pageId } = session.ui.getState();

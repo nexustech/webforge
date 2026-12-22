@@ -1,4 +1,4 @@
-import { t } from "@webforge/i18n";
+import { refusal, t } from "@webforge/i18n";
 import { componentLookSchema, type SiteDoc, sameJson } from "@webforge/model";
 import type { ComponentLibrary } from "@webforge/site-components";
 import { applyLookToAll, lookChange, lookFieldsOf } from "../../clipboard/index.js";
@@ -93,7 +93,7 @@ export async function applyStyle(
   if (scope === "page" || scope === "site") {
     const change = lookChange(session, scope);
     if (change === undefined || change.targets.length === 0) {
-      asks.notify(t(`look.same.${scope}`, { item: name }));
+      asks.notify(refusal(`look.same.${scope}`, { item: name }));
       return done("this");
     }
     return (await applyLookToAll(session, scope, asks.siteWide, asks.notify)) ? done(scope) : false;

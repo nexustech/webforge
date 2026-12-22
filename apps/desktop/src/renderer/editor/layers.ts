@@ -1,4 +1,4 @@
-import { type DisabledReasonText, reason, t } from "@webforge/i18n";
+import { type DisabledReasonText, type RefusalText, reason, refusal, t } from "@webforge/i18n";
 import {
   type CollectionDesign,
   collectionOf,
@@ -691,14 +691,14 @@ export function copyLayer(
   id: string,
   index: number,
   linked: boolean,
-): string | undefined {
+): RefusalText | undefined {
   const found = target(session, id);
   // Not the shared Header's or Footer's (#673), nor a Blog design's (#936): the canvas copies none
   // of theirs either.
   if (found?.region !== undefined) {
-    return t("layers.copyRegion", { region: t(`canvas.sharedRegion.${found.region}`) });
+    return refusal("layers.copyRegion", { region: t(`canvas.sharedRegion.${found.region}`) });
   }
-  if (found?.home !== undefined) return t("layers.copyDesign");
+  if (found?.home !== undefined) return refusal("layers.copyDesign");
   const site = session.history.document.getState();
   const current = session.ui.getState();
   const content = site.pages[current.pageId]?.doc.content;
@@ -735,7 +735,7 @@ export function copyLayer(
   const after = structuredClone(content) as NodeDoc[];
   placeOf(after, found.own, session.library)?.list.splice(index, 0, added);
   if (overfillsSlots(session.library, content, after)) {
-    return t(holdsOverfullSlot(session.library, [added]) ? "bulk.overfull" : "bulk.full");
+    return refusal(holdsOverfullSlot(session.library, [added]) ? "bulk.overfull" : "bulk.full");
   }
   const selectionAfter = { ...current, nodeId: shown, others: [] };
   session.edit(

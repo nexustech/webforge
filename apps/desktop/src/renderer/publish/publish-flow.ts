@@ -1,5 +1,5 @@
 import { toast } from "@webforge/editor-ui";
-import { plural, t } from "@webforge/i18n";
+import { pluralRefusal, t } from "@webforge/i18n";
 import { mediaItem, type PublishDestination, type SiteDoc, withKeptCode } from "@webforge/model";
 import type { PublishApi, PublishProgress, PublishResult } from "../../shared/ipc/publish.js";
 import type { VersionsApi } from "../../shared/ipc/versions.js";
@@ -167,11 +167,11 @@ async function publishChecked(
       case "must-fix":
         if (versionId !== undefined) {
           // Site Check shows the open site, not the version: it's restored to be fixed.
-          fail(plural("publish.republish.mustFix", result.count));
+          fail(pluralRefusal("publish.republish.mustFix", result.count));
           return;
         }
         // Main's own gate found what this window's didn't: the code it trusts may differ.
-        fail(plural("siteCheck.publishBlocked", result.count));
+        fail(pluralRefusal("siteCheck.publishBlocked", result.count));
         flow.showSiteCheck();
         return;
       case "sign-in-needed":
@@ -208,7 +208,7 @@ export async function publishTo(flow: PublishFlow, destination: PublishDestinati
       const code = await flow.confirmCode(site);
       if (!code.go) return;
       const gate = {
-        blocked: (count: number) => plural("siteCheck.publishBlocked", count),
+        blocked: (count: number) => pluralRefusal("siteCheck.publishBlocked", count),
         showSiteCheck: flow.showSiteCheck,
         allowListConfirmed: code.allowListConfirmed,
         host: destination.kind === "netlify" ? ("netlify" as const) : undefined,

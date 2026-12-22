@@ -1,5 +1,8 @@
 import { main } from "./en/main.js";
 import { lookups } from "./lookup.js";
+// Types only: the lists and `refusal` in `reasons.ts` load the editor's catalogue, which main's
+// start-up never does.
+import type { RefusalKey, RefusalText } from "./reasons.js";
 import type { MessageParams, ParamsArgIn } from "./translate.js";
 
 /**
@@ -22,6 +25,19 @@ export function t<K extends MainMessageKey>(
   ...[params]: ParamsArgIn<typeof main, K>
 ): string {
   return app.t(key, params as MessageParams | undefined);
+}
+
+/**
+ * `@webforge/i18n`'s `refusal`, for a refusal of main's catalogue (`aiApps.add.failed.off`, which
+ * the AI apps' shared code says): why something tried didn't happen, from a key of `REFUSAL_KEYS`
+ * only (UR-11, #2033). The one cast to a {@link RefusalText} outside `reasons.ts`: its `asRefusal`
+ * would load the editor's catalogue with it.
+ */
+export function refusal<K extends Extract<RefusalKey, MainMessageKey>>(
+  key: K,
+  ...[params]: ParamsArgIn<typeof main, K>
+): RefusalText {
+  return app.t(key, params as MessageParams | undefined) as RefusalText;
 }
 
 /** `@webforge/i18n`'s `template`, for a key of main's catalogue. */

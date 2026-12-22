@@ -1,4 +1,4 @@
-import { t } from "@webforge/i18n/main";
+import { refusal, t } from "@webforge/i18n/main";
 import type { AiClient } from "./types.js";
 
 /**
@@ -24,7 +24,7 @@ export const claudeDesktop = {
         : status === "shown"
           ? t("aiApps.client.claude.shown")
           : status === "off"
-            ? t("aiApps.add.failed.off")
+            ? refusal("aiApps.add.failed.off")
             : status === "unknown"
               ? t("aiApps.client.claude.unknown", { name })
               : t("aiApps.client.claude.failed"),
