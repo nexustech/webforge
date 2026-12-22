@@ -109,23 +109,34 @@ export function versionsFeature(options: VersionsOptions): AppFeature & Versions
           reason: RequestedVersionReason,
         ): Promise<SaveVersionResult> => {
           const throttled = reason === "before-site-wide";
+          const stamp = now();
           if (throttled) {
             const last = lastBeforeSiteWide.get(sessionId);
-            if (last !== undefined && now() - last < BEFORE_SITE_WIDE_GAP_MS)
+            if (last !== undefined && stamp - last < BEFORE_SITE_WIDE_GAP_MS)
               return { status: "skipped" };
             // Taken now, so a second request while this one saves is skipped too.
-            lastBeforeSiteWide.set(sessionId, now());
+            lastBeforeSiteWide.set(sessionId, stamp);
           }
-          if (slowSaveMs > 0) await new Promise((resolve) => setTimeout(resolve, slowSaveMs));
-          // The site as the person sees it: autosave's last changes saved first (ADR 0018 §3).
-          await flush();
-          const saved = await session
-            .forSession(sessionId)
-            .saveVersion({ name, reason, kept: await versionsKept() });
-          if (saved.status === "saved") options.saved(sessionId, saved.version.id);
-          // One that wasn't saved doesn't count: the next change tries again.
-          if (throttled && saved.status !== "saved") lastBeforeSiteWide.delete(sessionId);
-          return saved;
+          let saved: SaveVersionResult | undefined;
+          try {
+            if (slowSaveMs > 0) await new Promise((resolve) => setTimeout(resolve, slowSaveMs));
+            // The site as the person sees it: autosave's last changes saved first (ADR 0018 §3).
+            await flush();
+            saved = await session
+              .forSession(sessionId)
+              .saveVersion({ name, reason, kept: await versionsKept() });
+            if (saved.status === "saved") options.saved(sessionId, saved.version.id);
+            return saved;
+          } finally {
+            // One that wasn't saved, or whose save threw, doesn't count: the next change tries
+            // again (#2737). Only its own: one taken since, after the gap, is that one's.
+            if (
+              throttled &&
+              saved?.status !== "saved" &&
+              lastBeforeSiteWide.get(sessionId) === stamp
+            )
+              lastBeforeSiteWide.delete(sessionId);
+          }
         },
         // A promise either way: saveVersionBefore's callers await it.
         async (reason) => staleFailure(reason),

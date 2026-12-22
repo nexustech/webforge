@@ -1,7 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import type { FitFault } from "../fits.js";
 
-// Rules 7 and 8 of dialog-fit.spec.ts (#1650, #1672): Tab and Shift+Tab leave a dialog at its
+// Rules 7 and 8 of dialog-fit's rounds (#1650, #1672): Tab and Shift+Tab leave a dialog at its
 // ends, and Tab round it never lands on the dialog itself. Split out of dialog-fit.spec.ts (#1984).
 
 /**

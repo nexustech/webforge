@@ -6,7 +6,7 @@ import { settled } from "./settled.js";
 // Whether a dialog or panel fits the window (product owner, 26 Nov 2026; CLAUDE.md, "Every dialog
 // and panel fits the window"): inside it and below the title bar, never scrolling sideways, never
 // scrolling itself as well as something inside it, its top still as its content changes, and at
-// most one scroll area under the pointer anywhere in it. `dialog-fit.spec.ts` holds every dialog
+// most one scroll area under the pointer anywhere in it. dialog-fit's rounds hold every dialog
 // and panel to these (#1433); the styling dialogs' spec adds their own (#1440, H3).
 
 /**

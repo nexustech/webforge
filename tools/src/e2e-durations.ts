@@ -12,7 +12,8 @@
 //
 // Run it again after adding, removing or splitting a spec, and when a look back finds the parts
 // of a run far apart (docs/commands.md); then commit the file. A new spec counts as the median
-// until then.
+// until then. It measures only the specs passed runs have, so a spec split in a pull request gets
+// its new files' times by hand in it, the old spec's split by its tests' times (#2739).
 //
 // It also prints each app part's slowest run of those against Playwright's limit on its system
 // (SUITE_MINUTES in e2e-groups.ts), and warns of any over 75% of it: some runners run a whole
