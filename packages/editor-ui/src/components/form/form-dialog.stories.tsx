@@ -189,10 +189,12 @@ export const ItemInvalidOnLeaving: Story = {
 };
 
 /**
- * A refused Save whose problem is about a list's item, not one of its fields: it shows above the
- * fields, and the footer says what to fix (#2612, #2617).
+ * A refused Save whose problem is about a list's item, not one of its fields: the item's row is
+ * outlined, says it under the row and takes the focus, and the footer says what to fix (#2612,
+ * #2617, #2629). In the app's smallest window.
  */
 export const ItemProblemOnSave: Story = {
+  tags: ["short-window"],
   args: {
     title: "Opening Hours",
     description: "When the business is open, on the site's Contact section.",
