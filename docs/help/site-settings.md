@@ -13,7 +13,7 @@ updated: 2026-12-23
 
 They're in the same **Settings** window as {appName}'s own preferences, under **This site**. Click **Save** to keep your changes, as one step you can undo.
 
-If something can't be saved yet, {appName} marks it and says what to change: a field, or in a list such as **Opening hours**, the row at fault, outlined, with the reason under it.
+If something can't be saved yet, {appName} marks it and says what to change: a field, or in a list such as **Opening hours**, the row at fault, outlined, with the reason under it or under the field to change.
 
 ## General
 
