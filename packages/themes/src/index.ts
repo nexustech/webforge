@@ -34,6 +34,7 @@ export {
 } from "./fonts/catalogue.js";
 export type { FontFace } from "./fonts/faces.js";
 export { fontFacesFor, previewFileOf, usesAccentFont } from "./fonts/faces.js";
+export { pairedFonts, withHeading } from "./fonts/paired-fonts.js";
 export type {
   FontCategory,
   FontFallback,
@@ -64,6 +65,7 @@ export {
   surfaceOf,
   TEXT_PX,
 } from "./surface.js";
+export { switchedTheme } from "./switched-theme.js";
 export type { ThemeContrast } from "./theme-contrast.js";
 export { MOST_CONTRAST_PAIRS, themeContrast, themeContrastSchema } from "./theme-contrast.js";
 export {

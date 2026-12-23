@@ -1,27 +1,21 @@
 import { t } from "@webforge/i18n/components";
 import { copyTheme, newId, sameJson, type ThemeTokens } from "@webforge/model";
 import type { OwnTheme } from "../../shared/ipc/themes.js";
-import {
-  confirmed,
-  type ThemeAsks,
-  type ThemeSession,
-  theme,
-  withSiteAnimations,
-} from "./theme-edits.js";
+import { confirmed, type ThemeAsks, type ThemeSession, theme, themeTaken } from "./theme-edits.js";
 
 /** Whether `a` and `b` look the same on the page: the same tokens, whatever they're named (2.23). */
 function looksTheSame(a: ThemeTokens, b: ThemeTokens): boolean {
-  // The site's Animations aren't part of the look: a theme taken never changes them (5.44).
-  const { own: _a, animations: _aMoves, ...aTokens } = a;
-  const { own: _b, animations: _bMoves, ...bTokens } = b;
-  return sameJson(aTokens, bTokens);
+  // No list of the person's own colours is an empty one, as a site from before they had them has.
+  const { own: _a, ownColors: aColours = [], ...aTokens } = a;
+  const { own: _b, ownColors: bColours = [], ...bTokens } = b;
+  return sameJson({ ...aTokens, aColours }, { ...bTokens, aColours: bColours });
 }
 
 /**
  * Creates one of the person's own themes (Theme Studio's *New theme*, 2.23): `base`'s tokens under
- * `name`, as the site's theme, with the site's own Animations (5.44). Asked first when it changes how
- * every page looks (D7), not when it starts from the site's theme as it is; then one step, "Created
- * theme “Shop”".
+ * `name`, as the site's theme, keeping what taking any theme keeps ({@link themeTaken}): the site's
+ * own colours (#2788) and Animations (5.44). Asked first when that changes how every page looks
+ * (D7), not when it leaves the site's look as it is; then one step, "Created theme “Shop”".
  */
 export async function createOwnTheme(
   session: ThemeSession,
@@ -30,18 +24,17 @@ export async function createOwnTheme(
   name: string,
 ): Promise<boolean> {
   const ok =
-    looksTheSame(base, theme(session)) ||
+    looksTheSame(themeTaken(session, base), theme(session)) ||
     (await confirmed(session, asks, {
       action: t("theme.preset.confirm", { name }),
       description: t("theme.preset.confirmDescription"),
       confirm: t("theme.preset.confirmButton"),
     }));
   if (!ok) return false;
+  // Read after the question: the site as it is when the change is made.
+  const created = { ...themeTaken(session, base), own: { id: newId("theme"), name } };
   session.edit("props", t("theme.history.created", { name }), (draft) => {
-    draft.theme = {
-      ...withSiteAnimations(copyTheme(base), draft.theme),
-      own: { id: newId("theme"), name },
-    };
+    draft.theme = created;
   });
   return true;
 }
