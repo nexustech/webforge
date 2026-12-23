@@ -192,7 +192,7 @@ export const DeletingOneInSharedSections: Story = {
 /**
  * Files chosen with *Add Images or Files…* coming in (#2748): after the editor's one delay the
  * notice counts them, with Cancel, and *Add Images or Files…* and *Replace…* are off until they're
- * in, saying why. `StoryToaster` mounts the `Toaster` as `App.tsx` does.
+ * in, saying why, as its tooltip shows. `StoryToaster` mounts the `Toaster` as `App.tsx` does.
  */
 export const Adding: Story = {
   tags: ["short-window"],
@@ -215,7 +215,12 @@ export const Adding: Story = {
   play: async ({ canvasElement }) => {
     const panel = within(canvasElement);
     await userEvent.click(await panel.findByRole("button", { name: "Shop front.jpg" }));
-    await userEvent.click(panel.getByRole("button", { name: "Add Images or Files…" }));
+    const add = panel.getByRole("button", { name: "Add Images or Files…" });
+    await userEvent.click(add);
     await screen.findByText("2 of 5 added", {}, { timeout: 5_000 });
+    // Pointed at, it says what it does, then why it's off.
+    await userEvent.hover(add);
+    // Its text is twice in the page: shown, and for a screen reader.
+    await screen.findAllByText(/Adding to Media: wait for it to finish/, {}, { timeout: 5_000 });
   },
 };
