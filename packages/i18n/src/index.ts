@@ -9,4 +9,12 @@ export type {
 } from "./reasons.js";
 export { pluralReason, pluralRefusal, reason, refusal } from "./reasons.js";
 export type { MessageKey, ParamsOf } from "./translate.js";
-export { isMessageKey, isPluralKey, messageParts, plural, t, template } from "./translate.js";
+export {
+  formatNumber,
+  isMessageKey,
+  isPluralKey,
+  messageParts,
+  plural,
+  t,
+  template,
+} from "./translate.js";

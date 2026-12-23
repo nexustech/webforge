@@ -3,6 +3,7 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { WebforgeError } from "@webforge/errors";
 import { fontRefSchema } from "@webforge/model";
+import { sha256 } from "@webforge/storage/hash";
 import {
   allowedLicence,
   type CatalogueFont,
@@ -108,9 +109,6 @@ class FontSourceError extends WebforgeError<Reason> {
     super(reason, `Font download failed: ${reason}`);
   }
 }
-
-const sha256 = (data: Uint8Array, encoding: "hex" | "base64") =>
-  createHash("sha256").update(data).digest(encoding);
 
 /** One of Fontsource's whole list (`/v1/fonts`), the parts the browser shows. */
 const listedFontSchema = z.object({
@@ -341,7 +339,10 @@ export function createFontLibrary({
           `${sources.files}/${name}@${version}/files/${file.file}`,
           MAX_FONT_BYTES,
         );
-        if (data.byteLength !== expected.size || sha256(data, "base64") !== expected.hash) {
+        if (
+          data.byteLength !== expected.size ||
+          createHash("sha256").update(data).digest("base64") !== expected.hash
+        ) {
           throw new FontSourceError("damaged");
         }
         return { file, data };
@@ -352,7 +353,7 @@ export function createFontLibrary({
       files: fetched.map(({ file, data }) => ({
         ...file,
         bytes: data.byteLength,
-        sha256: sha256(data, "hex"),
+        sha256: sha256(data),
       })),
     });
     // A name or range that a stylesheet couldn't take as it is.

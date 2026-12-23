@@ -80,6 +80,25 @@ export const BusinessAnswered: Story = {
 /** *Your business* while the assistant is on: a paragraph about it, for the pages' words (QS-7). */
 export const BusinessWithAssistant: Story = { args: { askAbout: true } };
 
+/**
+ * *Your business* while the assistant is on, scrolled to *Tell us about your business*: the
+ * paragraph written, and its hint that it's kept as the site's style brief (AS-1, 5.54).
+ */
+export const BusinessWithAssistantAbout: Story = {
+  args: { askAbout: true },
+  play: async ({ canvasElement }) => {
+    await answerBusiness(canvasElement);
+    const about = dialog(canvasElement).getByLabelText(t("quickStart.about"));
+    await userEvent.type(about, "A family bakery in Leeds. Warm and calm, nothing loud.");
+    const hint = dialog(canvasElement).getByText(t("quickStart.aboutHint"));
+    hint.scrollIntoView({ block: "end" });
+    // The screenshot is taken as the play ends: the hint in view (#1106).
+    await waitFor(() =>
+      expect(hint.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight),
+    );
+  },
+};
+
 /** *A look*: the business type's templates, its first chosen in its theme, and its example. */
 export const Look: Story = {
   play: async ({ canvasElement }) => {

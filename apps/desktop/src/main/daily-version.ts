@@ -1,11 +1,8 @@
 import { type ProjectStore, ReadOnlyProjectError } from "@webforge/storage";
+import { localDay } from "../shared/local-day.js";
 import { KeepCopyError } from "./backups.js";
 import { logFailure } from "./log.js";
 import { saveVersionIn } from "./site/site-versions.js";
-
-/** The calendar day of `date` on this computer: `2026-11-01`. */
-const localDay = (date: Date): string =>
-  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 
 /**
  * The daily version (F-SITE-4, P3): taken just before the first change of the day is saved, so it

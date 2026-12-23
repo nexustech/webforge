@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
@@ -19,6 +19,7 @@ import {
   SHA256_HEX,
   webUrlSchema,
 } from "@webforge/model";
+import { sha256 } from "@webforge/storage/hash";
 import {
   type ClipboardReadResult,
   type ClipboardWriteResult,
@@ -162,8 +163,6 @@ export type ClipboardMediaImport = {
 
 /** The open site, as the clipboard reads and fills its Media. */
 export type ClipboardSite = Pick<SessionSite, "current" | "readMedia" | "storeCopiedMedia">;
-
-const sha256 = (data: Uint8Array) => createHash("sha256").update(data).digest("hex");
 
 /** Logs that `action` (a fixed phrase: "copy the elements") failed, with the error's code only. */
 function failed(action: string, error: unknown): void {

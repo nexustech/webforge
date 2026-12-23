@@ -213,6 +213,10 @@ export default {
           // Declared subpath export: @webforge/storage/zip-writer (writing a ZIP beside its
           // destination and moving it into place, which the export shares, without the store, #987).
           "^packages/storage/src/zip-writer.ts$",
+          // Declared subpath export: @webforge/storage/hash (the SHA-256 in hex blobs are named by,
+          // `node:crypto` only), for the pipeline, main, the worker, the tools and the desktop
+          // app's build config, without the store's SQLite (#2746).
+          "^packages/storage/src/hash\\.ts$",
           // Declared subpath export: @webforge/publish/codes (publishing's error codes, with no
           // imports, for shared/ to derive its lists from, #988).
           "^packages/publish/src/codes\\.ts$",
