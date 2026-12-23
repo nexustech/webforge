@@ -95,7 +95,7 @@ export function createEditPanelController(
   session: EditorSession,
   initialFlush: () => void = () => undefined,
 ): EditPanelController {
-  const { history, library } = session;
+  const { history } = session;
   let open: Run | null = null;
   let flush = initialFlush;
 
@@ -108,7 +108,7 @@ export function createEditPanelController(
   /** Where the panel is: the page, the device shown, and the selected element as it is now. */
   const now = () => {
     const { pageId, nodeId, viewport } = session.ui.getState();
-    const live = fieldTarget(history.document.getState(), library, pageId, nodeId);
+    const live = fieldTarget(history.document.getState(), session.library, pageId, nodeId);
     const breakpoint = breakpointOf(viewport);
     return live === undefined
       ? undefined
@@ -121,7 +121,8 @@ export function createEditPanelController(
     endRun();
     flush();
     const label =
-      live.copyLabel ?? changedLabel(live.editOf("props", name), library, advancedFieldLabel(name));
+      live.copyLabel ??
+      changedLabel(live.editOf("props", name), session.library, advancedFieldLabel(name));
     session.edit(
       "props",
       label,
@@ -197,7 +198,7 @@ export function createEditPanelController(
           nodeId: key,
           componentType: list.holds === "elements" ? list.type : null,
         },
-        library,
+        session.library,
       );
     session.edit(
       text ? "text" : "props",
@@ -271,7 +272,7 @@ export function createEditPanelController(
     }
     const { component } = live;
     const field = component.fields[name];
-    const list = field === undefined ? undefined : editableList(field, library);
+    const list = field === undefined ? undefined : editableList(field, session.library);
     if (list !== undefined) {
       const accepted = acceptedListChange(value, list);
       if (accepted !== undefined) changeList(where, name, list, accepted);
@@ -409,13 +410,17 @@ export function createEditPanelController(
       (group !== undefined
         ? resetGroupLabel(
             live.editOf("props", first),
-            library,
+            session.library,
             group,
             forDevice ? t(`device.${breakpoint}`) : undefined,
           )
         : firstField.responsive === true && breakpoint !== "desktop"
           ? live.labelOf(first, firstField, breakpoint, true)
-          : resetLabel(live.editOf("props", first), library, firstField.label.toLocaleLowerCase()));
+          : resetLabel(
+              live.editOf("props", first),
+              session.library,
+              firstField.label.toLocaleLowerCase(),
+            ));
     session.edit(
       "props",
       label,
@@ -454,7 +459,7 @@ export function createEditPanelController(
       return (
         field !== undefined &&
         field.kind !== "link" &&
-        editableList(field, library) === undefined &&
+        editableList(field, session.library) === undefined &&
         panelTakes(field, value)
       );
     });
@@ -464,7 +469,7 @@ export function createEditPanelController(
     flush();
     session.edit(
       "props",
-      live.copyLabel ?? pasteGroupLabel(live.editOf("props", first[0]), library, group),
+      live.copyLabel ?? pasteGroupLabel(live.editOf("props", first[0]), session.library, group),
       (draft) => {
         for (const [name, value] of known) {
           const responsive = component.fields[name]?.responsive === true;

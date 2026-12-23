@@ -13,9 +13,11 @@ import {
   type SharedSectionId,
   type SiteDoc,
 } from "@webforge/model";
+import { siteLibrary } from "@webforge/site-components";
+import { EXTRA_LABEL, EXTRA_TYPE, extraLibrary } from "@webforge/site-components/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
-import { currentPage } from "../editor/editor-session.js";
+import { createEditorSession, currentPage } from "../editor/editor-session.js";
 import { copyLayer } from "../editor/layers.js";
 import { selectedIds } from "../editor/selection.js";
 import { CommandRegistryProvider } from "../shell/command-context.js";
@@ -27,8 +29,11 @@ import { registerLayersPanel } from "./register-layers-panel.js";
 
 afterEach(cleanup);
 
-function setUp(site: SiteDoc = starterSite(), pageId?: PageId) {
-  const session = sessionWith(site, pageId);
+function setUp(
+  site: SiteDoc = starterSite(),
+  pageId?: PageId,
+  session = sessionWith(site, pageId),
+) {
   const { panels, commands, preferences, canvas } = registriesForTest();
   const remove = registerLayersPanel(panels, session, { preferences, canvas });
   const panel = panels.list()[0];
@@ -393,5 +398,29 @@ describe("Layers' shared Header and Footer (#673)", () => {
       document.querySelector(`[data-layer="${top}"]`) as HTMLElement,
     );
     expect(session.history.entries()).toHaveLength(0);
+  });
+});
+
+describe("the site's own components (#2158)", () => {
+  it("names an element by the site's list as it is now", async () => {
+    const site = starterSite();
+    const section = site.pages[site.homePageId]?.doc.content[0];
+    const held = section?.props.content;
+    if (!Array.isArray(held)) throw new Error("No section content");
+    held.push({ type: EXTRA_TYPE, props: { id: "own-1", note: "Open every day" } });
+    const session = createEditorSession(
+      (each) => (each.settings.general.name === "Own" ? extraLibrary : siteLibrary),
+      site,
+    );
+    setUp(site, undefined, session);
+    expect(screen.queryByText(EXTRA_LABEL)).toBeNull();
+
+    act(() =>
+      session.edit("props", "Renamed", (draft) => {
+        draft.settings.general.name = "Own";
+      }),
+    );
+
+    await waitFor(() => expect(screen.getByText(EXTRA_LABEL)).toBeTruthy());
   });
 });

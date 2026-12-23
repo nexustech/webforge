@@ -10,7 +10,7 @@ import { createSiteWideConfirm } from "../shell/confirm-site-wide.js";
 import { answerRequest, commandHost } from "./command-host.js";
 
 function setup(mode: "design" | "content" = "design", library: ComponentLibrary = siteLibrary) {
-  const session = createEditorSession(library, starterSite());
+  const session = createEditorSession(() => library, starterSite());
   const siteWide = createSiteWideConfirm({ askFirst: () => true });
   const host = commandHost(session, { getState: () => ({ mode }) as never }, siteWide);
   return { session, siteWide, host, api: createCommandApi(host) };
@@ -74,7 +74,7 @@ describe("commandHost (4.8)", () => {
       alt: "",
     };
     site.media[logo.id] = logo;
-    const session = createEditorSession(siteLibrary, site);
+    const session = createEditorSession(() => siteLibrary, site);
     const siteWide = createSiteWideConfirm({ askFirst: () => true });
     const api = createCommandApi(
       commandHost(session, { getState: () => ({ mode: "design" }) as never }, siteWide),
@@ -179,7 +179,7 @@ describe("commandHost (4.8)", () => {
   });
 
   it("keeps a renamed page's old address once the window's site has been published (#925)", async () => {
-    const session = createEditorSession(siteLibrary, starterSite());
+    const session = createEditorSession(() => siteLibrary, starterSite());
     let published = false;
     const host = commandHost(
       session,

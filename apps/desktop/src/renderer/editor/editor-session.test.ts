@@ -7,15 +7,18 @@ import {
   type SharedSectionId,
   type SiteDoc,
 } from "@webforge/model";
-import { starterPage } from "@webforge/site-components";
+import { type ComponentLibrary, siteLibrary, starterPage } from "@webforge/site-components";
+import { extraLibrary } from "@webforge/site-components/testing";
 import { createFakeEngine } from "@webforge/test-utils/renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import { sessionWith } from "../testing/fixtures.js";
 import {
   connectEngine,
+  createEditorSession,
   currentPage,
   type EditKind,
+  type EditorSession,
   runHistoryCommand,
   TEXT_SESSION_GRACE_MS,
   TYPING_PAUSE_MS,
@@ -91,6 +94,27 @@ describe("connectEngine", () => {
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it("gives the canvas another list of components before the page drawn with it (#2158)", () => {
+    const session = createEditorSession(
+      (site) => (site.settings.general.name === "Own" ? extraLibrary : siteLibrary),
+      starterSite(),
+    );
+    const engine = createFakeEngine();
+    connectEngine(engine, session);
+    const order: string[] = [];
+    vi.mocked(engine.setLibrary).mockImplementation((library) => {
+      order.push(library === extraLibrary ? "extra list" : "built-in list");
+    });
+    vi.mocked(engine.applyChange).mockImplementation(() => order.push("page"));
+
+    session.history.run("Renamed", (draft) => {
+      draft.settings.general.name = "Own";
+    });
+    session.history.undo();
+
+    expect(order).toEqual(["extra list", "page", "built-in list", "page"]);
   });
 
   it("records an edit of the shared Footer in the site's layout, for every page (F-ED-7)", () => {
@@ -947,5 +971,58 @@ describe("codeWritten (#649)", () => {
     session.codeWritten("go()", "stop()");
 
     expect(written).toEqual([["", "go()"]]);
+  });
+});
+
+describe("the site's components (#2158)", () => {
+  /** A list for each site: the one with one more component while the site is called "Own". */
+  let listFor = vi.fn();
+  const rename = (session: EditorSession, name: string) =>
+    session.edit("props", `Renamed ${name}`, (draft) => {
+      draft.settings.general.name = name;
+    });
+
+  beforeEach(() => {
+    listFor = vi.fn((site: SiteDoc) =>
+      site.settings.general.name === "Own" ? extraLibrary : siteLibrary,
+    );
+  });
+
+  it("asks for the list with each change to the site, and reads it as it is now", () => {
+    const session = createEditorSession(listFor, starterSite());
+    expect(session.library).toBe(siteLibrary);
+    const changes = vi.fn();
+    session.components.subscribe(changes);
+
+    rename(session, "Own");
+    expect(session.library).toBe(extraLibrary);
+    expect(session.components.getState()).toBe(extraLibrary);
+    expect(changes).toHaveBeenCalledOnce();
+
+    session.history.undo();
+    expect(session.library).toBe(siteLibrary);
+    expect(changes).toHaveBeenCalledTimes(2);
+  });
+
+  it("is set only when the list is another, so a change that keeps it is nothing to follow", () => {
+    const session = createEditorSession(listFor, starterSite());
+    const changes = vi.fn();
+    session.components.subscribe(changes);
+
+    rename(session, "Still the bakery");
+    rename(session, "Still the bakery, again");
+
+    expect(listFor).toHaveBeenCalledTimes(3);
+    expect(changes).not.toHaveBeenCalled();
+  });
+
+  it("has the new list before anything else that follows the site hears of the change", () => {
+    const session = createEditorSession(listFor, starterSite());
+    const seen: ComponentLibrary[] = [];
+    session.history.document.subscribe(() => seen.push(session.library));
+
+    rename(session, "Own");
+
+    expect(seen).toEqual([extraLibrary]);
   });
 });

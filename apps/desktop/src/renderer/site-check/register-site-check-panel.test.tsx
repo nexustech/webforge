@@ -88,7 +88,7 @@ function setUp(
   publishedYear?: StoreApi<number | undefined>,
   library: ComponentLibrary = siteLibrary,
 ) {
-  const session = createEditorSession(library, site, site.homePageId);
+  const session = createEditorSession(() => library, site, site.homePageId);
   const panels = createPanelRegistry();
   const settings = createSettingsRegistry();
   const showSettings = vi.spyOn(settings, "show").mockResolvedValue(true);
