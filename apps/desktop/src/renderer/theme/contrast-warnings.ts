@@ -1,8 +1,8 @@
 import { t } from "@webforge/i18n/components";
 import type { ColorRole } from "@webforge/model";
 import type { ContrastIssue } from "@webforge/themes";
+import { COLOUR_ROLE_KEYS } from "@webforge/themes";
 import { shownRatio } from "../fields/index.js";
-import { ROLE_NAMES } from "./theme-edits.js";
 
 /**
  * What `role`'s contrast lacks in `palette`'s colours (below WCAG AA), from the theme's `issues`, as
@@ -19,8 +19,8 @@ export function contrastWarnings(
     if (issue.palette !== palette) return [];
     if (issue.background !== role && issue.foreground !== role) return [];
     const pair = {
-      foreground: t(ROLE_NAMES[issue.foreground]),
-      background: t(ROLE_NAMES[issue.background]),
+      foreground: t(COLOUR_ROLE_KEYS[issue.foreground]),
+      background: t(COLOUR_ROLE_KEYS[issue.background]),
     };
     return [
       advanced

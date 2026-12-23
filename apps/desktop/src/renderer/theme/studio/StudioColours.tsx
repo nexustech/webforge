@@ -8,6 +8,7 @@ import {
   type ThemeTokens,
 } from "@webforge/model";
 import {
+  COLOUR_ROLE_KEYS,
   type ContrastIssue,
   contrastIssues,
   inverseColors,
@@ -17,7 +18,6 @@ import {
 import { type CSSProperties, useId } from "react";
 import { ThemeColorField, type ThemeColorPreview } from "../../fields/index.js";
 import { contrastWarnings } from "../contrast-warnings.js";
-import { ROLE_NAMES } from "../theme-edits.js";
 
 /** The palettes side by side (F-DS-7): the page's colours, and reversed sections'. */
 const PALETTES = ["colors", "inverse"] as const;
@@ -89,7 +89,7 @@ function ColourRow({
 }) {
   const nameId = useId();
   const advanced = useEditorLevel() === "advanced";
-  const name = t(ROLE_NAMES[role]);
+  const name = t(COLOUR_ROLE_KEYS[role]);
   const colours = { colors: theme.colors, inverse: inverseColors(theme) };
   return (
     <tr className="border-t border-border align-top">
