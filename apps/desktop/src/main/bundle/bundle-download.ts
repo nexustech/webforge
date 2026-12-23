@@ -1,6 +1,6 @@
-import { createHash } from "node:crypto";
 import { lookup } from "node:dns/promises";
 import { BlockList, isIP } from "node:net";
+import { sha256 } from "@webforge/storage/hash";
 import { BUNDLE_MAX_NESTED } from "../../shared/ipc/site.js";
 import { e2eSwitch } from "../e2e-hooks.js";
 
@@ -121,7 +121,7 @@ function vendorName(url: URL, extension: string, data: Uint8Array): string {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 40);
-  const hash = createHash("sha256").update(data).digest("hex").slice(0, 8);
+  const hash = sha256(data).slice(0, 8);
   return `${stem === "" ? "file" : stem}-${hash}.${extension}`;
 }
 

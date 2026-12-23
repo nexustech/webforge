@@ -22,6 +22,9 @@ describe("the design guidance every AI is given (MO-3, 5.48)", () => {
     const points = [
       "theme preset",
       "keep its fonts",
+      "outline's styleBrief",
+      "weigh it before you style",
+      "proposing new text with updateSettings",
       "Change the look in the theme",
       "checkThemeTokens",
       "Brand colour",
@@ -36,13 +39,18 @@ describe("the design guidance every AI is given (MO-3, 5.48)", () => {
   });
 
   it("stays short enough for a small model, and never names the app (DG-1)", () => {
-    expect(DESIGN_GUIDANCE.length).toBeLessThan(1200);
+    // 1,200 until the style brief's line (AS-1, 5.54; the coordinating session, 23 Dec 2026): a
+    // tool name and its rule, which every AI must see before it styles, so one list keeps it.
+    expect(DESIGN_GUIDANCE.length).toBeLessThan(1350);
     // The app can be renamed ({appName}): a model may repeat what it's told to the person.
     expect(DESIGN_GUIDANCE).not.toMatch(/webforge/i);
   });
 
   it("names the query that checks a theme change as the tools have it", () => {
     expect(Object.keys(QUERIES)).toContain("checkThemeTokens");
+    // And the brief's query and command, as the tools have them (AS-1, 5.54).
+    expect(Object.keys(QUERIES)).toContain("outline");
+    expect(Object.keys(COMMANDS)).toContain("updateSettings");
   });
 });
 

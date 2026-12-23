@@ -1383,6 +1383,9 @@ importers:
       '@webforge/i18n':
         specifier: workspace:*
         version: link:../packages/i18n
+      '@webforge/storage':
+        specifier: workspace:*
+        version: link:../packages/storage
       '@webforge/templates':
         specifier: workspace:*
         version: link:../packages/templates

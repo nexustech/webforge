@@ -1,20 +1,7 @@
+import { pngHeader } from "@webforge/model/testing";
 import { heroPhoto } from "@webforge/test-utils";
 import { describe, expect, it } from "vitest";
 import { sniffMedia } from "./media-files.js";
-
-/** The start of a PNG: signature and IHDR chunk, enough for its size. */
-function pngHeader(width: number, height: number, chunk = "IHDR"): Uint8Array {
-  const bytes = new Uint8Array(33);
-  bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]);
-  bytes.set(
-    [...chunk].map((char) => char.charCodeAt(0)),
-    12,
-  );
-  const view = new DataView(bytes.buffer);
-  view.setUint32(16, width);
-  view.setUint32(20, height);
-  return bytes;
-}
 
 const ascii = (text: string) => new TextEncoder().encode(text);
 
@@ -65,7 +52,10 @@ describe("sniffMedia", () => {
     ).toBeUndefined();
     expect(sniffMedia(new Uint8Array(), "empty.jpg")).toBeUndefined();
     expect(sniffMedia(pngHeader(0, 600), "photo.jpg")).toBeUndefined();
-    expect(sniffMedia(pngHeader(800, 600, "tEXt"), "photo.png")).toBeUndefined();
+    // Its first chunk isn't the IHDR a PNG starts with.
+    const noHeader = pngHeader(800, 600);
+    noHeader.set(ascii("tEXt"), 12);
+    expect(sniffMedia(noHeader, "photo.png")).toBeUndefined();
     // A JPEG cut off before its frame header, and one whose scan starts without one.
     expect(sniffMedia(heroPhoto().subarray(0, 20), "photo.jpg")).toBeUndefined();
     expect(

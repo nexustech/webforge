@@ -1,9 +1,9 @@
 import { DEFAULT_THEME, type SiteSnapshot } from "@webforge/model";
 import { siteLibrary } from "@webforge/site-components";
+import { sha256 } from "@webforge/storage/hash";
 import { sampleSite } from "@webforge/test-utils";
 import { scaledTestTimeout } from "@webforge/test-utils/vitest";
 import { beforeAll, describe, expect, it } from "vitest";
-import { sha256 } from "../src/hash.js";
 import { createMemoryImageCache } from "../src/memory-image-cache.js";
 import { loadNodeResources } from "../src/node-resources.js";
 import type { PipelineResources } from "../src/resources.js";

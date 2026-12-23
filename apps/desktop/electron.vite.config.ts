@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join } from "node:path";
@@ -8,6 +8,7 @@ import tailwindcss from "@tailwindcss/vite";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { buildBridge } from "@webforge/mcp-bridge/build";
 import { escapeHtml } from "@webforge/model/escape";
+import { sha256 } from "@webforge/storage/hash";
 import { moduleSideEffects } from "@webforge/tools/bundle-side-effects";
 import {
   collectNotices,
@@ -180,15 +181,14 @@ function bundleFonts(): Plugin {
         if (!listed.has(file)) await rm(join(target, file));
       }
       for (const font of catalogue.families) {
-        for (const { file, bytes, sha256 } of font.files) {
+        for (const { file, bytes, sha256: expected } of font.files) {
           const destination = join(target, file);
           const there = await readFile(destination).catch(() => undefined);
-          if (there !== undefined && createHash("sha256").update(there).digest("hex") === sha256) {
+          if (there !== undefined && sha256(there) === expected) {
             continue;
           }
           const data = await readFile(fromPipeline.resolve(`${font.package}/files/${file}`));
-          const hash = createHash("sha256").update(data).digest("hex");
-          if (data.byteLength !== bytes || hash !== sha256) {
+          if (data.byteLength !== bytes || sha256(data) !== expected) {
             throw new Error(`${font.package}/files/${file} isn't the catalogue's file`);
           }
           await writeFile(destination, data);
