@@ -1,4 +1,4 @@
-import { plural, t } from "@webforge/i18n";
+import { formatNumber, plural, t } from "@webforge/i18n";
 import { cn } from "../../lib/cn.js";
 import { describedBy } from "../ui/field-control.js";
 import { Input } from "../ui/input.js";
@@ -18,11 +18,13 @@ const COUNT_NEARLY = 0.95;
  * sighted person sees happen).
  */
 function countAnnouncement(length: number, max: number): string {
-  if (length > max) return t("form.countOver", { max });
+  // The limit as the count under the field writes it: "2,000".
+  const limit = formatNumber(max);
+  if (length > max) return t("form.countOver", { max: limit });
   if (length >= max * COUNT_NEARLY)
-    return t("form.countUsed", { percent: Math.round(COUNT_NEARLY * 100), max });
+    return t("form.countUsed", { percent: Math.round(COUNT_NEARLY * 100), max: limit });
   if (length >= max * COUNT_FROM)
-    return t("form.countUsed", { percent: Math.round(COUNT_FROM * 100), max });
+    return t("form.countUsed", { percent: Math.round(COUNT_FROM * 100), max: limit });
   return "";
 }
 
@@ -63,7 +65,7 @@ export function TextField({
             stored.length > max ? "text-destructive-text" : "text-muted-foreground",
           )}
         >
-          {plural("form.count", max, { length: stored.length })}
+          {plural("form.count", max, { length: formatNumber(stored.length) })}
         </p>
       ) : null;
     // There before the count shows, so what it later says is read out.

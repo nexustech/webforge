@@ -83,8 +83,8 @@ export const shell = {
   "form.error.tooShort.other": "Use at least {count} characters.",
   "form.error.tooLong.one": "Use at most {count} character.",
   "form.error.tooLong.other": "Use at most {count} characters.",
-  // Under a long text once it nears its limit (AS-1, 5.54): "1650 of 2000 characters", counted by
-  // its limit; {length} is how much is typed.
+  // Under a long text once it nears its limit (AS-1, 5.54): "1,650 of 2,000 characters", counted
+  // by its limit; {length} is how much is typed.
   "form.count.one": "{length} of {count} character",
   "form.count.other": "{length} of {count} characters",
   // Read out as a long text nears its limit (AS-1, 5.54): at 80% and 95%, then once it's over.
