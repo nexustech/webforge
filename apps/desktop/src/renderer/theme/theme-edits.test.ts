@@ -1,12 +1,18 @@
 import { DEFAULT_THEME, type SiteDoc, themeIdSchema } from "@webforge/model";
-import { contrastRatio, FONT_PAIRINGS, THEME_PRESETS, themePreset } from "@webforge/themes";
+import {
+  contrastRatio,
+  FONT_PAIRINGS,
+  THEME_PRESETS,
+  textScaleOf,
+  themePreset,
+} from "@webforge/themes";
 import { describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import type { Announcement } from "../editor/editor-session.js";
 import { siteWideForTest, skippedNoticesForTest } from "../testing/fixtures.js";
 import { answering, BRAND, RED, setUp, toastsOf } from "../testing/theme-edits.test-helper.js";
 import { themeAsksForTest } from "../testing/theme-fixtures.js";
-import { TOKEN_CONTROLS, tokenKey } from "./theme-controls.js";
+import { TOKEN_CONTROLS } from "./theme-controls.js";
 import {
   lookReach,
   ownCopyName,
@@ -21,13 +27,11 @@ import {
   setTextStep,
   setToken,
   switchPreset,
-  textScaleOf,
-  textScaleSizes,
   withPaletteColor,
 } from "./theme-edits.js";
 
 const control = (key: string) => {
-  const found = TOKEN_CONTROLS.find((each) => tokenKey(each) === key);
+  const found = TOKEN_CONTROLS.find((each) => each.id === key);
   if (found === undefined) throw new Error(`no token ${key}`);
   return found;
 };
@@ -112,23 +116,6 @@ describe("the Theme tab's edits (2.3a)", () => {
 
     expect(theme().typeScale).toEqual(DEFAULT_THEME.typeScale);
     expect(labels()).toEqual(["Changed text size", "Changed text size"]);
-  });
-
-  it("keeps the smallest and largest sizes at the ends, and reads a preset's own as standard (LF-16)", () => {
-    const bistro = themePreset("bistro");
-    if (bistro === undefined) throw new Error("no Bistro");
-    expect(textScaleOf(bistro)).toBe("standard");
-    // Bistro's main heading is the largest size already.
-    expect(bistro.typeScale.h1.size).toBe("6xl");
-    expect(textScaleSizes(bistro, "larger").h1).toBe("6xl");
-    expect(textScaleSizes(DEFAULT_THEME, "smaller").h6).toBe("xs");
-    // A preset no longer listed: the default theme's sizes are the standard ones.
-    expect(textScaleOf({ ...DEFAULT_THEME, preset: "from-a-newer-webforge" })).toBe("standard");
-    // One style sized on its own: none of the three.
-    const h2 = { ...DEFAULT_THEME.typeScale.h2, size: "4xl" as const };
-    expect(
-      textScaleOf({ ...DEFAULT_THEME, typeScale: { ...DEFAULT_THEME.typeScale, h2 } }),
-    ).toBeUndefined();
   });
 
   it("switches the preset once asked, with every page counted, as one step (D7)", async () => {

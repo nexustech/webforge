@@ -1,12 +1,11 @@
 import { Check, Select, ToggleGroup, ToggleGroupItem } from "@webforge/editor-ui";
 import type { ThemeTokens } from "@webforge/model";
-import { radiusCss, shadowCss } from "@webforge/themes";
+import { radiusCss, shadowCss, type TokenSetting, tokenValue } from "@webforge/themes";
 import { type CSSProperties, type ReactNode, useId } from "react";
-import { type TokenControl, tokenHelp, tokenKey, tokenValue } from "../theme-controls.js";
-import { named } from "../theme-words.js";
+import { settingLabel, tokenHelp, valueLabel } from "../theme-controls.js";
 
 /** A sample of a scale's step: a corner size or a shadow, drawn as the site draws it. */
-function sampleStyle(control: TokenControl, value: string): CSSProperties | undefined {
+function sampleStyle(control: TokenSetting, value: string): CSSProperties | undefined {
   if (control.group === "radius") {
     return { borderRadius: radiusCss(value as ThemeTokens["radius"]["box"]) };
   }
@@ -20,19 +19,17 @@ export function TokenRow({
   theme,
   onChange,
 }: {
-  readonly control: TokenControl;
+  readonly control: TokenSetting;
   readonly theme: ThemeTokens;
-  readonly onChange: (control: TokenControl, value: unknown) => void;
+  readonly onChange: (control: TokenSetting, value: unknown) => void;
 }) {
   const labelId = useId();
   const helpId = useId();
-  const key = tokenKey(control);
   const help = tokenHelp(control);
   const value = tokenValue(theme, control);
-  const label = named(`theme.token.${key}`) ?? key;
-  const valueLabel = (each: string) => named(`theme.token.${key}.${each}`) ?? each;
+  const label = settingLabel(control);
   let drawn: ReactNode;
-  if (control.values === "toggle") {
+  if (control.kind === "toggle") {
     drawn = (
       <Check
         label={label}
@@ -55,7 +52,7 @@ export function TokenRow({
           <ToggleGroupItem
             key={each}
             value={each}
-            tooltip={valueLabel(each)}
+            tooltip={valueLabel(control, each)}
             className="flex h-auto flex-col items-center gap-1 px-1.5 py-1 text-2xs"
           >
             <span
@@ -63,7 +60,7 @@ export function TokenRow({
               className="block h-7 w-11 border border-border-strong bg-panel"
               style={sampleStyle(control, each)}
             />
-            {valueLabel(each)}
+            {valueLabel(control, each)}
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
@@ -74,7 +71,7 @@ export function TokenRow({
         aria-labelledby={labelId}
         {...(help === undefined ? {} : { "aria-describedby": helpId })}
         className="h-7 w-44 text-xs"
-        options={control.values.map((each) => ({ value: each, label: valueLabel(each) }))}
+        options={control.values.map((each) => ({ value: each, label: valueLabel(control, each) }))}
         value={String(value)}
         onChange={(event) => onChange(control, event.currentTarget.value)}
       />
@@ -92,7 +89,7 @@ export function TokenRow({
         id={labelId}
         className={`text-xs text-muted-foreground ${help === undefined ? "" : "leading-7"}`}
       >
-        {control.values === "toggle" ? null : label}
+        {control.kind === "toggle" ? null : label}
       </span>
       <div className="min-w-0">
         {drawn}

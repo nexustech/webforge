@@ -246,6 +246,15 @@ A control the person types in or chooses from is one of editor-ui's form control
 
 Each takes its element's props and owns the look, so a field's focus ring, error edge and disabled state stay one. A `className` adds a width; it doesn't restyle the control. `fieldControlClass` isn't for new code: outside editor-ui, Biome fails an import of it, save where `biome.json` says why (#2140). That rule is an override, and an override's `noRestrictedImports` replaces the base list rather than adding to it, so it repeats the base's paths: a path added to the base list is added to the override too.
 
+## A theme setting
+
+Every setting a theme has is described once, in `THEME_SETTINGS` (`packages/themes/src/theme-settings.ts`, 5.57, TS-17): its id (`colors.primary`, `typeScale.h1.weight`, `buttons.style`), its group, its kind (`theme`, `colour`, `ownColours`, `pairing`, `font`, `textScale`, `textStep`, `choice` or `toggle`), its values, the paths in the theme it `covers`, whether it's `essential` (what Simple mode's Theme tab shows) and whether it's `siteWide` (the site's choice, which a theme taken keeps: Animations). The Theme tab (`theme/theme-tab-fields.ts`, which `ThemePanel` draws), Theme Studio's Styles and Text tabs (`studio/studio-settings.ts`), the Edit panel's _Theme's: …_ reveal and what an AI is told of the theme (#2113) read it, never a list of their own. It holds structure only: the words are the renderer's (`theme/theme-controls.ts`: `settingLabel`, `valueLabel`, `groupLabel`, `tokenHelp`), and each field's name is `themeFieldName` (`editor/theme-field-name.ts`), the one place `token.<id>`, `color.<role>` and `textSize.<style>` are made.
+
+- **A new token** (an enum or a boolean in `themeTokensSchema`, alone or in a group) needs no list edited: its setting is read from the schema, in its group's place in `TOKEN_GROUP_ORDER` (a new group goes last). It needs its words: `theme.token.<id>`, each value's `theme.token.<id>.<value>`, its group's `theme.group.<group>` and `theme.history.<group>`, and `theme.token.<id>.help` if it has a help line. `theme-controls.test.ts` fails one without them.
+- **Any other new value in the theme** is either a setting of one of the kinds, with what it `covers`, or named in `LEFT_OUT` with why it is none (`scheme`, `looks`, `own`). `theme-settings.test.ts` walks the schema to its values and fails one neither covers, or one both name.
+- **A new kind** adds its field in `themeTabField` and its change in `applyThemeTabChange` (both `theme-tab-fields.ts`), its words in `settingLabel`, which fails to compile without them, and its name in `themeFieldName` if the tab names it otherwise than by its id. Until then the tab draws nothing for it.
+- **Which settings each surface shows** is data: `themeTabSettings(advanced)`, the one place Simple and Advanced mode differ, and `STUDIO_SETTINGS`. A test comparing two surfaces compares their ids.
+
 ## Site Check rules
 
 A rule (`packages/site-check`, [ADR 0016](adr/0016-site-check-in-the-renderer.md)) is:

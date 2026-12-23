@@ -1,7 +1,16 @@
-import { copyTheme, DEFAULT_THEME, type ThemeTokens, themeIdSchema } from "@webforge/model";
+import {
+  copyTheme,
+  DEFAULT_THEME,
+  TEXT_STYLES,
+  type ThemeTokens,
+  themeIdSchema,
+} from "@webforge/model";
+import { THEME_SETTINGS } from "@webforge/themes";
 import { describe, expect, it } from "vitest";
 import type { OwnTheme } from "../../shared/ipc/themes.js";
-import { themeFields } from "./ThemePanel.js";
+import { type ProvenanceInput, provenanceOf } from "../editor/provenance.js";
+import { themeFieldName } from "../editor/theme-field-name.js";
+import { themeTabFields, themeTabSettings } from "./theme-tab-fields.js";
 
 /**
  * The Theme tab's fields, pinned as they were before the theme's settings were described once
@@ -35,22 +44,22 @@ describe("the Theme tab's fields (5.57: pinned before the description)", () => {
     ["Simple", false],
     ["Advanced", true],
   ] as const)("draws a built-in theme in %s mode", (_mode, advanced) => {
-    expect(themeFields(DEFAULT_THEME, [ownTheme], advanced)).toMatchSnapshot();
+    expect(themeTabFields(DEFAULT_THEME, [ownTheme], advanced)).toMatchSnapshot();
   });
 
   it.each([
     ["Simple", false],
     ["Advanced", true],
   ] as const)("draws a theme made its own way in %s mode", (_mode, advanced) => {
-    expect(themeFields(ownWay(), [], advanced)).toMatchSnapshot();
+    expect(themeTabFields(ownWay(), [], advanced)).toMatchSnapshot();
   });
 
   it("draws one of the person's own themes as theirs", () => {
-    expect(themeFields(ownTheme, [ownTheme], false)).toMatchSnapshot();
+    expect(themeTabFields(ownTheme, [ownTheme], false)).toMatchSnapshot();
   });
 
   it("shows no codes and one Text size in Simple mode (LF-16)", () => {
-    const simple = themeFields(DEFAULT_THEME, [], false);
+    const simple = themeTabFields(DEFAULT_THEME, [], false);
     expect(simple.filter((field) => "code" in field && field.code === true)).toEqual([]);
     expect(simple.filter((field) => field.name.startsWith("textSize."))).toEqual([]);
     expect(simple.filter((field) => field.name === "textScale")).toHaveLength(1);
@@ -58,7 +67,7 @@ describe("the Theme tab's fields (5.57: pinned before the description)", () => {
 
   it("names every field in one order, Simple mode's and Advanced mode's", () => {
     const names = (advanced: boolean) =>
-      themeFields(DEFAULT_THEME, [], advanced).map((f) => f.name);
+      themeTabFields(DEFAULT_THEME, [], advanced).map((f) => f.name);
     const common = [
       "preset",
       "color.primary",
@@ -97,5 +106,48 @@ describe("the Theme tab's fields (5.57: pinned before the description)", () => {
       ...["h1", "h2", "h3", "h4", "h5", "h6", "body", "small"].map((style) => `textSize.${style}`),
       ...tokens,
     ]);
+  });
+
+  it("shows the essentials in Simple mode, and a size for each style in Advanced mode", () => {
+    const ids = (advanced: boolean) => themeTabSettings(advanced).map((setting) => setting.id);
+    const essentials = THEME_SETTINGS.filter((setting) => setting.essential).map((each) => each.id);
+    expect(ids(false)).toEqual(essentials);
+    expect(ids(true)).toEqual(
+      essentials.flatMap((id) =>
+        id === "textScale" ? TEXT_STYLES.map((style) => `typeScale.${style}.size`) : [id],
+      ),
+    );
+    const names = (advanced: boolean) =>
+      themeTabFields(DEFAULT_THEME, [], advanced).map((f) => f.name);
+    expect(names(true)).toEqual(themeTabSettings(true).map(themeFieldName));
+  });
+
+  it("reveals what the Edit panel's Theme's: … names as a field the tab draws (CT-3)", () => {
+    const input: ProvenanceInput = {
+      name: "lookCorners",
+      label: "Corners",
+      own: undefined,
+      look: undefined,
+      initial: "default",
+      responsive: true,
+      breakpoint: "desktop",
+      type: "Button",
+      item: "Button",
+      corners: "field",
+      classes: "",
+      theme: DEFAULT_THEME,
+    };
+    const reveals = [
+      ...(["box", "field"] as const).map((corners) => ({ corners })),
+      { name: "lookShadow" },
+      { name: "lookBorder" },
+      ...TEXT_STYLES.map((textStyle) => ({ name: "lookSize", textStyle })),
+    ].map((change) => provenanceOf({ ...input, ...change })?.reveal);
+    const drawn = new Set(themeTabFields(DEFAULT_THEME, [], true).map((field) => field.name));
+    expect(reveals.filter((name) => name === undefined || !drawn.has(name))).toEqual([]);
+    // Simple mode's one Text size is what a style's size lands on there (ThemePanel's reveal).
+    expect(themeTabFields(DEFAULT_THEME, [], false).map((field) => field.name)).toContain(
+      "textScale",
+    );
   });
 });

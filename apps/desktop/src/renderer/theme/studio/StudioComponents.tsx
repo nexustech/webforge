@@ -16,12 +16,13 @@ import {
   type ThemeControl,
   withSampleLinks,
 } from "@webforge/site-components";
+import type { TokenSetting } from "@webforge/themes";
 import { sampleNode } from "../../add/index.js";
 import { lookFieldsOf } from "../../clipboard/index.js";
 import { specOf } from "../../editor/editing/edit-panel-fields.js";
 import { provenanceOf } from "../../editor/provenance.js";
 import { isOverridden, valueAt, withValueAt } from "../../editor/responsive-value.js";
-import { TOKEN_CONTROLS, type TokenControl, tokenKey } from "../theme-controls.js";
+import { TOKEN_CONTROLS } from "../theme-controls.js";
 import type { LookDraft } from "./studio-state.js";
 import { TokenRow } from "./TokenRow.js";
 
@@ -89,11 +90,11 @@ const hasControl = (library: ComponentLibrary, type: string, control: ThemeContr
  * The theme's tokens drawn beside a kind's look: the buttons' for a component with the buttons'
  * controls (a Button), the card style for Card.
  */
-const tokensOf = (library: ComponentLibrary, type: string): readonly TokenControl[] =>
+const tokensOf = (library: ComponentLibrary, type: string): readonly TokenSetting[] =>
   TOKEN_CONTROLS.filter(
     (control) =>
       (hasControl(library, type, "buttons") && control.group === "buttons") ||
-      (type === CARD_KIND && tokenKey(control) === "cards.style"),
+      (type === CARD_KIND && control.id === "cards.style"),
   );
 
 /** The kind `kind` names in `groups`, or the first while it names none. */
@@ -132,7 +133,7 @@ type StudioComponentsProps = {
   /** The field in use is left: its run of changes is written as one step (M1). */
   readonly onCommit: () => void;
   /** Sets a theme token shown beside a look: the buttons', the card style. */
-  readonly onToken: (control: TokenControl, value: unknown) => void;
+  readonly onToken: (control: TokenSetting, value: unknown) => void;
   /** The colour fields' control: the theme's colours only, as a look holds (ADR 0009). */
   readonly renderers: FieldRenderers;
 };
@@ -335,7 +336,7 @@ export function StudioComponents({
             <h4 className="m-0 mb-1 text-xs font-semibold">{t("theme.components.buttons")}</h4>
           ) : null}
           {tokens.map((control) => (
-            <TokenRow key={tokenKey(control)} control={control} theme={theme} onChange={onToken} />
+            <TokenRow key={control.id} control={control} theme={theme} onChange={onToken} />
           ))}
         </div>
       )}

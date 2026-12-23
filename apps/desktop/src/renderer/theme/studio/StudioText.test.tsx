@@ -8,7 +8,7 @@ afterEach(cleanup);
 
 /** Each select's options, as value and words: a row's size, weight and line height, then links. */
 function selects() {
-  render(<StudioText theme={DEFAULT_THEME} onStep={() => undefined} onLinks={() => undefined} />);
+  render(<StudioText theme={DEFAULT_THEME} onStep={() => undefined} onToken={() => undefined} />);
   return screen
     .getAllByRole("combobox")
     .map((select) =>
