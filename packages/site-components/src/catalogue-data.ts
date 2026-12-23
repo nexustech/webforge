@@ -26,6 +26,8 @@ export {
   ownCodeOf,
   soldLinkOf,
 } from "./component-facts.js";
+// How the editor names a component, and one this version can't show (#2158).
+export { componentLabel, labelInSentence } from "./component-label.js";
 // What a field may hold (#667), the rule the editor uses too, and the icon names it takes (#1251).
 export { fieldValueSchema, ICON_NAMES_TAKEN } from "./field-values.js";
 // The fields a component's layout or values leave unused, as the Edit panel hides them (#670).

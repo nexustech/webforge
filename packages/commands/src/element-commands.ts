@@ -1,6 +1,6 @@
 import { t } from "@webforge/i18n";
 import { clearsDescription } from "@webforge/model";
-import { componentLabel, labelInSentence } from "@webforge/site-components";
+import { componentLabel, labelInSentence } from "@webforge/site-components/catalogue-data";
 import { z } from "zod";
 import { usableComponents } from "./catalogue.js";
 import {
