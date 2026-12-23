@@ -2,7 +2,7 @@
 
 Shared test fixtures (sample sites, one `.wforge` file per released format version) and helpers.
 
-Import it by an entry point, never its internal files. Only tests and `e2e/` may import it (`test-utils-only-in-tests` in `.dependency-cruiser.mjs`).
+Import it by an entry point, never its internal files. Only tests and `e2e/` may import it (`test-utils-only-in-tests` in `.dependency-cruiser.mjs`), and stories only its DOM-only `cut-off` entry (`test-utils-in-stories-dom-only`).
 
 ## `@webforge/test-utils`: fixtures, and helpers without Vitest
 
@@ -39,6 +39,10 @@ Playwright's E2E imports this entry too, so it never loads Vitest (#539).
 ## `@webforge/test-utils/sources`: what a test scans (Node only)
 
 `sourcesMatching(root, pattern, pathspecs, { fixed? })` finds the files under `root` with a line matching `pattern`, with one `git grep` over tracked and untracked files, and gives each with its text. A test that scans a package's source uses it instead of reading every file, which ran past the time limit in loaded runs (#1566, #1569). `isTestOrStory(path)` tells tests and stories apart from the code.
+
+## `@webforge/test-utils/cut-off`: what of a toolbar is cut off (DOM only)
+
+`cutOffIn(bar)` gives the toolbar's content width when it's wider than the toolbar, then the name of each `button`, `select` or `input` past its edges: empty when nothing is cut (#2729). A story's play calls it on the element; an E2E spec passes it to `locator.evaluate(cutOffIn)`. Playwright sends its source to the page, so it has no imports and calls nothing outside itself. It's the one entry a story may import.
 
 ## Boundaries
 
