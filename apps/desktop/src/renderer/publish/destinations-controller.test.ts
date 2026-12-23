@@ -1007,6 +1007,37 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
         }
       });
 
+      it("isn't used once a form since left saves to it while the sites are listed", async () => {
+        const netlify = fakeNetlifySaves();
+        const saving = Promise.withResolvers<SaveDestinationResult>();
+        netlify.save.mockReturnValueOnce(saving.promise);
+        type Listed = Awaited<ReturnType<NetlifySaveCalls["sites"]>>;
+        const listing = Promise.withResolvers<Listed>();
+        netlify.sites.mockReturnValueOnce(listing.promise);
+        const { controller } = await setUp([], { netlify });
+        controller.edit({ kind: "netlify", listed: undefined });
+        void controller.saveNetlify(NEW_SITE);
+        await settle();
+        controller.leave();
+        controller.edit({ kind: "netlify", listed: undefined });
+        void controller.saveNetlify({ ...AGAIN, name: "Second shop" });
+        await settle();
+        expect(netlify.sites).toHaveBeenCalledOnce();
+
+        saving.resolve({
+          status: "saved",
+          destination: { id: ON_NETLIFY.id, name: "Shop", kind: "netlify", siteId: MADE.id },
+        });
+        await settle();
+        netlify.createSite.mockResolvedValueOnce({ status: "created", site: OTHER_MADE });
+        listing.resolve({ status: "listed", sites: [MADE] });
+        await settle();
+        expect(netlify.save).toHaveBeenLastCalledWith(
+          { name: "Second shop", site: OTHER_MADE },
+          { handle: OTHER_HANDLE },
+        );
+      });
+
       it("isn't used again once it's picked from the account's sites and saved to", async () => {
         const { controller, netlify } = await refusedOnce();
         void controller.saveNetlify({ ...AGAIN, site: MADE });

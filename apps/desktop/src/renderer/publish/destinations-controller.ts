@@ -401,8 +401,7 @@ export function createDestinationsController(
       await Promise.allSettled(making.map((each) => each.created));
       if (!set.live()) return undefined;
     }
-    const others = madeSites.filter((each) => each.asked === asked);
-    if (others.length > 0) {
+    if (madeSites.some((each) => each.asked === asked)) {
       const reached = await calls.sites(account);
       if (!set.live()) return undefined;
       if (reached.status === "failed") {
@@ -411,7 +410,8 @@ export function createDestinationsController(
         return undefined;
       }
       const ids = new Set(reached.sites.map((each) => each.id));
-      const found = others.findLast((each) => ids.has(each.site.id));
+      // Of those kept now: one saved to while they were listed, by a form since left, is used.
+      const found = madeSites.findLast((each) => each.asked === asked && ids.has(each.site.id));
       if (found !== undefined) {
         // Known under this sign-in too, so trying again asks Netlify nothing.
         found.signIns.add(by);
