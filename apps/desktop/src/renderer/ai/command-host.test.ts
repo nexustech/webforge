@@ -1,8 +1,9 @@
-import { createCommandApi } from "@webforge/commands";
+import { CATALOGUE_RESOURCE, createCommandApi } from "@webforge/commands";
 import { type ImageMeta, insertPage, type MediaId, newId } from "@webforge/model";
 import { type ComponentLibrary, siteLibrary } from "@webforge/site-components";
 import { EXTRA_LABEL, EXTRA_TYPE, extraLibrary } from "@webforge/site-components/testing";
 import { describe, expect, it, vi } from "vitest";
+import { RESOURCE_QUERY } from "../../shared/ipc/ai.js";
 import { mediaImageUrl } from "../../shared/ipc/media.js";
 import { starterSite } from "../../shared/starter-site.js";
 import { createEditorSession, textSessionKey } from "../editor/editor-session.js";
@@ -336,5 +337,33 @@ describe("answerRequest (4.8)", () => {
     expect(session.history.state.getState().entries.at(-1)?.label).toBe(
       "AI (Claude): Added page “Menu”",
     );
+  });
+});
+
+describe("the catalogue resource (AIB-1)", () => {
+  it("answers with the site's own list of components (#2158)", async () => {
+    const { api } = setup("design", extraLibrary);
+
+    const answer = await answerRequest(api, {
+      kind: "query",
+      name: RESOURCE_QUERY,
+      input: { uri: CATALOGUE_RESOURCE.uri },
+    });
+
+    expect(answer.status).toBe("done");
+    const text = answer.status === "done" && "data" in answer ? String(answer.data) : "";
+    expect(JSON.parse(text).components[EXTRA_TYPE]).toMatchObject({ label: EXTRA_LABEL });
+  });
+
+  it("answers a resource it doesn't have as not found", async () => {
+    const { api } = setup();
+
+    const answer = await answerRequest(api, {
+      kind: "query",
+      name: RESOURCE_QUERY,
+      input: { uri: "webforge://site" },
+    });
+
+    expect(answer.status).toBe("not-found");
   });
 });

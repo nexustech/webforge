@@ -10,7 +10,15 @@ import {
   pastedCopies,
 } from "@webforge/model";
 import { holdsOverfullSlot, overfillsSlots } from "@webforge/site-components";
-import { type Layer, type LayersSession, layerItem, ownId, placeOf, shownLayer } from "./layers.js";
+import {
+  type Layer,
+  type LayersSession,
+  layerItem,
+  layerItemFirst,
+  ownId,
+  placeOf,
+  shownLayer,
+} from "./layers.js";
 import { selectedIds } from "./selection.js";
 import { shownLayout } from "./shared-layout.js";
 
@@ -218,7 +226,7 @@ export function moveSelected(session: LayersSession, direction: "up" | "down"): 
     if (place === undefined) continue;
     if (direction === "up" ? place.index === 0 : place.index === place.list.length - 1) {
       const key = direction === "up" ? "bulk.first" : "bulk.last";
-      return { refused: refusal(key, { item: layerItem(layer) }) };
+      return { refused: refusal(key, { item: layerItemFirst(layer) }) };
     }
   }
   session.edit(

@@ -15,7 +15,6 @@ import {
   documentsLinkedBy,
   mediaUsedBy,
   renderNodesToHtml,
-  UnknownComponentError,
   walkNodes,
 } from "./render-static.js";
 import type { RenderContext, ResolvedImage } from "./schema.js";
@@ -1803,16 +1802,44 @@ describe("renderNodesToHtml", () => {
     });
   });
 
-  it("throws for an unknown component type, even inside a slot", () => {
+  it("leaves out a component type the library lacks, and what it holds, telling of it (#2158)", () => {
     const nodes: NodeDoc[] = [
       {
         type: "Section",
-        props: { id: "s", content: [{ type: "NoSuchComponent", props: { id: "c" } }] },
+        props: {
+          id: "s",
+          content: [
+            {
+              type: "NoSuchComponent",
+              props: { id: "c", content: [{ type: "Heading", props: { id: "in", text: "Held" } }] },
+            },
+            { type: "Heading", props: { id: "h", text: "Still drawn" } },
+          ],
+        },
       },
     ];
+    const unknown: string[] = [];
 
-    expect(() => renderNodesToHtml(nodes, siteLibrary, context)).toThrow(UnknownComponentError);
-    expect(() => renderNodesToHtml(nodes, siteLibrary, context)).toThrow('"NoSuchComponent"');
+    const html = renderNodesToHtml(nodes, siteLibrary, context, {
+      onUnknown: (node) => unknown.push(node.props.id),
+    });
+
+    expect(html).toContain("Still drawn");
+    expect(html).not.toContain("Held");
+    expect(unknown).toEqual(["c"]);
+    const visited: string[] = [];
+    walkNodes(nodes, siteLibrary, (node) => visited.push(node.props.id));
+    expect(visited).toEqual(["s", "h"]);
+  });
+
+  it("tells of no unknown node hidden in Layers, which the export leaves out anyway", () => {
+    const unknown: string[] = [];
+
+    renderNodesToHtml([{ type: "Gone", props: { id: "g", hidden: true } }], siteLibrary, context, {
+      onUnknown: (node) => unknown.push(node.props.id),
+    });
+
+    expect(unknown).toEqual([]);
   });
 });
 
@@ -1986,8 +2013,8 @@ describe("tree helpers", () => {
 
     expect(html).toContain("site-section");
     expect(html).toContain("Still styled");
-    // The export still fails on an unknown type it would export (X5).
-    expect(() => renderNodesToHtml(nodes, siteLibrary, context)).toThrow(UnknownComponentError);
+    // The export leaves it out too (#2158).
+    expect(renderNodesToHtml(nodes, siteLibrary, context)).toContain("Still styled");
   });
 
   it("behavioursUsedBy lists the scripts the components need", () => {

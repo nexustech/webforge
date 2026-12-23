@@ -1,42 +1,26 @@
 import { fieldInLabel } from "@webforge/commands";
 import type { EngineEdit } from "@webforge/engine";
 import { t } from "@webforge/i18n";
-import {
-  findNode,
-  isSharedCopy,
-  type NodeDoc,
-  type PageDoc,
-  type SharedSectionsDoc,
-} from "@webforge/model";
+import { findNode, type NodeDoc, type PageDoc, type SharedSectionsDoc } from "@webforge/model";
 import type { ComponentLibrary, FieldDef } from "@webforge/site-components";
+import {
+  componentLabel,
+  givenItemName,
+  itemInSentence,
+  itemKind,
+  quotedName,
+} from "@webforge/site-components/catalogue-data";
 
-/** The shared section a linked copy shows (F-ED-23), if the site has it. */
-function sharedOf(node: NodeDoc, shared: SharedSectionsDoc) {
-  if (!isSharedCopy(node)) return undefined;
-  const id = node.props.sharedSectionId;
-  return Object.hasOwn(shared, id) ? shared[id] : undefined;
-}
+/** The name the person gave an element ({@link givenItemName}). */
+export const givenElementName = givenItemName;
 
-/**
- * The name the person gave an element: its Layers name, else for a linked copy its shared
- * section's name (F-ED-23); none for an element they haven't named.
- */
-export function givenElementName(
-  node: NodeDoc,
-  shared: SharedSectionsDoc = {},
-): string | undefined {
-  const own = node.props.layerName?.trim();
-  return own === undefined || own === "" ? sharedOf(node, shared)?.name : own;
-}
-
-/** What an element is: its component's display name ("Heading"); a linked copy's section's. */
+/** What an element is ({@link itemKind}): "Heading"; a linked copy's shared section's. */
 export function elementKind(
   node: NodeDoc,
   library: ComponentLibrary,
   shared: SharedSectionsDoc = {},
 ): string {
-  const shown = sharedOf(node, shared)?.section ?? node;
-  return library.components[shown.type]?.label ?? shown.type;
+  return itemKind(library.components, node, shared);
 }
 
 /**
@@ -51,17 +35,16 @@ export function elementName(
   return givenElementName(node, shared) ?? elementKind(node, library, shared);
 }
 
-/** `kind`, or a `name` the person gave in quotes, as undo labels name an element: "“Opening times”". */
-export const quotedName = (kind: string, name: string | undefined): string =>
-  name === undefined ? kind : t("history.namedItem", { name });
+/** `kind`, or a `name` the person gave in quotes ({@link quotedName}). */
+export { quotedName };
 
-/** How undo labels and messages name an element (D2): "“Opening times”", else "Heading". */
+/** How undo labels and messages name an element ({@link itemInSentence}): "“Opening times”". */
 export function quotedElementName(
   node: NodeDoc,
   library: ComponentLibrary,
   shared: SharedSectionsDoc = {},
 ): string {
-  return quotedName(elementKind(node, library, shared), givenElementName(node, shared));
+  return itemInSentence(library.components, node, shared);
 }
 
 /**
@@ -94,10 +77,8 @@ function ownName(
       : [...pages.map((page) => page.content), layout]
           .map((nodes) => findNode(nodes, (n) => n.props.id === id))
           .find(Boolean);
-  const component =
-    edit.componentType === null ? undefined : library.components[edit.componentType];
   return quotedName(
-    component?.label ?? edit.componentType ?? "",
+    edit.componentType === null ? "" : componentLabel(library.components, edit.componentType),
     node === undefined ? undefined : givenElementName(node, shared),
   );
 }

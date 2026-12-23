@@ -12,6 +12,7 @@ import { emitter } from "@webforge/model/emitter";
 import {
   belowHeaderOf,
   type ComponentLibrary,
+  componentLabel,
   EDITOR_RENDER_CONTEXT,
   joinedHeaderOf,
   pageHeadings,
@@ -169,8 +170,8 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
   const textSplits = emitter<TextSplit>();
   const contextMenus = emitter<CanvasContextMenu>();
   const frameWindows = emitter<Window | null>();
-  const dragSources = createDragSources(
-    (componentType) => library?.components[componentType]?.label ?? componentType,
+  const dragSources = createDragSources((componentType) =>
+    componentLabel(library?.components ?? {}, componentType),
   );
 
   const dispatch = (action: PuckAction) => {

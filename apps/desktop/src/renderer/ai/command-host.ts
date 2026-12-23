@@ -1,6 +1,11 @@
 import type { CommandApi, CommandHost, ConfirmPicture } from "@webforge/commands";
 import { mediaItem, type SiteDoc } from "@webforge/model";
-import type { AiRequest, AiResponse } from "../../shared/ipc/ai.js";
+import {
+  type AiRequest,
+  type AiResponse,
+  RESOURCE_QUERY,
+  resourceQueryInputSchema,
+} from "../../shared/ipc/ai.js";
 import { mediaImageUrl } from "../../shared/ipc/media.js";
 import { type EditorSession, textSessionOpen } from "../editor/editor-session.js";
 import type { SiteWideAction, SiteWideConfirm } from "../shell/confirm-site-wide.js";
@@ -91,6 +96,15 @@ export function commandHost(
   };
 }
 
+/** The content of the resource `input` names (#2158), or why there is none. */
+function resourceAnswer(api: CommandApi, input: unknown): AiResponse {
+  const parsed = resourceQueryInputSchema.safeParse(input);
+  const text = parsed.success ? api.resource(parsed.data.uri) : undefined;
+  return text === undefined
+    ? { status: "not-found", message: "There is no such resource." }
+    : { status: "done", data: text };
+}
+
 /**
  * `request` run by `api`: a query's answer, or a command's, on behalf of the app that asked. Its
  * asker giving up (`signal`) closes a question the command is waiting on, unanswered; `onAsking`
@@ -105,6 +119,9 @@ export function answerRequest(
   onAsking?: () => void,
   letWorkUnasked?: (appId: string, name: string) => void,
 ): Promise<AiResponse> {
+  if (request.kind === "query" && request.name === RESOURCE_QUERY) {
+    return Promise.resolve(resourceAnswer(api, request.input));
+  }
   if (request.kind === "query") return Promise.resolve(api.query(request.name, request.input));
   const { appId } = request;
   return api.run(request.name, request.input, {

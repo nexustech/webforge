@@ -74,6 +74,8 @@ Click **Publish** beside a destination. With more than one, the destination you 
 2. Builds your site, compares it with what's on your host, and sends only new and changed files. A notice shows how far it's got; **Cancel** stops it before the next file, and your live site keeps working.
 3. Removes files your site no longer has. It only ever removes files it published itself, so anything else on your host is left alone.
 
+An item this version of {appName} can't show is left out of your website, as it is from an [export](export.md), without a message: see [An item that can't be shown](elements.md#an-item-that-cant-be-shown).
+
 If the folder already has another site that {appName} published, it asks before replacing it.
 
 When it's done, **Your Site Is Live** says where visitors can see it, and how many files were sent, unchanged and removed. If [Site Check](site-check.md) still lists anything to fix, it says how many: click **Show in Site Check** to see them. **Open in Browser** opens it and **Copy Link** copies its address. If either can't, {appName} says so: select the address it shows, copy it, and open it in your browser yourself. A new site can take a few minutes to appear.

@@ -1018,12 +1018,22 @@ describe("buildSite: checks (X5)", () => {
     });
   });
 
-  it("fails for a component type the library does not have", async () => {
-    const site = siteWith([{ type: "NoSuchComponent", props: { id: "c" } }]);
+  it("leaves out a component type the list lacks, saying so once on its page (#2158)", async () => {
+    const site = siteWith([
+      {
+        type: "NoSuchComponent",
+        props: { id: "c", image: { mediaId: "held" }, content: [] },
+      },
+      { type: "Heading", props: { id: "h", text: "Still here" } },
+      // An Object method's name is a type the list lacks too, never one it has.
+      { type: "constructor", props: { id: "o" } },
+    ]);
 
-    await expect(buildSite(site, siteLibrary, resources)).rejects.toMatchObject({
-      code: "unknown-component",
-    });
+    const result = await buildSite(site, siteLibrary, resources);
+
+    expect(result.report.warnings).toEqual([{ code: "item-left-out", page: "index", detail: "" }]);
+    expect(text(result, "index.html")).toContain("Still here");
+    expect(text(result, "index.html")).not.toContain("NoSuchComponent");
   });
 
   it("fails, naming it, for an image over 50 megapixels that came in a site file (S12)", async () => {

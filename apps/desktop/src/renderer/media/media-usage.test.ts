@@ -113,10 +113,7 @@ describe("mediaUsage", () => {
 
   it("ignores values that aren't image placements", () => {
     const site = siteWith({
-      about: [
-        { type: "Hero", props: { id: "x", title: "shop", image: "shop" } },
-        { type: "Unknown", props: { id: "u", image: { mediaId: "shop" } } },
-      ],
+      about: [{ type: "Hero", props: { id: "x", title: "shop", image: "shop" } }],
     });
 
     expect(mediaUsage(site, siteLibrary).get("shop")).toBeUndefined();
@@ -136,6 +133,34 @@ describe("mediaUsage", () => {
     });
 
     expect(mediaUsage(site, siteLibrary).get("prices")).toBe(2);
+  });
+
+  // Kept as it was, its pictures and files may never be removed as unused (#2158).
+  it("counts the files of an item of a component the list lacks, whatever its fields are", () => {
+    const site = siteWith({
+      about: [
+        {
+          type: "MadeUpGallery",
+          props: {
+            id: "g",
+            cover: { mediaId: "cover" },
+            leaflet: { kind: "file", mediaId: "leaflet" },
+            caption: '<p><a href="webforge:file/prices">Prices</a></p>',
+            photos: [{ mediaId: "one" }, { mediaId: "two" }],
+            // A newer version's shapes: a picture in a list item, and one with a key of its own.
+            slides: [{ title: "Bread", picture: { mediaId: "slide" } }],
+            banner: { mediaId: "banner", focus: "top" },
+            content: [hero("inside", "inside")],
+          },
+        },
+      ],
+    });
+
+    const usage = mediaUsage(site, siteLibrary);
+
+    for (const id of ["cover", "leaflet", "prices", "one", "two", "slide", "banner", "inside"]) {
+      expect(usage.get(id)).toBe(1);
+    }
   });
 
   it("counts a shared section's image and document on each page with a copy of it (F-ED-23)", () => {

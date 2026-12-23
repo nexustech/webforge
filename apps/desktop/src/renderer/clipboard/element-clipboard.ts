@@ -23,6 +23,7 @@ import {
   videoEmbed,
   withCleanRichText,
 } from "@webforge/site-components";
+import { kindIn } from "@webforge/site-components/catalogue-data";
 import type {
   ClipboardApi,
   ClipboardReadResult,
@@ -140,6 +141,12 @@ export async function copySelected(
       : copy !== undefined && !whole
         ? { sharedSection: copy.shared.id }
         : undefined;
+  // An item this version can't show is copied as it is, but never cut: this version could only
+  // refuse to paste it back, so Undo alone would bring it back (#2158).
+  if (cut !== undefined && kindIn(session.library.components, node.type) === undefined) {
+    notify(refusal("site.clipboard.cantCut"));
+    return false;
+  }
   if (cut !== undefined && place !== undefined) {
     if (!(await cut.confirmShared(itemName(session, node), place))) return false;
   }
@@ -382,6 +389,11 @@ export async function pasteElements(
   if (allowed.left > 0) notify(pluralRefusal("site.clipboard.advancedLeftOut", allowed.left));
   const { nodes } = allowed;
   const [first] = nodes;
+  // One the site's list lacks has no place it may go, and no name but words (#2158).
+  if (nodes.some((node) => kindIn(session.library.components, node.type) === undefined)) {
+    notify(refusal("site.clipboard.cantShow"));
+    return false;
+  }
   const page = currentPage(session);
   const ui = session.ui.getState();
   if (first === undefined || page === undefined || nodes.length > MAX_COPIED_NODES) {

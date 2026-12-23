@@ -196,6 +196,8 @@ export const REFUSAL_KEYS = [
   "site.clipboard.nothing",
   "site.clipboard.onlySharedLinked",
   "site.clipboard.cantPaste",
+  "site.clipboard.cantShow",
+  "site.clipboard.cantCut",
   "site.clipboard.sharedRegion",
   "site.clipboard.readOnly",
   "site.clipboard.advancedLeftOut.one",
