@@ -18,7 +18,7 @@ import { type ComponentId, componentIdSchema } from "./ids.js";
 export const COMPONENT_SOURCE_MAX = 100_000;
 
 /** The longest name a component can have, as the Add panel and Layers show it ("Price card"). */
-export const COMPONENT_LABEL_MAX = 100;
+const COMPONENT_LABEL_MAX = 100;
 
 /** The longest Add panel group a component can name. */
 const COMPONENT_CATEGORY_MAX = 100;
@@ -103,9 +103,6 @@ const componentDescriptorSchema = z
     }
   });
 
-/** See {@link componentDescriptorSchema}. */
-export type ComponentDescriptor = z.infer<typeof componentDescriptorSchema>;
-
 /** One of a site's own components, as its file keeps it. */
 export const storedComponentSchema = z
   .strictObject({
@@ -133,6 +130,3 @@ export type StoredComponent = z.infer<typeof storedComponentSchema>;
 
 /** The site's own components by id: the `components` part of its file. */
 export const componentsDocSchema = z.record(componentIdSchema, storedComponentSchema);
-
-/** See {@link componentsDocSchema}. */
-export type ComponentsDoc = z.infer<typeof componentsDocSchema>;
