@@ -689,6 +689,22 @@ describe("Preview on Phone's late answers (#2581)", () => {
     await vi.waitFor(() => expect(phoneState.getState()).toEqual(second));
   });
 
+  it("gives the phone's commands the latest run's address, not one it overtook that answers after", async () => {
+    const { registry, api, phoneState } = setUp();
+    const runs = heldRuns(api);
+
+    await runSettled(registry, COMMAND_IDS.previewOnPhone);
+    await runSettled(registry, COMMAND_IDS.previewOnPhone);
+    runs[1]?.resolve(second);
+    await settle();
+    runs[0]?.resolve(first);
+    await settle();
+
+    phoneState.setState({ status: "closed" }, true);
+    await runSettled(registry, COMMAND_IDS.showPhonePreview);
+    expect(phoneState.getState()).toEqual(second);
+  });
+
   it("stops listening to the phone's dialog once removed, and a run under way then sets nothing", async () => {
     const { registry, api, phoneState, remove, listening } = setUp();
     const runs = heldRuns(api);
@@ -702,5 +718,8 @@ describe("Preview on Phone's late answers (#2581)", () => {
     await settle();
 
     expect(phoneState.getState()).toEqual({ status: "closed" });
+    // Nor puts the phone's commands back.
+    expect(registry.get(COMMAND_IDS.stopPhonePreview)).toBeUndefined();
+    expect(registry.get(COMMAND_IDS.showPhonePreview)).toBeUndefined();
   });
 });

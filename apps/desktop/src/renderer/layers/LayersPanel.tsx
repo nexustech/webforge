@@ -25,16 +25,10 @@ import {
   PencilIcon,
   Trash2Icon,
 } from "lucide-react";
-import {
-  type ComponentType,
-  type ReactNode,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { type ComponentType, type ReactNode, useMemo, useRef, useState } from "react";
 import type { CanvasPointer } from "../editor/canvas-pointer.js";
 import { type Layer, layerItem } from "../editor/layers.js";
+import { useLatest } from "../editor/use-latest.js";
 import { useFitLevel } from "../shell/toolbar-fit.js";
 import { LayerRow, type LayerRowEvents } from "./LayerRow.js";
 import type { LayersPanelActions } from "./layer-rows.js";
@@ -158,10 +152,7 @@ export function LayersPanel({
   // The rows get the same handlers every render, calling the panel's as they are now: so a row
   // draws again only when it changed, not whenever the selection does (#1406). Memoised by hand
   // (ADR 0010): the compiler makes this object again with `events`, and every row drew again.
-  const latest = useRef(events);
-  useLayoutEffect(() => {
-    latest.current = events;
-  });
+  const latest = useLatest(events);
   const hasMenu = Menu !== undefined;
   const rowEvents = useMemo(
     (): LayerRowEvents => ({

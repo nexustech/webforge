@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { toast } from "@webforge/editor-ui";
+import { t } from "@webforge/i18n";
 import { createSite, type PublishDestination } from "@webforge/model";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
@@ -153,10 +155,16 @@ describe("Publish's controller (#2007)", () => {
 
     it("leaves a Publish the person opened meanwhile as they opened it", async () => {
       const { controller, finish } = await republishing();
+      const failed = vi.spyOn(toast, "error");
       controller.open();
       finish({ status: "sign-in-needed" });
-      await new Promise((done) => setTimeout(done, 0));
-      await new Promise((done) => setTimeout(done, 0));
+      // Once the flow has said it needs the password: what would open it for the version.
+      await vi.waitFor(() =>
+        expect(failed).toHaveBeenCalledWith(
+          t("publish.failed.republishSignInNeeded"),
+          expect.anything(),
+        ),
+      );
       expect(controller.state.getState()).toMatchObject({ open: true, version: undefined });
     });
   });

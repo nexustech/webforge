@@ -160,6 +160,9 @@ export function registerPreviewCommands(
   // after. It's closed in two places (the window's dialogs, and its own), so its change to closed
   // ends the run here.
   const phoneRuns = createGenerations(phone);
+  // The latest run, for the phone's commands: a run closed on still gives them its address (main
+  // listens either way), but not one a later run overtook, or one that answers once removed.
+  let latestRun = 0;
   const stopEndingRuns = phone.subscribe((now, before) => {
     if (now.status === "closed" && before.status !== "closed") phoneRuns.end();
   });
@@ -338,6 +341,7 @@ export function registerPreviewCommands(
           follow();
           phoneRuns.end();
           const set = phoneRuns.setter();
+          const run = ++latestRun;
           set.replace({ status: "starting" });
           // Logged only: the phone's dialog shows that it failed.
           void callMain(() => api.phone(sessionId(), content(), page()), {
@@ -348,7 +352,7 @@ export function registerPreviewCommands(
               return;
             }
             // A phone can open it now, dialog open or not: the title bar says so until it stops.
-            if (address.status === "ready") phoneOn(address);
+            if (address.status === "ready" && run === latestRun) phoneOn(address);
             // Closed while it started, or run again: what it answered shows in no other opening.
             set.replace(address);
           });
@@ -359,6 +363,7 @@ export function registerPreviewCommands(
     removers.dispose();
     stopEndingRuns();
     phoneRuns.end();
+    latestRun += 1;
     stopPhoneStopped();
     phoneOff();
     following?.();
