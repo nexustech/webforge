@@ -4,13 +4,7 @@ import { use } from "react";
 import { dateText, stringValue } from "../bindings.js";
 import { CARD_ROWS } from "../card-rows.js";
 import type { ComponentDef } from "../component-def.js";
-import {
-  CONTENT_WIDTH_PX,
-  type ContentWidth,
-  contentWidthClass,
-  defineSection,
-  TITLE_FIELD,
-} from "../frame.js";
+import { contentWidthClass, defineSection, SectionWidthContext, TITLE_FIELD } from "../frame.js";
 import { Picture } from "../picture.js";
 import type { RenderContext } from "../schema.js";
 import { PageHeadingHere, SectionTitle } from "../typography.js";
@@ -72,11 +66,10 @@ export function postsListed(
 
 /**
  * How wide a card's picture shows, for its `sizes`: `CARD_ROWS.twoThreeLgGap8`'s one, two then three
- * across, inside the section's `width`.
+ * across, inside a section `sectionPx` wide, or as wide as the page.
  */
-function cardPictureSizes(width: ContentWidth): string {
-  const px = CONTENT_WIDTH_PX[width];
-  const third = px === undefined ? "33vw" : `${Math.round(px / 3)}px`;
+function cardPictureSizes(sectionPx: number | undefined): string {
+  const third = sectionPx === undefined ? "33vw" : `${Math.round(sectionPx / 3)}px`;
   return `(min-width: 1024px) ${third}, (min-width: 640px) 50vw, 100vw`;
 }
 
@@ -88,7 +81,6 @@ function PostCard({
   showDate,
   showSummary,
   layout,
-  contentWidth,
   ownPage,
 }: {
   readonly item: SiteCollectionItem;
@@ -97,7 +89,6 @@ function PostCard({
   readonly showDate: boolean;
   readonly showSummary: boolean;
   readonly layout: (typeof LAYOUTS)[number];
-  readonly contentWidth: ContentWidth;
   /** On the Blog's own pages, whose main heading is the section's title. */
   readonly ownPage: boolean;
 }) {
@@ -105,6 +96,7 @@ function PostCard({
   // or where it is the page's main heading (#1922), else an <h3>. Read here, under the section's
   // `PageHeadingHere`, which its render is called above.
   const Title = ownPage || use(PageHeadingHere) ? "h2" : "h3";
+  const sectionPx = use(SectionWidthContext);
   const { title, date, summary, picture } = item.values;
   const href = context.link(item.path);
   const image =
@@ -118,7 +110,7 @@ function PostCard({
         <Picture
           image={image}
           alt=""
-          sizes={cardPictureSizes(contentWidth)}
+          sizes={cardPictureSizes(sectionPx)}
           shaped
           className="aspect-[3/2] w-full rounded-box object-cover"
         />
@@ -213,7 +205,6 @@ const latestPosts = defineSection({
                 showDate={values.showDate}
                 showSummary={values.showSummary}
                 layout={layout}
-                contentWidth={values.contentWidth}
                 ownPage={ownPage}
               />
             ))}

@@ -32,30 +32,31 @@ const JPEG_FRAME_MARKERS = new Set([
 ]);
 
 /**
- * Which way up a JPEG segment's EXIF says the photo is, 1 to 8 (1, as stored, for an EXIF it can't
- * read); `undefined` for a segment that isn't EXIF. Read from its first directory, which holds the
+ * Whether a JPEG segment's EXIF says the photo is shown a quarter turn from how it's stored (its
+ * orientation is 5 to 8), so its width and height swap; not for an EXIF it can't read, and
+ * `undefined` for a segment that isn't EXIF. Read from its first directory, which holds the
  * photo's own tags; nothing past the segment is read, whatever its offsets and counts claim. As
  * lenient as jSquash's reader, which turns the pixels: it doesn't check the tag's type or count.
  */
-function exifOrientation(segment: Uint8Array): number | undefined {
+function quarterTurned(segment: Uint8Array): boolean | undefined {
   if (String.fromCharCode(...segment.subarray(0, 6)) !== "Exif\0\0") return undefined;
   const tiff = segment.subarray(6);
   const littleEndian = u16(tiff, 0) === 0x4949; // "II"; "MM" is big-endian.
-  if (!littleEndian && u16(tiff, 0) !== 0x4d4d) return 1;
+  if (!littleEndian && u16(tiff, 0) !== 0x4d4d) return false;
   const view = new DataView(tiff.buffer, tiff.byteOffset, tiff.byteLength);
-  if (view.byteLength < 8 || view.getUint16(2, littleEndian) !== 42) return 1;
+  if (view.byteLength < 8 || view.getUint16(2, littleEndian) !== 42) return false;
   const directory = view.getUint32(4, littleEndian);
-  if (directory + 2 > view.byteLength) return 1;
+  if (directory + 2 > view.byteLength) return false;
   const count = view.getUint16(directory, littleEndian);
   for (let entry = 0; entry < count; entry += 1) {
     // Its tag (2 bytes), type (2), count (4) and value (4).
     const at = directory + 2 + entry * 12;
-    if (at + 12 > view.byteLength) return 1;
+    if (at + 12 > view.byteLength) return false;
     if (view.getUint16(at, littleEndian) !== 0x0112) continue;
     const value = view.getUint16(at + 8, littleEndian);
-    return value >= 1 && value <= 8 ? value : 1;
+    return value >= 5 && value <= 8;
   }
-  return 1;
+  return false;
 }
 
 /**
@@ -66,7 +67,7 @@ function exifOrientation(segment: Uint8Array): number | undefined {
 function jpegSize(bytes: Uint8Array): { width: number; height: number } | undefined {
   let at = 2;
   let stored: { width: number; height: number } | undefined;
-  let orientation: number | undefined;
+  let turned: boolean | undefined;
   while (at + 9 < bytes.length && bytes[at] === 0xff) {
     const marker = bytes[at + 1] ?? 0;
     if (marker === 0xff) {
@@ -83,10 +84,10 @@ function jpegSize(bytes: Uint8Array): { width: number; height: number } | undefi
     const end = at + 2 + u16(bytes, at + 2);
     // EXIF is in an APP1 segment, as other data can be: the first that is EXIF counts. It comes
     // before the frame header as a rule, but may follow it.
-    if (marker === 0xe1) orientation ??= exifOrientation(bytes.subarray(at + 4, end));
+    if (marker === 0xe1) turned ??= quarterTurned(bytes.subarray(at + 4, end));
     at = end;
   }
-  if (stored === undefined || (orientation ?? 1) < 5) return stored;
+  if (stored === undefined || turned !== true) return stored;
   return { width: stored.height, height: stored.width };
 }
 

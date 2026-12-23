@@ -79,6 +79,9 @@ export function pngHeader(width: number, height: number, length = 33): Uint8Arra
   return bytes;
 }
 
+/** How many bytes {@link withOrientation} puts in a JPEG, after its first two. */
+export const EXIF_LENGTH = 36;
+
 /**
  * `jpeg` saying it's shown at `orientation` (EXIF's 1 to 8), as a phone's photo does: an EXIF
  * segment with nothing else in it, put first. Its pixels stay as they are.
@@ -89,8 +92,8 @@ export function withOrientation(
   littleEndian = false,
 ): Uint8Array {
   // The segment's marker and length, "Exif", then TIFF's header and a directory of one entry.
-  const segment = new Uint8Array(36);
-  segment.set([0xff, 0xe1, 0, 34, 0x45, 0x78, 0x69, 0x66, 0, 0]);
+  const segment = new Uint8Array(EXIF_LENGTH);
+  segment.set([0xff, 0xe1, 0, EXIF_LENGTH - 2, 0x45, 0x78, 0x69, 0x66, 0, 0]);
   const tiff = new DataView(segment.buffer, 10);
   tiff.setUint16(0, littleEndian ? 0x4949 : 0x4d4d);
   tiff.setUint16(2, 42, littleEndian);

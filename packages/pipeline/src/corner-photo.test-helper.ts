@@ -49,8 +49,16 @@ export function cornersOf(image: ImageData): Corners {
     const pixel = image.data.subarray((y * image.width + x) * 4);
     const distance = (colour: Colour) =>
       COLOURS[colour].reduce((sum, value, index) => sum + Math.abs(value - (pixel[index] ?? 0)), 0);
-    const names: readonly Colour[] = STORED;
-    return names.reduce((best, name) => (distance(name) < distance(best) ? name : best));
+    return STORED.reduce((best, name) => (distance(name) < distance(best) ? name : best));
   };
   return [at(0.25, 0.25), at(0.75, 0.25), at(0.25, 0.75), at(0.75, 0.75)];
+}
+
+/** The image in `file`, which the build wrote, by its codec's `decode`; fails if it wrote none. */
+export function decoded(
+  file: Uint8Array | undefined,
+  decode: (data: ArrayBuffer) => Promise<ImageData>,
+): Promise<ImageData> {
+  if (file === undefined) throw new Error("No such file");
+  return decode(file.slice().buffer);
 }

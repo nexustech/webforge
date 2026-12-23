@@ -1,7 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { decodableImage, MAX_IMAGE_PIXELS, sniffImage } from "./image-size.js";
-import { pngHeader, withOrientation } from "./testing.js";
+import { EXIF_LENGTH, pngHeader, withOrientation } from "./testing.js";
 
 /** The first bytes of a JPEG of `width` × `height`: a comment segment, then its frame header. */
 const jpegHeader = (width: number, height: number) =>
@@ -95,7 +95,7 @@ describe("sniffImage on a photo stored turned (#2597)", () => {
   it("finds the EXIF after the frame header too", () => {
     const plain = jpegHeader(1600, 1000);
     const frameEnd = 8 + 2 + 0x11;
-    const exif = withOrientation(plain, 6).subarray(2, 38);
+    const exif = withOrientation(plain, 6).subarray(2, 2 + EXIF_LENGTH);
     // Its frame header filled out to its length, then the EXIF, then the scan.
     const photo = new Uint8Array(frameEnd + exif.length + 12);
     photo.set(plain.subarray(0, frameEnd));
@@ -126,7 +126,7 @@ describe("sniffImage on a photo stored turned (#2597)", () => {
         0,
         length,
         ...whole.subarray(6, 4 + length),
-        ...whole.subarray(38),
+        ...whole.subarray(2 + EXIF_LENGTH),
       ]);
       expect(sizeOf(cut), `${length} bytes`).toEqual([1600, 1000]);
     }

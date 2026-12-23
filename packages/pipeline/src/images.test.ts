@@ -4,13 +4,13 @@ import decodeJpeg from "@jsquash/jpeg/decode.js";
 import encodePng from "@jsquash/png/encode.js";
 import decodeWebp, { init as initWebpDecode } from "@jsquash/webp/decode.js";
 import { type MediaItem, sniffImage } from "@webforge/model";
-import { withOrientation } from "@webforge/model/testing";
+import { EXIF_LENGTH, withOrientation } from "@webforge/model/testing";
 import type { ResolvedImage } from "@webforge/site-components";
 import { sha256 } from "@webforge/storage/hash";
 import { heroPhoto } from "@webforge/test-utils";
 import { scaledTestTimeout } from "@webforge/test-utils/vitest";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { cornerPhoto, cornersOf, SHOWN } from "./corner-photo.test-helper.js";
+import { cornerPhoto, cornersOf, decoded, SHOWN } from "./corner-photo.test-helper.js";
 import { decodeOriginal, imageAt, makeThumbnail, plannedImage, processImage } from "./images.js";
 import { loadNodeResources } from "./node-resources.js";
 import type { CodecModules, ImageCache } from "./resources.js";
@@ -308,7 +308,6 @@ describe("a photo stored turned, as a phone's is (#2597)", () => {
   /** A 96 × 64 photo of four colours, shown at `orientation`. */
   const turned = async (orientation: number) =>
     withOrientation(await cornerPhoto(96, 64), orientation);
-  const arrayBuffer = (bytes: Uint8Array) => bytes.slice().buffer;
 
   beforeAll(async () => {
     const wasm = createRequire(import.meta.url).resolve("@jsquash/webp/codec/dec/webp_dec.wasm");
@@ -335,7 +334,7 @@ describe("a photo stored turned, as a phone's is (#2597)", () => {
   it("is sized as it's decoded, however its EXIF is damaged", async () => {
     // Each byte of the EXIF segment after its length, changed: the two readers still agree.
     const photo = await turned(6);
-    for (let at = 6; at < 38; at += 1) {
+    for (let at = 6; at < 2 + EXIF_LENGTH; at += 1) {
       for (const value of [0, 1, 8, 0x4d, 0xff]) {
         const damaged = photo.slice();
         damaged[at] = value;
@@ -360,14 +359,14 @@ describe("a photo stored turned, as a phone's is (#2597)", () => {
       expect(whole.files.map((file) => file.path)).toEqual(["shop-64.webp", "shop-64.jpg"]);
       expect([whole.image.width, whole.image.height]).toEqual([64, 96]);
       for (const [index, decode] of [decodeWebp, decodeJpeg].entries()) {
-        const image = await decode(arrayBuffer(whole.files[index]?.data ?? new Uint8Array()));
+        const image = await decoded(whole.files[index]?.data, decode);
         expect(cornersOf(image)).toEqual(shown);
       }
 
       // The top half, as the person saw it when they cut it.
       const cropped = await process({ ...item, crop: { x: 0, y: 0, width: 1, height: 0.5 } });
       expect([cropped.image.width, cropped.image.height]).toEqual([64, 48]);
-      const top = await decodeWebp(arrayBuffer(cropped.files[0]?.data ?? new Uint8Array()));
+      const top = await decoded(cropped.files[0]?.data, decodeWebp);
       expect(cornersOf(top)).toEqual([shown[0], shown[1], shown[0], shown[1]]);
     },
   );
@@ -375,7 +374,7 @@ describe("a photo stored turned, as a phone's is (#2597)", () => {
   it("is upright in Media's thumbnail", async () => {
     for (const orientation of [6, 8]) {
       const thumbnail = await makeThumbnail(await turned(orientation), "image/jpeg", codecs);
-      const image = await decodeWebp(arrayBuffer(thumbnail));
+      const image = await decoded(thumbnail, decodeWebp);
 
       expect([image.width, image.height]).toEqual([64, 96]);
       expect(cornersOf(image)).toEqual(SHOWN[orientation]);
@@ -394,7 +393,7 @@ describe("a photo stored turned, as a phone's is (#2597)", () => {
   it("leaves an upright photo's files byte for byte as they were", async () => {
     const photo = heroPhoto();
     // As it was decoded before a photo was ever turned.
-    const before = await decodeJpeg(arrayBuffer(photo));
+    const before = await decoded(photo, decodeJpeg);
     const now = await decodeOriginal(photo, "image/jpeg");
     expect([now.width, now.height]).toEqual([before.width, before.height]);
     expect(Buffer.from(now.data.buffer).equals(Buffer.from(before.data.buffer))).toBe(true);
