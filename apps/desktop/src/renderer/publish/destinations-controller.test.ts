@@ -493,6 +493,49 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
       expect(netlify.testSaved).toHaveBeenCalledWith(ON_NETLIFY.id);
       expect(state().tests[ON_NETLIFY.id]).toEqual({ ok: true });
     });
+
+    it("shows a test's result in the opening it was run in only (#2581)", async () => {
+      const { controller, publish, state } = await setUp();
+      const answer =
+        Promise.withResolvers<Awaited<ReturnType<PublishApi["testSavedDestination"]>>>();
+      publish.testSavedDestination.mockReturnValueOnce(answer.promise);
+      controller.test(LISTED);
+      // Closed while it tests, and opened again: main still tests it.
+      controller.close();
+      controller.open();
+      expect(state().tests[LIVE.id]).toBeUndefined();
+
+      answer.resolve({ ok: true });
+      await settle();
+      expect(state().tests[LIVE.id]).toBeUndefined();
+    });
+
+    it("forgets the last opening's results as it opens again (#2581)", async () => {
+      const { controller, publish, state } = await setUp();
+      publish.testSavedDestination.mockResolvedValueOnce({ ok: false, code: "unauthorized" });
+      controller.test(LISTED);
+      await settle();
+      expect(state().tests[LIVE.id]).toEqual({ ok: false, code: "unauthorized" });
+
+      controller.close();
+      controller.open();
+      expect(state().tests).toEqual({});
+    });
+
+    it("keeps a test running across the list read again after a removal (#2581)", async () => {
+      const { controller, publish, state } = await setUp([LISTED, LISTED_NETLIFY]);
+      const answer =
+        Promise.withResolvers<Awaited<ReturnType<PublishApi["testSavedDestination"]>>>();
+      publish.testSavedDestination.mockReturnValueOnce(answer.promise);
+      controller.test(LISTED);
+      controller.remove(LISTED_NETLIFY);
+      await settle();
+      expect(publish.destinations).toHaveBeenCalledTimes(2);
+
+      answer.resolve({ ok: true });
+      await settle();
+      expect(state().tests[LIVE.id]).toEqual({ ok: true });
+    });
   });
 
   describe("remove", () => {

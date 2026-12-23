@@ -126,6 +126,41 @@ describe("Publish's controller (#2007)", () => {
     });
   });
 
+  describe("a Republish that needs the password again (#2581)", () => {
+    /** Republishes `VERSION`, main's answer held: what settles it. */
+    async function republishing() {
+      const { api, requests, controller } = setUp();
+      let finish: (result: PublishResult) => void = () => undefined;
+      vi.mocked(api.publish.publish).mockImplementation(
+        () =>
+          new Promise((done) => {
+            finish = done;
+          }),
+      );
+      requests.republish(VERSION);
+      controller.publish(ROSAS);
+      await vi.waitFor(() => expect(api.publish.publish).toHaveBeenCalledOnce());
+      return { controller, finish: (result: PublishResult) => finish(result) };
+    }
+
+    it("opens Publish for the version again when it's closed", async () => {
+      const { controller, finish } = await republishing();
+      finish({ status: "sign-in-needed" });
+      await vi.waitFor(() =>
+        expect(controller.state.getState()).toMatchObject({ open: true, version: VERSION }),
+      );
+    });
+
+    it("leaves a Publish the person opened meanwhile as they opened it", async () => {
+      const { controller, finish } = await republishing();
+      controller.open();
+      finish({ status: "sign-in-needed" });
+      await new Promise((done) => setTimeout(done, 0));
+      await new Promise((done) => setTimeout(done, 0));
+      expect(controller.state.getState()).toMatchObject({ open: true, version: undefined });
+    });
+  });
+
   it("opens for a version to republish, counting what of it isn't published, read once", async () => {
     const { api, requests, controller } = setUp();
     requests.republish(VERSION);
