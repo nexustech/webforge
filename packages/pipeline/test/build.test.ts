@@ -27,7 +27,8 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { tailwindLoaders } from "../src/css.js";
 import { loadNodeResources } from "../src/node-resources.js";
 import type { ImageCache, PipelineResources } from "../src/resources.js";
-import { type BuildEvent, type BuiltSite, buildEvents, buildSite } from "../src/site-build/run.js";
+import { buildEvents, buildSite } from "../src/site-build/run.js";
+import type { BuildEvent, BuiltSite } from "../src/site-build/types.js";
 
 // Timeouts (#1052): these tests load the pipeline's Node resources (Tailwind, the image codecs, the
 // fonts) and build sites with them, which takes seconds alone and several times that on a busy

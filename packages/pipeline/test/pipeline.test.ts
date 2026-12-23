@@ -9,7 +9,8 @@ import { loadNodeResources } from "../src/node-resources.js";
 import { createPipeline, type Pipeline, type PipelineEvent } from "../src/pipeline.js";
 import { PREVIEW_STYLESHEET } from "../src/preview-stylesheet.js";
 import type { PipelineResources } from "../src/resources.js";
-import { type BuiltSite, buildSite } from "../src/site-build/run.js";
+import { buildSite } from "../src/site-build/run.js";
+import type { BuiltSite } from "../src/site-build/types.js";
 import { headerOf } from "./built-header.js";
 
 // Timeouts (#1052): these tests load the pipeline's Node resources (Tailwind, the image codecs, the

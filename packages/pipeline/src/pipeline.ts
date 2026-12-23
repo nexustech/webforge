@@ -3,15 +3,15 @@ import type { ComponentLibrary } from "@webforge/site-components";
 import { createStyleCompiler } from "./css.js";
 import { createMemoryImageCache } from "./memory-image-cache.js";
 import type { PipelineResources } from "./resources.js";
-import {
-  type BuildCaches,
-  type BuildEvent,
-  type BuildMode,
-  type BuiltSite,
-  buildEvents,
-  type OutputOptions,
-  type PictureOnly,
-} from "./site-build/run.js";
+import { buildEvents } from "./site-build/run.js";
+import type {
+  BuildCaches,
+  BuildEvent,
+  BuildMode,
+  BuiltSite,
+  OutputOptions,
+  PictureOnly,
+} from "./site-build/types.js";
 import type { RunsCode } from "./site-code.js";
 
 /** What a pipeline's build goes through: the stages of {@link BuildEvent}, then the site. */

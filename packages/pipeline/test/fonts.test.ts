@@ -8,7 +8,8 @@ import { type CatalogueFont, FONT_CATALOGUE, type FontFace, fontFacesFor } from 
 import { beforeAll, describe, expect, it } from "vitest";
 import { loadNodeResources } from "../src/node-resources.js";
 import type { PipelineResources } from "../src/resources.js";
-import { BuildError, buildSite } from "../src/site-build/run.js";
+import { buildSite } from "../src/site-build/run.js";
+import { BuildError } from "../src/site-build/types.js";
 
 // Timeouts (#1052): these tests load the pipeline's Node resources (Tailwind, the image codecs, the
 // fonts) and build sites with them, which takes seconds alone and several times that on a busy

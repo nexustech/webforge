@@ -9,7 +9,7 @@ import { scaledTestTimeout } from "@webforge/test-utils/vitest";
 import { describe, expect, it } from "vitest";
 import { loadNodeResources } from "../src/node-resources.js";
 import { createPipeline } from "../src/pipeline.js";
-import type { BuiltSite } from "../src/site-build/run.js";
+import type { BuiltSite } from "../src/site-build/types.js";
 
 describe("security review servers-2: preview of an untrusted site's scripts", () => {
   it(

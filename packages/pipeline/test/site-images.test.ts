@@ -7,7 +7,8 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { createMemoryImageCache } from "../src/memory-image-cache.js";
 import { loadNodeResources } from "../src/node-resources.js";
 import type { PipelineResources } from "../src/resources.js";
-import { type BuildEvent, type BuiltSite, buildSite } from "../src/site-build/run.js";
+import { buildSite } from "../src/site-build/run.js";
+import type { BuildEvent, BuiltSite } from "../src/site-build/types.js";
 import { headerOf } from "./built-header.js";
 
 // Timeouts (#1052): these tests load the pipeline's Node resources (Tailwind, the image codecs, the
