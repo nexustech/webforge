@@ -199,14 +199,14 @@ describe("exportReport", () => {
     const report = exportReport(
       {
         ...exported,
-        warnings: [{ code: "element-left-out", page: "index", detail: "" }],
+        warnings: [{ code: "item-left-out", page: "index", detail: "" }],
         warningCount: 1,
       },
       bakery(),
     );
 
     expect(report.issues).toEqual([
-      "On “Home”, an element this version of Webforge can’t show was left out.",
+      "On “Home”, an item this version of Webforge can’t show was left out.",
     ]);
   });
 

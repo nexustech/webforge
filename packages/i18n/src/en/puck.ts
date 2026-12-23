@@ -29,7 +29,7 @@ export const puck = {
   // names: a category of the Add panel, the app's own word
   "puck.add.expandCategory": "Expand {title}",
   "puck.add.otherCategory": "Other",
-  "puck.canvas.unknownElement": "This element can’t be shown ({type})",
+  "puck.canvas.unknownElement": "This version of {appName} can’t show this item.",
   "puck.field.readOnly": "Read-only",
   "puck.field.listItem": "Item {index}",
   "puck.field.listItemDuplicate": "Duplicate",

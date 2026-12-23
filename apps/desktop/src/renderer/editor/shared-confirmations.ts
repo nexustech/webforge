@@ -2,6 +2,7 @@ import type { CanvasEngine } from "@webforge/engine";
 import { plural, t } from "@webforge/i18n";
 import type { CollectionId, SharedSectionId } from "@webforge/model";
 import { collectionById, collectionItems, removeNode } from "@webforge/model";
+import { componentLabel } from "@webforge/site-components";
 import {
   dropHeld,
   historyCommandMindingQuestions,
@@ -160,7 +161,7 @@ export function confirmSharedRemovals(
           return;
         }
         const type = edit.componentType ?? "";
-        const item = session.library.components[type]?.label ?? type;
+        const item = componentLabel(session.library.components, type);
         void confirmShared(session, siteWide, "delete", item, place).then((confirmed) => {
           const now = session.history.document.getState();
           if (confirmed) {

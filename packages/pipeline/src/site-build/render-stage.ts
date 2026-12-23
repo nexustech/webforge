@@ -87,7 +87,7 @@ export async function* renderStage(
     const { context, regions, warnings } = pageRender(renderSite, page, prefix, files);
     // An element of a component this list lacks is left out, and said so on its page (#2158).
     const unknown: BuildWarning[] = [];
-    const leftOut = () => unknown.push({ code: "element-left-out", page: page.path, detail: "" });
+    const leftOut = () => unknown.push({ code: "item-left-out", page: page.path, detail: "" });
     // The one static renderer (ADR 0005), whose render functions the canvas draws with too. The
     // page's warnings are found as it's drawn.
     const drawn = renderPage(regions, library, context, leftOut);

@@ -194,14 +194,16 @@ export function componentDetail(
 
 /**
  * The catalogue as an MCP resource (AIB-1): every type AI apps may add, in full, by type. Read
- * once by an app that reads resources, rather than asking `components` type by type.
+ * once by an app that reads resources, rather than asking `components` type by type. The open
+ * site's list answers it, its own components included; with no site open, the built-in list does
+ * (#2158).
  */
 export const CATALOGUE_RESOURCE = {
   uri: CATALOGUE_URI,
   name: "catalogue",
   title: "The component catalogue",
   description:
-    "Every section and element type an AI app may add, by type (components): its place, label, category, own fields (kind, label, help, JSON Schema of the value; a slot's types), the shared styling fields it has by name, presets and defaults, as addNode and updateFields take them. The shared styling fields are defined once, in styleFields, and the value schemas many fields share, such as a link's, in valueSchemas: a field's schema names one with a $ref into this resource.",
+    "Every section and element type an AI app may add to the site open in the app, its own components included (with no site open, the app's built-in ones), by type (components): its place, label, category, own fields (kind, label, help, JSON Schema of the value; a slot's types), the shared styling fields it has by name, presets and defaults, as addNode and updateFields take them. The shared styling fields are defined once, in styleFields, and the value schemas many fields share, such as a link's, in valueSchemas: a field's schema names one with a $ref into this resource.",
   mimeType: "application/json",
 } as const;
 

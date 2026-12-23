@@ -3,6 +3,7 @@ import { plural, t } from "@webforge/i18n";
 import { catalogueOf, menuLinksToSections as linksToSections } from "@webforge/site-components";
 import { type ReactNode, useEffect, useMemo } from "react";
 import type { EditorSession } from "../editor-session.js";
+import { selectedCantShow } from "../field-target.js";
 import { breakpointOf, DEVICES } from "../responsive-value.js";
 import { useComponents, useDocument, useUi } from "../use-document.js";
 import { createEditPanelController } from "./edit-panel-controller.js";
@@ -81,6 +82,8 @@ export function EditPanelHost({
     (site) => panelSlice(site, library, { pageId, nodeId }, advanced),
     (a, b) => sameSlice(a, b, library),
   );
+  // An element of a component the site's list lacks: nothing to edit, and the panel says why (#2158).
+  const cantShow = useDocument(session, (site) => selectedCantShow(site, library, pageId, nodeId));
   // The theme the section's overlay warning checks its text against (2.26).
   const theme = useDocument(session, (site) => site.theme);
   // Whether the Header offers *Highlight the section in view* (5.10b).
@@ -112,6 +115,16 @@ export function EditPanelHost({
         className="flex h-full items-center justify-center p-4 text-center text-xs text-muted-foreground"
       >
         {plural("editPanel.several", others.length + 1)}
+      </p>
+    );
+  }
+  if (target === undefined && cantShow) {
+    return (
+      <p
+        role="status"
+        className="flex h-full items-center justify-center p-4 text-center text-xs text-muted-foreground"
+      >
+        {t("editPanel.cantShow")}
       </p>
     );
   }

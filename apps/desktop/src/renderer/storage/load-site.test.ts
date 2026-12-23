@@ -89,6 +89,33 @@ describe("loadSite", () => {
     expect(loaded.saved).toBe(loaded.site);
   });
 
+  it("keeps an element of a component the list lacks as the file has it (#2158)", async () => {
+    const home = site.pages[site.homePageId];
+    if (home === undefined) throw new Error("No home page");
+    const unknown = {
+      type: "MadeUpGallery",
+      props: {
+        id: "gone",
+        intro: '<p>Hi<img src=x onerror="y()"></p>',
+        content: [{ type: "Text", props: { id: "inside", text: "<p>Inside</p>" } }],
+      },
+    };
+    const newer = {
+      ...site,
+      pages: { ...site.pages, [home.id]: { ...home, doc: { ...home.doc, content: [unknown] } } },
+    };
+
+    const loaded = await loadSite(
+      project(summary, { status: "ok", site: newer }),
+      () => starter,
+      () => siteLibrary,
+    );
+
+    if (loaded.kind !== "file") throw new Error("Not loaded from the file");
+    // Not cleaned by fields this version doesn't know: the newer version reads it as it wrote it.
+    expect(loaded.site.pages[home.id]?.doc.content).toEqual([unknown]);
+  });
+
   it("remembers the open site's session for the calls that change it, and none without a site (R6)", async () => {
     await loadSite(
       project(summary, { status: "ok", site }),

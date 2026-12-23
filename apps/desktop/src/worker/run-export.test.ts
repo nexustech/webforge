@@ -199,7 +199,7 @@ describe("runExport", () => {
 
     expect(outcome.type).toBe("exported");
     expect(outcome.type === "exported" ? outcome.warnings : []).toContainEqual({
-      code: "element-left-out",
+      code: "item-left-out",
       page: "index",
       detail: "",
     });

@@ -1014,9 +1014,7 @@ describe("buildSite: checks (X5)", () => {
 
     const result = await buildSite(site, siteLibrary, resources);
 
-    expect(result.report.warnings).toEqual([
-      { code: "element-left-out", page: "index", detail: "" },
-    ]);
+    expect(result.report.warnings).toEqual([{ code: "item-left-out", page: "index", detail: "" }]);
     expect(text(result, "index.html")).toContain("Still here");
     expect(text(result, "index.html")).not.toContain("NoSuchComponent");
   });

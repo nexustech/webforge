@@ -139,6 +139,9 @@ export const site = {
     "Only a shared section can be pasted as a linked copy: use Paste for this one.",
   "site.clipboard.cantPaste":
     "That {item} can't go here: select a place that takes it, then paste.",
+  // A copied item of a component this site's list lacks, as from a newer version (#2158).
+  "site.clipboard.cantShow":
+    "This version of {appName} can’t show that item: paste it in the version it came from.",
   "site.clipboard.sharedRegion":
     "The {item} is on every page, so it can't be copied or cut: copy its elements instead.",
   "site.clipboard.copyFailed": "{appName} couldn't copy that. Try again.",

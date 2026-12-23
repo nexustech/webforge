@@ -1,4 +1,4 @@
-import { plural } from "@webforge/i18n";
+import { plural, refusal } from "@webforge/i18n";
 import {
   type CopiedElements,
   copiedNodeId,
@@ -1164,3 +1164,21 @@ function heading(section: NodeDoc): NodeDoc {
   if (first === undefined) throw new Error("empty section");
   return first;
 }
+
+describe("pasting an item this version can't show (#2158)", () => {
+  it("refuses it, saying why in words, never its type", async () => {
+    const session = sessionWith();
+    const notify = vi.fn();
+    const clipboard = fakeClipboard({
+      status: "elements",
+      elements: { nodes: [{ type: "LeakedTypeName", props: { id: "gone" } }], media: [] },
+      missingImages: 0,
+    });
+
+    expect(await pasteElements(session, clipboard, notify)).toBe(false);
+
+    expect(notify).toHaveBeenCalledWith(refusal("site.clipboard.cantShow"));
+    expect(JSON.stringify(notify.mock.calls)).not.toContain("LeakedTypeName");
+    expect(labels(session)).toEqual([]);
+  });
+});

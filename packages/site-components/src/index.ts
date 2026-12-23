@@ -45,6 +45,7 @@ export { catalogueOf } from "./catalogue-of.js";
 export { hasElementRoot } from "./column-form.js";
 export type { ComponentDef, ComponentLibrary, ThemeControl } from "./component-def.js";
 export { fieldsHiddenBy, libraryFields } from "./component-def.js";
+export { componentLabel } from "./component-label.js";
 export { consentBannerHtml } from "./consent-banner.js";
 export { videoEmbed } from "./embed.js";
 export { acceptsFieldValue, MAX_TEXT_LENGTH } from "./field-values.js";

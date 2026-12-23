@@ -181,6 +181,11 @@ export const canvas = {
   // While several elements are selected (1.31).
   "editPanel.several.one": "{count} element selected",
   "editPanel.several.other": "{count} elements selected",
+  // An element or section of a component the site's list lacks, as from a newer version (#2158):
+  // named in words, never by its type.
+  "canvas.cantShow.name": "Item that can’t be shown",
+  "editPanel.cantShow":
+    "This version of {appName} can’t show this item, so there’s nothing in it to edit. It’s kept in your site, as it was.",
   // A Hero that opens its page leads to the Header's Background, set for every page (HH-1).
   "editPanel.headerBackground": "Header",
   "editPanel.headerBackground.own": "The Header has a band of its own above this section.",

@@ -8,7 +8,7 @@ import {
   type PageDoc,
   type SharedSectionsDoc,
 } from "@webforge/model";
-import type { ComponentLibrary, FieldDef } from "@webforge/site-components";
+import { type ComponentLibrary, componentLabel, type FieldDef } from "@webforge/site-components";
 
 /** The shared section a linked copy shows (F-ED-23), if the site has it. */
 function sharedOf(node: NodeDoc, shared: SharedSectionsDoc) {
@@ -36,7 +36,7 @@ export function elementKind(
   shared: SharedSectionsDoc = {},
 ): string {
   const shown = sharedOf(node, shared)?.section ?? node;
-  return library.components[shown.type]?.label ?? shown.type;
+  return componentLabel(library.components, shown.type);
 }
 
 /**
@@ -94,10 +94,8 @@ function ownName(
       : [...pages.map((page) => page.content), layout]
           .map((nodes) => findNode(nodes, (n) => n.props.id === id))
           .find(Boolean);
-  const component =
-    edit.componentType === null ? undefined : library.components[edit.componentType];
   return quotedName(
-    component?.label ?? edit.componentType ?? "",
+    edit.componentType === null ? "" : componentLabel(library.components, edit.componentType),
     node === undefined ? undefined : givenElementName(node, shared),
   );
 }

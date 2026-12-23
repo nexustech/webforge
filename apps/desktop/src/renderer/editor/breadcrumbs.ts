@@ -1,6 +1,6 @@
 import { t } from "@webforge/i18n";
 import { copiedNodeId, eachNode, type NodeDoc, type PageId, type SiteDoc } from "@webforge/model";
-import type { ComponentLibrary } from "@webforge/site-components";
+import { type ComponentLibrary, componentLabel } from "@webforge/site-components";
 import { sharedRegionOf, shownLayout } from "./shared-layout.js";
 import { copySelection } from "./shared-sections.js";
 
@@ -19,7 +19,7 @@ function pathTo(nodes: readonly NodeDoc[], id: string): NodeDoc[] | undefined {
 function nameOf(node: NodeDoc, library: ComponentLibrary): string {
   const own = node.props.layerName;
   if (typeof own === "string" && own.trim() !== "") return own;
-  return library.components[node.type]?.label ?? node.type;
+  return componentLabel(library.components, node.type);
 }
 
 /**

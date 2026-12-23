@@ -1,0 +1,78 @@
+// @vitest-environment happy-dom
+import { cleanup, render, screen } from "@testing-library/react";
+import { t } from "@webforge/i18n";
+import type { NodeDoc } from "@webforge/model";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { starterSite } from "../../shared/starter-site.js";
+import { sessionWith } from "../testing/fixtures.js";
+import { selectionPath } from "./breadcrumbs.js";
+import { deleteSelected } from "./bulk-layers.js";
+import { EditPanelHost } from "./editing/EditPanelHost.js";
+import { currentPage } from "./editor-session.js";
+import { pageLayers } from "./layers.js";
+
+// A section of a component the site's list lacks (#2158), as a newer version may have written:
+// named in words wherever the editor names it, never by its type, and kept whole.
+
+afterEach(cleanup);
+
+/** A type no version has: the test fails if it shows anywhere. */
+const LEAKED = "LeakedTypeName";
+
+/** The section, with values and an element in a slot, as only the newer version knows them. */
+const unknown: NodeDoc = {
+  type: LEAKED,
+  props: {
+    id: "gone",
+    photos: 12,
+    caption: "Our cakes",
+    content: [{ type: "Heading", props: { id: "inside", text: "Inside it" } }],
+  },
+};
+
+/** The starter site with {@link unknown} after its first section, selected. */
+function setup() {
+  const site = starterSite();
+  site.pages[site.homePageId]?.doc.content.push(structuredClone(unknown));
+  const session = sessionWith(site);
+  session.select("gone");
+  return session;
+}
+
+const NAME = t("canvas.cantShow.name");
+
+describe("an item of a component the list lacks (#2158)", () => {
+  it("is named in words in Layers and the breadcrumbs", () => {
+    const session = setup();
+    const site = session.history.document.getState();
+    const { pageId } = session.ui.getState();
+
+    const layer = pageLayers(site, pageId, session.library).find((each) => each.id === "gone");
+    expect(layer?.kind).toBe(NAME);
+    expect(JSON.stringify(layer)).not.toContain(LEAKED);
+    const crumbs = selectionPath(site, pageId, "gone", session.library);
+    expect(crumbs.at(-1)?.label).toBe(NAME);
+    expect(JSON.stringify(crumbs)).not.toContain(LEAKED);
+  });
+
+  it("has the Edit panel say why there's nothing to edit", () => {
+    const session = setup();
+    render(<EditPanelHost session={session} flush={vi.fn()} />);
+
+    expect(screen.getByRole("status").textContent).toBe(t("editPanel.cantShow"));
+    expect(document.body.textContent).not.toContain(LEAKED);
+  });
+
+  it("is deleted as one undo step named in words, and the undo brings it back whole", () => {
+    const session = setup();
+    const before = structuredClone(currentPage(session)?.doc.content);
+
+    expect(deleteSelected(session)).toEqual({});
+    expect(currentPage(session)?.doc.content.some((node) => node.type === LEAKED)).toBe(false);
+    expect(session.history.entries().at(-1)?.label).toBe(t("history.deleted", { item: NAME }));
+
+    session.history.undo();
+    // Its values and the element in its slot, as they were.
+    expect(currentPage(session)?.doc.content).toEqual(before);
+  });
+});

@@ -686,7 +686,7 @@ export function hoveredSize(document: Document, id: string): string | undefined 
  * is edited). Every action is one step, reaching the history through the usual edit path.
  */
 export function QuickActionBar({
-  label,
+  label: puckLabel,
   children,
   parentAction,
   isLocked,
@@ -702,6 +702,13 @@ export function QuickActionBar({
   };
   // Puck also draws a hovered element's bar: only its name chip shows there (SP-1).
   const selected = usePuck((state) => id !== null && state.selectedItem?.props.id === id);
+  // Puck names an element of a component the list lacks by its type: the bar names it in words
+  // instead (#2158), as Layers does.
+  const cantShow = usePuck((state) => {
+    const item = id === null ? undefined : state.getItemById(id);
+    return item !== undefined && state.config.components[item.type] === undefined;
+  });
+  const label = cantShow ? t("canvas.cantShow.name") : puckLabel;
   const [size, setSize] = useState<string | undefined>(undefined);
   // Pressing one of the bar's buttons leaves the focus where it is, as toolbars do: in text being
   // edited, whose format menu (in this bar) would otherwise close on the press, the bar shrinking so

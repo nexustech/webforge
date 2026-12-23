@@ -382,6 +382,11 @@ export async function pasteElements(
   if (allowed.left > 0) notify(pluralRefusal("site.clipboard.advancedLeftOut", allowed.left));
   const { nodes } = allowed;
   const [first] = nodes;
+  // One the site's list lacks has no place it may go, and no name but words (#2158).
+  if (nodes.some((node) => session.library.components[node.type] === undefined)) {
+    notify(refusal("site.clipboard.cantShow"));
+    return false;
+  }
   const page = currentPage(session);
   const ui = session.ui.getState();
   if (first === undefined || page === undefined || nodes.length > MAX_COPIED_NODES) {
