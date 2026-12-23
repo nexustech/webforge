@@ -34,6 +34,21 @@ describe("sentences built from pieces in code (#1754)", () => {
     expect(findPieces(source, "a.tsx").every(failsPieces)).toBe(true);
   });
 
+  it("fails a refusal or a disabled control's reason joined to other text, as t's (#2033)", () => {
+    const source = [
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: source text the check reads, with its template.
+      'notify(`${refusal("bulk.full")} ${detail}`);',
+      'const zip = refusal("site.zip.ownFile") + " " + name;',
+      'const count = <p>{pluralRefusal("assistant.review.refused", n)}: {name}</p>;',
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: source text the check reads, with its template.
+      'const why = `${reason("editor.undo.none")}.`;',
+      'const held = pluralReason("form.held.tooLong", 40, { label }) + suffix;',
+      'const alone = <p>{refusal("layers.dropNotAllowed", { item })}</p>;',
+    ].join("\n");
+
+    expect(piecesIn(source)).toEqual(["1 template", "2 plus", "3 jsx", "4 template", "5 plus"]);
+  });
+
   it("passes the lookalikes: a message alone, beside an element, and joins that aren't lists", () => {
     const source = [
       // biome-ignore lint/suspicious/noTemplateCurlyInString: source text the check reads, with its template.

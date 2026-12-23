@@ -1,4 +1,4 @@
-import { t } from "@webforge/i18n";
+import { refusal, t } from "@webforge/i18n";
 import { anchorFrom, type NodeAdvanced, type SiteDoc, siteToSnapshot } from "@webforge/model";
 import { appearanceClassGroups } from "@webforge/site-components";
 import type { EditorSession } from "../editor/editor-session.js";
@@ -158,7 +158,7 @@ export async function moveLookToCss(session: StylesheetSession, api: ItemCssApi)
   const { pageId } = session.ui.getState();
   const site = session.history.document.getState();
   const groups = appearanceClassGroups(target.node.props);
-  if (groups.length === 0) return { refused: t("stylesheet.move.nothing") };
+  if (groups.length === 0) return { refused: refusal("stylesheet.move.nothing") };
   const answer = await api.itemHtml({
     snapshot: siteToSnapshot(site, new Map()),
     sizes: {},
@@ -173,7 +173,7 @@ export async function moveLookToCss(session: StylesheetSession, api: ItemCssApi)
   const movable = groups.filter((group) =>
     split(group.classes).every((name) => onElement.has(name)),
   );
-  if (movable.length === 0) return { refused: t("stylesheet.move.inside") };
+  if (movable.length === 0) return { refused: refusal("stylesheet.move.inside") };
   const classes = [...new Set(movable.flatMap((group) => split(group.classes)))];
   const compiled = await api.classCss(site.theme, classes);
   if (compiled.status === "failed") return { refused: t("stylesheet.move.failed") };

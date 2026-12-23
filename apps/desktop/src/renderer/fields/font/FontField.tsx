@@ -7,7 +7,7 @@ import {
   Picker,
   type PickerItem,
 } from "@webforge/editor-ui";
-import { isMessageKey, type MessageKey, plural, reason, t } from "@webforge/i18n";
+import { isMessageKey, type MessageKey, plural, reason, refusal, t } from "@webforge/i18n";
 import { type FontRef, fontRefSchema } from "@webforge/model";
 import { FONT_CATALOGUE, previewFileOf } from "@webforge/themes";
 import { DownloadIcon } from "lucide-react";
@@ -50,12 +50,12 @@ type Browse =
 /** What the field says under its button: a download under way, or why one didn't happen. */
 type Status = { readonly downloading: string } | { readonly problem: string } | null;
 
-/** Why a download failed, in words, naming the font: nothing changed. */
-const DOWNLOAD_PROBLEMS: Readonly<
-  Record<"offline" | "not-allowed" | "damaged" | "unknown", MessageKey>
-> = {
+/**
+ * Why a download failed, in words, naming the font: nothing changed. A font its licence keeps out
+ * isn't a failure but a refusal, made with `refusal` (#2033).
+ */
+const DOWNLOAD_PROBLEMS: Readonly<Record<"offline" | "damaged" | "unknown", MessageKey>> = {
   offline: "fonts.download.offline",
-  "not-allowed": "fonts.download.notAllowed",
   damaged: "fonts.download.damaged",
   unknown: "fonts.download.unknown",
 };
@@ -168,7 +168,13 @@ export function FontField({
     setStatus({ downloading: font.family });
     const result = await downloaded(fonts, font.id);
     if (result.status === "failed") {
-      setStatus({ problem: t(DOWNLOAD_PROBLEMS[result.reason], { name: font.family }) });
+      const name = font.family;
+      setStatus({
+        problem:
+          result.reason === "not-allowed"
+            ? refusal("fonts.download.notAllowed", { name })
+            : t(DOWNLOAD_PROBLEMS[result.reason], { name }),
+      });
       return;
     }
     const added = result.font;

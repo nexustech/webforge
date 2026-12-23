@@ -1,5 +1,5 @@
 import { Button, WithTooltip } from "@webforge/editor-ui";
-import { plural, t } from "@webforge/i18n";
+import { plural, pluralRefusal, t } from "@webforge/i18n";
 import { useId } from "react";
 import type { ReplyUndo } from "./reply-undo.js";
 
@@ -101,7 +101,7 @@ export function ReviewCard({
       {refused.length === 0 ? null : (
         <div>
           <p className="m-0 text-muted-foreground">
-            {plural("assistant.review.refused", refused.length)}
+            {pluralRefusal("assistant.review.refused", refused.length)}
           </p>
           <ul className="m-0 list-none p-0 text-muted-foreground">
             {refused.map((change, index) => (

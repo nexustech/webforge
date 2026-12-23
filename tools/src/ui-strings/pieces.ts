@@ -1,8 +1,8 @@
 // With `--pieces <folder>`, `pnpm ui-strings` also fails on a sentence built from pieces in code
 // (#1754), which no translation can reorder:
 //
-// - a template literal that puts a message (`t()`, `plural()` or `template()`) beside other text or
-//   another value: `${t("a")} ${t("b")}`, `${t("label")}:`;
+// - a template literal that puts a message (`t()`, `plural()`, `template()`, a `reason()` or a
+//   `refusal()`) beside other text or another value: `${t("a")} ${t("b")}`, `${t("label")}:`;
 // - a `+` that joins a message to text or to another message;
 // - a JSX element whose own children put a message beside another, or beside text with a letter or
 //   a mark in it: `{t("you")}: `;
@@ -18,8 +18,20 @@ import { escapeComment, reasonNear } from "@webforge/tools/ui-strings/catalogue"
 import { isClassCheckedFile } from "@webforge/tools/ui-strings/class-rules";
 import { type AstNode, isNode, parsed, walkAll } from "@webforge/tools/ui-strings/syntax";
 
-/** The calls that give a message of the catalogue. */
-const MESSAGE_CALLS: ReadonlySet<string> = new Set(["t", "plural", "template"]);
+/**
+ * The calls that give a message of the catalogue: `t` and `plural`, and those that give one as a
+ * disabled control's reason (`reason`, `pluralReason`, #1796) or as a refusal (`refusal`,
+ * `pluralRefusal`, #2033), which are messages all the same.
+ */
+const MESSAGE_CALLS: ReadonlySet<string> = new Set([
+  "t",
+  "plural",
+  "template",
+  "reason",
+  "pluralReason",
+  "refusal",
+  "pluralRefusal",
+]);
 
 /** What `.join()` joins a list a person reads with: `formatList` does it for the language. */
 const LIST_JOINS: ReadonlySet<string> = new Set([", ", " and ", " or ", ", and ", ", or "]);
@@ -38,7 +50,7 @@ export type PiecesViolation = {
   readonly escaped?: string;
 };
 
-/** Whether `node` is a call that gives a message: `t("key")`, `plural(base, n)`. */
+/** Whether `node` is a call that gives a message: `t("key")`, `plural(base, n)`, `refusal("key")`. */
 function isMessageCall(node: unknown): boolean {
   return (
     isNode(node) &&

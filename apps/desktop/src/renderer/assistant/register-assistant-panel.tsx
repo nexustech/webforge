@@ -88,6 +88,8 @@ export function registerAssistantPanel(options: AssistantPanelOptions): Assistan
         onOpenLink={(href, replyId) =>
           void model.openLink(replyId, href).then((status) => {
             // Opened in the browser, which says so itself; otherwise a word why not.
+            // `assistant.link.refused` is a refusal, held to UR-11 in `REFUSAL_KEYS`; `failed` is an
+            // error, so this stays `t` (#2033).
             if (status !== "opened") toast(t(`assistant.link.${status}`));
           })
         }

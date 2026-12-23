@@ -1,5 +1,5 @@
 import { toast } from "@webforge/editor-ui";
-import { reason, t } from "@webforge/i18n";
+import { reason, refusal, t } from "@webforge/i18n";
 import type { KeptCopyInfo, SaveKeptCopyResult } from "../../shared/ipc/project.js";
 import { callMain } from "../call-main.js";
 import type { WindowContext } from "../editor/areas.js";
@@ -15,11 +15,9 @@ function tell(result: SaveKeptCopyResult): void {
     });
   } else if (result.status === "failed") {
     toast.error(
-      t(
-        result.reason === "open-site"
-          ? "site.keptCopy.saveOverOpenSite"
-          : "site.keptCopy.saveFailed",
-      ),
+      result.reason === "open-site"
+        ? refusal("site.keptCopy.saveOverOpenSite")
+        : t("site.keptCopy.saveFailed"),
     );
   }
 }
