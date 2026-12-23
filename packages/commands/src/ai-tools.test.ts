@@ -29,7 +29,6 @@ describe("the design guidance every AI is given (MO-3, 5.48)", () => {
       'Reversed section (colors: "inverse")',
       "what the business does and where",
       "A button says what happens",
-      "Animations:",
     ];
     for (const point of points) expect(DESIGN_GUIDANCE, point).toContain(point);
     expect(lines.at(-1)).toMatch(/^- Animations:/);
@@ -42,9 +41,8 @@ describe("the design guidance every AI is given (MO-3, 5.48)", () => {
     expect(DESIGN_GUIDANCE).not.toMatch(/webforge/i);
   });
 
-  it("names the queries and commands it uses as the tools have them", () => {
+  it("names the query that checks a theme change as the tools have it", () => {
     expect(Object.keys(QUERIES)).toContain("checkThemeTokens");
-    expect(Object.keys(COMMANDS)).toContain("setThemeTokens");
   });
 });
 

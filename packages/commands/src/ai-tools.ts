@@ -71,8 +71,8 @@ export const DESIGN_GUIDANCE = [
 
 /**
  * What an AI app is told on connecting, as the MCP server's `instructions` (DG-1, 5.49): the rule
- * for facts it wasn't given and the design guidance, in the build prompt's order, so an app that
- * never uses the prompt is told both. Made from the same two constants, never a copy.
+ * for facts it wasn't given and the design guidance, so an app that never uses the build prompt is
+ * told both. The prompt carries the same text, for an app that doesn't read `instructions`.
  */
 export const AI_APP_INSTRUCTIONS = `${EXAMPLES_RULE}\n${DESIGN_GUIDANCE}`;
 

@@ -121,7 +121,7 @@ export function createMcpServer(
   ask: McpAsk,
   progressEveryMs = PROGRESS_EVERY_MS,
 ): Server {
-  return serve(info, app, ask, TOOLS, false, true, progressEveryMs);
+  return serve(info, app, ask, TOOLS, false, AI_APP_INSTRUCTIONS, progressEveryMs);
 }
 
 /**
@@ -131,13 +131,22 @@ export function createMcpServer(
  */
 export function createAssistantMcpServer(info: McpServerInfo, ask: McpAsk, stage?: string): Server {
   // No instructions: the assistant reads the same rule and guidance in its system text (SYSTEM_TEXT).
-  return serve(info, assistantApp(), ask, ASSISTANT_TOOLS, true, false, PROGRESS_EVERY_MS, stage);
+  return serve(
+    info,
+    assistantApp(),
+    ask,
+    ASSISTANT_TOOLS,
+    true,
+    undefined,
+    PROGRESS_EVERY_MS,
+    stage,
+  );
 }
 
 /**
- * A server for `app` with `tools`, its commands' undo steps told to it when `steps`, and the rule
- * on examples and the design guidance as its `instructions` when `guided` (DG-1, 5.49): an AI app
- * reads them on connecting, whether or not it uses the build prompt.
+ * A server for `app` with `tools`, its commands' undo steps told to it when `steps`, and
+ * `instructions` given to each app on connecting (DG-1, 5.49), whether or not it uses the build
+ * prompt.
  */
 function serve(
   info: McpServerInfo,
@@ -145,7 +154,7 @@ function serve(
   ask: McpAsk,
   tools: readonly ToolDef[],
   steps: boolean,
-  guided: boolean,
+  instructions: string | undefined,
   progressEveryMs: number,
   /** The reply whose changes are held (6.9e): each request goes to its draft of the site. */
   stage?: string,
@@ -153,7 +162,7 @@ function serve(
   const held = stage === undefined ? {} : { stage };
   const server = new Server(info, {
     capabilities: { tools: {}, resources: {}, prompts: {} },
-    ...(guided ? { instructions: AI_APP_INSTRUCTIONS } : {}),
+    ...(instructions === undefined ? {} : { instructions }),
   });
   // The SDK reports a transport's or handler's errors here; they may quote a request.
   server.onerror = () => undefined;
