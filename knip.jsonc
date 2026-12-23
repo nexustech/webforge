@@ -16,9 +16,10 @@
       "entry": ["src/worker/export-worker.ts", "src/preload/help.ts", "src/renderer/help/main.tsx"],
       // Imported by @webforge/publish, which is bundled from source. Listed as a dependency so
       // electron-vite keeps it external and electron-builder packages it (ADR 0006). better-sqlite3
-      // is listed for the same reason, as @webforge/storage imports it (ADR 0003), and a test
-      // imports it, so knip finds it in use.
-      "ignoreDependencies": ["ssh2"],
+      // is listed for the same reason, as @webforge/storage imports it (ADR 0003), with its types;
+      // the app's own code no longer imports it, its tests reading files through
+      // @webforge/storage/testing (#2614).
+      "ignoreDependencies": ["ssh2", "better-sqlite3", "@types/better-sqlite3"],
       // A system tool on macOS and Linux: a test makes a named pipe with it (R13b).
       "ignoreBinaries": ["mkfifo"]
     },
