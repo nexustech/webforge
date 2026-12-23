@@ -15,6 +15,7 @@ import { callMain } from "../call-main.js";
 import type { CodeDecision } from "../editor/code-trust.js";
 import { disposers } from "../editor/disposers.js";
 import type { EditorSession } from "../editor/editor-session.js";
+import { createGenerations } from "../editor/generations.js";
 import { showElement } from "../editor/show-element.js";
 import { reportFailure } from "../log.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
@@ -153,6 +154,15 @@ export function registerPreviewCommands(
   };
 
   let following: (() => void) | undefined;
+
+  // Each run of Preview on Phone… sets its dialog until the dialog closes or the command runs again
+  // (#2581): a run the person closed on, or one a later run overtook, shows nothing in the opening
+  // after. It's closed in two places (the window's dialogs, and its own), so its change to closed
+  // ends the run here.
+  const phoneRuns = createGenerations(phone);
+  const stopEndingRuns = phone.subscribe((now, before) => {
+    if (now.status === "closed" && before.status !== "closed") phoneRuns.end();
+  });
 
   // Stop Phone Preview (3.2): registered while a phone can open the preview, so the title bar
   // shows it is on, and in the File menu; it stops only the phone's listener. Show Phone Preview…
@@ -326,27 +336,29 @@ export function registerPreviewCommands(
       run: () =>
         afterCode(() => {
           follow();
-          phone.setState({ status: "starting" }, true);
+          phoneRuns.end();
+          const set = phoneRuns.setter();
+          set.replace({ status: "starting" });
           // Logged only: the phone's dialog shows that it failed.
           void callMain(() => api.phone(sessionId(), content(), page()), {
             context: "preview.phone",
           }).then((address) => {
             if (address === undefined) {
-              if (phone.getState().status === "starting") {
-                phone.setState({ status: "failed" }, true);
-              }
+              set.replace({ status: "failed" });
               return;
             }
             // A phone can open it now, dialog open or not: the title bar says so until it stops.
             if (address.status === "ready") phoneOn(address);
-            // Closed while it started: it stays closed.
-            if (phone.getState().status === "starting") phone.setState(address, true);
+            // Closed while it started, or run again: what it answered shows in no other opening.
+            set.replace(address);
           });
         }),
     }),
   );
   return () => {
     removers.dispose();
+    stopEndingRuns();
+    phoneRuns.end();
     stopPhoneStopped();
     phoneOff();
     following?.();
