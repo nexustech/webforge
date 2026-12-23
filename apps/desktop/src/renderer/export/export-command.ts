@@ -1,5 +1,5 @@
 import { toast } from "@webforge/editor-ui";
-import { formatFileSize, plural, reason, t } from "@webforge/i18n";
+import { formatFileSize, pluralRefusal, reason, t } from "@webforge/i18n";
 import {
   DEFAULT_EXPORT_CHOICES,
   mediaItem,
@@ -205,7 +205,7 @@ export function registerExportCommand(registry: CommandRegistry, flow: ExportFlo
           const code = await flow.confirmCode(flow.site());
           if (!code.go) return;
           const gate = {
-            blocked: (count: number) => plural("siteCheck.exportBlocked", count),
+            blocked: (count: number) => pluralRefusal("siteCheck.exportBlocked", count),
             showSiteCheck: flow.showSiteCheck,
             allowListConfirmed: code.allowListConfirmed,
             catalogue: catalogueOf(flow.library()),

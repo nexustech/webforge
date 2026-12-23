@@ -1,3 +1,4 @@
+import { pluralRefusal } from "@webforge/i18n";
 import { createSite, type SiteDoc } from "@webforge/model";
 import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -19,7 +20,7 @@ describe("gateOnSiteCheck (#668)", () => {
   it("lets a site through in a mode where nothing is Must fix, and stops it in a stricter one", () => {
     const showSiteCheck = vi.fn();
     const gate = {
-      blocked: (count: number) => `Fix ${count}`,
+      blocked: (count: number) => pluralRefusal("siteCheck.publishBlocked", count),
       showSiteCheck,
       allowListConfirmed: true,
       catalogue: CATALOGUE,
@@ -31,7 +32,9 @@ describe("gateOnSiteCheck (#668)", () => {
     expect(showSiteCheck).not.toHaveBeenCalled();
 
     expect(gateOnSiteCheck(bakery(), "publish", gate)).toBe(false);
-    expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/^Fix [1-9]\d*$/));
+    expect(toast.error).toHaveBeenCalledWith(
+      expect.stringMatching(/^[1-9]\d* things? must be fixed before publishing/),
+    );
     expect(showSiteCheck).toHaveBeenCalledOnce();
   });
 
@@ -43,14 +46,16 @@ describe("gateOnSiteCheck (#668)", () => {
       settings: { ...site.settings, allowedExternalUrls: ["https://api.example.com/"] },
     };
     const gate = {
-      blocked: (count: number) => `Fix ${count}`,
+      blocked: (count: number) => pluralRefusal("siteCheck.exportBlocked", count),
       showSiteCheck: vi.fn(),
       catalogue: CATALOGUE,
     };
 
     expect(gateOnSiteCheck(allowed, "export", { ...gate, allowListConfirmed: true })).toBe(true);
     expect(gateOnSiteCheck(allowed, "export", { ...gate, allowListConfirmed: false })).toBe(false);
-    expect(toast.error).toHaveBeenCalledWith("Fix 1");
+    expect(toast.error).toHaveBeenCalledWith(
+      "1 thing must be fixed before exporting: fix it in Site Check, then export.",
+    );
   });
 
   it("checks with the catalogue it's given: the site's own components too (#2158)", () => {
@@ -62,7 +67,7 @@ describe("gateOnSiteCheck (#668)", () => {
       props: { id: "w", code: '<script src="https://cdn.example.com/widget.js"></script>' },
     });
     const gate = {
-      blocked: (count: number) => `Fix ${count}`,
+      blocked: (count: number) => pluralRefusal("siteCheck.exportBlocked", count),
       showSiteCheck: vi.fn(),
       allowListConfirmed: false,
     };

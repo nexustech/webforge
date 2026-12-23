@@ -1,5 +1,5 @@
 import type { TextSplit } from "@webforge/engine";
-import { t } from "@webforge/i18n";
+import { refusal, t } from "@webforge/i18n";
 import { pageAnchors, pastedCopies } from "@webforge/model";
 import { quotedElementName } from "./labels.js";
 import { type LayersSession, placeOf } from "./layers.js";
@@ -25,7 +25,7 @@ export function splitText(
   const place = content === undefined ? undefined : placeOf(content, split.nodeId, session.library);
   const node = place?.list[place.index];
   if (content === undefined || node === undefined) {
-    notify(t("canvas.splitText.notHere"));
+    notify(refusal("canvas.splitText.notHere"));
     return undefined;
   }
   const anchors = pageAnchors(content, site.sharedSections, shownLayout(site, ui.pageId));

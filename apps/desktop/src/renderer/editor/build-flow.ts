@@ -1,4 +1,5 @@
 import { QUIET_ACTION_TOAST, toast } from "@webforge/editor-ui";
+import type { RefusalText } from "@webforge/i18n";
 import type { SiteDoc } from "@webforge/model";
 import { blockingCount, type CheckMode, checkSite } from "@webforge/site-check";
 import type { Catalogue } from "@webforge/site-components/catalogue-data";
@@ -14,9 +15,9 @@ import { reportFailure } from "../log.js";
 type GateOptions = {
   /**
    * The toast for `count` things to fix first: "2 things must be fixed before exporting: fix them
-   * in Site Check, then export."
+   * in Site Check, then export." A listed refusal (#2033).
    */
-  readonly blocked: (count: number) => string;
+  readonly blocked: (count: number) => RefusalText;
   /** Shows the Site Check panel, where each finding has its place and, often, a *Fix*. */
   readonly showSiteCheck: () => void;
   /**
