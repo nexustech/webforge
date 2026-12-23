@@ -106,12 +106,18 @@ patchedDependencies:
 # minimatch at 11.0.9 since three advisories of 1 Dec 2026 (#1845): GHSA-cf2h-pxjq-68xw (high,
 # >=11.0.0 <=11.0.6, quadratic compile time for long wildcards), GHSA-hqmv-qgp3-jx75 (moderate,
 # >=11.0.3 <=11.0.7, a pattern cache that keeps large expansions) and GHSA-c859-jr93-m5j4
-# (moderate, >=7.4.0 <=11.0.7, escape() that matches more or less than its input). The copies at
-# 9.0.9 and 10.2.6 (development tools only) are left: 11 is outside what they ask for.
+# (moderate, >=7.4.0 <=11.0.7, escape() that matches more or less than its input), then at 11.0.10
+# since GHSA-3924-r96c-gp9w (low, 4 Dec 2026, >=11.0.6 <=11.0.9, a `__proto__` key in the options
+# that gets past its matcher cache's limit; #2774). It stays at 11.0.10, the first release with
+# the fix, rather than following the later 11.0.x patches: move it for the next advisory, not for
+# each release. glob 14 asks for minimatch ^11.0.5 itself, and the lockfile kept the 11.0.9 it had
+# resolved, so glob@14>minimatch holds its copy at the same 11.0.10, inside what it asks for. The
+# copies at 9.0.9 and 10.2.6 (development tools only) are left: 11 is outside what they ask for.
 overrides:
   happy-dom: 21.0.4
   js-beautify>glob: 14.0.6
-  editorconfig>minimatch: 11.0.9
+  editorconfig>minimatch: 11.0.10
+  glob@14>minimatch: 11.0.10
   # cross-spawn 7.0.x lets a batch file's arguments inject commands on Windows (GHSA-ghv9-86vm-4v8m,
   # critical, 1 Dec 2026), and every path asks for ^7: 7.1.0, the patched one, for those alone.
   "cross-spawn@>=7.0.0 <7.1.0": ^7.1.0
