@@ -73,6 +73,17 @@ describe("details shaped like facts (#1228, WN-3)", () => {
     expect(unknown("Mon–Fri, 7am–4pm")).toEqual(["4pm", "Mon"]);
   });
 
+  it("never takes a detail written in the style brief as known (AS-1, 5.54)", () => {
+    const site = testSite();
+    const known = settingsFactKeys({
+      ...site.settings,
+      general: { ...site.settings.general, styleBrief: "Calm, for families. Call 0113 496 0001." },
+    });
+    expect(unknownFactsIn("Ring 0113 496 0001", known).map(({ text }) => text)).toEqual([
+      "0113 496 0001",
+    ]);
+  });
+
   it("knows the site's texts, but never one marked as an example, a list item's by its id", () => {
     const site = testSite([
       testNode("Text", "own", { text: "<p>Ring 0113 496 0000</p>" }),

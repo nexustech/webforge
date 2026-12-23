@@ -97,6 +97,7 @@ export {
 } from "./components/ui/command.js";
 export { ConfirmDialog, type ConfirmDialogProps } from "./components/ui/confirm-dialog.js";
 export { CopyButton } from "./components/ui/copy-button.js";
+export { CutText } from "./components/ui/cut-text.js";
 export {
   Dialog,
   DialogCancel,

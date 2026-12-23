@@ -30,7 +30,6 @@ import {
   documentBytes,
   INSERT_BLOB,
   JSON_MIME,
-  sha256,
   UPSERT_ASSET,
   UPSERT_DOCUMENT,
 } from "./connection.js";
@@ -38,6 +37,7 @@ import { stamped } from "./content-check.js";
 import { createProjectFile, stageProjectFile, untimed, writeInPlace } from "./create-project.js";
 import { ProjectFileError, ReadOnlyProjectError, StoreWriteError } from "./errors.js";
 import { type Reclaimable, reclaimableIn } from "./give-back.js";
+import { sha256 } from "./hash.js";
 import { type AnyMetaEntry, META, type MetaName, type MetaRead, type MetaValue } from "./meta.js";
 import { FORMAT_VERSION, LIVE_SITE_VERSIONS } from "./schema.js";
 import {

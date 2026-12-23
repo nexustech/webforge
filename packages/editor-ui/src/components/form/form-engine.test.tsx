@@ -2,7 +2,7 @@
 
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { reason, t } from "@webforge/i18n";
+import { plural, reason, t } from "@webforge/i18n";
 import { useState } from "react";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { z } from "zod";
@@ -70,6 +70,16 @@ const spec: FormSpec<Values, z.infer<typeof schema>> = {
 };
 
 const initial: Values = { name: "Rosa", phone: "", open: false, service: "formspree", value: "x1" };
+
+/** The row of a list's item `id`: the button that opens and closes it. */
+function rowOf(id: string): HTMLElement {
+  const row = document.querySelector<HTMLElement>(`[data-list-row="${id}"]`);
+  if (row === null) throw new Error(`No row ${id}`);
+  return row;
+}
+
+/** Whether the row of a list's item `id` is marked at fault: its edge (#2629). */
+const marked = (id: string) => rowOf(id).closest("li")?.className.includes("border-destructive");
 
 /** The form in a host with a Save button, which reports what saving gave to `saved`. */
 function setUp(form: FormSpec<Values, z.infer<typeof schema>> = spec, start: Values = initial) {
@@ -831,7 +841,7 @@ describe("FormDialog (2.21, B4)", () => {
     }
   });
 
-  it("marks every problem a refused Save points to, one about a whole item too (#2612)", async () => {
+  it("marks every problem a refused Save points to, one about a whole item on its row (#2612, #2629)", async () => {
     type Hours = { readonly hours: readonly { id: string; opens: string; closes: string }[] };
     // A problem about the item itself, which has two fields: it doesn't say which.
     const hoursSpec: FormSpec<Hours, Hours> = {
@@ -857,8 +867,6 @@ describe("FormDialog (2.21, B4)", () => {
       toModel: (values) => values,
     };
     const onSave = vi.fn();
-    const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
-    onTestFinished(() => scrolled.mockRestore());
     render(
       <FormDialog
         open
@@ -873,14 +881,14 @@ describe("FormDialog (2.21, B4)", () => {
     await userEvent.setup({ delay: null }).click(screen.getByRole("button", { name: "Save" }));
 
     expect(onSave).not.toHaveBeenCalled();
-    const said = screen.getAllByRole("alert").map((alert) => alert.textContent);
-    expect(said).toContain(t("ui.form.fixErrors"));
-    // Once, above the fields: it doesn't say which of the item's fields, so none is marked.
-    expect(said.filter((text) => text === "These hours overlap")).toHaveLength(1);
-    expect(document.querySelectorAll('[aria-invalid="true"]')).toHaveLength(0);
-    // With nothing to focus, Save brings the problems above the fields into view.
-    await waitFor(() => expect(scrolled).toHaveBeenCalled());
-    expect(scrolled.mock.contexts.at(-1)).toHaveProperty("textContent", "These hours overlap");
+    expect(screen.getByRole("alert").textContent).toBe(t("ui.form.fixErrors"));
+    // Once, under the item's row, which is marked and takes the focus: not above the fields.
+    expect(screen.getAllByText("These hours overlap")).toHaveLength(1);
+    expect(document.querySelector("[data-form-problems]")).toBeNull();
+    const row = rowOf("a");
+    expect(marked("a")).toBe(true);
+    expect(row.getAttribute("aria-describedby")).toBe(screen.getByText("These hours overlap").id);
+    await waitFor(() => expect(document.activeElement).toBe(row));
   });
 
   it("says a text too long itself, from the schema's limit, before the form's own reason (#2231)", async () => {
@@ -1203,9 +1211,7 @@ describe("a list item's problem as its field is left (UR-3, #2617)", () => {
     return userEvent.setup({ delay: null });
   };
   const openRow = async (user: ReturnType<typeof userEvent.setup>, id: string) => {
-    const row = document.querySelector<HTMLElement>(`[data-list-row="${id}"]`);
-    if (row === null) throw new Error(`No row ${id}`);
-    await user.click(row);
+    await user.click(rowOf(id));
   };
 
   it("shows a changed field's problem as the focus leaves it for the next in its item", async () => {
@@ -1402,6 +1408,113 @@ describe("a list item's problem as its field is left (UR-3, #2617)", () => {
     await waitFor(() => expect(scrolled).toHaveBeenCalled());
     const brought = scrolled.mock.contexts.at(-1) as Element;
     expect(brought.getAttribute("data-field")).toBe("links");
+  });
+});
+
+describe("a problem about a whole item, on its row (#2629)", () => {
+  type Hours = {
+    readonly hours: readonly { id: string; opens: string; closes: string }[];
+    readonly note: string;
+  };
+  const OVERLAP = "These hours overlap the ones above.";
+  // Each item's hours start once the ones above close, and the item must say when it opens; a
+  // note after the list must be filled in.
+  const hoursSpec: FormSpec<Hours, Hours> = {
+    fields: [
+      {
+        kind: "list",
+        name: "hours",
+        label: "Opening hours",
+        itemLabel: "Hours",
+        addLabel: "Add Hours",
+        removeLabel: (name) => `Remove ${name}`,
+        itemFields: [
+          { kind: "text", name: "opens", label: "Opens" },
+          { kind: "text", name: "closes", label: "Closes" },
+        ],
+      },
+      { kind: "text", name: "note", label: "Note" },
+    ],
+    schema: {
+      "~standard": {
+        validate: (value) => {
+          const { hours, note } = value as Hours;
+          const issues = [
+            ...hours.flatMap((each, index) => {
+              if (each.opens === "") {
+                return [{ path: ["hours", index, "opens"], message: "Say when it opens" }];
+              }
+              const above = hours[index - 1];
+              return above !== undefined && each.opens < above.closes
+                ? [{ path: ["hours", index], message: OVERLAP }]
+                : [];
+            }),
+            ...(note === "" ? [{ path: ["note"], message: "Add a note" }] : []),
+          ];
+          return issues.length === 0 ? { value: value as Hours } : { issues };
+        },
+      },
+    },
+    toModel: (values) => values,
+  };
+  const weekdays = { id: "weekdays", opens: "09:00", closes: "17:00" };
+  const friday = { id: "friday", opens: "16:00", closes: "20:00" };
+
+  const save = async (hours: Hours["hours"], note = "Closed on holidays") => {
+    render(
+      <FormDialog
+        open
+        title="Opening Hours"
+        confirm="Save"
+        spec={hoursSpec}
+        initial={{ hours, note }}
+        onSave={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    const user = userEvent.setup({ delay: null });
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    return user;
+  };
+
+  it("marks the item's row, says why under it, and focuses it after a Save", async () => {
+    await save([weekdays, friday]);
+
+    expect(screen.getByRole("alert").textContent).toBe(t("ui.form.fixErrors"));
+    expect(marked("friday")).toBe(true);
+    expect(marked("weekdays")).toBe(false);
+    expect(document.querySelector("[data-form-problems]")).toBeNull();
+    expect(rowOf("friday").getAttribute("aria-describedby")).toBe(screen.getByText(OVERLAP).id);
+    await waitFor(() => expect(document.activeElement).toBe(rowOf("friday")));
+  });
+
+  it("clears the row's mark once a change ends the problem, with no second Save", async () => {
+    const user = await save([weekdays, friday]);
+    // The first item at fault opened on Save: its fields are there to change.
+    const opens = screen.getByLabelText("Opens");
+    await user.clear(opens);
+    await user.type(opens, "17:00");
+
+    expect(screen.queryByText(OVERLAP)).toBeNull();
+    expect(marked("friday")).toBe(false);
+  });
+
+  it("focuses a field at fault that comes before the item's row", async () => {
+    // The first item's Opens is empty, and the second overlaps it: the first opens on Save.
+    await save([{ id: "early", opens: "", closes: "10:00" }, { ...weekdays }]);
+
+    expect(marked("early")).toBe(true);
+    expect(marked("weekdays")).toBe(true);
+    const opens = screen.getByLabelText("Opens");
+    expect(opens.getAttribute("aria-invalid")).toBe("true");
+    await waitFor(() => expect(document.activeElement).toBe(opens));
+  });
+
+  it("focuses the item's row when it comes before a field at fault", async () => {
+    await save([weekdays, friday], "");
+
+    expect(screen.getByLabelText("Note").getAttribute("aria-invalid")).toBe("true");
+    await waitFor(() => expect(document.activeElement).toBe(rowOf("friday")));
   });
 });
 
@@ -1634,6 +1747,11 @@ describe("a form's list (2.21, PH2-13)", () => {
     await user.click(row);
     expect(screen.queryByRole("textbox", { name: "Profile address" })).toBeNull();
     expect(row.getAttribute("aria-describedby")).toBe(screen.getByText("Use a web address").id);
+    // An item at fault is marked, a field's problem as well as one with the whole item (#2629).
+    expect(row.closest("li")?.className).toContain("border-destructive");
+    expect(
+      screen.getByRole("button", { name: "https://instagram.com/rosas" }).closest("li")?.className,
+    ).toContain("border-border");
     // Each row's remove button carries the row's name, so the two are told apart (#1736).
     expect(
       screen
@@ -1694,5 +1812,83 @@ describe("a form's list (2.21, PH2-13)", () => {
     ]);
     expect(new Set(names).size).toBe(names.length);
     expect(screen.getByRole("button", { name: long })).toBeTruthy();
+  });
+});
+
+describe("a counted text (AS-1, 5.54)", () => {
+  function Host({
+    text,
+    multiline = true,
+  }: {
+    readonly text: string;
+    readonly multiline?: boolean;
+  }) {
+    const state = useForm(
+      {
+        fields: [
+          {
+            kind: "text",
+            name: "brief",
+            label: "Style brief",
+            multiline,
+            maxLength: 100,
+            counted: true,
+          },
+        ],
+        schema: z.unknown(),
+        toModel: (values) => values,
+      },
+      { brief: text },
+    );
+    return <Form form={state} />;
+  }
+
+  it("says how much of its limit it uses once it nears it, and describes the field by it", () => {
+    render(<Host text={"a".repeat(79)} />);
+    expect(screen.queryByText(plural("form.count", 100, { length: 79 }))).toBeNull();
+    cleanup();
+    render(<Host text={"a".repeat(85)} />);
+    const count = screen.getByText(plural("form.count", 100, { length: 85 }));
+    const field = screen.getByRole("textbox", { name: /Style brief/ });
+    expect(field.getAttribute("aria-describedby")?.split(" ")).toContain(count.id);
+  });
+
+  it("keeps a paste longer than its limit whole, counting past it (§9.1)", () => {
+    render(<Host text="" />);
+    const field = screen.getByRole("textbox", { name: /Style brief/ });
+    expect(field.hasAttribute("maxlength")).toBe(false);
+    fireEvent.change(field, { target: { value: "a".repeat(125) } });
+    expect((field as HTMLTextAreaElement).value).toHaveLength(125);
+    // Over the limit in the error's colour, as the words say it.
+    expect(screen.getByText(plural("form.count", 100, { length: 125 })).className).toContain(
+      "text-destructive-text",
+    );
+  });
+
+  it("reads out its count at 80%, 95% and over the limit, from a region there before (§8.5)", () => {
+    render(<Host text="" />);
+    const field = screen.getByRole("textbox", { name: /Style brief/ });
+    const status = screen.getByRole("status");
+    expect(status.textContent).toBe("");
+    const said = (length: number) => {
+      fireEvent.change(field, { target: { value: "a".repeat(length) } });
+      return status.textContent;
+    };
+    expect(said(79)).toBe("");
+    expect(said(80)).toBe(t("form.countUsed", { percent: 80, max: 100 }));
+    // The same words on each key within a step, so nothing more is read out.
+    expect(said(94)).toBe(t("form.countUsed", { percent: 80, max: 100 }));
+    expect(said(95)).toBe(t("form.countUsed", { percent: 95, max: 100 }));
+    expect(said(100)).toBe(t("form.countUsed", { percent: 95, max: 100 }));
+    expect(said(101)).toBe(t("form.countOver", { max: 100 }));
+  });
+
+  it("counts only in a text area, so a one-line field names no count that isn't there", () => {
+    render(<Host text={"a".repeat(85)} multiline={false} />);
+    expect(screen.queryByText(plural("form.count", 100, { length: 85 }))).toBeNull();
+    const field = screen.getByRole("textbox", { name: /Style brief/ });
+    for (const described of field.getAttribute("aria-describedby")?.split(" ") ?? []) {
+      expect(document.getElementById(described)).not.toBeNull();
+    }
   });
 });

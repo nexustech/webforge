@@ -1,10 +1,10 @@
 import encodePng from "@jsquash/png/encode.js";
 import type { MediaItem } from "@webforge/model";
 import type { ResolvedImage } from "@webforge/site-components";
+import { sha256 } from "@webforge/storage/hash";
 import { heroPhoto } from "@webforge/test-utils";
 import { scaledTestTimeout } from "@webforge/test-utils/vitest";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { sha256 } from "./hash.js";
 import { imageAt, makeThumbnail, processImage } from "./images.js";
 import { loadNodeResources } from "./node-resources.js";
 import type { CodecModules, ImageCache } from "./resources.js";

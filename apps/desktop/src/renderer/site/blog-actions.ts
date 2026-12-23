@@ -16,7 +16,7 @@ import {
   slugify,
   syncMenuWithPages,
 } from "@webforge/model";
-import { localDay } from "../editor/page-updated.js";
+import { localDay } from "../../shared/local-day.js";
 import { changingAddresses, editShowing, type PagesSession } from "./page-actions.js";
 
 /**

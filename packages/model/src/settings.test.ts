@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   CONSENT_MESSAGE_LABEL,
   defaultSiteSettings,
+  onlyStyleBriefChanged,
   SITE_LABEL_MAX,
   siteLabelsOf,
   siteSettingsSchema,
@@ -170,5 +171,23 @@ describe("the site's labels in the owner's words (6.12, CC-1)", () => {
       "siteText.menu": "Speisekarte",
       [CONSENT_MESSAGE_LABEL]: "Cookies?",
     });
+  });
+});
+
+describe("a change to the style brief alone (AS-1, 5.54)", () => {
+  const before = defaultSiteSettings("Rosa's Bakery", "en");
+  const briefed = { ...before, general: { ...before.general, styleBrief: "Warm and calm" } };
+
+  it("is the brief written, changed or cleared, and nothing else", () => {
+    expect(onlyStyleBriefChanged(before, briefed)).toBe(true);
+    expect(onlyStyleBriefChanged(briefed, before)).toBe(true);
+    expect(onlyStyleBriefChanged(briefed, briefed)).toBe(false);
+  });
+
+  it("isn't when another setting changes with it, in General or elsewhere", () => {
+    const renamed = { ...briefed, general: { ...briefed.general, name: "Rosa's" } };
+    const moved = { ...briefed, address: { url: "https://rosas.example" } };
+    expect(onlyStyleBriefChanged(before, renamed)).toBe(false);
+    expect(onlyStyleBriefChanged(before, moved)).toBe(false);
   });
 });

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { t } from "@webforge/i18n";
-import type { SiteDoc } from "@webforge/model";
+import { plural, t } from "@webforge/i18n";
+import { type SiteDoc, STYLE_BRIEF_MAX } from "@webforge/model";
+import { userEvent, within } from "storybook/test";
 import { starterSite } from "../../shared/starter-site.js";
 import { scrollToTop } from "../testing/stories.js";
 import { SiteSettingsDialog } from "./SiteSettingsDialog.js";
@@ -24,6 +25,13 @@ function bakery(): SiteDoc {
     openingHoursNote: "Closed on bank holidays",
   };
   site.settings.social.profiles = [{ network: "instagram", url: "https://instagram.com/rosas" }];
+  return site;
+}
+
+/** The bakery with a style brief (AS-1, 5.54). */
+function briefed(styleBrief: string): SiteDoc {
+  const site = bakery();
+  site.settings.general.styleBrief = styleBrief;
   return site;
 }
 
@@ -65,6 +73,43 @@ export const LabelsOnYourSite: Story = {
     );
     if (heading === undefined) throw new Error("No Labels on your site");
     await scrollToTop(heading);
+  },
+};
+
+/** A site's style brief, as the quick start keeps it (AS-1, 5.54), under its description. */
+export const StyleBrief: Story = {
+  args: {
+    site: briefed(
+      "Warm and calm, like the shop: cream and soft browns. For families in Leeds and the people who stop for coffee on the way to work. Nothing loud, no neon, no stock photos of models.",
+    ),
+  },
+};
+
+/** A line of a long style brief, repeated to near its limit. */
+const NEAR_LIMIT_LINE = "Warm and calm, for families; cream and soft browns, nothing loud. ";
+/** The bakery with a style brief at 90% of its limit. */
+const nearLimit = briefed(
+  NEAR_LIMIT_LINE.repeat(Math.ceil((STYLE_BRIEF_MAX * 0.9) / NEAR_LIMIT_LINE.length)).trim(),
+);
+
+/** A style brief near its limit: the count under it says how much is used (UI rules §9.1). */
+export const StyleBriefNearItsLimit: Story = {
+  args: { site: nearLimit },
+};
+
+/**
+ * A style brief pasted past its limit: kept whole, its count in the error's colour, and Save says
+ * it's too long (UI rules §9.1, what they entered stays when there's a problem).
+ */
+export const StyleBriefOverItsLimit: Story = {
+  args: { site: nearLimit },
+  play: async ({ canvasElement }) => {
+    const dialog = within(canvasElement.ownerDocument.body);
+    const brief = dialog.getByRole("textbox", { name: new RegExp(t("site.settings.styleBrief")) });
+    await userEvent.click(brief);
+    await userEvent.paste(" Warm and calm.".repeat(20));
+    await userEvent.click(dialog.getByRole("button", { name: t("settings.save") }));
+    await dialog.findByText(plural("form.error.tooLong", STYLE_BRIEF_MAX));
   },
 };
 

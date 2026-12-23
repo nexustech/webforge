@@ -1,5 +1,6 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import {
+  formatNumber,
   isMessageKey,
   isPluralKey,
   type MessageKey,
@@ -80,6 +81,13 @@ describe("plural (B10)", () => {
     expect(plural("ui.picker.match", 12500)).toBe("12,500 matches");
     expect(plural("assistant.rewrite.tooLong", 10000)).toBe(
       "Select less text: the assistant rewrites up to 10,000 characters at a time.",
+    );
+  });
+
+  it("writes another number in the message as it writes the count (AS-1, 5.54)", () => {
+    expect(formatNumber(1847)).toBe("1,847");
+    expect(plural("form.count", 2000, { length: formatNumber(1847) })).toBe(
+      "1,847 of 2,000 characters",
     );
   });
 

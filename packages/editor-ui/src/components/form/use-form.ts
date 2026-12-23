@@ -214,7 +214,7 @@ type ItemFieldAt = { readonly index: number; readonly name: string; readonly lab
  * item's `url`. A path about the item itself (`allowedExternalUrls.0`, a list of plain values,
  * #2612) names its field when it has only one; an item of several fields doesn't say which, so
  * it names none. Undefined too for a path outside the list, about the list itself, or at a field
- * an item doesn't have: such a problem shows above the form's fields ({@link unplacedIssues}).
+ * an item doesn't have: such a problem in an item is the item's own ({@link itemOwnIssuesOf}).
  * One reading, for the field that shows a problem and the Save that names it (#2231).
  */
 export function itemFieldAt(
@@ -262,6 +262,37 @@ export function itemIssuesOf(
 }
 
 /**
+ * The item of `items` that a problem's path is about as a whole, in `field`, a list: in the item,
+ * at none of its fields ({@link itemFieldAt}), as hours that overlap the ones above are (#2629).
+ */
+function wholeItemAt(
+  field: FormField,
+  items: readonly ListItem[],
+  path: readonly PropertyKey[],
+): ListItem | undefined {
+  const index = itemIndexOf(field, path);
+  return index === undefined || itemFieldAt(field, path) !== undefined ? undefined : items[index];
+}
+
+/**
+ * A list field's problems about whole items, by the item's id, its first each: the list marks the
+ * item's row and says it there, so a Save's "Fix the ones marked" has the row to point at (#2629).
+ * Kept by the id the item has now, so one moved or another removed keeps its problem.
+ */
+export function itemOwnIssuesOf(
+  field: FormField,
+  items: readonly ListItem[],
+  issues: readonly FormIssue[],
+): Readonly<Record<string, string>> {
+  const found: Record<string, string> = {};
+  for (const issue of issues) {
+    const item = wholeItemAt(field, items, issue.path);
+    if (item !== undefined) found[item.id] ??= issue.message;
+  }
+  return found;
+}
+
+/**
  * Why a held Save is off when the first of `values`' `problems` is a text too long (#2231):
  * "“Name” is too long: shorten it to 40 characters or fewer.", from the schema's limit and the
  * label of the field it's about, or of a list item's field (`devices.0.name`). Said here once, for
@@ -283,11 +314,14 @@ export function heldTooLong<V extends FormValues>(
     : pluralReason("form.held.tooLong", first.maxLength, { label });
 }
 
-/** Whether `field` shows `issue`: as its own, or at an item's field ({@link itemFieldAt}). */
+/**
+ * Whether `field` shows `issue`: as its own, or in an item it holds, at the item's field
+ * ({@link itemFieldAt}) or on the item's row ({@link itemOwnIssuesOf}).
+ */
 function shows(field: FormField, values: FormValues, issue: FormIssue): boolean {
   if (issueOf(field, [issue]) !== undefined) return true;
-  const at = itemFieldAt(field, issue.path);
-  return at !== undefined && itemsOf(values[field.name])[at.index] !== undefined;
+  const index = itemIndexOf(field, issue.path);
+  return index !== undefined && itemsOf(values[field.name])[index] !== undefined;
 }
 
 /** How an item field the focus has left is kept: by its list, its item's id and its name. */
@@ -296,7 +330,7 @@ const itemFieldKey = (list: string, id: string, name: string) => JSON.stringify(
 /**
  * Whether `issue` is about an item of `field`, a list, whose field it names has been left
  * (`leftItems`, #2617). One about the whole item, or a field it doesn't have, counts once any of
- * the item's fields has been: it shows above the form's fields ({@link unplacedIssues}).
+ * the item's fields has been: it shows on the item's row ({@link itemOwnIssuesOf}).
  */
 function itemLeft(
   field: FormField,
