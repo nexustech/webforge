@@ -610,7 +610,7 @@ describe("EditPanelHost", () => {
           },
         },
       };
-      const session = createEditorSession(library, siteWithHero());
+      const session = createEditorSession(() => library, siteWithHero());
       session.select("heading-1");
       render(<EditPanelHost session={session} flush={vi.fn()} />);
       await userEvent.setup({ delay: null }).click(screen.getByRole("tab", { name: "Style" }));
@@ -877,7 +877,7 @@ describe("EditPanelHost", () => {
         type: "Ratings",
         props: { id: "ratings", items: [{ id: "r1", stars: "1" }] },
       });
-      const session = createEditorSession(library, site);
+      const session = createEditorSession(() => library, site);
       session.select("ratings");
       render(<EditPanelHost session={session} flush={vi.fn()} />);
       await userEvent

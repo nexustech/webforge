@@ -6,7 +6,6 @@ import {
   TooltipProvider,
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
-import { siteLibrary } from "@webforge/site-components";
 import { PanelBottomIcon, PanelLeftIcon, PanelRightIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { AppInfo, Preferences, SiteUiState } from "../shared/ipc-contract.js";
@@ -15,6 +14,7 @@ import type { WebforgeApi } from "../shared/webforge-api.js";
 import { AiAppsStatus } from "./ai-apps/AiAppsStatus.js";
 import { APP_SERVICES, createWindowServices, EDITOR_AREAS, WINDOW_AREAS } from "./areas.js";
 import { connectAreas, type WindowContext } from "./editor/areas.js";
+import { builtInComponents } from "./editor/component-list.js";
 import { Editor, type EditorProps } from "./editor/Editor.js";
 import { createEditorSession, type EditorSession } from "./editor/editor-session.js";
 import { createSettingsRegistry } from "./editor/settings-registry.js";
@@ -81,7 +81,9 @@ export function App({
   uiState,
 }: AppProps) {
   const [api] = useState(() => givenApi ?? window.webforge);
-  const [session] = useState(() => createEditorSession(siteLibrary, loaded?.site ?? starterSite()));
+  const [session] = useState(() =>
+    createEditorSession(builtInComponents, loaded?.site ?? starterSite()),
+  );
   const [registry] = useState(createCommandRegistry);
   const [panels] = useState(createPanelRegistry);
   const [toolbars] = useState(createContextualToolbars);

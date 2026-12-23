@@ -3,6 +3,7 @@ import type { InsertPoint } from "@webforge/engine";
 import { type DisabledReasonText, t } from "@webforge/i18n";
 import type { SharedSectionsDoc } from "@webforge/model";
 import { emitter } from "@webforge/model/emitter";
+import type { ComponentLibrary } from "@webforge/site-components";
 import { SquarePlusIcon } from "lucide-react";
 import { type ReactNode, useSyncExternalStore } from "react";
 import { type AddPreferences, MAX_FAVOURITES, MAX_RECENT } from "../../shared/ipc/prefs.js";
@@ -100,9 +101,26 @@ export function registerAddPanel(
   session: AddSession,
   { flush, dragSource, sharedActions, preferences, commands, preview }: AddPanelOptions,
 ): AddPanelRegistration {
-  const { history, ui, library } = session;
-  const sections = addItems(library, "sections");
-  const elements = addItems(library, "elements");
+  const { history, ui } = session;
+  /** The site's components as the panel lists them, made again when the list is another (#2158). */
+  let fromList:
+    | {
+        readonly library: ComponentLibrary;
+        readonly sections: readonly AddItem[];
+        readonly elements: readonly AddItem[];
+      }
+    | undefined;
+  const listItems = () => {
+    const { library } = session;
+    if (fromList?.library !== library) {
+      fromList = {
+        library,
+        sections: addItems(library, "sections"),
+        elements: addItems(library, "elements"),
+      };
+    }
+    return fromList;
+  };
   let state: AddPanelState = { tab: "sections", point: null };
   const listeners = emitter();
   const setState = (next: Partial<AddPanelState>) => {
@@ -130,14 +148,16 @@ export function registerAddPanel(
   const nameOf = (id: string): string | null => {
     const node = content().find((candidate) => candidate.props.id === id);
     if (node === undefined) return null;
-    return quotedElementName(node, library, history.document.getState().sharedSections);
+    return quotedElementName(node, session.library, history.document.getState().sharedSections);
   };
   const prefs = () => preferences.getState().preferences.add;
   /** Simple or Advanced mode (F-ED-11): what's offered in Advanced mode only is left out in Simple. */
   const level = () => preferences.getState().preferences.editorLevel;
-  // Both tabs' items, rebuilt only when the shared sections, the favourites or the mode change.
+  // Both tabs' items, rebuilt only when the site's components, the shared sections, the favourites
+  // or the mode change.
   let listed:
     | {
+        readonly components: unknown;
         readonly shared: SharedSectionsDoc;
         readonly prefs: AddPreferences;
         readonly level: EditorLevel;
@@ -149,10 +169,18 @@ export function registerAddPanel(
     const shared = history.document.getState().sharedSections;
     const current = prefs();
     const mode = level();
-    if (listed?.shared !== shared || listed.prefs !== current || listed.level !== mode) {
+    const components = listItems();
+    if (
+      listed?.components !== components ||
+      listed.shared !== shared ||
+      listed.prefs !== current ||
+      listed.level !== mode
+    ) {
       const { favourites, recent } = current;
+      const { sections, elements } = components;
       const all = [...sharedSectionItems(history.document.getState()), ...sections];
       listed = {
+        components,
         shared,
         prefs: current,
         level: mode,
@@ -169,6 +197,7 @@ export function registerAddPanel(
   const withSuggested = (elements: readonly AddItem[]) => {
     // The Footer's elements too, whose columns suggest what they take (5.39).
     const footer = session.history.document.getState().layout.footer;
+    const { library } = session;
     const types = suggestedTypes(library, [...content(), ...footer], ui.getState().nodeId);
     const key = types.join(",");
     if (suggested?.key !== key || suggested.from !== elements) {
@@ -228,8 +257,10 @@ export function registerAddPanel(
     const stopDocument = history.document.subscribe(listener);
     const stopUi = ui.subscribe(listener);
     const stopPreferences = preferences.subscribe(listener);
+    const stopComponents = session.components.subscribe(listener);
     return () => {
       stopListening();
+      stopComponents();
       stopDocument();
       stopUi();
       stopPreferences();
@@ -402,6 +433,8 @@ export function registerAddPanel(
     };
     sync();
     const stops = disposers(
+      // A component the site's list gains or loses gains or loses its command (#2158).
+      session.components.subscribe(sync),
       history.document.subscribe(sync),
       ui.subscribe(sync),
       preferences.subscribe(sync),

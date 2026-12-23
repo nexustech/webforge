@@ -6,12 +6,12 @@ import {
   type PageId,
   type SiteDoc,
 } from "@webforge/model";
-import { siteLibrary } from "@webforge/site-components";
 import { DEFAULT_PREFERENCES } from "../../shared/ipc/prefs.js";
 import type { Preferences, PreferencesChange } from "../../shared/ipc-contract.js";
 import { starterSite } from "../../shared/starter-site.js";
 import { type AskFirst, announceSkipped, askFirstFor } from "../editor/ask-first.js";
 import type { CanvasPointer } from "../editor/canvas-pointer.js";
+import { builtInComponents } from "../editor/component-list.js";
 import { createEditorSession, type EditorSession } from "../editor/editor-session.js";
 import type { AppSettingsDeps } from "../settings/app-settings.js";
 import { type CommandRegistry, createCommandRegistry } from "../shell/commands.js";
@@ -90,7 +90,7 @@ export const longStepLabel = (): string =>
  * `pageId` or the home page: what a panel, command or dialog works on.
  */
 export function sessionWith(site: SiteDoc = starterSite(), pageId?: PageId): EditorSession {
-  return createEditorSession(siteLibrary, site, pageId ?? site.homePageId);
+  return createEditorSession(builtInComponents, site, pageId ?? site.homePageId);
 }
 
 /**

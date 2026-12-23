@@ -293,6 +293,14 @@ export function Editor({
     host,
   ]);
 
+  // The site's components (#2158): the canvas draws with another list once the site's is another,
+  // keeping the page shown and the selection. It mounted with the list as it was then.
+  useEffect(() => {
+    if (engine === null) return;
+    engine.setLibrary(session.library);
+    return session.components.subscribe((library) => engine.setLibrary(library));
+  }, [engine, session]);
+
   // Each kind's look from the theme (3.12, CT-1): the canvas draws again only when they change.
   useEffect(() => {
     if (engine === null) return;

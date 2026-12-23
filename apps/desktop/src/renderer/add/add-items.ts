@@ -458,7 +458,10 @@ export function insertAt(content: NodeDoc[], target: AddTarget, nodes: readonly 
 }
 
 /** The parts of an editor session adding uses. */
-export type AddSession = Pick<EditorSession, "history" | "ui" | "edit" | "library" | "select">;
+export type AddSession = Pick<
+  EditorSession,
+  "history" | "ui" | "edit" | "library" | "components" | "select"
+>;
 
 /**
  * Where a click on `type` (a component's, or a preset's, {@link presetKey}) would add it on the

@@ -187,8 +187,12 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
 
   const selection = createCanvasSelection(dispatch, (id) => puck()?.getSelectorForId(id) ?? null);
 
-  /** The names the View menu's labels show, by id, for the page shown: made once per change. */
-  const names = memoByDocs((docs: CanvasDocs) => elementNames(docs, library));
+  /**
+   * The names the View menu's labels show, by id, for the page shown: made once per change, and
+   * again for another list of components (`setLibrary`).
+   */
+  const namesFor = () => memoByDocs((docs: CanvasDocs) => elementNames(docs, library));
+  let names = namesFor();
   // Whether the canvas has shown the site with its CSS and fonts yet (#1013), and who's told.
   let styled = false;
   const styledEvents = emitter<null>();
@@ -357,6 +361,22 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
       },
     );
 
+  /** Draws with `next`'s components from now on: its slots, its Puck config and its names. */
+  const takeLibrary = (next: ComponentLibrary) => {
+    library = next;
+    const slots = new Map(
+      Object.entries(next.components).map(([type, def]) => [
+        type,
+        Object.entries(def.fields)
+          .filter(([, field]) => field.kind === "slot")
+          .map(([name]) => name),
+      ]),
+    );
+    slotsOf = (type) => slots.get(type);
+    config = configFor(next);
+    names = namesFor();
+  };
+
   const render = () => {
     if (root === null || config === null) {
       return;
@@ -410,17 +430,7 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
       host = el;
       // Only Puck's canvas shows: the editor has its own Add, Layers and Edit panels (#274).
       hidePuckLayout(el);
-      library = opts.library;
-      const slots = new Map(
-        Object.entries(opts.library.components).map(([type, def]) => [
-          type,
-          Object.entries(def.fields)
-            .filter(([, field]) => field.kind === "slot")
-            .map(([name]) => name),
-        ]),
-      );
-      slotsOf = (type) => slots.get(type);
-      config = configFor(opts.library);
+      takeLibrary(opts.library);
       // A page given before the library was has its heading, and its joined Header, found now.
       followPageHeading();
       followJoinedHeader();
@@ -556,6 +566,17 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
         cb(current);
       }
       return frameWindows.add(cb);
+    },
+
+    setLibrary(next) {
+      // The same list draws nothing again; another keeps the page shown and the selection, as
+      // Puck keeps both when only its config changes (the custom-components trial, #2158). Before
+      // `mount`, nothing: it takes its list there.
+      if (root === null || next === library) return;
+      takeLibrary(next);
+      followPageHeading();
+      followJoinedHeader();
+      render();
     },
 
     setMode(nextMode) {

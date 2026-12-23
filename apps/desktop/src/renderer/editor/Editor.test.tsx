@@ -2,11 +2,13 @@
 import { EditorLevelProvider } from "@webforge/editor-ui";
 import { copiedNodeId, newSharedCopy, type SharedSectionId } from "@webforge/model";
 import { siteLibrary, starterPage } from "@webforge/site-components";
+import { extraLibrary } from "@webforge/site-components/testing";
 import { createFakeEngine, type FakeEngine } from "@webforge/test-utils/renderer";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_PREFERENCES } from "../../shared/ipc/prefs.js";
+import { starterSite } from "../../shared/starter-site.js";
 import type { WebforgeApi } from "../../shared/webforge-api.js";
 import { EDITOR_AREAS } from "../areas.js";
 import { CanvasErrorBoundary } from "../shell/CanvasErrorBoundary.js";
@@ -23,7 +25,7 @@ import { fakePreloadApi } from "../testing/preload.js";
 import { windowServicesForTest } from "../testing/window-services.js";
 import type { WindowContext } from "./areas.js";
 import { Editor } from "./Editor.js";
-import type { EditorSession } from "./editor-session.js";
+import { createEditorSession, type EditorSession } from "./editor-session.js";
 import type { Services } from "./services.js";
 import { saveAsSharedSection } from "./shared-sections.js";
 import { EDITOR_SERVICES, SiteWide } from "./window-services.js";
@@ -67,6 +69,11 @@ describe("Editor", () => {
     panels = createPanelRegistry();
     api = fakePreloadApi({ canvas: { compileCss } });
     preferences = preferencesForTest();
+    await renderEditor();
+  });
+
+  /** Draws the editor over `session`, with the window's services for it. */
+  const renderEditor = async () => {
     services = windowServicesForTest({
       api,
       session,
@@ -93,7 +100,7 @@ describe("Editor", () => {
         </CommandRegistryProvider>,
       ),
     );
-  });
+  };
 
   afterEach(async () => {
     await act(async () => root.unmount());
@@ -101,6 +108,27 @@ describe("Editor", () => {
   });
 
   const enabled = (id: CommandId) => registry.get(id)?.enabled;
+
+  it("draws the canvas with the site's list of components as it changes (#2158)", async () => {
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    session = createEditorSession(
+      (site) => (site.settings.general.name === "Own" ? extraLibrary : siteLibrary),
+      starterSite(),
+    );
+    await renderEditor();
+    vi.mocked(engine.setLibrary).mockClear();
+
+    await act(async () =>
+      session.edit("props", "Renamed", (draft) => {
+        draft.settings.general.name = "Own";
+      }),
+    );
+    expect(engine.setLibrary).toHaveBeenLastCalledWith(extraLibrary);
+
+    await act(async () => session.history.undo());
+    expect(engine.setLibrary).toHaveBeenLastCalledWith(siteLibrary);
+  });
 
   const removeSection = () =>
     act(async () =>
