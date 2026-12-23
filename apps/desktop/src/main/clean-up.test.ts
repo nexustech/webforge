@@ -226,7 +226,10 @@ describe("Clean up while the site is open (4.6)", () => {
     const keep = vi.spyOn(UndoReach.prototype, "keep");
     siteFile();
     await session.open(path);
-    await session.cleanUp("9b2f6c1e-4d3a-4f7b-8e21-5c6d7a8b9c0d");
+    expect(await session.cleanUp("9b2f6c1e-4d3a-4f7b-8e21-5c6d7a8b9c0d")).toEqual({
+      status: "failed",
+      reason: "stale-session",
+    });
     expect(keep).not.toHaveBeenCalled();
 
     const readOnly = storesReadOnly();
