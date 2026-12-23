@@ -7,12 +7,12 @@ import {
   connect,
   INSERT_BLOB,
   insertAssets,
-  sha256,
   UPSERT_ASSET,
 } from "./connection.js";
 import { stamped } from "./content-check.js";
 import { ProjectFileError, StoreWriteError, VacuumFailedError } from "./errors.js";
 import { fileSpace, worthGivingBack } from "./give-back.js";
+import { sha256 } from "./hash.js";
 import { APPLICATION_ID } from "./schema.js";
 import type { NewAsset } from "./store-types.js";
 

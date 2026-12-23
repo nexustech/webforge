@@ -1,5 +1,5 @@
-import { createHash } from "node:crypto";
 import { extname, posix, win32 } from "node:path";
+import { sha256 } from "@webforge/storage/hash";
 
 /** File extension of a Webforge site (P1). */
 export const PROJECT_EXTENSION = ".wforge";
@@ -57,5 +57,5 @@ export function samePath(
  * a change would move every backup folder and Recent entry already made. A test pins it.
  */
 export function siteFileId(path: string, platform: NodeJS.Platform = process.platform): string {
-  return createHash("sha256").update(normalisedPath(path, platform)).digest("hex").slice(0, 32);
+  return sha256(normalisedPath(path, platform)).slice(0, 32);
 }

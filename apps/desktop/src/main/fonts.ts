@@ -1,6 +1,6 @@
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { sha256 } from "@webforge/storage/hash";
 import { FONT_CATALOGUE, type FontFace } from "@webforge/themes";
 import { log } from "./log.js";
 
@@ -46,8 +46,7 @@ export function createFontReader(dir: string): FontReader {
       } catch {
         return undefined;
       }
-      const sha256 = createHash("sha256").update(data).digest("hex");
-      if (data.byteLength !== face.bytes || sha256 !== face.sha256) {
+      if (data.byteLength !== face.bytes || sha256(data) !== face.sha256) {
         // The file's name only: never a path.
         log.error("Webforge refused a damaged font file", { file: face.file });
         return undefined;

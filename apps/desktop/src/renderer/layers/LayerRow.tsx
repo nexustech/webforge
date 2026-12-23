@@ -1,4 +1,4 @@
-import { cn, Input, type MenuPoint, menuPointOf, WithTooltip } from "@webforge/editor-ui";
+import { CutText, cn, Input, type MenuPoint, menuPointOf, WithTooltip } from "@webforge/editor-ui";
 import { reason, t } from "@webforge/i18n";
 import { LAYER_NAME_MAX } from "@webforge/model";
 import { ChevronRightIcon, Link2Icon, LockIcon, SparklesIcon, StickyNoteIcon } from "lucide-react";
@@ -220,17 +220,15 @@ function LayerName({ row }: { readonly row: TreeRow }) {
           <SparklesIcon aria-hidden className={MARK_ICON} />
         </Mark>
       )}
-      <WithTooltip tooltip={whole} whenCut>
-        <span className="min-w-0 truncate">
-          {layer.name === undefined ? (
-            layer.kind
-          ) : (
-            <>
-              {layer.name} <span className="text-muted-foreground">{layer.kind}</span>
-            </>
-          )}
-        </span>
-      </WithTooltip>
+      <CutText text={whole} className="min-w-0">
+        {layer.name === undefined ? (
+          layer.kind
+        ) : (
+          <>
+            {layer.name} <span className="text-muted-foreground">{layer.kind}</span>
+          </>
+        )}
+      </CutText>
       {row.insideUnpublished && (
         // Said for a screen reader: the row's own eye only says how this layer itself shows.
         // pieces: a screen reader's pause between the layer's name and its state
