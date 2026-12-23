@@ -17,7 +17,7 @@ import {
 // with the one the desktop app's main bundle declares in a chunk it shares.
 import { unzipSync } from "fflate/browser";
 import { z } from "zod";
-import { sha256 } from "./connection.js";
+import { sha256 } from "./hash.js";
 import type { ProjectStore } from "./project-store.js";
 import {
   fillFromSitePackage,

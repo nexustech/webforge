@@ -19,13 +19,13 @@ import {
 } from "@webforge/model";
 import { pngHeader } from "@webforge/model/testing";
 import { siteLibrary, siteSnapshotFor, starterLayout } from "@webforge/site-components";
+import { sha256 } from "@webforge/storage/hash";
 import { imagesWithoutSrc, sampleSite, withEntrancesOnly } from "@webforge/test-utils";
 import { scaledTestTimeout } from "@webforge/test-utils/vitest";
 import { transform } from "lightningcss";
 import { compile } from "tailwindcss";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { tailwindLoaders } from "../src/css.js";
-import { sha256 } from "../src/hash.js";
 import { loadNodeResources } from "../src/node-resources.js";
 import type { ImageCache, PipelineResources } from "../src/resources.js";
 import { buildEvents, buildSite } from "../src/site-build/run.js";
