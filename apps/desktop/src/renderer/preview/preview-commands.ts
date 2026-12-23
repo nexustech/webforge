@@ -34,7 +34,8 @@ type LeftOut = { readonly description: string; readonly show: () => void };
 /** What the preview commands work on and with. */
 export type PreviewCommandsDeps = {
   readonly session: Pick<EditorSession, "history" | "ui" | "showPage" | "select">;
-  readonly library: ComponentLibrary;
+  /** The site's components, as the session has them when a preview is drawn (#2158). */
+  readonly library: () => ComponentLibrary;
   readonly api: PreviewApi;
   /** The opening of the site this page was loaded for, sent with the site (R6, #663). */
   readonly sessionId: () => string;
@@ -137,7 +138,7 @@ export function registerPreviewCommands(
   const site = () => session.history.document.getState();
   // Draft pages too (G37, #864), out of the menu: a draft is checked in a browser before it's
   // published, and the menu is as it will be.
-  const content = () => siteContentFor(site(), library, { drafts: true });
+  const content = () => siteContentFor(site(), library(), { drafts: true });
   const page = () => previewPageOf(site(), session.ui.getState().pageId);
   /** What page `pageId` leaves out (#1512), as the preview opened at it: nothing, if it has none. */
   const leftOutOf = (pageId: PageId): LeftOut | undefined => {

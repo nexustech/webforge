@@ -74,7 +74,7 @@ describe("unpublished (#1512)", () => {
       expect(toFix(report)).toBe(toFix(without));
       expect(blockingCount(report)).toBe(blockingCount(without));
     }
-    expect(publishGate(input.site)).toBe(
+    expect(publishGate(input.site, CATALOGUE)).toBe(
       blockingCount(checkSite(input, "publish", new Set(), others)),
     );
   });

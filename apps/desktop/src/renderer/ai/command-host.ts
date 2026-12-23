@@ -1,5 +1,6 @@
 import type { CommandApi, CommandHost, ConfirmPicture } from "@webforge/commands";
 import { mediaItem, type SiteDoc } from "@webforge/model";
+import { catalogueOf } from "@webforge/site-components";
 import type { AiRequest, AiResponse } from "../../shared/ipc/ai.js";
 import { mediaImageUrl } from "../../shared/ipc/media.js";
 import { type EditorSession, textSessionOpen } from "../editor/editor-session.js";
@@ -29,9 +30,10 @@ function shownPictures(
  * the editor shows as its own (a removal offers Undo in a toast, D4); Design or Content mode; the
  * window's site-wide question (D7), which an AI app's change to more than one page asks; and
  * whether the site has been published, so a page an AI app renames keeps its old address (#925).
+ * Its catalogue is the session's list of components as data, asked on each call (#2158).
  */
 export function commandHost(
-  session: Pick<EditorSession, "history" | "edit" | "held" | "ui">,
+  session: Pick<EditorSession, "history" | "edit" | "held" | "ui" | "library">,
   preferences: Pick<PreferencesStore, "getState">,
   siteWide: Pick<
     SiteWideConfirm,
@@ -59,6 +61,7 @@ export function commandHost(
     editing: () => textSessionOpen(session.history) || session.held() || siteWide.busy(),
     mode: () => preferences.getState().mode,
     published,
+    catalogue: () => catalogueOf(session.library),
     confirm(confirmation, signal, options) {
       const { pictures, ...asked } = confirmation;
       const action: SiteWideAction = {

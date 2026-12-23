@@ -1,5 +1,6 @@
 import type { HistoryManager } from "@webforge/history";
 import type { EditorMode, MediaId, PageId, SiteDoc } from "@webforge/model";
+import type { Catalogue } from "@webforge/site-components/catalogue-data";
 import type { ThemeContrast } from "@webforge/themes";
 // AbortSignal, as the renderer and Node both have it.
 import type {} from "./web-globals.js";
@@ -82,6 +83,12 @@ export type CommandHost = {
    * working, as the person's own rename does (#925).
    */
   readonly published: () => boolean;
+  /**
+   * The open site's components as data (#2158): what every query reads and every command checks
+   * against, the site's own components (ADR 0028) included. Asked on each call, as the list
+   * changes with the site.
+   */
+  readonly catalogue: () => Catalogue;
   /**
    * Shows `confirmation` in Webforge and resolves with whether the person allowed the change.
    * `signal` aborts when the asker gives up: the question closes. Made `unasked` (5.35), it resolves

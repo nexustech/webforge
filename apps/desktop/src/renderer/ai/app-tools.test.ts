@@ -1,4 +1,7 @@
 import type { ImageMeta, MediaId, SiteDoc } from "@webforge/model";
+import { catalogueOf } from "@webforge/site-components";
+import { CATALOGUE, type Catalogue } from "@webforge/site-components/catalogue-data";
+import { EXTRA_ENQUIRY_TYPE, extraLibrary } from "@webforge/site-components/testing";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { starterSite } from "../../shared/starter-site.js";
@@ -57,6 +60,7 @@ function setUp(site = siteWithBareImage()) {
   const readPixels = vi.fn(async (_item: ImageMeta): Promise<ArrayLike<number>> => PIXELS);
   const tools = createAppTools({
     site: () => site,
+    catalogue: () => CATALOGUE,
     allowListConfirmed: () => false,
     ignored: () => [],
     openPreview,
@@ -84,6 +88,7 @@ describe("the window's own AI tools (4.9)", () => {
         asked.push(stage);
         return stage === "stage-1" ? draft : site;
       },
+      catalogue: () => CATALOGUE,
       allowListConfirmed: () => false,
       ignored: () => [],
       openPreview: async () => null,
@@ -164,6 +169,7 @@ describe("the window's own AI tools (4.9)", () => {
     const rules = (onNetlify: boolean) => {
       const answer = createAppTools({
         site: () => site,
+        catalogue: () => CATALOGUE,
         allowListConfirmed: () => false,
         ignored: () => [],
         openPreview: async () => null,
@@ -178,10 +184,35 @@ describe("the window's own AI tools (4.9)", () => {
     expect(rules(true)).not.toContain("forms");
   });
 
+  it("checks with the site's own list of components (#2158)", () => {
+    const site = starterSite();
+    site.pages[site.homePageId]?.doc.content.push({
+      type: "Section",
+      props: { id: "s", content: [{ type: EXTRA_ENQUIRY_TYPE, props: { id: "e" } }] },
+    });
+    const rules = (catalogue: Catalogue) => {
+      const answer = createAppTools({
+        site: () => site,
+        catalogue: () => catalogue,
+        allowListConfirmed: () => false,
+        ignored: () => [],
+        openPreview: async () => null,
+        readPixels: NO_PIXELS,
+      }).runSiteCheck();
+      const data = answer?.status === "done" && "data" in answer ? answer.data : undefined;
+      return (data as { found: { rule: string }[] }).found.map(({ rule }) => rule);
+    };
+
+    // It takes messages: a privacy page is asked for only by the list that knows it.
+    expect(rules(CATALOGUE)).not.toContain("privacyPage");
+    expect(rules(catalogueOf(extraLibrary))).toContain("privacyPage");
+  });
+
   it("leaves out what the person ignored, as their Site Check does", () => {
     const site = siteWithBareImage();
     const ignored = createAppTools({
       site: () => site,
+      catalogue: () => CATALOGUE,
       allowListConfirmed: () => false,
       ignored: () => [`altText:${site.homePageId}/pic/image`],
       openPreview: async () => null,

@@ -1,6 +1,7 @@
 import { toast } from "@webforge/editor-ui";
 import type { ReadonlyStore } from "@webforge/history";
 import { plural, t } from "@webforge/i18n";
+import { catalogueOf } from "@webforge/site-components";
 import { FileCode2Icon } from "lucide-react";
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
@@ -115,6 +116,7 @@ export function registerStylesheetPanel(options: StylesheetPanelOptions): () => 
             variables: facts.data.variables,
             used: facts.used,
             allowListConfirmed: options.allowListConfirmed.getState(),
+            components: catalogueOf(session.library),
           };
         }}
         hasSelection={hasSelection}

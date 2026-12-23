@@ -289,14 +289,14 @@ export const catalogueFileSchema = z.strictObject({
 });
 
 /** See {@link catalogueFileSchema}. */
-type CatalogueFile = z.infer<typeof catalogueFileSchema>;
+export type CatalogueFile = z.infer<typeof catalogueFileSchema>;
 
 /**
  * The catalogue `file` holds, with each component's Appearance fields where the library has them:
  * first on an element; on a section after its own options, colours and overlay, its background and
  * box before its text (F23, #1180).
  */
-function expandCatalogue(file: CatalogueFile): Catalogue {
+export function expandCatalogue(file: CatalogueFile): Catalogue {
   const text: readonly string[] = APPEARANCE_TEXT_FIELDS;
   return Object.fromEntries(
     Object.entries(file.components).map(([type, { appearance, deeper, ...component }]) => {

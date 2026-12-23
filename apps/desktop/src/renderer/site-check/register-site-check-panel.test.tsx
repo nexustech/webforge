@@ -8,9 +8,12 @@ import {
   type SharedSectionId,
   type SiteDoc,
 } from "@webforge/model";
+import { type ComponentLibrary, siteLibrary } from "@webforge/site-components";
+import { EXTRA_ENQUIRY_TYPE, extraLibrary } from "@webforge/site-components/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { starterSite } from "../../shared/starter-site.js";
+import { createEditorSession } from "../editor/editor-session.js";
 import { createSettingsRegistry } from "../editor/settings-registry.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { createCommandRegistry } from "../shell/commands.js";
@@ -83,8 +86,9 @@ function setUp(
   site: SiteDoc = siteWith(),
   ignored: readonly string[] = [],
   publishedYear?: StoreApi<number | undefined>,
+  library: ComponentLibrary = siteLibrary,
 ) {
-  const session = sessionWith(site);
+  const session = createEditorSession(library, site, site.homePageId);
   const panels = createPanelRegistry();
   const settings = createSettingsRegistry();
   const showSettings = vi.spyOn(settings, "show").mockResolvedValue(true);
@@ -268,6 +272,22 @@ describe("registerSiteCheckPanel (3.6, F-CHK-1)", () => {
     ]);
     recheck();
     expect(rule("deviceNames").dataset.status).toBe("pass");
+  });
+
+  it("checks and fixes by the session's own list of components (#2158)", async () => {
+    // An element of the site's own that takes messages and writes the page's main heading.
+    const enquiry = { type: EXTRA_ENQUIRY_TYPE, props: { id: "e", heading: "Book a table" } };
+    const site = siteWith({ title: "", content: [enquiry] });
+    // Webforge's own list doesn't know it: it collects nothing, and gives no heading.
+    const builtIn = setUp(site);
+    expect(builtIn.rule("privacyPage").textContent).not.toContain("but has no privacy page");
+    expect(within(builtIn.rule("pageTitles")).queryByRole("button", { name: /^Fix: / })).toBeNull();
+    cleanup();
+
+    const { session, rule } = setUp(site, [], undefined, extraLibrary);
+    expect(rule("privacyPage").textContent).toContain("but has no privacy page");
+    await userEvent.click(within(rule("pageTitles")).getByRole("button", { name: /^Fix: / }));
+    expect(session.history.document.getState().pages[ABOUT]?.title).toBe("Book a table");
   });
 
   it("gives a page without a title the text of its first heading", async () => {

@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import {
   type BundledFile,
   cssNeedsTrust,
@@ -9,6 +8,7 @@ import {
   ownCodeIn,
   type SiteSnapshot,
 } from "@webforge/model";
+import { sha256 } from "./hash.js";
 
 /**
  * The code of each element in `nodes`, and in their slots, with HTML, CSS and script of its own,
@@ -72,7 +72,7 @@ export const RUNS_NO_CODE: RunsCode = () => false;
  * records and checks it, and the publishing worker checks it, so both hash it here (#1969).
  */
 export function codeHash(code: string): string {
-  return createHash("sha256").update(code).digest("hex");
+  return sha256(code);
 }
 
 /** Lets in the code whose {@link codeHash} is one of `hashes`: what the person has trusted. */

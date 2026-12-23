@@ -1,4 +1,5 @@
 import { type PublishDestination, type SiteDoc, unpublishedRoots } from "@webforge/model";
+import { catalogueOf } from "@webforge/site-components";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { WebforgeApi } from "../../shared/webforge-api.js";
 import type { CodeTrust } from "../editor/code-trust.js";
@@ -30,7 +31,10 @@ type PublishState = {
 /** What the controller works with: main, the open site, and the services Publish uses. */
 export type PublishControllerDeps = {
   readonly api: Pick<WebforgeApi, "publish" | "versions" | "netlify">;
-  readonly session: Pick<EditorSession, "history" | "ui" | "showPage" | "select" | "flush">;
+  readonly session: Pick<
+    EditorSession,
+    "history" | "ui" | "showPage" | "select" | "flush" | "library"
+  >;
   readonly codeTrust: Pick<CodeTrust, "confirm">;
   /** The year the site was last published in, set as a publish goes live (F-CM-8). */
   readonly publishedYear: StoreApi<number | undefined>;
@@ -127,6 +131,7 @@ export function createPublishController(deps: PublishControllerDeps): PublishCon
   let running: VersionToRepublish | undefined;
   const flow: PublishFlow = {
     site: () => session.history.document.getState(),
+    catalogue: () => catalogueOf(session.library),
     flushCanvas: () => session.flush(),
     confirmCode: (site) => deps.codeTrust.confirm(site),
     showSiteCheck: deps.showSiteCheck,

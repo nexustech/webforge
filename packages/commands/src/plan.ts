@@ -1,4 +1,5 @@
 import { type PageId, pageEntryOf, type SiteDoc } from "@webforge/model";
+import type { Catalogue } from "@webforge/site-components/catalogue-data";
 import type { ThemeContrast } from "@webforge/themes";
 import { z } from "zod";
 import type { ChangeKind, CommandTarget, Confirmation, Refusal } from "./types.js";
@@ -51,10 +52,19 @@ export function clearedAltNote(cleared: readonly ClearedAlt[]): string {
 }
 
 /**
- * What a command is planned with besides the site: what the window knows of it. Every caller
- * gives it, so a published site is never planned as if it weren't (#1990).
+ * What a query reads with besides the site: its list of components as data (#2158), the open
+ * site's, which may hold components of its own (ADR 0028). Never the built-in `CATALOGUE`.
  */
-export type PlanContext = {
+export type ReadContext = {
+  readonly catalogue: Catalogue;
+};
+
+/**
+ * What a command is planned with besides the site: what the window knows of it. Every caller
+ * gives it, so a published site is never planned as if it weren't (#1990), nor with another
+ * site's components (#2158).
+ */
+export type PlanContext = ReadContext & {
   /**
    * Whether the site has been published (the window's `lastPublishedAt`): a page's new address
    * then keeps its old one working, as the person's own rename does (#862, #925).

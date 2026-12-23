@@ -3,6 +3,7 @@
 import { createHistoryManager } from "@webforge/history";
 import type { SiteDoc } from "@webforge/model";
 import { testSite } from "@webforge/model/testing";
+import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { describe, expect, it, vi } from "vitest";
 import { createCommandApi } from "./api.js";
 import type { CommandHost } from "./types.js";
@@ -57,6 +58,7 @@ describe("security review ai-1: AI apps repointing money and data destinations",
         editing: () => false,
         mode: () => "content" as const,
         published: () => false,
+        catalogue: () => CATALOGUE,
         confirm,
       };
       const api = createCommandApi(host);
@@ -100,6 +102,7 @@ describe("security review ai-2: AI apps and Custom Code", () => {
       editing: () => false,
       mode: () => "design" as const,
       published: () => false,
+      catalogue: () => CATALOGUE,
       confirm: vi.fn<CommandHost["confirm"]>(async () => true),
     } as unknown as CommandHost;
     const home = { kind: "page" as const, pageId: history.document.getState().homePageId };

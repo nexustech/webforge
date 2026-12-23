@@ -1,6 +1,7 @@
 import { componentHelp, helpComponentsOf } from "@webforge/help";
 import { type DisabledReasonText, reason, t } from "@webforge/i18n";
-import { CATALOGUE } from "@webforge/site-components/catalogue-data";
+import { catalogueOf } from "@webforge/site-components";
+import type { Catalogue } from "@webforge/site-components/catalogue-data";
 import type { HelpTarget } from "../../shared/ipc/help.js";
 import type { Area, WindowContext } from "../editor/areas.js";
 import { disposers } from "../editor/disposers.js";
@@ -11,11 +12,18 @@ import { availability, untilFirstUpdate } from "../shell/commands.js";
 import { openHelpWith } from "./HelpCommands.js";
 import { bundledHelpLibrary } from "./help-library.js";
 
-/** Each component type's page and heading (UX-24), worked out once: neither changes as the app runs. */
-let links: ReadonlyMap<string, HelpTarget> | undefined;
-function elementHelp(): ReadonlyMap<string, HelpTarget> {
-  links ??= componentHelp(bundledHelpLibrary().ordered, helpComponentsOf(CATALOGUE));
-  return links;
+/**
+ * Each component type's page and heading (UX-24), worked out once for each list of components:
+ * the pages don't change as the app runs, a site's list can (#2158). A site's own component has
+ * no page, so it keeps the refusal any kind without one has.
+ */
+const links = new WeakMap<Catalogue, ReadonlyMap<string, HelpTarget>>();
+function elementHelp(catalogue: Catalogue): ReadonlyMap<string, HelpTarget> {
+  const known = links.get(catalogue);
+  if (known !== undefined) return known;
+  const made = componentHelp(bundledHelpLibrary().ordered, helpComponentsOf(catalogue));
+  links.set(catalogue, made);
+  return made;
 }
 
 /**
@@ -35,7 +43,9 @@ export const helpForElementArea: Area<WindowContext> = {
     };
     const selected = (): HelpTarget | undefined => {
       const target = found();
-      return target === undefined ? undefined : elementHelp().get(target.node.type);
+      return target === undefined
+        ? undefined
+        : elementHelp(catalogueOf(session.library)).get(target.node.type);
     };
     /**
      * Why it's off, while it is: an element found nowhere isn't on the page (#2251), and only one
@@ -45,7 +55,9 @@ export const helpForElementArea: Area<WindowContext> = {
       const target = found();
       const off = oneElementRefusal(session.ui.getState(), target !== undefined);
       if (off !== undefined || target === undefined) return off;
-      return elementHelp().has(target.node.type) ? undefined : reason("help.forElement.none");
+      return elementHelp(catalogueOf(session.library)).has(target.node.type)
+        ? undefined
+        : reason("help.forElement.none");
     };
     // What it was last set to: set again only when that changes.
     let last: DisabledReasonText | undefined | null = null;

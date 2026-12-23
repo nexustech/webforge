@@ -1,5 +1,6 @@
 import { createHistoryManager, type HistoryManager } from "@webforge/history";
 import { createSite, type NodeDoc, newId, type SiteDoc } from "@webforge/model";
+import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { vi } from "vitest";
 import type { PlanContext } from "./plan.js";
 import type { CommandHost } from "./types.js";
@@ -48,6 +49,7 @@ export type Setup = {
     editing: () => boolean;
     mode: () => "design" | "content";
     published: ReturnType<typeof vi.fn<CommandHost["published"]>>;
+    catalogue: ReturnType<typeof vi.fn<CommandHost["catalogue"]>>;
   };
   readonly confirm: ReturnType<typeof vi.fn<CommandHost["confirm"]>>;
 };
@@ -66,6 +68,8 @@ export function setup(answer: boolean | "never" = true, edit?: (doc: SiteDoc) =>
     mode: () => "design" as const,
     // Never published unless a test says so (#925).
     published: vi.fn<CommandHost["published"]>(() => false),
+    // Webforge's own components unless a test gives the site its own (#2158).
+    catalogue: vi.fn<CommandHost["catalogue"]>(() => CATALOGUE),
     confirm,
   };
   return { history, host, confirm };
@@ -79,7 +83,7 @@ export const content = (history: Setup["history"]): NodeDoc[] => {
   const doc = history.document.getState();
   return doc.pages[doc.homePageId]?.doc.content ?? [];
 };
-/** Planned with a site never published. */
-export const UNPUBLISHED: PlanContext = { published: false };
+/** Planned with a site never published, of Webforge's own components. */
+export const UNPUBLISHED: PlanContext = { published: false, catalogue: CATALOGUE };
 
 export const app = { app: "Claude" };

@@ -1,5 +1,6 @@
 import type { FormService, SiteDoc } from "@webforge/model";
 import { testNode, testSite } from "@webforge/model/testing";
+import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { describe, expect, it } from "vitest";
 import { levelIn } from "../check.js";
 import { publishGate } from "../publish-gate.js";
@@ -88,6 +89,8 @@ describe("forms (3.7)", () => {
   it("stops a publish of Netlify Forms anywhere but Netlify (4.2)", () => {
     const site = withService(testSite([contact]), { kind: "netlify" });
 
-    expect(publishGate(site) - publishGate(site, { host: "netlify" })).toBe(1);
+    expect(publishGate(site, CATALOGUE) - publishGate(site, CATALOGUE, { host: "netlify" })).toBe(
+      1,
+    );
   });
 });

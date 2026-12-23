@@ -1,9 +1,12 @@
 import { t } from "@webforge/i18n/components";
 import { type NodeDoc, type PageId, type SiteDoc, siteDocSchema } from "@webforge/model";
 import { checkSite } from "@webforge/site-check";
+import { type ComponentLibrary, siteLibrary } from "@webforge/site-components";
 import { CATALOGUE } from "@webforge/site-components/catalogue-data";
+import { EXTRA_ENQUIRY_TYPE, extraLibrary } from "@webforge/site-components/testing";
 import { describe, expect, it } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
+import { createEditorSession } from "../editor/editor-session.js";
 import { sessionWith } from "../testing/fixtures.js";
 import { cookiePageContent, offersCookiePolicy } from "./cookie-page.js";
 import { addPolicyPage } from "./page-actions.js";
@@ -140,6 +143,7 @@ describe("the cookie policy (#866)", () => {
   it("says Google Analytics' cookies wait for the visitor to agree, and how to change their mind", () => {
     const content = cookiePageContent(
       siteWith([], { ...analytics, contact: { email: "hello@rosas.example" } }),
+      CATALOGUE,
     );
 
     expect(content[0]).toEqual(opening("cookies", t("cookiePage.title")));
@@ -168,7 +172,7 @@ describe("the cookie policy (#866)", () => {
 
   it("says visits are counted without cookies when the site has no banner", () => {
     const sections = sectionsOf(
-      cookiePageContent(siteWith([], { ...analytics, consentBanner: false })),
+      cookiePageContent(siteWith([], { ...analytics, consentBanner: false }), CATALOGUE),
     );
 
     expect(sections[2]?.text).toEqual([t("cookiePage.analyticsCookieless")]);
@@ -177,7 +181,7 @@ describe("the cookie policy (#866)", () => {
   });
 
   it("says videos and maps from other sites may set their own cookies, once they load", () => {
-    const asked = sectionsOf(cookiePageContent(siteWith([video], analytics)));
+    const asked = sectionsOf(cookiePageContent(siteWith([video], analytics), CATALOGUE));
     expect(asked[3]).toEqual({
       title: t("cookiePage.embedsTitle"),
       text: [t("cookiePage.embedsConsent", { acceptAll: t("siteText.consent.accept") })],
@@ -185,7 +189,7 @@ describe("the cookie policy (#866)", () => {
     expect(asked[3]?.text[0]).toContain("Accept all");
 
     const unasked = sectionsOf(
-      cookiePageContent(siteWith([video], { ...analytics, consentBanner: false })),
+      cookiePageContent(siteWith([video], { ...analytics, consentBanner: false }), CATALOGUE),
     );
     expect(unasked[3]?.text).toEqual([t("cookiePage.embedsClick")]);
   });
@@ -193,7 +197,7 @@ describe("the cookie policy (#866)", () => {
   it("names the banner's and the Footer's buttons as the site writes them, in its language (6.12)", () => {
     const site = siteWith([video], analytics);
     site.settings.general.language = "de-AT";
-    const sections = sectionsOf(cookiePageContent(site));
+    const sections = sectionsOf(cookiePageContent(site, CATALOGUE));
 
     expect(sections[3]?.text[0]).toContain("Alle akzeptieren");
     expect(sections[3]?.text[0]).not.toContain("Accept all");
@@ -201,11 +205,13 @@ describe("the cookie policy (#866)", () => {
 
     // Or in the owner's own words, where they changed the label.
     site.settings.general.labels = { "siteText.consent.accept": "Alles klar" };
-    expect(sectionsOf(cookiePageContent(site))[3]?.text[0]).toContain("Alles klar");
+    expect(sectionsOf(cookiePageContent(site, CATALOGUE))[3]?.text[0]).toContain("Alles klar");
   });
 
   it("says the site sets no cookies once Google Analytics is off", () => {
-    expect(sectionsOf(cookiePageContent(siteWith()))[2]?.text).toEqual([t("cookiePage.none")]);
+    expect(sectionsOf(cookiePageContent(siteWith(), CATALOGUE))[2]?.text).toEqual([
+      t("cookiePage.none"),
+    ]);
   });
 });
 
@@ -238,5 +244,30 @@ describe("adding the terms page and the cookie policy (#866)", () => {
 
     session.history.undo();
     expect(site().pages[id]).toBeUndefined();
+  });
+});
+
+describe("the policy pages and the site's own components (#2158)", () => {
+  // A section holding an element of the site's own that takes messages and shows another site's.
+  const enquiry: NodeDoc = {
+    type: "Section",
+    props: { id: "own", content: [{ type: EXTRA_ENQUIRY_TYPE, props: { id: "enquiry" } }] },
+  };
+  const written = (library: ComponentLibrary, kind: "cookies" | "privacy") => {
+    const session = createEditorSession(library, siteWith([enquiry], analytics));
+    const id = addPolicyPage(session, kind);
+    return sectionsOf(session.history.document.getState().pages[id]?.doc.content ?? []);
+  };
+
+  it("writes from what the session's list says the site's components do", () => {
+    const embeds = (library: ComponentLibrary) =>
+      written(library, "cookies").some(({ title }) => title === t("cookiePage.embedsTitle"));
+    expect(embeds(siteLibrary)).toBe(false);
+    expect(embeds(extraLibrary)).toBe(true);
+
+    const messages = (library: ComponentLibrary) =>
+      JSON.stringify(written(library, "privacy")).includes(t("privacyPage.collectsMessages"));
+    expect(messages(siteLibrary)).toBe(false);
+    expect(messages(extraLibrary)).toBe(true);
   });
 });

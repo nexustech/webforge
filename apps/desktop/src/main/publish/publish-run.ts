@@ -239,8 +239,16 @@ export function publishRunFeature(deps: PublishRunDeps): AppFeature {
               const allowListConfirmed = allowed.length === 0 || trusted(allowListText(allowed));
               // Site Check's rules (and the site components they read) load with the first publish,
               // not with main at start-up (#892).
-              const { publishGate } = await import("@webforge/site-check");
-              const mustFix = publishGate(kept, {
+              const [publishGate, catalogue] = await Promise.all([
+                import("@webforge/site-check").then(({ publishGate }) => publishGate),
+                import("@webforge/site-components/catalogue-data").then(
+                  ({ CATALOGUE }) => CATALOGUE,
+                ),
+              ]);
+              // Main reads the site from its file, never from the renderer (X5), so its catalogue
+              // is the file's: Webforge's own components until a site's file holds its own (C1,
+              // #2159), which adds the components it stores (#2158).
+              const mustFix = publishGate(kept, catalogue, {
                 allowListConfirmed,
                 host: destination.kind === "netlify" ? "netlify" : undefined,
               });

@@ -1,7 +1,7 @@
 import { t } from "@webforge/i18n";
 import type { NodeDoc, PageId, SiteDoc } from "@webforge/model";
 import { siteCollects } from "@webforge/site-check";
-import { CATALOGUE } from "@webforge/site-components/catalogue-data";
+import type { Catalogue } from "@webforge/site-components/catalogue-data";
 import { businessOf, insertPolicyPage, openingSection, textSection } from "./policy-sections.js";
 
 /**
@@ -10,12 +10,13 @@ import { businessOf, insertPolicyPage, openingSection, textSection } from "./pol
  * site's name) and email from Site Settings, and only what it collects: messages from a form,
  * newsletter sign-ups, and visits Google Analytics counts, with or without the consent banner
  * asking first. It opens with the page's main heading and the note to the owner that it's a start
- * to check, not legal advice ({@link openingSection}).
+ * to check, not legal advice ({@link openingSection}). What its components collect is `catalogue`'s
+ * word, the site's own components' included (#2158).
  */
-export function privacyPageContent(site: SiteDoc): NodeDoc[] {
+export function privacyPageContent(site: SiteDoc, catalogue: Catalogue): NodeDoc[] {
   const { contact, analytics } = site.settings;
   const business = businessOf(site);
-  const { messages, signups, visits } = siteCollects(site, CATALOGUE);
+  const { messages, signups, visits } = siteCollects(site, catalogue);
   const details = messages || signups;
   const visitText = analytics.consentBanner
     ? t("privacyPage.collectsVisitsConsent")
@@ -64,11 +65,11 @@ export function privacyPageContent(site: SiteDoc): NodeDoc[] {
  * site's privacy page, its sections written from the site as it is ({@link privacyPageContent}),
  * before a "Page not found" page that is last and in the menu if the menu follows the pages.
  */
-export function insertPrivacyPage(draft: SiteDoc, id: PageId): void {
+export function insertPrivacyPage(draft: SiteDoc, id: PageId, catalogue: Catalogue): void {
   insertPolicyPage(draft, id, {
     title: t("privacyPage.title"),
     description: t("privacyPage.description"),
-    content: privacyPageContent(draft),
+    content: privacyPageContent(draft, catalogue),
   });
   const page = draft.pages[id];
   if (page !== undefined) page.settings.privacy = true;

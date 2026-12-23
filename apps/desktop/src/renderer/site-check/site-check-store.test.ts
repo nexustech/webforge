@@ -1,5 +1,6 @@
 import { type PageId, SITE_CHECK_IGNORED_MAX, type SiteDoc } from "@webforge/model";
 import { SITE_CHECK_RULES } from "@webforge/site-check";
+import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 import { starterSite } from "../../shared/starter-site.js";
@@ -47,7 +48,11 @@ const failing = (check: ReturnType<typeof createSiteCheck>) =>
 describe("Site Check's recheck in idle time (ADR 0016)", () => {
   it("runs one rule per idle period with no time to spare, and shows the report at the end", () => {
     const document = createStore<SiteDoc>()(() => starterSite());
-    const check = createSiteCheck(document, { ignored: [], saveIgnored: async () => true });
+    const check = createSiteCheck(document, {
+      catalogue: () => CATALOGUE,
+      ignored: [],
+      saveIgnored: async () => true,
+    });
     expect(failing(check)).toBe(0);
 
     document.setState(withDeviceName(document.getState()), true);
@@ -66,7 +71,11 @@ describe("Site Check's recheck in idle time (ADR 0016)", () => {
   it("keeps the site its report was found in, to name the findings by (#1170)", () => {
     const document = createStore<SiteDoc>()(() => starterSite());
     const opened = document.getState();
-    const check = createSiteCheck(document, { ignored: [], saveIgnored: async () => true });
+    const check = createSiteCheck(document, {
+      catalogue: () => CATALOGUE,
+      ignored: [],
+      saveIgnored: async () => true,
+    });
     expect(check.state.getState().site).toBe(opened);
 
     const changed = withDeviceName(opened);
@@ -83,7 +92,11 @@ describe("Site Check's recheck in idle time (ADR 0016)", () => {
 
   it("runs as many rules as an idle period has room for", () => {
     const document = createStore<SiteDoc>()(() => starterSite());
-    const check = createSiteCheck(document, { ignored: [], saveIgnored: async () => true });
+    const check = createSiteCheck(document, {
+      catalogue: () => CATALOGUE,
+      ignored: [],
+      saveIgnored: async () => true,
+    });
 
     document.setState(withDeviceName(document.getState()), true);
     vi.advanceTimersByTime(400);
@@ -96,7 +109,11 @@ describe("Site Check's recheck in idle time (ADR 0016)", () => {
 
   it("runs every rule left once a window has had no idle period in a second (#1207)", () => {
     const document = createStore<SiteDoc>()(() => starterSite());
-    const check = createSiteCheck(document, { ignored: [], saveIgnored: async () => true });
+    const check = createSiteCheck(document, {
+      catalogue: () => CATALOGUE,
+      ignored: [],
+      saveIgnored: async () => true,
+    });
 
     document.setState(withDeviceName(document.getState()), true);
     vi.advanceTimersByTime(400);
@@ -110,7 +127,11 @@ describe("Site Check's recheck in idle time (ADR 0016)", () => {
 
   it("stops a recheck the site changed under, and starts again once it is still", () => {
     const document = createStore<SiteDoc>()(() => starterSite());
-    const check = createSiteCheck(document, { ignored: [], saveIgnored: async () => true });
+    const check = createSiteCheck(document, {
+      catalogue: () => CATALOGUE,
+      ignored: [],
+      saveIgnored: async () => true,
+    });
     const site = document.getState();
 
     document.setState(withDeviceName(site), true);
@@ -129,7 +150,11 @@ describe("Site Check's recheck in idle time (ADR 0016)", () => {
 
   it("runs nothing once disposed", () => {
     const document = createStore<SiteDoc>()(() => starterSite());
-    const check = createSiteCheck(document, { ignored: [], saveIgnored: async () => true });
+    const check = createSiteCheck(document, {
+      catalogue: () => CATALOGUE,
+      ignored: [],
+      saveIgnored: async () => true,
+    });
     document.setState(withDeviceName(document.getState()), true);
     vi.advanceTimersByTime(400);
 
@@ -146,6 +171,7 @@ describe("what Site Check remembers as ignored (3.17)", () => {
     const others = Array.from({ length: SITE_CHECK_IGNORED_MAX }, (_, n) => `placeholders:${n}`);
     const saveIgnored = vi.fn(async (_ignored: readonly string[]) => true);
     const check = createSiteCheck(document, {
+      catalogue: () => CATALOGUE,
       ignored: ["searchConsole:searchConsole", ...others],
       saveIgnored,
     });
@@ -175,7 +201,12 @@ describe("what Site Check remembers as ignored (3.17)", () => {
     );
     const onPutBack = vi.fn();
     const document = createStore<SiteDoc>()(() => starterSite());
-    const check = createSiteCheck(document, { ignored: initial, saveIgnored, onPutBack });
+    const check = createSiteCheck(document, {
+      catalogue: () => CATALOGUE,
+      ignored: initial,
+      saveIgnored,
+      onPutBack,
+    });
     const ignored = () => [...check.state.getState().ignored];
     return { check, answers, failures, saveIgnored, onPutBack, ignored };
   }
@@ -311,6 +342,7 @@ describe("Site Check and the site's allowed addresses (#649)", () => {
     const document = createStore<SiteDoc>()(() => withAllowedScript());
     const allowListConfirmed = createStore<boolean>()(() => false);
     const check = createSiteCheck(document, {
+      catalogue: () => CATALOGUE,
       ignored: [],
       saveIgnored: async () => true,
       allowListConfirmed,
@@ -327,7 +359,11 @@ describe("Site Check and the site's allowed addresses (#649)", () => {
 
   it("never applies them when nothing says they're confirmed", () => {
     const document = createStore<SiteDoc>()(() => withAllowedScript());
-    const check = createSiteCheck(document, { ignored: [], saveIgnored: async () => true });
+    const check = createSiteCheck(document, {
+      catalogue: () => CATALOGUE,
+      ignored: [],
+      saveIgnored: async () => true,
+    });
 
     expect(external(check)).toBe(1);
     check.dispose();
@@ -357,6 +393,7 @@ describe("Site Check and the year a published site shows (F-CM-8)", () => {
     const document = createStore<SiteDoc>()(() => withYear());
     const publishedYear = createStore<number | undefined>()(() => undefined);
     const check = createSiteCheck(document, {
+      catalogue: () => CATALOGUE,
       ignored: [],
       saveIgnored: async () => true,
       publishedYear,
@@ -405,6 +442,7 @@ describe("Netlify Forms (4.2)", () => {
     const document = createStore<SiteDoc>()(() => withNetlifyForms());
     const onNetlify = createStore<boolean>()(() => false);
     const check = createSiteCheck(document, {
+      catalogue: () => CATALOGUE,
       ignored: [],
       saveIgnored: async () => true,
       onNetlify,

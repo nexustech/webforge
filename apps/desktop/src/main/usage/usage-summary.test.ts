@@ -1,12 +1,14 @@
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { Socket } from "node:net";
 import { join } from "node:path";
+import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import {
   createUsageSummary,
   listedOr,
+  loadUsageLists,
   USAGE_FILE,
   type UsageComputer,
   type UsageLists,
@@ -35,7 +37,13 @@ const COMPUTER: UsageComputer = {
 };
 
 /** A summary in `dir` whose writes wait for `flush`, with ids `install-1`, `install-2`… as UUIDs. */
-function summaryIn(dir: string, options: { readonly crashReports?: () => number } = {}) {
+function summaryIn(
+  dir: string,
+  options: {
+    readonly crashReports?: () => number;
+    readonly lists?: () => Promise<UsageLists>;
+  } = {},
+) {
   const writes: (() => void)[] = [];
   let ids = 0;
   const summary = createUsageSummary({
@@ -227,6 +235,22 @@ describe("createUsageSummary", () => {
     ]);
     expect(file.timings.startup).toEqual([{ at: Date.UTC(2026, 10, 21, 9), ms: 1400 }]);
     expect(JSON.stringify(file)).not.toMatch(/Unlisted|made-up|secret/);
+  });
+
+  it("counts Webforge's own components only, never a site's own (#2158)", async () => {
+    // The lists the app loads are the built-in catalogue's, whatever the open site holds.
+    const { components } = await loadUsageLists();
+    expect(components).toEqual(Object.keys(CATALOGUE));
+    const dir = tempDir();
+    const { summary, flush } = summaryIn(dir, { lists: async () => ({ ...LISTS, components }) });
+    await summary.start();
+    summary.record({ kind: "added", type: "Hero" });
+    summary.record({ kind: "added", type: "OpeningTimesStrip" });
+    await flush();
+
+    const file = fileIn(dir);
+    expect(file.used.added).toEqual({ Hero: 1 });
+    expect(JSON.stringify(file)).not.toContain("OpeningTimesStrip");
   });
 
   it("counts what was recorded before it started", async () => {
