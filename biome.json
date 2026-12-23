@@ -62,7 +62,10 @@
       "correctness": {
         "noComponentHookFactories": "off",
         "noNestedComponentDefinitions": "error",
-        "useExhaustiveDependencies": "error",
+        "useExhaustiveDependencies": {
+          "level": "error",
+          "options": { "hooks": [{ "name": "useLatest", "stableResult": true }] }
+        },
         "useHookAtTopLevel": "error",
         "noPrivateImports": "error"
       },

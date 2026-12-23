@@ -42,15 +42,6 @@ const brief: SiteBrief = {
   phone: "01234 567890",
 };
 
-/** A promise and what settles it, for an answer a test holds. */
-function held<T>() {
-  let settle: (value: T) => void = () => undefined;
-  const promise = new Promise<T>((resolve) => {
-    settle = resolve;
-  });
-  return { promise, settle };
-}
-
 /**
  * The site commands with their dialogs drawn, main's template list and the assistant's status
  * answered by `list` and `status` (each call's own answer), and an AI app's brief to hand them:
@@ -131,21 +122,21 @@ const showsBrief = () =>
 
 describe("New Site and the quick start's late answers (#2581)", () => {
   it("answers busy to a brief that comes while Start a Site is reading, then opens it empty", async () => {
-    const status = held<typeof FAKE_STATUS>();
+    const status = Promise.withResolvers<typeof FAKE_STATUS>();
     const { answers, hand, run, settle } = setUp({ status: () => status.promise });
 
     await run(COMMAND_IDS.quickStart);
     await hand();
     expect(answers).toEqual(["busy"]);
 
-    status.settle({ ...FAKE_STATUS, enabled: false });
+    status.resolve({ ...FAKE_STATUS, enabled: false });
     await settle();
     expect(dialogTitle()).toBe(t("quickStart.title"));
     expect(showsBrief()).toBe(false);
   });
 
   it("answers busy to a brief whose templates a command overtook, though its dialog has closed", async () => {
-    const briefs = held<TemplateSummary[]>();
+    const briefs = Promise.withResolvers<TemplateSummary[]>();
     let calls = 0;
     const { answers, hand, run, settle } = setUp({
       list: () => {
@@ -160,14 +151,14 @@ describe("New Site and the quick start's late answers (#2581)", () => {
     await act(async () => screen.getByRole("button", { name: t("quickStart.cancel") }).click());
     await settle();
 
-    briefs.settle([trades]);
+    briefs.resolve([trades]);
     await settle();
     expect(answers).toEqual(["busy"]);
     expect(dialogTitle()).toBeNull();
   });
 
   it("shows the later command's dialog: the earlier one's late answer replaces nothing", async () => {
-    const first = held<TemplateSummary[]>();
+    const first = Promise.withResolvers<TemplateSummary[]>();
     let calls = 0;
     const { run, settle } = setUp({
       list: () => {
@@ -180,7 +171,7 @@ describe("New Site and the quick start's late answers (#2581)", () => {
     await run(COMMAND_IDS.quickStart);
     expect(dialogTitle()).toBe(t("quickStart.title"));
 
-    first.settle([trades]);
+    first.resolve([trades]);
     await settle();
     expect(dialogTitle()).toBe(t("quickStart.title"));
   });

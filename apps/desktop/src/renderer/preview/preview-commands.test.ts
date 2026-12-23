@@ -10,6 +10,7 @@ import { setFailureLog } from "../log.js";
 import { COMMAND_IDS, type CommandId } from "../shell/command-ids.js";
 import { createCommandRegistry } from "../shell/commands.js";
 import { sessionWith } from "../testing/fixtures.js";
+import { followersOf } from "../testing/followers.test-helper.js";
 import { failureContexts } from "../testing/log-watch.test-helper.js";
 import type { PhoneState } from "./PhonePreviewDialog.js";
 import { PREVIEW_UPDATE_MS, previewPageOf, registerPreviewCommands } from "./preview-commands.js";
@@ -76,16 +77,7 @@ function setUp(phone: PhoneAddress = { status: "ready", url: "http://192.168.1.2
   };
   const phoneState = createStore<PhoneState>(() => ({ status: "closed" }));
   // How many listen to the phone's dialog: the commands do, until they're removed (#2581).
-  let listening = 0;
-  const subscribe = phoneState.subscribe;
-  phoneState.subscribe = (listener) => {
-    listening += 1;
-    const stop = subscribe(listener);
-    return () => {
-      listening -= 1;
-      stop();
-    };
-  };
+  const listening = followersOf(phoneState);
   const tell = vi.fn();
   const confirmCode = vi.fn(
     async (): Promise<CodeDecision> => ({ go: true, keeps: () => true, allowListConfirmed: true }),
@@ -127,7 +119,7 @@ function setUp(phone: PhoneAddress = { status: "ready", url: "http://192.168.1.2
     codeTrusted,
     phoneStopped,
     phoneStoppedListeners,
-    listening: () => listening,
+    listening,
   };
 }
 
@@ -139,10 +131,15 @@ describe("previewPageOf (3.2)", () => {
   });
 });
 
+/** Lets `turns` turns of promises answer. */
+async function flush(turns: number) {
+  for (let turn = 0; turn < turns; turn++) await Promise.resolve();
+}
+
 /** Runs command `id` and lets what it waits for first (the code trust step, #649) answer. */
 async function runSettled(registry: ReturnType<typeof createCommandRegistry>, id: CommandId) {
   registry.run(id);
-  for (let turn = 0; turn < 5; turn++) await Promise.resolve();
+  await flush(5);
 }
 
 describe("registerPreviewCommands: the site's code (#649)", () => {
@@ -636,18 +633,15 @@ describe("Preview on Phone's late answers (#2581)", () => {
 
   /** Main's answer to each run of the phone's preview, held until the test settles it. */
   function heldRuns(api: ReturnType<typeof setUp>["api"]) {
-    const runs: { resolve: (address: PhoneAddress) => void; reject: (error: Error) => void }[] = [];
-    api.phone.mockImplementation(
-      () =>
-        new Promise<PhoneAddress>((resolve, reject) => {
-          runs.push({ resolve, reject });
-        }),
-    );
+    const runs: PromiseWithResolvers<PhoneAddress>[] = [];
+    api.phone.mockImplementation(() => {
+      const run = Promise.withResolvers<PhoneAddress>();
+      runs.push(run);
+      return run.promise;
+    });
     return runs;
   }
-  const settle = async () => {
-    for (let turn = 0; turn < 10; turn++) await Promise.resolve();
-  };
+  const settle = () => flush(10);
 
   it("shows nothing of a run closed on in the next opening, and the next run's address once it comes", async () => {
     const { registry, api, phoneState } = setUp();

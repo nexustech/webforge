@@ -1,13 +1,7 @@
 import { isMac } from "@webforge/editor-ui";
-import {
-  type KeyboardEvent,
-  type MouseEvent,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { type KeyboardEvent, type MouseEvent, useEffect, useRef, useState } from "react";
 import type { Layer } from "../editor/layers.js";
+import { useLatest } from "../editor/use-latest.js";
 import type { LayersPanelActions } from "./layer-rows.js";
 import { parentsOf, rowsOf, type TreeRow, withChildren } from "./layer-rows.js";
 
@@ -36,11 +30,8 @@ export function useLayersTree({
   const [filter, setFilter] = useState("");
   const query = filter.trim().toLocaleLowerCase();
   const rows = rowsOf(layers, { collapsed, filter: query });
-  const latest = useRef({ layers, selectedId });
-  // Kept up to date after each render, for the effect below and for focusing once React has drawn.
-  useLayoutEffect(() => {
-    latest.current = { layers, selectedId };
-  });
+  // For the effect below and for focusing once React has drawn.
+  const latest = useLatest({ layers, selectedId });
   useEffect(() => {
     const parents = parentsOf(latest.current.layers, selectedId);
     setCollapsed((current) =>

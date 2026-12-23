@@ -104,8 +104,11 @@ export function registerSiteCommands({
   };
   const listed = () => listTemplates(templates);
   let removed = false;
-  /** Whether the person's command is still reading what its dialog shows: their dialog, all but open. */
-  let commandReading: () => boolean = () => false;
+  /**
+   * The person's command still reading what its dialog shows, while its setter is live: their
+   * dialog, all but open. `show` ends it.
+   */
+  let commandRead: { readonly live: () => boolean } | undefined;
 
   /** Says the brief shown, if any, came to nothing. */
   const decline = () => {
@@ -120,7 +123,7 @@ export function registerSiteCommands({
   const showRead = (read: Promise<Open>) => {
     openings.end();
     const set = openings.setter();
-    commandReading = set.live;
+    commandRead = set;
     return read.then((next) => {
       if (!set.live()) return;
       decline();
@@ -233,7 +236,7 @@ export function registerSiteCommands({
       return;
     }
     // Nor while the person's own command is reading what its dialog shows (#2581).
-    if (open.getState() !== null || commandReading()) {
+    if (open.getState() !== null || commandRead?.live() === true) {
       void answer("busy");
       return;
     }

@@ -10,9 +10,10 @@ import {
   Textarea,
 } from "@webforge/editor-ui";
 import { reason, t } from "@webforge/i18n";
-import { createElement, useId, useLayoutEffect, useRef, useState } from "react";
+import { createElement, useId, useRef, useState } from "react";
 import { type AppApi, REPORT_TEXT_MAX, type ReportInfo } from "../../shared/ipc/app.js";
 import { type Loaded, loadedOr } from "../editor/loaded.js";
+import { useLatest } from "../editor/use-latest.js";
 import { useLoaded } from "../editor/use-loaded.js";
 import { reportFailure } from "../log.js";
 import {
@@ -239,10 +240,7 @@ function ReportProblem({
   // The opening drawn now (#2581). A screenshot lands in it, not in the one it was taken from: the
   // dialog is hidden while it's taken, so its command may open it again meanwhile. With none (it
   // was closed), main's copy goes.
-  const drawn = useRef({ opened, setStatus });
-  useLayoutEffect(() => {
-    drawn.current = { opened, setStatus };
-  });
+  const drawn = useLatest({ opened, setStatus });
   const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const keep = (next: string) => {

@@ -49,15 +49,9 @@ export function registerWhileAway(deps: WhileAwayDeps): WhileAway {
   const shown = createStore<{ readonly changes: readonly AwayChange[]; readonly undoing?: string }>(
     () => ({ changes: [] }),
   );
-  // The app whose Undo All is restoring, if one is (#2581): one restore at a time, whichever opening
-  // started it. Keep can't stop a restore already asked for, so the next opening has every Undo All
-  // off until it ends, and only its own run clears it.
-  let restoring: string | undefined;
-  const close = () =>
-    shown.setState(
-      restoring === undefined ? { changes: [] } : { changes: [], undoing: restoring },
-      true,
-    );
+  // `undoing` outlasts a close (#2581): Keep can't stop a restore already asked for, so it's one
+  // restore at a time, whichever opening started it, every Undo All off until it ends.
+  const close = () => shown.setState({ changes: [] });
   const pageTitle = (pageId: string) =>
     pageEntryOf(deps.session.history.document.getState().pages, pageId)?.title;
 
@@ -66,8 +60,7 @@ export function registerWhileAway(deps: WhileAwayDeps): WhileAway {
       shown.getState().changes.filter((change) => change.app === app),
       pageTitle,
     );
-    if (group === undefined || restoring !== undefined) return;
-    restoring = app;
+    if (group === undefined || shown.getState().undoing !== undefined) return;
     shown.setState({ undoing: app });
     try {
       const listed = await deps.listVersions();
@@ -91,7 +84,6 @@ export function registerWhileAway(deps: WhileAwayDeps): WhileAway {
       reportFailure("ai.away.undoAll", error);
       deps.notify(t("ai.away.failed"));
     } finally {
-      restoring = undefined;
       const { undoing: _done, ...rest } = shown.getState();
       shown.setState(rest, true);
     }
