@@ -2535,6 +2535,10 @@ describe("buildSite: a Blog's own pages and feed (6.10b)", () => {
       expect(text(exported, "blog/index.html")).toContain(
         'src="../assets/img/post-photo-1600.jpg"',
       );
+      // In WebP too, at the width of a card in the three across (#2558).
+      expect(text(exported, "index.html")).toMatch(
+        /<source type="image\/webp" srcSet="assets\/img\/post-photo-640\.webp 640w, [^"]*" sizes="\(min-width: 1024px\) 384px, /,
+      );
       expect(exported.report.warnings.filter((each) => each.code === "missing-image")).toEqual([]);
     },
     scaledTestTimeout(60_000),

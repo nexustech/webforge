@@ -4,7 +4,14 @@ import { use } from "react";
 import { dateText, stringValue } from "../bindings.js";
 import { CARD_ROWS } from "../card-rows.js";
 import type { ComponentDef } from "../component-def.js";
-import { contentWidthClass, defineSection, TITLE_FIELD } from "../frame.js";
+import {
+  CONTENT_WIDTH_PX,
+  type ContentWidth,
+  contentWidthClass,
+  defineSection,
+  TITLE_FIELD,
+} from "../frame.js";
+import { Picture } from "../picture.js";
 import type { RenderContext } from "../schema.js";
 import { PageHeadingHere, SectionTitle } from "../typography.js";
 
@@ -63,6 +70,16 @@ export function postsListed(
   return { tagged, shown };
 }
 
+/**
+ * How wide a card's picture shows, for its `sizes`: `CARD_ROWS.twoThreeLgGap8`'s one, two then three
+ * across, inside the section's `width`.
+ */
+function cardPictureSizes(width: ContentWidth): string {
+  const px = CONTENT_WIDTH_PX[width];
+  const third = px === undefined ? "33vw" : `${Math.round(px / 3)}px`;
+  return `(min-width: 1024px) ${third}, (min-width: 640px) 50vw, 100vw`;
+}
+
 /** A post's picture, date, title and summary, as the section's options show them. */
 function PostCard({
   item,
@@ -71,6 +88,7 @@ function PostCard({
   showDate,
   showSummary,
   layout,
+  contentWidth,
   ownPage,
 }: {
   readonly item: SiteCollectionItem;
@@ -79,6 +97,7 @@ function PostCard({
   readonly showDate: boolean;
   readonly showSummary: boolean;
   readonly layout: (typeof LAYOUTS)[number];
+  readonly contentWidth: ContentWidth;
   /** On the Blog's own pages, whose main heading is the section's title. */
   readonly ownPage: boolean;
 }) {
@@ -96,14 +115,11 @@ function PostCard({
     <li className={layout === "cards" ? "site-post-card flex flex-col gap-2" : "site-post-row"}>
       {/* The title links to the post: the picture is beside it, not a second link. */}
       {image === null ? null : (
-        <img
-          src={image.src}
-          srcSet={image.fallback.srcset}
-          width={image.width}
-          height={image.height}
+        <Picture
+          image={image}
           alt=""
-          loading="lazy"
-          decoding="async"
+          sizes={cardPictureSizes(contentWidth)}
+          shaped
           className="aspect-[3/2] w-full rounded-box object-cover"
         />
       )}
@@ -197,6 +213,7 @@ const latestPosts = defineSection({
                 showDate={values.showDate}
                 showSummary={values.showSummary}
                 layout={layout}
+                contentWidth={values.contentWidth}
                 ownPage={ownPage}
               />
             ))}

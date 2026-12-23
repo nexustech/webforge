@@ -67,6 +67,36 @@ describe("Latest posts (6.10b)", () => {
     expect(html).toContain('<a href="blog/index.html" class="link">All posts</a>');
   });
 
+  it("shows each picture as WebP with a fallback, asking for the size a card is (#2558)", () => {
+    const image: RenderContext["image"] = () => ({
+      src: "photo-1280.jpg",
+      alt: "Loaves on the counter",
+      width: 1280,
+      height: 960,
+      sources: [{ type: "image/webp", srcset: "photo-640.webp 640w, photo-1280.webp 1280w" }],
+      fallback: { type: "image/jpeg", srcset: "photo-640.jpg 640w, photo-1280.jpg 1280w" },
+      // On the canvas, a picture's crop and focal point are drawn, not cut.
+      aspectRatio: "1 / 1",
+      objectPosition: "30% 40%",
+    });
+    // Three across from 1024 px, in the section's width.
+    const widths = { narrow: "256px", medium: "299px", wide: "384px", full: "33vw" };
+    for (const [contentWidth, third] of Object.entries(widths)) {
+      const sizes = `(min-width: 1024px) ${third}, (min-width: 640px) 50vw, 100vw`;
+      const [picture] = /<picture>.*?<\/picture>/.exec(render({ contentWidth }, { image })) ?? [];
+
+      expect(picture, contentWidth).toBe(
+        `<picture><source type="image/webp" srcSet="photo-640.webp 640w, photo-1280.webp 1280w" sizes="${sizes}"/>` +
+          `<img src="photo-1280.jpg" srcSet="photo-640.jpg 640w, photo-1280.jpg 1280w" sizes="${sizes}" ` +
+          // Decorative, beside the post's title, and below the fold.
+          'width="1280" height="960" alt="" loading="lazy" decoding="async" ' +
+          // The card's own shape, whatever the crop's: that is `--picture-ratio`, which it leaves.
+          'class="aspect-[3/2] w-full rounded-box object-cover" ' +
+          'style="object-position:30% 40%;--picture-ratio:1 / 1"/></picture>',
+      );
+    }
+  });
+
   it("leaves out what its options turn off, and lists titles as a list", () => {
     const html = render({
       count: "6",
