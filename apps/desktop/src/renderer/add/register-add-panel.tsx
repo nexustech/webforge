@@ -157,7 +157,7 @@ export function registerAddPanel(
   // or the mode change.
   let listed:
     | {
-        readonly components: unknown;
+        readonly components: ReturnType<typeof listItems>;
         readonly shared: SharedSectionsDoc;
         readonly prefs: AddPreferences;
         readonly level: EditorLevel;
@@ -257,10 +257,8 @@ export function registerAddPanel(
     const stopDocument = history.document.subscribe(listener);
     const stopUi = ui.subscribe(listener);
     const stopPreferences = preferences.subscribe(listener);
-    const stopComponents = session.components.subscribe(listener);
     return () => {
       stopListening();
-      stopComponents();
       stopDocument();
       stopUi();
       stopPreferences();
@@ -433,8 +431,8 @@ export function registerAddPanel(
     };
     sync();
     const stops = disposers(
-      // A component the site's list gains or loses gains or loses its command (#2158).
-      session.components.subscribe(sync),
+      // A component the site's list gains or loses gains or loses its command: the list changes
+      // with the site, and is the new one by then (#2158).
       history.document.subscribe(sync),
       ui.subscribe(sync),
       preferences.subscribe(sync),

@@ -1,6 +1,7 @@
 import type { ReadonlyStore } from "@webforge/history";
 import type { PageEntry, PageId, SiteDoc } from "@webforge/model";
 import type { ComponentLibrary } from "@webforge/site-components";
+import { useStore } from "zustand";
 import { useStoreWithEqualityFn } from "zustand/traditional";
 import type { EditorSelection, EditorSession } from "./editor-session.js";
 
@@ -35,7 +36,7 @@ export function useUi<T>(
  * when the list is another, as a site's own components change.
  */
 export function useComponents(session: Pick<EditorSession, "components">): ComponentLibrary {
-  return useStoreWithEqualityFn(session.components, (library) => library);
+  return useStore(session.components);
 }
 
 /** A page as lists of pages show it: in the toolbar, the command palette, the Pages panel. */

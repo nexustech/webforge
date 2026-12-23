@@ -132,8 +132,8 @@ export function registerLayersPanel(
   const subscribe = (listener: () => void) => {
     const stopDocument = history.document.subscribe(listener);
     const stopUi = ui.subscribe(listener);
-    const stopComponents = session.components.subscribe(listener);
-    return disposers(stopComponents, stopUi, stopDocument).dispose;
+    // The site's components change only with the site, and are the new ones by then (#2158).
+    return disposers(stopUi, stopDocument).dispose;
   };
 
   function Layers() {

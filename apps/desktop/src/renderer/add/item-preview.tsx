@@ -243,6 +243,7 @@ function showPreview(document: Document, preview: ThemePreview): void {
  */
 type ItemDrawer = (
   node: NodeDoc,
+  library: ComponentLibrary,
   theme?: Theme,
   context?: ItemContext,
 ) => Promise<Drawn | undefined>;
@@ -280,7 +281,7 @@ function ItemPreview({
   // Drawn again once what it's drawn with changes while it's shown: a contact detail typed in Site
   // Settings with Style This… open (#1772).
   const shownContext = useSyncExternalStore(subscribe ?? NO_CHANGES, context);
-  // ...and once the site's list of components is another (#2158): `draw` reads it itself.
+  // ...and once the site's list of components is another (#2158).
   const shownLibrary = useSyncExternalStore(subscribe ?? NO_CHANGES, library);
   // The drawing shown, with the fit of the item it's of: the last one shows until the next is drawn,
   // as it was fitted, even once another kind is chosen (#1712).
@@ -290,10 +291,9 @@ function ItemPreview({
   const drawnOnce = useRef(false);
   useEffect(() => {
     let current = true;
-    void shownLibrary;
     const timer = setTimeout(
       () => {
-        void draw(node, theme, shownContext).then((result) => {
+        void draw(node, shownLibrary, theme, shownContext).then((result) => {
           if (!current || result === undefined) return;
           drawnOnce.current = true;
           setDrawn({ drawn: result, fit });
@@ -371,26 +371,24 @@ export function createItemPreviews(
 ): (node: NodeDoc, device: ItemDevice, theme?: Theme, note?: boolean) => ReactNode {
   const contextNow =
     typeof context === "function" ? context : fixedContext(context ?? DEFAULT_ITEM_CONTEXT);
-  // Each drawing by the list of components, node, theme and context it's drawn from: one changed
-  // draws it again. The list changes as the site's own components do (#2158).
-  const drawings = new WeakMap<
-    ComponentLibrary,
-    WeakMap<NodeDoc, WeakMap<Theme, WeakMap<ItemContext, Promise<Drawn | undefined>>>>
+  // Each drawing by the node, theme and context it's drawn from: one changed draws it again; all
+  // of them once the list of components is another, as a site's own change (#2158).
+  let drawings = new WeakMap<
+    NodeDoc,
+    WeakMap<Theme, WeakMap<ItemContext, Promise<Drawn | undefined>>>
   >();
-  const libraryNow = () => source.library;
-  const draw: ItemDrawer = (node, given, shown) => {
+  let drawnFor: ComponentLibrary | undefined;
+  const draw: ItemDrawer = (node, library, given, shown) => {
     const theme = given ?? source.theme();
     const drawnWith = shown ?? contextNow();
-    const { library } = source;
-    let byNode = drawings.get(library);
-    if (byNode === undefined) {
-      byNode = new WeakMap();
-      drawings.set(library, byNode);
+    if (library !== drawnFor) {
+      drawnFor = library;
+      drawings = new WeakMap();
     }
-    let byTheme = byNode.get(node);
+    let byTheme = drawings.get(node);
     if (byTheme === undefined) {
       byTheme = new WeakMap();
-      byNode.set(node, byTheme);
+      drawings.set(node, byTheme);
     }
     let byContext = byTheme.get(theme);
     if (byContext === undefined) {
@@ -399,7 +397,7 @@ export function createItemPreviews(
     }
     const kept = byContext.get(drawnWith);
     if (kept !== undefined) return kept;
-    const drawing = drawNode(source, node, theme, drawnWith.context, drawnWith.own).catch(
+    const drawing = drawNode(source, library, node, theme, drawnWith.context, drawnWith.own).catch(
       (error: unknown) => {
         reportFailure("style.preview", error);
         return undefined;
@@ -414,11 +412,11 @@ export function createItemPreviews(
       draw={draw}
       node={node}
       device={device}
-      fit={itemFit(source.library, node.type)}
+      fit={itemFit(source.library(), node.type)}
       theme={theme}
       themePreview={source.themePreview}
       context={contextNow}
-      library={libraryNow}
+      library={source.library}
       subscribe={source.subscribe}
     />
   );

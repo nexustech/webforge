@@ -68,9 +68,7 @@ describe("createSectionPreviews (UX-10)", () => {
       props: { id: "s", content: [{ type: "Heading", props: { id: "t", text: "Opening hours" } }] },
     };
     const previews = createSectionPreviews({
-      get library() {
-        return library;
-      },
+      library: () => library,
       theme: () => theme,
       sharedSection: () => section,
       compileCss,
@@ -104,7 +102,7 @@ describe("createSectionPreviews (UX-10)", () => {
       bodyClass: "",
     }));
     const previews = createSectionPreviews({
-      library: siteLibrary,
+      library: () => siteLibrary,
       theme: () => current,
       sharedSection: () => undefined,
       compileCss,
@@ -143,7 +141,7 @@ describe("the Add panel's previews as the section looks once filled in (#1175)",
     const { compileCss } = setUp();
     const empty = "shared-empty" as SharedSectionId;
     const previews = createSectionPreviews({
-      library: siteLibrary,
+      library: () => siteLibrary,
       theme: () => theme,
       // A shared section kept with nothing in it yet, drawn as the site holds it.
       sharedSection: (id) =>
@@ -174,7 +172,7 @@ describe("the Add panel's previews as the section looks once filled in (#1175)",
     const { compileCss } = setUp();
     const shared = "shared-buttons" as SharedSectionId;
     const previews = createSectionPreviews({
-      library: siteLibrary,
+      library: () => siteLibrary,
       theme: () => theme,
       sharedSection: (id) =>
         id === shared ? (sampleNode(siteLibrary, "ContactButtons") ?? undefined) : undefined,

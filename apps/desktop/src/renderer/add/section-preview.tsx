@@ -86,7 +86,8 @@ function registerFontFaces(document: Document, faces: readonly string[]): void {
 
 /** What the previews need of the editor: the library, the site's theme, its CSS compiler. */
 export type PreviewSource = {
-  readonly library: ComponentLibrary;
+  /** The site's components now, which change as its own do (#2158). */
+  readonly library: () => ComponentLibrary;
   /** The site's theme now, so a preview looks as the section will on this site. */
   readonly theme: () => Theme;
   /** The section a shared section stores, by its id, if the site has it. */
@@ -155,7 +156,8 @@ function PreviewFrame({ drawn, fit }: { readonly drawn: Drawn; readonly fit: Ite
 
 /** `node` as the export writes it, in `theme` with its kind's look, with the CSS its classes need. */
 export async function drawNode(
-  source: Pick<PreviewSource, "library" | "compileCss">,
+  source: Pick<PreviewSource, "compileCss">,
+  library: ComponentLibrary,
   node: NodeDoc,
   theme: Theme,
   base: RenderContext = DEFAULT_ITEM_CONTEXT,
@@ -165,7 +167,7 @@ export async function drawNode(
   const drawn = (context: RenderContext) =>
     renderNodesToHtml(
       [node],
-      source.library,
+      library,
       theme.looks === undefined ? context : { ...context, looks: theme.looks },
     );
   const html = drawn(base);
@@ -237,7 +239,11 @@ function SectionPreview({
   library,
   fit,
 }: {
-  readonly draw: (node: NodeDoc | undefined, theme: Theme) => Promise<Drawn | undefined>;
+  readonly draw: (
+    node: NodeDoc | undefined,
+    theme: Theme,
+    library: ComponentLibrary,
+  ) => Promise<Drawn | undefined>;
   readonly subscribe: (listener: () => void) => () => void;
   readonly theme: () => Theme;
   readonly node: () => NodeDoc | undefined;
@@ -253,9 +259,7 @@ function SectionPreview({
   const shownLibrary = useSyncExternalStore(subscribe, library);
   useEffect(() => {
     let current = true;
-    // `draw` reads the list itself; `shownLibrary` draws again once it is another.
-    void shownLibrary;
-    void draw(shownNode, shownTheme).then((result) => {
+    void draw(shownNode, shownTheme, shownLibrary).then((result) => {
       if (current) setDrawn(result);
     });
     return () => {
@@ -313,63 +317,65 @@ function createPreviews(
     {
       readonly node: NodeDoc;
       readonly theme: Theme;
-      readonly library: ComponentLibrary;
       readonly drawing: Promise<Drawn | undefined>;
     }
   >();
   const drawers = new Map<
     string,
-    (node: NodeDoc | undefined, theme: Theme) => Promise<Drawn | undefined>
+    (
+      node: NodeDoc | undefined,
+      theme: Theme,
+      library: ComponentLibrary,
+    ) => Promise<Drawn | undefined>
   >();
   // Library sections are drawn as they look once filled in (#1175); shared ones as the site has them.
   const sampleContext = previewContext();
   const contextOf = (item: PreviewItem) =>
     item.sharedSectionId === undefined ? sampleContext : EDITOR_RENDER_CONTEXT;
-  // Whether each node, drawn as its item is with the list it was drawn with, shows anything: no
-  // card for one that shows nothing.
-  const shown = new WeakMap<ComponentLibrary, WeakMap<NodeDoc, boolean>>();
+  // Whether each node, drawn as its item is, shows anything: no card for one that shows nothing.
+  let shown = new WeakMap<NodeDoc, boolean>();
+  /** The list the drawings were made with: another, as a site's own components change (#2158), draws each again. */
+  let drawnWith: ComponentLibrary | undefined;
+  const takeList = (library: ComponentLibrary) => {
+    if (library === drawnWith) return;
+    drawnWith = library;
+    drawings.clear();
+    shown = new WeakMap();
+  };
   const showsSomething = (item: PreviewItem, node: NodeDoc) => {
-    const { library } = source;
-    let byNode = shown.get(library);
-    if (byNode === undefined) {
-      byNode = new WeakMap();
-      shown.set(library, byNode);
-    }
-    let shows = byNode.get(node);
+    const library = source.library();
+    takeList(library);
+    let shows = shown.get(node);
     if (shows === undefined) {
       shows = showsAnything(renderNodesToHtml([node], library, contextOf(item)));
-      byNode.set(node, shows);
+      shown.set(node, shows);
     }
     return shows;
   };
   const nodeOf = (item: PreviewItem): NodeDoc | undefined => {
     if (item.sharedSectionId !== undefined) return source.sharedSection(item.sharedSectionId);
-    const definition = source.library.components[item.type];
+    const library = source.library();
+    const definition = library.components[item.type];
     // An element when its place is left out.
     if (definition === undefined || !places.has(definition.place ?? "element")) return undefined;
-    return sampleNode(source.library, item.type);
+    return sampleNode(library, item.type);
   };
   const drawerFor = (item: PreviewItem) => {
     let drawer = drawers.get(item.type);
     if (drawer === undefined) {
-      drawer = (node, theme) => {
+      drawer = (node, theme, library) => {
         if (node === undefined) return Promise.resolve(undefined);
-        const { library } = source;
+        takeList(library);
         const kept = drawings.get(item.type);
-        if (
-          kept !== undefined &&
-          kept.node === node &&
-          kept.theme === theme &&
-          kept.library === library
-        ) {
-          return kept.drawing;
-        }
-        const drawing = drawNode(source, node, theme, contextOf(item)).catch((error: unknown) => {
-          // No preview: the Add panel shows the section's name alone.
-          reportFailure("add.preview", error);
-          return undefined;
-        });
-        drawings.set(item.type, { node, theme, library, drawing });
+        if (kept !== undefined && kept.node === node && kept.theme === theme) return kept.drawing;
+        const drawing = drawNode(source, library, node, theme, contextOf(item)).catch(
+          (error: unknown) => {
+            // No preview: the Add panel shows the section's name alone.
+            reportFailure("add.preview", error);
+            return undefined;
+          },
+        );
+        drawings.set(item.type, { node, theme, drawing });
         return drawing;
       };
       drawers.set(item.type, drawer);
@@ -387,7 +393,6 @@ function createPreviews(
     return get;
   };
   const subscribe = source.subscribe ?? NO_CHANGES;
-  const libraryNow = () => source.library;
   // A theme given for one drawing (a draft look, 4.10), read the same way each time as it is.
   const themeGetters = new WeakMap<Theme, () => Theme>();
   const themeFor = (theme: Theme | undefined) => {
@@ -404,12 +409,12 @@ function createPreviews(
     return node === undefined || !showsSomething(item, node) ? null : (
       <SectionPreview
         // A shared section is always a page; a library one floats or not by its definition.
-        fit={item.sharedSectionId === undefined ? itemFit(source.library, item.type) : "page"}
+        fit={item.sharedSectionId === undefined ? itemFit(source.library(), item.type) : "page"}
         draw={drawerFor(item)}
         subscribe={subscribe}
         theme={themeFor(theme)}
         node={nodeFor(item)}
-        library={libraryNow}
+        library={source.library}
       />
     );
   };

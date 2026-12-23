@@ -362,7 +362,7 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
     );
 
   /** The list `setLibrary` was last given, drawn once the text being typed has been sent. */
-  let wantedLibrary: ComponentLibrary | null = null;
+  let wantedLibrary: ComponentLibrary | undefined;
   /** Draws with `next`'s components from now on: its slots, its Puck config and its names. */
   const takeLibrary = (next: ComponentLibrary) => {
     library = next;
@@ -574,18 +574,18 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
       // Before `mount`, nothing: it takes its list there.
       if (root === null) return;
       wantedLibrary = next;
+      if (next === library) return;
       // Another list gives each component a new Puck render, so every element is drawn anew, a
       // rich-text editor being typed in too: first the keystrokes it holds reach the document, and
       // the caret is put back after (#2158). The page shown and the selection stay, as Puck keeps
       // both when only its config changes. The last list asked for wins; the same list as the one
       // drawn draws nothing again.
       commands.whenSent(() => {
-        if (wantedLibrary === null || wantedLibrary === library) return;
-        takeLibrary(wantedLibrary);
+        if (next !== wantedLibrary || next === library) return;
+        takeLibrary(next);
         followPageHeading();
         followJoinedHeader();
-        // The canvas's frame, or the host's page for a canvas drawn without one.
-        const doc = frame.document() ?? host?.ownerDocument ?? null;
+        const doc = canvasDocument() ?? null;
         const typingIn = focusedRichTextId(doc);
         preserveCaret(doc);
         if (typingIn !== null) refocusRichText(doc, typingIn);
