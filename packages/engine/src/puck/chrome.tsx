@@ -21,6 +21,7 @@ export const OUTLINED_ATTRIBUTE = "data-wf-outlined";
 import { followPlacement } from "./bar-placement.js";
 import { CANVAS_HINT_CSS } from "./canvas-hint.js";
 import { canvasZoom } from "./canvas-zoom.js";
+import type { PuckApi } from "./engine-support.js";
 import { hasExamples } from "./examples.js";
 import { FRAME_TOOLTIP_CSS } from "./frame-tooltips.js";
 import {
@@ -685,6 +686,21 @@ export function hoveredSize(document: Document, id: string): string | undefined 
  * *Edit* and *Hide*, and Puck's own duplicate and delete (and the rich-text format menu while text
  * is edited). Every action is one step, reaching the history through the usual edit path.
  */
+/**
+ * Whether element `id` is of a component Puck's config lacks (#2158). Puck's lookup throws for an
+ * id it no longer has, as while a deleted element's bar goes: that's no such element. Outside the
+ * bar, as the React Compiler doesn't compile a try that holds a condition.
+ */
+function isUnknownItem(state: PuckApi, id: string): boolean {
+  let type: string | undefined;
+  try {
+    type = state.getItemById(id)?.type;
+  } catch {
+    type = undefined;
+  }
+  return type !== undefined && !isKeyOf(state.config.components, type);
+}
+
 export function QuickActionBar({
   label: puckLabel,
   children,
@@ -704,16 +720,7 @@ export function QuickActionBar({
   const selected = usePuck((state) => id !== null && state.selectedItem?.props.id === id);
   // Puck names an element of a component the list lacks by its type: the bar names it in words
   // instead (#2158), as Layers does.
-  const cantShow = usePuck((state) => {
-    if (id === null) return false;
-    try {
-      const item = state.getItemById(id);
-      return item !== undefined && !isKeyOf(state.config.components, item.type);
-    } catch {
-      // Puck's lookup throws for an id it no longer has, as while a deleted element's bar goes.
-      return false;
-    }
-  });
+  const cantShow = usePuck((state) => id !== null && isUnknownItem(state, id));
   const label = cantShow ? t("canvas.cantShow.name") : puckLabel;
   const [size, setSize] = useState<string | undefined>(undefined);
   // Pressing one of the bar's buttons leaves the focus where it is, as toolbars do: in text being
