@@ -348,18 +348,13 @@ export function createDestinationsController(
   };
 
   /**
-   * Makes a site named `asked` in `account`, kept from then on, unless the same is being made
-   * already: every save that asks for it meanwhile shares that one.
+   * Makes a site named `asked` in `account` (`by`, as JSON), kept from then on, unless the same is
+   * being made already: every save that asks for it meanwhile shares that one.
    */
-  const make = async (
-    calls: NetlifySaveCalls,
-    account: NetlifyAccount,
-    asked: string | undefined,
-  ) => {
-    const by = JSON.stringify(account);
+  const make = async (account: NetlifyAccount, by: string, asked: string | undefined) => {
     const alive = setter();
     const start = async () => {
-      const created = await calls.createSite(account, asked);
+      const created = await netlify.createSite(account, asked);
       // Kept though its form has gone, so trying again doesn't make another; not past `dispose`.
       if (created.status === "created" && alive.live()) {
         madeSites = [...madeSites, { asked, site: created.site, signIns: new Set([by]) }];
@@ -386,7 +381,6 @@ export function createDestinationsController(
    */
   const newSiteFor = async (
     set: FormSetter,
-    calls: NetlifySaveCalls,
     account: NetlifyAccount,
     asked: string | undefined,
   ): Promise<NetlifySite | undefined> => {
@@ -402,7 +396,7 @@ export function createDestinationsController(
       if (!set.live()) return undefined;
     }
     if (madeSites.some((each) => each.asked === asked)) {
-      const reached = await calls.sites(account);
+      const reached = await netlify.sites(account);
       if (!set.live()) return undefined;
       if (reached.status === "failed") {
         // Making one without knowing could leave a second on the account.
@@ -419,7 +413,7 @@ export function createDestinationsController(
       }
     }
 
-    const created = await make(calls, account, asked);
+    const created = await make(account, by, asked);
     if (created.status === "failed") {
       refuse(set, netlifyFailureMessage(created.reason));
       return undefined;
@@ -429,14 +423,14 @@ export function createDestinationsController(
     return set.live() ? created.site : undefined;
   };
 
-  const saveNetlifyNow = async (set: FormSetter, calls: NetlifySaveCalls, saved: NetlifySaved) => {
+  const saveNetlifyNow = async (set: FormSetter, saved: NetlifySaved) => {
     const id = state.getState().editing?.listed?.destination.id;
     const account: NetlifyAccount =
       "handle" in saved.signIn ? { handle: saved.signIn.handle } : { saved: id ?? "" };
     let site: NetlifySite;
     let name = saved.name;
     if ("create" in saved.site) {
-      const made = await newSiteFor(set, calls, account, saved.site.create);
+      const made = await newSiteFor(set, account, saved.site.create);
       if (made === undefined) return;
       site = made;
       // Left unnamed, as the new site was: listed by the name Netlify gave it.
@@ -446,7 +440,7 @@ export function createDestinationsController(
     } else {
       site = saved.site;
     }
-    const result = await calls.save(
+    const result = await netlify.save(
       { ...(id === undefined ? {} : { id }), name, site },
       saved.signIn,
     );
@@ -511,8 +505,7 @@ export function createDestinationsController(
     },
     testSaved,
     save: (saved) => saveOnce("publish.save", (set) => saveFileTransfer(set, saved)),
-    saveNetlify: (saved) =>
-      saveOnce("publish.netlify.save", (set) => saveNetlifyNow(set, netlify, saved)),
+    saveNetlify: (saved) => saveOnce("publish.netlify.save", (set) => saveNetlifyNow(set, saved)),
     askRemove(listed) {
       state.setState({ removing: listed });
     },

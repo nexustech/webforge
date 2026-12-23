@@ -749,8 +749,8 @@ describe("the Publish dialog's Netlify destinations (4.4b)", () => {
     return { netlify, onSaved, onPublish, user: userEvent.setup({ delay: null }) };
   }
 
-  it("adds one from the Netlify card, making a new site Netlify names", async () => {
-    const { netlify, onSaved, user } = setUpNetlify([]);
+  /** Adds the first destination, on Netlify, for a new site: signs in and presses Save. */
+  async function addNetlify(user: ReturnType<typeof userEvent.setup>) {
     await user.click(await screen.findByRole("radio", { name: "Netlify" }));
     await user.click(screen.getByRole("button", { name: "Next" }));
 
@@ -759,6 +759,12 @@ describe("the Publish dialog's Netlify destinations (4.4b)", () => {
     await user.click(within(dialog).getByRole("button", { name: "Connect" }));
     await user.selectOptions(await within(dialog).findByLabelText("Netlify site"), "new");
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    return dialog;
+  }
+
+  it("adds one from the Netlify card, making a new site Netlify names", async () => {
+    const { netlify, onSaved, user } = setUpNetlify([]);
+    await addNetlify(user);
 
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
     expect(netlify.createSite).toHaveBeenCalledWith(
@@ -793,25 +799,14 @@ describe("the Publish dialog's Netlify destinations (4.4b)", () => {
     }));
     const { onSaved, user } = setUpNetlify([], netlify);
 
-    /** Adds a Netlify destination for a new site, signing in, as far as Save. */
-    const add = async () => {
-      await user.click(await screen.findByRole("radio", { name: "Netlify" }));
-      await user.click(screen.getByRole("button", { name: "Next" }));
-      const dialog = await screen.findByRole("dialog", { name: "Add a Netlify Destination" });
-      await user.type(within(dialog).getByLabelText("Personal access token"), "nfp_token");
-      await user.click(within(dialog).getByRole("button", { name: "Connect" }));
-      await user.selectOptions(await within(dialog).findByLabelText("Netlify site"), "new");
-      await user.click(within(dialog).getByRole("button", { name: "Save" }));
-      return dialog;
-    };
-    const dialog = await add();
+    const dialog = await addNetlify(user);
     await within(dialog).findByText(t("publish.destinations.failed.unknown"));
     await user.click(within(dialog).getByRole("button", { name: "Back" }));
     await user.click(await screen.findByRole("button", { name: "Discard" }));
     // Its sign-in isn't kept past its form.
     await waitFor(() => expect(netlify.forgetSignIn).toHaveBeenCalledWith(handles[0]));
 
-    await add();
+    await addNetlify(user);
     await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
     expect(netlify.createSite).toHaveBeenCalledOnce();
     expect(netlify.save).toHaveBeenLastCalledWith(

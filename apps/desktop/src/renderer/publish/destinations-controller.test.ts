@@ -72,6 +72,12 @@ const LIVE_SAVED = {
 /** What making a Netlify site answers. */
 type NetlifyCreated = Awaited<ReturnType<NetlifySaveCalls["createSite"]>>;
 
+/** What listing a sign-in's Netlify sites answers. */
+type NetlifyListed = Awaited<ReturnType<NetlifySaveCalls["sites"]>>;
+
+/** Another site Netlify makes on request, beside `MADE`. */
+const OTHER_MADE = { id: "7c6b5a49-1111-4222-8333-444455556666", name: "calm-fox-3c4d" };
+
 /** A new Netlify destination, saved to a new site of the account signed in with `HANDLE`. */
 const NEW_SITE = { name: "Shop", site: { create: undefined }, signIn: { handle: HANDLE } };
 
@@ -711,7 +717,7 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
       void controller.saveNetlify(TO_NEW_SITE);
       await settle();
       // Saved to a site asked for by name: the unnamed one made before is still kept.
-      const named = { id: "7c6b5a49-1111-4222-8333-444455556666", name: "rosas-bakery" };
+      const named = { ...OTHER_MADE, name: "rosas-bakery" };
       netlify.createSite.mockResolvedValueOnce({ status: "created", site: named });
       void controller.saveNetlify({ ...TO_NEW_SITE, site: { create: "rosas-bakery" } });
       await settle();
@@ -813,7 +819,6 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
 
     describe("a site made under another sign-in (#2523)", () => {
       const AGAIN = { ...NEW_SITE, signIn: { handle: OTHER_HANDLE } };
-      const OTHER_MADE = { id: "7c6b5a49-1111-4222-8333-444455556666", name: "calm-fox-3c4d" };
 
       /** A new destination's save refused once its site was made, then its form left. */
       async function refusedOnce(leaving: "leave" | "reset" = "leave") {
@@ -830,6 +835,19 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
         all.controller[leaving]();
         all.controller.edit({ kind: "netlify", listed: undefined });
         return all;
+      }
+
+      /** A new destination's form left while its site was still being made, and another shown. */
+      async function leftWhileMaking() {
+        const netlify = fakeNetlifySaves();
+        const creating = Promise.withResolvers<NetlifyCreated>();
+        netlify.createSite.mockReturnValueOnce(creating.promise);
+        const all = await setUp([], { netlify });
+        all.controller.edit({ kind: "netlify", listed: undefined });
+        void all.controller.saveNetlify(NEW_SITE);
+        all.controller.leave();
+        all.controller.edit({ kind: "netlify", listed: undefined });
+        return { creating, ...all };
       }
 
       it("is used by a later form whose sign-in reaches it, after Back or Publish closing", async () => {
@@ -906,15 +924,8 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
       });
 
       it("is waited for while it's still being made", async () => {
-        const netlify = fakeNetlifySaves();
+        const { controller, creating, netlify } = await leftWhileMaking();
         netlify.sites.mockResolvedValue({ status: "listed", sites: [MADE] });
-        const creating = Promise.withResolvers<NetlifyCreated>();
-        netlify.createSite.mockReturnValueOnce(creating.promise);
-        const { controller } = await setUp([], { netlify });
-        controller.edit({ kind: "netlify", listed: undefined });
-        void controller.saveNetlify(NEW_SITE);
-        controller.leave();
-        controller.edit({ kind: "netlify", listed: undefined });
         void controller.saveNetlify(AGAIN);
         await settle();
         expect(netlify.sites).not.toHaveBeenCalled();
@@ -930,14 +941,7 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
       it("that couldn't be made after all leaves this form to make its own, saying nothing in it", async () => {
         const logs = watchLogs();
         for (const fails of ["answers", "throws"] as const) {
-          const netlify = fakeNetlifySaves();
-          const creating = Promise.withResolvers<NetlifyCreated>();
-          netlify.createSite.mockReturnValueOnce(creating.promise);
-          const { controller, state } = await setUp([], { netlify });
-          controller.edit({ kind: "netlify", listed: undefined });
-          void controller.saveNetlify(NEW_SITE);
-          controller.leave();
-          controller.edit({ kind: "netlify", listed: undefined });
+          const { controller, creating, netlify, state } = await leftWhileMaking();
           const refusals: unknown[] = [];
           controller.state.subscribe(({ refused }) => refusals.push(refused));
           void controller.saveNetlify(AGAIN);
@@ -953,14 +957,7 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
       });
 
       it("makes none for a form left while it waits for one that then couldn't be made", async () => {
-        const netlify = fakeNetlifySaves();
-        const creating = Promise.withResolvers<NetlifyCreated>();
-        netlify.createSite.mockReturnValueOnce(creating.promise);
-        const { controller } = await setUp([], { netlify });
-        controller.edit({ kind: "netlify", listed: undefined });
-        void controller.saveNetlify(NEW_SITE);
-        controller.leave();
-        controller.edit({ kind: "netlify", listed: undefined });
+        const { controller, creating, netlify } = await leftWhileMaking();
         void controller.saveNetlify(AGAIN);
         controller.leave();
         creating.resolve({ status: "failed", reason: "network" });
@@ -986,15 +983,14 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
       });
 
       it("makes, saves and says nothing for a form left while the sites are listed", async () => {
-        type Listed = Awaited<ReturnType<NetlifySaveCalls["sites"]>>;
-        const answers: Listed[] = [
+        const answers: NetlifyListed[] = [
           { status: "listed", sites: [] },
           { status: "listed", sites: [MADE] },
           { status: "failed", reason: "network" },
         ];
         for (const answer of answers) {
           const { controller, netlify, notify } = await refusedOnce();
-          const listing = Promise.withResolvers<Listed>();
+          const listing = Promise.withResolvers<NetlifyListed>();
           netlify.sites.mockReturnValueOnce(listing.promise);
           void controller.saveNetlify(AGAIN);
           await settle();
@@ -1011,8 +1007,7 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
         const netlify = fakeNetlifySaves();
         const saving = Promise.withResolvers<SaveDestinationResult>();
         netlify.save.mockReturnValueOnce(saving.promise);
-        type Listed = Awaited<ReturnType<NetlifySaveCalls["sites"]>>;
-        const listing = Promise.withResolvers<Listed>();
+        const listing = Promise.withResolvers<NetlifyListed>();
         netlify.sites.mockReturnValueOnce(listing.promise);
         const { controller } = await setUp([], { netlify });
         controller.edit({ kind: "netlify", listed: undefined });
