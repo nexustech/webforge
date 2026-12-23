@@ -26,6 +26,7 @@ import {
   type AiRequest,
   type AiResponse,
   ASSISTANT_APP_ID,
+  RESOURCE_QUERY,
   UNLISTED_APP_ID,
 } from "../../shared/ipc/ai.js";
 import { buildSitePrompt, buildSitePromptInfo } from "./mcp-prompts.js";
@@ -65,8 +66,20 @@ export type McpAsk = (
  */
 const PROGRESS_EVERY_MS = 10_000;
 
-/** The catalogue resource's content (AIB-1): the same for every connection, made once. */
-let catalogueText: string | undefined;
+/**
+ * The catalogue resource's content with no site open (AIB-1): Webforge's own components, the same
+ * for every connection, made once. With a site open, the window answers it (#2158).
+ */
+let builtInCatalogueText: string | undefined;
+
+/** {@link builtInCatalogueText}, made the first time it's asked for. */
+function builtInCatalogue(): string {
+  builtInCatalogueText ??= catalogueResourceText(CATALOGUE);
+  return builtInCatalogueText;
+}
+
+/** A resource is read from the window, as a query is: no version is saved before it. */
+const RESOURCE_ROUTE = { answeredBy: "window", savesVersionFirst: false } as const;
 
 /**
  * The assistant's tools (AIA-9): those whose definition says so. The command layer's and Site
@@ -173,17 +186,23 @@ function serve(
   server.setRequestHandler(ListResourcesRequestSchema, () => ({
     resources: [CATALOGUE_RESOURCE],
   }));
-  server.setRequestHandler(ReadResourceRequestSchema, ({ params }) => {
+  server.setRequestHandler(ReadResourceRequestSchema, async ({ params }, extra) => {
     if (params.uri !== CATALOGUE_RESOURCE.uri) {
       throw new McpError(ErrorCode.InvalidParams, "There is no such resource.");
     }
-    // Webforge's own components: the window's list, a site's own included, answers it once its
-    // components can change (#2158), as a tool call is answered there.
-    catalogueText ??= catalogueResourceText(CATALOGUE);
+    // The open site's components, a site's own included, as the window has them (#2158), where
+    // its tool calls are answered; Webforge's own with no site open, or none answering.
+    const answer = await ask(
+      { kind: "query", name: RESOURCE_QUERY, input: { uri: params.uri } },
+      RESOURCE_ROUTE,
+      extra.signal,
+    );
+    const text =
+      answer.status === "done" && "data" in answer && typeof answer.data === "string"
+        ? answer.data
+        : builtInCatalogue();
     return {
-      contents: [
-        { uri: CATALOGUE_RESOURCE.uri, mimeType: CATALOGUE_RESOURCE.mimeType, text: catalogueText },
-      ],
+      contents: [{ uri: CATALOGUE_RESOURCE.uri, mimeType: CATALOGUE_RESOURCE.mimeType, text }],
     };
   });
   // The one prompt (4.12b, AIB-8): the order that builds a site, in the app's prompt menu.

@@ -1,5 +1,6 @@
 import { t } from "@webforge/i18n";
 import { isKeyOf } from "@webforge/model";
+import { CATALOGUE_RESOURCE, catalogueResourceText } from "./catalogue.js";
 import { COMMANDS } from "./commands.js";
 import { clearedAltNote, failed, type Plan, type QueryFailure } from "./plan.js";
 import { QUERIES } from "./queries.js";
@@ -12,6 +13,11 @@ type QueryResult = { readonly status: "done"; readonly data: unknown } | QueryFa
 export type CommandApi = {
   query(name: string, input: unknown): QueryResult;
   run(name: string, input: unknown, actor: Actor): Promise<CommandResult>;
+  /**
+   * The content of resource `uri` (AIB-1): the catalogue, as the open site's components have it
+   * (#2158). Nothing for another address.
+   */
+  resource(uri: string): string | undefined;
 };
 
 const BUSY =
@@ -77,6 +83,8 @@ export function createCommandApi(host: CommandHost): CommandApi {
   };
 
   return {
+    resource: (uri) =>
+      uri === CATALOGUE_RESOURCE.uri ? catalogueResourceText(host.catalogue()) : undefined,
     query(name, input) {
       if (!isKeyOf(QUERIES, name)) {
         return { status: "invalid", message: `There is no query "${name}".` };

@@ -205,8 +205,19 @@ export const CATALOGUE_RESOURCE = {
   mimeType: "application/json",
 } as const;
 
+/** Each catalogue's resource text, made once: the same list gives the same text. */
+const resourceTexts = new WeakMap<Catalogue, string>();
+
 /** {@link CATALOGUE_RESOURCE}'s content, of `catalogue`: the open site's (#2158). */
 export function catalogueResourceText(catalogue: Catalogue): string {
+  const kept = resourceTexts.get(catalogue);
+  if (kept !== undefined) return kept;
+  const text = resourceTextOf(catalogue);
+  resourceTexts.set(catalogue, text);
+  return text;
+}
+
+function resourceTextOf(catalogue: Catalogue): string {
   return JSON.stringify({
     styleFields: styleFieldDetails(),
     valueSchemas: valueSchemaDetails(),
