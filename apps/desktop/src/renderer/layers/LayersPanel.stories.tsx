@@ -1,8 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { userEvent, within } from "storybook/test";
+import { cutOffIn } from "@webforge/test-utils/cut-off";
+import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import type { Layer } from "../editor/layers.js";
+import { SIDE_DEFAULT_WIDTH, SIDE_MIN_PX } from "../shell/narrow-window.js";
 import { canvasPointerForTest } from "../testing/fixtures.js";
-import { LayersPanel, type LayersPanelActions } from "./LayersPanel.js";
+import { LayersPanel, type LayersPanelActions, type LayersPanelProps } from "./LayersPanel.js";
 
 const layer = (id: string, kind: string, extra: Partial<Layer> = {}): Layer => ({
   id,
@@ -27,6 +29,15 @@ const actions: LayersPanelActions = {
   remove: noop,
 };
 
+/** The panel in a frame as wide as the left column is at `width`. */
+function inColumn(width: number | string) {
+  return (args: LayersPanelProps) => (
+    <div className="h-72 border border-border-strong bg-panel" style={{ width }}>
+      <LayersPanel {...args} />
+    </div>
+  );
+}
+
 const meta = {
   title: "Panels/Layers",
   component: LayersPanel,
@@ -46,12 +57,8 @@ const meta = {
     actions,
     canvas: canvasPointerForTest(),
   },
-  // In a panel-sized frame, as in the left column.
-  render: (args) => (
-    <div className="h-72 w-60 border border-border-strong bg-panel">
-      <LayersPanel {...args} />
-    </div>
-  ),
+  // In a panel-sized frame, as the left column first draws it.
+  render: inColumn(SIDE_DEFAULT_WIDTH),
 } satisfies Meta<typeof LayersPanel>;
 
 export default meta;
@@ -122,3 +129,22 @@ export const NotPublished: Story = {
 
 /** A page with no sections yet. */
 export const Empty: Story = { args: { layers: [], selectedId: null } };
+
+/**
+ * The left column at its narrowest (#2729): Rename, Expand All and Collapse All are in the
+ * toolbar's "…" menu, shown open, and nothing in the toolbar is cut.
+ */
+export const Narrowest: Story = {
+  render: inColumn(SIDE_MIN_PX),
+  play: async ({ canvasElement }) => {
+    const toolbar = within(canvasElement).getByRole("toolbar", { name: "Layer actions" });
+    await waitFor(() => expect(cutOffIn(toolbar)).toEqual([]));
+    await userEvent.click(within(toolbar).getByRole("button", { name: "More layer actions" }));
+    // Waited for: the menu fades in from opacity 0 (menu-styles.ts), and a story's run doesn't
+    // end its animations, so an item found at once may not be visible yet.
+    for (const name of ["Rename", "Expand All", "Collapse All"]) {
+      const item = await screen.findByRole("menuitem", { name });
+      await waitFor(() => expect(item).toBeVisible());
+    }
+  },
+};

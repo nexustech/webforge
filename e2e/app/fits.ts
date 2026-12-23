@@ -6,7 +6,7 @@ import { settled } from "./settled.js";
 // Whether a dialog or panel fits the window (product owner, 26 Nov 2026; CLAUDE.md, "Every dialog
 // and panel fits the window"): inside it and below the title bar, never scrolling sideways, never
 // scrolling itself as well as something inside it, its top still as its content changes, and at
-// most one scroll area under the pointer anywhere in it. `dialog-fit.spec.ts` holds every dialog
+// most one scroll area under the pointer anywhere in it. dialog-fit's rounds hold every dialog
 // and panel to these (#1433); the styling dialogs' spec adds their own (#1440, H3).
 
 /**
@@ -360,6 +360,50 @@ const READ_MS = 100;
 
 /** How long a fit may take to read the same twice, on CI; longer on a slower machine (#1839). */
 const STEADY_MS = 5_000;
+
+/** `side`'s column, its edge and its width now. */
+function column(page: Page, side: "left" | "right") {
+  const region = editor(page)[side];
+  return {
+    edge: page.getByRole("separator", { name: `Resize the ${side} panels`, exact: true }),
+    width: async () => (await region.boundingBox())?.width ?? 0,
+  };
+}
+
+/**
+ * Narrows `side`'s column to its 200 px minimum (ShellLayout's `SIDE_MIN_PX`) with its edge's
+ * arrow key, as a keyboard can, and gives the width it had before (#1719, #2729), for
+ * {@link widenColumn} to put back. Stops at the minimum: an edge dragged past it folds the column
+ * to its strip, and the arrow key never does.
+ */
+export async function narrowestColumn(page: Page, side: "left" | "right"): Promise<number> {
+  const { edge, width } = column(page, side);
+  const before = await width();
+  await edge.focus();
+  const narrower = side === "left" ? "ArrowLeft" : "ArrowRight";
+  for (let step = 0; step < 40 && (await width()) > 201; step++) {
+    await page.keyboard.press(narrower);
+  }
+  const reached = await width();
+  expect(reached, `the ${side} column at its 200 px minimum`).toBeLessThanOrEqual(201);
+  // Not its 36 px strip.
+  expect(reached, `the ${side} column open, not folded`).toBeGreaterThan(150);
+  return before;
+}
+
+/**
+ * Widens `side`'s column with its edge's arrow key until it's `wide` px or as wide as it goes (its
+ * 360 px maximum, or the canvas's least): the layout a case found, put back for the cases after it
+ * ({@link narrowestColumn} gives the width it had). A press past the maximum does nothing.
+ */
+export async function widenColumn(page: Page, side: "left" | "right", wide: number): Promise<void> {
+  const { edge, width } = column(page, side);
+  await edge.focus();
+  const wider = side === "left" ? "ArrowRight" : "ArrowLeft";
+  for (let step = 0; step < 40 && (await width()) < wide - 1; step++) {
+    await page.keyboard.press(wider);
+  }
+}
 
 /**
  * The fields of two readings of a {@link Fit} that differ, each as `field: before → after`, for a

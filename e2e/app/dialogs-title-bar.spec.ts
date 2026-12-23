@@ -7,7 +7,7 @@ import { expect, test } from "./test.js";
 // maximise and close buttons over the title bar, above everything the page draws: Theme Studio,
 // which filled the window but for a margin, had its X under the window's, which closed the app.
 // That every dialog starts below the title bar, at full size, in a narrow window and at 150%, is
-// dialog-fit.spec.ts's to check (#1433).
+// dialog-fit's rounds' to check (#1433).
 
 const studio = (page: Page) => page.getByRole("dialog", { name: "Theme Studio" });
 /** A dialog's own X, in its top-right corner: the last of its children. */

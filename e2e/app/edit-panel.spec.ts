@@ -5,7 +5,13 @@ import { placeCaret } from "./caret.js";
 import { chooseColour } from "./colour-picker.js";
 import { cutSelects, cutText } from "./cut-text.js";
 import { editor } from "./editor.js";
-import { openBothColumns, scrollingSideways, sizeWindow } from "./fits.js";
+import {
+  narrowestColumn,
+  openBothColumns,
+  scrollingSideways,
+  sizeWindow,
+  widenColumn,
+} from "./fits.js";
 import { chooseFromMenu, chooseFromSubmenu } from "./menus.js";
 import { UNDO_STEP } from "./selectors.js";
 import { expect, test } from "./test.js";
@@ -76,13 +82,7 @@ test.describe("Edit panel", () => {
       await sizeWindow(app, page, size);
       await openBothColumns(page);
       // The right column at its narrowest (ShellLayout's 200 px): the labels' least room.
-      const column = page.getByRole("separator", { name: "Resize the right panels", exact: true });
-      const width = async () => (await panel().boundingBox())?.width ?? 0;
-      await column.focus();
-      for (let step = 0; step < 40 && (await width()) > 201; step++) {
-        await page.keyboard.press("ArrowRight");
-      }
-      expect(await width(), "the right column at its 200 px minimum").toBeLessThanOrEqual(201);
+      await narrowestColumn(page, "right");
 
       const left = editor(page).left;
       /** Each row's columns as laid out, for the report at the end. */
@@ -173,10 +173,7 @@ test.describe("Edit panel", () => {
       );
 
       // Wide again, the names come back (#1781).
-      await column.focus();
-      for (let step = 0; step < 40 && (await width()) < 420; step++) {
-        await page.keyboard.press("ArrowLeft");
-      }
+      await widenColumn(page, "right", 420);
       await expect(panel().getByRole("tab", { name: "Theme", exact: true })).toHaveText("Theme");
       await expectTabsClear(`${size.name}, wide again`);
     });

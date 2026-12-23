@@ -8,7 +8,7 @@ import { expect, test } from "./test.js";
 // beside the controls, so the controls get the dialog's height; one preview with a switch in a
 // short window; one scroll area under the pointer anywhere; each group's heading in view, with the
 // focus never hidden under one (WCAG 2.4.11). That they fit the window, as every dialog does, is
-// dialog-fit.spec.ts's to check (#1433).
+// dialog-fit's rounds' to check (#1433).
 
 /** The window sizes: 960 × 600 and 1366 × 768, and 125% text in a window that leaves 960 × 600. */
 const SIZES = [

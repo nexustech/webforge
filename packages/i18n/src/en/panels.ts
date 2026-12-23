@@ -153,6 +153,8 @@ export const panels = {
   "layers.title": "Layers",
   "layers.empty": "This page has no sections yet. Add one from the Add panel's Sections.",
   "layers.toolbar": "Layer actions",
+  // The toolbar's "…" in a narrow column, holding what doesn't fit (#2729).
+  "layers.more": "More layer actions",
   "layers.hide": "Don't publish {item}",
   "layers.show": "Show {item}",
   // The toolbar's button with nothing selected.
@@ -192,6 +194,9 @@ export const panels = {
   "layers.collapse": "Collapse {item}",
   "layers.expandAll": "Expand all",
   "layers.collapseAll": "Collapse all",
+  // The same in the toolbar's "…" menu, in a menu item's Title Case (T5, #2729).
+  "layers.menu.expandAll": "Expand All",
+  "layers.menu.collapseAll": "Collapse All",
   "layers.filter": "Filter layers",
   "layers.filterPlaceholder": "Filter by name or kind",
   "layers.noMatches": "No layers match",
