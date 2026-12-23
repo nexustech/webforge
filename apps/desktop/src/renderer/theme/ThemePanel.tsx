@@ -1,7 +1,7 @@
 import { Button, EditPanel, FieldRenderersProvider, toast } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n/components";
 import type { Oklch } from "@webforge/model";
-import { ESSENTIAL_COLOURS } from "@webforge/themes";
+import { isEssentialColour } from "@webforge/themes";
 import { PaletteIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "zustand";
@@ -16,15 +16,21 @@ import { SavingFirstNote } from "../shell/SavingFirstNote.js";
 import { useOwnThemeList } from "./own-themes-list.js";
 import type { StudioState } from "./studio/studio-state.js";
 import { type ThemeAsks, type ThemeSiteWide, themeName, withPaletteColor } from "./theme-edits.js";
-import { applyThemeTabChange, themeTabFields } from "./theme-tab-fields.js";
+import {
+  applyThemeTabChange,
+  shownField,
+  themeTabFields,
+  themeTabSettingOf,
+} from "./theme-tab-fields.js";
 
 /**
  * What shows the Theme tab's colour `name` (`color.primary`) while it's dragged (5.30, OL-18): the
  * theme with it, on the canvas, until the picker closes.
  */
 const colourPreview = (session: EditorSession) => (name: string) => {
-  const role = ESSENTIAL_COLOURS.find((each) => `color.${each}` === name);
-  if (role === undefined) return undefined;
+  const setting = themeTabSettingOf(name);
+  if (setting?.kind !== "colour" || !isEssentialColour(setting.role)) return undefined;
+  const { role } = setting;
   return {
     show: (color: Oklch) =>
       previewTheme(
@@ -84,9 +90,7 @@ export function ThemePanel({
   const field = useStore(reveal, (state) => state.field);
   useEffect(() => {
     if (field === undefined) return;
-    // A style's size is Simple mode's one Text size there (LF-16): the Edit panel's "Theme's:
-    // Heading 2" still lands on what sets it.
-    const shown = !advanced && field.startsWith("textSize.") ? "textScale" : field;
+    const shown = shownField(field, advanced);
     const row = root.current?.querySelector<HTMLElement>(`[data-field="${CSS.escape(shown)}"]`);
     row?.scrollIntoView({ block: "center" });
     row?.querySelector<HTMLElement>("input, select, button, [tabindex]")?.focus();

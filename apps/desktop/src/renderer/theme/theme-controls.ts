@@ -28,6 +28,10 @@ export const settingLabel = (setting: ThemeSetting): string =>
 export const valueLabel = (setting: TokenSetting, value: string): string =>
   named(`theme.token.${setting.id}.${value}`) ?? value;
 
+/** A choice's values as a select's options, each in words. */
+export const tokenOptions = (setting: TokenSetting & { readonly kind: "choice" }) =>
+  setting.values.map((value) => ({ value, label: valueLabel(setting, value) }));
+
 /**
  * A token's help line, where it has one (`theme.token.<id>.help`): Animations' (5.46), under its
  * row in the Theme tab and in Theme Studio.

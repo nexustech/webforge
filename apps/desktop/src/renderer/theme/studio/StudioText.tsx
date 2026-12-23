@@ -1,7 +1,7 @@
-import { cn, Message, Select } from "@webforge/editor-ui";
+import { Check, cn, Message, Select } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { optionsOf } from "@webforge/i18n/components";
-import { TEXT_SIZES, type TextStyle, type ThemeTokens } from "@webforge/model";
+import { TEXT_SIZES, TEXT_STYLES, type TextStyle, type ThemeTokens } from "@webforge/model";
 import {
   isTokenSetting,
   LEADINGS,
@@ -12,18 +12,11 @@ import {
 } from "@webforge/themes";
 import { type CSSProperties, useId } from "react";
 import { previewFamily, TEXT_PX } from "../../fields/index.js";
-import { settingLabel, valueLabel } from "../theme-controls.js";
+import { settingLabel, tokenOptions } from "../theme-controls.js";
 import { STUDIO_SETTINGS } from "./studio-settings.js";
 
 /** A text style's step, as the type scale keeps it. */
 type TextStep = ThemeTokens["typeScale"][TextStyle];
-
-/** The text styles the tab shows, Heading 1 to small text: those the description gives parts. */
-const STYLES = [
-  ...new Set(
-    STUDIO_SETTINGS.text.flatMap((setting) => (setting.kind === "textStep" ? [setting.style] : [])),
-  ),
-];
 
 /** The tokens shown with the text: links' underline. */
 const TOKENS = STUDIO_SETTINGS.text.filter(isTokenSetting);
@@ -62,17 +55,26 @@ function StepSelect<V extends string | number>({
 }
 
 /** A token shown with the text, by its name: links' underline. */
-function LinksRow({
+function TextTokenRow({
   setting,
   theme,
   onToken,
 }: {
   readonly setting: TokenSetting;
   readonly theme: ThemeTokens;
-  readonly onToken: (setting: TokenSetting, value: string) => void;
+  readonly onToken: (setting: TokenSetting, value: unknown) => void;
 }) {
   const labelId = useId();
-  if (setting.kind !== "choice") return null;
+  const value = tokenValue(theme, setting);
+  if (setting.kind === "toggle") {
+    return (
+      <Check
+        label={settingLabel(setting)}
+        checked={value === true}
+        onChange={(checked) => onToken(setting, checked)}
+      />
+    );
+  }
   return (
     <>
       <span id={labelId} className="font-medium">
@@ -81,9 +83,9 @@ function LinksRow({
       <div className="w-40">
         <StepSelect
           labelledBy={labelId}
-          value={String(tokenValue(theme, setting))}
-          options={setting.values.map((value) => ({ value, label: valueLabel(setting, value) }))}
-          onChange={(value) => onToken(setting, value)}
+          value={String(value)}
+          options={tokenOptions(setting)}
+          onChange={(chosen) => onToken(setting, chosen)}
         />
       </div>
     </>
@@ -102,7 +104,7 @@ export function StudioText({
 }: {
   readonly theme: ThemeTokens;
   readonly onStep: (style: TextStyle, change: Partial<TextStep>) => void;
-  readonly onToken: (setting: TokenSetting, value: string) => void;
+  readonly onToken: (setting: TokenSetting, value: unknown) => void;
 }) {
   const sizeId = useId();
   const weightId = useId();
@@ -134,7 +136,7 @@ export function StudioText({
           </tr>
         </thead>
         <tbody>
-          {STYLES.map((style) => {
+          {TEXT_STYLES.map((style) => {
             const step = theme.typeScale[style];
             const heading = style.startsWith("h");
             const nameId = `${rowId}-${style}`;
@@ -185,7 +187,7 @@ export function StudioText({
       </table>
       <div className="flex flex-wrap items-center gap-3 border-t border-border pt-3 text-xs">
         {TOKENS.map((setting) => (
-          <LinksRow key={setting.id} setting={setting} theme={theme} onToken={onToken} />
+          <TextTokenRow key={setting.id} setting={setting} theme={theme} onToken={onToken} />
         ))}
         <p
           className="m-0 rounded-sm bg-(--surface) px-2 py-1 text-(--text)"

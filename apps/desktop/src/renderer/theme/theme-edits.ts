@@ -23,6 +23,7 @@ import type {
   BrandProposal,
   EssentialColour,
   FontPairing,
+  FontRole,
   TextScale,
   TokenSetting,
 } from "@webforge/themes";
@@ -30,6 +31,7 @@ import {
   brandedTheme,
   COLOUR_ROLE_KEYS,
   catalogueFont,
+  FONT_ROLES,
   fontRefOf,
   inverseColors,
   setTokenValue,
@@ -593,9 +595,6 @@ export async function setColor(
   );
 }
 
-/** The theme's fonts, by what each is for: headings, body text and the accent (3.22). */
-type FontRole = keyof ThemeTokens["fonts"];
-
 /** Sets the fonts: at once, one step, "Changed fonts", with an Undo toast (LF-15). */
 async function setFonts(
   session: ThemeSession,
@@ -603,8 +602,7 @@ async function setFonts(
   fonts: Readonly<Record<FontRole, FontRef>>,
 ): Promise<boolean> {
   const now = theme(session).fonts;
-  const roles = ["heading", "body", "accent"] as const satisfies readonly FontRole[];
-  const changed = roles.filter((role) => now[role].family !== fonts[role].family);
+  const changed = FONT_ROLES.filter((role) => now[role].family !== fonts[role].family);
   if (changed.length === 0) {
     return false;
   }

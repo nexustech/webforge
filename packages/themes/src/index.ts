@@ -78,13 +78,15 @@ export {
 } from "./theme-css.js";
 export type {
   EssentialColour,
+  FontRole,
   TextScale,
   ThemeSetting,
   TokenSetting,
 } from "./theme-settings.js";
 export {
   COLOUR_ROLE_KEYS,
-  ESSENTIAL_COLOURS,
+  FONT_ROLES,
+  isEssentialColour,
   isTokenSetting,
   LEADINGS,
   setTokenValue,

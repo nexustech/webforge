@@ -10,7 +10,12 @@ import { describe, expect, it } from "vitest";
 import type { OwnTheme } from "../../shared/ipc/themes.js";
 import { type ProvenanceInput, provenanceOf } from "../editor/provenance.js";
 import { themeFieldName } from "../editor/theme-field-name.js";
-import { themeTabFields, themeTabSettings } from "./theme-tab-fields.js";
+import {
+  shownField,
+  themeTabFields,
+  themeTabSettingOf,
+  themeTabSettings,
+} from "./theme-tab-fields.js";
 
 /**
  * The Theme tab's fields, pinned as they were before the theme's settings were described once
@@ -146,8 +151,20 @@ describe("the Theme tab's fields (5.57: pinned before the description)", () => {
     const drawn = new Set(themeTabFields(DEFAULT_THEME, [], true).map((field) => field.name));
     expect(reveals.filter((name) => name === undefined || !drawn.has(name))).toEqual([]);
     // Simple mode's one Text size is what a style's size lands on there (ThemePanel's reveal).
-    expect(themeTabFields(DEFAULT_THEME, [], false).map((field) => field.name)).toContain(
-      "textScale",
-    );
+    const simple = new Set(themeTabFields(DEFAULT_THEME, [], false).map((field) => field.name));
+    expect(
+      reveals.map((name) => shownField(name ?? "", false)).filter((n) => !simple.has(n)),
+    ).toEqual([]);
+    expect(shownField("textSize.h2", false)).toBe("textScale");
+    expect(shownField("textSize.h2", true)).toBe("textSize.h2");
+    expect(shownField("token.spacing", false)).toBe("token.spacing");
+    // A field the tab doesn't draw is left as it is.
+    expect(shownField("inverse.primary", false)).toBe("inverse.primary");
+  });
+
+  it("finds the setting each field is for, and none for a field the tab doesn't draw", () => {
+    expect(themeTabSettingOf("color.primary")).toMatchObject({ kind: "colour", role: "primary" });
+    expect(themeTabSettingOf("textSize.h2")?.id).toBe("typeScale.h2.size");
+    expect(themeTabSettingOf("inverse.primary")).toBeUndefined();
   });
 });

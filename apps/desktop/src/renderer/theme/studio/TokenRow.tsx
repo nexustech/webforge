@@ -2,7 +2,7 @@ import { Check, Select, ToggleGroup, ToggleGroupItem } from "@webforge/editor-ui
 import type { ThemeTokens } from "@webforge/model";
 import { radiusCss, shadowCss, type TokenSetting, tokenValue } from "@webforge/themes";
 import { type CSSProperties, type ReactNode, useId } from "react";
-import { settingLabel, tokenHelp, valueLabel } from "../theme-controls.js";
+import { settingLabel, tokenHelp, tokenOptions, valueLabel } from "../theme-controls.js";
 
 /** A sample of a scale's step: a corner size or a shadow, drawn as the site draws it. */
 function sampleStyle(control: TokenSetting, value: string): CSSProperties | undefined {
@@ -71,7 +71,7 @@ export function TokenRow({
         aria-labelledby={labelId}
         {...(help === undefined ? {} : { "aria-describedby": helpId })}
         className="h-7 w-44 text-xs"
-        options={control.values.map((each) => ({ value: each, label: valueLabel(control, each) }))}
+        options={tokenOptions(control)}
         value={String(value)}
         onChange={(event) => onChange(control, event.currentTarget.value)}
       />

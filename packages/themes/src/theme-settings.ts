@@ -62,11 +62,20 @@ export const ESSENTIAL_COLOURS = [
 /** One of {@link ESSENTIAL_COLOURS}. */
 export type EssentialColour = (typeof ESSENTIAL_COLOURS)[number];
 
+/** Whether `role` is one of {@link ESSENTIAL_COLOURS}. */
+export function isEssentialColour(role: ColorRole): role is EssentialColour {
+  return (ESSENTIAL_COLOURS as readonly ColorRole[]).includes(role);
+}
+
 /** The theme's fonts, by what each is for (3.22 adds the accent). */
-const FONT_ROLES = ["heading", "body", "accent"] as const;
+export const FONT_ROLES = [
+  "heading",
+  "body",
+  "accent",
+] as const satisfies readonly (keyof ThemeTokens["fonts"])[];
 
 /** One of {@link FONT_ROLES}. */
-type FontRole = (typeof FONT_ROLES)[number];
+export type FontRole = (typeof FONT_ROLES)[number];
 
 /** The weights a text style takes, lightest first: the type scale's 300 to 800, by hundreds. */
 export const WEIGHTS = [300, 400, 500, 600, 700, 800] as const;
@@ -137,8 +146,16 @@ export type ThemeSetting =
           }
       ));
 
-/** The groups before the tokens': the theme, its colours, its fonts and its text. */
-const OWN_GROUPS = ["preset", "colors", "fonts", "textSizes"] as const;
+/**
+ * Keys of the theme that are no setting, each with why: tested against the schema, so a key added
+ * there is either described or named here.
+ */
+export const LEFT_OUT: Readonly<Record<string, string>> = {
+  scheme: "Goes with the theme: switched with it, with no row of its own.",
+  looks:
+    "Each kind's look: set by its component's fields in Theme Studio's Components tab, not here.",
+  own: "The theme's name in My themes, not part of its look.",
+};
 
 /**
  * Keys of the theme drawn their own way, not as a token's row: the preset (switched as a whole), the
@@ -151,9 +168,7 @@ const NOT_TOKENS = new Set<string>([
   "ownColors",
   "fonts",
   "typeScale",
-  "scheme",
-  "looks",
-  "own",
+  ...Object.keys(LEFT_OUT),
 ]);
 
 /**
@@ -178,17 +193,6 @@ const TOKEN_GROUP_ORDER = [
 
 /** Tokens that are the site's choice, not the look's: a theme taken keeps the site's (5.44). */
 const SITE_WIDE = new Set<string>(["animations"]);
-
-/**
- * Keys of the theme that are no setting, each with why: tested against the schema, so a key added
- * there is either described or named here.
- */
-export const LEFT_OUT: Readonly<Record<string, string>> = {
-  scheme: "Goes with the theme: switched with it, with no row of its own.",
-  looks:
-    "Each kind's look: set by its component's fields in Theme Studio's Components tab, not here.",
-  own: "The theme's name in My themes, not part of its look.",
-};
 
 /**
  * The values a token's schema allows: an enum's, or `toggle` for a boolean. An optional one's are
@@ -239,37 +243,24 @@ const TOKENS: readonly TokenSetting[] = Object.entries(themeTokensSchema.shape)
   // A stable sort: a group's tokens keep the schema's order.
   .sort((a, b) => rank(a.group) - rank(b.group));
 
-/** Whether `role` is one of {@link ESSENTIAL_COLOURS}. */
-function isEssentialColour(role: ColorRole): role is EssentialColour {
-  return (ESSENTIAL_COLOURS as readonly ColorRole[]).includes(role);
-}
+/** `role`'s setting in `palette`: essential only among the page's colours. */
+const colour = (palette: "colors" | "inverse", role: ColorRole): ThemeSetting => ({
+  id: `${palette}.${role}`,
+  group: "colors",
+  kind: "colour",
+  palette,
+  role,
+  covers: [`${palette}.${role}`],
+  essential: palette === "colors" && isEssentialColour(role),
+  siteWide: false,
+});
 
 /** The page's colours, the essential ones first, then reversed sections', then the person's own. */
 const COLOURS: readonly ThemeSetting[] = [
-  ...[...ESSENTIAL_COLOURS, ...COLOR_ROLES.filter((role) => !isEssentialColour(role))].map(
-    (role): ThemeSetting => ({
-      id: `colors.${role}`,
-      group: "colors",
-      kind: "colour",
-      palette: "colors",
-      role,
-      covers: [`colors.${role}`],
-      essential: isEssentialColour(role),
-      siteWide: false,
-    }),
+  ...[...ESSENTIAL_COLOURS, ...COLOR_ROLES.filter((role) => !isEssentialColour(role))].map((role) =>
+    colour("colors", role),
   ),
-  ...COLOR_ROLES.map(
-    (role): ThemeSetting => ({
-      id: `inverse.${role}`,
-      group: "colors",
-      kind: "colour",
-      palette: "inverse",
-      role,
-      covers: [`inverse.${role}`],
-      essential: false,
-      siteWide: false,
-    }),
-  ),
+  ...COLOR_ROLES.map((role) => colour("inverse", role)),
   {
     id: "ownColors",
     group: "colors",
@@ -351,8 +342,7 @@ export const THEME_SETTINGS: readonly ThemeSetting[] = [
 
 /** The groups, in the order they show: the theme's own, then the tokens'. */
 export const THEME_SETTING_GROUPS: readonly string[] = [
-  ...OWN_GROUPS,
-  ...new Set(TOKENS.map((setting) => setting.group)),
+  ...new Set(THEME_SETTINGS.map((setting) => setting.group)),
 ];
 
 /**

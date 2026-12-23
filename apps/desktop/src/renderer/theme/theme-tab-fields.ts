@@ -11,8 +11,8 @@ import {
   type ContrastIssue,
   catalogueFont,
   contrastIssues,
-  ESSENTIAL_COLOURS,
   FONT_PAIRINGS,
+  isEssentialColour,
   readableShade,
   TEXT_PX,
   TEXT_SCALES,
@@ -28,7 +28,7 @@ import type { EditorSession } from "../editor/editor-session.js";
 import { themeFieldName } from "../editor/theme-field-name.js";
 import { followThemeChange } from "../editor/theme-preview.js";
 import { contrastWarnings } from "./contrast-warnings.js";
-import { groupLabel, settingLabel, tokenHelp, valueLabel } from "./theme-controls.js";
+import { groupLabel, settingLabel, tokenHelp, tokenOptions } from "./theme-controls.js";
 import {
   COLOR_WORDS,
   presetName,
@@ -70,6 +70,23 @@ const SHOWN: readonly ThemeSetting[] = THEME_SETTINGS.filter(
  */
 export const themeTabSettings = (advanced: boolean): readonly ThemeSetting[] =>
   SHOWN.filter((setting) => (advanced ? setting.kind !== "textScale" : setting.essential));
+
+/** The setting the Theme tab's field `name` is for, in either mode. */
+export const themeTabSettingOf = (name: string): ThemeSetting | undefined =>
+  SHOWN.find((setting) => themeFieldName(setting) === name);
+
+/**
+ * The field that shows field `name` in the tab in its mode: its own, or the field of the setting
+ * that covers it there. Simple mode's one Text size is what a style's size lands on (LF-16), so the
+ * Edit panel's "Theme's: Heading 2" still reaches what sets it.
+ */
+export function shownField(name: string, advanced: boolean): string {
+  const shown = themeTabSettings(advanced);
+  const setting = themeTabSettingOf(name);
+  if (setting === undefined || shown.includes(setting)) return name;
+  const cover = shown.find((each) => setting.covers.every((path) => each.covers.includes(path)));
+  return cover === undefined ? name : themeFieldName(cover);
+}
 
 /** The pairing `theme`'s fonts are, if they are one. */
 const pairingOf = (theme: ThemeTokens) =>
@@ -128,8 +145,8 @@ function themeTabField(setting: ThemeSetting, context: FieldContext): EditPanelF
         value: theme.own === undefined ? theme.preset : ownValue({ own: theme.own }),
       };
     case "colour": {
-      const role = ESSENTIAL_COLOURS.find((each) => each === setting.role);
-      if (setting.palette !== "colors" || role === undefined) return undefined;
+      const { role } = setting;
+      if (setting.palette !== "colors" || !isEssentialColour(role)) return undefined;
       return {
         kind: "themeColor",
         ...common,
@@ -200,10 +217,7 @@ function themeTabField(setting: ThemeSetting, context: FieldContext): EditPanelF
         : {
             kind: "select",
             ...token,
-            options: setting.values.map((each) => ({
-              label: valueLabel(setting, each),
-              value: each,
-            })),
+            options: tokenOptions(setting),
             value,
           };
     }
@@ -243,7 +257,7 @@ export function applyThemeTabChange(
   value: unknown,
   { session, asks, own }: ThemeTabChange,
 ): void {
-  const setting = SHOWN.find((each) => themeFieldName(each) === name);
+  const setting = themeTabSettingOf(name);
   switch (setting?.kind) {
     case "theme": {
       const chosen = own.find((each) => ownValue(each) === value) ?? themePreset(String(value));
@@ -251,9 +265,9 @@ export function applyThemeTabChange(
       return;
     }
     case "colour": {
-      const role = ESSENTIAL_COLOURS.find((each) => each === setting.role);
+      const { role } = setting;
       const color = oklchSchema.safeParse(value);
-      if (role !== undefined && color.success) {
+      if (isEssentialColour(role) && color.success) {
         void followThemeChange(session, setColor(session, asks, role, color.data));
       }
       return;
