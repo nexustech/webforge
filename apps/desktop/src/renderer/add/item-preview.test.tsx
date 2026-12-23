@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render } from "@testing-library/react";
 import type { NodeDoc } from "@webforge/model";
-import { siteLibrary } from "@webforge/site-components";
+import { type ComponentLibrary, siteLibrary } from "@webforge/site-components";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import { SITE_CSS_DEBOUNCE_MS } from "../editor/site-css.js";
@@ -54,6 +54,36 @@ describe("createItemPreviews (3.13a)", () => {
     await wait(SITE_CSS_DEBOUNCE_MS + 20);
     expect(frame()?.getAttribute("srcdoc")).toContain("Call us");
     expect(compileCss).toHaveBeenCalledTimes(2);
+  });
+
+  it("draws an item again with another list of components (#2158)", async () => {
+    const { compileCss } = setUp();
+    const buttonDef = siteLibrary.components.Button;
+    if (buttonDef === undefined) throw new Error("No Button");
+    let library: ComponentLibrary = siteLibrary;
+    const previews = createItemPreviews({
+      get library() {
+        return library;
+      },
+      theme: () => theme,
+      compileCss,
+    });
+    const button: NodeDoc = { type: "Button", props: { id: "b", label: "Book now", link: "" } };
+    const { container, rerender } = render(previews(button, "mobile"));
+    await wait(0);
+    const frame = () => container.querySelector("iframe");
+    expect(frame()?.getAttribute("srcdoc")).toContain("Book now");
+
+    library = {
+      components: {
+        ...siteLibrary.components,
+        Button: { ...buttonDef, render: () => <p>The site’s own button</p> },
+      },
+    };
+    rerender(previews(button, "mobile"));
+    await wait(SITE_CSS_DEBOUNCE_MS + 20);
+
+    expect(frame()?.getAttribute("srcdoc")).toContain("The site’s own button");
   });
 
   it("draws the person's own item in the editor's context, and sample details only when given them (#1450)", async () => {

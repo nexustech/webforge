@@ -41,7 +41,7 @@ import { createCanvasSelection } from "./canvas-selection.js";
 import { createCanvasSync } from "./canvas-sync.js";
 import { createCanvasView } from "./canvas-view.js";
 import { canvasZoom } from "./canvas-zoom.js";
-import { preserveCaret } from "./caret.js";
+import { preserveCaret, refocusRichText } from "./caret.js";
 import { outlineElement } from "./chrome.js";
 import { toPuckConfig } from "./config.js";
 import { deferredCommands } from "./deferred-commands.js";
@@ -70,7 +70,7 @@ import { createRenderContextStore } from "./render-context-store.js";
 import { createRichTextTools } from "./rich-text-tools.js";
 import type { CanvasDocs } from "./route-edit.js";
 import { performOnCanvas } from "./selected-actions.js";
-import { richTextArrived } from "./stale-rich-text.js";
+import { focusedRichTextId, richTextArrived } from "./stale-rich-text.js";
 import { typingPauses } from "./typing-pauses.js";
 
 /** Options of {@link createPuckEngine}. */
@@ -361,6 +361,8 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
       },
     );
 
+  /** The list `setLibrary` was last given, drawn once the text being typed has been sent. */
+  let wantedLibrary: ComponentLibrary | null = null;
   /** Draws with `next`'s components from now on: its slots, its Puck config and its names. */
   const takeLibrary = (next: ComponentLibrary) => {
     library = next;
@@ -569,14 +571,26 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
     },
 
     setLibrary(next) {
-      // The same list draws nothing again; another keeps the page shown and the selection, as
-      // Puck keeps both when only its config changes (the custom-components trial, #2158). Before
-      // `mount`, nothing: it takes its list there.
-      if (root === null || next === library) return;
-      takeLibrary(next);
-      followPageHeading();
-      followJoinedHeader();
-      render();
+      // Before `mount`, nothing: it takes its list there.
+      if (root === null) return;
+      wantedLibrary = next;
+      // Another list gives each component a new Puck render, so every element is drawn anew, a
+      // rich-text editor being typed in too: first the keystrokes it holds reach the document, and
+      // the caret is put back after (#2158). The page shown and the selection stay, as Puck keeps
+      // both when only its config changes. The last list asked for wins; the same list as the one
+      // drawn draws nothing again.
+      commands.whenSent(() => {
+        if (wantedLibrary === null || wantedLibrary === library) return;
+        takeLibrary(wantedLibrary);
+        followPageHeading();
+        followJoinedHeader();
+        // The canvas's frame, or the host's page for a canvas drawn without one.
+        const doc = frame.document() ?? host?.ownerDocument ?? null;
+        const typingIn = focusedRichTextId(doc);
+        preserveCaret(doc);
+        if (typingIn !== null) refocusRichText(doc, typingIn);
+        render();
+      });
     },
 
     setMode(nextMode) {
