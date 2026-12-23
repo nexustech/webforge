@@ -6,9 +6,9 @@ import { siteLibrary } from "@webforge/site-components";
 import { scaledTestTimeout } from "@webforge/test-utils/vitest";
 import { type CatalogueFont, FONT_CATALOGUE, type FontFace, fontFacesFor } from "@webforge/themes";
 import { beforeAll, describe, expect, it } from "vitest";
-import { BuildError, buildSite } from "../src/build.js";
 import { loadNodeResources } from "../src/node-resources.js";
 import type { PipelineResources } from "../src/resources.js";
+import { BuildError, buildSite } from "../src/site-build/run.js";
 
 // Timeouts (#1052): these tests load the pipeline's Node resources (Tailwind, the image codecs, the
 // fonts) and build sites with them, which takes seconds alone and several times that on a busy

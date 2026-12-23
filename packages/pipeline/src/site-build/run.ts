@@ -32,9 +32,9 @@ import {
   UnknownComponentError,
 } from "@webforge/site-components";
 import { fontFacesFor, usesAccentFont } from "@webforge/themes";
-import { feedFiles, feedLinks, withBlogPages } from "./blog-pages.js";
-import { buildSiteCss, classCandidates, type SiteCssOptions, type StyleCompiler } from "./css.js";
-import { developerFiles } from "./developer-files.js";
+import { feedFiles, feedLinks, withBlogPages } from "../blog-pages.js";
+import { buildSiteCss, classCandidates, type SiteCssOptions, type StyleCompiler } from "../css.js";
+import { developerFiles } from "../developer-files.js";
 import {
   type BuildWarning,
   type PageRenderFiles,
@@ -43,16 +43,21 @@ import {
   postsOf,
   type RenderSite,
   renderSiteOf,
-} from "./export-context.js";
-import { BODY_CLASS, iconLinks, pageDocument, type SiteIcon } from "./html.js";
-import { type ImageOriginal, pictureImage, processImage, UndecodableImageError } from "./images.js";
-import { htmlToMarkdown } from "./markdown.js";
-import { minifiedCss, minifiedHtml, minifiedJs } from "./minify.js";
-import { netlifyFormNames } from "./netlify-forms.js";
-import { PREVIEW_STYLESHEET } from "./preview-stylesheet.js";
-import { htaccessRules, redirectFiles, writtenRedirects } from "./redirects.js";
-import type { PipelineResources } from "./resources.js";
-import { scriptMistake } from "./script-mistake.js";
+} from "../export-context.js";
+import { BODY_CLASS, iconLinks, pageDocument, type SiteIcon } from "../html.js";
+import {
+  type ImageOriginal,
+  pictureImage,
+  processImage,
+  UndecodableImageError,
+} from "../images.js";
+import { htmlToMarkdown } from "../markdown.js";
+import { minifiedCss, minifiedHtml, minifiedJs } from "../minify.js";
+import { netlifyFormNames } from "../netlify-forms.js";
+import { PREVIEW_STYLESHEET } from "../preview-stylesheet.js";
+import { htaccessRules, redirectFiles, writtenRedirects } from "../redirects.js";
+import type { PipelineResources } from "../resources.js";
+import { scriptMistake } from "../script-mistake.js";
 import {
   RUNS_ALL_CODE,
   RUNS_NO_CODE,
@@ -60,7 +65,7 @@ import {
   siteCodeCandidates,
   toBundled,
   withRunnableCode,
-} from "./site-code.js";
+} from "../site-code.js";
 import {
   hasSitemap,
   llmsTxt,
@@ -75,11 +80,11 @@ import {
   sitemapXml,
   webManifest,
   withYear,
-} from "./site-files.js";
-import { iconFiles, shareImageFile } from "./site-images.js";
-import { siteTextOf } from "./site-text.js";
-import { structuredData } from "./structured-data.js";
-import { withThanksPage } from "./thanks-page.js";
+} from "../site-files.js";
+import { iconFiles, shareImageFile } from "../site-images.js";
+import { siteTextOf } from "../site-text.js";
+import { structuredData } from "../structured-data.js";
+import { withThanksPage } from "../thanks-page.js";
 
 /**
  * Why a build failed (X5 errors). The app shows a translated message for each code.

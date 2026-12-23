@@ -11,8 +11,8 @@ import { siteLibrary } from "@webforge/site-components";
 import { sampleSite } from "@webforge/test-utils";
 import { scaledTestTimeout } from "@webforge/test-utils/vitest";
 import { beforeAll, describe, expect, it } from "vitest";
-import { type BuiltSite, buildSite } from "../src/build.js";
 import { loadNodeResources } from "../src/node-resources.js";
+import { type BuiltSite, buildSite } from "../src/site-build/run.js";
 
 // Timeouts (#1052): building a site with the pipeline's Node resources takes seconds alone, and
 // several times that on a busy machine (ADR 0014).
