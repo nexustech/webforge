@@ -1,9 +1,10 @@
 import type { Locator, Page } from "@playwright/test";
 import { COMPONENT, componentSelector } from "@webforge/engine/puck-dom";
+import { cutOffIn } from "@webforge/test-utils/cut-off";
 import { OPEN_WAIT, timeForRun } from "./budget.js";
 import { clickOnCanvas, settledFit } from "./canvas-click.js";
 import { editor } from "./editor.js";
-import { openBothColumns, sizeWindow } from "./fits.js";
+import { narrowestColumn, openBothColumns, sizeWindow } from "./fits.js";
 import { reasonlessItems } from "./menu-reasons.js";
 import { chooseFromSubmenu } from "./menus.js";
 import { CANVAS_FRAME } from "./selectors.js";
@@ -250,6 +251,38 @@ test("filters Layers and collapses or expands the whole tree", async () => {
   await left().getByRole("searchbox", { name: "Filter layers" }).press("Escape");
   await expect(row("Heading")).toBeVisible();
 });
+
+for (const size of [
+  { name: "960 × 600", width: 960, height: 600, zoom: 1 },
+  { name: "1366 × 768 at 125% text", width: 1366, height: 768, zoom: 1.25 },
+]) {
+  test(`fits its toolbar in the left column's narrowest at ${size.name}, the rest in its "…" menu (#2729)`, async ({
+    app,
+  }) => {
+    await sizeWindow(app, page, size);
+    await openBothColumns(page);
+    await showLayers();
+    await narrowestColumn(page, "left");
+    const toolbar = left().getByRole("toolbar", { name: "Layer actions" });
+
+    // Every button whole, and nothing past the toolbar's end.
+    await expect.poll(() => toolbar.evaluate(cutOffIn)).toEqual([]);
+    for (const name of ["Rename", "Expand all", "Collapse all"]) {
+      await expect(toolbar.getByRole("button", { name, exact: true })).toHaveCount(0);
+    }
+
+    // The menu's items work as the buttons did.
+    const more = toolbar.getByRole("button", { name: "More layer actions" });
+    const item = (name: string) => page.getByRole("menuitem", { name, exact: true });
+    await more.click();
+    await item("Collapse All").click();
+    await expect(row("Section")).toHaveAttribute("aria-expanded", "false");
+    await expect(row("Heading")).toHaveCount(0);
+    await more.click();
+    await item("Expand All").click();
+    await expect(row("Heading")).toBeVisible();
+  });
+}
 
 test("keeps what Layers shows, its collapsed layers and filter, when the mode switches (R9)", async () => {
   await showLayers();

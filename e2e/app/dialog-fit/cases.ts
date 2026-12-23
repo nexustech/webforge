@@ -10,7 +10,15 @@ import { askAiBridge } from "../ai-bridge.js";
 import { timeForRun } from "../budget.js";
 import { overlapping, selectSection, sideBandOnPage } from "../canvas-click.js";
 import { editor, sideTab } from "../editor.js";
-import { type FitFault, type FitRule, fitFaults, fitOf, movedFaults } from "../fits.js";
+import {
+  type FitFault,
+  type FitRule,
+  fitFaults,
+  fitOf,
+  movedFaults,
+  narrowestColumn,
+  widenColumn,
+} from "../fits.js";
 import type { WebforgeApp } from "../launch.js";
 import { LONG_PAGE } from "../long-names.js";
 import { answerInMain, mainAnswersAgain } from "../main-answers.js";
@@ -933,6 +941,29 @@ export const CASES: readonly FitCase[] = [
       return shown(column.getByRole("tree", { name: "Layers" }));
     },
   },
+  // Drawn only where the column is too narrow for every button (#2729): the "the Layers panel"
+  // case, at the column's default width, never shows it.
+  ((): FitCase => {
+    let wide = 0;
+    return {
+      name: "the Layers toolbar's More menu, at the column's narrowest (#2729)",
+      kind: "menu",
+      open: async ({ page }) => {
+        const column = await sideTab(page, "Left", "Add");
+        await shown(column.getByRole("tree", { name: "Layers" }));
+        wide = await narrowestColumn(page, "left");
+        await column
+          .getByRole("toolbar", { name: "Layer actions" })
+          .getByRole("button", { name: "More layer actions" })
+          .click();
+        return shown(page.getByRole("menu", { name: "More layer actions" }));
+      },
+      after: async ({ page }) => {
+        await page.keyboard.press("Escape");
+        if (wide > 0) await widenColumn(page, "left", wide);
+      },
+    };
+  })(),
   {
     name: "the Edit panel",
     kind: "panel",

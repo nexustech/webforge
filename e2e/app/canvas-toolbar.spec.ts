@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { CANVAS_INNER, CANVAS_ROOT, SELECTED_COMPONENT } from "@webforge/engine/puck-dom";
+import { cutOffIn } from "@webforge/test-utils/cut-off";
 import { clickOnCanvas, settledFit, sizeReadout } from "./canvas-click.js";
 import { editor } from "./editor.js";
 import { openBothColumns } from "./fits.js";
@@ -559,22 +560,7 @@ test("keeps Desktop, Tablet and Mobile in view in the smallest windows, the rest
   app,
 }) => {
   /** What of the toolbar is cut off: controls past its edges, or content wider than it. */
-  const cutOff = () =>
-    toolbar().evaluate((bar) => {
-      const box = bar.getBoundingClientRect();
-      const controls = [...bar.querySelectorAll<HTMLElement>("button, select, input")].filter(
-        (control) => {
-          const { left, right } = control.getBoundingClientRect();
-          return left < box.left - 1 || right > box.right + 1;
-        },
-      );
-      return [
-        ...(bar.scrollWidth > bar.clientWidth + 1
-          ? [`${bar.scrollWidth} > ${bar.clientWidth}`]
-          : []),
-        ...controls.map((control) => control.getAttribute("aria-label") ?? control.tagName),
-      ];
-    });
+  const cutOff = () => toolbar().evaluate(cutOffIn);
   for (const [width, height] of [
     [960, 600],
     [1024, 768],
