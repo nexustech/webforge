@@ -11,10 +11,10 @@ import {
   ReadResourceRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
 import {
+  AI_APP_INSTRUCTIONS,
   AI_TOOLS,
   CATALOGUE_RESOURCE,
   catalogueResourceText,
-  DESIGN_GUIDANCE,
   type McpTool,
   type ToolDef,
   toMcpTool,
@@ -130,14 +130,14 @@ export function createMcpServer(
  * each command's undo step and what it changed.
  */
 export function createAssistantMcpServer(info: McpServerInfo, ask: McpAsk, stage?: string): Server {
-  // No instructions: the assistant reads the same guidance in its system text (SYSTEM_TEXT).
+  // No instructions: the assistant reads the same rule and guidance in its system text (SYSTEM_TEXT).
   return serve(info, assistantApp(), ask, ASSISTANT_TOOLS, true, false, PROGRESS_EVERY_MS, stage);
 }
 
 /**
- * A server for `app` with `tools`, its commands' undo steps told to it when `steps`, and the
- * design guidance as its `instructions` when `guided` (DG-1, 5.49): an AI app reads them on
- * connecting, whether or not it uses the build prompt.
+ * A server for `app` with `tools`, its commands' undo steps told to it when `steps`, and the rule
+ * on examples and the design guidance as its `instructions` when `guided` (DG-1, 5.49): an AI app
+ * reads them on connecting, whether or not it uses the build prompt.
  */
 function serve(
   info: McpServerInfo,
@@ -153,7 +153,7 @@ function serve(
   const held = stage === undefined ? {} : { stage };
   const server = new Server(info, {
     capabilities: { tools: {}, resources: {}, prompts: {} },
-    ...(guided ? { instructions: DESIGN_GUIDANCE } : {}),
+    ...(guided ? { instructions: AI_APP_INSTRUCTIONS } : {}),
   });
   // The SDK reports a transport's or handler's errors here; they may quote a request.
   server.onerror = () => undefined;

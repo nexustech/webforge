@@ -69,6 +69,13 @@ export const DESIGN_GUIDANCE = [
   `- ${ANIMATION_GUIDANCE}`,
 ].join("\n");
 
+/**
+ * What an AI app is told on connecting, as the MCP server's `instructions` (DG-1, 5.49): the rule
+ * for facts it wasn't given and the design guidance, in the build prompt's order, so an app that
+ * never uses the prompt is told both. Made from the same two constants, never a copy.
+ */
+export const AI_APP_INSTRUCTIONS = `${EXAMPLES_RULE}\n${DESIGN_GUIDANCE}`;
+
 /** A tool's input as JSON Schema: always an object, as MCP's tools take. */
 export type ToolInputSchema = { readonly type: "object" } & Readonly<Record<string, unknown>>;
 
