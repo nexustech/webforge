@@ -1,4 +1,3 @@
-import { WebforgeError } from "@webforge/errors";
 import {
   collectionPictures,
   imageValueSchema,
@@ -22,34 +21,18 @@ import { pageHeadings } from "./main-heading.js";
 import { RichText } from "./rich-text.js";
 import type { BehaviourName, RenderContext, SlotComponent } from "./schema.js";
 
-/** A node uses a component type the library does not have (a build failure, X5). */
-export class UnknownComponentError extends WebforgeError<"unknown-component"> {
-  override readonly name = "UnknownComponentError";
-  readonly componentType: string;
-
-  constructor(componentType: string) {
-    super("unknown-component", `Unknown component type "${componentType}"`);
-    this.componentType = componentType;
-  }
-}
-
-function definitionOf(library: ComponentLibrary, node: NodeDoc): ComponentDef {
-  const def = library.components[node.type];
-  if (def === undefined) {
-    throw new UnknownComponentError(node.type);
-  }
-  return def;
-}
-
 /** Options of {@link walkNodes} and {@link renderNodesToHtml}. */
 type NodeListOptions = {
   /**
    * Include nodes hidden in Layers (F-ED-12). The export leaves them out (the default); the canvas
-   * still shows them, dimmed, so its site CSS needs their classes (#142). This also skips nodes of
-   * component types the library lacks instead of failing, so one such node (from an older or
-   * hand-edited file) doesn't stop the canvas styling the rest.
+   * still shows them, dimmed, so its site CSS needs their classes (#142).
    */
   readonly includeHidden?: boolean;
+  /**
+   * Told of each node kept but of a component type the library lacks (#2158, ADR 0028 point 4), as
+   * a hand-edited file can hold: it's left out, with everything in it, so the rest is drawn.
+   */
+  readonly onUnknown?: ((node: NodeDoc) => void) | undefined;
   /**
    * Draw them as in a Footer column (5.39), where a section draws its column form: Advanced mode's
    * CSS tab draws an element there alone, as the export writes it.
@@ -58,15 +41,17 @@ type NodeListOptions = {
 };
 
 /**
- * Which nodes `options` keeps: those not hidden in Layers (with everything in them), or for
- * `includeHidden` every node of a known component type.
+ * Which nodes `options` keeps: those of a component type the library has (`onUnknown` told of each
+ * other), not hidden in Layers unless `includeHidden`; with everything in them.
  */
 const keeps =
   (options: NodeListOptions, library: ComponentLibrary) =>
-  (node: NodeDoc): boolean =>
-    options.includeHidden === true
-      ? library.components[node.type] !== undefined
-      : node.props.hidden !== true;
+  (node: NodeDoc): boolean => {
+    if (options.includeHidden !== true && node.props.hidden === true) return false;
+    if (library.components[node.type] !== undefined) return true;
+    options.onUnknown?.(node);
+    return false;
+  };
 
 /**
  * Calls `visit` for every node in `nodes` and their slots, in document order, with the node holding
@@ -81,7 +66,8 @@ export function walkNodes(
   parent?: NodeDoc,
 ): void {
   for (const node of nodes.filter(keeps(options, library))) {
-    const def = definitionOf(library, node);
+    const def = library.components[node.type];
+    if (def === undefined) continue;
     visit(node, def, parent);
     for (const [name, field] of Object.entries(def.fields)) {
       if (field.kind === "slot") {
@@ -213,7 +199,8 @@ type Rendering = {
 
 function renderNode(node: NodeDoc, rendering: Rendering): ReactNode {
   const { library, context } = rendering;
-  const def = definitionOf(library, node);
+  const def = library.components[node.type];
+  if (def === undefined) return null;
   const { id, ...own } = node.props;
   // The theme's look for its kind under what it sets itself (3.12, CT-1).
   const props = withLook(own, node.type, context.looks);
@@ -359,19 +346,21 @@ export function renderPage(
   },
   library: ComponentLibrary,
   context: RenderContext,
+  onUnknown?: (node: NodeDoc) => void,
 ): RenderedPage {
   const contexts = pageContexts(regions, library, context);
+  const options = { onUnknown };
   return {
-    header: renderNodesToHtml(regions.header, library, contexts.header),
-    main: renderNodesToHtml(regions.content, library, contexts.content),
-    footer: renderNodesToHtml(regions.footer, library, contexts.footer),
+    header: renderNodesToHtml(regions.header, library, contexts.header, options),
+    main: renderNodesToHtml(regions.content, library, contexts.content, options),
+    footer: renderNodesToHtml(regions.footer, library, contexts.footer, options),
   };
 }
 
 /**
  * Renders a list of nodes (a page's content, or the Header or Footer) to static HTML, without any
  * editor wrappers or edit-only previews, and without hidden nodes unless `options.includeHidden`.
- * Throws {@link UnknownComponentError} for component types the library lacks.
+ * A node of a component type the library lacks is left out, and `options.onUnknown` told of it.
  */
 export function renderNodesToHtml(
   nodes: readonly NodeDoc[],
@@ -379,11 +368,15 @@ export function renderNodesToHtml(
   context: RenderContext,
   options: NodeListOptions = {},
 ): string {
-  // Check every type first so an unknown one fails before React swallows it in a render.
-  walkNodes(nodes, library, () => {}, options);
+  // Each node left out told of once, from the walk: the render leaves them out without telling.
+  if (options.onUnknown !== undefined) walkNodes(nodes, library, () => {}, options);
   // Edit-only previews are the canvas's: a site never shows one (UX-26).
   const { previews: _previews, ...exported } = context;
-  const rendering: Rendering = { library, context: exported, keep: keeps(options, library) };
+  const rendering: Rendering = {
+    library,
+    context: exported,
+    keep: keeps({ ...options, onUnknown: undefined }, library),
+  };
   const drawn = renderNodes(nodes, rendering);
   return renderToStaticMarkup(
     options.inFooterColumn === true ? (

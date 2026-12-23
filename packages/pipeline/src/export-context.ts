@@ -59,7 +59,8 @@ export type BuildWarning = {
     | "small-icon"
     | "form-unset"
     | "custom-script"
-    | "missing-kept-file";
+    | "missing-kept-file"
+    | "element-left-out";
   /** The page path the problem is on; "" for the whole site (the icon's). */
   readonly page: string;
   readonly detail: string;

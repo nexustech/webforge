@@ -86,7 +86,6 @@ export {
   postPicturesShownBy,
   renderNodesToHtml,
   renderPage,
-  UnknownComponentError,
   walkNodes,
   withoutAnimations,
 } from "./render-static.js";

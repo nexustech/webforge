@@ -99,6 +99,7 @@ export type ExportFailure = (typeof EXPORT_FAILURES)[number];
  * `missing-logo`: the logo was deleted from Media, so the Header shows the site's name (HF-1).
  * `missing-logo-on-dark`: the logo for dark backgrounds was, so the Header shows the logo (HH-2).
  * `custom-script`: the site's `custom.js` has a mistake; `detail` is its line (3.9).
+ * `element-left-out`: an element of a component the site's list lacks wasn't drawn (#2158).
  */
 export const exportWarningSchema = z.strictObject({
   code: z.enum([
@@ -112,6 +113,7 @@ export const exportWarningSchema = z.strictObject({
     "form-unset",
     "custom-script",
     "missing-kept-file",
+    "element-left-out",
   ]),
   page: z.string().max(1024),
   detail: z.string().max(2048),

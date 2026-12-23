@@ -195,6 +195,21 @@ describe("exportReport", () => {
     ]);
   });
 
+  it("names the page an element was left out of, never its component (#2158)", () => {
+    const report = exportReport(
+      {
+        ...exported,
+        warnings: [{ code: "element-left-out", page: "index", detail: "" }],
+        warningCount: 1,
+      },
+      bakery(),
+    );
+
+    expect(report.issues).toEqual([
+      "On “Home”, an element this version of Webforge can’t show was left out.",
+    ]);
+  });
+
   it("says on which line the site's custom.js has a mistake (3.9)", () => {
     const report = exportReport(
       {

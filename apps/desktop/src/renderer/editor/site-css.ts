@@ -456,7 +456,7 @@ export function connectSiteCss(
   /** Shows the rules of the px classes the canvas shows and its CSS lacks, or none (#1944). */
   const showUncompiled = () => {
     const site = session.history.document.getState();
-    // A component the library lacks is left out (`walkNodes`); the canvas reports it on its own.
+    // A component the list lacks is left out (`walkNodes`); the canvas shows a stand-in (#2158).
     const missing = shownLists(site, session.ui.getState().pageId)
       .flatMap((nodes) => listPxClasses(nodes, session))
       .filter((name) => !compiled.has(name));
@@ -477,7 +477,7 @@ export function connectSiteCss(
         collecting = setTimeout(collectNext, 0);
         return;
       } catch {
-        // A component the library lacks: the whole site's update below fails as it always has.
+        // A render that throws: the whole site's update below meets it too, and keeps the styles.
       }
     }
     collected = true;
@@ -502,7 +502,7 @@ export function connectSiteCss(
         ? siteClasses(site, session)
         : shownClasses(site, session, session.ui.getState().pageId);
     } catch {
-      // A component the library lacks; the canvas reports it on its own.
+      // A render that throws: the canvas keeps the styles it has.
       return;
     } finally {
       if (!collected && collecting === null) {
