@@ -59,10 +59,10 @@ import { z } from "zod";
  * The assistant's limits (`REPLY_CAPS`, assistant-loop.ts); the higher output cap the trial also
  * measures.
  */
-export const ASSISTANT_CAPS = { toolCalls: 25, modelCalls: 12, maxTokens: 4096 } as const;
-export const HIGH_MAX_TOKENS = 32_768;
+const ASSISTANT_CAPS = { toolCalls: 25, modelCalls: 12, maxTokens: 4096 } as const;
+const HIGH_MAX_TOKENS = 32_768;
 /** How long one brief may run, so a model that loops ends. */
-export const TIME_MS = 10 * 60_000;
+const TIME_MS = 10 * 60_000;
 
 const OPENROUTER = "https://openrouter.ai/api/v1";
 
@@ -152,10 +152,7 @@ export type Deps = {
   readonly fetch: typeof fetch;
   readonly readFile: (path: string) => Promise<Uint8Array>;
   readonly unpackExtension: (archive: Uint8Array) => Promise<Bridge>;
-  readonly connect: (
-    bridge: Bridge,
-    key: string,
-  ) => Pick<McpClient, "initialize" | "tools" | "call" | "close">;
+  readonly connect: (bridge: Bridge) => Pick<McpClient, "initialize" | "tools" | "call" | "close">;
   readonly openFromDisk: (
     folder: string,
     pages: readonly ExportedPage[],
@@ -322,14 +319,13 @@ export async function runAssistant(args: readonly string[], deps: Deps = REAL_DE
 export async function runApp(args: readonly string[], deps: Deps = REAL_DEPS) {
   const { brief, upstream, header, file } = await startRun(deps, args, "app", maxTokensOf(args));
   const archive = await deps.readFile(required(args, "--extension"));
-  const appKey = await deps.ask("The paired app's key from Webforge (hidden): ", true);
   let bridge: Bridge | undefined;
   let client: ReturnType<Deps["connect"]> | undefined;
   let proxy: Awaited<ReturnType<typeof startProxy>> | undefined;
   try {
     bridge = await deps.unpackExtension(archive);
     proxy = await startProxy(deps, upstream, header.model, file, 0);
-    client = deps.connect(bridge, appKey);
+    client = deps.connect(bridge);
     await writeLine(file, header);
     const instructions = await client.initialize();
     const tools = await client.tools();
@@ -381,13 +377,12 @@ export async function runScore(args: readonly string[], deps: Deps = REAL_DEPS) 
   const out = required(args, "--out");
   const pages = await exportedPages(folder);
   const archive = await deps.readFile(required(args, "--extension"));
-  const appKey = await deps.ask("The paired app's key from Webforge (hidden): ", true);
   let siteCheck: Record<string, number> | null = null;
   let bridge: Bridge | undefined;
   let client: ReturnType<Deps["connect"]> | undefined;
   try {
     bridge = await deps.unpackExtension(archive);
-    client = deps.connect(bridge, appKey);
+    client = deps.connect(bridge);
     await client.initialize();
     siteCheck = siteCheckLevels((await client.call("runSiteCheck", {})).text);
   } catch (error) {

@@ -30,7 +30,7 @@ import { z } from "zod";
 const NPM_REGISTRY = "https://registry.npmjs.org";
 
 /** What the bundled fonts may add to the installer (2.2: a budget of about 10–15 MB). */
-export const FONT_BUDGET_BYTES = 15 * 1024 * 1024;
+const FONT_BUDGET_BYTES = 15 * 1024 * 1024;
 
 /**
  * The bundled families (S4, F-DS-2: about 50): the popular, readable choices for a small

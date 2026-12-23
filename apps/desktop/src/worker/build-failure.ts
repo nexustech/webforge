@@ -1,4 +1,5 @@
 import { BuildError } from "@webforge/pipeline";
+import type { WhatToFix } from "../shared/what-to-fix.js";
 
 /**
  * A build's failure as an export's and a publish's outcome both have it (#987): either can return
@@ -8,9 +9,7 @@ type FailedBuild = {
   readonly type: "failed";
   readonly code: "reserved-name" | "unreadable-image" | "build-failed";
   readonly detail: string;
-  readonly page?: string;
-  readonly image?: string;
-};
+} & Readonly<WhatToFix>;
 
 /**
  * What became of a build that threw `error`, by its code only, never with a secret or a path

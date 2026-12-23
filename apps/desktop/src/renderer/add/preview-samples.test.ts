@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { renderNodesToHtml, siteLibrary } from "@webforge/site-components";
 import { describe, expect, it } from "vitest";
-import { previewContext, SAMPLE_LIST, sampleNode } from "./preview-samples.js";
+import { previewContext, sampleNode } from "./preview-samples.js";
 import { showsAnything } from "./section-preview.js";
 
 describe("the Add panel's previews as the section looks once filled in (#1175)", () => {
@@ -52,13 +52,5 @@ describe("the Add panel's previews as the section looks once filled in (#1175)",
   it("gives the same sample node each time, so its drawing is kept, and none for a type it hasn't", () => {
     expect(sampleNode(siteLibrary, "Gallery")).toBe(sampleNode(siteLibrary, "Gallery"));
     expect(sampleNode(siteLibrary, "NoSuchKind")).toBeUndefined();
-  });
-});
-
-describe("the preview's words (#1736)", () => {
-  it("lists the sample details without a comma before and, as British English does", () => {
-    expect(SAMPLE_LIST.format(["phone number", "email address", "address"])).toBe(
-      "phone number, email address and address",
-    );
   });
 });

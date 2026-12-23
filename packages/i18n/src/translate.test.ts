@@ -1,7 +1,9 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import {
   isMessageKey,
+  isPluralKey,
   type MessageKey,
+  messageParts,
   type ParamsOf,
   type PluralKey,
   plural,
@@ -72,6 +74,15 @@ describe("plural (B10)", () => {
     expect(plural("ui.picker.match", 3)).toBe("3 matches");
   });
 
+  it("writes the count as the catalogue's language does, whatever the computer's (#1754)", () => {
+    // Before, a caller that wanted "10,000" formatted it itself and passed it again by another
+    // name, in the computer's language rather than the catalogue's.
+    expect(plural("ui.picker.match", 12500)).toBe("12,500 matches");
+    expect(plural("assistant.rewrite.tooLong", 10000)).toBe(
+      "Select less text: the assistant rewrites up to 10,000 characters at a time.",
+    );
+  });
+
   it("takes only keys with a message for one and for other", () => {
     expectTypeOf<"ui.picker.match">().toExtend<PluralKey>();
     const checks = () => {
@@ -79,5 +90,40 @@ describe("plural (B10)", () => {
       plural("app.name", 2);
     };
     expect(checks).toBeTypeOf("function");
+  });
+});
+
+describe("isPluralKey (#1754)", () => {
+  it("tells a plural's base built from data from a key that isn't one", () => {
+    expect(isPluralKey("siteCheck.rule.deviceNames.fail")).toBe(true);
+    // A key of its own, with no forms.
+    expect(isPluralKey("siteCheck.rule.deviceNames")).toBe(false);
+    expect(isPluralKey("siteCheck.rule.nonexistent.fail")).toBe(false);
+  });
+
+  it("lets a base it has told apart be counted with any params", () => {
+    const base: string = "siteCheck.rule.deviceNames.fail";
+    if (!isPluralKey(base)) throw new Error("not a plural");
+    expect(plural(base, 2)).toBe("2 pages have a name Windows can't use as a file name");
+  });
+});
+
+describe("messageParts (#1754)", () => {
+  it("splits a message at its placeholders, in the message's own order", () => {
+    expect(messageParts("theme.studio.sample")).toEqual([
+      { text: "See " },
+      { placeholder: "link" },
+      { text: " before you visit." },
+    ]);
+  });
+
+  it("leaves out empty text, where a placeholder starts or ends the message or meets another", () => {
+    expect(messageParts("ui.withAside")).toEqual([
+      { placeholder: "label" },
+      { text: " (" },
+      { placeholder: "aside" },
+      { text: ")" },
+    ]);
+    expect(messageParts("ui.close")).toEqual([{ text: "Close" }]);
   });
 });

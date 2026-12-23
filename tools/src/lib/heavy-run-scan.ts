@@ -13,7 +13,8 @@ import { z } from "zod";
 // `visual`, `visual:docker`, `template-thumbnails` and `try-scaffolds`, however they were started:
 // through pnpm, or as the command a script runs (`playwright test`, `vitest bench`,
 // `node tools/src/…`). A run
-// started by another (`pnpm check` starting `pnpm test`) counts once, as the outermost.
+// started by another (`pnpm check` starting `pnpm test`) counts once, as the outermost. A wrapper
+// (`timeout 3500 pnpm check:quick`) is no run: the run is what it starts (#2680).
 // `visual:docker` is also found by its container, whose tests no host process runs: one with a
 // bind to /src, whose source is the worktree.
 //
@@ -55,7 +56,10 @@ export type HeavyRun = {
 /** Is this folder a checkout of the repository (the main one or a worktree)? */
 export type IsCheckout = (folder: string) => boolean;
 
-/** The scripts that claim the machine (`tools/src/heavy-run.ts`), each running `<name>:run`. */
+/**
+ * The scripts that claim the machine through `tools/src/heavy-run.ts`, each running `<name>:run`.
+ * `try-scaffolds` claims it itself, for its tests only (`tools/src/try-scaffolds.ts`, #2722).
+ */
 export const CLAIMING_SCRIPTS = [
   "check",
   "check:quick",
@@ -66,13 +70,13 @@ export const CLAIMING_SCRIPTS = [
   "visual",
   "visual:docker",
   "template-thumbnails",
-  "try-scaffolds",
 ] as const satisfies readonly RunName[];
 
 /**
  * The pnpm scripts that are heavy runs, by name (as `pnpm <script>` or `pnpm run <script>`): each
  * claiming script, its `<name>:run` (the run itself, which the claiming one starts, and CI runs),
- * and the scripts those start.
+ * `try-scaffolds`, and the scripts those start (`check:tests`, what `check` runs once its static
+ * checks have passed).
  */
 const HEAVY_SCRIPTS: Readonly<Record<string, RunName>> = {
   ...Object.fromEntries(
@@ -81,6 +85,8 @@ const HEAVY_SCRIPTS: Readonly<Record<string, RunName>> = {
       [`${name}:run`, name],
     ]),
   ),
+  "try-scaffolds": "try-scaffolds",
+  "check:tests": "check",
   test: "test",
   "test:compiled": "test:compiled",
   "e2e:visual": "visual",
@@ -104,6 +110,33 @@ function words(command: string): string[] {
 function program(word: string): string {
   return (word.split("/").at(-1) ?? word).toLowerCase().replace(/\.(exe|cmd|ps1|cjs|mjs|js)$/, "");
 }
+
+/**
+ * The programs a heavy run's process can be: the heavy tools, what starts them (`pnpm`, `node`,
+ * `npx`, `corepack`), and the shells that run the command they're given, which a run's outermost
+ * process often is (pnpm's `cmd /d /s /c`, the PowerShell tool's `pwsh -Command`, Git Bash's pnpm
+ * shim `sh …/pnpm`). A wrapper such as `timeout 3500 pnpm check:quick` (or `nice`, `env`, `nohup`)
+ * is never a run, whatever it names: the run is the process it starts, which is listed on its own.
+ * In Git Bash a wrapper isn't even linked to that process (it forks, then execs, and Windows names
+ * the fork, gone by then, as the parent), so a claim couldn't tell its own wrapper from another
+ * run, and waited on it (#2680). `wsl` is the one wrapper on the list: the run it starts goes on
+ * inside WSL, which Windows' process list doesn't show.
+ */
+const RUN_PROGRAMS: ReadonlySet<string> = new Set([
+  "pnpm",
+  "node",
+  "npx",
+  "corepack",
+  "playwright",
+  "vitest",
+  "docker",
+  "sh",
+  "bash",
+  "cmd",
+  "pwsh",
+  "powershell",
+  "wsl",
+]);
 
 /** The value of `--config`/`-c` (either `--config x` or `--config=x`), or "". */
 function configOf(args: readonly string[]): string {
@@ -129,7 +162,10 @@ function pnpmRun(args: readonly string[]): RunName | undefined {
   return undefined;
 }
 
-/** The run that a command line, as words, is: a launcher and its arguments. */
+/**
+ * The run that a command line, as words, is: a launcher and its arguments. A program it knows
+ * here is one {@link classify} must let through too: it's on {@link RUN_PROGRAMS}.
+ */
 function commandRun(all: readonly string[]): RunName | undefined {
   for (const [index, word] of all.entries()) {
     const name = program(word);
@@ -167,9 +203,13 @@ function commandRun(all: readonly string[]): RunName | undefined {
   return undefined;
 }
 
-/** The heavy run a process's command line starts, if it starts one. */
+/**
+ * The heavy run a process's command line starts, if it starts one: only when its own program is
+ * one a run can be ({@link RUN_PROGRAMS}), never a wrapper's.
+ */
 export function classify(command: string): RunName | undefined {
-  return commandRun(words(command));
+  const all = words(command);
+  return RUN_PROGRAMS.has(program(all[0] ?? "")) ? commandRun(all) : undefined;
 }
 
 /** What a claimed command is called in the lock's answer: its heavy run, or its program. */
@@ -178,14 +218,21 @@ export function claimedRunName(command: string, args: readonly string[]): string
   return commandRun(all) ?? program(all[0] ?? command);
 }
 
+/** Whether a command line is try-scaffolds.ts, which claims the machine for its tests (#2722). */
+function isTryScaffolds(all: readonly string[]): boolean {
+  return all.some((word) => word.endsWith("tools/src/try-scaffolds.ts"));
+}
+
 /**
- * Does this command claim the machine before it starts a run: `tools/src/heavy-run.ts`, or
+ * Does this command claim the machine before it starts a run: `tools/src/heavy-run.ts`,
+ * `tools/src/try-scaffolds.ts` (whose tree, scaffolds and static checks go before its claim), or
  * `tools/src/machine-busy.ts --claim -- <command…>`? One that waits is no run; the run is what it
  * starts once it holds the machine.
  */
 export function isClaimer(command: string): boolean {
   const all = words(command);
   if (all.some((word) => word.endsWith("tools/src/heavy-run.ts"))) return true;
+  if (isTryScaffolds(all)) return true;
   const script = all.findIndex((word) => word.endsWith("tools/src/machine-busy.ts"));
   if (script < 0) return false;
   const args = all.slice(script + 1);
@@ -276,7 +323,7 @@ function runsWithPids(
   processes: readonly Process[],
   lookups: Lookups,
 ): { readonly pid: number; readonly run: HeavyRun }[] {
-  const { ancestors, descendants } = familyOf(processes);
+  const { ancestors, byPid, descendants } = familyOf(processes);
 
   const runs = new Map<number, RunName>();
   for (const each of processes) {
@@ -301,11 +348,12 @@ function runsWithPids(
     if (!checkouts.has(path)) checkouts.set(path, checkoutOf(path, lookups.isCheckout));
     return checkouts.get(path);
   };
-  const worktreeOf = (root: Process): string | undefined => {
+  // `alone`: from the process itself, never what it runs (whose paths may be another checkout's).
+  const worktreeOf = (root: Process, alone = false): string | undefined => {
     const cwd = lookups.cwdOf?.(root.pid);
     const fromCwd = cwd === undefined ? undefined : checkout(cwd.replaceAll("\\", "/"));
     if (fromCwd !== undefined) return fromCwd;
-    for (const each of [root, ...descendants(root.pid)]) {
+    for (const each of alone ? [root] : [root, ...descendants(root.pid)]) {
       for (const path of pathsIn(each.command)) {
         const found = checkout(path);
         if (found !== undefined) return found;
@@ -314,10 +362,30 @@ function runsWithPids(
     return undefined;
   };
 
+  // The quick check try-scaffolds.ts runs holding the machine is its run, as its claim names it,
+  // in the checkout try-scaffolds.ts runs in, not the scratch tree the quick check runs in: unknown
+  // when that names none (on Windows, `node tools/src/try-scaffolds.ts`), which machine-busy
+  // matches to the holder by its name alone.
+  const tryScaffoldsOf = (pid: number): Process | undefined => {
+    return ancestors(pid)
+      .map((each) => byPid.get(each))
+      .find((each) => each !== undefined && isTryScaffolds(words(each.command)));
+  };
+
   return processes.flatMap((each) => {
     const run = runs.get(each.pid);
     if (run === undefined || ancestors(each.pid).some((pid) => runs.has(pid))) return [];
-    return [{ pid: each.pid, run: { run, worktree: worktreeOf(each), started: each.started } }];
+    const claimer = tryScaffoldsOf(each.pid);
+    return [
+      {
+        pid: each.pid,
+        run: {
+          run: claimer === undefined ? run : "try-scaffolds",
+          worktree: claimer === undefined ? worktreeOf(each) : worktreeOf(claimer, true),
+          started: each.started,
+        },
+      },
+    ];
   });
 }
 
@@ -498,7 +566,7 @@ export const systemExec: Exec = (command, args) =>
   });
 
 /** {@link ExecSync} on this machine, never through a shell. */
-export const systemExecSync: ExecSync = (command, args) => {
+const systemExecSync: ExecSync = (command, args) => {
   const result = spawnSync(command, args, {
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,
@@ -521,7 +589,7 @@ export const WINDOWS_LIST =
   "[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($_.CommandLine))}else{$null}}}," +
   "@{n='Started';e={$_.CreationDate.ToUniversalTime().ToString('o')}} | ConvertTo-Json -Compress";
 
-export const POSIX_LIST = ["-A", "-ww", "-o", "pid=,ppid=,etime=,command="] as const;
+const POSIX_LIST = ["-A", "-ww", "-o", "pid=,ppid=,etime=,command="] as const;
 
 /** Every process on the machine. */
 export async function listProcesses(

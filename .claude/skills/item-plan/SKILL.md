@@ -46,9 +46,9 @@ Each of these got past an approval and was caught at the merge review:
 ## 5. Ask for the critique, and record the answer
 
 - Ask the coordinating session to critique the plan. Without one, ask a reviewer that hasn't seen your reasoning (a fresh subagent given the issue and the plan only).
-- Start once its points are answered.
+- Start once its points are answered. A session planning ahead (`CLAUDE.md`, _Working the plan_) writes no code yet: it waits until the coordinating session says the current item's finishing PR and this item's dependencies have merged, then reads its plan again against what merged (`CLAUDE.md`, _Read an older plan again_) and starts.
 - **Post each approval or correction on the issue**, quoted: `**Plan approved** (the coordinating session, <date>): > …`. A message alone isn't somewhere a reviewer can find it (PR 2253).
 
 ## 6. When the plan changes the item
 
-Changing a plan item changes five places: its table row, its entry under _Scope and acceptance criteria_, its Gantt line, its stream queue and its issue, plus a scope-change line in `spec/04` §3 when days change. Check the issue is still open first. Edit issue bodies as the `gh-safe-edit` skill says.
+Changing a plan item changes four places at once: its issue, its table row, its entry under _Scope and acceptance criteria_ and its Gantt line, plus a scope-change line in `spec/04` §3 when days change. A move in a queue changes only the `Planned:` lines; `spec/04`'s queues catch up at the next weekly look back. Check the issue is still open first. Edit issue bodies as the `gh-safe-edit` skill says.

@@ -12,7 +12,7 @@ import {
 import type { CallsFeature } from "../app-feature.js";
 import { e2eSwitch } from "../e2e-hooks.js";
 import { registerDomain } from "../ipc.js";
-import { sendEvent } from "../send-event.js";
+import { type EventWindow, sendEvent } from "../send-event.js";
 import type { OpenSite } from "../with-site.js";
 
 /** How long a query waits for the renderer's answer. */
@@ -71,21 +71,10 @@ const anotherWaits = (): AiResponse => ({
 const noChange = (): AiResponse => ({ status: "not-found", message: t("aiApps.answer.noChange") });
 
 /** The parts of the window an AI app's request goes to; a fake in tests. */
-export type AiWindow = {
+export type AiWindow = EventWindow & {
   readonly webContents: {
-    send(channel: string, ...args: unknown[]): void;
     /** A crashed renderer can't answer. */
     isCrashed(): boolean;
-    /** Calls `listener` as the window starts loading a page: a reload, or the next site's. */
-    on(
-      event: "did-start-navigation",
-      listener: (details: {
-        readonly isMainFrame: boolean;
-        readonly isSameDocument: boolean;
-      }) => void,
-    ): unknown;
-    /** Calls `listener` once the window has closed, or its renderer has gone (5.34). */
-    on(event: "destroyed" | "render-process-gone", listener: () => void): unknown;
   };
 };
 
@@ -158,7 +147,13 @@ export type AiDeps = {
  * window starts loading again (a reload, a hand-off), it listens no more, and requests waiting on
  * it settle as `not-found` at once, rather than time out as `busy` and be tried again.
  */
-export function aiFeature(deps: AiDeps): CallsFeature & AiBridge {
+export function aiFeature(deps: AiDeps): CallsFeature &
+  AiBridge & {
+    /** The window starts loading its page again: what waits on the old one settles (#2682). */
+    pageLoading(): void;
+    /** The window, or its renderer, has gone: what waits on it ends, as no decline (5.34). */
+    pageGone(): void;
+  } {
   const { window, site, timeouts = {} } = deps;
   const answerWithinMs = timeouts.answerWithinMs ?? ANSWER_WITHIN_MS;
   const keepMs = timeouts.keepMs ?? KEEP_MS;
@@ -207,26 +202,18 @@ export function aiFeature(deps: AiDeps): CallsFeature & AiBridge {
   // The opening of the site the window answers for, while it does.
   let listening: string | undefined;
   let nextId = 1;
-  // Each window's page loads are watched once.
-  const watched = new WeakSet<object>();
-  const watch = (target: AiWindow | undefined) => {
-    if (target === undefined || watched.has(target.webContents)) return;
-    watched.add(target.webContents);
-    target.webContents.on("did-start-navigation", (details) => {
-      if (!details.isMainFrame || details.isSameDocument) return;
-      listening = undefined;
-      settleAll(reloaded);
-    });
-    // Gone: nothing will answer what waits on it, a question without a time limit among them.
-    const gone = () => {
-      listening = undefined;
-      settleAll(siteClosed);
-    };
-    target.webContents.on("destroyed", gone);
-    target.webContents.on("render-process-gone", gone);
-  };
 
   return {
+    // A new page: what waits on the old one is settled (#663), and it listens no more.
+    pageLoading() {
+      listening = undefined;
+      settleAll(reloaded);
+    },
+    // Gone: nothing will answer what waits on it, a question without a time limit among them.
+    pageGone() {
+      listening = undefined;
+      settleAll(siteClosed);
+    },
     register(ipc, isTrustedSender) {
       registerDomain(
         ipc,
@@ -246,7 +233,6 @@ export function aiFeature(deps: AiDeps): CallsFeature & AiBridge {
           listening: (sessionId, on) => {
             if (on) {
               listening = sessionId;
-              watch(window());
             } else if (listening === sessionId) {
               listening = undefined;
               // Its site closed: a question still waiting ends, as no decline (5.34).

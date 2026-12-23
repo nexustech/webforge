@@ -306,7 +306,7 @@ describe("saveSiteSettings", () => {
       general: { ...before.general, name: "Rosa's" },
       analytics: { ...before.analytics, measurementId: "G-ABC123DEF4" },
     });
-    expect(labels()).toEqual(["Changed Site Settings: General, Analytics"]);
+    expect(labels()).toEqual(["Changed Site Settings: General and Analytics"]);
 
     // Allowed external addresses are set elsewhere (C8), not in a section of the dialog.
     saveSiteSettings(session, {

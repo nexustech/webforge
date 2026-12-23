@@ -20,7 +20,7 @@ import {
   useForm,
   useUnsavedChanges,
 } from "@webforge/editor-ui";
-import { plural, t } from "@webforge/i18n";
+import { formatFacts, plural, t } from "@webforge/i18n";
 import { DEFAULT_THEME, SITE_DESCRIPTION_MAX, SITE_NAME_MAX, sameJson } from "@webforge/model";
 import { type BusinessDetails, TEMPLATE_CATEGORIES } from "@webforge/templates";
 import { hexOf, type ImageColour, imageColours } from "@webforge/themes";
@@ -220,7 +220,7 @@ function QuickStartBody({
         )}
       </div>
       <DialogFooter className="items-center">
-        <Button type="button" variant="link" className="mr-auto px-0" onClick={onChooseTemplate}>
+        <Button type="button" variant="link" className="mr-auto" onClick={onChooseTemplate}>
           {t("quickStart.chooseTemplate")}
         </Button>
         {/* Other actions, Cancel, then Back beside the primary, the pair people step with (#1444). */}
@@ -265,7 +265,7 @@ function StepList({
             )}
           >
             <span className="text-xs font-normal text-muted-foreground">
-              {t("quickStart.stepOf", { step: index + 1, count: QUICK_START_STEPS.length })}
+              {t("quickStart.stepOf", { step: index + 1, total: QUICK_START_STEPS.length })}
             </span>
             {t(`quickStart.step.${id}`)}
           </button>
@@ -407,7 +407,10 @@ function LookStep({
                 // Its business type only while every type's are shown: the heading names it otherwise.
                 subtitle={
                   answers.category === null
-                    ? `${t(`template.category.${template.category}`)} · ${plural("newSite.pages", template.pages)}`
+                    ? formatFacts([
+                        t(`template.category.${template.category}`),
+                        plural("newSite.pages", template.pages),
+                      ])
                     : plural("newSite.pages", template.pages)
                 }
                 details={() => setDetails(template)}

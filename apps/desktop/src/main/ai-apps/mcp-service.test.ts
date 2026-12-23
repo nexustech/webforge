@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
+import { t } from "@webforge/i18n/main";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { describe, expect, it, vi } from "vitest";
 import type { AiRequest, AiResponse } from "../../shared/ipc/ai.js";
@@ -14,6 +15,10 @@ import type { McpListener, McpListenerOptions } from "./mcp-listener.js";
 import { answerMainTool, createMcpService } from "./mcp-service.js";
 
 const tempDir = tempDirFactory("webforge-mcp-service-");
+
+/** Two sites' project ids. */
+const ROSA = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+const MARCO = "5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b";
 
 /** A service with a fake listener, which takes `busy` ports as taken; the ports drawn in turn. */
 function setUp(
@@ -47,9 +52,12 @@ function setUp(
     };
   });
   const ports = [...drawn];
-  const saveVersionBefore = vi.fn(async (_name: string): Promise<"saved" | "failed"> => "saved");
-  // The opening of the site open now, by its session id.
+  const saveVersionBefore = vi.fn(
+    async (_opening: string, _name: string): Promise<"saved" | "failed"> => "saved",
+  );
+  // The opening of the site open now, by its session id, and which site it is, by its project id.
   let opening: string | undefined = "session-1";
+  let projectId: string | undefined = ROSA;
   const ask = vi.fn(
     async (_request: AiRequest, _appId?: string): Promise<AiResponse> => ({
       status: "done",
@@ -60,7 +68,6 @@ function setUp(
   const changeStatus = vi.fn(
     (_input: unknown, _appId: string): AiResponse => ({ status: "not-found", message: "none" }),
   );
-  const clock = { time: 1_000_000 };
   const briefs = {
     ask: vi.fn(async () => ({ status: "declined", message: "closed" }) as const),
     choices: () => ({ status: "done", data: siteChoices([]) }) as const,
@@ -74,10 +81,10 @@ function setUp(
     info: { name: "Webforge", version: "1" },
     saveVersionBefore,
     opening: () => opening,
+    projectId: () => projectId,
     briefs,
     listen,
     drawPort: () => ports.shift() ?? 59_999,
-    now: () => clock.time,
   });
   return {
     apps,
@@ -89,11 +96,12 @@ function setUp(
     ask,
     cancel,
     changeStatus,
-    clock,
     briefs,
     closed: () => closed,
-    open: (session: string | undefined) => {
+    /** Opens the site `project` as opening `session`; or, with none, closes it. */
+    open: (session: string | undefined, project = ROSA) => {
       opening = session;
+      projectId = session === undefined ? undefined : project;
     },
   };
 }
@@ -110,7 +118,7 @@ describe("the MCP service (4.9, ADR 0021)", () => {
       port: null,
       moved: false,
       connected: [],
-      unasked: new Map(),
+      unasked: new Set(),
     });
   });
 
@@ -148,7 +156,7 @@ describe("the MCP service (4.9, ADR 0021)", () => {
     expect(await service.status()).toMatchObject({ port: 50_002, moved: true });
   });
 
-  it("revokes the keys of apps that connect directly when the port moves, and says so until seen (S27)", async () => {
+  it("removes the apps that connect directly when the port moves, and says so until seen (S27)", async () => {
     const { apps, service } = setUp([50_001], [50_002]);
     await apps.setPort(50_001);
     const cursor = await service.add("Cursor", "other");
@@ -157,11 +165,11 @@ describe("the MCP service (4.9, ADR 0021)", () => {
 
     await service.setEnabled(true);
 
-    // Cursor sent its key to whatever took the old port: it's gone, key and all. Claude Desktop's
-    // bridge checks it's Webforge before sending its key, so it stays.
+    // Cursor's address is stale, and its requests may have gone to whatever took the old port: it's
+    // gone. Claude Desktop's bridge checks it's Webforge before sending anything, so it stays.
     expect((await service.list()).map(({ name }) => name)).toEqual(["Claude Desktop"]);
-    expect(await apps.authenticate(cursor.key)).toBeUndefined();
-    expect(await apps.authenticate(claude.key)).toMatchObject({ name: "Claude Desktop" });
+    expect(await apps.find(cursor.app.id)).toBeUndefined();
+    expect(await apps.find(claude.app.id)).toMatchObject({ name: "Claude Desktop" });
 
     // Kept in the file, past a restart, until the person has seen it.
     await service.setEnabled(false);
@@ -180,18 +188,61 @@ describe("the MCP service (4.9, ADR 0021)", () => {
     expect((await service.status()).port).toBe(50_001);
   });
 
+  it("brings the pairings made with a key up to date as it starts, without waiting for it (AIA-19)", async () => {
+    const { apps, service, listen } = setUp();
+    await apps.setEnabled(true);
+    // An upgrade that never ends, as a keychain that never answers would leave it.
+    const upgrade = vi.spyOn(apps, "upgrade").mockReturnValue(new Promise<void>(() => undefined));
+
+    await service.start();
+
+    expect(upgrade).toHaveBeenCalledOnce();
+    expect(listen).toHaveBeenCalledOnce();
+    expect((await service.status()).port).toBe(50_001);
+  });
+
+  it("names a request by its paired app, or else as the unlisted app, and says when an app isn't paired", async () => {
+    const { service, listened } = setUp();
+    await service.setEnabled(true);
+    const pairing = await service.add("Cursor", "other");
+    if (pairing.status !== "paired") throw new Error("not paired");
+    const [options] = listened;
+    if (options === undefined) throw new Error("not listening");
+
+    expect(await options.appOf(pairing.app.id)).toEqual({ id: pairing.app.id, name: "Cursor" });
+    expect(await options.appOf("6f1c1b8e-6a43-4f53-9a0b-4a4f8f3c2d11")).toBeUndefined();
+    expect(options.unlisted).toEqual({ id: "unlisted", name: "Unlisted AI app" });
+    expect(options.notPaired).toBe(t("aiApps.notPaired"));
+  });
+
+  it("claims a paired app's pairing when it connects, and claims nothing for the unlisted app", async () => {
+    const { apps, service, listened } = setUp();
+    await service.setEnabled(true);
+    const pairing = await service.add("Cursor", "other");
+    if (pairing.status !== "paired") throw new Error("not paired");
+    const [options] = listened;
+    if (options === undefined) throw new Error("not listening");
+    options.connected(options.unlisted);
+    // What the callback runs, awaited: the unlisted app is no listed app, so it claims nothing.
+    await apps.connected(options.unlisted.id);
+    expect((await service.list())[0]?.claimedAt).toBeNull();
+
+    options.connected({ id: pairing.app.id, name: "Cursor" });
+    await vi.waitFor(async () => expect((await service.list())[0]?.claimedAt).not.toBeNull());
+  });
+
   it("cuts a removed app off at once", async () => {
     const { apps, service, disconnected } = setUp();
     await service.setEnabled(true);
     const pairing = await service.add("Claude", "other");
     if (pairing.status !== "paired") throw new Error("not paired");
-    const { app, key } = pairing;
+    const { app } = pairing;
 
     await service.remove(app.id);
 
     expect(disconnected).toEqual([app.id]);
     expect(await service.list()).toEqual([]);
-    expect(await apps.authenticate(key)).toBeUndefined();
+    expect(await apps.find(app.id)).toBeUndefined();
   });
 
   it("gives a paired app's proof to its bridge's challenge, and none for an app it doesn't list", async () => {
@@ -224,79 +275,139 @@ async function connection(options: McpListenerOptions, app: { id: string; name: 
   return client;
 }
 
-describe("an app working without asking (5.35, UA-2)", () => {
-  const claude = { id: "1c2d3e4f-5a6b-4c7d-8e9f-a0b1c2d3e4f5", name: "Claude" };
+describe("an app working without asking (UA-2, UA-9)", () => {
   const theme = { name: "setThemeTokens", arguments: { tokens: { spacing: "roomy" } } };
   /** The commands the window was asked, as main sent them. */
   const commandsAsked = (ask: ReturnType<typeof setUp>["ask"]) =>
     ask.mock.calls.map(([request]) => request).filter((request) => request.kind === "command");
-
-  it("says so with the app's commands on the site open now, until its time runs out", async () => {
-    const { service, listened, ask, clock, saveVersionBefore } = setUp();
-    await service.setEnabled(true);
-    const [options] = listened;
+  /** A paired app, connected, on a service listening. */
+  const pairedAndConnected = async (fixture: ReturnType<typeof setUp>) => {
+    await fixture.service.setEnabled(true);
+    const [options] = fixture.listened;
     if (options === undefined) throw new Error("not listening");
-    const client = await connection(options, claude);
+    const pairing = await fixture.service.add("Claude Code", "claudeCode");
+    if (pairing.status !== "paired") throw new Error(pairing.status);
+    const app = { id: pairing.app.id, name: pairing.app.name };
+    return { app, client: await connection(options, app) };
+  };
+
+  it("says so with the app's commands on the site it was ticked for, until it's unticked", async () => {
+    const fixture = setUp();
+    const { service, ask, saveVersionBefore } = fixture;
+    const { app, client } = await pairedAndConnected(fixture);
 
     await client.callTool(theme);
-    expect(commandsAsked(ask)[0]).toMatchObject({ appId: claude.id });
+    expect(commandsAsked(ask)[0]).toMatchObject({ appId: app.id });
     expect(commandsAsked(ask)[0]).not.toHaveProperty("unasked");
 
-    service.setUnasked(claude.id, 60);
-    expect((await service.status()).unasked).toEqual(new Map([[claude.id, 1_000_000 + 3_600_000]]));
+    await service.setUnasked(app.id, ROSA, true);
+    expect((await service.status()).unasked).toEqual(new Set([app.id]));
     await client.callTool(theme);
-    expect(commandsAsked(ask)[1]).toMatchObject({ appId: claude.id, unasked: true });
+    expect(commandsAsked(ask)[1]).toMatchObject({ appId: app.id, unasked: true });
     // The version before the app's first change is saved as ever.
     expect(saveVersionBefore).toHaveBeenCalledOnce();
 
-    // A minute to go: still on. Then its hour is up, and it asks again.
-    clock.time += 59 * 60_000;
+    // No time runs out: it's on until the person unticks it, and then the next change asks.
+    await service.setUnasked(app.id, ROSA, false);
     await client.callTool(theme);
-    expect(commandsAsked(ask)[2]).toMatchObject({ unasked: true });
-    clock.time += 60_000;
-    await client.callTool(theme);
-    expect(commandsAsked(ask)[3]).not.toHaveProperty("unasked");
+    expect(commandsAsked(ask)[2]).not.toHaveProperty("unasked");
     expect((await service.status()).unasked.size).toBe(0);
   });
 
-  it("ends when the site closes, and reopening it asks again", async () => {
-    const { service, listened, ask, open } = setUp();
-    await service.setEnabled(true);
-    const [options] = listened;
-    if (options === undefined) throw new Error("not listening");
-    const client = await connection(options, claude);
-    service.setUnasked(claude.id, 240);
+  it("stays on across closing and opening the site again, and for that site only", async () => {
+    const fixture = setUp();
+    const { service, ask, open } = fixture;
+    const { app, client } = await pairedAndConnected(fixture);
+    await service.setUnasked(app.id, ROSA, true);
 
     open(undefined);
     expect((await service.status()).unasked.size).toBe(0);
-    // The same site opened again is a new opening: it asks.
+    // The same site opened again, a new opening of it: still on.
     open("session-2");
     await client.callTool(theme);
-    expect(commandsAsked(ask)[0]).not.toHaveProperty("unasked");
-    // Nothing is kept with no site open.
-    open(undefined);
-    service.setUnasked(claude.id, 60);
-    open("session-2");
+    expect(commandsAsked(ask)[0]).toMatchObject({ unasked: true });
+    // Another site asks.
+    open("session-3", MARCO);
     expect((await service.status()).unasked.size).toBe(0);
+    await client.callTool(theme);
+    expect(commandsAsked(ask)[1]).not.toHaveProperty("unasked");
   });
 
-  it("ends when the person turns it off, or removes the app, and never for a query", async () => {
+  it("stays on across a restart: a new service over the same file", async () => {
+    const fixture = setUp();
+    const { app } = await pairedAndConnected(fixture);
+    await fixture.service.setUnasked(app.id, ROSA, true);
+
+    const restarted = createMcpService({
+      apps: fixture.apps,
+      ask: fixture.ask,
+      changeStatus: fixture.changeStatus,
+      info: { name: "Webforge", version: "1" },
+      saveVersionBefore: fixture.saveVersionBefore,
+      opening: () => "session-9",
+      projectId: () => ROSA,
+      briefs: fixture.briefs,
+      listen: fixture.listen,
+    });
+
+    expect((await restarted.status()).unasked).toEqual(new Set([app.id]));
+  });
+
+  it("asks when another opening begins while it reads whether the app is ticked (D7, R6)", async () => {
+    const fixture = setUp();
+    const { app, client } = await pairedAndConnected(fixture);
+    await fixture.service.setUnasked(app.id, ROSA, true);
+    // Each read of the file is slow enough for a hand-off: a new opening starts during it.
+    const list = fixture.apps.list.bind(fixture.apps);
+    let openings = 1;
+    vi.spyOn(fixture.apps, "list").mockImplementation(async () => {
+      openings += 1;
+      fixture.open(`session-${openings}`);
+      return list();
+    });
+
+    await client.callTool(theme);
+
+    expect(commandsAsked(fixture.ask)[0]).not.toHaveProperty("unasked");
+  });
+
+  it("asks when AI apps' file can't be read", async () => {
+    const fixture = setUp();
+    const { app, client } = await pairedAndConnected(fixture);
+    await fixture.service.setUnasked(app.id, ROSA, true);
+    vi.spyOn(fixture.apps, "list").mockRejectedValue(new Error("locked"));
+
+    await client.callTool(theme);
+
+    expect(commandsAsked(fixture.ask)[0]).not.toHaveProperty("unasked");
+  });
+
+  it("never names the unlisted app in its commands, so each one asks (AIA-19)", async () => {
     const { service, listened, ask } = setUp();
     await service.setEnabled(true);
     const [options] = listened;
     if (options === undefined) throw new Error("not listening");
-    const client = await connection(options, claude);
-    service.setUnasked(claude.id, 60);
+    const client = await connection(options, options.unlisted);
+
+    await client.callTool(theme);
+
+    const [asked] = commandsAsked(ask);
+    expect(asked).toMatchObject({ kind: "command", app: "Unlisted AI app" });
+    expect(asked).not.toHaveProperty("appId");
+    expect(asked).not.toHaveProperty("unasked");
+  });
+
+  it("ends when the app is removed, and never marks a query", async () => {
+    const fixture = setUp();
+    const { service, ask } = fixture;
+    const { app, client } = await pairedAndConnected(fixture);
+    await service.setUnasked(app.id, ROSA, true);
     await client.callTool({ name: "outline", arguments: {} });
     expect(ask.mock.calls[0]?.[0]).toEqual({ kind: "query", name: "outline", input: {} });
 
-    service.setUnasked(claude.id, null);
-    await client.callTool(theme);
-    expect(commandsAsked(ask)[0]).not.toHaveProperty("unasked");
-
-    service.setUnasked(claude.id, 60);
-    await service.remove(claude.id);
+    await service.remove(app.id);
     expect((await service.status()).unasked.size).toBe(0);
+    expect(await fixture.apps.list()).toEqual([]);
   });
 });
 
@@ -365,7 +476,10 @@ describe("the version before an AI app's changes (S20)", () => {
     expect(saveVersionBefore).not.toHaveBeenCalled();
     await first.callTool({ name: "addPage", arguments: { title: "Menu" } });
     await first.callTool({ name: "addPage", arguments: { title: "Team" } });
-    expect(saveVersionBefore).toHaveBeenCalledExactlyOnceWith("Before Claude's changes");
+    expect(saveVersionBefore).toHaveBeenCalledExactlyOnceWith(
+      "session-1",
+      "Before Claude's changes",
+    );
     expect(ask).toHaveBeenCalledTimes(4);
 
     // Reconnecting adds none: the app can't push its own version out with versions (S26).
@@ -378,7 +492,7 @@ describe("the version before an AI app's changes (S20)", () => {
     // Another app has its own; another opening of the site, another for each.
     const other = await connection(options, { id: "app-3", name: "Cursor" });
     await other.callTool({ name: "addPage", arguments: { title: "Blog" } });
-    expect(saveVersionBefore).toHaveBeenLastCalledWith("Before Cursor's changes");
+    expect(saveVersionBefore).toHaveBeenLastCalledWith("session-1", "Before Cursor's changes");
     open("session-2");
     const later = await connection(options, claude);
     await later.callTool({ name: "addPage", arguments: { title: "News" } });
@@ -421,6 +535,58 @@ describe("the version before an AI app's changes (S20)", () => {
     await client.callTool({ name: "addPage", arguments: { title: "News" } });
     await client.callTool({ name: "addPage", arguments: { title: "Shop" } });
     expect(saveVersionBefore).toHaveBeenCalledTimes(2);
+  });
+
+  /**
+   * Two of Claude's commands at once, on a version save that waits to fail: the second command
+   * waits on the first's save. `failFirst` fails it.
+   */
+  const twoCommandsOnASlowSave = async () => {
+    const fixture = setUp();
+    let failFirst: (result: "failed") => void = () => undefined;
+    fixture.saveVersionBefore.mockImplementationOnce(
+      () =>
+        new Promise((settle) => {
+          failFirst = settle;
+        }),
+    );
+    await fixture.service.setEnabled(true);
+    const [options] = fixture.listened;
+    if (options === undefined) throw new Error("not listening");
+    const client = await connection(options, claude);
+    const both = Promise.all([
+      client.callTool({ name: "addPage", arguments: { title: "Menu" } }),
+      client.callTool({ name: "addPage", arguments: { title: "News" } }),
+    ]);
+    await vi.waitFor(() => expect(fixture.saveVersionBefore).toHaveBeenCalledOnce());
+    return { ...fixture, client, both, failFirst: () => failFirst("failed") };
+  };
+
+  it("has a command that waited on a version that wasn't saved try again itself (#2557)", async () => {
+    const { client, both, failFirst, saveVersionBefore, ask } = await twoCommandsOnASlowSave();
+    failFirst();
+    await both;
+
+    expect(saveVersionBefore).toHaveBeenCalledTimes(2);
+    expect(ask).toHaveBeenCalledTimes(2);
+    // Saved by the second, so the next command saves none.
+    await client.callTool({ name: "addPage", arguments: { title: "Shop" } });
+    expect(saveVersionBefore).toHaveBeenCalledTimes(2);
+  });
+
+  it("tries again for the opening it waited in, never the one open now (#2557)", async () => {
+    const { client, both, failFirst, saveVersionBefore, open } = await twoCommandsOnASlowSave();
+    // Another site opens while the first's version is saved, which then fails.
+    open("session-2");
+    failFirst();
+    await both;
+
+    // The retry is for the opening before, which Version History refuses as ended.
+    expect(saveVersionBefore).toHaveBeenCalledTimes(2);
+    expect(saveVersionBefore).toHaveBeenLastCalledWith("session-1", "Before Claude's changes");
+    // The new opening's first command saves its own.
+    await client.callTool({ name: "addPage", arguments: { title: "Shop" } });
+    expect(saveVersionBefore).toHaveBeenLastCalledWith("session-2", "Before Claude's changes");
   });
 
   it("isn't saved for a brief, which is the app's by its id, not its name (4.12a)", async () => {

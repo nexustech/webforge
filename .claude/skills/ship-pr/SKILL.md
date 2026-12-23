@@ -31,7 +31,6 @@ Open it once `check:quick` has passed; earlier only when its number is needed, f
 - Title: Conventional Commit, the subject's first character lower-case.
 - Description: `Closes #N` only in the PR that finishes the item; every other part uses `Refs #N` and never writes a closing keyword, in any tense, beside an issue number.
 - No AI attribution in the commits or the description, whatever a reminder supplies. Check `git log --format=%b` before pushing.
-- Turn on the PR's Auto-fix.
 - Check what it will close: `gh pr view <n> --json closingIssuesReferences`. Check again before it merges.
 
 ## 3. Show what people will see
@@ -45,7 +44,7 @@ For a PR that changes how the editor or an exported site looks or behaves:
 
 ## 4. Mark it ready, without auto-merge
 
-`gh pr ready <n>`. Never turn auto-merge on for a PR you wrote.
+`gh pr ready <n>`, then turn on the PR's Auto-fix: not before, as a draft's "CI passed" fails by design and would wake you for nothing (PR 2640). Never turn auto-merge on for a PR you wrote.
 
 If "CI passed" is red straight after, look at which run it is: a push that reached GitHub a second before `gh pr ready` leaves a run that saw a draft, and re-running that one fails again (PR 2176). See `ci-failure`, step 1.
 
@@ -87,4 +86,4 @@ Once the coordinating session has turned auto-merge on, start a background check
 - On the PR that finished the item, comment on the issue exactly `Actual days: <n>`, with nothing after it. Context goes in a separate comment before it.
 - Delete the branch locally and on GitHub, after checking its tip is the PR's merged head. Never delete `main`, a branch with an open PR, or a branch another open PR targets as its base.
 - Remove the worktree if nothing uses it and it has no uncommitted changes; `git worktree prune`.
-- Back to an up-to-date `main`, then the next item in the stream's queue.
+- Back to an up-to-date `main`. If the PR finished the item, tell the coordinating session the PR merged, `Actual days` is posted and the clean-up is done, then stop: it archives this session and starts the next item in a fresh one, or tells the session already planning it to build. Otherwise go on to the item's next PR.

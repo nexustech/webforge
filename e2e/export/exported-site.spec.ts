@@ -2,23 +2,15 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
-import type { BrowserContext, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { priceList } from "@webforge/test-utils";
-import { EXPORTED_SITE_DIR, ended, exportedPageUrl } from "./exported-site.js";
-import { expect, test } from "./test.js";
+import { ended } from "./exported-site.js";
+import { FIXTURE_SITE } from "./sites/fixture.js";
+import { expect, openSite, test } from "./test.js";
 
 // The exported fixture site, opened from disk (file://) in Chromium, Firefox and WebKit with the
-// network blocked (X1, C8): it must look and work right without any server or external request.
-
-let externalRequests: string[] = [];
-
-async function blockNetwork(context: BrowserContext): Promise<void> {
-  externalRequests = [];
-  await context.route(/^(?!file:)/, async (route) => {
-    externalRequests.push(route.request().url());
-    await route.abort();
-  });
-}
+// network blocked (X1, C8; `outsideRequests`, export/test.ts): it must look and work right without
+// any server or external request.
 
 /** The Header's navigation (the Footer's is another). */
 const mainNavigation = (page: Page) => page.getByRole("navigation", { name: "Main navigation" });
@@ -57,16 +49,23 @@ const quotes = (page: Page) => {
 };
 
 /**
- * Scrolls the page down `by` pixels with the mouse wheel, and waits for the scroll to end: macOS
- * animates it, and a jump made before it ends is overtaken by the rest of it (#347). It has ended
- * once the page has moved and two reads in a row agree. Reads the page's layout, not its scripts,
- * so it works without JavaScript too.
+ * Scrolls the page down `by` pixels, with the mouse wheel or by script, and waits for the scroll to
+ * end: macOS animates the wheel's, and a jump made before it ends is overtaken by the rest of it
+ * (#347). It has ended once the page has moved and two reads in a row agree. Reads the page's
+ * layout, not its scripts, so it works without JavaScript too. A test that ends soon after its
+ * scroll scrolls by script: WebKit's browser on macOS can crash as a page closes soon after a
+ * wheel's scroll (#2667).
  */
-async function wheelDown(page: Page, by: number): Promise<void> {
+async function scrollDown(
+  page: Page,
+  by: number,
+  input: "wheel" | "script" = "wheel",
+): Promise<void> {
   const main = page.getByRole("main");
   const top = async () => (await main.boundingBox())?.y ?? 0;
   const start = await top();
-  await page.mouse.wheel(0, by);
+  if (input === "wheel") await page.mouse.wheel(0, by);
+  else await page.evaluate((y) => window.scrollBy(0, y), by);
   let last = Number.NaN;
   await expect
     .poll(async () => {
@@ -79,14 +78,9 @@ async function wheelDown(page: Page, by: number): Promise<void> {
 }
 
 async function open(page: Page, name: string, anchor = ""): Promise<void> {
-  await blockNetwork(page.context());
-  await page.goto(`${exportedPageUrl(name)}${anchor}`);
+  await openSite(page, FIXTURE_SITE, name, anchor);
   await page.waitForLoadState("load");
 }
-
-test.afterEach(() => {
-  expect(externalRequests, "requests that left the computer").toEqual([]);
-});
 
 test.describe("exported site from disk", () => {
   test("draws a section's background image from the export folder, behind its text (2.26)", async ({
@@ -201,7 +195,7 @@ test.describe("exported site from disk", () => {
       );
       expect(width, href).toBeGreaterThan(0);
     }
-    expect(existsSync(join(EXPORTED_SITE_DIR, "assets", "img", "hero-share.jpg"))).toBe(true);
+    expect(existsSync(join(FIXTURE_SITE.dir, "assets", "img", "hero-share.jpg"))).toBe(true);
   });
 
   test("shows Site Settings' logo beside the name, from the export folder, one line high on phones (HF-1)", async ({
@@ -341,7 +335,7 @@ test.describe("exported site from disk", () => {
     await expect(page).toHaveURL(/\/about\.html$/);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("About Rosa's Bakery");
     // On Netlify, a real redirect: forced past the page at the old address.
-    const rules = readFileSync(join(EXPORTED_SITE_DIR, "_redirects"), "utf8");
+    const rules = readFileSync(join(FIXTURE_SITE.dir, "_redirects"), "utf8");
     expect(rules).toContain("/our-story.html /about.html 301!");
     expect(rules).toContain("/our-story /about.html 301!");
   });
@@ -438,7 +432,7 @@ test.describe("exported site from disk", () => {
       const header = page.locator("header.site-header");
 
       await expect(header).not.toHaveAttribute("data-scrolled");
-      await wheelDown(page, 400);
+      await scrollDown(page, 400, "script");
       await expect(header).toHaveAttribute("data-scrolled", "");
       expect(Math.round((await header.boundingBox())?.y ?? -1)).toBe(0);
       await expect
@@ -453,7 +447,7 @@ test.describe("exported site from disk", () => {
       await open(page, "index.html");
       const header = page.locator("header.site-header");
 
-      await page.goto(`${exportedPageUrl("index.html")}#questions`);
+      await openSite(page, FIXTURE_SITE, "index.html", "#questions");
 
       const height = (await header.boundingBox())?.height ?? 0;
       const target = page.locator("#questions");
@@ -480,7 +474,7 @@ test.describe("exported site from disk", () => {
       for (const link of await questions.all())
         await expect(link).not.toHaveAttribute("aria-current");
 
-      await page.goto(`${exportedPageUrl("index.html")}#questions`);
+      await openSite(page, FIXTURE_SITE, "index.html", "#questions");
       for (const link of await questions.all()) {
         await expect(link).toHaveAttribute("aria-current", "location");
       }
@@ -736,9 +730,7 @@ test.describe("exported site from disk", () => {
     test("opens at a link into a tab not chosen first, with that tab chosen (#395 review)", async ({
       page,
     }) => {
-      await blockNetwork(page.context());
-      await page.goto(`${exportedPageUrl("thanks.html")}#tab-next-collect`);
-      await page.waitForLoadState("load");
+      await open(page, "thanks.html", "#tab-next-collect");
 
       await expect(tab(page, "Collecting")).toHaveAttribute("aria-selected", "true");
       await expect(page.getByText("Come to the shop from 9 am.")).toBeInViewport();
@@ -1209,7 +1201,7 @@ test.describe("exported site from disk", () => {
       await expect(link).toBeVisible();
       await expect(link).toHaveAttribute("href", "#");
 
-      await wheelDown(page, 900);
+      await scrollDown(page, 900);
       await link.click();
 
       await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
@@ -1283,9 +1275,9 @@ test.describe("exported site from disk", () => {
       await open(page, "index.html");
       const header = page.locator("header.site-header");
 
-      await wheelDown(page, 400);
+      await scrollDown(page, 400);
       expect(Math.round((await header.boundingBox())?.y ?? -1)).toBe(0);
-      await page.goto(`${exportedPageUrl("index.html")}#questions`);
+      await openSite(page, FIXTURE_SITE, "index.html", "#questions");
       const height = (await header.boundingBox())?.height ?? 0;
       await expect
         .poll(async () => (await page.locator("#questions").boundingBox())?.y ?? 0)
@@ -1296,13 +1288,14 @@ test.describe("exported site from disk", () => {
   test("loads a video only when the visitor plays it, and a map only when asked (F-CM-4, 2.8)", async ({
     page,
     browserName,
+    outsideRequests,
   }) => {
     await open(page, "about.html");
     const video = page.locator(".site-video");
     const map = page.locator(".site-map");
     await expect(video.getByText("YouTube may set cookies once it loads.")).toBeVisible();
     await expect(page.locator("iframe")).toHaveCount(0);
-    expect(externalRequests).toEqual([]);
+    expect(outsideRequests.seen()).toEqual([]);
 
     // With the network blocked, Chromium commits its error page into the player's frame, in another
     // process; Firefox and WebKit commit nothing there.
@@ -1351,24 +1344,24 @@ test.describe("exported site from disk", () => {
     }
     // The click is the one request that leaves the computer, to the privacy-enhanced player.
     await expect
-      .poll(() => externalRequests.map((url) => new URL(url).origin))
+      .poll(() => outsideRequests.seen().map(({ url }) => new URL(url).origin))
       .toContain("https://www.youtube-nocookie.com");
     expect(
-      externalRequests.every((url) => url.startsWith("https://www.youtube-nocookie.com/")),
+      outsideRequests
+        .take()
+        .every(({ url }) => url.startsWith("https://www.youtube-nocookie.com/")),
     ).toBe(true);
     await expect(map.locator("iframe")).toHaveCount(0);
-    externalRequests = [];
 
     await map.getByRole("button", { name: "Show the map from Google Maps" }).click();
     await expect(map.locator("iframe")).toHaveAttribute(
       "src",
       /^https:\/\/www\.google\.com\/maps\?q=1%20High%20Street/,
     );
-    await expect.poll(() => externalRequests.length).toBeGreaterThan(0);
-    expect(externalRequests.every((url) => url.startsWith("https://www.google.com/maps"))).toBe(
-      true,
-    );
-    externalRequests = [];
+    await expect.poll(() => outsideRequests.seen().length).toBeGreaterThan(0);
+    expect(
+      outsideRequests.take().every(({ url }) => url.startsWith("https://www.google.com/maps")),
+    ).toBe(true);
   });
 
   test("posts the contact form and the newsletter signup plainly to their services (2.8)", async ({
@@ -1397,7 +1390,6 @@ test.describe("exported site from disk", () => {
     // The browser checks the required fields itself: an empty form sends nothing.
     await contact.getByRole("button", { name: "Send message" }).click();
     await expect(contact.getByLabel("Name")).toBeFocused();
-    expect(externalRequests).toEqual([]);
   });
 
   test("opens an FAQ answer with the keyboard", async ({ page }) => {

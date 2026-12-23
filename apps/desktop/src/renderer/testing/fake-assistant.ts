@@ -53,8 +53,15 @@ export type FakeAssistantOptions = {
   readonly delayMs?: number;
   /** Each site's consent: `asked`, `allowed`. */
   readonly siteConsent?: { readonly asked: boolean; readonly allowed: boolean };
+  /** A site's answer can't be kept, as when main can't write it (#2749): each one throws. */
+  readonly siteConsentFails?: true;
   /** What each draft is answered with (#873); by default, a text for each one asked. */
   readonly draft?: DraftResult | ((request: DraftRequest) => DraftResult);
+  /**
+   * What each session's conversation holds at the start, as main keeps it from before the panel
+   * was drawn (#2663): its tab switched back to, the site's window reopened.
+   */
+  readonly conversation?: readonly ConversationTurn[];
 };
 
 /** The fake's draft when none is scripted: one text, or one per text a business draft asks. */
@@ -106,6 +113,21 @@ const DEFAULT_REPLY: FakeReply = {
   stop: "end",
 };
 
+/**
+ * A turn that ended before the panel was drawn, for {@link FakeAssistantOptions.conversation}: what
+ * the person sent and the reply's whole text, which changed nothing.
+ */
+export const earlierTurn = (message: string, reply: string): ConversationTurn => ({
+  replyId: crypto.randomUUID(),
+  message,
+  reply,
+  state: "done",
+  stop: "end",
+  costUsd: 0.02,
+  steps: [],
+  links: [],
+});
+
 /** Splits `text` into a few deltas at word boundaries, as a stream would. */
 const deltasOf = (text: string): string[] => text.match(/\S+\s*/g) ?? [];
 
@@ -114,6 +136,14 @@ export function createFakeAssistant(options: FakeAssistantOptions = {}) {
   let status: AssistantStatus = { ...FAKE_STATUS, ...options.status };
   const listeners = new Set<(event: AssistantEvent) => void>();
   const conversations = new Map<string, ConversationTurn[]>();
+  /** A session's conversation, starting as {@link FakeAssistantOptions.conversation} holds. */
+  const conversationOf = (session: string) => {
+    const kept = conversations.get(session);
+    if (kept !== undefined) return kept;
+    const started = (options.conversation ?? []).map((turn) => structuredClone(turn));
+    conversations.set(session, started);
+    return started;
+  };
   const consent = new Map<string, { asked: boolean; allowed: boolean }>();
   const replying = new Map<
     string,
@@ -255,6 +285,7 @@ export function createFakeAssistant(options: FakeAssistantOptions = {}) {
     siteConsent: async (session) =>
       consent.get(session) ?? options.siteConsent ?? { asked: true, allowed: true },
     setSiteConsent: async (session, allowed) => {
+      if (options.siteConsentFails) throw new Error("The site's answer couldn't be written.");
       consent.set(session, { asked: true, allowed });
       return null;
     },
@@ -265,7 +296,7 @@ export function createFakeAssistant(options: FakeAssistantOptions = {}) {
         return { status: "busy" };
       }
       const replyId = crypto.randomUUID();
-      const turns = conversations.get(session) ?? [];
+      const turns = conversationOf(session);
       turns.push({
         replyId,
         message: text,
@@ -275,7 +306,6 @@ export function createFakeAssistant(options: FakeAssistantOptions = {}) {
         steps: [],
         links: [],
       });
-      conversations.set(session, turns);
       replying.set(replyId, { session, stopped: false });
       void play(session, replyId, reply);
       return { status: "sending", replyId };
@@ -285,6 +315,7 @@ export function createFakeAssistant(options: FakeAssistantOptions = {}) {
       const draft = options.draft ?? defaultDraft;
       return typeof draft === "function" ? draft(request) : draft;
     },
+    cancelDraft: async () => null,
     stop: async (replyId) => {
       const live = replying.get(replyId);
       if (live === undefined) return null;
@@ -301,10 +332,11 @@ export function createFakeAssistant(options: FakeAssistantOptions = {}) {
       return { status: "answered" };
     },
     newConversation: async (session) => {
-      conversations.delete(session);
+      // Empty, not gone: a conversation it started with doesn't come back.
+      conversations.set(session, []);
       return null;
     },
-    conversation: async (session) => structuredClone(conversations.get(session) ?? []),
+    conversation: async (session) => structuredClone(conversationOf(session)),
     // The stand-in holds nothing: its replies apply at once (6.9e's staging is main's).
     applyHeld: async () => ({ status: "nothing-held" }),
     discardHeld: async () => null,

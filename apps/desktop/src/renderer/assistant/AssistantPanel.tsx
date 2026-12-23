@@ -1,16 +1,19 @@
-import { Button, Loading, Textarea } from "@webforge/editor-ui";
+import { Button, ErrorText, Loading, Textarea } from "@webforge/editor-ui";
 import type { ReadonlyStore } from "@webforge/history";
 import { reason, t } from "@webforge/i18n";
+import { sameJson } from "@webforge/model";
 import { PlusIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "zustand";
 import type { ReplyStep } from "../../shared/ipc/assistant.js";
+import { AssistantError } from "./AssistantError.js";
 import { type AssistantPanelModel, questionWaiting } from "./assistant-state.js";
 import { AppConsentDialog, reachOf, SiteConsent } from "./Consent.js";
 import { ConversationView } from "./ConversationView.js";
 import { ErrorActions } from "./ErrorActions.js";
-import { errorActions, errorKey } from "./error-actions.js";
+import { errorActions } from "./error-actions.js";
 import { HeldCard } from "./HeldCard.js";
+import { useKeepFoot } from "./keep-foot.js";
 import { MonthReadout } from "./MonthReadout.js";
 import { QuestionCard, withNote } from "./QuestionCard.js";
 import { ReviewCard } from "./ReviewCard.js";
@@ -57,8 +60,19 @@ export type AssistantPanelProps = {
  */
 export function AssistantPanel(props: AssistantPanelProps) {
   const { model, history } = props;
-  const { status, site, turns, replying, refused, applying, answering, waiting, returned, tried } =
-    useStore(model.state);
+  const {
+    status,
+    site,
+    siteFailed,
+    turns,
+    replying,
+    refused,
+    applying,
+    answering,
+    waiting,
+    returned,
+    tried,
+  } = useStore(model.state);
   const position = useStore(history.state);
   const [kept, setKept] = useState<ReadonlySet<string>>(new Set());
   const [text, setText] = useState("");
@@ -77,6 +91,9 @@ export function AssistantPanel(props: AssistantPanelProps) {
   // An example to try (5.21): in the box, before what's typed there now, and the box focused.
   const box = useRef<HTMLTextAreaElement>(null);
   const [focusing, setFocusing] = useState(false);
+  // While the person is at its end, the conversation follows a reply as it's written (#2663) and
+  // keeps its last reply in view as the box under it grows (#2648).
+  const conversation = useKeepFoot<HTMLDivElement>();
   useEffect(() => {
     if (tried === undefined) return;
     setText((now) => (now.trim() === "" ? tried : `${tried}\n\n${now}`));
@@ -121,10 +138,13 @@ export function AssistantPanel(props: AssistantPanelProps) {
     );
   }
   const reach = reachOf(status);
+  // Said only while the question is the one that was answered (#2749).
+  const answerFailed = siteFailed !== undefined && sameJson(siteFailed, reach);
   if (reach.kind !== "this-computer" && !site.allowed) {
     return site.asked ? (
       <div className="flex flex-col gap-2 p-3 text-sm">
         <p className="m-0">{t("assistant.siteDenied")}</p>
+        {answerFailed ? <ErrorText role="alert" message={t("assistant.site.failed")} /> : null}
         <Button size="sm" className="self-start" onClick={() => void model.answerSite(true)}>
           {t("assistant.site.allow")}
         </Button>
@@ -134,6 +154,7 @@ export function AssistantPanel(props: AssistantPanelProps) {
         site={props.siteName}
         reach={reach}
         onAnswer={(allowed) => void model.answerSite(allowed)}
+        failed={answerFailed}
       />
     );
   }
@@ -162,7 +183,9 @@ export function AssistantPanel(props: AssistantPanelProps) {
     });
   };
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    // Sized by its slot, so the box's limit can be a third of its height (#2648): every place the
+    // panel is drawn gives it a definite height (the panel tabs' content, a story's panel).
+    <div className="flex h-full min-h-0 flex-col [container-type:size]">
       <div className="flex items-start gap-2 border-b border-border p-2">
         <div className="min-w-0 flex-1">
           <MonthReadout month={status.month} />
@@ -194,10 +217,23 @@ export function AssistantPanel(props: AssistantPanelProps) {
           )}
         </div>
       </div>
-      <div className="min-h-0 flex-1 overflow-auto">
+      {/* Stop Using couldn't be kept (#2749): said under the controls, which stay where they are. */}
+      {answerFailed ? (
+        <div className="border-b border-border px-2 py-1.5">
+          <ErrorText role="alert" message={t("assistant.site.stop.failed")} />
+        </div>
+      ) : null}
+      <div
+        {...conversation}
+        // Reached by keyboard, as it scrolls with nothing to focus when a reply has no buttons yet
+        // (axe's scrollable-region-focusable), as at 960 × 600 while a message waits (#2648).
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region reached by keyboard
+        tabIndex={0}
+        className="min-h-0 flex-1 overflow-auto outline-none focus-visible:focus-ring-inset"
+      >
         <ConversationView
           turns={turns}
-          provider={status.provider.kind}
+          provider={status.provider}
           onOpenLink={props.onOpenLink}
           asked={(turn) =>
             turns
@@ -227,7 +263,7 @@ export function AssistantPanel(props: AssistantPanelProps) {
               const madeNone = last.steps.length === 0 && last.held.length === 0;
               return (
                 <ErrorActions
-                  actions={errorActions(turn.error, status.provider.kind)}
+                  actions={errorActions(turn.error, status.provider)}
                   onRetry={
                     replying === undefined && madeNone
                       ? () => void model.send(turn.message, props.context())
@@ -314,22 +350,24 @@ export function AssistantPanel(props: AssistantPanelProps) {
       </p>
       {refused === undefined ? null : (
         <div className="flex flex-col gap-1 px-3 pb-1">
-          <p role="alert" className="m-0 text-xs text-destructive-text">
-            {t(errorKey(refused, status.provider.kind))}
-          </p>
+          <AssistantError code={refused} provider={status.provider} />
           {/* The refused message stays in the box: Try Again sends it (5.20). */}
           <ErrorActions
-            actions={errorActions(refused, status.provider.kind)}
+            actions={errorActions(refused, status.provider)}
             onRetry={replying === undefined ? send : undefined}
             onSettings={props.onOpenSettings}
             onCredits={props.onOpenCredits}
           />
         </div>
       )}
+      {/*
+        Short of room, the waiting message gives way, to a line, and scrolls inside itself, so the
+        panel never scrolls (#2648). The box keeps to its three lines meanwhile: below.
+      */}
       {waiting === undefined ? null : (
         <section
           aria-label={t("assistant.waiting.label")}
-          className="mx-2 mt-2 flex flex-col gap-1 rounded-md border border-border bg-muted p-2 text-sm"
+          className="mx-2 mt-2 flex min-h-0 flex-col gap-1 rounded-md border border-border bg-muted p-2 text-sm"
         >
           <p className="m-0 text-xs font-semibold text-muted-foreground">
             {t(
@@ -338,7 +376,13 @@ export function AssistantPanel(props: AssistantPanelProps) {
                 : "assistant.waiting.title",
             )}
           </p>
-          <p className="m-0 whitespace-pre-wrap [overflow-wrap:anywhere]">{waiting.text}</p>
+          <p
+            // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region reached by keyboard
+            tabIndex={0}
+            className="m-0 max-h-[4lh] min-h-[1lh] overflow-y-auto whitespace-pre-wrap rounded-sm outline-none [overflow-wrap:anywhere] focus-visible:focus-ring-inset"
+          >
+            {waiting.text}
+          </p>
           <div className="flex justify-end gap-2">
             <Button size="sm" variant="ghost" onClick={() => model.removeWaiting()}>
               {t("assistant.waiting.remove")}
@@ -361,8 +405,12 @@ export function AssistantPanel(props: AssistantPanelProps) {
           aria-label={t("assistant.message")}
           placeholder={t("assistant.messagePlaceholder")}
           value={text}
+          // Grows with its text (#2648) from three lines, to a third of the panel, then scrolls
+          // inside itself. While a message waits it keeps to its three lines (its minimum height
+          // wins over `max-h-0`): the panel at 960 × 600 hasn't room for both to grow.
+          grow
           rows={3}
-          className="h-auto"
+          className={waiting === undefined ? "max-h-[33cqh]" : "max-h-0"}
           onChange={(event) => setText(event.currentTarget.value)}
           onKeyDown={(event) => {
             // Enter sends; Shift+Enter is a new line. Not while an input method composes a word:
@@ -380,7 +428,7 @@ export function AssistantPanel(props: AssistantPanelProps) {
             size="sm"
             variant="link"
             type="button"
-            className="mr-auto px-0"
+            className="mr-auto"
             onClick={props.onOpenExamples}
           >
             {t("assistant.examples.open")}

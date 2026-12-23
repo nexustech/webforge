@@ -12,7 +12,7 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 /** The folder of the behaviours, from the repository root. */
-export const BEHAVIOURS_FOLDER = "packages/site-components/src/behaviours";
+const BEHAVIOURS_FOLDER = "packages/site-components/src/behaviours";
 
 /**
  * The module that holds `files` (each behaviour's text, by name), by name order, and their names

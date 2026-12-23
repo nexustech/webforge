@@ -1,38 +1,35 @@
 import { z } from "zod";
 import { AI_CLIENT_IDS } from "../ai-clients/index.js";
 import type { ApiOf } from "../ipc-api.js";
-
-/**
- * How long a new key stays valid without being used: then it's revoked (ADR 0021), and AI apps
- * counts it down while it waits (#1245).
- */
-export const UNCLAIMED_KEY_MS = 5 * 60_000;
+import { sessionIdSchema, siteFailure } from "./project.js";
 
 /** The longest name the person can give an AI app (the AI contract's limit). */
 export const AI_APP_NAME_MAX = 80;
 
-/**
- * How long the person can let an app work without asking (5.35, UA-2), in minutes: until the site
- * closes, or for this long, whichever comes first.
- */
-export const UNASKED_MINUTES = [30, 60, 120, 240] as const;
-
-/** How long the question's *Allow, and don't ask again* lets an app work without asking (UA-2). */
-export const DEFAULT_UNASKED_MINUTES = 60;
-
-/** A paired AI app, as AI apps lists it: never its key. */
+/** A paired AI app, as AI apps lists it. No app has a key (AIA-19). */
 const pairedAppSchema = z.strictObject({
   id: z.uuid(),
   name: z.string().min(1).max(AI_APP_NAME_MAX),
-  /** Whether its key has been used: until then, the key waits, and is revoked after 5 minutes. */
+  /** Whether it has ever connected: until then, its pairing waits, for as long as it's listed. */
   claimed: z.boolean(),
   /** Whether it has a connection now. */
   connected: z.boolean(),
   /**
-   * When it stops working without asking on the site open now (5.35, UA-2), in ms since the epoch;
-   * null while it asks, as it does by default.
+   * Whether it works without asking on the site open now (UA-9, #2659): on until the person
+   * unticks it. False while it asks, as it does by default, and with no site open.
    */
-  unaskedUntil: z.number().int().nonnegative().nullable(),
+  unasked: z.boolean(),
+  /**
+   * It connects directly, and was added with a key before AIA-19 (#2653): its setup still reaches
+   * the address without its id, so it shows as *Unlisted AI app* until it's set up with its own
+   * address, shown in its row (#2665), or added again.
+   */
+  addedWithKey: z.boolean(),
+  /**
+   * Its own address (`/mcp/<id>`), which names its requests (AIA-19), for its row to show and copy
+   * (#2665): `null` for Claude Desktop, whose extension holds its address, and while nothing listens.
+   */
+  address: z.string().nullable(),
 });
 
 /** AI apps as the window shows them (4.9, ADR 0021). */
@@ -44,20 +41,21 @@ const statusSchema = z.strictObject({
   /** The remembered address was taken: every app has to be added again at the new one. */
   moved: z.boolean(),
   apps: z.array(pairedAppSchema),
+  /** Whether a program no listed app's address or extension names has a connection now (AIA-19). */
+  unlisted: z.boolean(),
 });
 
 /** See {@link mcpChannels}' `status`. */
 export type McpStatus = z.infer<typeof statusSchema>;
 
 /**
- * What *Add AI app* came to: the app paired, with its key, shown this once, and the address to
- * give with it; or why not.
+ * What *Add AI app* came to: the app paired, with its own address, which names its requests
+ * (AIA-19); or why not.
  */
 const addResultSchema = z.discriminatedUnion("status", [
   z.strictObject({
     status: z.literal("paired"),
     app: pairedAppSchema,
-    key: z.string().min(43).max(128),
     address: z.string(),
   }),
   z.strictObject({ status: z.enum(["name-empty", "name-taken", "off", "failed"]) }),
@@ -93,20 +91,15 @@ export const mcpChannels = {
     response: statusSchema,
   },
   /**
-   * Lets paired app `id` work without asking on the site open now for `minutes`, or no longer
-   * (null): kept in Webforge until the site closes, never with the site (5.35, UA-2).
+   * Lets paired app `id` work without asking on the site open now (true), or no longer (UA-9): on
+   * until it's unticked, kept in Webforge's own data, never with the site. Sent with the opening the
+   * window was loaded for, so a tick never lands on another site opened meanwhile (R6). `failed`
+   * when that opening isn't the open site's, or it couldn't be saved (`unknown`): nothing changed.
    */
   setUnasked: {
     channel: "mcp:set-unasked",
-    request: z.tuple([
-      z.uuid(),
-      z
-        .int()
-        .min(1)
-        .max(Math.max(...UNASKED_MINUTES))
-        .nullable(),
-    ]),
-    response: statusSchema,
+    request: z.tuple([sessionIdSchema, z.uuid(), z.boolean()]),
+    response: z.union([statusSchema, siteFailure("unknown")]),
   },
   /**
    * Pairs an app by the name the person gives it and its kind (`AI_CLIENTS`); only while *AI apps*
@@ -125,8 +118,7 @@ export const mcpChannels = {
   },
   /**
    * Installs Webforge's server in a paired app, as its kind does (#980): Claude Desktop's
-   * extension written and opened (ADR 0021), VS Code's install link opened (5.13). Never with the
-   * app's key.
+   * extension written and opened (ADR 0021), VS Code's install link opened (5.13).
    */
   install: {
     channel: "mcp:install",

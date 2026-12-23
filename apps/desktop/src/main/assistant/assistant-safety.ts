@@ -1,5 +1,6 @@
 import { t } from "@webforge/i18n/main";
 import type { AssistantEvent, ConversationTurn } from "../../shared/ipc/assistant.js";
+import { createSaveOnce } from "../save-once.js";
 
 /**
  * The safety version of each conversation (S20, ADR 0026 §1, #2004): a version of the site saved
@@ -25,36 +26,23 @@ export type SafetyOptions = {
 
 /** Each conversation's safety version, by site. */
 export function createSafetyVersions(options: SafetyOptions) {
-  /**
-   * Each conversation's safety version (S20), by project id, saved before its first change. One
-   * that failed is forgotten, so the next change tries again.
-   */
-  const safety = new Map<string, Promise<SafetySave>>();
+  /** Each conversation's safety version (S20), by project id, saved before its first change. */
+  const safety = createSaveOnce<SafetySave>((saved) => saved.status === "failed");
 
   /**
    * The conversation's safety version, saved before its first change (S20, ADR 0026 §1): the
-   * reply that saved it says so, and keeps it for a panel opened again.
+   * reply that saved it says so, and keeps it for a panel opened again. Not saved, the command
+   * still runs, as an AI app's does.
    */
   const first = async (session: string, project: string, turn: ConversationTurn) => {
-    const pending = safety.get(project);
-    if (pending !== undefined) {
-      await pending;
-      return;
-    }
     const label = t("assistant.version.before");
-    const saving = options
-      .saveVersionBefore(session, label)
-      .catch((): SafetySave => ({ status: "failed" }));
-    safety.set(project, saving);
-    const saved = await saving;
-    if (saved.status === "failed") {
-      // Not saved: the next change tries again. The command still runs, as an AI app's does.
-      safety.delete(project);
-      return;
-    }
-    // A recent version holds the site from before already: kept for the conversation, unnamed.
-    if (saved.status === "held") return;
-    const { versionId } = saved;
+    const { result, own } = await safety.run(project, () =>
+      options.saveVersionBefore(session, label).catch((): SafetySave => ({ status: "failed" })),
+    );
+    // Named by the change whose save it was. A recent version that holds the site from before
+    // already (`held`) is kept for the conversation, unnamed.
+    if (!own || result.status !== "saved") return;
+    const { versionId } = result;
     turn.safetyVersion = { versionId, label };
     options.emit({ session, type: "safety-version", replyId: turn.replyId, versionId, label });
   };
@@ -62,8 +50,6 @@ export function createSafetyVersions(options: SafetyOptions) {
   return {
     first,
     /** Forgets `project`'s: a new conversation's first change saves a version of its own. */
-    forget: (project: string) => {
-      safety.delete(project);
-    },
+    forget: safety.forget,
   };
 }

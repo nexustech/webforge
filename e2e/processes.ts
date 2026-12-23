@@ -1,6 +1,13 @@
-import { execFile } from "node:child_process";
+import { type ChildProcess, execFile } from "node:child_process";
 import type { Browser, Page } from "@playwright/test";
 import { appendStepSummary, workflowCommand } from "./workflow-commands.js";
+
+/** How `child` stands: "running", or how it ended, as far as Node has seen. */
+export function processState(child: ChildProcess): string {
+  if (child.exitCode !== null) return `exited with code ${child.exitCode}`;
+  if (child.signalCode !== null) return `ended by ${child.signalCode}`;
+  return "running";
+}
 
 /**
  * One running process: its id, its parent's, its name, and when it started, as the system writes

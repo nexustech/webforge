@@ -9,6 +9,10 @@ import { scaledTestTimeout, tempDirFactory, tempDirForFile } from "@webforge/tes
 import { Ajv } from "ajv";
 import { unzipSync } from "fflate";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { createCredentialStore } from "../credential-store.js";
+import { reversingCipher } from "../credential-store.test-helper.js";
+import { createJsonStore } from "../json-store.js";
+import { aiAppsFileSchema, createAiApps, NO_AI_APPS } from "./ai-apps.js";
 import {
   createClaudeExtensions,
   EXTENSION_KEPT_MS,
@@ -20,7 +24,6 @@ import { type McpListener, startMcpListener } from "./mcp-listener.js";
 import { createMcpServer, type McpApp } from "./mcp-server.js";
 
 const CLAUDE: McpApp = { id: "0b0c8f4e-2a6d-4c1e-9e10-3f6b1b2c4d5e", name: "Claude Desktop" };
-const KEY = "k".repeat(43);
 const PROOF = "p".repeat(43);
 /** Another paired app's id. */
 const CURSOR_ID = "1c1d9f5f-3b7e-4d2f-8f21-4a7c2c3d5e6f";
@@ -36,6 +39,8 @@ beforeAll(async () => {
 
 /** Where a test unpacks an extension; declared first, so it's removed after the cleanups below. */
 const installedDir = tempDirFactory("webforge-extension-installed-");
+/** Where a test keeps its paired apps. */
+const appsDir = tempDirFactory("webforge-extension-apps-");
 const cleanups: (() => Promise<void> | void)[] = [];
 afterEach(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
@@ -67,7 +72,6 @@ type Manifest = {
       readonly env: Readonly<Record<string, string>>;
     };
   };
-  readonly user_config: Readonly<Record<string, { readonly required?: boolean }>>;
 };
 
 /** Whether `manifest` passes the MCPB manifest schema, version 0.3 (`../mcpb/README.md`). */
@@ -82,19 +86,13 @@ function validManifest(manifest: unknown) {
 }
 
 /**
- * The command Claude Desktop runs for `manifest` installed at `target` with `userConfig`: its
- * `${__dirname}` and `${user_config.…}` filled in, as MCPB hosts do.
+ * The command Claude Desktop runs for `manifest` installed at `target`: its `${__dirname}` filled
+ * in, as MCPB hosts do. The manifest has no settings for it to fill in (AIA-19).
  */
-function commandOf(
-  manifest: Manifest,
-  target: string,
-  userConfig: Readonly<Record<string, string>>,
-) {
+function commandOf(manifest: Manifest, target: string) {
   const fill = (value: string) =>
-    value
-      // biome-ignore lint/suspicious/noTemplateCurlyInString: the manifest's placeholder, filled in as Claude Desktop does.
-      .replaceAll("${__dirname}", target)
-      .replace(/\$\{user_config\.([a-z_]+)\}/g, (_, name: string) => userConfig[name] ?? "");
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: the manifest's placeholder, filled in as Claude Desktop does.
+    value.replaceAll("${__dirname}", target);
   const { command, args, env } = manifest.server.mcp_config;
   return {
     command,
@@ -124,7 +122,7 @@ describe("each pairing's extension version", () => {
 });
 
 describe("Claude Desktop's extension (ADR 0021)", () => {
-  it("is a valid MCPB extension, with the address, app and proof, and the key its one sensitive setting", async () => {
+  it("is a valid MCPB extension, with the address, app and proof, and no settings: no key (AIA-19)", async () => {
     const { extensions: written, open, show } = extensions();
     const pairing = {
       appId: CLAUDE.id,
@@ -153,16 +151,24 @@ describe("Claude Desktop's extension (ADR 0021)", () => {
       expect(statSync(file).mode & 0o777).toBe(0o600);
       expect(statSync(dirname(file)).mode & 0o777).toBe(0o700);
     }
-    expect(manifest.server.mcp_config.env).toMatchObject({
+    const { env } = manifest.server.mcp_config;
+    expect(Object.keys(env).sort()).toEqual(
+      [BRIDGE_ENV.address, BRIDGE_ENV.app, BRIDGE_ENV.proof, BRIDGE_ENV.messages].sort(),
+    );
+    expect(env).toMatchObject({
       [BRIDGE_ENV.address]: pairing.address,
       [BRIDGE_ENV.app]: CLAUDE.id,
       [BRIDGE_ENV.proof]: PROOF,
-      // biome-ignore lint/suspicious/noTemplateCurlyInString: the manifest's placeholder, which Claude Desktop fills in.
-      [BRIDGE_ENV.key]: "${user_config.key}",
     });
-    expect(manifest.user_config).toEqual({
-      key: expect.objectContaining({ type: "string", sensitive: true, required: true }),
+    expect(JSON.parse(env[BRIDGE_ENV.messages] ?? "")).toEqual({
+      unreachable: expect.any(String),
+      notWebforge: expect.any(String),
+      notPaired: expect.any(String),
+      failed: expect.any(String),
     });
+    // Nothing for Claude Desktop to ask the person for, nor any setting of it filled in.
+    expect(manifest).not.toHaveProperty("user_config");
+    expect(JSON.stringify(manifest)).not.toContain("user_config");
     // The bridge in it is the bundled one, as it is.
     expect(readFileSync(join(target, "server", "index.mjs"))).toEqual(readFileSync(bridgeFile));
   });
@@ -221,13 +227,31 @@ describe("Claude Desktop's extension (ADR 0021)", () => {
   });
 
   it(
-    "connects Claude to Webforge once installed with the key, as Claude Desktop runs it",
+    "connects Claude to Webforge once installed, with no key, however long after it was added (AIA-19)",
     async () => {
+      // AI apps as main keeps them, at a time the test moves on.
+      const store = appsDir();
+      let time = PAIRED_AT;
+      const apps = createAiApps(
+        createJsonStore(join(store, "ai-apps.json"), aiAppsFileSchema, {
+          empty: NO_AI_APPS,
+          onDamaged: "move-aside",
+        }),
+        createCredentialStore(join(store, "credentials.json"), reversingCipher()),
+        () => time,
+      );
+      const pairing = await apps.add("Claude Desktop", "claude");
+      if (pairing.status !== "paired" || pairing.proof === null) throw new Error("not paired");
       const listener: McpListener = await startMcpListener({
         // A port the MCP client's fetch reaches: never one it refuses (#1492).
         port: await usablePort(),
-        authenticate: async (key) => (key === KEY ? CLAUDE : undefined),
-        proofOf: async (id) => (id === CLAUDE.id ? PROOF : null),
+        appOf: (id) => apps.find(id),
+        unlisted: { id: "unlisted", name: "Unlisted AI app" },
+        proofOf: (id) => apps.proofOf(id),
+        connected: (app) => {
+          void apps.connected(app.id);
+        },
+        notPaired: "Not paired",
         serverFor: (app) =>
           createMcpServer({ name: "Webforge", version: "1" }, app, async () => ({
             status: "done",
@@ -235,20 +259,22 @@ describe("Claude Desktop's extension (ADR 0021)", () => {
           })),
       });
       cleanups.push(() => listener.close());
+
+      // Installed 6 minutes after it was added: once past the time a key waited (#2651).
+      time += 6 * 60_000;
       const { extensions: written } = extensions();
       const { file } = await written.install({
-        appId: CLAUDE.id,
+        appId: pairing.app.id,
         address: `http://${MCP_HOST}:${listener.port}${MCP_PATH}`,
-        proof: PROOF,
-        pairedAt: PAIRED_AT,
+        proof: pairing.proof,
+        pairedAt: pairing.app.pairedAt,
       });
       const { target, manifest } = unpack(file);
 
       // What Claude Desktop runs: the manifest's command, its variables filled in.
-      const config = commandOf(manifest, target, { key: KEY });
+      const config = commandOf(manifest, target);
       expect(config.command).toBe("node");
       expect(config.args).toEqual([`${target}/server/index.mjs`]);
-      expect(config.env[BRIDGE_ENV.key]).toBe(KEY);
       const client = new Client({ name: "Claude", version: "1" });
       await client.connect(
         new StdioClientTransport({
@@ -261,7 +287,11 @@ describe("Claude Desktop's extension (ADR 0021)", () => {
       cleanups.push(() => client.close());
 
       expect((await client.listTools()).tools.length).toBeGreaterThan(0);
-      expect(listener.connectedApps()).toEqual([CLAUDE.id]);
+      // Named by the challenge its bridge answered, not as an unlisted app.
+      expect(listener.connectedApps()).toEqual([pairing.app.id]);
+      await vi.waitFor(async () =>
+        expect((await apps.list())[0]?.claimedAt).toBe(PAIRED_AT + 6 * 60_000),
+      );
       // Starting Node takes a few seconds when the run is busy.
     },
     scaledTestTimeout(30_000),

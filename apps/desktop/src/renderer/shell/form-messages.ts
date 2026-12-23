@@ -1,4 +1,4 @@
-import { t } from "@webforge/i18n";
+import { plural, t } from "@webforge/i18n";
 import { z } from "zod";
 
 /** What a zod issue tells a message: its kind, and what it found or wanted. */
@@ -22,13 +22,13 @@ function formMessage(issue: Issue): string | undefined {
       if (issue.origin === "string") {
         return Number(issue.minimum) <= 1
           ? t("form.error.empty")
-          : t("form.error.tooShort", { min: Number(issue.minimum) });
+          : plural("form.error.tooShort", Number(issue.minimum));
       }
       return issue.origin === "number"
         ? t("form.error.atLeast", { min: Number(issue.minimum) })
         : undefined;
     case "too_big":
-      if (issue.origin === "string") return t("form.error.tooLong", { max: Number(issue.maximum) });
+      if (issue.origin === "string") return plural("form.error.tooLong", Number(issue.maximum));
       return issue.origin === "number"
         ? t("form.error.atMost", { max: Number(issue.maximum) })
         : undefined;

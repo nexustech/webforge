@@ -187,7 +187,7 @@ describe("confirmSiteWide (D7)", () => {
     expect(figure?.querySelector("figcaption")?.textContent).toBe("Logo");
   });
 
-  it("offers an AI app's question to let it work without asking, by keyboard too (5.35)", async () => {
+  it("offers an AI app's question to let it work without asking on this site, by keyboard too (UA-9)", async () => {
     const confirm = createSiteWideConfirm({ askFirst: () => true });
     render(
       <SiteWideConfirmDialog confirm={confirm} dontAskAgain={askFirstForTest().dontAskAgain} />,
@@ -198,7 +198,7 @@ describe("confirmSiteWide (D7)", () => {
     act(() => {
       answer = confirm.confirmSiteWide({ ...deletePage(6), allowAlways });
     });
-    const offer = screen.getByRole("button", { name: "Allow, and Don't Ask Again for an Hour" });
+    const offer = screen.getByRole("button", { name: "Allow, and Don't Ask Again on This Site" });
     offer.focus();
     await userEvent.keyboard("{Enter}");
 
@@ -210,7 +210,7 @@ describe("confirmSiteWide (D7)", () => {
       void confirm.confirmSiteWide(deletePage(6));
     });
     expect(
-      screen.queryByRole("button", { name: "Allow, and Don't Ask Again for an Hour" }),
+      screen.queryByRole("button", { name: "Allow, and Don't Ask Again on This Site" }),
     ).toBeNull();
   });
 

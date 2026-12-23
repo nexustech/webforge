@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { aiInternalChannels } from "../../shared/ipc/ai.js";
 import { mcpChannels } from "../../shared/ipc/mcp.js";
 import type { SaveVersionResult } from "../../shared/ipc/versions.js";
-import type { CredentialStore } from "../credential-store.js";
+import type { FileCredentialStore } from "../credential-store.js";
 import { fakeIpc, trustedSender } from "../fake-ipc.test-helper.js";
 import { type AiAppsFeatureDeps, aiAppsFeature } from "./ai-apps-feature.js";
 import type { McpServiceOptions } from "./mcp-service.js";
@@ -21,6 +21,8 @@ vi.mock("./mcp-service.js", () => ({
 }));
 /** What the bridge was asked, by whom: the real bridge's ask, watched. */
 const bridge = vi.hoisted(() => ({ asked: [] as unknown[][] }));
+/** What each part heard of the window's page, in order (#2682). */
+const heard = vi.hoisted(() => ({ page: [] as string[] }));
 vi.mock("./ai-ipc.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./ai-ipc.js")>();
   return {
@@ -33,8 +35,20 @@ vi.mock("./ai-ipc.js", async (importOriginal) => {
           bridge.asked.push(asked);
           return real.ask(...asked);
         },
+        pageLoading: () => heard.page.push("requests: loading"),
+        pageGone: () => heard.page.push("requests: gone"),
       };
     },
+  };
+});
+vi.mock("../site/site-brief.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../site/site-brief.js")>();
+  return {
+    ...actual,
+    createSiteBriefs: (...args: Parameters<typeof actual.createSiteBriefs>) => ({
+      ...actual.createSiteBriefs(...args),
+      pageLoading: () => heard.page.push("briefs: loading"),
+    }),
   };
 });
 const sweep = vi.hoisted(() => vi.fn(async () => undefined));
@@ -57,8 +71,9 @@ function setUp(open: boolean, saved: SaveVersionResult = { status: "skipped" }) 
     site: {
       staleReason: () => undefined,
       current: () => (open ? { sessionId: OPENING } : null),
+      projectId: () => (open ? "4b3c2d1e-0f9a-4b8c-8d7e-6f5a4b3c2d1e" : undefined),
     },
-    credentials: {} as CredentialStore,
+    credentials: {} as FileCredentialStore,
     templates: () => [],
     versions: { saveVersionBefore },
     shell: () => ({ openPath: vi.fn(), showItemInFolder: vi.fn(), openExternal: vi.fn() }),
@@ -74,6 +89,7 @@ function setUp(open: boolean, saved: SaveVersionResult = { status: "skipped" }) 
 beforeEach(() => {
   mcp.options = undefined;
   bridge.asked = [];
+  heard.page = [];
   vi.clearAllMocks();
 });
 
@@ -122,6 +138,17 @@ describe("aiAppsFeature (4.9, #985)", () => {
     expect(bridge.asked).toEqual([[request, "app-1", late]]);
   });
 
+  it("passes the window's page on to its requests and its briefs (#2682)", () => {
+    const { feature, ipc } = setUp(true);
+    feature.register?.(ipc, trustedSender);
+
+    feature.page?.loading?.();
+    feature.page?.gone?.();
+
+    // A brief shown is declined as the page loads again; nothing of it waits on a page gone.
+    expect(heard.page).toEqual(["requests: loading", "briefs: loading", "requests: gone"]);
+  });
+
   it("gives the assistant the MCP server's tools, and closes the server when asked", async () => {
     const { feature, ipc } = setUp(true);
     feature.register?.(ipc, trustedSender);
@@ -134,22 +161,16 @@ describe("aiAppsFeature (4.9, #985)", () => {
     expect(mcp.close).toHaveBeenCalledOnce();
   });
 
-  it("saves a version of the open site before an app's changes: one held counts as saved", async () => {
+  it("saves a version of the opening asked about before an app's changes: one held counts as saved", async () => {
     const held = setUp(true, { status: "skipped" });
     held.feature.register?.(held.ipc, trustedSender);
-    expect(await mcp.options?.saveVersionBefore("Before Claude's changes")).toBe("saved");
+    expect(await mcp.options?.saveVersionBefore(OPENING, "Before Claude's changes")).toBe("saved");
     expect(held.saveVersionBefore).toHaveBeenCalledWith(OPENING, "Before Claude's changes");
 
-    const failed = setUp(true, { status: "failed", reason: "read-only" });
+    // Another opening's, as Version History answers once it has ended (#2557).
+    const failed = setUp(true, { status: "failed", reason: "stale-session" });
     failed.feature.register?.(failed.ipc, trustedSender);
-    expect(await mcp.options?.saveVersionBefore("Before Claude's changes")).toBe("failed");
-  });
-
-  it("saves no version with no site open", async () => {
-    const { feature, ipc, saveVersionBefore } = setUp(false);
-    feature.register?.(ipc, trustedSender);
-
-    expect(await mcp.options?.saveVersionBefore("Before Claude's changes")).toBe("failed");
-    expect(saveVersionBefore).not.toHaveBeenCalled();
+    expect(await mcp.options?.saveVersionBefore("ended", "Before Claude's changes")).toBe("failed");
+    expect(failed.saveVersionBefore).toHaveBeenCalledWith("ended", "Before Claude's changes");
   });
 });

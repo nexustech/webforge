@@ -25,9 +25,23 @@ export const shell = {
   "shell.undoSteps": "Undo several steps",
   "shell.undoSteps.title": "Undo back to…",
   "shell.undoSteps.hint": "Undoes the step you choose and every later one.",
-  "shell.undoSteps.one": "Undoes this step",
-  "shell.undoSteps.many": "Undoes {count} steps",
+  // plural("shell.undoSteps.count", n): the steps undoing an entry takes back, itself included.
+  "shell.undoSteps.count.one": "Undoes this step",
+  "shell.undoSteps.count.other": "Undoes {count} steps",
   "ui.close": "Close",
+  // The last of a list's items left out, counted (#1754): formatList(names, { more: n }) ends the
+  // list with it, "“Home”, “About” and 3 more".
+  "list.more.one": "{count} more",
+  "list.more.other": "{count} more",
+  // A label with words beside it in brackets, as a language writes them (#1754): "New post (Blog)",
+  // "Close (Esc)", "Home (Home page)" read out.
+  "ui.withAside": "{label} ({aside})",
+  // Words that say what follows them, as a language marks them (#1754): "You:" before a message
+  // read out, "Must fix:" before a rule.
+  "ui.labelBefore": "{label}:",
+  // Words a screen reader says after a name, set aside as a language sets them (#1754): "Home
+  // (home page)".
+  "ui.aside": "({aside})",
   // A list's remove button, by its row's own name, so each is told apart (#1736, UI rules §8.3).
   "ui.removeNamed": "Remove “{name}”",
   // A secret field's button (#1735), by what the field holds: a toggle, pressed while it's shown,
@@ -61,11 +75,14 @@ export const shell = {
   // device's, a new or renamed theme's.
   "form.held.noName": "No name yet: type one first.",
   "form.held.nameTaken": "That name is taken: choose another.",
-  "form.held.tooLong": "“{label}” is too long: shorten it to {max} characters or fewer.",
+  "form.held.tooLong.one": "“{label}” is too long: shorten it to {count} character or fewer.",
+  "form.held.tooLong.other": "“{label}” is too long: shorten it to {count} characters or fewer.",
   // The same, naming the field, where the form knows its label (#1737): as it's shown, in quotes.
   "form.error.emptyNamed": "Fill in “{label}”.",
-  "form.error.tooShort": "Use at least {min} characters.",
-  "form.error.tooLong": "Use at most {max} characters.",
+  "form.error.tooShort.one": "Use at least {count} character.",
+  "form.error.tooShort.other": "Use at least {count} characters.",
+  "form.error.tooLong.one": "Use at most {count} character.",
+  "form.error.tooLong.other": "Use at most {count} characters.",
   "form.error.atLeast": "Use {min} or more.",
   "form.error.atMost": "Use {max} or less.",
   "form.error.number": "Use a whole number.",
@@ -197,6 +214,9 @@ export const shell = {
     "Phone preview stopped: no phone used it for 10 minutes, or this computer left its Wi-Fi. Choose Preview on Phone again for a new address.",
   "preview.phone.failed":
     "{appName} couldn't start the preview for your phone. Try again in a moment.",
+  // Stop Phone Preview failed (#2611): closing the site stops the preview, the phone's too.
+  "preview.phone.stopFailed":
+    "{appName} couldn't stop the phone preview. Try again, or choose File › Close Site, which stops it.",
   "shell.export": "Export",
   "shell.publish": "Publish",
   "shell.actions": "Site actions",
@@ -378,7 +398,6 @@ export const shell = {
   // which joins no keys with "+": ⌘+ and ⌘−.
   "keys.plus": "Plus",
   "keys.minus": "Minus",
-  "keys.or": "or",
 
   // The Keyboard shortcuts sheet (F-ED-27): Help menu and `?`.
   "shortcuts.title": "Keyboard Shortcuts",
@@ -545,14 +564,15 @@ export const shell = {
   "shell.mode.content": "Content",
   // Site-wide confirmations (D7, F-ED-14): actions that change more than the page shown.
   // Each with the line its notice says once made without asking (#2543), from the same numbers.
-  "confirm.siteWide.affectsOne": "1 page of your site will change. You can undo it afterwards.",
-  "confirm.siteWide.affectsMany":
+  "confirm.siteWide.affects.one":
+    "{count} page of your site will change. You can undo it afterwards.",
+  "confirm.siteWide.affects.other":
     "{count} pages of your site will change. You can undo it afterwards.",
   "confirm.siteWide.changed.one": "1 page of your site changed",
   "confirm.siteWide.changed.other": "{count} pages of your site changed",
   "confirm.siteWide.cancel": "Cancel",
   // An AI app's question (5.35, UA-2): allows this change, and lets the app work without asking.
-  "confirm.siteWide.allowAlways": "Allow, and Don't Ask Again for an Hour",
+  "confirm.siteWide.allowAlways": "Allow, and Don't Ask Again on This Site",
   // Ask before changes that reach beyond this page, off (#2543): the change made at once, with
   // its notice: its step's label, then how far it reached, the question's own line in the past
   // (each beside its question's), then Undo.

@@ -138,6 +138,7 @@ export async function openRouterModels(
         zdr: withZdr.has(model.id),
         perReplyUsd: Math.round(perReplyUsd * 10_000) / 10_000,
         pricey: perReplyUsd > PRICEY_REPLY_USD,
+        pricesUsd: { prompt: model.pricing.prompt, completion: model.pricing.completion },
       };
     })
     .sort(

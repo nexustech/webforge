@@ -25,6 +25,7 @@ import type { ProjectApi } from "../../shared/ipc/project.js";
 import type { AppInfo } from "../../shared/ipc-contract.js";
 import type { WebforgeApi } from "../../shared/webforge-api.js";
 import { createSettingsRegistry } from "../editor/settings-registry.js";
+import { focusIfFallen } from "../focus-fallen.js";
 import { openHelpWith } from "../help/index.js";
 import { reportFailure } from "../log.js";
 import { AppMark } from "../shell/AppMark.js";
@@ -168,11 +169,7 @@ export function StartScreen({ info, preferences, api, restart, locale }: StartSc
     if (site === undefined || recent === undefined) return;
     unopened.current = undefined;
     if (recent.some((each) => each.id === site)) return;
-    const active = document.activeElement;
-    if (active !== null && active !== document.body && active.isConnected) return;
-    screen.current
-      ?.querySelector<HTMLElement>('[role="alert"] button, input[type="search"]')
-      ?.focus();
+    focusIfFallen(screen.current, '[role="alert"] button, input[type="search"]');
   }, [recent]);
 
   const run = async (request: () => ReturnType<ProjectApi["open"]>, site?: string) => {
@@ -301,11 +298,12 @@ export function StartScreen({ info, preferences, api, restart, locale }: StartSc
 }
 
 /**
- * The start screen's actions: larger than the editor's buttons (SC-1). A long name wraps inside its
- * button with room at its ends, as *Choose a Template Yourself…* touched both (#1167).
+ * The start screen's actions, each a wrapping `Button` (#2678): larger than the editor's buttons
+ * (SC-1). A long name wraps inside its button with room at its ends, as *Choose a Template
+ * Yourself…* touched both (#1167).
  */
 const ACTION =
-  "h-auto min-h-10 justify-start whitespace-normal px-4 py-2 text-left text-base [&_svg:not([class*='size-'])]:size-5";
+  "min-h-10 justify-start px-4 py-2 text-left text-base [&_svg:not([class*='size-'])]:size-5";
 
 /**
  * The start screen's left column (LF-10, SC-2): Webforge's mark, name and version, then Start a
@@ -348,6 +346,7 @@ function StartActions({
         <>
           <Button
             type="button"
+            wrap
             className={ACTION}
             onClick={() => registry.run(COMMAND_IDS.quickStart)}
           >
@@ -357,13 +356,14 @@ function StartActions({
           <Button
             type="button"
             variant="outline"
+            wrap
             className={ACTION}
             onClick={() => registry.run(COMMAND_IDS.newSite)}
           >
             <FilePlusIcon />
             {t("site.start.new")}
           </Button>
-          <Button type="button" variant="outline" className={ACTION} onClick={onOpen}>
+          <Button type="button" variant="outline" wrap className={ACTION} onClick={onOpen}>
             <FolderOpenIcon className="text-warning" />
             {t("site.start.open")}
           </Button>
@@ -371,6 +371,7 @@ function StartActions({
             <Button
               type="button"
               variant="outline"
+              wrap
               className={ACTION}
               onClick={() => registry.run(example.id)}
             >
@@ -471,7 +472,7 @@ function Welcome({ info, onOpen }: { readonly info: AppInfo; readonly onOpen: ()
             <Button
               type="button"
               variant="link"
-              className="-my-1 h-auto min-h-7 p-0 align-baseline text-sm"
+              className="-my-1 align-baseline"
               onClick={() => registry.run(whatYouGet.id)}
             >
               {t("site.start.offer.more")}
@@ -498,7 +499,7 @@ function Welcome({ info, onOpen }: { readonly info: AppInfo; readonly onOpen: ()
       <Button
         type="button"
         variant="link"
-        className="self-start px-0 text-base"
+        className="self-start text-base"
         onClick={() => registry.run(COMMAND_IDS.newSite)}
       >
         {t("site.start.new")}

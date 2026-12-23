@@ -5,6 +5,7 @@ import { cn } from "../../lib/cn.js";
 import { ErrorText } from "../form/form.js";
 import { describedBy } from "../ui/field-control.js";
 import { Input } from "../ui/input.js";
+import { RoomFor } from "../ui/room-for.js";
 import { useDraft } from "./use-draft.js";
 
 /**
@@ -92,21 +93,18 @@ export function BoxPxInput({
         }}
       />
       {hint ? (
-        // The range, or a problem in its place, in one cell as wide and tall as the problem's words
-        // (a hidden ::before of them, which isn't read): the popover holding it keeps its size and
-        // place, the field still under the pointer, as they swap (#1945).
-        <div
-          data-room={pxError}
-          className="grid text-2xs before:invisible before:[grid-area:1/1] before:content-[attr(data-room)]"
-        >
+        // The range, or a problem in its place, with room for the problem's words: the popover
+        // holding it keeps its size and place, the field still under the pointer, as they swap
+        // (#1945).
+        <RoomFor as="div" room={pxError} className="text-2xs">
           {draft.problem === null ? (
-            <p id={hintId} className="m-0 text-muted-foreground [grid-area:1/1]">
+            <p id={hintId} className="m-0 text-muted-foreground">
               {t("editPanel.box.pxRange", { max })}
             </p>
           ) : (
-            <ErrorText id={errorId} className="text-2xs [grid-area:1/1]" message={draft.problem} />
+            <ErrorText id={errorId} className="text-2xs" message={draft.problem} />
           )}
-        </div>
+        </RoomFor>
       ) : (
         <ErrorText id={errorId} className="text-2xs" message={draft.problem ?? undefined} />
       )}

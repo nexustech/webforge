@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { LOADING_DELAY_MS } from "@webforge/editor-ui";
+import { storyTheme } from "@webforge/editor-ui/stories";
 import { t } from "@webforge/i18n";
 import { useState } from "react";
 import { DEFAULT_PREFERENCES } from "../../shared/ipc/prefs.js";
@@ -73,7 +74,15 @@ const storyApi = (calls: StoryArgs["project"], { crashed = false } = {}) =>
     templates: { list: async () => [example] },
     updates: { status: async () => ({ state: "idle" }) },
     // AI apps, off, as on a first start (#1244).
-    mcp: { status: async () => ({ enabled: false, address: null, moved: false, apps: [] }) },
+    mcp: {
+      status: async () => ({
+        enabled: false,
+        address: null,
+        moved: false,
+        apps: [],
+        unlisted: false,
+      }),
+    },
   });
 
 /**
@@ -301,7 +310,7 @@ export const RecentListUnreadable: Story = {
       calls={calls}
       preferences={{
         ...DEFAULT_PREFERENCES,
-        theme: globals.theme === "light" ? "light" : "dark",
+        theme: storyTheme(globals),
       }}
     />
   ),
@@ -333,7 +342,7 @@ export const Toast: Story = {
       crashed
       preferences={{
         ...DEFAULT_PREFERENCES,
-        theme: globals.theme === "light" ? "light" : "dark",
+        theme: storyTheme(globals),
       }}
     />
   ),

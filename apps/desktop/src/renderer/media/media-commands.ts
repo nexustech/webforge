@@ -1,4 +1,4 @@
-import { t } from "@webforge/i18n";
+import { plural, t } from "@webforge/i18n";
 import {
   cropForAspect,
   type ImageMeta,
@@ -44,7 +44,7 @@ export function addMedia(
   }
   const label =
     items.length > 1
-      ? t("site.media.history.addedMany", { count: items.length })
+      ? plural("site.media.history.addedCount", items.length)
       : t(
           first.kind === "image" ? "site.media.history.addedImage" : "site.media.history.addedFile",
           {

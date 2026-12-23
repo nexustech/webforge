@@ -1,17 +1,32 @@
-import { NO_BANNER_SITE_DIR, THEMED_SITE_DIR } from "./exported-site.js";
+import type { BrowserContext } from "@playwright/test";
 import { type ServedSite, serveSite } from "./served-site.js";
+import { NO_BANNER_SITE } from "./sites/no-banner.js";
+import { THEMED_SITE } from "./sites/themed.js";
 import { expect, test } from "./test.js";
 
-// Changing one's mind about cookies (#539, B7) on the themed export (export.setup.ts), served over
+// Changing one's mind about cookies (#539, B7) on the themed export (sites/themed.ts), served over
 // http as a host would serve it: from disk Google's script never loads, so there would be nothing
 // to stop. Google's address answers with an empty script, counted; every other address outside the
-// site is blocked.
+// site is blocked, as in every export test (`outsideRequests`, export/test.ts).
+
+/** Answers Google's addresses on `context` with an empty script, and returns what was asked for. */
+async function standInForGoogle(context: BrowserContext): Promise<string[]> {
+  const google: string[] = [];
+  await context.route(
+    (url) => /(^|\.)(googletagmanager|google-analytics)\.com$/.test(url.hostname),
+    async (route) => {
+      google.push(route.request().url());
+      await route.fulfill({ contentType: "text/javascript", body: "" });
+    },
+  );
+  return google;
+}
 
 let served: ServedSite;
 let origin = "";
 
 test.beforeAll(async () => {
-  served = await serveSite(THEMED_SITE_DIR);
+  served = await serveSite(THEMED_SITE.dir);
   origin = served.origin;
 });
 
@@ -23,18 +38,7 @@ test("Cookie settings, then Decline after accepting: Google's requests stop and 
   context,
   page,
 }) => {
-  const google: string[] = [];
-  await context.route("**/*", async (route) => {
-    const url = new URL(route.request().url());
-    if (url.origin === origin) {
-      await route.continue();
-    } else if (/(^|\.)(googletagmanager|google-analytics)\.com$/.test(url.hostname)) {
-      google.push(url.href);
-      await route.fulfill({ contentType: "text/javascript", body: "" });
-    } else {
-      await route.abort();
-    }
-  });
+  const google = await standInForGoogle(context);
   await page.goto(`${origin}/index.html`);
   const banner = page.getByRole("region", { name: "Cookies" });
 
@@ -67,20 +71,9 @@ test("with the banner off, counts each visit without cookies: analytics storage 
   context,
   page,
 }) => {
-  const site = await serveSite(NO_BANNER_SITE_DIR);
+  const site = await serveSite(NO_BANNER_SITE.dir);
   try {
-    const google: string[] = [];
-    await context.route("**/*", async (route) => {
-      const url = new URL(route.request().url());
-      if (url.origin === site.origin) {
-        await route.continue();
-      } else if (/(^|\.)(googletagmanager|google-analytics)\.com$/.test(url.hostname)) {
-        google.push(url.href);
-        await route.fulfill({ contentType: "text/javascript", body: "" });
-      } else {
-        await route.abort();
-      }
-    });
+    const google = await standInForGoogle(context);
     await page.goto(`${site.origin}/index.html`);
 
     // No banner to ask with, and Google's script at once.

@@ -13,7 +13,6 @@ function bridge() {
     webContents: {
       send: (...args) => sent.push(args),
       isCrashed: () => false,
-      on: () => undefined,
     },
   };
   const ai = aiFeature({

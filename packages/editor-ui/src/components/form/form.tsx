@@ -86,7 +86,13 @@ export function Field({
     error === undefined ? undefined : errorId,
   ].filter((part) => part !== undefined);
   return (
-    <div data-field={name} className="grid gap-1">
+    <div
+      data-field={name}
+      // A field showing a problem, which a form brings into view after a Save when it can't be
+      // focused, as a list's own can't (#2617).
+      {...(error === undefined ? {} : { "data-field-problem": "" })}
+      className="grid gap-1"
+    >
       {label === undefined ? null : (
         <label id={labelId} htmlFor={id} className="text-xs text-muted-foreground">
           {optional ? optionalLabel(label) : label}
@@ -126,18 +132,21 @@ export function Field({
 
 /**
  * A field's error, if it has one; `id` is what its control's `aria-describedby` names. With
- * `reserve`, an empty line of the same height while it has none (#1441).
+ * `reserve`, an empty line of the same height while it has none (#1441). With `role="alert"`, a
+ * failure said where it happened, not under a field: read out as it comes (#2696).
  */
 export function ErrorText({
   id,
   message,
   className,
   reserve = false,
+  role,
 }: {
   readonly id?: string;
   readonly message?: string | undefined;
   readonly className?: string | undefined;
   readonly reserve?: boolean;
+  readonly role?: "alert";
 }) {
   if (message === undefined) {
     return reserve ? (
@@ -147,7 +156,7 @@ export function ErrorText({
     ) : null;
   }
   return (
-    <p id={id} className={cn("m-0 text-xs text-destructive-text", className)}>
+    <p id={id} role={role} className={cn("m-0 text-xs text-destructive-text", className)}>
       {message}
     </p>
   );

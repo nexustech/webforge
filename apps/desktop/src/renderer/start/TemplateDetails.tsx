@@ -8,7 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@webforge/editor-ui";
-import { plural, t } from "@webforge/i18n";
+import { formatFacts, plural, t } from "@webforge/i18n";
 import type { TemplateSummary } from "../../shared/ipc/templates.js";
 import { TemplatePreview } from "./TemplatePreview.js";
 import { presetLabel, templateName } from "./template-labels.js";
@@ -40,7 +40,11 @@ export function TemplateDetails({
             <TemplatePreview template={template} />
           </span>
           <p className="m-0 text-xs text-muted-foreground">
-            {`${t(`template.category.${template.category}`)} · ${plural("newSite.pages", template.pages)} · ${presetLabel(template.theme)}`}
+            {formatFacts([
+              t(`template.category.${template.category}`),
+              plural("newSite.pages", template.pages),
+              presetLabel(template.theme),
+            ])}
           </p>
           <DialogFooter>
             <DialogCancel onClick={onClose}>{t("newSite.cancel")}</DialogCancel>

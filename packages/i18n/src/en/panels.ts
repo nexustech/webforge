@@ -153,6 +153,8 @@ export const panels = {
   "layers.title": "Layers",
   "layers.empty": "This page has no sections yet. Add one from the Add panel's Sections.",
   "layers.toolbar": "Layer actions",
+  // The toolbar's "…" in a narrow column, holding what doesn't fit (#2729).
+  "layers.more": "More layer actions",
   "layers.hide": "Don't publish {item}",
   "layers.show": "Show {item}",
   // The toolbar's button with nothing selected.
@@ -192,6 +194,9 @@ export const panels = {
   "layers.collapse": "Collapse {item}",
   "layers.expandAll": "Expand all",
   "layers.collapseAll": "Collapse all",
+  // The same in the toolbar's "…" menu, in a menu item's Title Case (T5, #2729).
+  "layers.menu.expandAll": "Expand All",
+  "layers.menu.collapseAll": "Collapse All",
   "layers.filter": "Filter layers",
   "layers.filterPlaceholder": "Filter by name or kind",
   "layers.noMatches": "No layers match",
@@ -337,8 +342,9 @@ export const panels = {
   "pageSettings.preview.search": "In search results",
   "pageSettings.preview.hint":
     "Google shows about this much on a phone. It may show more or less, or words of its own.",
+  // The hint when the site's description stands in: this, then the hint above whole (#1754).
   "pageSettings.preview.inherited":
-    "This is the site's description, as the page has none of its own.",
+    "This is the site's description, as the page has none of its own. {hint}",
   "pageSettings.preview.noDescription": "No description: search engines pick words from the page.",
   "pageSettings.preview.hidden.page":
     "This page is hidden from search engines, so it isn't shown in their results.",

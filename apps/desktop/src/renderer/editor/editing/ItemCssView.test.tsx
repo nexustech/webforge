@@ -70,6 +70,8 @@ describe("ItemCssView (3.14)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Copy Markup" }));
     expect(copyText).toHaveBeenCalledWith('<h2 class="text-primary p-4">Fresh bread</h2>');
     expect(await screen.findByText("Copied")).toBeDefined();
+    // Named by what it shows while it says so (WCAG 2.5.3).
+    expect(screen.getByRole("button", { name: "Copied" })).toBeDefined();
     await userEvent.click(screen.getByRole("button", { name: "Copy Classes by control" }));
     expect(copyText).toHaveBeenLastCalledWith("Text colour: text-primary!");
     await userEvent.click(screen.getByRole("button", { name: "Open Stylesheet" }));

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { FieldRenderersProvider } from "@webforge/editor-ui";
 import { inAdvancedMode } from "@webforge/editor-ui/simple-mode";
+import { pressKeepsSizes } from "@webforge/editor-ui/stories";
 import type { NodeDoc, SiteDoc } from "@webforge/model";
 import { useState } from "react";
 import { userEvent, within } from "storybook/test";
@@ -96,6 +97,22 @@ export const Item: Story = {
     site: siteWithHeading({ lookColor: "primary", lookShadow: "large" }),
   }),
   play: advancedTab("Stylesheet rules"),
+};
+
+/**
+ * Its markup copied: Copy says Copied, with a tick, in the same size, and its heading's row keeps
+ * its size too, so nothing moves under the pointer (#2692). The play ends once it says Copy again,
+ * 1.5 s on, so its picture is always that state, never a race with the reset: Copied with its tick
+ * is Base/CopyButton's PressedWithIcon.
+ */
+export const Copied: Story = {
+  ...Item,
+  play: async (context) => {
+    await advancedTab("Stylesheet rules")(context);
+    const copy = within(context.canvasElement).getByRole("button", { name: "Copy Markup" });
+    await pressKeepsSizes(copy, "Copied", "section > div");
+    await within(copy).findByText("Copy", undefined, { timeout: 3000 });
+  },
 };
 
 /** Hidden in Layers: the export leaves it out, and the tab says so. */

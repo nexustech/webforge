@@ -1,8 +1,6 @@
-import { join } from "node:path";
-import { pathToFileURL } from "node:url";
 import type { Page } from "@playwright/test";
-import { HERO_OVERLAY_SITE_DIR } from "./exported-site.js";
-import { expect, test } from "./test.js";
+import { HERO_OVERLAY_SITE } from "./sites/hero-overlay.js";
+import { expect, openSite, test } from "./test.js";
 
 // The Hero's Overlay (HH-3) on an exported site, opened from disk: over its picture at the strength
 // and in the colour chosen, its text in the colour that suits it, and a Hero saved before at the
@@ -29,7 +27,7 @@ const drawn = (page: Page, at: number) =>
 test("draws each Hero's Overlay at its strength, in its colour, with readable text", async ({
   page,
 }) => {
-  await page.goto(pathToFileURL(join(HERO_OVERLAY_SITE_DIR, "index.html")).href);
+  await openSite(page, HERO_OVERLAY_SITE, "index.html");
 
   // Medium in the page's colour: 40%, the text in the page's own colour.
   const chosen = await drawn(page, 0);
@@ -45,7 +43,7 @@ test("draws each Hero's Overlay at its strength, in its colour, with readable te
 test("sets a Hero's text at the bottom of its picture, inside its padding (HH-6)", async ({
   page,
 }) => {
-  await page.goto(pathToFileURL(join(HERO_OVERLAY_SITE_DIR, "index.html")).href);
+  await openSite(page, HERO_OVERLAY_SITE, "index.html");
   const middle = page.locator(".site-hero").nth(0);
   const bottom = page.locator(".site-hero").nth(2);
 
@@ -74,7 +72,7 @@ test("sets a Hero's text at the bottom of its picture, inside its padding (HH-6)
 test("draws a Hero's two buttons beside each other, each to its link, the second in the text's colour (HH-5)", async ({
   page,
 }) => {
-  await page.goto(pathToFileURL(join(HERO_OVERLAY_SITE_DIR, "index.html")).href);
+  await openSite(page, HERO_OVERLAY_SITE, "index.html");
   const hero = page.locator(".site-hero").nth(3);
   const first = hero.getByRole("link", { name: "See the menu" });
   const second = hero.getByRole("link", { name: "Book a table" });

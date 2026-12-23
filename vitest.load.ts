@@ -34,3 +34,9 @@ export const SCALED_TIMEOUTS = {
  * on its wait, which says what it was waiting for.
  */
 export const WAIT_MS = scaledTimeout(10_000);
+
+/**
+ * `WAIT_MS` for a project whose tests keep Vitest's 5 s (`SCALED_TIMEOUTS`), which `WAIT_MS` would
+ * outlast (#2700): under it, so a test that never gets there still fails on its wait.
+ */
+export const SHORT_WAIT_MS = scaledTimeout(4_000);

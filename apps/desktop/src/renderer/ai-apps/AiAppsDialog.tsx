@@ -1,7 +1,10 @@
 import {
   Button,
   Check,
+  Checkbox,
   ConfirmDialog,
+  CopyButton,
+  cn,
   Dialog,
   DialogCancel,
   DialogCloseButton,
@@ -30,9 +33,7 @@ import {
   type McpApi,
   type McpInstallResult,
   type McpStatus,
-  UNCLAIMED_KEY_MS,
 } from "../../shared/ipc/mcp.js";
-import { type ShellKind, shellOf } from "../../shared/mcp-setup.js";
 import { loadedOr } from "../editor/loaded.js";
 import { aiAppsChanged } from "./ai-apps-changed.js";
 import {
@@ -43,46 +44,39 @@ import {
   type Shown,
   shownAppIn,
 } from "./pairing-state.js";
-import { UnaskedChoice } from "./UnaskedChoice.js";
 
 export type AiAppsDialogProps = {
   readonly open: boolean;
   readonly mcp: McpApi;
   /** Copies text, as the window's clipboard does. */
   readonly copyText: (text: string) => Promise<unknown>;
-  /** Copies the key: out of clipboard history, and cleared from the clipboard in a minute. */
-  readonly copySecret: (secret: string) => Promise<unknown>;
   /** Says what went wrong, in the window's toasts. */
   readonly notify: (message: string) => void;
   readonly onClose: () => void;
-  /** The shell of this computer's terminals, for the commands it shows (#1245); from the browser. */
-  readonly shell?: ShellKind;
-  /** The time now, in ms; injectable for tests and stories. */
-  readonly now?: () => number;
   /**
-   * Whether a site is open in this window, which an app can be let work without asking on (5.35,
-   * UA-2): AI apps opened from the start screen offers no such choice.
+   * Whether a site is open in this window, which an app can be let work without asking on (UA-2,
+   * UA-9): AI apps opened from the start screen offers no such choice.
    */
   readonly siteOpen?: boolean;
 };
 
-/** An app's status in words. */
+/**
+ * An app's status in words. One added with a key before AIA-19 connects as *Unlisted AI app*, so
+ * its row can't say whether it's connected (#2653): it says to set it up with its own address,
+ * shown in its row (#2665).
+ */
 const statusText = (app: AppStatus) =>
-  app.connected
-    ? t("aiApps.status.connected")
-    : app.claimed
-      ? t("aiApps.status.idle")
-      : t("aiApps.status.waiting");
+  app.addedWithKey
+    ? t("aiApps.status.addedWithKey")
+    : app.connected
+      ? t("aiApps.status.connected")
+      : app.claimed
+        ? t("aiApps.status.idle")
+        : t("aiApps.status.waiting");
 
 /** Whether `value` is a kind of app that can be added: one of `AI_CLIENTS` (#980). */
 const isKind = (value: string): value is AiClientId =>
   AI_CLIENTS.some((client) => client.id === value);
-
-/** `ms` as minutes and seconds, as a countdown shows it: "4:05". */
-const minutesAndSeconds = (ms: number) => {
-  const seconds = Math.max(0, Math.ceil(ms / 1000));
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-};
 
 /**
  * A row of the pairing's list: what it is, its value and a button that copies it. The button is in
@@ -93,11 +87,17 @@ function CopyRow({
   label,
   value,
   copyLabel,
+  copied,
+  copyName,
   onCopy,
 }: {
   readonly label: string;
   readonly value: string;
+  /** What its button says at rest; `copied`, Copied in its place. */
   readonly copyLabel: string;
+  readonly copied: boolean;
+  /** The button's name, where its label alone would be another row's too: the label, and more. */
+  readonly copyName?: string | undefined;
   readonly onCopy: () => void;
 }) {
   return (
@@ -105,9 +105,15 @@ function CopyRow({
       <dt>{label}</dt>
       <dd className="contents">
         <code className="break-all font-mono select-text">{value}</code>
-        <Button variant="outline" size="sm" onClick={onCopy}>
-          {copyLabel}
-        </Button>
+        <CopyButton
+          variant="outline"
+          size="sm"
+          aria-label={copyName}
+          copied={copied}
+          label={copyLabel}
+          copiedLabel={t("aiApps.added.copied")}
+          onClick={onCopy}
+        />
       </dd>
     </>
   );
@@ -115,16 +121,14 @@ function CopyRow({
 
 /**
  * A setup's steps done by hand (#1245): each numbered, with the command it runs and a button that
- * copies it, and the key's own button where it's pasted.
+ * copies it.
  */
 function SetupSteps({
   shown,
-  shell,
   copied,
   onCopy,
 }: {
   readonly shown: Shown;
-  readonly shell: ShellKind;
   readonly copied: Copied | null;
   readonly onCopy: (what: Copied, text: string) => void;
 }) {
@@ -133,17 +137,15 @@ function SetupSteps({
   return (
     <>
       {/* The address the command holds, as a value too (#1624), for an app set up by hand. */}
-      <dl className="mt-2 grid grid-cols-[auto_1fr_auto] items-center gap-2 text-sm">
-        <CopyRow
-          label={t("aiApps.key.address")}
-          value={shown.address}
-          copyLabel={copied === "address" ? t("aiApps.key.copied") : t("aiApps.key.copyAddress")}
-          onCopy={() => onCopy("address", shown.address)}
-        />
-      </dl>
+      <AppAddress
+        className="mt-2"
+        address={shown.address}
+        copied={copied === "address"}
+        onCopy={(address) => onCopy("address", address)}
+      />
       <h4 className="mt-2 text-sm font-medium">{setup.title()}</h4>
       <ol className="mt-1 flex list-decimal flex-col gap-3 pl-5 text-sm">
-        {setup.steps(shown.address, shell).map((step, index) => {
+        {setup.steps(shown.address).map((step, index) => {
           const what: Copied = `step${index + 1}`;
           return (
             <li key={step.text}>
@@ -155,23 +157,16 @@ function SetupSteps({
                     <code className="min-w-0 flex-1 break-all rounded-sm bg-muted px-1.5 py-1 font-mono text-xs">
                       {step.command.value}
                     </code>
-                    <Button
+                    <CopyButton
                       variant="outline"
                       size="sm"
+                      copied={copied === what}
+                      label={step.command.copyLabel}
+                      copiedLabel={t("aiApps.added.copied")}
                       onClick={() => onCopy(what, step.command?.value ?? "")}
-                    >
-                      {copied === what ? t("aiApps.key.copied") : step.command.copyLabel}
-                    </Button>
+                    />
                   </span>
                 )}
-                {step.key === true ? (
-                  <span className="flex items-center gap-2">
-                    <code className="min-w-0 flex-1 break-all font-mono text-xs">{shown.key}</code>
-                    <Button variant="outline" size="sm" onClick={() => onCopy("key", shown.key)}>
-                      {copied === "key" ? t("aiApps.key.copied") : t("aiApps.key.copyKey")}
-                    </Button>
-                  </span>
-                ) : null}
               </div>
             </li>
           );
@@ -184,7 +179,7 @@ function SetupSteps({
 /**
  * The address AI apps reach {appName} at (#1624), whenever it listens: to see and copy, for an app
  * set up by hand or one that stopped connecting. When it has changed, it says so here, beside the
- * new one. The address holds no key.
+ * new one.
  */
 function AddressLine({
   address,
@@ -204,9 +199,14 @@ function AddressLine({
         <dt className="col-span-2">{t("aiApps.address")}</dt>
         <dd className="contents">
           <code className="break-all font-mono select-text">{address}</code>
-          <Button variant="outline" size="sm" onClick={onCopy}>
-            {copied ? t("aiApps.key.copied") : t("aiApps.key.copyAddress")}
-          </Button>
+          <CopyButton
+            variant="outline"
+            size="sm"
+            copied={copied}
+            label={t("aiApps.address.copy")}
+            copiedLabel={t("aiApps.added.copied")}
+            onClick={onCopy}
+          />
         </dd>
       </dl>
       {moved ? (
@@ -219,31 +219,56 @@ function AddressLine({
 }
 
 /**
- * Where a just-paired app is (#1245): waiting for it to use its key, with the time the key has
- * left; using it, connected; or gone, its key run out unused. Polled with the dialog's status.
+ * An added app's own address, to copy: in its setup, and in its row (#2665), to give the app again
+ * if it stops connecting or was added before AIA-19. In a row, where each app has one, its button is
+ * named with its app `name` too (UI rules §8.3).
+ */
+function AppAddress({
+  name,
+  address,
+  copied,
+  onCopy,
+  className,
+}: {
+  readonly name?: string;
+  readonly address: string;
+  readonly copied: boolean;
+  readonly onCopy: (address: string) => void;
+  readonly className?: string;
+}) {
+  return (
+    <dl className={cn("grid grid-cols-[auto_1fr_auto] items-center gap-2 text-sm", className)}>
+      <CopyRow
+        label={t("aiApps.added.address")}
+        value={address}
+        copyLabel={t("aiApps.added.copyAddress")}
+        copied={copied}
+        copyName={name === undefined ? undefined : t("aiApps.row.copyAddress", { name })}
+        onCopy={() => onCopy(address)}
+      />
+    </dl>
+  );
+}
+
+/**
+ * Where a just-paired app is (#1245): waiting for its first connection, as long as it takes;
+ * connected; or connected before. Nothing once it's removed. Polled with the dialog's status.
  */
 function ShownState({
   shown,
   app,
-  now,
 }: {
   readonly shown: Shown;
   /** The app as AI apps lists it now: none once it's removed. */
   readonly app: AppStatus | undefined;
-  readonly now: number;
 }) {
+  if (app === undefined) return null;
   const name = shown.name;
-  const text =
-    app === undefined
-      ? t("aiApps.shown.expired", { name })
-      : app.connected
-        ? t("aiApps.shown.connected", { name })
-        : app.claimed
-          ? t("aiApps.shown.used", { name })
-          : t("aiApps.shown.waiting", {
-              name,
-              time: minutesAndSeconds(shown.pairedAt + UNCLAIMED_KEY_MS - now),
-            });
+  const text = app.connected
+    ? t("aiApps.shown.connected", { name })
+    : app.claimed
+      ? t("aiApps.shown.claimed", { name })
+      : t("aiApps.shown.waiting", { name });
   return (
     <p role="status" className="mt-3 text-sm font-medium" data-state={stateOf(app)}>
       {text}
@@ -252,23 +277,21 @@ function ShownState({
 }
 
 /** A just-paired app's state, for {@link ShownState}'s `data-state`. */
-const stateOf = (app: AppStatus | undefined) =>
-  app === undefined ? "expired" : app.connected ? "connected" : app.claimed ? "used" : "waiting";
+const stateOf = (app: AppStatus) =>
+  app.connected ? "connected" : app.claimed ? "claimed" : "waiting";
 
 /**
  * A just-paired app's setup, as its kind has it (#980): its steps, what to copy, its install and
- * what that came to, or where the key goes and what an app that doesn't check costs.
+ * what that came to, and what an app that doesn't check it's Webforge it talks to costs.
  */
 function ShownSetup({
   shown,
-  shell,
   copied,
   installed,
   onCopy,
   onInstall,
 }: {
   readonly shown: Shown;
-  readonly shell: ShellKind;
   readonly copied: Copied | null;
   readonly installed: McpInstallResult["status"] | null;
   readonly onCopy: (what: Copied, text: string) => void;
@@ -278,18 +301,20 @@ function ShownSetup({
   const extra = client.copy;
   // The address, as a value of its own: the generic app's only; another copies what it makes of it.
   const what = extra?.value(shown.address) === shown.address ? "address" : "command";
+  // An app that doesn't check it's Webforge it talks to sends to whatever answers at its address.
+  const risk = client.verifiesServer ? null : (
+    <p className="mt-2 text-sm">{t("aiApps.added.risk")}</p>
+  );
+  const note =
+    client.note === undefined ? null : (
+      <p className="mt-2 text-sm text-muted-foreground">{client.note()}</p>
+    );
   if (client.setup !== undefined) {
     return (
       <>
-        <SetupSteps shown={shown} shell={shell} copied={copied} onCopy={onCopy} />
-        {/* Empty, it takes no room. */}
-        <p role="status" className={copied === "key" ? "mt-2 text-sm" : "text-sm"}>
-          {copied === "key" ? t("aiApps.key.cleared") : null}
-        </p>
-        {client.note === undefined ? null : (
-          <p className="mt-2 text-sm text-muted-foreground">{client.note()}</p>
-        )}
-        {client.verifiesServer ? null : <p className="mt-2 text-sm">{t("aiApps.key.risk")}</p>}
+        <SetupSteps shown={shown} copied={copied} onCopy={onCopy} />
+        {note}
+        {risk}
       </>
     );
   }
@@ -305,26 +330,17 @@ function ShownSetup({
           </ol>
         </>
       )}
-      <dl className="mt-2 grid grid-cols-[auto_1fr_auto] items-center gap-2 text-sm">
-        {extra === undefined ? null : (
+      {extra === undefined ? null : (
+        <dl className="mt-2 grid grid-cols-[auto_1fr_auto] items-center gap-2 text-sm">
           <CopyRow
             label={extra.label()}
             value={extra.value(shown.address)}
-            copyLabel={copied === what ? t("aiApps.key.copied") : extra.copyLabel()}
+            copyLabel={extra.copyLabel()}
+            copied={copied === what}
             onCopy={() => onCopy(what, extra.value(shown.address))}
           />
-        )}
-        <CopyRow
-          label={t("aiApps.key.key")}
-          value={shown.key}
-          copyLabel={copied === "key" ? t("aiApps.key.copied") : t("aiApps.key.copyKey")}
-          onCopy={() => onCopy("key", shown.key)}
-        />
-      </dl>
-      {/* Empty, it takes no room: the screenshots of a key not yet copied stay as they were. */}
-      <p role="status" className={copied === "key" ? "mt-2 text-sm" : "text-sm"}>
-        {copied === "key" ? t("aiApps.key.cleared") : null}
-      </p>
+        </dl>
+      )}
       {client.install === undefined ? null : (
         <>
           <Button className="mt-2" variant="outline" onClick={onInstall}>
@@ -335,35 +351,29 @@ function ShownSetup({
           </p>
         </>
       )}
-      {client.note === undefined ? null : (
-        <p className="mt-2 text-sm text-muted-foreground">{client.note()}</p>
-      )}
-      {/* An app that doesn't check it's Webforge it talks to sends its key to whatever answers. */}
-      {client.verifiesServer ? null : <p className="mt-2 text-sm">{t("aiApps.key.risk")}</p>}
+      {note}
+      {risk}
     </>
   );
 }
 
 /**
  * AI apps (F-AI-1, 4.9): whether they may connect, the paired ones with whether each is connected
- * now, *Add AI app* and *Remove*. Each acts at once: removing an app cuts it off. A new app's key
- * is shown once, to copy into the app, and never again.
+ * now, *Add AI app* and *Remove*. Each acts at once: removing an app cuts it off. No app has a key
+ * (AIA-19): a new app's setup is shown until *Done*.
  */
 export function AiAppsDialog({
   open,
   mcp,
   copyText,
-  copySecret,
   notify,
   onClose,
-  shell = shellOf(navigator.userAgent),
-  now: clock = Date.now,
   siteOpen = false,
 }: AiAppsDialogProps) {
   // Made once, with what the dialog is first drawn with (#2010): its area gives the same `mcp`, and
   // a `notify` and copies that call the same window's toasts and clipboard, each time it draws it.
   const [pairing] = useState(() =>
-    createPairingState({ mcp, copyText, copySecret, notify, changed: aiAppsChanged, clock }),
+    createPairingState({ mcp, copyText, notify, changed: aiAppsChanged }),
   );
   const loaded = useStore(pairing.state, (state) => state.status);
   const moved = useStore(pairing.state, (state) => state.moved);
@@ -371,7 +381,6 @@ export function AiAppsDialog({
   const addError = useStore(pairing.state, (state) => state.addError);
   const shown = useStore(pairing.state, (state) => state.shown);
   const copied = useStore(pairing.state, (state) => state.copied);
-  const now = useStore(pairing.state, (state) => state.now);
   const removing = useStore(pairing.state, (state) => state.removing);
   const installed = useStore(pairing.state, (state) => state.installed);
   const copiedLine = useStore(pairing.state, (state) => state.copiedLine);
@@ -403,6 +412,8 @@ export function AiAppsDialog({
         <div className="flex flex-col gap-2 text-sm">
           <p className="m-0">{t("aiApps.sent")}</p>
           <p className="m-0">{t("aiApps.people")}</p>
+          {/* No key (AIA-19): what any program on the computer can do, before it's turned on. */}
+          <p className="m-0">{t("aiApps.anyProgram")}</p>
         </div>
         {status === null ? null : (
           <div className="flex flex-col gap-4">
@@ -430,20 +441,18 @@ export function AiAppsDialog({
               </p>
             )}
             {shown !== null ? (
-              <section aria-label={t("aiApps.key.title", { name: shown.name })}>
-                <h3 className="font-medium">{t("aiApps.key.title", { name: shown.name })}</h3>
-                <p className="text-sm">{t("aiApps.key.once", { name: shown.name })}</p>
+              <section aria-label={t("aiApps.added.title", { name: shown.name })}>
+                <h3 className="font-medium">{t("aiApps.added.title", { name: shown.name })}</h3>
                 <ShownSetup
                   shown={shown}
-                  shell={shell}
                   copied={copied}
                   installed={installed}
                   onCopy={pairing.copy}
                   onInstall={() => pairing.install(shown.id)}
                 />
-                <ShownState shown={shown} app={shownApp} now={now} />
+                <ShownState shown={shown} app={shownApp} />
                 <Button className="mt-2 block" onClick={pairing.done}>
-                  {t("aiApps.key.done")}
+                  {t("aiApps.added.done")}
                 </Button>
               </section>
             ) : adding !== null ? (
@@ -499,20 +508,41 @@ export function AiAppsDialog({
                   {status.apps.map((app) => (
                     <li key={app.id} className="flex flex-col gap-1">
                       <div className="flex items-center justify-between gap-2">
-                        <span>
+                        {/* A long name wraps, in the row and its button, rather than pushing the
+                            dialog wider than the window (#2665). */}
+                        <span className="min-w-0 [overflow-wrap:anywhere]">
                           <span className="font-medium">{app.name}</span>{" "}
                           <span className="text-sm text-muted-foreground">{statusText(app)}</span>
                         </span>
-                        <Button variant="outline" size="sm" onClick={() => pairing.askRemove(app)}>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          wrap
+                          className="max-w-1/2 text-right"
+                          onClick={() => pairing.askRemove(app)}
+                        >
                           {t("aiApps.remove", { name: app.name })}
                         </Button>
                       </div>
-                      {siteOpen ? (
-                        <UnaskedChoice
+                      {/* Its own address, for one that connects directly while it listens
+                          (#2665); not while its setup above shows the same. */}
+                      {app.address === null || shown?.id === app.id ? null : (
+                        <AppAddress
                           name={app.name}
-                          until={app.unaskedUntil}
-                          now={clock()}
-                          onChange={(minutes) => pairing.setUnasked(app.id, minutes)}
+                          address={app.address}
+                          copied={copiedLine === app.address}
+                          onCopy={pairing.copyLine}
+                        />
+                      )}
+                      {/* On until it's unticked, for the open site (UA-9): it follows main's
+                          answer, so a tick that isn't saved leaves it as it was. */}
+                      {siteOpen ? (
+                        <Checkbox
+                          label={t("aiApps.unasked.label")}
+                          // Named with its app: each app's row has one (axe: a name is unique).
+                          aria-label={t("aiApps.unasked.for", { name: app.name })}
+                          checked={app.unasked}
+                          onChange={(event) => pairing.setUnasked(app, event.currentTarget.checked)}
                         />
                       ) : null}
                     </li>
@@ -543,7 +573,7 @@ export function AiAppsDialog({
         description={t("aiApps.removeDescription", { name: removing?.name ?? "" })}
         confirm={t("aiApps.removeConfirm")}
         cancel={t("aiApps.cancel")}
-        // Outside Undo: the app is cut off, and its key gone for good. Red (#1445).
+        // Outside Undo: the app is cut off, and its pairing gone for good. Red (#1445).
         destructive
         onConfirm={pairing.remove}
         onCancel={pairing.cancelRemove}

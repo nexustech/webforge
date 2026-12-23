@@ -12,7 +12,8 @@
 //
 // Run it again after adding, removing or splitting a spec, and when a look back finds the parts
 // of a run far apart (docs/commands.md); then commit the file. A new spec counts as the median
-// until then.
+// until then. It measures only the specs passed runs have, so a spec split in a pull request gets
+// its new files' times by hand in it, the old spec's split by its tests' times (#2739).
 //
 // It also prints each app part's slowest run of those against Playwright's limit on its system
 // (SUITE_MINUTES in e2e-groups.ts), and warns of any over 75% of it: some runners run a whole
@@ -31,8 +32,8 @@
 // The logs hold test names and timings only; it keeps spec paths and seconds.
 //
 // What it costs: the run list (one call a hundred runs), one call for each run's jobs, eight at a
-// time until it has enough runs, and one for each part's log (10 runs of 10 parts is 100): about
-// 110 calls when most recent runs passed (107 on 7 Dec), and up to about 200 when it must look
+// time until it has enough runs, and one for each part's log (10 runs of 12 parts is 120): about
+// 140 calls when most recent runs passed (135 on 22 Dec), and up to about 200 when it must look
 // through many runs with a failed part. It counts each against --max-calls (400), as
 // `lib/ci-runs.ts` says.
 //
@@ -71,13 +72,13 @@ import { spread } from "@webforge/tools/lib/stats";
 import { z } from "zod";
 
 /** Each system's runs to take the median over, by default. */
-export const RUNS = 10;
+const RUNS = 10;
 
 /** The most recent runs of ci.yml it looks through. */
-export const RUNS_LOOKED_AT = 100;
+const RUNS_LOOKED_AT = 100;
 
 /** The GitHub API calls it may make, by default. */
-export const MAX_CALLS = 400;
+const MAX_CALLS = 400;
 
 /** What to do when the budget would be passed. */
 const ADVICE = "give fewer --runs, or more --max-calls";
@@ -209,7 +210,7 @@ export type PartTime = {
 };
 
 /** The share of Playwright's limit a part's slowest run may take before {@link headroom} warns. */
-export const HEADROOM = 0.75;
+const HEADROOM = 0.75;
 
 /**
  * Each app part's slowest run in `times` against Playwright's limit on its system

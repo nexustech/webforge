@@ -6,6 +6,10 @@
 export const main = {
   "ai.version.before": "Before {app}'s changes",
   "aiApps.add.failed.off": "AI apps can't connect: turn on “Let AI apps connect” first.",
+  "aiApps.added.address": "Address",
+  "aiApps.added.copyAddress": "Copy this app's address",
+  "aiApps.added.how":
+    "In the app's settings for MCP servers, add one at this address. It's this app's own: {appName} names the app's changes by it.",
   "aiApps.answer.anotherWaits":
     "Your last change is still waiting for the person's answer in {appName}: ask changeStatus with its changeId, and send this one once they've answered.",
   "aiApps.answer.noAnswer": "{appName} didn't answer in time: try again.",
@@ -23,10 +27,10 @@ export const main = {
   "aiApps.answer.waiting":
     "The person hasn't answered {appName}'s question about this change yet. Ask changeStatus with this changeId in a while, rather than sending the change again.",
   "aiApps.bridge.failed": "{appName} couldn't answer. Try again.",
-  "aiApps.bridge.keyRefused":
-    "{appName} didn't take the key. In {appName}'s AI apps, remove Claude Desktop and add it again, then paste the new key into the extension's settings in Claude Desktop.",
+  "aiApps.bridge.notPaired":
+    "{appName} doesn't have this Claude Desktop in AI apps: it was removed. In {appName}'s AI apps, add Claude Desktop again, and install its new extension.",
   "aiApps.bridge.notWebforge":
-    "{appName} didn't answer as it should, so the key wasn't sent. If Claude Desktop was removed from {appName}'s AI apps, add it again there, and install its new extension. If not, another program may be answering at {appName}'s address: open {appName}, then try again.",
+    "{appName} didn't answer as it should, so nothing was sent. Another program may be answering at {appName}'s address: open {appName}, then try again.",
   "aiApps.bridge.unreachable":
     "{appName} isn't answering. Open {appName}, and in AI apps turn on “Let AI apps connect”. If AI apps says its address has changed, add Claude Desktop again there, and install its new extension.",
   "aiApps.client.claude.failed": "{appName} couldn't make the extension. Try again.",
@@ -34,68 +38,41 @@ export const main = {
     "{appName} makes an extension for Claude Desktop to install, which checks it's {appName} it talks to.",
   "aiApps.client.claude.install": "Install in Claude Desktop",
   "aiApps.client.claude.label": "Claude Desktop",
-  "aiApps.client.claude.opened":
-    "Claude Desktop is opening the extension. Paste the key into Key there.",
+  "aiApps.client.claude.opened": "Claude Desktop is opening the extension. Install it there.",
   "aiApps.client.claude.shown":
     "Nothing opened the extension. If Claude Desktop is installed, open the file shown in its folder with it.",
-  "aiApps.client.claude.step1": "Copy the key.",
-  "aiApps.client.claude.step2":
+  "aiApps.client.claude.step1":
     "Choose Install in Claude Desktop. Claude Desktop opens the extension.",
-  "aiApps.client.claude.step3":
-    "In Claude Desktop, paste the key into Key, and install the extension.",
+  "aiApps.client.claude.step2": "In Claude Desktop, install the extension.",
   "aiApps.client.claude.steps": "To connect Claude Desktop",
   "aiApps.client.claude.unknown":
-    "Its key wasn't used within 5 minutes, so “{name}” was removed. Add it again, then install its new extension.",
+    "“{name}” isn't in AI apps any more. Add it again, then install its new extension.",
   "aiApps.client.claudeCode.copyCommand": "Copy the add command",
-  "aiApps.client.claudeCode.copyKeyCommand": "Copy the key command",
-  "aiApps.client.claudeCode.enterKey": "Enter",
-  "aiApps.client.claudeCode.hint":
-    "{appName} gives you a command that adds it to Claude Code. The key stays out of the command.",
-  "aiApps.client.claudeCode.keyWhere":
-    "Why the key isn't in the commands: Claude Code reads it from {variable} as it connects, so it isn't in your terminal's history or in Claude Code's settings. {variable} lasts as long as that terminal.",
+  "aiApps.client.claudeCode.hint": "{appName} gives you a command that adds it to Claude Code.",
   "aiApps.client.claudeCode.label": "Claude Code",
-  "aiApps.client.claudeCode.returnKey": "Return",
   "aiApps.client.claudeCode.step1":
     "Add {appName} to Claude Code: run this command in a terminal. It adds {appName} for all your projects.",
-  "aiApps.client.claudeCode.step1PowerShell":
-    "Add {appName} to Claude Code: run this command in PowerShell. It adds {appName} for all your projects.",
   "aiApps.client.claudeCode.step2":
-    "In the same terminal, give it the key: run this command, then copy the key, paste it when the terminal waits for it, and press {key}. The key doesn't show as you paste it.",
-  "aiApps.client.claudeCode.step2PowerShell":
-    "In the same PowerShell window, give it the key: run this command, then copy the key, paste it when PowerShell waits for it, and press {key}. The key doesn't show as you paste it.",
-  "aiApps.client.claudeCode.step3":
-    "Start Claude Code in that terminal before the key runs out. In Claude Code, /mcp lists webforge once it's connected.",
-  "aiApps.client.claudeCode.step3PowerShell":
-    "Start Claude Code in that PowerShell window before the key runs out. In Claude Code, /mcp lists webforge once it's connected.",
+    "Start Claude Code. In Claude Code, /mcp lists webforge once it's connected.",
   "aiApps.client.claudeCode.steps": "To connect Claude Code",
   "aiApps.client.other.hint":
     "An app that connects to an MCP server at an address, such as Cursor.",
   "aiApps.client.other.label": "Another app",
   "aiApps.client.vscode.failed":
     "VS Code didn't open. If it isn't installed, install it, then choose Install in VS Code again.",
-  "aiApps.client.vscode.hint":
-    "{appName} opens VS Code to add it, for GitHub Copilot to use. VS Code asks for the key and keeps it safe.",
+  "aiApps.client.vscode.hint": "{appName} opens VS Code to add it, for GitHub Copilot to use.",
   "aiApps.client.vscode.install": "Install in VS Code",
   "aiApps.client.vscode.label": "VS Code (GitHub Copilot)",
   "aiApps.client.vscode.name": "VS Code",
-  "aiApps.client.vscode.opened":
-    "VS Code is opening {appName}'s server. Install it there, and paste the key when VS Code asks for it.",
-  "aiApps.client.vscode.prompt": "The key {appName} showed when you added VS Code in AI apps",
-  "aiApps.client.vscode.step1": "Copy the key.",
-  "aiApps.client.vscode.step2":
+  "aiApps.client.vscode.opened": "VS Code is opening {appName}'s server. Install it there.",
+  "aiApps.client.vscode.step1":
     "Choose Install in VS Code. VS Code shows {appName}'s server: install it there.",
-  "aiApps.client.vscode.step3":
-    "When VS Code starts the server and asks for {appName}'s key, paste the key. VS Code keeps it safe.",
+  "aiApps.client.vscode.step2": "In VS Code, start the server, for GitHub Copilot to use.",
   "aiApps.client.vscode.steps": "To connect VS Code",
-  "aiApps.client.vscode.unknown":
-    "Its key wasn't used within 5 minutes, so “{name}” was removed. Add it again.",
+  "aiApps.client.vscode.unknown": "“{name}” isn't in AI apps any more. Add it again.",
   "aiApps.extension.description": "Lets Claude work on the site you have open in {appName}.",
-  "aiApps.extension.key": "Key",
-  "aiApps.extension.keyHint": "The key {appName} showed when you added Claude Desktop in AI apps.",
-  "aiApps.key.address": "Address",
-  "aiApps.key.copyAddress": "Copy the address",
-  "aiApps.key.how":
-    "In the app's settings for MCP servers, add one at this address, with the header Authorization: Bearer followed by the key.",
+  "aiApps.notPaired":
+    "{appName} doesn't have this app in AI apps: it was removed. In {appName}, open AI apps and add it again.",
   "app.menu.developer": "Developer",
   "app.menu.view": "View",
   "app.name": "Webforge",

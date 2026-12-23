@@ -13,7 +13,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "./alert-dialog.js";
-import { Button } from "./button.js";
+import { Button, type ButtonProps } from "./button.js";
 import {
   Command,
   CommandEmpty,
@@ -109,6 +109,103 @@ describe("Button", () => {
     const link = screen.getByRole("link", { name: "Help" });
     expect(link.className).toContain("text-info");
     expect(link.hasAttribute("type")).toBe(false);
+  });
+
+  // #2678: a label that wraps, with its size's height as a minimum, never a fixed one.
+  describe("wrap", () => {
+    /** The button's classes, one each. */
+    const classesOf = (name: string): readonly string[] =>
+      screen.getByRole("button", { name }).className.split(/\s+/);
+
+    // Every size, by a record of the size type: a size added without a row here doesn't compile,
+    // and one added without a `wrap` rule in `buttonVariants` fails its row here.
+    const MINIMUM: Record<NonNullable<ButtonProps["size"]>, readonly string[]> = {
+      default: ["h-auto", "min-h-7", "py-1"],
+      sm: ["h-auto", "min-h-7", "py-1"],
+      icon: ["size-auto", "min-h-7", "min-w-7"],
+      "icon-sm": ["size-auto", "min-h-7", "min-w-7"],
+    };
+
+    it.each(Object.entries(MINIMUM))("wraps at size %s, its height a minimum", (size, minimum) => {
+      render(
+        <Button size={size as keyof typeof MINIMUM} wrap>
+          Label
+        </Button>,
+      );
+      const classes = classesOf("Label");
+      expect(classes).toEqual(
+        expect.arrayContaining(["whitespace-normal", "[overflow-wrap:anywhere]", ...minimum]),
+      );
+      expect(classes).not.toContain("whitespace-nowrap");
+      expect(classes.filter((each) => /^(h|size)-\d/.test(each))).toEqual([]);
+    });
+
+    it("doesn't wrap unless asked", () => {
+      render(<Button>Label</Button>);
+      const classes = classesOf("Label");
+      expect(classes).toContain("whitespace-nowrap");
+      expect(classes).not.toContain("h-auto");
+      expect(classes).not.toContain("min-h-7");
+    });
+
+    it("gives way to a caller's larger minimum and padding, as the start screen's", () => {
+      render(
+        <Button wrap className="min-h-10 px-4 py-2">
+          Label
+        </Button>,
+      );
+      const classes = classesOf("Label");
+      expect(classes).toEqual(expect.arrayContaining(["min-h-10", "py-2", "px-4"]));
+      expect(classes).not.toContain("min-h-7");
+      expect(classes).not.toContain("py-1");
+      expect(classes).not.toContain("px-2.5");
+    });
+  });
+
+  // #2695: a link owns its height and padding, whatever its size, so no caller takes them off.
+  describe("link", () => {
+    const classesOf = (name: string): readonly string[] =>
+      screen.getByRole("button", { name }).className.split(/\s+/);
+
+    // A size gives a link only its text size.
+    it.each([
+      ["default", "text-sm"],
+      ["sm", "text-xs"],
+    ] as const)("has no padding and a 24.5 px minimum at size %s, in %s", (size, text) => {
+      render(
+        <Button variant="link" size={size}>
+          Label
+        </Button>,
+      );
+      const classes = classesOf("Label");
+      expect(classes).toEqual(expect.arrayContaining(["h-auto", "min-h-7", "p-0", text]));
+      expect(classes.filter((each) => /^(h-\d|p[xy]?-[1-9])/.test(each))).toEqual([]);
+    });
+
+    it("wraps with no room added above and below its lines", () => {
+      render(
+        <Button variant="link" size="sm" wrap>
+          Label
+        </Button>,
+      );
+      const classes = classesOf("Label");
+      expect(classes).toEqual(
+        expect.arrayContaining(["whitespace-normal", "[overflow-wrap:anywhere]", "min-h-7", "p-0"]),
+      );
+      expect(classes).not.toContain("py-1");
+      expect(classes).not.toContain("whitespace-nowrap");
+    });
+
+    it("keeps a caller's place in a sentence", () => {
+      render(
+        <Button variant="link" className="-my-1 align-baseline">
+          Label
+        </Button>,
+      );
+      expect(classesOf("Label")).toEqual(
+        expect.arrayContaining(["-my-1", "align-baseline", "min-h-7", "p-0"]),
+      );
+    });
   });
 });
 

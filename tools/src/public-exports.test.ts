@@ -5,14 +5,21 @@ import { namesInCode, publicExports, sectionText } from "./public-exports.js";
 
 const repo = resolve(import.meta.dirname, "../..");
 
-/** Every package source file, leaving out tests and stories, by its path from the repo root. */
+// The gate is on for the tools package too (#2646). Its own module names the tags in its comments.
+const ROOTS = [
+  ...readdirSync(join(repo, "packages")).map((name) => join("packages", name, "src")),
+  join("tools", "src"),
+];
+const NOT_SCANNED = new Set(["tools/src/public-exports.ts"]);
+
+/** Every package's source file, leaving out tests and stories, by its path from the repo root. */
 function packageSources(): string[] {
-  return readdirSync(join(repo, "packages")).flatMap((name) => {
-    const root = join("packages", name, "src");
+  return ROOTS.flatMap((root) => {
     if (!existsSync(join(repo, root))) return [];
     return readdirSync(join(repo, root), { recursive: true, encoding: "utf8" })
       .filter((file) => /\.tsx?$/.test(file) && !/\.(test|stories)\.tsx?$|\.d\.ts$/.test(file))
-      .map((file) => join(root, file).replaceAll("\\", "/"));
+      .map((file) => join(root, file).replaceAll("\\", "/"))
+      .filter((file) => !NOT_SCANNED.has(file));
   });
 }
 

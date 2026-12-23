@@ -7,10 +7,14 @@ import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   createFakeAssistant,
+  earlierTurn,
   FAKE_STATUS,
   type FakeAssistantOptions,
 } from "../testing/fake-assistant.js";
 import { sessionWith } from "../testing/fixtures.js";
+import { scrolledTo } from "../testing/scrolled-to.js";
+import { measuredScrollers } from "../testing/scroller.test-helper.js";
+import { atFoot } from "./keep-foot.js";
 import { registerAssistantPanel } from "./register-assistant-panel.js";
 
 afterEach(() => {
@@ -47,9 +51,14 @@ function shown(
     openCredits,
     openExamples,
   });
-  render(<Panel />);
+  const view = render(<Panel />);
   return {
     api,
+    /** The panel drawn again, as switching back to its tab does: unmounted, then mounted anew. */
+    showAgain: () => {
+      view.unmount();
+      render(<Panel />);
+    },
     send,
     session,
     openSettings,
@@ -95,6 +104,61 @@ describe("the assistant's panel (6.9c)", () => {
     expect(consent).toHaveBeenCalledWith("site-1", false);
     expect(await screen.findByText(/chose not to use the assistant on this site/)).toBeDefined();
     expect(screen.queryByRole("textbox", { name: "Message the assistant" })).toBeNull();
+  });
+
+  const KEPT = "Webforge couldn't keep your answer for this site. Try again.";
+  it.each([
+    ["Use on This Site", { asked: false, allowed: false }, KEPT],
+    ["Not Now", { asked: false, allowed: false }, KEPT],
+    ["Use on This Site", { asked: true, allowed: false }, KEPT],
+    [
+      "Stop Using on This Site",
+      { asked: true, allowed: true },
+      "Webforge couldn't stop using the assistant on this site, so it's still in use here. Try again.",
+    ],
+  ] as const)(
+    "says where it was given that %s couldn't be kept, until it's given again (#2749)",
+    async (name, siteConsent, said) => {
+      const { api, user } = shown({ siteConsent });
+      const keep = vi.spyOn(api, "setSiteConsent").mockRejectedValueOnce(new Error("disk"));
+      const button = await screen.findByRole("button", { name });
+
+      await user.click(button);
+      expect((await screen.findByRole("alert")).textContent).toBe(said);
+      // Where it was: the same question, its button still there to answer again.
+      expect(screen.getByRole("button", { name })).toBe(button);
+
+      await user.click(button);
+      await waitFor(() => expect(keep).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    },
+  );
+
+  it("says nothing of an answer it couldn't keep once requests go somewhere else (#2749)", async () => {
+    const { api, user } = shown({ siteConsent: { asked: false, allowed: false } });
+    vi.spyOn(api, "setSiteConsent").mockRejectedValueOnce(new Error("disk"));
+    await user.click(await screen.findByRole("button", { name: "Use on This Site" }));
+    expect(await screen.findByRole("alert")).toBeDefined();
+
+    // The month's spend: the same question, still not answered.
+    const spent = { ...FAKE_STATUS.month, spentUsd: 1 };
+    act(() => api.emit({ type: "status", status: { ...FAKE_STATUS, month: spent } }));
+    expect(screen.getByRole("alert")).toBeDefined();
+
+    // Another server: the question names it, asked afresh.
+    const server = {
+      ...FAKE_STATUS,
+      provider: {
+        kind: "server" as const,
+        baseUrl: "https://ai.example.org/v1",
+        hasKey: false,
+        onLocalNetwork: false,
+      },
+      reach: "server" as const,
+    };
+    act(() => api.emit({ type: "status", status: server }));
+    expect(await screen.findByText(/sent to ai\.example\.org/)).toBeDefined();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("opens a reply's link through main, as the reply wrote it", async () => {
@@ -155,7 +219,12 @@ describe("the assistant's panel (6.9c)", () => {
       status: {
         ...FAKE_STATUS,
         enabled: false,
-        provider: { kind: "server", baseUrl: "https://ai.example.org/v1", hasKey: true },
+        provider: {
+          kind: "server",
+          baseUrl: "https://ai.example.org/v1",
+          hasKey: true,
+          onLocalNetwork: false,
+        },
         reach: "server",
       },
     });
@@ -306,7 +375,14 @@ describe("what the person can do about an error (5.20, OL-5)", () => {
   it("words another server's out of credit as its own, with no OpenRouter button", async () => {
     const { user } = shown({
       reply: { fail: "no-credit" },
-      status: { provider: { kind: "server", baseUrl: "https://ai.example.com/v1", hasKey: true } },
+      status: {
+        provider: {
+          kind: "server",
+          baseUrl: "https://ai.example.com/v1",
+          hasKey: true,
+          onLocalNetwork: false,
+        },
+      },
     });
     await sent(user, "Hi");
 
@@ -600,5 +676,108 @@ describe("what to ask next (5.17, OL-2)", () => {
     );
     await screen.findByText("It already says that.");
     expect(screen.queryByRole("region", { name: "You could ask next" })).toBeNull();
+  });
+});
+
+describe("the conversation following a reply (#2663)", () => {
+  /** A reply long enough to run past the conversation's foot. */
+  const LONG = Array.from({ length: 10 }, (_, index) => `Sentence ${index + 1}.`).join(" ");
+
+  /** The conversation as drawn now: the log, and its scroller. */
+  const conversationShown = async () => {
+    const log = await screen.findByRole("log", { name: "Conversation with the assistant" });
+    const conversation = log.parentElement;
+    if (conversation === null) throw new Error("the conversation isn't drawn");
+    return { log, conversation };
+  };
+
+  /**
+   * The panel with `options`, its conversation (the log's scroller) 100 px tall from its first
+   * drawing and holding a pixel per letter of what it shows; and how to send from its box.
+   */
+  function measured(options: FakeAssistantOptions) {
+    measuredScrollers(
+      (element) => element.firstElementChild?.getAttribute("role") === "log",
+      (element) => ({ scrollHeight: (element.textContent ?? "").length, clientHeight: 100 }),
+    );
+    const result = shown(options);
+    /** Sends `message` from the box. */
+    const sent = async (message: string) => {
+      const box = await screen.findByRole("textbox", { name: "Message the assistant" });
+      await result.user.type(box, `${message}{Enter}`);
+    };
+    /** Sends `message`, and waits for its reply to be written whole. */
+    const replied = async (message: string) => {
+      await sent(message);
+      const { log } = await conversationShown();
+      await waitFor(() => expect(log.getAttribute("aria-busy")).toBe("true"));
+      await waitFor(() => expect(log.getAttribute("aria-busy")).toBe("false"));
+    };
+    return { ...result, sent, replied };
+  }
+
+  /** The panel with a first reply, already longer than the conversation. */
+  async function conversing() {
+    const result = measured({ reply: { text: LONG } });
+    await result.replied("Hi");
+    const { conversation } = await conversationShown();
+    return { ...result, conversation };
+  }
+
+  it("follows a reply as it's written while the person is at its end", async () => {
+    const { conversation, replied } = await conversing();
+    scrolledTo(conversation, conversation.scrollHeight);
+    const before = conversation.scrollTop;
+    await replied("Tell me more");
+    expect(conversation.scrollTop).toBeGreaterThan(before + 50);
+    expect(atFoot(conversation)).toBe(true);
+  });
+
+  it("leaves the person's place alone once they've scrolled up, and follows again at its end", async () => {
+    const { conversation, replied } = await conversing();
+    scrolledTo(conversation, 0);
+    await replied("Tell me more");
+    expect(conversation.scrollTop).toBe(0);
+
+    scrolledTo(conversation, conversation.scrollHeight);
+    await replied("And more");
+    expect(atFoot(conversation)).toBe(true);
+  });
+
+  it("starts at its end when drawn on a conversation held from before", async () => {
+    measured({ conversation: [earlierTurn("Hi", LONG), earlierTurn("Tell me more", LONG)] });
+    const { conversation } = await conversationShown();
+    expect(conversation.scrollHeight).toBeGreaterThan(conversation.clientHeight + 100);
+    expect(atFoot(conversation)).toBe(true);
+  });
+
+  it("starts at its end when drawn again, as its tab switched back to is, after a scroll up", async () => {
+    const { showAgain } = measured({ conversation: [earlierTurn("Hi", LONG)] });
+    const before = (await conversationShown()).conversation;
+    scrolledTo(before, 0);
+    showAgain();
+    const { conversation } = await conversationShown();
+    expect(conversation).not.toBe(before);
+    expect(atFoot(conversation)).toBe(true);
+  });
+
+  it("drawn again while a reply is written, follows it on from its end", async () => {
+    const { sent, showAgain } = measured({
+      conversation: [earlierTurn("Hi", LONG)],
+      reply: { text: LONG },
+      delayMs: 20,
+    });
+    await sent("Tell me more");
+    const before = await conversationShown();
+    await waitFor(() => expect(before.log.getAttribute("aria-busy")).toBe("true"));
+    showAgain();
+    const { log, conversation } = await conversationShown();
+    // Drawn again mid-reply: what's left of it is still to come.
+    expect(log.getAttribute("aria-busy")).toBe("true");
+    const drawnAt = conversation.scrollHeight;
+    await waitFor(() => expect(conversation.scrollHeight).toBeGreaterThan(drawnAt + 20));
+    expect(atFoot(conversation)).toBe(true);
+    await waitFor(() => expect(log.getAttribute("aria-busy")).toBe("false"));
+    expect(atFoot(conversation)).toBe(true);
   });
 });

@@ -7,13 +7,7 @@ import { logFailure } from "../log.js";
 import { createSiteBriefs, type SiteBriefsOptions } from "../site/site-brief.js";
 import type { Versions } from "../versions-ipc.js";
 import { aiAppsFileSchema, createAiApps, NO_AI_APPS } from "./ai-apps.js";
-import {
-  type AiBridge,
-  type AiSite,
-  type AiWindow,
-  aiFeature,
-  exposeForE2eTests,
-} from "./ai-ipc.js";
+import { type AiSite, type AiWindow, aiFeature, exposeForE2eTests } from "./ai-ipc.js";
 import { createClaudeExtensions } from "./claude-extension.js";
 import { mcpFeature } from "./mcp-ipc.js";
 import type { McpServerInfo } from "./mcp-server.js";
@@ -30,8 +24,14 @@ export type AiAppsFeatureDeps = {
   readonly info: McpServerInfo;
   /** The editor's window, which answers AI apps' requests and shows their briefs. */
   readonly window: () => AiWindow | undefined;
-  /** The open site: whether a window's opening is still its own, and which opening it is. */
-  readonly site: AiSite & { current(): { readonly sessionId: string } | null };
+  /**
+   * The open site: whether a window's opening is still its own, which opening it is, and which site
+   * (its project id), which AI apps' *Work without asking* is kept by (UA-9).
+   */
+  readonly site: AiSite & {
+    current(): { readonly sessionId: string } | null;
+    projectId(): string | undefined;
+  };
   /** The keychain's store, for AI apps' own keys only (S2, S38). */
   readonly credentials: Parameters<typeof createAiApps>[1];
   readonly templates: SiteBriefsOptions["templates"];
@@ -56,18 +56,26 @@ export type AiAppsFeature = AppFeature & {
  * while *AI apps* is on. Claude Desktop's extensions are written in the person's own profile.
  */
 export function aiAppsFeature(deps: AiAppsFeatureDeps): AiAppsFeature {
-  let bridge: AiBridge | undefined;
+  // Made with the feature, as its `page` tells them; their calls are registered once Electron is
+  // ready. Until then nothing waits on the window, nor is a brief shown.
+  const ai = aiFeature({ window: deps.window, site: deps.site });
+  const briefs = createSiteBriefs({ window: deps.window, templates: deps.templates });
   let mcp: McpService | undefined;
   return {
+    // The window's page going: requests waiting settle, and the brief shown is declined (#2682).
+    page: {
+      loading: () => {
+        ai.pageLoading();
+        briefs.pageLoading();
+      },
+      gone: () => ai.pageGone(),
+    },
     register(ipc, isTrustedSender) {
-      const ai = aiFeature({ window: deps.window, site: deps.site });
       ai.register(ipc, isTrustedSender);
-      bridge = ai;
       exposeForE2eTests(
         { ask: ai.ask, cancel: ai.cancel, changeStatus: ai.changeStatus },
         deps.packaged,
       );
-      const briefs = createSiteBriefs({ window: deps.window, templates: deps.templates });
       briefs.register(ipc, isTrustedSender);
       // Nothing listens until the person turns *AI apps* on.
       const service = createMcpService({
@@ -85,15 +93,14 @@ export function aiAppsFeature(deps: AiAppsFeatureDeps): AiAppsFeature {
         changeStatus: (input, appId) => ai.changeStatus(input, appId),
         briefs,
         info: deps.info,
-        // Version History's, for the site open now: none to save without one.
-        saveVersionBefore: async (name) => {
-          const open = deps.site.current();
-          if (open === null) return "failed";
+        // Version History's, for the opening asked about: none once another has begun.
+        saveVersionBefore: async (opening, name) => {
           // One from the last few minutes holds the site from before the changes already.
-          const saved = await deps.versions.saveVersionBefore(open.sessionId, name);
+          const saved = await deps.versions.saveVersionBefore(opening, name);
           return saved.status === "failed" ? "failed" : "saved";
         },
         opening: () => deps.site.current()?.sessionId,
+        projectId: () => deps.site.projectId(),
       });
       mcp = service;
       void service
@@ -120,6 +127,7 @@ export function aiAppsFeature(deps: AiAppsFeatureDeps): AiAppsFeature {
       // Each kind's install (#980). Looked up as it's called: the E2E tests replace `openExternal`.
       mcpFeature({
         service,
+        site: deps.site,
         installs: clientInstalls({
           extensions,
           openExternal: (url) => deps.shell().openExternal(url),
@@ -131,7 +139,7 @@ export function aiAppsFeature(deps: AiAppsFeatureDeps): AiAppsFeature {
       return mcp.connectAssistant(beforeCommand, stage);
     },
     cancel(appId) {
-      bridge?.cancel(appId);
+      ai.cancel(appId);
     },
     async closing() {
       await mcp

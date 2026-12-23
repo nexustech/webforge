@@ -148,9 +148,8 @@ export function crashNoticeIfUnseen(
 }
 
 /**
- * The notices for when the window has started (#1740, #1733), each shown once the tour isn't: the
- * one asked for before the window started over, about the site the Recent list has open, and the
- * notice after a crash.
+ * Shows the window's startup notices (#1740, #1733) once `tour` says the tour isn't showing.
+ * Returns what cancels any still waiting.
  */
 export function connectStartupNotices(api: WindowContext["api"], tour: StoreApi<boolean>) {
   const cancels: (() => void)[] = [];

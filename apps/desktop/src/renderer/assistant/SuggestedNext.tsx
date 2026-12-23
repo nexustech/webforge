@@ -32,13 +32,14 @@ export function SuggestedNext({ suggestions, busy, onSend }: SuggestedNextProps)
               size="sm"
               variant="outline"
               place="w-full"
-              className="h-auto min-h-7 w-full justify-start whitespace-normal py-1 text-left"
+              wrap
+              className="w-full justify-start text-left"
               aria-label={t("assistant.suggestions.send", { suggestion })}
               // Sending one starts a reply, which the others wait for.
               unavailable={busy && reason("assistant.replying.reason")}
               onClick={() => onSend(suggestion)}
             >
-              <span className="[overflow-wrap:anywhere]">{suggestion}</span>
+              {suggestion}
             </Button>
           </li>
         ))}

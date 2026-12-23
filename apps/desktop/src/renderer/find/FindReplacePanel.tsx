@@ -1,4 +1,4 @@
-import { Button, Checkbox, Input, ScrollArea } from "@webforge/editor-ui";
+import { Button, Checkbox, Input, ScrollArea, WithTooltip } from "@webforge/editor-ui";
 import { plural, reason, t } from "@webforge/i18n";
 import { SearchIcon } from "lucide-react";
 import { useEffect, useId, useRef } from "react";
@@ -148,18 +148,24 @@ export function FindReplacePanel({
               <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
                 {group.rows.map((row) => (
                   <li key={row.key} className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      className="min-w-0 flex-1 truncate rounded px-1 text-left hover:bg-accent focus-visible:bg-accent focus-visible:focus-ring"
-                      onClick={() => onShow(row)}
-                    >
-                      <span className="text-muted-foreground">{row.where}: </span>
-                      {row.before.length > SHOWN ? "…" : ""}
-                      {row.before.slice(-SHOWN)}
-                      <mark className="rounded-sm bg-primary/20 text-foreground">{row.found}</mark>
-                      {row.after.slice(0, SHOWN)}
-                      {row.after.length > SHOWN ? "…" : ""}
-                    </button>
+                    {/* Cut at the panel's width, beside its Replace (#2707): its tooltip says what
+                        it shows whole. */}
+                    <WithTooltip tooltip={`${row.where}: ${shown(row)}`} whenCut>
+                      <button
+                        type="button"
+                        className="min-w-0 flex-1 truncate rounded px-1 text-left hover:bg-accent focus-visible:bg-accent focus-visible:focus-ring"
+                        onClick={() => onShow(row)}
+                      >
+                        <span className="text-muted-foreground">{row.where}: </span>
+                        {row.before.length > SHOWN ? "…" : ""}
+                        {row.before.slice(-SHOWN)}
+                        <mark className="rounded-sm bg-primary/20 text-foreground">
+                          {row.found}
+                        </mark>
+                        {row.after.slice(0, SHOWN)}
+                        {row.after.length > SHOWN ? "…" : ""}
+                      </button>
+                    </WithTooltip>
                     <Button
                       size="sm"
                       variant="ghost"

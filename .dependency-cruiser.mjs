@@ -201,6 +201,9 @@ export default {
         pathNot: [
           "^packages/$2/",
           "^packages/[^/]+/src/index\\.tsx?$",
+          // Declared subpath export: @webforge/i18n/lookup (the placeholder pattern t() fills, for
+          // the strings check to read messages as the app does, #1754).
+          "^packages/i18n/src/lookup\\.ts$",
           // Declared subpath export: @webforge/pipeline/node (the Node-only resource loader).
           "^packages/pipeline/src/node-resources\\.ts$",
           // Declared subpath exports: @webforge/pipeline/light and @webforge/publish/light (what
@@ -239,6 +242,9 @@ export default {
           // Declared subpath export: @webforge/editor-ui/simple-mode (what Simple mode never shows,
           // and a render or a story at either level, #1738), for tests and stories only.
           "^packages/editor-ui/src/simple-mode\\.ts$",
+          // Declared subpath export: @webforge/editor-ui/stories (the notices in a story's
+          // appearance, #2689), for stories and tests only.
+          "^packages/editor-ui/src/stories\\.tsx$",
           // Declared subpath export: @webforge/editor-ui/select-chrome (a select's padding, edge and
           // arrow, which E2E's cut-select check measures with, without loading React, #2050).
           "^packages/editor-ui/src/lib/select-chrome\\.ts$",
@@ -255,6 +261,9 @@ export default {
           // scans with one `git grep`, #1566): Node only, so neither the root entry nor the
           // renderer's kit loads it.
           "^packages/test-utils/src/sources\\.ts$",
+          // Declared subpath export: @webforge/test-utils/cut-off (what of a toolbar is cut off,
+          // DOM only and with no imports, for stories' plays and E2E's evaluate, #2729).
+          "^packages/test-utils/src/cut-off\\.ts$",
           // Declared subpath export: @webforge/test-utils/sftp (a local SFTP server, which
           // publish's tests and the E2E suite share, #1977).
           "^packages/test-utils/src/sftp-server\\.ts$",
@@ -360,16 +369,32 @@ export default {
       comment:
         "test-utils holds fixtures and helpers for tests only. A package's Vitest files " +
         "(vitest.<name>.ts: its vitest.config.ts and the setup files beside it) run only in its " +
-        "test runs, so they may use it too.",
+        "test runs, so they may use it too. Stories may take only its DOM-only helpers " +
+        "(test-utils-in-stories-dom-only).",
       from: {
         pathNot: [
           "\\.test\\.tsx?$",
+          "\\.stories\\.tsx$",
           "^packages/test-utils/",
           "^e2e/",
           "^(apps|packages)/[^/]+/vitest\\.[a-z-]+\\.ts$",
         ],
       },
       to: { path: "^packages/test-utils/" },
+    },
+    {
+      name: "test-utils-in-stories-dom-only",
+      severity: "error",
+      comment:
+        "Stories run in Storybook's browser bundle, so they may take test-utils' DOM-only " +
+        "helpers (@webforge/test-utils/cut-off, #2729) and nothing that loads its Node " +
+        "fixtures: its root entry, the renderer's kit, or its Vitest, Netlify, SFTP or sources " +
+        "helpers.",
+      from: { path: "\\.stories\\.tsx$" },
+      to: {
+        path: "^packages/test-utils/",
+        pathNot: ["^packages/test-utils/src/cut-off\\.ts$"],
+      },
     },
     {
       name: "test-run-only-in-tests",
@@ -574,6 +599,15 @@ export default {
         "stories; the app takes the level from useEditorLevel.",
       from: { pathNot: ["\\.test\\.tsx?$", "\\.stories\\.tsx$", "(^|/)vitest\\.[^/]+\\.ts$"] },
       to: { path: "^packages/editor-ui/src/simple-mode\\.ts$" },
+    },
+    {
+      name: "editor-ui-stories-only-in-stories",
+      severity: "error",
+      comment:
+        "@webforge/editor-ui/stories (#2689) draws a story's notices in its appearance; the app " +
+        "mounts its own Toaster in the window's.",
+      from: { pathNot: ["\\.test\\.tsx?$", "\\.stories\\.tsx$"] },
+      to: { path: "^packages/editor-ui/src/stories\\.tsx$" },
     },
     {
       name: "no-orphans",

@@ -26,21 +26,49 @@ const baseUrlSchema = z
     message: "A server's address starts with http:// or https://.",
   });
 
+/**
+ * A server's address as people are shown it: its host and port (`192.168.1.101:1234`), never
+ * `http://` or a path (UI rules §8.3). One that won't parse is shown whole, so no other matches it.
+ */
+export function serverHost(baseUrl: string): string {
+  return URL.canParse(baseUrl) ? new URL(baseUrl).host : baseUrl;
+}
+
 /** Where requests go (§2). Never a key: only whether there is one. */
 const providerSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("openrouter"), signedIn: z.boolean() }),
-  z.strictObject({ kind: z.enum(["ollama", "lmstudio"]), baseUrl: baseUrlSchema }),
-  z.strictObject({ kind: z.literal("server"), baseUrl: baseUrlSchema, hasKey: z.boolean() }),
+  z.strictObject({
+    kind: z.enum(["ollama", "lmstudio"]),
+    baseUrl: baseUrlSchema,
+    /**
+     * Whether its address is on this computer or the local network, by main's test (#2650): a
+     * server that didn't answer is then to be checked there, not the internet (#2652).
+     */
+    onLocalNetwork: z.boolean(),
+  }),
+  z.strictObject({
+    kind: z.literal("server"),
+    baseUrl: baseUrlSchema,
+    hasKey: z.boolean(),
+    /** As for Ollama and LM Studio. */
+    onLocalNetwork: z.boolean(),
+  }),
 ]);
-
-/** See {@link providerSchema}. */
-type AssistantProvider = z.infer<typeof providerSchema>;
 
 /** Whether requests leave this computer: the consent's wording, and whether a site is asked. */
 const reachSchema = z.enum(["this-computer", "openrouter", "server"]);
 
-/** See {@link reachSchema}. */
-type Reach = z.infer<typeof reachSchema>;
+/**
+ * A model's price per token, in US dollars, as OpenRouter lists it: what the cost of a model call
+ * cut part-way is estimated from, when OpenRouter can't say what it billed (#2670).
+ */
+export const modelPricesSchema = z.strictObject({
+  prompt: z.number().nonnegative(),
+  completion: z.number().nonnegative(),
+});
+
+/** See {@link modelPricesSchema}. */
+export type ModelPrices = z.infer<typeof modelPricesSchema>;
 
 /** A model the person can choose (§2). */
 const modelSchema = z.strictObject({
@@ -57,6 +85,8 @@ const modelSchema = z.strictObject({
   perReplyUsd: z.number().nonnegative().nullable(),
   /** Over the price threshold: asks once before it's chosen. */
   pricey: z.boolean(),
+  /** Its price per token (OpenRouter only); absent for an unpriced model. */
+  pricesUsd: modelPricesSchema.exactOptional(),
 });
 
 /** See {@link modelSchema}. */
@@ -66,9 +96,6 @@ const monthSchema = z.strictObject({
   spentUsd: z.number().nonnegative(),
   limitUsd: z.number().min(MONTHLY_LIMIT_MIN_USD).max(MONTHLY_LIMIT_MAX_USD),
 });
-
-/** See {@link monthSchema}. */
-type AssistantMonth = z.infer<typeof monthSchema>;
 
 /** The assistant as the panel and Settings show it. */
 const statusSchema = z.strictObject({
@@ -411,6 +438,9 @@ const draftResultSchema = z.union([
   z.strictObject({ status: errorSchema }),
 ]);
 
+/** A draft's id, the renderer's for each it asks for: what Cancel names (#2660). */
+const draftIdSchema = z.uuid();
+
 /** See {@link draftResultSchema}. */
 export type DraftResult = z.infer<typeof draftResultSchema>;
 
@@ -589,8 +619,17 @@ export const assistantChannels = {
    */
   draft: {
     channel: "assistant:draft",
-    request: z.tuple([sessionIdSchema, draftRequestSchema]),
+    request: z.tuple([sessionIdSchema, draftRequestSchema, draftIdSchema]),
     response: draftResultSchema,
+  },
+  /**
+   * Cancels the draft with this id (#2660): main stops waiting for it at once, and the site may
+   * have another. A draft that has answered, or another site's, is left alone.
+   */
+  cancelDraft: {
+    channel: "assistant:cancel-draft",
+    request: z.tuple([sessionIdSchema, draftIdSchema]),
+    response: z.null(),
   },
   /** Stops the reply: no further model or tool call. Changes made stay, and stay undoable. */
   stop: {

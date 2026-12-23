@@ -3,6 +3,7 @@ import { componentReason, english } from "./components.js";
 import {
   DISABLED_REASON_KEYS,
   type DisabledReasonText,
+  pluralReason,
   REASONS_WITHOUT_ACTION,
   REFUSAL_KEYS,
   REFUSALS_WITHOUT_ACTION,
@@ -59,6 +60,22 @@ describe("why a control is off (UR-11, #1773)", () => {
     expect(reason("colour.addConfirm.noName")).toBeTypeOf("string");
     // @ts-expect-error: a reason's placeholders are given, as t's are.
     expect(reason("publish.destinations.failed.full")).toBeTypeOf("string");
+  });
+});
+
+describe("why a control is off, for a count (#1754)", () => {
+  it("picks the reason's form for the count, as plural() does", () => {
+    expect(pluralReason("form.held.tooLong", 1, { label: "Initial" })).toBe(
+      "“Initial” is too long: shorten it to 1 character or fewer.",
+    );
+    expect(pluralReason("form.held.tooLong", 40, { label: "Name" })).toBe(
+      "“Name” is too long: shorten it to 40 characters or fewer.",
+    );
+    expectTypeOf(
+      pluralReason("form.held.tooLong", 2, { label: "" }),
+    ).toEqualTypeOf<DisabledReasonText>();
+    // @ts-expect-error: a plural whose forms aren't listed reasons makes no reason.
+    expect(pluralReason("ui.picker.match", 2)).toBeTypeOf("string");
   });
 });
 

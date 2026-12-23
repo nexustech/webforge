@@ -365,9 +365,7 @@ function editNode(
   const selectionAfter = select ? { ...current, nodeId: id, others: [] } : current;
   const site = session.history.document.getState();
   const named =
-    home === undefined || typeof home === "string"
-      ? label
-      : label + inDesign(site, home.collection);
+    home === undefined || typeof home === "string" ? label : inDesign(site, home.collection, label);
   session.edit(
     kind,
     named,
@@ -586,7 +584,7 @@ function keptElsewhere(
 export function renameRefusal(session: LayersSession): DisabledReasonText | undefined {
   const { nodeId, others = [] } = session.ui.getState();
   if (nodeId === null) return reason("shell.disabled.noSelection");
-  if (others.length > 0) return reason("canvas.rename.many");
+  if (others.length > 0) return reason("canvas.rename.several");
   const kept = keptElsewhere(session, nodeId);
   if (kept === undefined) return undefined;
   if (kept.in === "region") return reason("canvas.rename.inLayers", { region: kept.region });

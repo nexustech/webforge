@@ -223,7 +223,3 @@ export function sampleNode(library: ComponentLibrary, type: string): NodeDoc | u
   }
   return node;
 }
-
-/** "phone number and email address": in English, as the editor is (#1785). */
-// British English, as the app's words are: no comma before "and" (#1736).
-export const SAMPLE_LIST = new Intl.ListFormat("en-GB", { type: "conjunction" });

@@ -12,7 +12,7 @@ import {
   toast,
   WithTooltip,
 } from "@webforge/editor-ui";
-import { formatFileSize, plural, t } from "@webforge/i18n";
+import { formatFileSize, formatList, plural, t } from "@webforge/i18n";
 import type { FileMeta, ImageMeta, MediaId, MediaMeta } from "@webforge/model";
 import { ImageIcon, ImagePlusIcon } from "lucide-react";
 import { type DragEvent, type KeyboardEvent, type PointerEvent, useId, useState } from "react";
@@ -70,34 +70,20 @@ const ARROWS: Readonly<Record<string, { readonly x: number; readonly y: number }
 
 /**
  * Each question's line and its reach once done, by what's deleted (an image, or a file pages link
- * to) and where it's used: whole keys, so the strings check sees each one read.
+ * to) and where it's used: plurals' bases, so the strings check sees each one read.
  */
 const USAGE_KEYS = {
   image: {
-    one: "site.media.deleteDialog.usedOnOne",
-    many: "site.media.deleteDialog.usedOnMany",
+    asked: "site.media.deleteDialog.usedOn",
     done: "site.media.deleteDialog.usedOn.done",
-    sharedOne: [
-      "site.media.deleteDialog.usedInShared",
-      "site.media.deleteDialog.usedInShared.done",
-    ],
-    sharedMany: [
-      "site.media.deleteDialog.usedInSharedMany",
-      "site.media.deleteDialog.usedInSharedMany.done",
-    ],
+    sharedAsked: "site.media.deleteDialog.usedInShared",
+    sharedDone: "site.media.deleteDialog.usedInShared.done",
   },
   file: {
-    one: "site.media.deleteDialog.linkedFromOne",
-    many: "site.media.deleteDialog.linkedFromMany",
+    asked: "site.media.deleteDialog.linkedFrom",
     done: "site.media.deleteDialog.linkedFrom.done",
-    sharedOne: [
-      "site.media.deleteDialog.linkedFromShared",
-      "site.media.deleteDialog.linkedFromShared.done",
-    ],
-    sharedMany: [
-      "site.media.deleteDialog.linkedFromSharedMany",
-      "site.media.deleteDialog.linkedFromSharedMany.done",
-    ],
+    sharedAsked: "site.media.deleteDialog.linkedFromShared",
+    sharedDone: "site.media.deleteDialog.linkedFromShared.done",
   },
 } as const;
 
@@ -113,15 +99,13 @@ function usageLines(
 ): { readonly asked: string; readonly done: string } {
   const keys = USAGE_KEYS[item.kind === "file" ? "file" : "image"];
   if (pages > 0) {
-    return {
-      asked: t(pages === 1 ? keys.one : keys.many, { count: pages }),
-      done: plural(keys.done, pages),
-    };
+    return { asked: plural(keys.asked, pages), done: plural(keys.done, pages) };
   }
-  const name = shared[0] ?? "";
-  const names = shared.map((each) => t("history.namedItem", { name: each })).join(", ");
-  const [asked, done] = shared.length === 1 ? keys.sharedOne : keys.sharedMany;
-  return { asked: t(asked, { name, names }), done: t(done, { name, names }) };
+  const names = formatList(shared.map((each) => t("history.namedItem", { name: each })));
+  return {
+    asked: plural(keys.sharedAsked, shared.length, { names }),
+    done: plural(keys.sharedDone, shared.length, { names }),
+  };
 }
 
 /**

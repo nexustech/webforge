@@ -63,7 +63,7 @@ export function TourCards({ tour, help, library }: TourCardsProps) {
       title={t(`tour.${step.id}.title`)}
       step={
         stage < NUMBERED_STEPS
-          ? t("tour.step", { step: stage + 1, count: NUMBERED_STEPS })
+          ? t("tour.step", { step: stage + 1, total: NUMBERED_STEPS })
           : undefined
       }
       anchor={anchor === undefined ? undefined : () => anchor(document)}
@@ -92,7 +92,9 @@ export function TourCards({ tour, help, library }: TourCardsProps) {
         <Button
           variant="link"
           size="sm"
-          className="h-auto self-start p-0"
+          // A help page's title can be long: it wraps in the card (#2695).
+          wrap
+          className="self-start text-left"
           onClick={() => openHelpWith(help, { page: page.id })}
         >
           {t("tour.learnMore", { page: page.title })}

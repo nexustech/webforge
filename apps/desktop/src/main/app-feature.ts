@@ -1,11 +1,13 @@
 import type { IpcMain } from "electron";
-import type { ProjectSessionEvents } from "./project-session.js";
+import type { ProjectSessionEvents } from "./project-session-events.js";
+import type { PageEvents } from "./window-pages.js";
 
 /**
  * A feature of the app (A12): the IPC calls it handles, what it does as a site opens, is saved and
- * closes, its work as Webforge quits but before the site closes, and its last work before Webforge
- * exits. `startApp` makes each one and wires all of them the same way, so what a feature must do
- * as its site closes, or before Webforge exits, is said where the feature is, not in `app.ts`.
+ * closes, and as the editor's page goes, its work as Webforge quits but before the site closes, and
+ * its last work before Webforge exits. `startApp` makes each one and wires all of them the same
+ * way, so what a feature must do as its site closes, or before Webforge exits, is said where the
+ * feature is, not in `app.ts`.
  */
 export type AppFeature = {
   /** Registers its IPC handlers, and any scheme it answers, once Electron is ready. */
@@ -20,6 +22,13 @@ export type AppFeature = {
    * the order the features are listed; one that throws is logged, and the others are still told.
    */
   readonly site?: ProjectSessionEvents;
+  /**
+   * What it does as the editor's window loads its page again (a reload, a hand-off's) or goes
+   * (closed, or its renderer gone), from each window's first load (#2682): such as ending what
+   * waits on the page, or runs for it. Told in the order the features are listed; one that throws
+   * is logged, and the others are still told.
+   */
+  readonly page?: PageEvents;
   /**
    * Its work as Webforge quits, before the site closes (#2003): such as stopping what could still
    * reach the site, or clearing what it put on the clipboard. Awaited one feature after another,
@@ -39,9 +48,9 @@ export type NamedFeature<Feature = AppFeature> = {
 
 /**
  * A feature with calls only (#2003): what a group of features, such as the site's calls, builds its
- * parts as. The group registers each, and nothing else. A part with a `started`, `site`, `closing`
- * or `quit`, whether written in it or typed as an `AppFeature`, fails to compile here, until it's
- * listed in the app's features itself.
+ * parts as. The group registers each, and nothing else. A part with a `started`, `site`, `page`,
+ * `closing` or `quit`, whether written in it or typed as an `AppFeature`, fails to compile here,
+ * until it's listed in the app's features itself.
  */
 export type CallsFeature = Required<Pick<AppFeature, "register">> & {
   readonly [Hook in Exclude<keyof AppFeature, "register">]?: never;

@@ -1,12 +1,14 @@
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import type { Socket } from "node:net";
+import type { Readable } from "node:stream";
 import type { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { isInitializeRequest } from "@modelcontextprotocol/sdk/types.js";
-import { BEARER, PROOF_PATH, proofFor, SECRET } from "@webforge/mcp-bridge";
+import { PROOF_PATH, proofFor, SECRET } from "@webforge/mcp-bridge";
 import { z } from "zod";
 import { AI_INPUT_MAX_CHARS } from "../../shared/ipc/ai.js";
-import { MCP_HOST, MCP_PATH } from "./mcp-address.js";
+import { appIdInPath, MCP_HOST, MCP_PATH } from "./mcp-address.js";
 import type { McpApp } from "./mcp-server.js";
 
 /** The most a request's body may hold: an AI request's input, with room for its envelope. */
@@ -30,10 +32,7 @@ export const SESSION_IDLE_MS = 10 * 60_000;
 /** How often idle connections are looked for, besides on each request and status. */
 const SWEEP_EVERY_MS = 60_000;
 
-/**
- * The most keyless challenges in flight at once (S28, #794); beyond it, 503. Wrong keys are
- * limited where they're checked (`ai-apps.ts`), so a flood of them never refuses a right key.
- */
+/** The most challenges in flight at once (S28, #794); beyond it, 503. */
 export const MAX_CHALLENGES_IN_FLIGHT = 16;
 
 /** The most connections open at once: a few apps, each with a few, and room to spare. */
@@ -47,10 +46,19 @@ const REQUEST_TIMEOUT_MS = 30_000;
 export type McpListenerOptions = {
   /** The port to listen on: the remembered one, or 0 for any (tests). */
   readonly port: number;
-  /** The paired app a key belongs to, if any; how failures back off is its own (ADR 0021). */
-  readonly authenticate: (key: string) => Promise<McpApp | undefined>;
+  /** The paired app with id `appId`, which names its requests; undefined if none is. */
+  readonly appOf: (appId: string) => Promise<McpApp | undefined>;
+  /**
+   * Who a request is when nothing names it (AIA-19): any program on this computer, as *Unlisted AI
+   * app*.
+   */
+  readonly unlisted: McpApp;
   /** The server proof of the paired app `appId`, which its bridge checks; `null` if none. */
   readonly proofOf: (appId: string) => Promise<string | null>;
+  /** A paired app's connection has started: its first claims its pairing. */
+  readonly connected: (app: McpApp) => void;
+  /** What an app Webforge doesn't have is told, in the error its client shows. */
+  readonly notPaired: string;
   /** The MCP server for one connection of `app` (`createMcpServer`). */
   readonly serverFor: (app: McpApp) => Server;
   /** The time, for tests. */
@@ -83,11 +91,27 @@ function refuse(res: ServerResponse, status: number): void {
 }
 
 /**
- * `req`'s body as JSON, or why not: too large (413), not JSON (400). Past the cap it keeps only
- * reading, keeping nothing, so the caller gets its answer rather than a reset connection.
+ * Answers that the app isn't paired (#2651): 404, with a JSON-RPC error whose `message` its client
+ * may show. Only for an id the caller gave: it says nothing the caller didn't know.
  */
-function bodyOf(
-  req: IncomingMessage,
+function notPaired(res: ServerResponse, message: string): void {
+  res
+    .writeHead(404, { "content-type": "application/json" })
+    .end(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32001, message } }));
+}
+
+/**
+ * `req`'s body as JSON, or why not: too large (413), not JSON (400).
+ *
+ * Past the cap it keeps reading to the end, keeping nothing, and only then says 413. Answering
+ * sooner closes the socket with the rest of the body unread, which resets the connection: on macOS
+ * the reset reaches the caller before the answer does, so it sees `ECONNRESET`, not 413 (#2701).
+ * The reading needs no byte limit of its own: the listener is loopback-only, and the server's
+ * `requestTimeout` ends a request that takes too long. The same bound covers a challenge, whose
+ * 1 KB body is read before it's checked.
+ */
+export function bodyOf(
+  req: Readable,
   max = MAX_BODY_BYTES,
 ): Promise<{ readonly json: unknown } | number> {
   return new Promise((resolve) => {
@@ -95,16 +119,12 @@ function bodyOf(
     let size = 0;
     req.on("data", (chunk: Buffer) => {
       size += chunk.length;
-      if (size > max) {
-        chunks.length = 0;
-        resolve(413);
-      } else {
-        chunks.push(chunk);
-      }
+      if (size > max) chunks.length = 0;
+      else chunks.push(chunk);
     });
     req.on("error", () => resolve(400));
     req.on("end", () => {
-      if (size > max) return;
+      if (size > max) return resolve(413);
       try {
         resolve({ json: JSON.parse(Buffer.concat(chunks).toString("utf8")) });
       } catch {
@@ -119,23 +139,30 @@ function bodyOf(
  * the SDK sees a request, it refuses:
  * - one with an `Origin` header (a browser page is never a client), or a `Host` other than
  *   `127.0.0.1:<port>` (DNS rebinding), with 403;
- * - another path than {@link MCP_PATH} or {@link PROOF_PATH}, with 404;
- * - one without a paired app's key in `Authorization: Bearer`, with 401;
+ * - another path than {@link MCP_PATH}, `/mcp/<id>` or {@link PROOF_PATH}, with 404;
+ * - an app Webforge doesn't have, with 404 and "not paired";
  * - a body over its cap (413) or not JSON (400);
  * - a session that isn't the caller's app's, with 404, as an unknown one is.
  *
- * A bridge's challenge at {@link PROOF_PATH} needs no key: it is answered with HMAC-SHA256 of its
- * nonce and this address under the app's server proof, which proves to the bridge that it is
- * Webforge answering before it sends its key. An unknown app's is answered under a decoy, so the
- * answer doesn't tell which apps there are.
+ * No request needs a key (AIA-19, ADR 0021's amendment): an `Authorization` header is ignored.
+ * What names a request's app:
+ * - on a connection where a bridge's challenge for a paired app was just answered, that app;
+ * - at `/mcp/<id>`, the paired app with that id;
+ * - otherwise, {@link McpListenerOptions.unlisted}: any program on this computer.
+ * A paired app that's gone, by either, is "not paired", never unlisted.
  *
- * A caller without a key gets little of the listener's time (S28, #794): at most
+ * A bridge's challenge at {@link PROOF_PATH} is answered with HMAC-SHA256 of its nonce and this
+ * address under the app's server proof, which proves to the bridge that it is Webforge answering
+ * before it sends anything. An app Webforge doesn't have is answered "not paired": with no key, an
+ * app's id grants nothing, so no decoy hides which there are.
+ *
+ * Every caller gets little of the listener's time (S28, #794): at most
  * {@link MAX_CHALLENGES_IN_FLIGHT} challenges in flight (503 beyond), at most
  * {@link MAX_CONNECTIONS} connections, and a request's headers and body must arrive in time.
  *
  * Each app keeps at most {@link MAX_SESSIONS_PER_APP} connections, and one unused for
- * {@link SESSION_IDLE_MS} ends: a client that crashed never ends its own. Nothing of a request is
- * logged.
+ * {@link SESSION_IDLE_MS} ends: a client that crashed never ends its own. Every unlisted caller is
+ * one app, so they share one cap (ADR 0021). Nothing of a request is logged.
  */
 export async function startMcpListener(options: McpListenerOptions): Promise<McpListener> {
   const sessions = new Map<string, Session>();
@@ -143,8 +170,11 @@ export async function startMcpListener(options: McpListenerOptions): Promise<Mcp
   let host = "";
   /** Challenges in flight. */
   let challenges = 0;
-  /** The proof an unknown app's challenge is answered under: no use to anyone. */
-  const decoy = randomBytes(32).toString("base64url");
+  /**
+   * The app each connection's bridge checked, by the challenge answered on it: the bridge sends its
+   * messages on the connection it checked, so they're that app's (AIA-19).
+   */
+  const checked = new WeakMap<Socket, string>();
 
   const endSession = async (id: string) => {
     const session = sessions.get(id);
@@ -178,8 +208,25 @@ export async function startMcpListener(options: McpListenerOptions): Promise<Mcp
     const challenge = challengeSchema.safeParse(read.json);
     if (!challenge.success) return refuse(res, 400);
     const { app, nonce } = challenge.data;
-    const proof = proofFor((await options.proofOf(app)) ?? decoy, host, nonce);
+    const known = await options.proofOf(app);
+    if (known === null) {
+      // A connection checked for another app before is no longer that app's.
+      checked.delete(req.socket);
+      return notPaired(res, options.notPaired);
+    }
+    checked.set(req.socket, app);
+    const proof = proofFor(known, host, nonce);
     res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ proof }));
+  };
+
+  /**
+   * The app `req` is from, or undefined for one that isn't paired: by the id its address `named`,
+   * or the challenge its connection's bridge passed, or else unlisted.
+   */
+  const appFor = async (req: IncomingMessage, named: string | undefined) => {
+    const id = named ?? checked.get(req.socket);
+    if (id === undefined) return options.unlisted;
+    return options.appOf(id);
   };
 
   const handle = async (req: IncomingMessage, res: ServerResponse) => {
@@ -195,10 +242,10 @@ export async function startMcpListener(options: McpListenerOptions): Promise<Mcp
         challenges -= 1;
       }
     }
-    if (path !== MCP_PATH) return refuse(res, 404);
-    const key = BEARER.exec(req.headers.authorization ?? "")?.[1];
-    const app = key === undefined ? undefined : await options.authenticate(key);
-    if (app === undefined) return refuse(res, 401);
+    const named = appIdInPath(path);
+    if (path !== MCP_PATH && named === undefined) return refuse(res, 404);
+    const app = await appFor(req, named);
+    if (app === undefined) return notPaired(res, options.notPaired);
 
     const header = req.headers["mcp-session-id"];
     const sessionId = typeof header === "string" ? header : undefined;
@@ -224,6 +271,7 @@ export async function startMcpListener(options: McpListenerOptions): Promise<Mcp
       onsessioninitialized: (id) => {
         makeRoom(app);
         sessions.set(id, { transport, server, app, lastUsed: now() });
+        options.connected(app);
       },
       onsessionclosed: (id) => endSession(id),
     });

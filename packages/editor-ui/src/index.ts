@@ -49,6 +49,7 @@ export {
 export {
   FormDialog,
   FormPane,
+  type FormSaveReturn,
 } from "./components/form/form-dialog.js";
 export { Form } from "./components/form/form-engine.js";
 export { MultiChoiceField } from "./components/form/form-fields.js";
@@ -95,6 +96,7 @@ export {
   filterForgiving,
 } from "./components/ui/command.js";
 export { ConfirmDialog, type ConfirmDialogProps } from "./components/ui/confirm-dialog.js";
+export { CopyButton } from "./components/ui/copy-button.js";
 export {
   Dialog,
   DialogCancel,
@@ -165,6 +167,7 @@ export {
   MenubarSubTrigger,
   MenubarTrigger,
 } from "./components/ui/menubar.js";
+export { Message } from "./components/ui/message.js";
 export { Picker, type PickerItem } from "./components/ui/picker.js";
 export type { ScreenBox } from "./components/ui/place-card.js";
 export { POPOVER_EDGE_ROOM, PointPopover } from "./components/ui/point-popover.js";
@@ -177,6 +180,10 @@ export {
   type ResizablePanelHandle,
 } from "./components/ui/resizable.js";
 export {
+  /** @public: docs/extending.md, "Strings" */
+  RoomFor,
+} from "./components/ui/room-for.js";
+export {
   type MenuPoint,
   MenuPointTrigger,
   menuPointOf,
@@ -188,10 +195,7 @@ export {
   useRowMenus,
 } from "./components/ui/row-actions.js";
 export { ScrollArea } from "./components/ui/scroll-area.js";
-export {
-  Select,
-  type SelectOption,
-} from "./components/ui/select.js";
+export { Select } from "./components/ui/select.js";
 export { QUIET_ACTION_TOAST, Toaster, toast } from "./components/ui/sonner.js";
 export { Swatch } from "./components/ui/swatch.js";
 export { Tabs, TabsContent, TabsList, TabsTrigger } from "./components/ui/tabs.js";

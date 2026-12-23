@@ -1,24 +1,15 @@
 import type { Page } from "@playwright/test";
-import { themedPageUrl } from "./exported-site.js";
-import { expect, test } from "./test.js";
+import { THEMED_SITE } from "./sites/themed.js";
+import { expect, openSite, test } from "./test.js";
 
-// Forms (3.7, B3, B6) on the themed export (export.setup.ts), which sends to Web3Forms with the
-// site's web address: opened from disk with the network blocked, nothing leaves the computer until
-// a form is sent, and then only to the form service, as a plain HTML POST.
-
-let requests: { url: string; method: string }[] = [];
-
-test.beforeEach(async ({ context }) => {
-  requests = [];
-  await context.route(/^(?!file:)/, async (route) => {
-    requests.push({ url: route.request().url(), method: route.request().method() });
-    await route.abort();
-  });
-});
+// Forms (3.7, B3, B6) on the themed export (sites/themed.ts), which sends to Web3Forms with the
+// site's web address: opened from disk with the network blocked (`outsideRequests`,
+// export/test.ts), nothing leaves the computer until a form is sent, and then only to the form
+// service, as a plain HTML POST.
 
 /** About's Contact form, the consent banner out of its way, filled in. */
 async function filledContactForm(page: Page) {
-  await page.goto(themedPageUrl("about.html"));
+  await openSite(page, THEMED_SITE, "about.html");
   await page
     .getByRole("region", { name: "Cookies" })
     .getByRole("button", { name: "Decline" })
@@ -32,8 +23,9 @@ async function filledContactForm(page: Page) {
 
 test("sends to the service with its own honeypot, and its thank-you page's address (3.7)", async ({
   page,
+  outsideRequests,
 }) => {
-  await page.goto(themedPageUrl("about.html"));
+  await openSite(page, THEMED_SITE, "about.html");
   const form = page.getByRole("form", { name: "Contact form" });
 
   await expect(form).toHaveAttribute("action", "https://api.web3forms.com/submit");
@@ -43,10 +35,10 @@ test("sends to the service with its own honeypot, and its thank-you page's addre
   );
   // Web3Forms' honeypot: a checkbox no visitor sees or reaches.
   await expect(form.locator('input[name="botcheck"]')).toBeHidden();
-  expect(requests).toEqual([]);
+  expect(outsideRequests.seen()).toEqual([]);
 
   // The thank-you page the export made, with the site's Header and Footer.
-  await page.goto(themedPageUrl("thank-you.html"));
+  await openSite(page, THEMED_SITE, "thank-you.html");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Thank you");
   await page.getByRole("link", { name: "Back to the home page" }).click();
   await expect(page).toHaveURL(/\/index\.html$/);
@@ -54,6 +46,7 @@ test("sends to the service with its own honeypot, and its thank-you page's addre
 
 test("holds a form sent in the page's first seconds, then sends it once, at 3 s (B6)", async ({
   page,
+  outsideRequests,
 }) => {
   // The page's clock stands still while the test fills the form, however long that takes.
   // Installed a minute earlier: its clock runs from then, and on a slow runner it had already
@@ -62,7 +55,8 @@ test("holds a form sent in the page's first seconds, then sends it once, at 3 s 
   await page.clock.install({ time: new Date(opened.getTime() - 60_000) });
   await page.clock.pauseAt(opened);
   const form = await filledContactForm(page);
-  const posts = () => requests.filter((request) => request.url.includes("web3forms"));
+  const toService = ({ url }: { readonly url: string }) => url.includes("web3forms");
+  const posts = () => outsideRequests.seen().filter(toService);
 
   // Sent the moment the page opened, as a browser's autofill can: held, and the visitor told.
   await form.getByRole("button", { name: "Send message" }).click();
@@ -76,5 +70,5 @@ test("holds a form sent in the page's first seconds, then sends it once, at 3 s 
   // At 3 s it goes, plainly, to the service, once.
   await page.clock.fastForward(2_000);
   await expect.poll(posts).toEqual([{ url: "https://api.web3forms.com/submit", method: "POST" }]);
-  requests = [];
+  outsideRequests.take(toService);
 });

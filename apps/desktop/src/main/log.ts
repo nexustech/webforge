@@ -68,3 +68,13 @@ export const log = {
 export function logFailure(event: string, error: unknown, context?: LogContext): void {
   log.error(event, { ...context, code: errorCode(error) });
 }
+
+/**
+ * Logs that `event` failed with each of the errors it's given, as {@link logFailure} does: the
+ * `reportRest` of `throwAfter` in main (#2533), whose first error is thrown to the caller.
+ */
+export const logFailures =
+  (event: string) =>
+  (errors: readonly unknown[]): void => {
+    for (const error of errors) logFailure(event, error);
+  };

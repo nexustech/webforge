@@ -1,27 +1,39 @@
+import * as fs from "node:fs/promises";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { describe, expect, it, vi } from "vitest";
 import type { AssistantStatus } from "../../shared/ipc/assistant.js";
+import { createTurns } from "../in-turn.js";
+import type { JsonStoreFiles } from "../json-store.js";
+import { loggedLines } from "../log-capture.test-helper.js";
 import { covers, createAssistantSettings } from "./assistant-settings.js";
 
 const tempDir = tempDirFactory("webforge-assistant-settings-");
 
-/** Settings in a fresh folder at `clock`'s time, with the keys' side recorded. */
-function setUp(clock: { now: Date }) {
+/**
+ * Settings in a fresh folder at `clock`'s time, with the keys' side recorded: their turn is a
+ * real one, as the keys' is. `files` stands in for the disk.
+ */
+function setUp(clock: { now: Date }, files?: JsonStoreFiles) {
   const keys = {
     listed: () => [],
-    leaving: vi.fn(async (_from: unknown) => undefined),
+    turn: createTurns(),
+    forgetKeysOf: vi.fn(async (_from: unknown, _to: unknown) => undefined),
+    leaving: vi.fn(),
     forgetAll: vi.fn(async () => undefined),
   };
   const emit = vi.fn();
+  // What the status is doesn't matter here: that the window was told does.
+  const changed = vi.fn(async () => ({}) as AssistantStatus);
   const settings = createAssistantSettings({
     dir: tempDir(),
     now: () => clock.now,
     keys,
     projectOf: () => undefined,
     emit,
-    changed: vi.fn<() => Promise<AssistantStatus>>(),
+    changed,
+    ...(files === undefined ? {} : { files }),
   });
-  return { settings, keys, emit };
+  return { settings, keys, emit, changed };
 }
 
 describe("the assistant's settings (#2004)", () => {
@@ -44,10 +56,42 @@ describe("the assistant's settings (#2004)", () => {
     await settings.update({ provider: first });
     await settings.update({ provider: first });
     await settings.update({ provider: { kind: "server", baseUrl: "https://other.example/v1" } });
-    expect(keys.leaving.mock.calls).toEqual([[{ kind: "openrouter" }], [first]]);
+    const other = { kind: "server", baseUrl: "https://other.example/v1" } as const;
+    expect(keys.forgetKeysOf.mock.calls).toEqual([
+      [{ kind: "openrouter" }, first],
+      [first, other],
+    ]);
+    expect(keys.leaving).toHaveBeenCalledTimes(2);
 
     await settings.setEnabled(false, 1);
     expect(keys.forgetAll).toHaveBeenCalledTimes(1);
+  });
+
+  it("preselects only for the settings its list was asked for, and only where none is chosen (#2532)", async () => {
+    const { settings } = setUp({ now: new Date(2026, 11, 15) });
+    const model = (id: string) => ({
+      id,
+      name: id,
+      maker: null,
+      tested: true,
+      zdr: true,
+      perReplyUsd: null,
+      pricey: false,
+    });
+    const local = { kind: "lmstudio", baseUrl: "http://localhost:1234/v1" } as const;
+    await settings.update({ provider: local });
+    const asked = { provider: local, allowRetainingModels: false };
+    // A list OpenRouter gave, asked before the change: not this provider's.
+    const openRouter = { provider: { kind: "openrouter" }, allowRetainingModels: false } as const;
+    expect(await settings.preselect(model("openrouter/model"), openRouter)).toBe(false);
+    // One asked while models that may keep requests were allowed, since turned off (AIA-7).
+    const allowing = { ...asked, allowRetainingModels: true };
+    expect(await settings.preselect(model("keeps/model"), allowing)).toBe(false);
+    expect((await settings.read()).model).toBeNull();
+
+    expect(await settings.preselect(model("qwen"), asked)).toBe(true);
+    expect(await settings.preselect(model("llama"), asked)).toBe(false);
+    expect((await settings.read()).model?.id).toBe("qwen");
   });
 });
 
@@ -70,5 +114,95 @@ describe("consent's reach (§4)", () => {
     expect(covers(local, openRouter)).toBe(false);
     expect(covers(local, server("a.example"))).toBe(false);
     expect(covers(null, local)).toBe(false);
+  });
+});
+
+describe("a key the store can't delete (#2533)", () => {
+  const failure = Object.assign(new Error("could not delete assistant/openrouter"), {
+    code: "EACCES",
+  });
+
+  it("turns off all the same: the consent cleared, the window told, then the failure", async () => {
+    const { settings, keys, changed } = setUp({ now: new Date(2026, 11, 15) });
+    await settings.setEnabled(true, 1);
+    changed.mockClear();
+    keys.forgetAll.mockRejectedValueOnce(failure);
+
+    await expect(settings.setEnabled(false, 1)).rejects.toBe(failure);
+    expect(await settings.read()).toMatchObject({ consentVersion: null, consentReach: null });
+    expect(changed).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports the keys' failure, and logs a telling that fails after it by its code", async () => {
+    const lines = loggedLines();
+    const { settings, keys, changed } = setUp({ now: new Date(2026, 11, 15) });
+    keys.forgetAll.mockRejectedValueOnce(failure);
+    changed.mockRejectedValueOnce(new TypeError("status unreadable"));
+
+    await expect(settings.setEnabled(false, 1)).rejects.toBe(failure);
+    expect(lines).toEqual(["Webforge could not finish turning the assistant off (code=TypeError)"]);
+  });
+
+  it("leaves the provider as it was when the old one's key can't be deleted, telling nothing", async () => {
+    const { settings, keys, changed } = setUp({ now: new Date(2026, 11, 15) });
+    keys.forgetKeysOf.mockRejectedValueOnce(failure);
+    const lmStudio = { kind: "lmstudio", baseUrl: "http://localhost:1234/v1" } as const;
+
+    await expect(settings.update({ provider: lmStudio, monthlyLimitUsd: 9 })).rejects.toBe(failure);
+    expect(keys.forgetKeysOf.mock.calls).toEqual([[{ kind: "openrouter" }, lmStudio]]);
+    expect(await settings.read()).toMatchObject({ provider: { kind: "openrouter" }, limitUsd: 5 });
+    expect(keys.leaving).not.toHaveBeenCalled();
+    expect(changed).not.toHaveBeenCalled();
+  });
+
+  it("changes the provider in turn: a second change waits for the first's key to go (#2702)", async () => {
+    const { settings, keys } = setUp({ now: new Date(2026, 11, 15) });
+    const lmStudio = { kind: "lmstudio", baseUrl: "http://localhost:1234/v1" } as const;
+    const server = { kind: "server", baseUrl: "https://models.example/v1" } as const;
+    // OpenRouter's key is still going when a second change, to a server, is asked.
+    let release = () => {};
+    keys.forgetKeysOf.mockImplementationOnce(
+      () => new Promise<undefined>((resolve) => (release = () => resolve(undefined))),
+    );
+    const first = settings.update({ provider: lmStudio });
+    await vi.waitFor(() => expect(keys.forgetKeysOf).toHaveBeenCalledTimes(1));
+    const second = settings.update({ provider: server });
+
+    release();
+    await Promise.all([first, second]);
+    // The second started from where the first left it, and has the last word.
+    expect(keys.forgetKeysOf.mock.calls).toEqual([
+      [{ kind: "openrouter" }, lmStudio],
+      [lmStudio, server],
+    ]);
+    expect((await settings.read()).provider).toEqual(server);
+    expect(keys.leaving).toHaveBeenCalledTimes(2);
+  });
+
+  it("tells the window when the key went but the provider couldn't be written (#2702)", async () => {
+    const unwritten = Object.assign(new Error("could not write assistant.json"), {
+      code: "EACCES",
+    });
+    let failing = false;
+    const files: JsonStoreFiles = {
+      ...fs,
+      rename: async (from, to) => {
+        if (failing) throw unwritten;
+        await fs.rename(from, to);
+      },
+    };
+    const { settings, keys, changed } = setUp({ now: new Date(2026, 11, 15) }, files);
+    const lmStudio = { kind: "lmstudio", baseUrl: "http://localhost:1234/v1" } as const;
+    await settings.setEnabled(true, 1);
+    changed.mockClear();
+    failing = true;
+
+    await expect(settings.update({ provider: lmStudio })).rejects.toBe(unwritten);
+    failing = false;
+    expect(keys.forgetKeysOf.mock.calls).toEqual([[{ kind: "openrouter" }, lmStudio]]);
+    expect((await settings.read()).provider).toEqual({ kind: "openrouter" });
+    // The key has gone, so the window hears the status that stands; the provider's list stays.
+    expect(changed).toHaveBeenCalledTimes(1);
+    expect(keys.leaving).not.toHaveBeenCalled();
   });
 });

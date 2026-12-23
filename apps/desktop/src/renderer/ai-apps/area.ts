@@ -40,7 +40,6 @@ export const aiAppsArea: ShellArea = {
             open,
             mcp: api.mcp,
             copyText: (text) => api.clipboard.copyText(text),
-            copySecret: (secret) => api.clipboard.copySecret(secret),
             notify: (message) => toast.error(message),
             onClose: close,
             // With a site open, as in the editor, an app can work without asking on it (5.35).

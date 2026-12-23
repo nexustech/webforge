@@ -96,6 +96,24 @@ describe("UndoStepsMenu (UX-16)", () => {
     expect(screen.getByText("Undoes 3 steps", { selector: "p" })).toBeTruthy();
   });
 
+  it("shows a step cut short whole in a tooltip as the arrow keys reach it (#2708)", async () => {
+    const { arrow } = setUp(2);
+
+    await userEvent.click(arrow());
+    // The newest step's label cut at the menu's width: a layout happy-dom doesn't draw.
+    const label = screen.getByText("Step 2");
+    Object.defineProperty(label, "scrollWidth", { configurable: true, value: 400 });
+    Object.defineProperty(label, "clientWidth", { configurable: true, value: 200 });
+    await userEvent.keyboard("{ArrowDown}");
+
+    expect(document.activeElement?.textContent).toMatch(/^Step 2/);
+    expect((await screen.findByRole("tooltip")).textContent).toBe("Step 2");
+    // One that fits has none.
+    await userEvent.keyboard("{ArrowDown}");
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+
   it("is off with nothing to undo", () => {
     const { arrow } = setUp(0);
 

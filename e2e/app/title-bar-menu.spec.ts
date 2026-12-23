@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { editor } from "./editor.js";
-import { sizeWindow } from "./fits.js";
+import { fitFaults, fitOf, sizeWindow } from "./fits.js";
 import { reasonlessItems } from "./menu-reasons.js";
 import { closeTitleBarMenus, openTitleBarMenu } from "./menus.js";
 import { expect, test } from "./test.js";
@@ -49,6 +49,15 @@ async function sightIn(item: Locator, menu: Locator): Promise<string> {
   return top >= outer.y && bottom <= outer.y + outer.height
     ? "in sight"
     : `item ${top}–${bottom} px, menu ${outer.y}–${outer.y + outer.height} px`;
+}
+
+/** Presses End in `menu`, then waits until its last item that's on has the focus and is in sight. */
+async function endReachesLastItem(menu: Locator, message?: string): Promise<void> {
+  await menu.getByRole("menuitem").first().focus();
+  await page.keyboard.press("End");
+  const last = menu.locator('[role="menuitem"]:not([data-disabled])').last();
+  await expect(last, message).toBeFocused();
+  await expect.poll(() => sightIn(last, menu), message).toBe("in sight");
 }
 
 /** Opens View and chooses Show or Hide Bottom Panel, which starts View's menu fading out. */
@@ -291,6 +300,29 @@ test("shows View as the zoom fits.ts sets draws it: Reset Interface Zoom at 125%
   await closeTitleBarMenus(page);
 });
 
+test("keeps Edit, with nothing selected, inside the smallest window at 125% and 150% text, scrolling to its last item (#2552)", async ({
+  app,
+}) => {
+  // The issue's acceptance at these sizes: Edit, folded into the Menu button, sits inside the window
+  // and below the title bar, and its last item can be reached (#2552). Here it's capped at the title
+  // bar's edge, a whole device pixel, so the rounding never shows: the check that fails without the
+  // 1 px of room is dialog-fit's round at 1366 × 768 and 125%.
+  const edit = page.getByRole("menu", { name: "Edit" });
+  for (const zoom of [1.25, 1.5]) {
+    await sizeWindow(app, page, { width: 960, height: 600, zoom });
+    await openTitleBarMenu(page, "Edit");
+    // Nothing selected: the element's items are off, each saying why, so the menu is at its tallest.
+    await expect(edit.getByRole("menuitem", { name: /^Copy/ })).toHaveAttribute(
+      "aria-description",
+      "Nothing selected: select an element first.",
+    );
+    const at = `at ${zoom * 100}%`;
+    expect(fitFaults(await fitOf(edit), [2]), at).toEqual([]);
+    await endReachesLastItem(edit, at);
+    await closeTitleBarMenus(page);
+  }
+});
+
 test("lists Edit in its groups, and the site's settings, theme and stylesheet under Site (#1016)", async ({
   app,
 }) => {
@@ -306,11 +338,7 @@ test("lists Edit in its groups, and the site's settings, theme and stylesheet un
   // It ends inside the window and scrolls instead (#1015)…
   await expect.poll(() => bottomOf(edit)).toBeLessThanOrEqual(windowHeight + 1);
   // …so its last item can still be reached, and is shown in it.
-  await edit.getByRole("menuitem").first().focus();
-  await page.keyboard.press("End");
-  const last = edit.locator('[role="menuitem"]:not([data-disabled])').last();
-  await expect(last).toBeFocused();
-  await expect.poll(() => sightIn(last, edit)).toBe("in sight");
+  await endReachesLastItem(edit);
 
   // → opens a submenu, ← closes it; a disabled item there still says why.
   const styleItem = edit.getByRole("menuitem", { name: "Style", exact: true });
@@ -378,11 +406,7 @@ test("lists Edit in its groups, and the site's settings, theme and stylesheet un
   await expect(view.getByRole("menuitem", { name: /^Theme/ })).toHaveCount(0);
   // View too is a row or two taller than the room here: it scrolls to its last item (#1181).
   await expect.poll(() => bottomOf(view)).toBeLessThanOrEqual(windowHeight + 1);
-  await view.getByRole("menuitem").first().focus();
-  await page.keyboard.press("End");
-  const lastOfView = view.locator('[role="menuitem"]:not([data-disabled])').last();
-  await expect(lastOfView).toBeFocused();
-  await expect.poll(() => sightIn(lastOfView, view)).toBe("in sight");
+  await endReachesLastItem(view);
   await view.getByRole("menuitem", { name: "Use Advanced Mode" }).click();
   await closingDone();
   await title("Site").click();

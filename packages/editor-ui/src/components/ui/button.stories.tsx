@@ -129,3 +129,37 @@ export const TitleBarActions: Story = {
     </div>
   ),
 };
+
+/**
+ * Buttons whose labels wrap (#2678), in a column too narrow for them: each grows from its size's
+ * height, a long word with nowhere to break breaks anyway (`overflow-wrap`), and an icon keeps its
+ * size beside the lines. Alignment and width are the caller's: these fill the column, their labels
+ * to the left.
+ */
+export const Wrapping: Story = {
+  render: () => (
+    <ul className="m-0 flex w-56 list-none flex-col gap-1 p-0">
+      <li>
+        <Button wrap className="w-full justify-start text-left">
+          Add a page about the opening hours of the shop
+        </Button>
+      </li>
+      <li>
+        <Button size="sm" variant="outline" wrap className="w-full justify-start text-left">
+          Make the heading of the welcome section shorter and friendlier
+        </Button>
+      </li>
+      <li>
+        <Button size="sm" variant="outline" wrap className="w-full justify-start text-left">
+          Remove “ClaudeCodeOnTheStudioLaptopInTheBackOffice”…
+        </Button>
+      </li>
+      <li>
+        <Button variant="outline" wrap className="w-full justify-start text-left">
+          <FolderOpenIcon className="text-warning" />
+          Open a site from another folder on this computer
+        </Button>
+      </li>
+    </ul>
+  ),
+};

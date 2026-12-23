@@ -6,10 +6,11 @@ import {
   EmptyState,
   Loading,
   RowActions,
+  ScrollArea,
   useMenuDialog,
   useRowMenus,
 } from "@webforge/editor-ui";
-import { formatFileSize, reason, t } from "@webforge/i18n";
+import { formatFacts, formatFileSize, reason, t } from "@webforge/i18n";
 import { VERSION_NAME_MAX } from "@webforge/model";
 import { BrushCleaningIcon, HistoryIcon, InfoIcon, SaveIcon, XIcon } from "lucide-react";
 import { useState } from "react";
@@ -141,8 +142,7 @@ export function VersionHistoryPanel({
           </Button>
         </div>
       ) : null}
-      {/* A plain scroller: ScrollArea's table-like content box would stop long names being cut short. */}
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <ScrollArea className="min-h-0 flex-1">
         <Loading busy={state.status === "loading"} className="items-start p-3 text-xs">
           {t("versionHistory.loading")}
         </Loading>
@@ -189,9 +189,11 @@ export function VersionHistoryPanel({
                   <div className="min-w-0 flex-1 break-words">
                     <p className="m-0 text-xs font-medium">{name}</p>
                     <p className="m-0 text-xs text-muted-foreground">
-                      {versionDate(version, locale)}
-                      {version.reason === "manual" ? null : ` · ${t("versionHistory.automatic")}`}
-                      {version.keptBy === "person" ? ` · ${t("versionHistory.kept")}` : null}
+                      {formatFacts([
+                        versionDate(version, locale),
+                        ...(version.reason === "manual" ? [] : [t("versionHistory.automatic")]),
+                        ...(version.keptBy === "person" ? [t("versionHistory.kept")] : []),
+                      ])}
                     </p>
                     {published === undefined ? null : (
                       <p className="m-0 text-xs text-muted-foreground">{published}</p>
@@ -259,7 +261,7 @@ export function VersionHistoryPanel({
             })}
           </ol>
         )}
-      </div>
+      </ScrollArea>
       {listing !== undefined ? (
         // The space the versions use, and Clean up (P3).
         <div className="flex items-center justify-between gap-2 border-t px-2 py-1.5">

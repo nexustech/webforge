@@ -1,5 +1,13 @@
 import type { components } from "./en/components/index.js";
-import { type MessageKey, type ParamsArg, t } from "./translate.js";
+import type { en } from "./en.js";
+import {
+  type MessageKey,
+  type ParamsArg,
+  type PluralKey,
+  type PluralParamsIn,
+  plural,
+  t,
+} from "./translate.js";
 
 /**
  * Every message that says why a control is off, in a menu, the command box or a disabled
@@ -20,7 +28,7 @@ export const DISABLED_REASON_KEYS = [
   "command.openRecent.isOpen",
   "canvasToolbar.addDevice.full",
   "listToolbar.noItem",
-  "canvas.rename.many",
+  "canvas.rename.several",
   "canvas.rename.inLayers",
   "canvas.rename.inDesign",
   "canvas.rename.inCopy",
@@ -77,7 +85,8 @@ export const DISABLED_REASON_KEYS = [
   "newSite.create.noName",
   "form.held.noName",
   "form.held.nameTaken",
-  "form.held.tooLong",
+  "form.held.tooLong.one",
+  "form.held.tooLong.other",
   "canvasToolbar.addDevice.held.size",
   "canvasToolbar.width.held",
   "link.held.page",
@@ -278,4 +287,23 @@ export function reason<K extends DisabledReasonKey>(
   ...params: ParamsArg<K>
 ): DisabledReasonText {
   return asDisabledReason(t(key, ...params));
+}
+
+/** A plural whose every form is a listed reason: what {@link pluralReason} takes. */
+export type PluralReasonKey = {
+  [B in PluralKey]: `${B}.one` | `${B}.other` extends DisabledReasonKey ? B : never;
+}[PluralKey];
+
+/**
+ * {@link reason} for a count (B10, #1754): `base.one` or `base.other`, as {@link plural} picks
+ * them, both of them listed reasons.
+ *
+ * @example pluralReason("form.held.tooLong", 40, { label: "Name" })
+ */
+export function pluralReason<B extends PluralReasonKey>(
+  base: B,
+  count: number,
+  ...params: PluralParamsIn<typeof en, B>
+): DisabledReasonText {
+  return asDisabledReason(plural(base, count, ...params));
 }

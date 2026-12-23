@@ -61,7 +61,8 @@ export function componentOf(
     return invalid(
       valid.length === 0
         ? `There is no component "${type}". The components query lists them.`
-        : `There is no component "${type}". These go there: ${valid.join(", ")}.`,
+        : // pieces: an answer to an AI app, in English
+          `There is no component "${type}". These go there: ${valid.join(", ")}.`,
     );
   }
   if (offLimits(component)) {

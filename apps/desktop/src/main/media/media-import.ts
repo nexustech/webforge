@@ -1,6 +1,6 @@
 import { type MediaId, type MediaMeta, mediaNameFor, newId } from "@webforge/model";
 import type { MediaImportResult } from "../../shared/ipc-contract.js";
-import type { SessionSite } from "../project-session.js";
+import type { SessionSite } from "../session-site.js";
 import type { ImportFileResult } from "../site/site-media.js";
 
 /**

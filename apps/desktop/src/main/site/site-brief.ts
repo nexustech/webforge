@@ -183,7 +183,6 @@ export function createSiteBriefs(options: SiteBriefsOptions) {
   /** The brief the person is checking now. */
   let shown: number | undefined;
   let nextId = 1;
-  const watched = new WeakSet<object>();
 
   /** What the person decided about brief `id`: kept for the app, and told to any request waiting. */
   const decide = (id: number, outcome: BriefOutcome) => {
@@ -208,6 +207,13 @@ export function createSiteBriefs(options: SiteBriefsOptions) {
   };
 
   return {
+    /**
+     * The window starts loading its page again without having answered: another site opened, or
+     * the window reloaded or opened anew (#2682). The brief shown is declined.
+     */
+    pageLoading(): void {
+      if (shown !== undefined) decide(shown, "declined");
+    },
     register(ipc: Pick<IpcMain, "handle">, isTrustedSender: (senderUrl: string) => boolean): void {
       // `ai`'s one call that isn't ai-ipc.ts's: the window's answer to a brief it was sent.
       registerDomain(
@@ -234,15 +240,6 @@ export function createSiteBriefs(options: SiteBriefsOptions) {
       if (shown !== undefined) return BUSY;
       const target = options.window();
       if (target === undefined || target.webContents.isCrashed()) return NO_WINDOW;
-      if (!watched.has(target.webContents)) {
-        watched.add(target.webContents);
-        // Starting over without having answered: another site opened, or the window reloaded.
-        target.webContents.on("did-start-navigation", (details) => {
-          if (details.isMainFrame && !details.isSameDocument && shown !== undefined) {
-            decide(shown, "declined");
-          }
-        });
-      }
       const id = nextId++;
       const kept: Kept = {
         app,

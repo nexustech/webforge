@@ -1,4 +1,4 @@
-import { type DisabledReasonText, reason, t } from "@webforge/i18n";
+import { type DisabledReasonText, formatFacts, formatList, reason, t } from "@webforge/i18n";
 import { shortened } from "@webforge/model";
 import { ArrowDownIcon, ArrowUpIcon, ChevronRightIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -51,7 +51,7 @@ function shownValue(field: ListItemFieldSpec, value: unknown): string {
       return labelOf(value) ?? "";
     case "multiChoice":
       return Array.isArray(value)
-        ? value.flatMap((choice) => labelOf(choice) ?? []).join(", ")
+        ? formatList(value.flatMap((choice) => labelOf(choice) ?? []))
         : "";
     case "time":
       return typeof value === "string" ? value : "";
@@ -62,7 +62,7 @@ function shownValue(field: ListItemFieldSpec, value: unknown): string {
 
 /**
  * What an item's row shows: its first text, as the user wrote it; without one, its choices and
- * times ("Tue, Wed · 07:00 · 15:00", PH2-13).
+ * times ("Tue and Wed · 07:00 · 15:00", PH2-13).
  */
 function summaryOf(item: ListItem, fields: readonly ListItemFieldSpec[]): string {
   for (const field of fields) {
@@ -71,10 +71,9 @@ function summaryOf(item: ListItem, fields: readonly ListItemFieldSpec[]): string
       return value.trim();
     }
   }
-  return fields
-    .map((field) => shownValue(field, item[field.name]))
-    .filter((shown) => shown !== "")
-    .join(" · ");
+  return formatFacts(
+    fields.map((field) => shownValue(field, item[field.name])).filter((shown) => shown !== ""),
+  );
 }
 
 /** The most characters of a row's name in its buttons' labels, before "…" (#1934). */
@@ -129,8 +128,8 @@ const hasProblems = (problems: ItemProblems | undefined): problems is ItemProble
  * A repeating list (F-ED-6): a row per item with move up, move down and delete, the open item's
  * fields below its row, and Add at the end. Each action is one {@link ListChange}; so is a change
  * to an item's field, whose run of changes (typing) ends with `onCommit` as the field ends it.
- * In a form (2.21, PH2-13), an item's problems show by its fields: the first item with any opens,
- * and a closed one shows its first problem under its row.
+ * In a form (2.21, PH2-13), an item's problems show by its fields: the first item with any opens as
+ * the form shows every problem, and a closed one shows its first problem under its row.
  */
 export function ListField({
   id,
@@ -143,6 +142,7 @@ export function ListField({
   onChange,
   onCommit,
   itemErrors,
+  problemsRevealed,
 }: FieldRendererProps<"list">) {
   // Why its controls are off, while they are: the field's own reason (#2187).
   const off = disabledReason ?? false;
@@ -157,11 +157,14 @@ export function ListField({
   // that took its place, else the one before, else Add.
   const [focusAfterDelete, setFocusAfterDelete] = useState<string | null>(null);
   const root = useRef<HTMLFieldSetElement>(null);
-  // The first item with a problem opens, so its message shows by its field.
+  // The first item with a problem opens as the form shows every problem, so its message shows by
+  // its field. Not as one shows on leaving a field: the click that left it opened something else.
   const firstProblem = items.find((entry) => hasProblems(itemErrors?.[entry.id]))?.id;
-  useEffect(() => {
+  const [revealed, setRevealed] = useState(0);
+  if (problemsRevealed !== undefined && problemsRevealed !== revealed) {
+    setRevealed(problemsRevealed);
     if (firstProblem !== undefined) setOpen({ id: firstProblem });
-  }, [firstProblem]);
+  }
   useEffect(() => {
     if (focusAfterDelete === null) {
       return;
@@ -278,7 +281,14 @@ export function ListField({
                       const subId = `${contentId}-${sub.name}`;
                       const problem = problems?.[sub.name];
                       return (
-                        <div key={sub.name} className="flex flex-col gap-1">
+                        // Which item's field this is, for a form that hears the focus leave it
+                        // (#2617).
+                        <div
+                          key={sub.name}
+                          data-list-item={entry.id}
+                          data-item-field={sub.name}
+                          className="flex flex-col gap-1"
+                        >
                           <label
                             id={`${subId}-label`}
                             htmlFor={subId}

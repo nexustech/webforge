@@ -290,6 +290,7 @@ describe("a field's problems (2.21)", () => {
     it("puts a field's own problem before one about its item, in any order", () => {
       const own = { path: ["allowed", 1, "url"], message: "Too long" };
       expect(itemIssuesOf(list("url"), items, [atItem, own])).toEqual({ b: { url: "Too long" } });
+      expect(itemIssuesOf(list("url"), items, [own, atItem])).toEqual({ b: { url: "Too long" } });
     });
 
     it("shows above the fields when the item has several, as when no field or item matches", () => {

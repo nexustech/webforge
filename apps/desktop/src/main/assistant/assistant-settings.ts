@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { runEachAsync } from "@webforge/errors";
 import { sameJson } from "@webforge/model";
 import { z } from "zod";
 import {
@@ -6,9 +7,11 @@ import {
   type AssistantModel,
   type AssistantStatus,
   MONTHLY_LIMIT_DEFAULT_USD,
+  modelPricesSchema,
 } from "../../shared/ipc/assistant.js";
 import type { AssistantService } from "../assistant-ipc.js";
 import { createJsonStore, type JsonStoreFiles } from "../json-store.js";
+import { logFailures } from "../log.js";
 import { providerOf, settingsOf } from "./assistant-providers.js";
 import { preselected } from "./models.js";
 
@@ -28,6 +31,8 @@ const modelSchema = z.strictObject({
   zdr: z.boolean(),
   perReplyUsd: z.number().nonnegative().nullable(),
   pricey: z.boolean(),
+  /** Kept since #2670: a file from before has none. */
+  pricesUsd: modelPricesSchema.exactOptional(),
 });
 
 const fileSchema = z.strictObject({
@@ -106,13 +111,47 @@ export const emptyFile = (date: Date): AssistantFile => ({
   sites: {},
 });
 
+/**
+ * What a model list is for (#2532): the provider's whole settings, its kind and a local app's or
+ * server's address (`baseUrl`: LM Studio on another port lists other models), and *Allow models
+ * that may keep requests*, which decides which of OpenRouter's are listed. A list asked for one
+ * is kept, and preselects, only while the settings are still for the same.
+ */
+export type ListFor = Pick<AssistantFile, "provider" | "allowRetainingModels">;
+
+/** What a list asked now would be for. */
+export const listFor = ({ provider, allowRetainingModels }: AssistantFile): ListFor => ({
+  provider,
+  allowRetainingModels,
+});
+
 /** What the settings ask of the keys: the models last listed, and letting keys go. */
 export type KeysForSettings = {
-  /** The models last listed, for `update({ modelId })` to keep the chosen one's details. */
+  /**
+   * The models last listed for the provider chosen now, for `update({ modelId })` to keep the
+   * chosen one's details.
+   */
   listed(): readonly AssistantModel[];
-  /** The provider was `from` and is now another: a key given for its address alone goes. */
-  leaving(from: AssistantFile["provider"]): Promise<void>;
-  /** *Turn off*: ends any sign-in and deletes every kind's key. */
+  /**
+   * Runs `work` in the keys' turn: no key is kept while it runs (#2702). A change of provider and
+   * turning off run in it, from reading the file to writing it, so a key checked meanwhile is kept
+   * for what it was given for or not at all. Nothing in `work` awaits a call that takes the turn
+   * (`setKey`, `signIn`, `update`, `setEnabled`): it would wait on itself (`in-turn.ts`).
+   * Telling the window is done after it.
+   */
+  turn<T>(work: () => Promise<T>): Promise<T>;
+  /**
+   * The provider is about to change from `from` to `to`, in the turn: a key given for either's
+   * address alone is deleted first, so it never goes to another address (#2533, #2702). Rejects
+   * when the store can't delete it.
+   */
+  forgetKeysOf(from: AssistantFile["provider"], to: AssistantFile["provider"]): Promise<void>;
+  /** The provider has just changed: the old one's list goes, at once (#2532). */
+  leaving(): void;
+  /**
+   * *Turn off*, in the turn: ends any sign-in, then tries every kind's key and rejects with the
+   * first failure. A key asked for before it is never kept after it (#2702).
+   */
   forgetAll(): Promise<void>;
 };
 
@@ -137,8 +176,11 @@ export type AssistantSettings = Pick<
   addCost(usd: number): Promise<AssistantStatus["month"]>;
   /** The file, with last month's spend let go. */
   read(): Promise<AssistantFile>;
-  /** Chooses `model` where none is chosen yet: a first list's tested default (§2). */
-  preselect(model: AssistantModel): Promise<void>;
+  /**
+   * Chooses `model` where none is chosen yet and the settings are still for what its list was
+   * (`asked`): a first list's tested default (§2). Whether it was chosen.
+   */
+  preselect(model: AssistantModel, asked: ListFor): Promise<boolean>;
 };
 
 /** The assistant's settings, in `options.dir`'s `assistant.json`. */
@@ -159,21 +201,61 @@ export function createAssistantSettings(options: AssistantSettingsOptions): Assi
   const write = async (change: (file: AssistantFile) => AssistantFile) => {
     await store.update((file) => change(current(file)));
   };
+  /**
+   * Tells the window the status that stands, and gives it; with `failed`, throws the first after
+   * telling (#2533), the rest, and a telling that fails after them, logged under `event`.
+   */
+  const changedAfter = async (
+    failed: readonly unknown[],
+    event: string,
+  ): Promise<AssistantStatus> => {
+    if (failed.length === 0) return options.changed();
+    const errors = [...failed];
+    await options.changed().catch((error: unknown) => {
+      errors.push(error);
+    });
+    // `throwAfter`'s rule, written out: its `void` wouldn't tell TypeScript that it threw.
+    const [first, ...rest] = errors;
+    logFailures(event)(rest);
+    throw first;
+  };
   /** Whether the models last listed say `id` keeps no requests: unknown counts as no. */
   const isZdr = (id: string): boolean =>
     options.keys.listed().find((each) => each.id === id)?.zdr === true;
 
   return {
     read,
-    preselect: (model) => write((file) => (file.model === null ? { ...file, model } : file)),
+    preselect: async (model, asked) => {
+      let chosen = false;
+      // Checked as it's written: settings changed since the list was asked keep their own choice.
+      await write((file) => {
+        chosen = file.model === null && sameJson(listFor(file), asked);
+        return chosen ? { ...file, model } : file;
+      });
+      return chosen;
+    },
     setEnabled: async (enabled, version) => {
       if (enabled) {
-        // The consent covers where requests go now: the wording the person saw named it.
-        await write((file) => ({ ...file, consentVersion: version, consentReach: reachOf(file) }));
+        // The consent covers where requests go now: the wording the person saw named it. Written in
+        // the keys' turn, so a turn-off asked just before can't clear it after (#2702).
+        await options.keys.turn(() =>
+          write((file) => ({ ...file, consentVersion: version, consentReach: reachOf(file) })),
+        );
       } else {
-        // Turn off: the keys go from this computer; the sites' answers name no secret, and stay.
-        await options.keys.forgetAll();
-        await write((file) => ({ ...file, consentVersion: null, consentReach: null }));
+        // Turn off: the keys go from this computer; the sites' answers name no secret, and stay. A
+        // key the store can't delete doesn't keep the assistant on (#2533): the consent is cleared
+        // and the window hears it's off before the failure is reported. Both run in the keys'
+        // turn, so a key checked meanwhile isn't kept after them (#2702).
+        const errors = await options.keys.turn(() =>
+          runEachAsync(
+            [
+              () => options.keys.forgetAll(),
+              () => write((file) => ({ ...file, consentVersion: null, consentReach: null })),
+            ],
+            (step) => step(),
+          ),
+        );
+        return changedAfter(errors, "Webforge could not finish turning the assistant off");
       }
       return options.changed();
     },
@@ -190,41 +272,57 @@ export function createAssistantSettings(options: AssistantSettingsOptions): Assi
               perReplyUsd: null,
               pricey: false,
             });
-      let left: AssistantFile["provider"] | null = null;
-      await write((file) => {
-        let next = { ...file };
-        if (settings.provider !== undefined) {
-          const provider = settingsOf(settings.provider);
-          // Another provider's models aren't this one's: the choice starts again.
-          if (!sameJson(provider, file.provider)) {
-            next = { ...next, provider, model: null };
-            left = file.provider;
+      // A key given for a server's address alone is deleted before the provider changes from it,
+      // so it never goes to another address (#2533). The provider is read, the key deleted and the
+      // file written in the keys' turn, so no key being checked is kept in between (#2702).
+      const asked = settings.provider === undefined ? undefined : settingsOf(settings.provider);
+      /** The provider changing to, once the keys that mustn't follow it have gone. */
+      let moving: AssistantFile["provider"] | undefined;
+      try {
+        await options.keys.turn(async () => {
+          const from = asked === undefined ? undefined : (await read()).provider;
+          if (asked !== undefined && from !== undefined && !sameJson(asked, from)) {
+            await options.keys.forgetKeysOf(from, asked);
+            moving = asked;
           }
-        }
-        if (model !== undefined) next = { ...next, model };
-        if (settings.monthlyLimitUsd !== undefined)
-          next = { ...next, limitUsd: settings.monthlyLimitUsd };
-        if (settings.reviewBeforeApplying !== undefined) {
-          next = { ...next, reviewBeforeApplying: settings.reviewBeforeApplying };
-        }
-        if (settings.allowRetainingModels !== undefined) {
-          next = { ...next, allowRetainingModels: settings.allowRetainingModels };
-        }
-        // Off, no request goes to a model that may keep it (AIA-7): an OpenRouter model not listed
-        // as ZDR, or not listed at all, gives way to the tested default if that's ZDR, or to none.
-        if (
-          settings.allowRetainingModels === false &&
-          providerOf(next.provider).listsZdr &&
-          next.model !== null &&
-          !isZdr(next.model.id)
-        ) {
-          const first = preselected(options.keys.listed());
-          next = { ...next, model: first?.zdr === true ? first : null };
-        }
-        return next;
-      });
-      // The keys let go of one given for the old provider's address alone.
-      if (left !== null) await options.keys.leaving(left);
+          await write((file) => {
+            let next = { ...file };
+            // Another provider's models aren't this one's: the choice starts again.
+            if (moving !== undefined) next = { ...next, provider: moving, model: null };
+            if (model !== undefined) next = { ...next, model };
+            if (settings.monthlyLimitUsd !== undefined)
+              next = { ...next, limitUsd: settings.monthlyLimitUsd };
+            if (settings.reviewBeforeApplying !== undefined) {
+              next = { ...next, reviewBeforeApplying: settings.reviewBeforeApplying };
+            }
+            if (settings.allowRetainingModels !== undefined) {
+              next = { ...next, allowRetainingModels: settings.allowRetainingModels };
+            }
+            // Off, no request goes to a model that may keep it (AIA-7): an OpenRouter model not
+            // listed as ZDR, or not listed at all, gives way to the tested default if that's ZDR,
+            // or to none.
+            if (
+              settings.allowRetainingModels === false &&
+              providerOf(next.provider).listsZdr &&
+              next.model !== null &&
+              !isZdr(next.model.id)
+            ) {
+              const first = preselected(options.keys.listed());
+              next = { ...next, model: first?.zdr === true ? first : null };
+            }
+            return next;
+          });
+          // The old provider's list goes straight after the write, with nothing awaited between
+          // (#2532).
+          if (moving !== undefined) options.keys.leaving();
+        });
+      } catch (error) {
+        // A key the store can't delete leaves everything as it was, and the call fails: the window
+        // has nothing to hear. Once the keys have gone, a write that fails leaves the provider as
+        // it was, without its key: the window hears so (#2702).
+        if (moving === undefined) throw error;
+        return changedAfter([error], "Webforge could not finish changing the assistant's provider");
+      }
       return options.changed();
     },
     siteConsent: async (session) => {

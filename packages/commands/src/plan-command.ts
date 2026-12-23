@@ -1,4 +1,4 @@
-import { plural, t } from "@webforge/i18n";
+import { formatList, plural, t } from "@webforge/i18n";
 import { type PageId, type SiteDoc, shortened } from "@webforge/model";
 import { themeContrast } from "@webforge/themes";
 import { produce } from "immer";
@@ -71,16 +71,16 @@ function described(summary: PlanSummary, switches: readonly string[]): string {
       .slice(0, MOST_LISTED)
       .map((name) => t("history.namedItem", { name: shortTitle(name) }));
     const more = all.length - shown.length;
-    return more > 0
-      ? `${shown.join(", ")} ${t("ai.plan.more", { count: more })}`
-      : shown.join(", ");
+    return formatList(shown, { more });
   };
   const changes: string[] = [];
   if (summary.pagesAdded.length > 0) {
-    changes.push(t("ai.plan.pagesAdded", { pages: list(summary.pagesAdded) }));
+    const pages = list(summary.pagesAdded);
+    changes.push(plural("ai.plan.pagesAdded", summary.pagesAdded.length, { pages }));
   }
   if (summary.pagesRemoved.length > 0) {
-    changes.push(t("ai.plan.pagesRemoved", { pages: list(summary.pagesRemoved) }));
+    const pages = list(summary.pagesRemoved);
+    changes.push(plural("ai.plan.pagesRemoved", summary.pagesRemoved.length, { pages }));
   }
   for (const { from, to } of summary.pagesRenamed.slice(0, MOST_LISTED)) {
     changes.push(t("ai.plan.pageRenamed", { from: shortTitle(from), to: shortTitle(to) }));
@@ -89,7 +89,8 @@ function described(summary: PlanSummary, switches: readonly string[]): string {
     changes.push(plural("ai.plan.moreRenamed", summary.pagesRenamed.length - MOST_LISTED));
   }
   if (summary.pagesMoved.size > 0) {
-    changes.push(t("ai.plan.pagesMoved", { pages: list(summary.pagesMoved) }));
+    const pages = list(summary.pagesMoved);
+    changes.push(plural("ai.plan.pagesMoved", summary.pagesMoved.size, { pages }));
   }
   if (summary.pagesSet.size > 0) {
     changes.push(t("ai.plan.pageSettings", { pages: list(summary.pagesSet) }));
@@ -131,6 +132,7 @@ function described(summary: PlanSummary, switches: readonly string[]): string {
 export function planCommand(commands: Readonly<Record<string, CommandDef>>): CommandDef {
   const names = Object.keys(commands);
   return defineCommand({
+    // pieces: a tool's description for an AI app, in English
     description: `Runs a titled list of commands as one change: one question for the person, with a summary of everything it does, then one undo step named after the title ("Build the Rapidfix site"), a version saved before it. Every command is checked first, each against the site as the ones before it leave it; if any fails, nothing changes and the answer says which. Use it for a build of more than a few edits. Each command takes what it takes on its own (${names.join(", ")}); a plan holds no plan. New ids from addPage and addNode aren't known before it runs: add a page and fill it in two plans. If the person hasn't answered within about 25 seconds, it answers waiting with a changeId: ask changeStatus with it a little later, rather than sending the plan again.`,
     /**
      * No version of its own before it (S26, AIB-6 amended): a plan always asks, and the person's

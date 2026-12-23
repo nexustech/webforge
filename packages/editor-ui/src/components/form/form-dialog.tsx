@@ -19,6 +19,14 @@ import { Form } from "./form-engine.js";
 import type { FormSpec, FormValues } from "./form-spec.js";
 import { heldTooLong, useForm } from "./use-form.js";
 
+/**
+ * What a form's save returns: nothing, or a promise the form holds its Save on until it settles
+ * (#2522). Written once, for the form dialog and every form that hands its save on to it. `void`,
+ * not `undefined`: the dialogs pass on their own saves, which return `void`.
+ */
+// biome-ignore lint/suspicious/noConfusingVoidType: a callback's return, used only if a promise.
+export type FormSaveReturn = void | Promise<unknown>;
+
 /** Props of {@link FormDialog}. */
 export type FormDialogProps<V extends FormValues, Out> = {
   readonly open: boolean;
@@ -53,10 +61,7 @@ export type FormDialogProps<V extends FormValues, Out> = {
    * either way, another Save does nothing, and after a second Save shows it's busy (#2522). A
    * rejection only frees Save: it's said and logged by whoever returned the promise, never here.
    */
-  readonly onSave: (
-    output: Out,
-    changed: { readonly groups: readonly string[] },
-  ) => void | Promise<unknown>;
+  readonly onSave: (output: Out, changed: { readonly groups: readonly string[] }) => FormSaveReturn;
   readonly onCancel: () => void;
   /**
    * Why the last Save was refused by what it went to (#1737), such as the publish destinations a

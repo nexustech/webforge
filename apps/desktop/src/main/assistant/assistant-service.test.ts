@@ -1,4 +1,6 @@
-import { readFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { readFileSync, writeFileSync } from "node:fs";
+import * as fs from "node:fs/promises";
 import { join } from "node:path";
 import { scaledTestTimeout, tempDirFactory } from "@webforge/test-utils/vitest";
 import { beforeAll, describe, expect, it, vi } from "vitest";
@@ -7,6 +9,7 @@ import {
   type AssistantEvent,
   type DraftRequest,
 } from "../../shared/ipc/assistant.js";
+import type { JsonStoreFiles } from "../json-store.js";
 import type { ToolClient } from "./assistant-calls.js";
 import { createAssistantService } from "./assistant-service.js";
 
@@ -64,6 +67,27 @@ function openRouter(url: string, init?: RequestInit): Response {
 }
 
 /** A service in a fresh folder, with its keys, sign-in and events in memory. */
+/**
+ * Holds each request `held` picks until `release`, then answers it with `reply`, or as `fetchFn`
+ * would have. Every other request is answered at once.
+ */
+function holdFetch(
+  fetchFn: typeof fetch,
+  held: (url: string) => boolean = () => true,
+  reply?: () => Response,
+) {
+  const answer = vi.mocked(fetchFn).getMockImplementation();
+  const { promise: gate, resolve: release } = Promise.withResolvers<void>();
+  const answered = (url: Parameters<typeof fetch>[0], init?: RequestInit) =>
+    answer === undefined ? new Response("", { status: 500 }) : answer(url, init);
+  vi.mocked(fetchFn).mockImplementation(async (url, init) => {
+    if (!held(String(url))) return answered(url, init);
+    await gate;
+    return reply === undefined ? answered(url, init) : reply();
+  });
+  return release;
+}
+
 function setUp(
   options: {
     project?: string | undefined;
@@ -74,9 +98,17 @@ function setUp(
     tools?: Record<string, (stage: string | undefined) => unknown>;
     /** What saving the safety version comes to: saved, at first. */
     safety?: "saved" | "held" | "failed";
+    /** The settings' folder: another service's, as after a restart. */
+    dir?: string;
+    /** A key the credential store can't delete, as with a locked keychain (#2533). */
+    undeletable?: string;
+    /** The settings' disk: a stand-in that holds a write open (#2702). */
+    files?: JsonStoreFiles;
+    /** Awaited before each key is kept: a keep held part way (#2702). */
+    keeping?: () => Promise<void>;
   } = {},
 ) {
-  const dir = tempDir();
+  const dir = options.dir ?? tempDir();
   const keys = new Map<string, string>();
   const events: AssistantEvent[] = [];
   const opened: string[] = [];
@@ -94,12 +126,16 @@ function setUp(
   const connections = { open: 0 };
   const service = createAssistantService({
     dir,
+    ...(options.files === undefined ? {} : { files: options.files }),
     credentials: {
       get: async (key) => keys.get(key) ?? null,
+      has: async (key) => keys.has(key),
       set: async (key, secret) => {
+        await options.keeping?.();
         keys.set(key, secret);
       },
       delete: async (key) => {
+        if (key === options.undeletable) throw new Error("The keychain is locked");
         keys.delete(key);
       },
     },
@@ -250,6 +286,172 @@ describe("the assistant's service (6.9a, ADR 0026)", () => {
     expect(keys.size).toBe(0);
   });
 
+  it("turns off even when a key can't be deleted: the others go, and the window hears it's off (#2533)", async () => {
+    const { service, keys, events } = setUp({ undeletable: "assistant/openrouter" });
+    await service.setEnabled(true, ASSISTANT_CONSENT_VERSION);
+    await service.signIn("browser");
+    keys.set("assistant/server", "sk-for-a-server");
+
+    await expect(service.setEnabled(false, ASSISTANT_CONSENT_VERSION)).rejects.toThrow("locked");
+    // Settings takes its state from this event: the call's failure is only logged there.
+    expect(events.at(-1)).toMatchObject({ type: "status", status: { enabled: false } });
+    expect((await service.status()).enabled).toBe(false);
+    expect([...keys.keys()]).toEqual(["assistant/openrouter"]);
+  });
+
+  it("stays on a server whose key can't be deleted: the key never goes to another address (#2533)", async () => {
+    const { service, keys, events, fetchFn } = setUp({ undeletable: "assistant/server" });
+    const first = { kind: "server", baseUrl: "https://ai.example.com/v1" } as const;
+    await service.update({ provider: first });
+    keys.set("assistant/server", "sk-for-ai-example");
+    const told = events.length;
+
+    await expect(
+      service.update({ provider: { kind: "server", baseUrl: "https://other.example/v1" } }),
+    ).rejects.toThrow("locked");
+    // Nothing changed, so the window hears nothing, and the key is still the first server's.
+    expect(events).toHaveLength(told);
+    expect((await service.status()).provider).toMatchObject({ ...first, hasKey: true });
+    await service.models();
+    const sent = vi.mocked(fetchFn).mock.calls.map(([url]) => String(url));
+    expect(sent.filter((url) => url.startsWith("https://other.example"))).toEqual([]);
+  });
+
+  describe("a key checked while what it's for changes (#2702)", () => {
+    const a = { kind: "server", baseUrl: "https://a.example/v1" } as const;
+    const b = { kind: "server", baseUrl: "https://b.example/v1" } as const;
+
+    /**
+     * Holds `a`'s key check open until `release`, then takes the key: a key refused after that is
+     * refused for what changed, not by the server.
+     */
+    const holdCheck = (fetchFn: typeof fetch) =>
+      holdFetch(
+        fetchFn,
+        (url) => url === `${a.baseUrl}/models`,
+        () => Response.json({ data: [] }),
+      );
+
+    /** The key, if any, that each request to `base` carried. */
+    const keysSentTo = (fetchFn: typeof fetch, base: string) =>
+      vi
+        .mocked(fetchFn)
+        .mock.calls.filter(([url]) => String(url).startsWith(base))
+        .map(([, init]) => new Headers(init?.headers).get("authorization"));
+
+    it("keeps no key whose check ends after the address changed, and sends it nowhere new", async () => {
+      const { service, keys, fetchFn } = setUp();
+      await service.update({ provider: a });
+      const release = holdCheck(fetchFn);
+      const setting = service.setKey("sk-for-a");
+      await until(() =>
+        expect(fetchFn).toHaveBeenCalledWith(`${a.baseUrl}/models`, expect.anything()),
+      );
+
+      await service.update({ provider: b });
+      release();
+      expect(await setting).toEqual({ status: "failed" });
+      expect(keys.has("assistant/server")).toBe(false);
+      expect((await service.status()).provider).toMatchObject({ ...b, hasKey: false });
+      await service.models();
+      const sent = keysSentTo(fetchFn, b.baseUrl);
+      expect(sent.length).toBeGreaterThan(0);
+      expect(sent.filter((authorization) => authorization !== null)).toEqual([]);
+    });
+
+    it("keeps none whose check ends while the new address is written: it reads the file as written", async () => {
+      // The settings' write to `b` is held open: the old key has gone, and the file still says `a`.
+      // The key's check, read through the settings' own store, waits for the write and sees `b`.
+      const { promise: writing, resolve: write } = Promise.withResolvers<void>();
+      let holding = false;
+      const renamed = Promise.withResolvers<void>();
+      const files: JsonStoreFiles = {
+        ...fs,
+        rename: async (from, to) => {
+          if (holding) {
+            renamed.resolve();
+            await writing;
+          }
+          await fs.rename(from, to);
+        },
+      };
+      const { service, keys, fetchFn } = setUp({ files });
+      await service.update({ provider: a });
+      const release = holdCheck(fetchFn);
+      const setting = service.setKey("sk-for-a");
+      await until(() =>
+        expect(fetchFn).toHaveBeenCalledWith(`${a.baseUrl}/models`, expect.anything()),
+      );
+      holding = true;
+      const changing = service.update({ provider: b });
+      await renamed.promise;
+
+      release();
+      holding = false;
+      write();
+      await changing;
+      expect(await setting).toEqual({ status: "failed" });
+      expect(keys.has("assistant/server")).toBe(false);
+    });
+
+    it("changes the address only once a key being kept is in: it goes with the old address", async () => {
+      // The key is checked and found still for `a`; the change to `b` is asked while it's being
+      // kept. Without the keys' turn, `b` is written and the key lands after, under the name `b`'s
+      // requests read.
+      const { promise: kept, resolve: keep } = Promise.withResolvers<void>();
+      const keeping = Promise.withResolvers<void>();
+      let holding = false;
+      const wroteB = Promise.withResolvers<void>();
+      const files: JsonStoreFiles = {
+        ...fs,
+        rename: async (from, to) => {
+          await fs.rename(from, to);
+          if (holding) wroteB.resolve();
+        },
+      };
+      const { service, keys, fetchFn } = setUp({
+        files,
+        keeping: async () => {
+          keeping.resolve();
+          await kept;
+        },
+      });
+      await service.update({ provider: a });
+      holdCheck(fetchFn)();
+      const setting = service.setKey("sk-for-a");
+      await keeping.promise;
+
+      holding = true;
+      const changing = service.update({ provider: b });
+      // In turn, `b` waits for the key: the pause only ends the wait for a write that won't come.
+      await Promise.race([wroteB.promise, new Promise((resolve) => setTimeout(resolve, 250))]);
+      keep();
+      expect(await setting).toEqual({ status: "signed-in" });
+      await changing;
+      expect(keys.has("assistant/server")).toBe(false);
+      expect((await service.status()).provider).toMatchObject({ ...b, hasKey: false });
+      await service.models();
+      expect(keysSentTo(fetchFn, b.baseUrl).filter((key) => key !== null)).toEqual([]);
+    });
+
+    it("keeps none whose check ends after the assistant was turned off, even if on again", async () => {
+      const { service, keys, fetchFn } = setUp();
+      await service.setEnabled(true, ASSISTANT_CONSENT_VERSION);
+      await service.update({ provider: a });
+      const release = holdCheck(fetchFn);
+      const setting = service.setKey("sk-for-a");
+      await until(() =>
+        expect(fetchFn).toHaveBeenCalledWith(`${a.baseUrl}/models`, expect.anything()),
+      );
+
+      await service.setEnabled(false, ASSISTANT_CONSENT_VERSION);
+      await service.setEnabled(true, ASSISTANT_CONSENT_VERSION);
+      release();
+      expect(await setting).toEqual({ status: "failed" });
+      expect(keys.size).toBe(0);
+    });
+  });
+
   it("checks a pasted key before keeping it", async () => {
     const { service, keys } = setUp();
     expect(await service.setKey("sk-or-v1-bad")).toEqual({ status: "refused" });
@@ -273,6 +475,7 @@ describe("the assistant's service (6.9a, ADR 0026)", () => {
           // 80k tokens in at $3/M, 3k out at $15/M.
           perReplyUsd: 0.285,
           pricey: false,
+          pricesUsd: { prompt: 0.000_003, completion: 0.000_015 },
         },
       ],
     });
@@ -283,6 +486,66 @@ describe("the assistant's service (6.9a, ADR 0026)", () => {
       ["acme/keeps-everything", false],
       ["anthropic/claude-model", true],
     ]);
+  });
+
+  it("gives a cut call's estimate the chosen model's prices, as listed or kept (#2670)", async () => {
+    const pricesUsd = { prompt: 0.000_003, completion: 0.000_015 };
+    const priced = { status: "ok", endpoint: { pricesUsd } };
+    const first = await ready();
+    expect(await first.service.endpoint()).toMatchObject(priced);
+    // Kept with the chosen model: there after a restart, before any list.
+    const kept = setUp({ project: PROJECT, dir: first.dir });
+    await kept.service.signIn("browser");
+    expect(await kept.service.endpoint()).toMatchObject(priced);
+
+    // A model chosen before they were kept has none until its list is read again, then the list's,
+    // without being chosen again.
+    const file = join(first.dir, "assistant.json");
+    const before = JSON.parse(readFileSync(file, "utf8"));
+    delete before.model.pricesUsd;
+    writeFileSync(file, JSON.stringify(before));
+    const old = setUp({ project: PROJECT, dir: first.dir });
+    await old.service.signIn("browser");
+    const unpriced = await old.service.endpoint();
+    expect(unpriced.status === "ok" && unpriced.endpoint).not.toHaveProperty("pricesUsd");
+    await old.service.models();
+    expect(await old.service.endpoint()).toMatchObject(priced);
+  });
+
+  it("keeps no list, and no prices, from one that comes after the provider changed (#2532)", async () => {
+    const { service, fetchFn } = setUp();
+    const release = holdFetch(fetchFn);
+    // OpenRouter's list is slow; meanwhile the person picks LM Studio.
+    const late = service.models();
+    await until(() => expect(fetchFn).toHaveBeenCalled());
+    expect((await service.update({ provider: { kind: "lmstudio" } })).model).toBeNull();
+    release();
+    expect(await late).toMatchObject({ status: "ok" });
+
+    // Nothing of it was chosen, and a model of the same id has none of OpenRouter's details,
+    // so no call to LM Studio is priced at OpenRouter's rates.
+    expect((await service.status()).model).toBeNull();
+    const chosen = await service.update({ modelId: "anthropic/claude-model" });
+    expect(chosen.model).toMatchObject({ name: "anthropic/claude-model", maker: null });
+    const found = await service.endpoint();
+    expect(found.status === "ok" && found.endpoint).not.toHaveProperty("pricesUsd");
+  });
+
+  it("lets the old provider's list go on a change: no details, prices or ZDR from it (#2532)", async () => {
+    const { service } = setUp();
+    await service.update({ allowRetainingModels: true });
+    await service.models();
+    await service.update({ provider: { kind: "lmstudio" } });
+    const chosen = await service.update({ modelId: "anthropic/claude-model" });
+    expect(chosen.model).toMatchObject({ name: "anthropic/claude-model", maker: null });
+    const found = await service.endpoint();
+    expect(found.status === "ok" && found.endpoint).not.toHaveProperty("pricesUsd");
+
+    // Back on OpenRouter before its list is read again: no list says the model keeps nothing, so
+    // turning off models that may keep requests leaves none chosen (AIA-7).
+    await service.update({ provider: { kind: "openrouter" } });
+    await service.update({ modelId: "anthropic/claude-model" });
+    expect((await service.update({ allowRetainingModels: false })).model).toBeNull();
   });
 
   it("turning off models that may keep requests clears one that may (AIA-7)", async () => {
@@ -355,20 +618,30 @@ describe("the assistant's service (6.9a, ADR 0026)", () => {
   it("drafts only after the same checks as a message (#873)", async () => {
     const chat = vi.fn(() => sse({ choices: [{ delta: { content: "Hi" } }] }));
     const { service } = setUp({ project: PROJECT, chat });
-    expect(await service.draft("9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b1a", REWRITE)).toEqual({
+    expect(
+      await service.draft("9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b1a", REWRITE, randomUUID()),
+    ).toEqual({
       status: "no-site",
     });
-    expect(await service.draft(SESSION, REWRITE)).toEqual({ status: "consent-needed" });
+    expect(await service.draft(SESSION, REWRITE, randomUUID())).toEqual({
+      status: "consent-needed",
+    });
     await service.setEnabled(true, ASSISTANT_CONSENT_VERSION);
-    expect(await service.draft(SESSION, REWRITE)).toEqual({ status: "consent-needed" });
+    expect(await service.draft(SESSION, REWRITE, randomUUID())).toEqual({
+      status: "consent-needed",
+    });
     await service.setSiteConsent(SESSION, true);
-    expect(await service.draft(SESSION, REWRITE)).toEqual({ status: "not-signed-in" });
+    expect(await service.draft(SESSION, REWRITE, randomUUID())).toEqual({
+      status: "not-signed-in",
+    });
     await service.signIn("browser");
-    expect(await service.draft(SESSION, REWRITE)).toEqual({ status: "no-model" });
+    expect(await service.draft(SESSION, REWRITE, randomUUID())).toEqual({ status: "no-model" });
     await service.models();
     await service.update({ modelId: "anthropic/claude-model", monthlyLimitUsd: 1 });
     await service.addCost(1.2);
-    expect(await service.draft(SESSION, REWRITE)).toEqual({ status: "limit-reached" });
+    expect(await service.draft(SESSION, REWRITE, randomUUID())).toEqual({
+      status: "limit-reached",
+    });
     expect(chat).not.toHaveBeenCalled();
   });
 
@@ -385,7 +658,7 @@ describe("the assistant's service (6.9a, ADR 0026)", () => {
       },
     });
 
-    expect(await service.draft(SESSION, REWRITE)).toEqual({
+    expect(await service.draft(SESSION, REWRITE, randomUUID())).toEqual({
       status: "ok",
       texts: ["Warm sourdough, baked every morning."],
       costUsd: 0.002,
@@ -410,13 +683,15 @@ describe("the assistant's service (6.9a, ADR 0026)", () => {
           { choices: [], usage: { cost: 0.01 } },
         ),
     });
-    expect(await service.draft(SESSION, BUSINESS)).toEqual({ status: "provider-error" });
+    expect(await service.draft(SESSION, BUSINESS, randomUUID())).toEqual({
+      status: "provider-error",
+    });
     expect((await service.status()).month.spentUsd).toBeCloseTo(0.01);
   });
 
   it("passes on the provider's refusal, as its code (#873)", async () => {
     const { service } = await ready({ chat: () => new Response("", { status: 402 }) });
-    expect(await service.draft(SESSION, REWRITE)).toEqual({ status: "no-credit" });
+    expect(await service.draft(SESSION, REWRITE, randomUUID())).toEqual({ status: "no-credit" });
   });
 
   it("drafts one at a time for a site (#873)", async () => {
@@ -428,13 +703,13 @@ describe("the assistant's service (6.9a, ADR 0026)", () => {
       await until(() => expect(waiting).toHaveLength(1));
       waiting.pop()?.(sse({ choices: [{ delta: { content: text } }] }));
     };
-    const first = service.draft(SESSION, REWRITE);
+    const first = service.draft(SESSION, REWRITE, randomUUID());
     await until(() => expect(waiting).toHaveLength(1));
-    expect(await service.draft(SESSION, REWRITE)).toEqual({ status: "busy" });
+    expect(await service.draft(SESSION, REWRITE, randomUUID())).toEqual({ status: "busy" });
     await answer("Open daily.");
     expect(await first).toMatchObject({ status: "ok", texts: ["Open daily."] });
     // The first has answered: the next may go.
-    const next = service.draft(SESSION, REWRITE);
+    const next = service.draft(SESSION, REWRITE, randomUUID());
     await answer("Open every day.");
     expect(await next).toMatchObject({ status: "ok", texts: ["Open every day."] });
   });
@@ -811,6 +1086,18 @@ describe("Review before applying (6.9e)", () => {
     expect(await service.applyHeld(SESSION, sent.replyId)).toEqual({ status: "nothing-held" });
   });
 
+  it("keeps held changes waiting through a reload, for the reloaded panel to apply (#2671)", async () => {
+    const { service, events } = await ready(editing());
+    await service.update({ reviewBeforeApplying: true });
+    const sent = await service.send(SESSION, "Change the hero", {});
+    if (sent.status !== "sending") throw new Error("not sent");
+    await until(() => expect(events.at(-1)?.type).toBe("reply-done"));
+    // The window reloads: the same opening, its page new.
+    service.endAll();
+    expect((await service.conversation(SESSION))[0]?.held).toHaveLength(1);
+    expect(await service.applyHeld(SESSION, sent.replyId)).toEqual({ status: "applied" });
+  });
+
   it("never keeps held changes past a site switch or another opening of the site", async () => {
     // The person opens another site while the reply works: nothing is held.
     let calls = 0;
@@ -967,6 +1254,39 @@ describe("a question for the person (5.16, OL-1)", () => {
     expect(await service.answer(SESSION, sent.replyId, "call-1", { answer: "Bold" })).toEqual({
       status: "not-asked",
     });
+  });
+
+  it("ends the wait as the page goes, and the reloaded page's own question waits (#2671)", async () => {
+    // Each reply asks first: a model call that ends with the person's message.
+    const chat = (body: Record<string, unknown>) =>
+      (body.messages as { role: string }[]).at(-1)?.role === "user"
+        ? sse(toolCall("askPerson", QUESTION), finished("tool_calls"))
+        : sse({ choices: [{ delta: { content: "Done." } }] }, finished("stop"));
+    const { service, events, cancelled } = await ready({ chat });
+    const ended = await service.send(SESSION, "Make it look more professional", {});
+    if (ended.status !== "sending") throw new Error("not sent");
+    await until(() => expect(events.at(-1)?.type).toBe("question"));
+    // The window reloads, with the question still asked.
+    service.endAll();
+    expect(cancelled.count).toBe(1);
+    await until(() => expect(events.at(-1)).toMatchObject({ type: "reply-done", stop: "stopped" }));
+    expect((await service.conversation(SESSION))[0]).toMatchObject({
+      state: "done",
+      stop: "stopped",
+    });
+
+    const asked = await service.send(SESSION, "Make it look more professional", {});
+    if (asked.status !== "sending") throw new Error("not sent");
+    await until(() =>
+      expect(events.at(-1)).toMatchObject({ type: "question", replyId: asked.replyId }),
+    );
+    expect(await service.answer(SESSION, ended.replyId, "call-1", { answer: "Bold" })).toEqual({
+      status: "not-asked",
+    });
+    expect(await service.answer(SESSION, asked.replyId, "call-1", { answer: "Bold" })).toEqual({
+      status: "answered",
+    });
+    await until(() => expect(events.at(-1)).toMatchObject({ type: "reply-done", stop: "end" }));
   });
 });
 

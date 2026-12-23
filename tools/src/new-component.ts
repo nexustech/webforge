@@ -235,9 +235,9 @@ const STRINGS = "packages/i18n/src/en/components";
 
 /**
  * The component types the catalogue's modules at `root` define: the keys of each family's record
- * (`export const sectionsComponents … = { Hero: hero, … }`).
+ * (`export const heroComponents … = { Hero: hero }`).
  */
-export function catalogueTypes(root: string): Set<string> {
+function catalogueTypes(root: string): Set<string> {
   const types = new Set<string>();
   const folder = join(root, CATALOGUE);
   for (const file of readdirSync(folder)) {

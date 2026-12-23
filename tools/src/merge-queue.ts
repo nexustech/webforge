@@ -76,22 +76,22 @@ export const FAILED_CI_HOLD_MINUTES = 15;
 export const REARM_AFTER_MINUTES = 10;
 
 /** How long a re-arm is remembered, and listed in the Stuck pull requests issue, in hours. */
-export const REARM_MEMORY_HOURS = 24;
+const REARM_MEMORY_HOURS = 24;
 
 /** How the queue waits for a re-armed PR to merge: 18 looks, 10 s apart, three minutes. */
-export const MERGE_WAIT = { tries: 18, pauseMs: 10_000 } as const;
+const MERGE_WAIT = { tries: 18, pauseMs: 10_000 } as const;
 
 /** How often the queue looks at a PR it watches for a hold or a re-arm that isn't due yet. */
-export const WATCH_PAUSE_MS = 60_000;
+const WATCH_PAUSE_MS = 60_000;
 
 /** How long the queue waits before turning auto-merge on a second time, when the first failed. */
-export const REARM_RETRY_MS = 5000;
+const REARM_RETRY_MS = 5000;
 
 /** How the queue waits for an updated branch's new head: 30 looks, 2 s apart. */
-export const HEAD_WAIT = { tries: 30, pauseMs: 2000 } as const;
+const HEAD_WAIT = { tries: 30, pauseMs: 2000 } as const;
 
 /** The pinned issue the `report` job rewrites each hour. */
-export const STUCK_ISSUE = "Stuck pull requests";
+const STUCK_ISSUE = "Stuck pull requests";
 
 /** The CI conclusions the queue skips a PR for: its stream fixes it. */
 const FAILED = new Set(["FAILURE", "TIMED_OUT", "STARTUP_FAILURE"]);
@@ -135,7 +135,7 @@ const rearmSchema = z.object({
 export type Rearm = z.infer<typeof rearmSchema>;
 
 /** A PR the queue can update, and the head it expects to replace. */
-export interface Candidate {
+interface Candidate {
   readonly number: number;
   readonly branch: string;
   readonly head: string;
@@ -422,7 +422,7 @@ function docsOnly(number: number, gh: Gh): boolean {
  * The armed PRs, oldest arming first, with the facts {@link nextMove} needs: each read only where
  * it can matter, to spare the job token's 1,000 calls an hour.
  */
-export function gatherQueue(gh: Gh, ci: (head: string) => CiState): QueuedPr[] {
+function gatherQueue(gh: Gh, ci: (head: string) => CiState): QueuedPr[] {
   const listed = z
     .array(listedPrSchema)
     .parse(
@@ -469,9 +469,7 @@ export function gatherQueue(gh: Gh, ci: (head: string) => CiState): QueuedPr[] {
 }
 
 /** The open Stuck pull requests issue, by title (not search, whose index lags), and its body. */
-export function readStuckIssue(
-  gh: Gh,
-): { readonly number: number; readonly body: string } | undefined {
+function readStuckIssue(gh: Gh): { readonly number: number; readonly body: string } | undefined {
   const issues = z
     .array(issueSchema)
     .parse(
@@ -502,7 +500,7 @@ export interface Io {
 }
 
 /** The real {@link Io}. */
-export const realIo: Io = {
+const realIo: Io = {
   gh: realGh,
   ghWith,
   ciOf: (head) => ciOf(head, realGh),

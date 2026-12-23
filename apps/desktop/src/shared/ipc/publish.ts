@@ -13,6 +13,7 @@ import { z } from "zod";
 import { PUBLISH_FAILURES } from "../export-worker-protocol.js";
 import type { DomainApi } from "../ipc-api.js";
 import type { IpcEvent } from "../ipc-event.js";
+import { whatToFixSchema } from "../what-to-fix.js";
 import { STALE_REASONS, sessionIdSchema, siteFailure } from "./project.js";
 
 /**
@@ -228,10 +229,7 @@ const publishResultSchema = z.discriminatedUnion("status", [
   z.strictObject({
     status: z.literal("failed"),
     reason: z.enum(PUBLISH_FAILURE_REASONS),
-    /** The title of the page to fix, for `reserved-name`. */
-    page: z.string().max(500).optional(),
-    /** The id of the Media image to replace, for `unreadable-image`. */
-    image: z.string().max(500).optional(),
+    ...whatToFixSchema.shape,
   }),
 ]);
 

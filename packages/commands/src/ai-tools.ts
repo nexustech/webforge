@@ -27,6 +27,7 @@ export const EXAMPLES_RULE =
   "write is always an example: flag it.";
 
 /** The theme's Animations values, as an AI writes them. */
+// pieces: a tool's description for an AI app, in English
 const ANIMATION_VALUES = THEME_ANIMATIONS.map((value) => `"${value}"`).join(", ");
 
 /**

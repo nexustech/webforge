@@ -404,6 +404,7 @@ function DeviceRow({
           )}
         >
           {device.label}
+          {/* pieces: a screen reader's pause between the device's name and its state */}
           {device.own ? <span className="sr-only">{`, ${t("editPanel.devices.own")}`}</span> : null}
         </label>
         {device.inEffect ? (

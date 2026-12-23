@@ -45,6 +45,7 @@ describe("one file-size format (#1732, #1775)", () => {
     expect(ownSizeFormat("}).format(bytes / 1_000_000);")).toBe(true);
     expect(ownSizeFormat("const gb = bytes / 1e9;")).toBe(true);
     // Made to fail (#1775): 50 megabytes worked out by hand, beside its bare number.
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: it's source text under test.
     expect(ownSizeFormat("const label = `${50_000_000 / 1e6} megabytes`;")).toBe(true);
   });
 

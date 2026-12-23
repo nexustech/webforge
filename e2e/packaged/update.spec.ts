@@ -131,12 +131,14 @@ async function serve(dir: string): Promise<string> {
 
 /** Starts the installed Webforge with its own user data, and gives its window. */
 async function launch(env: NodeJS.ProcessEnv = {}): Promise<Page> {
-  ({ child, browser } = await startOverCdp(
+  const app = await startOverCdp(
     join(installDir, "Webforge.exe"),
-    [`--user-data-dir=${join(workDir, "user-data")}`],
+    join(workDir, "user-data"),
+    [],
     env,
-  ));
-  return appWindow(browser);
+  );
+  ({ child, browser } = app);
+  return appWindow(app);
 }
 
 type Webforge = {

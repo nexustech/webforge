@@ -469,6 +469,7 @@ const CONTROL_ROLES: ReadonlySet<string> = new Set([
  * Open modal dialogs and menus, which own the keys while they're open: not one closing, still in
  * the page for its animation a moment after its answer (#425 review).
  */
+// pieces: CSS selectors, which are code
 const MODAL = ['[role="dialog"][aria-modal="true"]', '[role="alertdialog"]', '[role="menu"]']
   .map((selector) => `${selector}:not([data-state="closed"])`)
   .join(", ");

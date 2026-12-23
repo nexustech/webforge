@@ -43,6 +43,9 @@
   },
   "linter": {
     "enabled": true,
+    "domains": {
+      "react": "recommended"
+    },
     "rules": {
       "preset": "recommended",
       "a11y": {
@@ -57,6 +60,8 @@
         "useValidAnchor": "error"
       },
       "correctness": {
+        "noComponentHookFactories": "off",
+        "noNestedComponentDefinitions": "error",
         "useExhaustiveDependencies": "error",
         "useHookAtTopLevel": "error",
         "noPrivateImports": "error"
@@ -262,8 +267,8 @@
       "includes": [
         "apps/desktop/src/renderer/**/*.ts",
         "apps/desktop/src/renderer/**/*.tsx",
-        "!**/area.ts",
-        "!**/area.tsx",
+        "!apps/desktop/src/renderer/*/area.ts",
+        "!apps/desktop/src/renderer/*/area.tsx",
         "!**/*.test.ts",
         "!**/*.test.tsx",
         "!**/*.test-helper.ts",

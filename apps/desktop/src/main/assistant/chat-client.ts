@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { AssistantErrorCode } from "../../shared/ipc/assistant.js";
+import type { AssistantErrorCode, ModelPrices } from "../../shared/ipc/assistant.js";
 
 /**
  * The assistant's one model client (6.9a, ADR 0026 §1–§2): OpenAI-compatible Chat Completions,
@@ -41,6 +41,12 @@ export type ChatEndpoint = {
   readonly baseUrl: string;
   /** Sent as `Authorization: Bearer`; none for a local server. */
   readonly key?: string | undefined;
+  /**
+   * How long the server may take to send anything (#2650): set for one on this computer or the
+   * local network, which reads the whole prompt first. Without it, the stall rule's idle limit
+   * ({@link streamChatWithin}).
+   */
+  readonly firstChunkMs?: number | undefined;
   /** OpenRouter: its privacy fields and its title header (ADR 0026 §2). */
   readonly openRouter?:
     | {
@@ -50,6 +56,11 @@ export type ChatEndpoint = {
         readonly allowRetaining: boolean;
       }
     | undefined;
+  /**
+   * The model's price per token, where known: what a call cut part-way is estimated from when
+   * OpenRouter can't say what it billed (#2670).
+   */
+  readonly pricesUsd?: ModelPrices | undefined;
 };
 
 export type ChatRequest = {
@@ -61,6 +72,27 @@ export type ChatRequest = {
   readonly signal?: AbortSignal;
   /** Called for each streamed chunk, text or not: a caller's idle timeout starts again (6.9b). */
   readonly onActivity?: () => void;
+};
+
+/**
+ * What's known of a model call that ended part-way after the server took it (#2670): by Stop or
+ * Cancel, a time limit, or a failure mid-stream. The provider may have billed it all the same.
+ */
+export type CutCall = {
+  /** OpenRouter's generation id, from `X-Generation-Id` or else the first chunk's `id`. */
+  readonly generationId: string | null;
+  /** The cost its usage chunk gave, where that came before the end. */
+  readonly costUsd: number | null;
+  /** Whether any text, tool call or reasoning was streamed. */
+  readonly streamed: boolean;
+  /**
+   * Whether the server ended it, with an error chunk: any other end is one Webforge made (Stop,
+   * Cancel, a time limit, a stream it couldn't read or that broke off), as Cancel ends a call.
+   */
+  readonly serverEnded: boolean;
+  /** What the estimate goes by: the request's length, and the most tokens it asked for. */
+  readonly promptChars: number;
+  readonly maxTokens: number;
 };
 
 /** How the model call ended. */
@@ -78,20 +110,41 @@ export type ChatResult =
         readonly costUsd: number | null;
       };
     }
-  | { readonly status: "aborted"; readonly text: string }
-  | { readonly status: "failed"; readonly error: AssistantErrorCode; readonly httpStatus?: number };
+  | {
+      readonly status: "aborted";
+      readonly text: string;
+      /**
+       * Absent when it ended before the server answered: with no generation to look up, nothing is
+       * counted, though the request may have reached it.
+       */
+      readonly cut?: CutCall;
+    }
+  | {
+      readonly status: "failed";
+      readonly error: AssistantErrorCode;
+      readonly httpStatus?: number;
+      /** Absent when the server refused it, or never answered. */
+      readonly cut?: CutCall;
+    };
 
 /** The most text one reply's streamed chunks may add up to, a guard against a runaway server. */
 const TEXT_MAX_CHARS = 200_000;
 
 /** One streamed chunk: only what the client reads, and anything else a server adds let through. */
 const chunkSchema = z.looseObject({
+  /** OpenRouter's generation id, on each chunk; one it can't use, from another server, ignored. */
+  id: z.string().max(200).nullish().catch(undefined),
   choices: z
     .array(
       z.looseObject({
         delta: z
           .looseObject({
             content: z.string().nullish(),
+            /** A reasoning model's thinking, as OpenRouter and some servers stream it: billed too. */
+            reasoning: z.string().nullish().catch(undefined),
+            reasoning_content: z.string().nullish().catch(undefined),
+            /** Its thinking in pieces, some of them encrypted, as some of OpenRouter's models give it. */
+            reasoning_details: z.array(z.unknown()).nullish().catch(undefined),
             tool_calls: z
               .array(
                 z.looseObject({
@@ -215,12 +268,13 @@ export async function streamChat(
   if (endpoint.key !== undefined && !keySafeAt(endpoint.baseUrl)) {
     return { status: "failed", error: "insecure-server" };
   }
+  const body = JSON.stringify(bodyFor(endpoint, request));
   let response: Response;
   try {
     response = await fetchFn(`${endpoint.baseUrl}/chat/completions`, {
       method: "POST",
       headers: headersFor(endpoint),
-      body: JSON.stringify(bodyFor(endpoint, request)),
+      body,
       signal: request.signal ?? null,
     });
   } catch {
@@ -242,43 +296,69 @@ export async function streamChat(
     completionTokens: 0,
     costUsd: null,
   };
+  // From here the server has the call, and may bill it however it ends (#2670).
+  let generationId = response.headers.get("x-generation-id");
+  let streamed = false;
+  let serverEnded = false;
+  const cut = (): CutCall => ({
+    generationId,
+    costUsd: usage.costUsd,
+    streamed,
+    serverEnded,
+    promptChars: body.length,
+    maxTokens: request.maxTokens,
+  });
+  const failed = (error: AssistantErrorCode): ChatResult => ({
+    status: "failed",
+    error,
+    cut: cut(),
+  });
+  const stopped = (): ChatResult => ({ status: "aborted", text, cut: cut() });
   try {
     for await (const data of sseData(response.body)) {
       // Stop: read nothing more, even from a server that goes on sending. Leaving the loop
       // cancels the stream.
-      if (aborted()) return { status: "aborted", text };
+      if (aborted()) return stopped();
       request.onActivity?.();
       if (data === "[DONE]") break;
       let json: unknown;
       try {
         json = JSON.parse(data);
       } catch {
-        return { status: "failed", error: "provider-error" };
+        return failed("provider-error");
       }
       const chunk = chunkSchema.safeParse(json);
-      if (!chunk.success) return { status: "failed", error: "provider-error" };
-      const { choices, usage: used, error } = chunk.data;
+      if (!chunk.success) return failed("provider-error");
+      const { id, choices, usage: used, error } = chunk.data;
+      if (generationId === null && typeof id === "string" && id !== "") generationId = id;
       if (error !== undefined && error !== null) {
-        const code = typeof error.code === "number" ? errorForStatus(error.code) : "provider-error";
-        return { status: "failed", error: code };
+        serverEnded = true;
+        return failed(
+          typeof error.code === "number" ? errorForStatus(error.code) : "provider-error",
+        );
       }
       for (const choice of choices ?? []) {
         const delta = choice.delta;
+        if (
+          (delta?.reasoning ?? "") !== "" ||
+          (delta?.reasoning_content ?? "") !== "" ||
+          (delta?.reasoning_details ?? []).length > 0
+        ) {
+          streamed = true;
+        }
         if (typeof delta?.content === "string" && delta.content !== "") {
-          if (text.length + delta.content.length > TEXT_MAX_CHARS) {
-            return { status: "failed", error: "provider-error" };
-          }
+          streamed = true;
+          if (text.length + delta.content.length > TEXT_MAX_CHARS) return failed("provider-error");
           text += delta.content;
           onText(delta.content);
         }
         for (const piece of delta?.tool_calls ?? []) {
+          streamed = true;
           const call = calls.get(piece.index) ?? { id: "", name: "", arguments: "" };
           if (typeof piece.id === "string" && piece.id !== "") call.id = piece.id;
           call.name += piece.function?.name ?? "";
           call.arguments += piece.function?.arguments ?? "";
-          if (call.arguments.length > TEXT_MAX_CHARS) {
-            return { status: "failed", error: "provider-error" };
-          }
+          if (call.arguments.length > TEXT_MAX_CHARS) return failed("provider-error");
           calls.set(piece.index, call);
         }
         if (typeof choice.finish_reason === "string") finish = choice.finish_reason;
@@ -292,9 +372,9 @@ export async function streamChat(
       }
     }
   } catch {
-    return aborted() ? { status: "aborted", text } : { status: "failed", error: "offline" };
+    return aborted() ? stopped() : failed("offline");
   }
-  if (aborted()) return { status: "aborted", text };
+  if (aborted()) return stopped();
 
   const toolCalls: ChatToolCall[] = [...calls.entries()]
     .sort(([a], [b]) => a - b)
@@ -304,8 +384,55 @@ export async function streamChat(
       type: "function",
       function: { name: call.name, arguments: call.arguments === "" ? "{}" : call.arguments },
     }));
-  if (toolCalls.some((call) => call.function.name === "")) {
-    return { status: "failed", error: "provider-error" };
-  }
+  if (toolCalls.some((call) => call.function.name === "")) return failed("provider-error");
   return { status: "done", text, toolCalls, finish, usage };
+}
+
+/** How long a model call may send nothing before it's given up on as `offline` (6.9b). */
+export const IDLE_MS = 60_000;
+
+/**
+ * How long a model call may take (#2660): `idleMs`, the stall rule, gives the server
+ * `endpoint.firstChunkMs` (or `idleMs`) to send its first chunk, then `idleMs` between chunks;
+ * `totalMs` limits the whole call.
+ */
+export type CallLimit = { readonly idleMs: number } | { readonly totalMs: number };
+
+/**
+ * {@link streamChat} within `limit`: a call past it ends as `aborted`, as `request.signal` ends
+ * it, and the caller tells the two apart by its own signal. Every streamed chunk starts the idle
+ * time again, text or not: a reasoning model's thinking counts, and so would a server's keep-alive.
+ */
+export async function streamChatWithin(
+  fetchFn: typeof fetch,
+  endpoint: ChatEndpoint,
+  request: ChatRequest & { readonly signal: AbortSignal },
+  onText: (delta: string) => void,
+  limit: CallLimit,
+): Promise<ChatResult> {
+  const over = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const overIn = (ms: number) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => over.abort(), ms);
+  };
+  const idleMs = "idleMs" in limit ? limit.idleMs : undefined;
+  overIn("idleMs" in limit ? (endpoint.firstChunkMs ?? limit.idleMs) : limit.totalMs);
+  try {
+    return await streamChat(
+      fetchFn,
+      endpoint,
+      {
+        ...request,
+        signal: AbortSignal.any([request.signal, over.signal]),
+        onActivity: () => {
+          if (idleMs !== undefined) overIn(idleMs);
+          request.onActivity?.();
+        },
+      },
+      onText,
+    );
+  } finally {
+    clearTimeout(timer);
+  }
 }

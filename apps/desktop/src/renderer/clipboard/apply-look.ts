@@ -343,7 +343,7 @@ function appliedLookLabel(site: SiteDoc, change: LookChange): string {
   const allThere = change.targets.every(
     ({ place }) => place.kind === "design" && place.id === design,
   );
-  return design !== undefined && allThere ? label + inDesign(site, design) : label;
+  return design !== undefined && allThere ? inDesign(site, design, label) : label;
 }
 
 /** The nodes `place` keeps, in `site` (or a draft of it). */

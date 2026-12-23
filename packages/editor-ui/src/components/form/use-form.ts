@@ -1,4 +1,4 @@
-import { type DisabledReasonText, reason, t } from "@webforge/i18n";
+import { type DisabledReasonText, pluralReason, t } from "@webforge/i18n";
 import { sameJson } from "@webforge/model";
 import { useState } from "react";
 import type { FieldKind, FieldSpec, ListChange, ListItem } from "../edit/field-spec.js";
@@ -16,9 +16,10 @@ export type FormState<V extends FormValues, Out> = Pick<FormActions, "validate">
   readonly fields: readonly FormField[];
   /**
    * The problems to show now (UR-3, #1756): those of the fields the person has changed and then
-   * left, as they are now, so each clears as it's corrected; after a Save, all of them, and after
-   * a `validate`, those it counts. Never one on a key of a field still being typed in, nor one of
-   * a field that started wrong and hasn't been changed.
+   * left, a list item's field included (#2617), as they are now, so each clears as it's
+   * corrected; after a Save, all of them, and after a `validate`, those it counts. Never one on a
+   * key of a field still being typed in, nor one of a field that started wrong and hasn't been
+   * changed.
    */
   readonly issues: readonly FormIssue[];
   /** Every problem the values have now, shown or not: why a held Save is off (`holdSave`). */
@@ -32,6 +33,11 @@ export type FormState<V extends FormValues, Out> = Pick<FormActions, "validate">
    * on. Leaving for the dialog's way out isn't leaving it (`Form` doesn't call this then).
    */
   readonly leave: (name: string) => void;
+  /**
+   * The focus has left field `name` of item `id` in list `list` (UR-3, #2617): once the item is new
+   * or that field has been changed, the field's problems show from now on, and those of its item.
+   */
+  readonly leaveItem: (list: string, id: string, name: string) => void;
   /** Checks the values; from now on their problems show as they change. */
   readonly submit: () => FormSubmit<Out>;
   /**
@@ -190,6 +196,16 @@ const namingField = (message: string, label: string) =>
 const fieldKeys = (field: FormField) =>
   (field.path ?? field.name).split(".").filter((part) => part !== "");
 
+/** The position of the item of `field`, a list, that `path` is in or at; undefined outside them. */
+function itemIndexOf(field: FormField, path: readonly PropertyKey[]): number | undefined {
+  if (field.kind !== "list") return undefined;
+  const own = fieldKeys(field);
+  const index = path[own.length];
+  return typeof index === "number" && own.every((part, at) => String(path[at]) === part)
+    ? index
+    : undefined;
+}
+
 /** An item's field that a problem's path names: the item's position, the field's name and label. */
 type ItemFieldAt = { readonly index: number; readonly name: string; readonly label: string };
 
@@ -205,13 +221,9 @@ export function itemFieldAt(
   field: FormField,
   path: readonly PropertyKey[],
 ): ItemFieldAt | undefined {
-  if (field.kind !== "list") return undefined;
-  const own = fieldKeys(field);
-  const index = path[own.length];
-  if (typeof index !== "number" || !own.every((part, at) => String(path[at]) === part)) {
-    return undefined;
-  }
-  const name = path[own.length + 1];
+  const index = itemIndexOf(field, path);
+  if (index === undefined || field.kind !== "list") return undefined;
+  const name = path[fieldKeys(field).length + 1];
   const [only, ...others] = field.itemFields;
   const sub =
     name === undefined
@@ -268,7 +280,7 @@ export function heldTooLong<V extends FormValues>(
   const label = field?.kind === "list" ? itemFieldAt(field, first.path)?.label : field?.label;
   return label === undefined
     ? undefined
-    : reason("form.held.tooLong", { label, max: first.maxLength });
+    : pluralReason("form.held.tooLong", first.maxLength, { label });
 }
 
 /** Whether `field` shows `issue`: as its own, or at an item's field ({@link itemFieldAt}). */
@@ -276,6 +288,28 @@ function shows(field: FormField, values: FormValues, issue: FormIssue): boolean 
   if (issueOf(field, [issue]) !== undefined) return true;
   const at = itemFieldAt(field, issue.path);
   return at !== undefined && itemsOf(values[field.name])[at.index] !== undefined;
+}
+
+/** How an item field the focus has left is kept: by its list, its item's id and its name. */
+const itemFieldKey = (list: string, id: string, name: string) => JSON.stringify([list, id, name]);
+
+/**
+ * Whether `issue` is about an item of `field`, a list, whose field it names has been left
+ * (`leftItems`, #2617). One about the whole item, or a field it doesn't have, counts once any of
+ * the item's fields has been: it shows above the form's fields ({@link unplacedIssues}).
+ */
+function itemLeft(
+  field: FormField,
+  values: FormValues,
+  leftItems: ReadonlySet<string>,
+  issue: FormIssue,
+): boolean {
+  const index = itemIndexOf(field, issue.path);
+  const item = index === undefined ? undefined : itemsOf(values[field.name])[index];
+  if (item === undefined || field.kind !== "list") return false;
+  const at = itemFieldAt(field, issue.path);
+  const names = at === undefined ? field.itemFields.map((sub) => sub.name) : [at.name];
+  return names.some((name) => leftItems.has(itemFieldKey(field.name, item.id, name)));
 }
 
 /**
@@ -357,10 +391,13 @@ export function useForm<V extends FormValues, Out>(
   initial: V,
 ): FormState<V, Out> {
   // `touched`: the fields whose value changed; `left`: those of them the focus has since left.
-  const [{ values, left }, setState] = useState({
+  // `leftItems`: the list items' fields left once changed, or in an item added
+  // ({@link itemFieldKey}).
+  const [{ values, left, leftItems }, setState] = useState({
     values: initial,
     touched: new Set<string>(),
     left: new Set<string>(),
+    leftItems: new Set<string>(),
   });
   const [first] = useState(initial);
   const [attempts, setAttempts] = useState(0);
@@ -374,7 +411,11 @@ export function useForm<V extends FormValues, Out>(
         ? all
         : all.filter(counts.only)
       : all.filter((issue) =>
-          fields.some((field) => left.has(field.name) && issueOf(field, [issue]) !== undefined),
+          fields.some(
+            (field) =>
+              (left.has(field.name) && issueOf(field, [issue]) !== undefined) ||
+              itemLeft(field, values, leftItems, issue),
+          ),
         );
 
   // From the values as they are when the change applies, so changes made together (a link and its
@@ -401,6 +442,21 @@ export function useForm<V extends FormValues, Out>(
         : current,
     );
 
+  // An item field counts as left in an item added since the form opened, whatever it holds: its
+  // empty fields aren't changed, but it is the person's (#2617). In an item it opened with, only
+  // once the field differs from how it opened, found by the item's id, so a move changes nothing.
+  const leaveItem = (list: string, id: string, name: string) =>
+    setState((current) => {
+      const key = itemFieldKey(list, id, name);
+      const now = itemsOf(current.values[list]).find((item) => item.id === id);
+      if (current.leftItems.has(key) || now === undefined) return current;
+      const was = itemsOf(first[list]).find((item) => item.id === id);
+      const changed =
+        was === undefined ||
+        (!(isEmpty(was[name]) && isEmpty(now[name])) && !sameJson(was[name], now[name]));
+      return changed ? { ...current, leftItems: new Set([...current.leftItems, key]) } : current;
+    });
+
   const validate = (only?: (issue: FormIssue) => boolean) => {
     setAttempts(attempts + 1);
     setCounts(only === undefined ? {} : { only });
@@ -426,6 +482,7 @@ export function useForm<V extends FormValues, Out>(
     valid: all.length === 0,
     change,
     leave,
+    leaveItem,
     submit,
     validate,
     attempts,

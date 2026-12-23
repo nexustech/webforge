@@ -7,6 +7,7 @@
   },
   "include": [
     "app",
+    "app-output.ts",
     "export",
     "packaged",
     "perf",

@@ -1,5 +1,5 @@
 import { EditPanel, type GroupAction, useEditorLevel } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { plural, t } from "@webforge/i18n";
 import { menuLinksToSections as linksToSections } from "@webforge/site-components";
 import { type ReactNode, useEffect, useMemo } from "react";
 import type { EditorSession } from "../editor-session.js";
@@ -110,7 +110,7 @@ export function EditPanelHost({
         role="status"
         className="flex h-full items-center justify-center p-4 text-center text-xs text-muted-foreground"
       >
-        {t("editPanel.several", { count: others.length + 1 })}
+        {plural("editPanel.several", others.length + 1)}
       </p>
     );
   }

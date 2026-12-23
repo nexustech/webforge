@@ -37,6 +37,19 @@ describe("sanitizeCustomCode (2.11)", () => {
       '<svg><animate attributeName="href" to="javascript:alert(1)"></animate></svg>',
       "<svg></svg>",
     ],
+    // GHSA-8g6g-w2rq-xcmc (#2762): sanitize-html before 2.18.2 let an attributeName with an extra
+    // colon past its check of SMIL animations. animate and set stay out of the allow-list, so the
+    // element goes whatever the attribute holds.
+    [
+      "an animation naming its link with an extra colon",
+      '<svg><animate attributeName="xlink:href:x" to="javascript:alert(1)"></animate></svg>',
+      "<svg></svg>",
+    ],
+    [
+      "a set naming its link with an extra colon",
+      '<svg><set attributeName="xlink:href:x" to="javascript:alert(1)"></set></svg>',
+      "<svg></svg>",
+    ],
     [
       "a javascript: link with entities and spaces",
       '<a href=" &#106;ava&#x73;cript:alert(1)">x</a>',

@@ -1,5 +1,5 @@
 import type { CanvasEngine } from "@webforge/engine";
-import { t } from "@webforge/i18n";
+import { plural, t } from "@webforge/i18n";
 import type { CollectionId, SharedSectionId } from "@webforge/model";
 import { collectionById, collectionItems, removeNode } from "@webforge/model";
 import {
@@ -69,10 +69,7 @@ function question(
       how === "delete" ? "canvas.sharedSectionDelete.title" : "canvas.sharedSectionCut.title",
       { item, name },
     ),
-    description:
-      copies === 1
-        ? t("canvas.sharedSectionChange.one")
-        : t("canvas.sharedSectionChange.many", { copies }),
+    description: plural("canvas.sharedSectionChange", copies),
     confirm,
     destructive: false,
     skippable: true,
