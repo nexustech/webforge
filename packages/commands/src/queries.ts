@@ -10,7 +10,13 @@ import {
   fieldValueSchema,
   ICON_NAMES_TAKEN,
 } from "@webforge/site-components/catalogue-data";
-import { MOST_CONTRAST_PAIRS, themeContrast } from "@webforge/themes";
+import {
+  FONT_PAIRINGS,
+  MOST_CONTRAST_PAIRS,
+  pairedFonts,
+  THEME_PRESETS,
+  themeContrast,
+} from "@webforge/themes";
 import { z } from "zod";
 import {
   componentDetail,
@@ -27,6 +33,7 @@ import { defineQuery } from "./define.js";
 import { locate, locationSchema, nodesAt } from "./locations.js";
 import { failed, invalid, notFound } from "./plan.js";
 import { nextTheme, themeChanges, themeTokensInput } from "./theme-change.js";
+import { pairingWords, presetWords, themeSettings } from "./theme-words.js";
 
 /** The most icon names one answer lists: a search narrows them (#1250). */
 const ICONS_LISTED = 200;
@@ -286,9 +293,52 @@ export const QUERIES = {
   /** The theme's tokens: colours, fonts, corners, spacing… */
   theme: defineQuery({
     description:
-      "The theme's tokens (colours, fonts, corners, spacing and the rest), as setThemeTokens takes them.",
+      "The theme's tokens (colours, fonts, corners, spacing and the rest), as setThemeTokens takes them: what the site has now. themeSettings says what each one does and the values it takes.",
     input: z.strictObject({}),
     read: (site) => ({ data: site.theme }),
+  }),
+  /** What each theme setting does and takes (#2113), from the one description of them (#2111). */
+  themeSettings: defineQuery({
+    description:
+      "Every setting a theme has, for setThemeTokens: its path in the tokens (spacing, typeScale.<style>.<part>), what it does to the pages, and the values it takes. Settings of a kind (the colours, the text styles) are described once, with what each is for. theme gives what the site has now.",
+    input: z.strictObject({}),
+    read: () => ({ data: themeSettings() }),
+  }),
+  /** The built-in themes and font pairings (#2109), in the words the person chooses them by. */
+  themeChoices: defineQuery({
+    description:
+      "The built-in themes and the tested font pairings to choose from, each with its name, what it's like and who it suits (about): match them to the business and the person's style brief. A theme's id is what switchTheme takes; a pairing's tokens are what setThemeTokens takes as they are, worked out for the site's theme as it is now, so with a switch give switchTheme the pairing's id instead. theme and pairing say which the site has now, if it has one of them.",
+    input: z.strictObject({}),
+    read: (site) => {
+      const { fonts, own, preset } = site.theme;
+      const pairings = FONT_PAIRINGS.map((pairing) => ({
+        pairing,
+        paired: pairedFonts(fonts, pairing),
+      }));
+      const current = pairings.find(
+        ({ paired }) =>
+          paired.heading.family === fonts.heading.family &&
+          paired.body.family === fonts.body.family,
+      );
+      return {
+        data: {
+          // One of the person's own has only its start in common with a built-in one.
+          ...(own === undefined ? { theme: preset } : {}),
+          ...(current === undefined ? {} : { pairing: current.pairing.id }),
+          themes: THEME_PRESETS.map((theme) => ({
+            id: theme.preset,
+            ...presetWords(theme.preset),
+            scheme: theme.scheme,
+          })),
+          pairings: pairings.map(({ pairing: { id }, paired: { accent, ...rest } }) => ({
+            id,
+            ...pairingWords(id),
+            // The accent only where it goes with the headings: one the person chose stays.
+            tokens: { fonts: accent.family === rest.heading.family ? { ...rest, accent } : rest },
+          })),
+        },
+      };
+    },
   }),
   /** A theme change checked, not made (AS-6): what it would change, and what it'd leave hard to read. */
   checkThemeTokens: defineQuery({

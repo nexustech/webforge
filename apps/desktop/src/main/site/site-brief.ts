@@ -1,7 +1,7 @@
 import { isMessageKey, t } from "@webforge/i18n/main";
 import { BUSINESS_KINDS, BUSINESS_TYPES, type BusinessType } from "@webforge/model";
 import { PAGE_RECIPES } from "@webforge/templates";
-import { CURATED_THEMES, THEME_PRESETS } from "@webforge/themes";
+import { CURATED_THEMES, THEME_PRESETS, themeAboutKey, themeNameKey } from "@webforge/themes";
 import type { IpcMain } from "electron";
 import { z } from "zod";
 import { briefStatusSchema } from "../../shared/ai-tools.js";
@@ -39,7 +39,7 @@ const label = (key: string) => (isMessageKey(key) ? t(key) : undefined);
 
 /**
  * What a brief chooses from (4.12a, AIB-5): each business type with its kinds, templates (and
- * their pages) and page recipes; the theme presets; and the curated palettes. The `siteChoices`
+ * their pages) and page recipes; the themes, each with what it's like and who it suits (#2109); and the curated palettes. The `siteChoices`
  * tool, which needs no site open.
  */
 export function siteChoices(templates: readonly BriefTemplate[]) {
@@ -64,7 +64,11 @@ export function siteChoices(templates: readonly BriefTemplate[]) {
         title,
       })),
     })),
-    themes: THEME_PRESETS.map(({ preset }) => preset),
+    themes: THEME_PRESETS.map(({ preset }) => ({
+      id: preset,
+      name: label(themeNameKey(preset)) ?? preset,
+      about: label(themeAboutKey(preset)) ?? "",
+    })),
     palettes: CURATED_THEMES.map(({ preset }) => preset),
   };
 }

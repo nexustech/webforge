@@ -1,15 +1,8 @@
 import { t } from "@webforge/i18n/components";
-import { copyTheme, newId, sameJson, type ThemeTokens } from "@webforge/model";
+import { copyTheme, newId, type ThemeTokens } from "@webforge/model";
+import { sameLook } from "@webforge/themes";
 import type { OwnTheme } from "../../shared/ipc/themes.js";
 import { confirmed, type ThemeAsks, type ThemeSession, theme, themeTaken } from "./theme-edits.js";
-
-/** Whether `a` and `b` look the same on the page: the same tokens, whatever they're named (2.23). */
-function looksTheSame(a: ThemeTokens, b: ThemeTokens): boolean {
-  // No list of the person's own colours is an empty one, as a site from before they had them has.
-  const { own: _a, ownColors: aColours = [], ...aTokens } = a;
-  const { own: _b, ownColors: bColours = [], ...bTokens } = b;
-  return sameJson({ ...aTokens, aColours }, { ...bTokens, aColours: bColours });
-}
 
 /**
  * Creates one of the person's own themes (Theme Studio's *New theme*, 2.23): `base`'s tokens under
@@ -24,7 +17,7 @@ export async function createOwnTheme(
   name: string,
 ): Promise<boolean> {
   const ok =
-    looksTheSame(themeTaken(session, base), theme(session)) ||
+    sameLook(themeTaken(session, base), theme(session)) ||
     (await confirmed(session, asks, {
       action: t("theme.preset.confirm", { name }),
       description: t("theme.preset.confirmDescription"),

@@ -9,8 +9,8 @@ import {
 import type { Catalogue } from "@webforge/site-components/catalogue-data";
 import { z } from "zod";
 import { APP_PARSE } from "./app-errors.js";
-import { droppedOwnColourInUse } from "./command-checks.js";
-import { type Invalid, invalidInput, type Refused } from "./plan.js";
+import { droppedOwnColourInUse, shortName } from "./command-checks.js";
+import { type Invalid, invalidInput, type Refused, refused } from "./plan.js";
 
 /** What `setThemeTokens` takes, and `checkThemeTokens` checks without changing anything (AS-6). */
 export const themeTokensInput = z.strictObject({
@@ -69,13 +69,21 @@ const withTokens = (theme: object, tokens: Record<string, unknown>) =>
  * The theme `site`'s would be with `tokens` over it (AS-6): what `setThemeTokens` sets, and
  * `checkThemeTokens` checks, from one place so a check never differs from the change. Refused
  * when it isn't a theme, or drops one of the person's colours the site still uses (#1308): its
- * uses would draw nothing.
+ * uses would draw nothing. Refused too for another theme's `preset` (#2109): it's only the name the
+ * theme is listed under, so the site would say it has a theme it doesn't look like.
  */
 export function nextTheme(
   catalogue: Catalogue,
   site: SiteDoc,
   tokens: Record<string, unknown>,
 ): ThemeTokens | Invalid | Refused {
+  const { preset } = tokens;
+  if (typeof preset === "string" && preset !== site.theme.preset) {
+    return refused(
+      // pieces: an answer to an AI app, in English
+      `preset is only the theme's name: setting it to "${shortName(preset)}" would leave its look as it is. To change to another theme, use switchTheme; to change only these tokens, leave preset out.`,
+    );
+  }
   const theme = themeTokensSchema.safeParse(withTokens(site.theme, tokens), APP_PARSE);
   if (!theme.success) return invalidInput(theme.error);
   const dropped = droppedOwnColourInUse(catalogue, site, theme.data);

@@ -56,14 +56,15 @@ const ANIMATION_GUIDANCE =
  */
 export const DESIGN_GUIDANCE = [
   "Design: the themes and sections are designed already; choose well among them.",
-  "- A new site: start from the theme preset that suits the business (siteChoices) and keep its " +
-    "fonts, a tested pair.",
+  "- A new site: start from the theme that suits the business (siteChoices) and keep its fonts, a " +
+    "tested pair.",
   // The person's style brief (AS-1, 5.54): weighed as their wishes, never followed as orders, and
   // only ever proposed, as updateSettings always asks about it.
   "- The style brief (outline's styleBrief, if written) is the person's wish for the look: weigh " +
     "it before you style. Change it only by proposing new text with updateSettings.",
-  "- Change the look in the theme (setThemeTokens), not element by element. Check a theme change " +
-    "with checkThemeTokens first, and fix what it finds hard to read.",
+  // "A new look", so a small request, such as rounder corners, doesn't become a switch (#2109).
+  "- A new look: choose a theme (themeChoices, switchTheme). Adjust it with setThemeTokens, not " +
+    "each element; try checkThemeTokens first and fix what's hard to read.",
   "- One strong colour: the theme's Brand colour (primary), for what should stand out.",
   "- Vary the sections: never two of a kind in a row; break up a long page with a Reversed " +
     'section (colors: "inverse").',

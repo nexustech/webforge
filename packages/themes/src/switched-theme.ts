@@ -5,6 +5,7 @@ import {
   OWN_COLORS_MAX,
   type OwnColor,
   type SiteDoc,
+  sameJson,
   type ThemeTokens,
 } from "@webforge/model";
 import { isTokenSetting, keepTokenValue, THEME_SETTINGS } from "./theme-settings.js";
@@ -33,6 +34,14 @@ export function switchedTheme(
   const ownColors = ownColoursOf(site, theme, isColorField);
   if (ownColors.length > 0) theme.ownColors = ownColors;
   return theme;
+}
+
+/** Whether `a` and `b` look the same on the page: the same tokens, whatever they're named (2.23). */
+export function sameLook(a: ThemeTokens, b: ThemeTokens): boolean {
+  // No list of the person's own colours is an empty one, as a site from before they had them has.
+  const { own: _a, ownColors: aColours = [], ...aTokens } = a;
+  const { own: _b, ownColors: bColours = [], ...bTokens } = b;
+  return sameJson(aTokens, bTokens) && sameJson(aColours, bColours);
 }
 
 /**
