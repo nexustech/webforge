@@ -35,9 +35,9 @@ export function t<K extends MainMessageKey>(
  */
 export function refusal<K extends Extract<RefusalKey, MainMessageKey>>(
   key: K,
-  ...[params]: ParamsArgIn<typeof main, K>
+  ...params: ParamsArgIn<typeof main, K>
 ): RefusalText {
-  return app.t(key, params as MessageParams | undefined) as RefusalText;
+  return t(key, ...params) as RefusalText;
 }
 
 /** `@webforge/i18n`'s `template`, for a key of main's catalogue. */

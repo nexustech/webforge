@@ -290,10 +290,13 @@ export function reason<K extends DisabledReasonKey>(
   return asDisabledReason(t(key, ...params));
 }
 
-/** A plural whose every form is a listed reason: what {@link pluralReason} takes. */
-export type PluralReasonKey = {
-  [B in PluralKey]: `${B}.one` | `${B}.other` extends DisabledReasonKey ? B : never;
+/** A plural whose every form is one of `Listed`: a reason's, or a refusal's. */
+type PluralListedKey<Listed extends string> = {
+  [B in PluralKey]: `${B}.one` | `${B}.other` extends Listed ? B : never;
 }[PluralKey];
+
+/** A plural whose every form is a listed reason: what {@link pluralReason} takes. */
+export type PluralReasonKey = PluralListedKey<DisabledReasonKey>;
 
 /**
  * {@link reason} for a count (B10, #1754): `base.one` or `base.other`, as {@link plural} picks
@@ -339,9 +342,7 @@ export function refusal<K extends RefusalKey>(key: K, ...params: ParamsArg<K>): 
 }
 
 /** A plural whose every form is a listed refusal: what {@link pluralRefusal} takes. */
-export type PluralRefusalKey = {
-  [B in PluralKey]: `${B}.one` | `${B}.other` extends RefusalKey ? B : never;
-}[PluralKey];
+export type PluralRefusalKey = PluralListedKey<RefusalKey>;
 
 /**
  * {@link refusal} for a count: `base.one` or `base.other`, as {@link plural} picks them, both of
