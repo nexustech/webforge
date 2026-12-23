@@ -58,9 +58,13 @@ export function fakePublish(listed: ListedDestination[]) {
   } satisfies PublishDialogApi;
 }
 
-/** Netlify's calls that save: {@link MADE} made on request, a test, and a save; each a spy. */
+/**
+ * Netlify's calls that save: {@link MADE} made on request, no sites listed, a test, and a save; each
+ * a spy.
+ */
 export function fakeNetlifySaves() {
   return {
+    sites: vi.fn<NetlifySaveCalls["sites"]>(async () => ({ status: "listed", sites: [] })),
     createSite: vi.fn<NetlifySaveCalls["createSite"]>(async () => ({
       status: "created",
       site: MADE,
