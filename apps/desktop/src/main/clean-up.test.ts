@@ -211,6 +211,27 @@ describe("Clean up while the site is open (4.6)", () => {
       reason: "stale-session",
     });
   });
+
+  it("asks what Undo can bring back only once it may clean up: not for another opening or a read-only site (#2746)", async () => {
+    const keep = vi.spyOn(UndoReach.prototype, "keep");
+    siteFile();
+    await session.open(path);
+    await session.cleanUp("9b2f6c1e-4d3a-4f7b-8e21-5c6d7a8b9c0d");
+    expect(keep).not.toHaveBeenCalled();
+
+    const info = Object.getOwnPropertyDescriptor(ProjectStore.prototype, "info")?.get;
+    const readOnly = vi.spyOn(ProjectStore.prototype, "info", "get").mockImplementation(function (
+      this: ProjectStore,
+    ) {
+      return { ...info?.call(this), readOnly: true };
+    });
+    expect(await session.cleanUp(sessionId())).toEqual({ status: "failed", reason: "read-only" });
+    expect(keep).not.toHaveBeenCalled();
+
+    readOnly.mockRestore();
+    expect((await session.cleanUp(sessionId())).status).not.toBe("failed");
+    expect(keep).toHaveBeenCalledOnce();
+  });
 });
 
 describe("the clean-up as the site closes (A1, #664)", () => {

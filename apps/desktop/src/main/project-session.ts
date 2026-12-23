@@ -208,29 +208,52 @@ export class ProjectSession {
         discard: (prepared) => writer.discard(prepared),
       },
       writerTurn: (work, none) =>
-        this.#gate.run("exclusive", async () => {
-          // Asked once the gate lets it in, not only before (R13b): a hand-off may have come first.
-          const reason = this.#staleFor(sessionId);
-          const path = this.#path;
-          if (reason !== undefined || path === undefined) return none(reason ?? "no-site");
-          if (this.#store?.info.readOnly === true) return none("read-only");
-          // Its own token: an import a close stopped can't clear the mark of the one after it.
-          const writing = {};
-          this.#writing = writing;
-          try {
-            return await work(path, {
+        this.#writerGate(
+          sessionId,
+          (_store, path) =>
+            work(path, {
               ask: async (type, request) => {
                 const outcome = fitted(type, request, await writer.ask(type, request));
                 // What the turn stored, Undo can bring back: a clean-up keeps it while it's open.
                 this.#reach.add(storedHashes(outcome));
                 return outcome;
               },
-            });
-          } finally {
-            if (this.#writing === writing) this.#writing = undefined;
-          }
-        }),
+            }),
+          none,
+        ),
     };
+  }
+
+  /**
+   * Runs `work` with the open site's store and file on the gate's exclusive side, as the storage
+   * writer's turn, marked as writing so a close that can wait no longer stops the writer first
+   * (R13b). `none` for a session that isn't the open site's (`stale-session`), no site open
+   * (`no-site`) or a site the store can't write (`read-only`). An import's turn and Clean up's
+   * share it (#2746).
+   */
+  #writerGate<T>(
+    sessionId: string | undefined,
+    work: (store: ProjectStore, path: string) => Promise<T>,
+    none: (reason: StaleReason | "read-only") => T,
+  ): Promise<T> {
+    return this.#gate.run("exclusive", async () => {
+      // Asked once the gate lets it in, not only before (R13b): a hand-off may have come first.
+      const reason = this.#staleFor(sessionId);
+      const store = this.#store;
+      const path = this.#path;
+      if (reason !== undefined || store === undefined || path === undefined) {
+        return none(reason ?? "no-site");
+      }
+      if (store.info.readOnly) return none("read-only");
+      // Its own token: an import a close stopped can't clear the mark of the one after it.
+      const writing = {};
+      this.#writing = writing;
+      try {
+        return await work(store, path);
+      } finally {
+        if (this.#writing === writing) this.#writing = undefined;
+      }
+    });
   }
 
   /** Why work for opening `sessionId` (any, without one) can't use the open site now, if it can't. */
@@ -442,25 +465,16 @@ export class ProjectSession {
    * done.
    */
   cleanUp(sessionId: string): Promise<CleanUpVersionsResult> {
-    return this.#gate.run("exclusive", async (): Promise<CleanUpVersionsResult> => {
-      // Asked once the gate lets it in, not only before (R13b): a hand-off may have come first.
-      const stale = this.#staleFor(sessionId);
-      const store = this.#store;
-      const path = this.#path;
-      if (stale !== undefined || store === undefined || path === undefined) {
-        return { status: "failed", reason: stale ?? "no-site" };
-      }
-      if (store.info.readOnly) return { status: "failed", reason: "read-only" };
-      const keep = this.#reach.keep(store);
-      if (keep === undefined) return { status: "failed", reason: "unknown" };
-      const writing = {};
-      this.#writing = writing;
-      try {
+    return this.#writerGate<CleanUpVersionsResult>(
+      sessionId,
+      async (store, path) => {
+        // What Undo can bring back, asked only once the gate has let Clean up through.
+        const keep = this.#reach.keep(store);
+        if (keep === undefined) return { status: "failed", reason: "unknown" };
         return await cleanUpOpen(this.#writer, store, path, keep);
-      } finally {
-        if (this.#writing === writing) this.#writing = undefined;
-      }
-    });
+      },
+      (reason) => ({ status: "failed", reason }),
+    );
   }
 
   #readSiteFrom(store: ProjectStore): ReadSiteResult {
