@@ -8,6 +8,7 @@ import {
   pageDocumentId,
   type SiteDoc,
 } from "@webforge/model";
+import { pngHeader } from "@webforge/model/testing";
 import { ProjectStore, SiteFileWriter } from "@webforge/storage";
 import { heroPhoto } from "@webforge/test-utils";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
@@ -27,18 +28,18 @@ let dir: string;
 let path: string;
 let session: ProjectSession;
 
-/** The first bytes of a PNG of `width` × `height`: enough for Media to take it. */
-function pngOf(width: number, height: number): Uint8Array {
-  const bytes = new Uint8Array(4096);
-  bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 73, 72, 68, 82]);
-  const view = new DataView(bytes.buffer);
-  view.setUint32(16, width);
-  view.setUint32(20, height);
-  return bytes;
-}
-
 const SHOP = "shop" as MediaId;
-const PHOTO = pngOf(40, 30);
+const PHOTO = pngHeader(40, 30, 4096);
+
+/** Has every store say it's read-only, as the editor shows a newer format's once it can show one. */
+function storesReadOnly() {
+  const info = Object.getOwnPropertyDescriptor(ProjectStore.prototype, "info")?.get;
+  return vi.spyOn(ProjectStore.prototype, "info", "get").mockImplementation(function (
+    this: ProjectStore,
+  ) {
+    return { ...info?.call(this), readOnly: true };
+  });
+}
 
 /** `site` with an image Media item `id` of `hash`. */
 function withImage(site: SiteDoc, id: MediaId, hash: string): SiteDoc {
@@ -133,7 +134,9 @@ describe("Clean up while the site is open (4.6)", () => {
     siteFile();
     await session.open(path);
     const site = (await session.readSite()) as { readonly site: SiteDoc };
-    const imported = await scoped().importFile("added", "added.png", { data: pngOf(80, 60) });
+    const imported = await scoped().importFile("added", "added.png", {
+      data: pngHeader(80, 60, 4096),
+    });
     if (imported.status !== "stored") throw new Error("not imported");
     const added = withImage(site.site, "added" as MediaId, imported.hash);
     await save(site.site, added);
@@ -143,7 +146,7 @@ describe("Clean up while the site is open (4.6)", () => {
     await save(site.site, added);
 
     expect([...((await scoped().readMedia(imported.hash))?.data ?? [])]).toEqual([
-      ...pngOf(80, 60),
+      ...pngHeader(80, 60, 4096),
     ]);
   });
 
@@ -217,6 +220,25 @@ describe("Clean up while the site is open (4.6)", () => {
       status: "failed",
       reason: "stale-session",
     });
+  });
+
+  it("asks what Undo can bring back only once it may clean up: not for another opening or a read-only site (#2746)", async () => {
+    const keep = vi.spyOn(UndoReach.prototype, "keep");
+    siteFile();
+    await session.open(path);
+    expect(await session.cleanUp("9b2f6c1e-4d3a-4f7b-8e21-5c6d7a8b9c0d")).toEqual({
+      status: "failed",
+      reason: "stale-session",
+    });
+    expect(keep).not.toHaveBeenCalled();
+
+    const readOnly = storesReadOnly();
+    expect(await session.cleanUp(sessionId())).toEqual({ status: "failed", reason: "read-only" });
+    expect(keep).not.toHaveBeenCalled();
+
+    readOnly.mockRestore();
+    expect((await session.cleanUp(sessionId())).status).not.toBe("failed");
+    expect(keep).toHaveBeenCalledOnce();
   });
 });
 
@@ -320,13 +342,7 @@ describe("the clean-up as the site closes (A1, #664)", () => {
   it("leaves a read-only site's file alone as it closes, without logging a failure", async () => {
     const path = join(dir, "site.wforge");
     await session.create(path);
-    // A store the editor shows read-only, as a newer format will be once it can show one.
-    const info = Object.getOwnPropertyDescriptor(ProjectStore.prototype, "info")?.get;
-    vi.spyOn(ProjectStore.prototype, "info", "get").mockImplementation(function (
-      this: ProjectStore,
-    ) {
-      return { ...info?.call(this), readOnly: true };
-    });
+    storesReadOnly();
     // The clean-up a site's close runs on the storage writer (#1992: the store has no collector).
     const cleanUp = vi.spyOn(SiteFileWriter.prototype, "cleanUp");
 

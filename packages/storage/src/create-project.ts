@@ -18,11 +18,11 @@ import {
   INSERT_BLOB,
   insertAssets,
   JSON_MIME,
-  sha256,
   UPSERT_DOCUMENT,
 } from "./connection.js";
 import { stampContent } from "./content-check.js";
 import { StoreWriteError } from "./errors.js";
+import { sha256 } from "./hash.js";
 import { APPLICATION_ID, FORMAT_VERSION, SCHEMA } from "./schema.js";
 import type { CreateStepTimer, NewAsset } from "./store-types.js";
 

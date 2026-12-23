@@ -16,6 +16,7 @@
   "dependencies": {
     "@webforge/help": "workspace:*",
     "@webforge/i18n": "workspace:*",
+    "@webforge/storage": "workspace:*",
     "@webforge/templates": "workspace:*",
     "@webforge/themes": "workspace:*",
     "fflate": "0.8.3",

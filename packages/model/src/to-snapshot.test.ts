@@ -192,6 +192,13 @@ describe("siteToSnapshot", () => {
     expect(siteToSnapshot(asking, new Map()).search?.askNoAiTraining).toBe(true);
   });
 
+  it("never passes the style brief on: it's the person's, for AIs, never the site's (AS-1, 5.54)", () => {
+    const briefed = bakery();
+    const marker = "STYLE-BRIEF-MARKER-5c1e";
+    briefed.settings.general.styleBrief = `Warm and calm. ${marker}`;
+    expect(JSON.stringify(siteToSnapshot(briefed, new Map()))).not.toContain(marker);
+  });
+
   it("falls back to the site description and keeps the 'Page not found' page out of navigation", () => {
     expect(snapshot.pages[0]?.description).toBe("Fresh bread in Hightown");
     expect(snapshot.pages[2]?.hideFromNavigation).toBe(true);

@@ -1,7 +1,7 @@
 import { en } from "./en.js";
 import { lookups, type MessagePart, partsOf } from "./lookup.js";
 
-export { filled, lookups } from "./lookup.js";
+export { filled, formatNumber, lookups } from "./lookup.js";
 
 /**
  * A key of the English message catalogue: the app's own words. The site components' words are in

@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
+import { CutText } from "./cut-text.js";
 import { ScrollArea, ScrollBar } from "./scroll-area.js";
-import { WithTooltip } from "./tooltip.js";
 
 const meta = {
   title: "Base/ScrollArea",
@@ -46,9 +46,7 @@ export const LongRowCutShort: Story = {
       <ol className="p-1">
         {["Added Hero", LONG, "Edited Hero title"].map((step) => (
           <li key={step} className="flex h-6 items-center px-2 text-xs">
-            <WithTooltip tooltip={step} whenCut>
-              <span className="truncate">{step}</span>
-            </WithTooltip>
+            <CutText text={step} />
           </li>
         ))}
       </ol>

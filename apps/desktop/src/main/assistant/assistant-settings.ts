@@ -9,6 +9,7 @@ import {
   MONTHLY_LIMIT_DEFAULT_USD,
   modelPricesSchema,
 } from "../../shared/ipc/assistant.js";
+import { localDay } from "../../shared/local-day.js";
 import type { AssistantService } from "../assistant-ipc.js";
 import { createJsonStore, type JsonStoreFiles } from "../json-store.js";
 import { logFailures } from "../log.js";
@@ -86,8 +87,7 @@ export const covers = (given: ConsentReach | null, now: ConsentReach) =>
     (given.reach === now.reach && (now.reach !== "server" || given.host === now.host)));
 
 /** A calendar month's key in this computer's time zone: `2026-11`. */
-const monthKey = (date: Date) =>
-  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+const monthKey = (date: Date) => localDay(date).slice(0, 7);
 
 /** The month's spend and limit, as the status gives them. */
 export const monthOf = (file: AssistantFile): AssistantStatus["month"] => ({
