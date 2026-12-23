@@ -32,7 +32,6 @@ export {
   givenItemName,
   itemInSentence,
   itemKind,
-  labelInSentence,
   quotedName,
 } from "./component-label.js";
 // What a field may hold (#667), the rule the editor uses too, and the icon names it takes (#1251).

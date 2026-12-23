@@ -19,7 +19,7 @@ export function componentLabel(components: Named, type: string): string {
  * be shown", in lower case, where a component's own label, a name, stays as it is ("Deleted
  * Heading").
  */
-export function labelInSentence(label: string): string {
+function labelInSentence(label: string): string {
   return label === t("canvas.cantShow.name") ? t("canvas.cantShow.inSentence") : label;
 }
 
