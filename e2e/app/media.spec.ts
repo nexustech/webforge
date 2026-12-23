@@ -314,9 +314,13 @@ test.describe(() => {
     // Its thumbnail, where the focal point is set, is the shape the canvas shows it at.
     const shape = (image: HTMLImageElement) => [image.naturalWidth, image.naturalHeight];
     await expect.poll(() => item.locator("img").evaluate(shape)).toEqual([320, 512]);
+    // The canvas gives its own `sizes`, so only its shape is the original's: 1000 × 1600.
     await expect
-      .poll(() => editor(page).canvas.locator("img").evaluate(shape))
-      .toEqual([1000, 1600]);
+      .poll(async () => {
+        const [width = 0, height = 0] = await editor(page).canvas.locator("img").evaluate(shape);
+        return Math.round((height / width) * 100);
+      })
+      .toBe(160);
 
     const photoPath = join(folder, "Shop front.jpg");
     writeFileSync(photoPath, turned);

@@ -48,4 +48,4 @@ Files show their type and size, such as "Word file, 820 KB". To offer one on you
 
 When you export, {appName} makes each image in modern sizes for phones, tablets and computers. Each has a copy that older browsers can show. Images load as visitors scroll to them, so pages open quickly. Images and files that no page uses are left out.
 
-A photo from a phone is shown the way up it was taken, in {appName} and on your website.
+An image taken with a phone is shown the way up it was taken, in {appName} and on your website.
