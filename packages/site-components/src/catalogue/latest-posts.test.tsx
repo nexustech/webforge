@@ -97,6 +97,25 @@ describe("Latest posts (6.10b)", () => {
     }
   });
 
+  it("asks for as wide a file as a very wide picture shows, cut to a card (#2558)", () => {
+    // 3:1 in a 3:2 card, so twice the card's width.
+    const image: RenderContext["image"] = () => ({
+      src: "wide.jpg",
+      alt: "",
+      width: 1920,
+      height: 640,
+      sources: [],
+      fallback: { type: "image/jpeg", srcset: "wide.jpg 1920w" },
+    });
+
+    expect(render({ contentWidth: "wide" }, { image })).toContain(
+      'sizes="(min-width: 1024px) 768px, (min-width: 640px) 100vw, 200vw"',
+    );
+    expect(render({ contentWidth: "full" }, { image })).toContain(
+      'sizes="(min-width: 1024px) 66vw, (min-width: 640px) 100vw, 200vw"',
+    );
+  });
+
   it("leaves out what its options turn off, and lists titles as a list", () => {
     const html = render({
       count: "6",

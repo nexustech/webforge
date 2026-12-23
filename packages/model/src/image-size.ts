@@ -31,33 +31,49 @@ const JPEG_FRAME_MARKERS = new Set([
   0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf,
 ]);
 
+/** What an APP1 segment starts with when it holds EXIF: "Exif" and two zeros. */
+const EXIF_SIGNATURE = [0x45, 0x78, 0x69, 0x66, 0, 0];
+
 /**
- * Whether a JPEG segment's EXIF says the photo is shown a quarter turn from how it's stored (its
- * orientation is 5 to 8), so its width and height swap; not for an EXIF it can't read, and
- * `undefined` for a segment that isn't EXIF. Read from its first directory, which holds the
- * photo's own tags; nothing past the segment is read, whatever its offsets and counts claim. As
- * lenient as jSquash's reader, which turns the pixels: it doesn't check the tag's type or count.
+ * Whether the EXIF in a JPEG segment's data, from `start` to `end`, says the photo is shown a
+ * quarter turn from how it's stored (its orientation is 5 to 8), so its width and height swap;
+ * `undefined` for a segment that isn't EXIF or gives no orientation, so a later one may. Read from
+ * its first directory, which holds the photo's own tags; nothing past the segment is read, whatever
+ * its offsets and counts claim. As lenient as jSquash's reader, which turns the pixels: it doesn't
+ * check the tag's type or count. Read in place: a crafted file can hold millions of segments, and a
+ * view of each would hold the app up for seconds.
  */
-function quarterTurned(segment: Uint8Array): boolean | undefined {
-  if (String.fromCharCode(...segment.subarray(0, 6)) !== "Exif\0\0") return undefined;
-  const tiff = segment.subarray(6);
-  const littleEndian = u16(tiff, 0) === 0x4949; // "II"; "MM" is big-endian.
-  if (!littleEndian && u16(tiff, 0) !== 0x4d4d) return false;
-  const view = new DataView(tiff.buffer, tiff.byteOffset, tiff.byteLength);
-  if (view.byteLength < 8 || view.getUint16(2, littleEndian) !== 42) return false;
-  const directory = view.getUint32(4, littleEndian);
-  if (directory + 2 > view.byteLength) return false;
-  const count = view.getUint16(directory, littleEndian);
+function quarterTurned(bytes: Uint8Array, start: number, end: number): boolean | undefined {
+  const tiff = start + EXIF_SIGNATURE.length;
+  if (tiff + 8 > end) return undefined;
+  for (let index = 0; index < EXIF_SIGNATURE.length; index += 1) {
+    if (bytes[start + index] !== EXIF_SIGNATURE[index]) return undefined;
+  }
+  const littleEndian = u16(bytes, tiff) === 0x4949; // "II"; "MM" is big-endian.
+  if (!littleEndian && u16(bytes, tiff) !== 0x4d4d) return undefined;
+  const short = (at: number) =>
+    littleEndian ? (bytes[at] ?? 0) | ((bytes[at + 1] ?? 0) << 8) : u16(bytes, at);
+  if (short(tiff + 2) !== 42) return undefined;
+  const [high, low] = littleEndian ? [tiff + 6, tiff + 4] : [tiff + 4, tiff + 6];
+  const directory = tiff + short(high) * 0x10000 + short(low);
+  if (directory + 2 > end) return undefined;
+  const count = short(directory);
   for (let entry = 0; entry < count; entry += 1) {
     // Its tag (2 bytes), type (2), count (4) and value (4).
     const at = directory + 2 + entry * 12;
-    if (at + 12 > view.byteLength) return false;
-    if (view.getUint16(at, littleEndian) !== 0x0112) continue;
-    const value = view.getUint16(at + 8, littleEndian);
-    return value >= 5 && value <= 8;
+    if (at + 12 > end) return undefined;
+    if (short(at) !== 0x0112) continue;
+    const value = short(at + 8);
+    return value === 0 ? undefined : value >= 5 && value <= 8;
   }
-  return false;
+  return undefined;
 }
+
+/**
+ * How many segments (and fill bytes) are read after a JPEG's frame header, looking for its EXIF:
+ * far more than a real photo has there, and few enough that a crafted file costs nothing.
+ */
+const MAX_READ_AFTER_FRAME = 64;
 
 /**
  * Width and height from a JPEG's first start-of-frame segment, as the photo is shown: a phone
@@ -68,7 +84,12 @@ function jpegSize(bytes: Uint8Array): { width: number; height: number } | undefi
   let at = 2;
   let stored: { width: number; height: number } | undefined;
   let turned: boolean | undefined;
+  let readAfterFrame = 0;
   while (at + 9 < bytes.length && bytes[at] === 0xff) {
+    if (stored !== undefined) {
+      readAfterFrame += 1;
+      if (readAfterFrame > MAX_READ_AFTER_FRAME) break;
+    }
     const marker = bytes[at + 1] ?? 0;
     if (marker === 0xff) {
       // Fill byte before a marker.
@@ -82,9 +103,9 @@ function jpegSize(bytes: Uint8Array): { width: number; height: number } | undefi
     }
     // Every segment carries its length (which counts itself) after the marker.
     const end = at + 2 + u16(bytes, at + 2);
-    // EXIF is in an APP1 segment, as other data can be: the first that is EXIF counts. It comes
-    // before the frame header as a rule, but may follow it.
-    if (marker === 0xe1) turned ??= quarterTurned(bytes.subarray(at + 4, end));
+    // EXIF is in an APP1 segment, as other data can be: the first that gives an orientation
+    // counts. It comes before the frame header as a rule, but may follow it.
+    if (marker === 0xe1) turned ??= quarterTurned(bytes, at + 4, Math.min(end, bytes.length));
     at = end;
   }
   if (stored === undefined || turned !== true) return stored;

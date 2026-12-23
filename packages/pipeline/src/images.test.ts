@@ -344,6 +344,43 @@ describe("a photo stored turned, as a phone's is (#2597)", () => {
     }
   });
 
+  it("is sized as it's decoded, whatever the first of its two EXIF segments says", async () => {
+    // By position in the first: the byte order, TIFF's 42, where the directory is, how many entries
+    // it has, its tag, and its orientation.
+    const firsts: Readonly<Record<string, readonly [at: number, values: readonly number[]]>> = {
+      "no byte order": [12, [0, 0]],
+      "not TIFF's number, 42": [14, [0, 43]],
+      "a directory past the segment": [16, [0xff, 0xff, 0xff, 0xff]],
+      "no entries": [20, [0, 0]],
+      "another tag": [22, [0x01, 0x0f]],
+      "more entries than it holds, none its own": [20, [0, 9, 0x01, 0x0f]],
+      "orientation 0": [30, [0, 0]],
+      "orientation 1": [30, [0, 1]],
+      "orientation 9": [30, [0, 9]],
+    };
+    const twice = withOrientation(await turned(6), 6);
+    const photos = Object.entries(firsts).map(([name, [at, values]]) => {
+      const photo = twice.slice();
+      photo.set(values, at);
+      return [name, photo] as const;
+    });
+    // Cut short, its length saying so: after "Exif", and inside its directory.
+    for (const length of [8, 12, 20]) {
+      const cut = new Uint8Array([
+        ...twice.subarray(0, 4),
+        0,
+        length,
+        ...twice.subarray(6, 4 + length),
+        ...twice.subarray(2 + EXIF_LENGTH),
+      ]);
+      photos.push([`cut to ${length} bytes`, cut]);
+    }
+    for (const [name, photo] of photos) {
+      const { width, height } = await decodeOriginal(photo, "image/jpeg");
+      expect(sniffImage(photo), name).toMatchObject({ width, height });
+    }
+  });
+
   it.each([6, 8])(
     "is exported upright, whole and cropped (orientation %i)",
     async (orientation) => {
