@@ -39,7 +39,6 @@ import {
 import { createOwnTheme, renameOwnTheme } from "../own-themes-edits.js";
 import { useOwnThemeList } from "../own-themes-list.js";
 import { PreviewStrip, StylingFrame } from "../StylingFrame.js";
-import { TOKEN_CONTROLS, tokenKey } from "../theme-controls.js";
 import {
   setBrandColours,
   setLook,
@@ -71,9 +70,6 @@ import { StudioStyles } from "./StudioStyles.js";
 import { StudioText } from "./StudioText.js";
 import { StudioThemes } from "./StudioThemes.js";
 import { STUDIO_SECTIONS, type StudioSection, type StudioState } from "./studio-state.js";
-
-/** The links' underline token, which Theme Studio shows with the text. */
-const LINKS = TOKEN_CONTROLS.find((control) => tokenKey(control) === "links.underline");
 
 /**
  * The sample page Colours, Text and Styles draw their changes on (CT-11): the sections whose
@@ -434,9 +430,7 @@ export function ThemeStudio({
               <StudioText
                 theme={theme}
                 onStep={(style, change) => void setTextStep(session, asks, style, change)}
-                onLinks={(underline) => {
-                  if (LINKS !== undefined) void setToken(session, asks, LINKS, underline);
-                }}
+                onToken={(setting, value) => void setToken(session, asks, setting, value)}
               />
             </TabsContent>
             <TabsContent value="styles" className="min-h-0 overflow-auto pr-1">

@@ -1,13 +1,8 @@
 import type { ThemeTokens } from "@webforge/model";
-import { TOKEN_CONTROLS, type TokenControl, tokenKey } from "../theme-controls.js";
-import { named } from "../theme-words.js";
+import type { TokenSetting } from "@webforge/themes";
+import { groupLabel } from "../theme-controls.js";
+import { STUDIO_SETTINGS } from "./studio-settings.js";
 import { TokenRow } from "./TokenRow.js";
-
-/**
- * Groups shown elsewhere in Theme Studio: links are with the text; the buttons' tokens and the card
- * style with the Button and Card looks in Components (3.12).
- */
-const ELSEWHERE = new Set(["links", "buttons", "cards"]);
 
 /**
  * Theme Studio's styles (F-DS-7): the theme's other tokens by group, from the model's schema as
@@ -18,23 +13,19 @@ export function StudioStyles({
   onChange,
 }: {
   readonly theme: ThemeTokens;
-  readonly onChange: (control: TokenControl, value: unknown) => void;
+  readonly onChange: (control: TokenSetting, value: unknown) => void;
 }) {
-  const groups = [
-    ...new Set(
-      TOKEN_CONTROLS.map((control) => control.group).filter((group) => !ELSEWHERE.has(group)),
-    ),
-  ];
+  const groups = [...new Set(STUDIO_SETTINGS.styles.map((control) => control.group))];
   return (
     <div className="flex flex-col gap-3">
       {groups.map((group) => (
-        <section key={group} aria-label={named(`theme.group.${group}`) ?? group}>
-          <h3 className="m-0 mb-1 text-xs font-semibold">
-            {named(`theme.group.${group}`) ?? group}
-          </h3>
-          {TOKEN_CONTROLS.filter((control) => control.group === group).map((control) => (
-            <TokenRow key={tokenKey(control)} control={control} theme={theme} onChange={onChange} />
-          ))}
+        <section key={group} aria-label={groupLabel(group)}>
+          <h3 className="m-0 mb-1 text-xs font-semibold">{groupLabel(group)}</h3>
+          {STUDIO_SETTINGS.styles
+            .filter((control) => control.group === group)
+            .map((control) => (
+              <TokenRow key={control.id} control={control} theme={theme} onChange={onChange} />
+            ))}
         </section>
       ))}
     </div>

@@ -76,3 +76,27 @@ export {
   themeShape,
   themeValuesCss,
 } from "./theme-css.js";
+export type {
+  EssentialColour,
+  FontRole,
+  TextScale,
+  ThemeSetting,
+  TokenSetting,
+} from "./theme-settings.js";
+export {
+  COLOUR_ROLE_KEYS,
+  FONT_ROLES,
+  isEssentialColour,
+  isTokenSetting,
+  LEADINGS,
+  setTokenValue,
+  settingLabelKey,
+  TEXT_PARTS,
+  TEXT_SCALES,
+  THEME_SETTING_GROUPS,
+  THEME_SETTINGS,
+  textScaleOf,
+  textScaleSizes,
+  tokenValue,
+  WEIGHTS,
+} from "./theme-settings.js";

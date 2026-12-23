@@ -100,7 +100,7 @@ export type FontRef = z.infer<typeof fontRefSchema>;
  * How links in text are underlined, as the Theme panel offers it (2.3a): always, or on hover and
  * keyboard focus only (#427).
  */
-export const LINK_UNDERLINES = ["always", "hover"] as const;
+const LINK_UNDERLINES = ["always", "hover"] as const;
 
 /**
  * How headings are set (2.13d, PH2-15): as written, in capitals, or in small capitals. Capitals
