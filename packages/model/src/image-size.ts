@@ -7,7 +7,7 @@ import type { IMAGE_MIME_TYPES } from "./media.js";
  */
 export const MAX_IMAGE_PIXELS = 50_000_000;
 
-/** An image's type and size, read from its first bytes. */
+/** An image's type and the size it's shown at, turned the way up it says, from its first bytes. */
 export type SniffedImage = {
   readonly mimeType: (typeof IMAGE_MIME_TYPES)[number];
   readonly width: number;
@@ -31,9 +31,42 @@ const JPEG_FRAME_MARKERS = new Set([
   0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf,
 ]);
 
-/** Width and height from a JPEG's first start-of-frame segment. */
+/**
+ * Which way up a JPEG segment's EXIF says the photo is, 1 to 8 (1, as stored, for an EXIF it can't
+ * read); `undefined` for a segment that isn't EXIF. Read from its first directory, which holds the
+ * photo's own tags; nothing past the segment is read, whatever its offsets and counts claim.
+ */
+function exifOrientation(segment: Uint8Array): number | undefined {
+  if (String.fromCharCode(...segment.subarray(0, 6)) !== "Exif\0\0") return undefined;
+  const tiff = segment.subarray(6);
+  const littleEndian = u16(tiff, 0) === 0x4949; // "II"; "MM" is big-endian.
+  if (!littleEndian && u16(tiff, 0) !== 0x4d4d) return 1;
+  const view = new DataView(tiff.buffer, tiff.byteOffset, tiff.byteLength);
+  if (view.byteLength < 8) return 1;
+  const directory = view.getUint32(4, littleEndian);
+  if (directory + 2 > view.byteLength) return 1;
+  const count = view.getUint16(directory, littleEndian);
+  for (let entry = 0; entry < count; entry += 1) {
+    // Its tag (2 bytes), type (2), count (4) and value (4).
+    const at = directory + 2 + entry * 12;
+    if (at + 12 > view.byteLength) return 1;
+    if (view.getUint16(at, littleEndian) !== 0x0112) continue;
+    const isOneShort =
+      view.getUint16(at + 2, littleEndian) === 3 && view.getUint32(at + 4, littleEndian) === 1;
+    const value = view.getUint16(at + 8, littleEndian);
+    return isOneShort && value >= 1 && value <= 8 ? value : 1;
+  }
+  return 1;
+}
+
+/**
+ * Width and height from a JPEG's first start-of-frame segment, as the photo is shown: a phone
+ * stores one taken upright on its side, with an EXIF orientation that turns it (#2597), and a
+ * quarter turn (5 to 8) swaps the two. The export's decoder turns the pixels the same way.
+ */
 function jpegSize(bytes: Uint8Array): { width: number; height: number } | undefined {
   let at = 2;
+  let orientation: number | undefined;
   while (at + 9 < bytes.length) {
     if (bytes[at] !== 0xff) {
       return undefined;
@@ -45,21 +78,27 @@ function jpegSize(bytes: Uint8Array): { width: number; height: number } | undefi
       continue;
     }
     if (JPEG_FRAME_MARKERS.has(marker)) {
-      return { height: u16(bytes, at + 5), width: u16(bytes, at + 7) };
+      const height = u16(bytes, at + 5);
+      const width = u16(bytes, at + 7);
+      return (orientation ?? 1) >= 5 ? { width: height, height: width } : { width, height };
     }
     if (marker === 0xd9 || marker === 0xda) {
       // End of image, or the scan began without a frame header.
       return undefined;
     }
     // Every other segment carries its length (which counts itself) after the marker.
-    at += 2 + u16(bytes, at + 2);
+    const end = at + 2 + u16(bytes, at + 2);
+    // EXIF is in an APP1 segment, as other data can be: the first that is EXIF counts.
+    if (marker === 0xe1) orientation ??= exifOrientation(bytes.subarray(at + 4, end));
+    at = end;
   }
   return undefined;
 }
 
 /**
- * A JPEG's or PNG's type and size from its first bytes, without decoding it; `undefined` for
- * anything else, a truncated header or an image without a size.
+ * A JPEG's or PNG's type and size from its first bytes, without decoding it, a JPEG's as its EXIF
+ * orientation shows it; `undefined` for anything else, a truncated header or an image without a
+ * size.
  */
 export function sniffImage(bytes: Uint8Array): SniffedImage | undefined {
   const size = PNG_SIGNATURE.every((byte, index) => bytes[index] === byte)

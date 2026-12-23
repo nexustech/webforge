@@ -1,0 +1,56 @@
+import encodeJpeg from "@jsquash/jpeg/encode.js";
+
+// A photo made by the test whose way up can be read back from its pixels (#2597): each quarter is
+// one colour. Not a real photo, so nobody's face or whereabouts are in the repository.
+
+const COLOURS = {
+  red: [220, 30, 30],
+  green: [30, 180, 30],
+  blue: [30, 30, 220],
+  yellow: [230, 220, 30],
+} as const;
+type Colour = keyof typeof COLOURS;
+
+/** A picture's quarters, read as a page is: top left, top right, bottom left, bottom right. */
+export type Corners = readonly [Colour, Colour, Colour, Colour];
+
+/** How {@link cornerPhoto} is stored, before any turning. */
+export const STORED: Corners = ["red", "green", "blue", "yellow"];
+
+/** {@link STORED} as each EXIF orientation shows it, from the EXIF standard. */
+export const SHOWN: Readonly<Record<number, Corners>> = {
+  1: STORED,
+  2: ["green", "red", "yellow", "blue"],
+  3: ["yellow", "blue", "green", "red"],
+  4: ["blue", "yellow", "red", "green"],
+  5: ["red", "blue", "green", "yellow"],
+  6: ["blue", "red", "yellow", "green"],
+  7: ["yellow", "green", "blue", "red"],
+  8: ["green", "yellow", "red", "blue"],
+};
+
+/** A JPEG `width` × `height` of {@link STORED}'s colours, with no EXIF. The codecs must be ready. */
+export async function cornerPhoto(width: number, height: number): Promise<Uint8Array> {
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const corner = STORED[(y < height / 2 ? 0 : 2) + (x < width / 2 ? 0 : 1)] ?? "red";
+      data.set([...COLOURS[corner], 255], (y * width + x) * 4);
+    }
+  }
+  return new Uint8Array(await encodeJpeg(new ImageData(data, width, height)));
+}
+
+/** The colour nearest the middle of each quarter of `image`. */
+export function cornersOf(image: ImageData): Corners {
+  const at = (across: number, down: number): Colour => {
+    const x = Math.floor(image.width * across);
+    const y = Math.floor(image.height * down);
+    const pixel = image.data.subarray((y * image.width + x) * 4);
+    const distance = (colour: Colour) =>
+      COLOURS[colour].reduce((sum, value, index) => sum + Math.abs(value - (pixel[index] ?? 0)), 0);
+    const names: readonly Colour[] = STORED;
+    return names.reduce((best, name) => (distance(name) < distance(best) ? name : best));
+  };
+  return [at(0.25, 0.25), at(0.75, 0.25), at(0.25, 0.75), at(0.75, 0.75)];
+}

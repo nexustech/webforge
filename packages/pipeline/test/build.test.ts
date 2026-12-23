@@ -17,10 +17,10 @@ import {
   siteToSnapshot,
   UNPUBLISHED_BADGE_CLASS,
 } from "@webforge/model";
-import { pngHeader } from "@webforge/model/testing";
+import { pngHeader, withOrientation } from "@webforge/model/testing";
 import { siteLibrary, siteSnapshotFor, starterLayout } from "@webforge/site-components";
 import { sha256 } from "@webforge/storage/hash";
-import { imagesWithoutSrc, sampleSite, withEntrancesOnly } from "@webforge/test-utils";
+import { heroPhoto, imagesWithoutSrc, sampleSite, withEntrancesOnly } from "@webforge/test-utils";
 import { scaledTestTimeout } from "@webforge/test-utils/vitest";
 import { transform } from "lightningcss";
 import { compile } from "tailwindcss";
@@ -321,6 +321,20 @@ describe("buildEvents: a picture's build (#2129)", () => {
       await expect(pictureOf(site, "drafts/unseen")).rejects.toMatchObject({
         code: "invalid-site",
       });
+    },
+    scaledTestTimeout(60_000),
+  );
+
+  it(
+    "sizes a photo stored turned as it's shown, its bytes as they are (#2597)",
+    async () => {
+      const site = sampleSite();
+      const data = withOrientation(heroPhoto(), 6);
+      const media = site.media.map((item) => (item.id === "hero-photo" ? { ...item, data } : item));
+      const picture = await pictureOf({ ...site, media }, "index");
+
+      expect(picture.files.get("assets/img/hero-1000.jpg")).toEqual(data);
+      expect(text(picture, "index.html")).toContain('width="1000" height="1600"');
     },
     scaledTestTimeout(60_000),
   );

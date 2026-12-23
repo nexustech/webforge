@@ -78,3 +78,32 @@ export function pngHeader(width: number, height: number, length = 33): Uint8Arra
   bytes.set([8, 6], 24);
   return bytes;
 }
+
+/**
+ * `jpeg` saying it's shown at `orientation` (EXIF's 1 to 8), as a phone's photo does: an EXIF
+ * segment with nothing else in it, put first. Its pixels stay as they are.
+ */
+export function withOrientation(
+  jpeg: Uint8Array,
+  orientation: number,
+  littleEndian = false,
+): Uint8Array {
+  // The segment's marker and length, "Exif", then TIFF's header and a directory of one entry.
+  const segment = new Uint8Array(36);
+  segment.set([0xff, 0xe1, 0, 34, 0x45, 0x78, 0x69, 0x66, 0, 0]);
+  const tiff = new DataView(segment.buffer, 10);
+  tiff.setUint16(0, littleEndian ? 0x4949 : 0x4d4d);
+  tiff.setUint16(2, 42, littleEndian);
+  tiff.setUint32(4, 8, littleEndian);
+  tiff.setUint16(8, 1, littleEndian);
+  // Orientation: one short.
+  tiff.setUint16(10, 0x0112, littleEndian);
+  tiff.setUint16(12, 3, littleEndian);
+  tiff.setUint32(14, 1, littleEndian);
+  tiff.setUint16(18, orientation, littleEndian);
+  const turned = new Uint8Array(jpeg.length + segment.length);
+  turned.set(jpeg.subarray(0, 2));
+  turned.set(segment, 2);
+  turned.set(jpeg.subarray(2), 2 + segment.length);
+  return turned;
+}

@@ -1,9 +1,13 @@
+import decodeJpeg from "@jsquash/jpeg/decode.js";
+import decodePng from "@jsquash/png/decode.js";
 import { DEFAULT_THEME, type SiteSnapshot } from "@webforge/model";
+import { withOrientation } from "@webforge/model/testing";
 import { siteLibrary } from "@webforge/site-components";
 import { sha256 } from "@webforge/storage/hash";
 import { sampleSite } from "@webforge/test-utils";
 import { scaledTestTimeout } from "@webforge/test-utils/vitest";
 import { beforeAll, describe, expect, it } from "vitest";
+import { cornerPhoto, cornersOf, SHOWN } from "../src/corner-photo.test-helper.js";
 import { createMemoryImageCache } from "../src/memory-image-cache.js";
 import { loadNodeResources } from "../src/node-resources.js";
 import type { PipelineResources } from "../src/resources.js";
@@ -207,6 +211,22 @@ describe("buildSite: the favicon set and share pictures (3.4)", () => {
     expect(jpegSize(built.files.get("assets/img/hero-share.jpg"))).toEqual([1200, 630]);
     expect([...built.shareImages]).toEqual([["about", "assets/img/hero-share.jpg"]]);
   });
+
+  it(
+    "makes both the way up a phone's photo is shown (#2597)",
+    async () => {
+      const photo = withOrientation(await cornerPhoto(1600, 1000), 6);
+      const turned = await buildSite(withSiteImages({ data: photo }), siteLibrary, resources);
+      const bytes = (path: string) => (turned.files.get(path) ?? new Uint8Array()).slice().buffer;
+
+      expect(cornersOf(await decodePng(bytes("apple-touch-icon.png")))).toEqual(SHOWN[6]);
+      const share = await decodeJpeg(bytes("assets/img/hero-share.jpg"));
+      // Cut from the photo's 1000 px across, where it was 1600 px on its side.
+      expect(share.width).toBe(1000);
+      expect(cornersOf(share)).toEqual(SHOWN[6]);
+    },
+    scaledTestTimeout(60_000),
+  );
 
   it(
     "never makes an image larger: a small icon gives only the sizes it covers",
