@@ -493,15 +493,17 @@ describe("an app working without asking, by site (UA-9, #2659)", () => {
   });
 
   it("keeps the latest sites ticked, at most UNASKED_SITES_MAX", async () => {
-    const { apps } = setUp();
+    const { dir, file, apps } = setUp();
     const { app } = await pair(apps, "Cursor");
-    const sites = Array.from({ length: UNASKED_SITES_MAX + 1 }, () => randomUUID());
+    const sites = Array.from({ length: UNASKED_SITES_MAX }, () => randomUUID());
+    // Filled with one save, not one a site: 201 saves time out on a busy Windows machine (#2789).
+    await file.update((current) => ({ ...current, apps: [{ ...app, unaskedSites: sites }] }));
 
-    for (const site of sites) await apps.setUnasked(app.id, site, true);
+    await apps.setUnasked(app.id, ROSA, true);
 
-    const kept = (await sitesOf(apps, app.id)) ?? [];
-    expect(kept).toHaveLength(UNASKED_SITES_MAX);
-    expect(kept).not.toContain(sites[0]);
-    expect(kept.at(-1)).toBe(sites.at(-1));
+    const latest = [...sites.slice(1), ROSA];
+    expect(await sitesOf(apps, app.id)).toEqual(latest);
+    // A file with more is read as damaged at the next start, and every paired app is lost.
+    expect(savedIn(dir).apps[0]?.unaskedSites).toEqual(latest);
   });
 });

@@ -129,7 +129,9 @@ const hasProblems = (problems: ItemProblems | undefined): problems is ItemProble
  * fields below its row, and Add at the end. Each action is one {@link ListChange}; so is a change
  * to an item's field, whose run of changes (typing) ends with `onCommit` as the field ends it.
  * In a form (2.21, PH2-13), an item's problems show by its fields: the first item with any opens as
- * the form shows every problem, and a closed one shows its first problem under its row.
+ * the form shows every problem, and a closed one shows its first problem under its row. A problem
+ * with the whole item shows under its row, open or closed (#2629). An item with any is marked: its
+ * edge, with the words, so a Save's "Fix the ones marked" points at it.
  */
 export function ListField({
   id,
@@ -142,6 +144,7 @@ export function ListField({
   onChange,
   onCommit,
   itemErrors,
+  itemOwnErrors,
   problemsRevealed,
 }: FieldRendererProps<"list">) {
   // Why its controls are off, while they are: the field's own reason (#2187).
@@ -159,7 +162,9 @@ export function ListField({
   const root = useRef<HTMLFieldSetElement>(null);
   // The first item with a problem opens as the form shows every problem, so its message shows by
   // its field. Not as one shows on leaving a field: the click that left it opened something else.
-  const firstProblem = items.find((entry) => hasProblems(itemErrors?.[entry.id]))?.id;
+  const atFault = (entry: ListItem) =>
+    itemOwnErrors?.[entry.id] !== undefined || hasProblems(itemErrors?.[entry.id]);
+  const firstProblem = items.find(atFault)?.id;
   const [revealed, setRevealed] = useState(0);
   if (problemsRevealed !== undefined && problemsRevealed !== revealed) {
     setRevealed(problemsRevealed);
@@ -203,20 +208,29 @@ export function ListField({
             const name = buttonNameOf(summary);
             const contentId = `${id}-${entry.id}`;
             const problems = itemErrors?.[entry.id];
-            // A closed item's first problem, under its row.
-            const closedProblem =
-              !expanded && hasProblems(problems) ? Object.values(problems)[0] : undefined;
+            const faulty = atFault(entry);
+            // Under its row: the item's own problem, then a closed item's first field's.
+            const underRow = [
+              itemOwnErrors?.[entry.id],
+              !expanded && hasProblems(problems) ? Object.values(problems)[0] : undefined,
+            ].flatMap((problem, at) =>
+              problem === undefined ? [] : [{ id: `${contentId}-problem-${at}`, problem }],
+            );
+            const rowProblemIds = underRow.map((each) => each.id).join(" ");
             return (
-              <li key={entry.id} className="rounded-sm border border-border">
+              <li
+                key={entry.id}
+                className={cn("rounded-sm border", faulty ? "border-destructive" : "border-border")}
+              >
                 <div className="flex items-center gap-0.5 pr-0.5">
                   <button
                     type="button"
                     data-list-row={entry.id}
                     aria-expanded={expanded}
                     aria-controls={expanded ? contentId : undefined}
-                    aria-describedby={
-                      closedProblem === undefined ? undefined : `${contentId}-problem`
-                    }
+                    aria-describedby={rowProblemIds === "" ? undefined : rowProblemIds}
+                    // Where a Save puts the focus when no field of the form is marked before it.
+                    data-item-problem={rowProblemIds === "" ? undefined : ""}
                     className={cn(
                       "flex min-w-0 flex-1 items-center gap-1 rounded-sm px-1.5 py-1 text-left text-xs",
                       "outline-none hover:bg-hover focus-visible:focus-ring",
@@ -264,14 +278,15 @@ export function ListField({
                     <Trash2Icon className="size-3.5" />
                   </RowAction>
                 </div>
-                {closedProblem === undefined ? null : (
+                {underRow.map((each) => (
                   <p
-                    id={`${contentId}-problem`}
+                    key={each.id}
+                    id={each.id}
                     className="px-2 pb-1 text-2xs text-destructive-text"
                   >
-                    {closedProblem}
+                    {each.problem}
                   </p>
-                )}
+                ))}
                 {expanded ? (
                   <div id={contentId} className="flex flex-col gap-2 px-2 pt-1 pb-2">
                     {fields.map((sub) => {

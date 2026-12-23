@@ -1,5 +1,6 @@
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { scaledTestTimeout, tempDirFactory } from "@webforge/test-utils/vitest";
@@ -1064,6 +1065,10 @@ describe("worktreeState (#2722)", () => {
   const tempDir = tempDirFactory("webforge-worktree-state-");
   const git = (cwd: string, ...args: string[]) =>
     expect(spawnSync("git", args, { cwd }).status).toBe(0);
+  /** What a pipe holds at once on Linux: names past it are still to write when git refuses one. */
+  const PIPE_BYTES = 64 * 1024;
+  /** The longest path Git for Windows keeps without `core.longpaths`. */
+  const WINDOWS_MAX_PATH = 260;
 
   it("changes with a tracked file's content and an untracked file's name or content", async () => {
     const cwd = tempDir();
@@ -1104,18 +1109,43 @@ describe("worktreeState (#2722)", () => {
     expect(await worktreeState(missing)).not.toBe(first);
   });
 
-  // Quarantined on Windows (#2775): it timed out at 15 s in a local check:quick on a loaded
-  // machine, and passed when its file ran alone.
-  it.skipIf(process.platform === "win32")(
+  // Most of its time is 640 files written and removed, the work a loaded machine slows most.
+  const NESTED = { timeout: scaledTestTimeout(30_000) };
+  it(
     "never matches itself with an untracked nested repository, which git can't hash",
-    async () => {
-      const cwd = tempDir();
+    NESTED,
+    async ({ signal }) => {
+      // Its own folder, removed with more retries than a test's: a run that timed out leaves a
+      // git child holding it for a moment, and the timeout must fail as itself, not as EPERM
+      // (#2775).
+      const cwd = mkdtempSync(join(tmpdir(), "webforge-worktree-state-"));
+      onTestFinished(() => {
+        rmSync(cwd, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+      });
       git(cwd, "init", "-q");
-      // Sorted first, it fails git at once, with more names than a pipe holds still to write.
-      git(join(cwd), "init", "-q", "a-nested");
-      for (let index = 0; index < 1500; index++) {
-        writeFileSync(join(cwd, `z-${String(index).padStart(4, "0")}-${"x".repeat(40)}.ts`), "");
+      // Sorted first, it fails git at once, with more names than a pipe holds still to write
+      // (#2726): 640 of 120 characters, a third of the files 1,500 short names took (#2775).
+      git(cwd, "init", "-q", "a-nested");
+      for (let index = 0; index < 640 && !signal.aborted; index++) {
+        writeFileSync(join(cwd, `z-${String(index).padStart(4, "0")}-${"x".repeat(110)}.ts`), "");
       }
+      signal.throwIfAborted();
+      // What worktreeState writes to git's stdin: the untracked names, a line each.
+      const names = spawnSync("git", ["ls-files", "--others", "--exclude-standard", "-z"], {
+        cwd,
+        encoding: "utf8",
+      })
+        .stdout.split("\0")
+        .filter(Boolean);
+      expect(
+        Buffer.byteLength(names.join("\n")),
+        "no more than a pipe holds: git reads every name, and git's stdin never fails",
+      ).toBeGreaterThan(PIPE_BYTES);
+      expect(
+        Math.max(...names.map((name) => join(cwd, name).length)),
+        "a path past Windows' 260 characters, which git there fails on before the nested repository",
+      ).toBeLessThan(WINDOWS_MAX_PATH);
+
       const first = await worktreeState(cwd);
       expect(first).toMatch(/^unread /);
       expect(await worktreeState(cwd)).not.toBe(first);
