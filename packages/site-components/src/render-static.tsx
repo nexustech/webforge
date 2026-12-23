@@ -14,7 +14,12 @@ import { withAdvanced } from "./advanced.js";
 import { stringValue } from "./bindings.js";
 import { LATEST_POSTS, postsListed } from "./catalogue/latest-posts.js";
 import { FooterColumnContext } from "./column-form.js";
-import { type ComponentDef, type ComponentLibrary, fieldsHiddenBy } from "./component-def.js";
+import {
+  type ComponentDef,
+  type ComponentLibrary,
+  componentOf,
+  fieldsHiddenBy,
+} from "./component-def.js";
 import { belowHeaderOf, joinedHeaderOf } from "./joined-header.js";
 import { withLook } from "./looks.js";
 import { pageHeadings } from "./main-heading.js";
@@ -48,7 +53,7 @@ const keeps =
   (options: NodeListOptions, library: ComponentLibrary) =>
   (node: NodeDoc): boolean => {
     if (options.includeHidden !== true && node.props.hidden === true) return false;
-    if (library.components[node.type] !== undefined) return true;
+    if (componentOf(library, node.type) !== undefined) return true;
     options.onUnknown?.(node);
     return false;
   };
@@ -66,7 +71,7 @@ export function walkNodes(
   parent?: NodeDoc,
 ): void {
   for (const node of nodes.filter(keeps(options, library))) {
-    const def = library.components[node.type];
+    const def = componentOf(library, node.type);
     if (def === undefined) continue;
     visit(node, def, parent);
     for (const [name, field] of Object.entries(def.fields)) {
@@ -199,7 +204,7 @@ type Rendering = {
 
 function renderNode(node: NodeDoc, rendering: Rendering): ReactNode {
   const { library, context } = rendering;
-  const def = library.components[node.type];
+  const def = componentOf(library, node.type);
   if (def === undefined) return null;
   const { id, ...own } = node.props;
   // The theme's look for its kind under what it sets itself (3.12, CT-1).

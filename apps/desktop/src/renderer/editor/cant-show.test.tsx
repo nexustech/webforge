@@ -66,6 +66,16 @@ describe("an item of a component the list lacks (#2158)", () => {
     expect(document.body.textContent).not.toContain(t("editPanel.optionGroup.items"));
   });
 
+  it("takes an Object method's name for a type the list lacks, never one it has", () => {
+    const site = starterSite();
+    site.pages[site.homePageId]?.doc.content.push({ type: "constructor", props: { id: "odd" } });
+    const session = sessionWith(site);
+    session.select("odd");
+    render(<EditPanelHost session={session} flush={vi.fn()} />);
+
+    expect(screen.getByRole("status").textContent).toBe(t("editPanel.cantShow"));
+  });
+
   it("is deleted as one undo step named in words, and the undo brings it back whole", () => {
     const session = setup();
     const before = structuredClone(currentPage(session)?.doc.content);

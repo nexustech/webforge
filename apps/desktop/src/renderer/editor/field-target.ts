@@ -12,7 +12,12 @@ import {
   responsiveBoxOf,
   type SiteDoc,
 } from "@webforge/model";
-import type { ComponentDef, ComponentLibrary, FieldDef } from "@webforge/site-components";
+import {
+  type ComponentDef,
+  type ComponentLibrary,
+  componentOf,
+  type FieldDef,
+} from "@webforge/site-components";
 import { updateField } from "./apply-patch.js";
 import { deviceLabelFor, type FieldChange, labelFor } from "./labels.js";
 import {
@@ -138,7 +143,7 @@ export function selectedCantShow(
   nodeId: string | null,
 ): boolean {
   const selected = selectedOn(site, pageId, nodeId);
-  return selected !== undefined && library.components[selected.node.type] === undefined;
+  return selected !== undefined && componentOf(library, selected.node.type) === undefined;
 }
 
 /**
@@ -152,7 +157,7 @@ export function fieldTarget(
   nodeId: string | null,
 ): FieldTarget | undefined {
   const selected = selectedOn(site, pageId, nodeId);
-  const component = selected === undefined ? undefined : library.components[selected.node.type];
+  const component = selected === undefined ? undefined : componentOf(library, selected.node.type);
   if (selected === undefined || component === undefined) {
     return undefined;
   }

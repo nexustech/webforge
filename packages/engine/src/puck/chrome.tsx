@@ -706,7 +706,7 @@ export function QuickActionBar({
   // instead (#2158), as Layers does.
   const cantShow = usePuck((state) => {
     const item = id === null ? undefined : state.getItemById(id);
-    return item !== undefined && state.config.components[item.type] === undefined;
+    return item !== undefined && !Object.hasOwn(state.config.components, item.type);
   });
   const label = cantShow ? t("canvas.cantShow.name") : puckLabel;
   const [size, setSize] = useState<string | undefined>(undefined);

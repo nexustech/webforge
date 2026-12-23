@@ -85,9 +85,13 @@ export async function* renderStage(
   /** Renders `page`'s regions: its Header, content and Footer, as `pageRender` sets them up. */
   const render = (page: SitePage, prefix: string): RenderedRegions => {
     const { context, regions, warnings } = pageRender(renderSite, page, prefix, files);
-    // An element of a component this list lacks is left out, and said so on its page (#2158).
+    // An element of a component this list lacks is left out, and said so on its page (#2158):
+    // once, however many it has, as the report names the page.
     const unknown: BuildWarning[] = [];
-    const leftOut = () => unknown.push({ code: "item-left-out", page: page.path, detail: "" });
+    const leftOut = () => {
+      if (unknown.length === 0)
+        unknown.push({ code: "item-left-out", page: page.path, detail: "" });
+    };
     // The one static renderer (ADR 0005), whose render functions the canvas draws with too. The
     // page's warnings are found as it's drawn.
     const drawn = renderPage(regions, library, context, leftOut);

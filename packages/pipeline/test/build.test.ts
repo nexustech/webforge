@@ -1003,13 +1003,15 @@ describe("buildSite: checks (X5)", () => {
     });
   });
 
-  it("leaves out a component type the list lacks, saying so on its page (#2158)", async () => {
+  it("leaves out a component type the list lacks, saying so once on its page (#2158)", async () => {
     const site = siteWith([
       {
         type: "NoSuchComponent",
         props: { id: "c", image: { mediaId: "held" }, content: [] },
       },
       { type: "Heading", props: { id: "h", text: "Still here" } },
+      // An Object method's name is a type the list lacks too, never one it has.
+      { type: "constructor", props: { id: "o" } },
     ]);
 
     const result = await buildSite(site, siteLibrary, resources);

@@ -225,6 +225,13 @@ export type ComponentLibrary = {
 };
 
 /**
+ * The component of type `type` in `library`, or none for a type it lacks (#2158): its own entries
+ * only, so a type such as "constructor" in a hand-edited file is one it lacks.
+ */
+export const componentOf = (library: ComponentLibrary, type: string): ComponentDef | undefined =>
+  Object.hasOwn(library.components, type) ? library.components[type] : undefined;
+
+/**
  * A component's fields in `library`, by its type: for `@webforge/model`'s `slotFieldsOf` and
  * {@link secondOfOne}. None for a type the library doesn't have.
  */
