@@ -104,7 +104,8 @@ An app works on the site you have open in {appName}, and only that one. It can:
 - add, change, move and delete sections and elements, and change text;
 - add, rename, move and delete pages, and change a page's title, description, **Hide in menu** and **Hide this page from search engines**, as [Page Settings](pages.md) does. When an app renames a page of a site you've published, the page's old address keeps working, as **Rename…** does, in the same step: see [Keeping old addresses working](pages.md#keeping-old-addresses-working);
 - change your business's details in [Site Settings](site-settings.md): its name, description, language and type, web address, contact details, opening hours, social profiles and search engine settings;
-- change the theme, all of it or one part, such as the line spacing of your headings. The app is told which of the theme's colours the change leaves hard to read, as [Site Check](site-check.md) finds them, with a shade of each that reads, where there is one. It can also check a change to the theme first, without making it;
+- switch your site to another of the built-in [themes](themes.md#choosing-a-theme), with a [font pairing](themes.md#font-pairings) if you like. It reads the same words about each that you do, what it's like and who it suits, so you can ask for "something warmer" or "a theme for a law firm". It isn't told about **My themes**, the ones you've made: choose one of those yourself in the Theme tab;
+- change the theme, all of it or one part, such as the line height of your headings. It's told what every setting does and the values it can have. The app is told which of the theme's colours the change leaves hard to read, as [Site Check](site-check.md) finds them, with a shade of each that reads, where there is one. It can also check a change to the theme first, without making it;
 - see what's in [Media](media.md), and place your images in elements. It can see which image is your logo, and an image's main colours, which {appName} works out on your computer, to match the theme to your logo. It never sees the image itself;
 - set or clear your **Logo** and **Site icon** in [Site Settings](site-settings.md), choosing among the images in Media. It always asks first, and the question names the image before and after by its file name and shows the new one small;
 - read your site's **Style brief** (see [Site Settings](site-settings.md#general)) before it styles your site, and take your wishes there into account. It can propose a new one, but always asks first, showing the brief before and after, even while it works without asking. Not in Content mode;
@@ -135,7 +136,7 @@ Before an app's first change after you open your site, {appName} saves a version
 {appName}'s themes and sections are designed already, so an AI app is told to choose well among them, as the [assistant](assistant.md) is:
 
 - to start a new site from the theme that suits your business, and keep its fonts, which are chosen to go together;
-- to change the look through the [theme](themes.md) rather than one element at a time, checking first which colours a change would leave hard to read, and fixing them;
+- to choose a theme when you ask for a new look, and to adjust the look through the [theme](themes.md) rather than one element at a time, checking first which colours a change would leave hard to read, and fixing them;
 - to keep to one strong colour, your theme's **Brand** colour, for what should stand out;
 - to vary the sections down a page, and break up a long page with a section whose **Colours** are set to _Reversed_;
 - to make your home page's main heading say what your business does and where, and each button say what happens when it's clicked;

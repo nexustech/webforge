@@ -4,7 +4,7 @@ id: themes
 title: Themes, colours and fonts
 summary: Change your whole site's colours, fonts, corners and spacing at once, in the Theme tab or Theme Studio.
 related: [styling, templates, media]
-updated: 2026-12-16
+updated: 2026-12-23
 ---
 
 # Themes, colours and fonts
@@ -17,21 +17,23 @@ You'll find the **Theme** tab in the right column, beside Site and Media, or und
 
 ## Choosing a theme
 
-The **Theme** list at the top of the Theme tab shows your own themes first, then the built-in ones:
+The **Theme** list at the top of the Theme tab shows your own themes first, then the built-in ones. Under the list, a line says what the theme you have is like and who it suits. You'll see the same words under each theme in New Site, in Start a Site and in Theme Studio's **Themes**, so you can choose by your kind of business. They're only a guide: any theme works for any site.
 
-- **Light**, **Dark** and **High contrast**.
-- Twelve themes made for particular businesses:
-  - **Bistro:** cafés, restaurants and bakeries.
-  - **Atelier:** salons and spas.
-  - **Workshop:** trades.
-  - **Clarity** and **Meridian:** consultants and coaches.
-  - **Darkroom:** photographers.
-  - **Market:** shops and makers.
-  - **Gazette:** boutiques and magazines.
-  - **Harbour:** a dark theme.
-  - **Linen:** florists and weddings.
-  - **Studio:** CVs and designers.
-  - **Playground:** children's activities and parties.
+- **Light:** Plain and bright, a neutral start for any business.
+- **Dark:** Plain and dark, a neutral start for any business.
+- **High contrast:** Strong contrast and large, round buttons, for easy reading.
+- **Bistro:** Warm and earthy, for cafés, restaurants, pubs and bakeries.
+- **Atelier:** Dark and refined, for salons, spas and beauty studios.
+- **Workshop:** Bold and direct, for builders, electricians and other trades.
+- **Clarity:** Clean and exact, for consultants, accountants and law firms.
+- **Meridian:** Calm and trustworthy, for consultants, coaches and small practices.
+- **Darkroom:** Quiet and dark, for photographers, filmmakers and portfolios.
+- **Market:** Bright and handmade, for shops, market stalls and makers.
+- **Gazette:** Bold and editorial, for boutiques, jewellers, bookshops and magazines.
+- **Harbour:** Dark and calm, for bars, coastal cafés, guesthouses and studios.
+- **Linen:** Quiet and refined, for florists, weddings, homeware and boutiques.
+- **Studio:** Stark and modern, for CVs, designers and architects.
+- **Playground:** Bright and friendly, for nurseries, children's clubs and parties.
 
 Switching theme changes the colours, fonts and styles on every page. Anything you've styled yourself with a theme colour picks up the new theme's version of that colour.
 
@@ -45,16 +47,22 @@ The Theme tab lists the theme's settings:
   - When a colour you choose would be hard to read with one it sits with, {appName} says so under it straight away, such as "Brand is hard to read on Surface". Site Check says the same.
   - **Use a darker shade** (or **Use a lighter shade**) picks the nearest shade of the same colour that reads well.
 - **Fonts:**
-  - **Font pairing:** a tested pair for headings and text, such as _Classic_, _Modern_ or _Friendly_.
+  - **Font pairing:** a tested pair for headings and text, with a line saying what it's like and who it suits (see [Font pairings](#font-pairings)).
   - Or choose **Headings**, **Body text** and **Accent** fonts yourself. The Accent font is for text whose Font is set to _Accent_.
   - Until you choose an Accent font of its own, it's the same as your Headings font and changes with it, and with a font pairing. Once you've chosen one, it stays.
 - **Text size:** **Smaller**, **Standard** or **Larger**, for all the text on your site at once. **Standard** is the size your theme comes with. It says **Your own** when you've sized kinds of text one by one.
 - **Animations:** how your sections move in as visitors scroll to them (see [Animations](#animations)).
-- **Headings:** capitals or small capitals, and letter spacing.
-- **Buttons:** shape (_Square_, _Rounded_ or _Pill_), size and style.
-- **Links:** underlined always, or only when pointed at.
-- **Corners** of boxes, buttons and fields, from _Square_ to _Round_.
-- **Image corners**, **Card style**, **Section backgrounds** (all the same, or alternating), **Room around things**, **Shadows**, **Border width** and **Effects**.
+- **Heading letters:** as you wrote them, in capitals or in small capitals. **Heading letter spacing** sets them closer together or further apart.
+- **Button shape** (_Square_, _Rounded_ or _Pill_), **Button size** and **Button style** (_Filled_, _Outline_ or _Text only_).
+- **Underline links:** always, or only when pointed at.
+- **Corners of boxes and cards**, **Corners of buttons and fields** and **Corners of checkboxes and badges**, each from _Square_ to _Round_.
+- **Image corners:** _Square_, _Rounded_ or _Soft_.
+- **Card style:** _Flat_, _Outlined_ or _Raised_.
+- **Section backgrounds:** all the same, or alternating down the page.
+- **Room around things:** how much space there is around and between things.
+- **Shadows:** how strong they are, or none.
+- **Border width:** _Thin_ or _Thick_.
+- **Depth on buttons and fields**, a slight raised look, and **Grain on surfaces**, a fine texture like paper.
 
 ### The colour picker
 
@@ -75,7 +83,7 @@ In Advanced mode (**View › Use Advanced Mode**), the Theme tab also shows:
 
 - each colour's code, such as #405f39, which you can type in;
 - how far off a colour that's hard to read is, such as "4.19:1, needs 4.5:1";
-- a size for each heading level, body text and small text, in place of **Text size**.
+- a size for each kind of text: **Heading 1** (a page's main heading), **Heading 2**, **Heading 3**, **Heading 4**, **Heading 5**, **Heading 6**, **Body text** and **Small text**, in place of **Text size**.
 
 Theme Studio always shows the codes and the size for each heading level; how far off a colour is, it shows in Advanced mode, as the Theme tab does.
 
@@ -101,9 +109,16 @@ Built-in themes never change. The first time you change one, {appName} saves **y
 
 - **Themes:** every theme drawn in its own colours and fonts, to compare. Create a **New Theme…** from any theme, and rename or delete your own.
 - **Colours:** every colour and its shades, for the page and for reversed sections side by side, and [your colours](#your-colours). **Colours from an Image…** suggests brand colours from your logo or an image in Media.
-- **Text:** size, weight and line spacing for each kind of text.
+- **Text:** the size, weight and line height of each kind of text.
 - **Styles:** corners, shadows and the other settings, drawn as examples.
 - **Sections and elements:** the look of every kind of section and element across the site, such as every Button or every card. Choose which kind from the list beside the tabs; a kind whose look you've changed says **(changed)** there. Beside the list, **Reset Button to Default** (named for the kind you chose) takes every Button back to the theme's colours, text and styles. It leaves the button settings above the look as they are, and an element you styled with **Style This…** keeps its style. While nothing is changed it's greyed out; point at it, or move to it with Tab, to see why. In the settings, a dot beside a setting's name, and beside its group's name, shows what you've changed. A gradient is added as in **Style This…**: choose its direction, and it starts as Brand to Accent ([Gradients](styling.md#gradients)).
+
+Theme Studio's **Colours** has more than the five the Theme tab shows, each for the page and again for reversed sections:
+
+- **Second surface** and **Third surface:** the backgrounds that set some sections, cards and boxes apart from the page.
+- **Text on Brand**, **Text on Accent** and **Text on Second accent:** the words on top of those colours, such as a button's.
+- **Neutral**, a quiet dark or plain colour, and **Text on Neutral**.
+- The colours of messages, such as a form's, each with its text: **Information** and **Text on Information**, **Success** and **Text on Success**, **Warning** and **Text on Warning**, **Error** and **Text on Error**.
 
 Beside Colours, Text and Styles, on the right, a sample page shows your theme on Desktop and Mobile as you change it, while the settings use the window's full height on the left. In a smaller window, one shows at a time: choose **Desktop** or **Mobile** above it. To give it more room, drag the line between it and the settings, or select the line and use the arrow keys.
 
@@ -141,6 +156,28 @@ Each is one step you can undo. If your site uses only your theme's colours, the 
 ## Fonts
 
 Choosing a font opens **Choose a Font**, which shows each font written in itself. Type your own sample text to try them.
+
+### Font pairings
+
+Each **Font pairing** sets your headings and your text in two fonts chosen to go together. The Theme tab's line under the list says what the one you have is like:
+
+- **Simple:** Plain and clear, for any business.
+- **Classic:** Graceful, traditional headings, for restaurants and bakeries.
+- **Modern:** Wide, even headings, for salons and studios.
+- **Friendly:** Soft, rounded headings, for children's activities and clubs.
+- **Elegant:** Fine, old-style headings, for weddings and florists.
+- **Editorial:** Soft headings with character, for guesthouses and blogs.
+- **Bold:** Tall, narrow capitals, for trades and gyms.
+- **Warm:** Gentle, bookish headings, for coaches and small practices.
+- **Crisp:** Neat and up to date, for designers and CVs.
+- **Bookish:** Like a printed book, for authors and tutors.
+- **Technical:** Precise and a little unusual, for photographers and tech firms.
+- **Playful:** Flowing, brush-like headings, for treats and parties.
+- **Handmade:** Handwritten headings, for makers and market stalls.
+- **Strong:** Narrow, sturdy headings, for clubs and local news.
+- **Luxury:** Heavy, high-fashion headings, for boutiques and jewellers.
+
+### Every font
 
 Fifty fonts come with {appName} and work without the internet. **Browse All Fonts** lists many more, which download when you choose one and then work offline too. Only fonts that are free to use on websites are offered. Your website carries its own copy of its fonts, so it never loads them from elsewhere.
 
