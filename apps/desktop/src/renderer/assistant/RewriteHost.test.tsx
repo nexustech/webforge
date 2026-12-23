@@ -29,7 +29,7 @@ const REQUEST: RewriteRequest = {
 const draftOf = (text: string): DraftResult => ({ status: "ok", texts: [text], costUsd: 0.001 });
 
 function setUp(options: FakeAssistantOptions = {}) {
-  const session = createEditorSession(siteLibrary, starterSite());
+  const session = createEditorSession(() => siteLibrary, starterSite());
   const engine = createFakeEngine();
   const api = createFakeAssistant({ delayMs: 0, ...options });
   const draft = vi.spyOn(api, "draft");

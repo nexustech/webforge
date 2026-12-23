@@ -1,6 +1,6 @@
 import { formatList, t } from "@webforge/i18n";
 import type { NodeDoc, Theme } from "@webforge/model";
-import type { RenderContext } from "@webforge/site-components";
+import type { ComponentLibrary, RenderContext } from "@webforge/site-components";
 import { themeValuesCss } from "@webforge/themes";
 import {
   type ReactNode,
@@ -243,6 +243,7 @@ function showPreview(document: Document, preview: ThemePreview): void {
  */
 type ItemDrawer = (
   node: NodeDoc,
+  library: ComponentLibrary,
   theme?: Theme,
   context?: ItemContext,
 ) => Promise<Drawn | undefined>;
@@ -259,6 +260,7 @@ function ItemPreview({
   theme,
   themePreview,
   context,
+  library,
   subscribe,
   note,
 }: {
@@ -270,6 +272,8 @@ function ItemPreview({
   readonly themePreview?: ThemePreviewStore | undefined;
   /** What it's drawn with now: the same object until Site Settings change (#1772). */
   readonly context: () => ItemContext;
+  /** The site's components, which change with the site (#2158). */
+  readonly library: () => ComponentLibrary;
   readonly subscribe?: ((listener: () => void) => () => void) | undefined;
   /** Whether it says what the previews show, under it: the first of them shown does (#1785). */
   readonly note: boolean;
@@ -277,6 +281,8 @@ function ItemPreview({
   // Drawn again once what it's drawn with changes while it's shown: a contact detail typed in Site
   // Settings with Style This… open (#1772).
   const shownContext = useSyncExternalStore(subscribe ?? NO_CHANGES, context);
+  // ...and once the site's list of components is another (#2158).
+  const shownLibrary = useSyncExternalStore(subscribe ?? NO_CHANGES, library);
   // The drawing shown, with the fit of the item it's of: the last one shows until the next is drawn,
   // as it was fitted, even once another kind is chosen (#1712).
   const [drawn, setDrawn] = useState<{ readonly drawn: Drawn; readonly fit: ItemFit } | undefined>(
@@ -287,7 +293,7 @@ function ItemPreview({
     let current = true;
     const timer = setTimeout(
       () => {
-        void draw(node, theme, shownContext).then((result) => {
+        void draw(node, shownLibrary, theme, shownContext).then((result) => {
           if (!current || result === undefined) return;
           drawnOnce.current = true;
           setDrawn({ drawn: result, fit });
@@ -299,7 +305,7 @@ function ItemPreview({
       current = false;
       clearTimeout(timer);
     };
-  }, [draw, node, theme, fit, shownContext]);
+  }, [draw, node, theme, fit, shownContext, shownLibrary]);
   // The space it takes until it's drawn, then hidden, not removed: a node removed from a dialog
   // while a Tab moves the focus threw the focus back to the dialog (#1672). The focus trap's patch
   // covers that too; this keeps it from resting on the patch alone.
@@ -365,14 +371,20 @@ export function createItemPreviews(
 ): (node: NodeDoc, device: ItemDevice, theme?: Theme, note?: boolean) => ReactNode {
   const contextNow =
     typeof context === "function" ? context : fixedContext(context ?? DEFAULT_ITEM_CONTEXT);
-  // Each drawing by the node, theme and context it's drawn from: one changed draws it again.
-  const drawings = new WeakMap<
+  // Each drawing by the node, theme and context it's drawn from: one changed draws it again; all
+  // of them once the list of components is another, as a site's own change (#2158).
+  let drawings = new WeakMap<
     NodeDoc,
     WeakMap<Theme, WeakMap<ItemContext, Promise<Drawn | undefined>>>
   >();
-  const draw: ItemDrawer = (node, given, shown) => {
+  let drawnFor: ComponentLibrary | undefined;
+  const draw: ItemDrawer = (node, library, given, shown) => {
     const theme = given ?? source.theme();
     const drawnWith = shown ?? contextNow();
+    if (library !== drawnFor) {
+      drawnFor = library;
+      drawings = new WeakMap();
+    }
     let byTheme = drawings.get(node);
     if (byTheme === undefined) {
       byTheme = new WeakMap();
@@ -385,7 +397,7 @@ export function createItemPreviews(
     }
     const kept = byContext.get(drawnWith);
     if (kept !== undefined) return kept;
-    const drawing = drawNode(source, node, theme, drawnWith.context, drawnWith.own).catch(
+    const drawing = drawNode(source, library, node, theme, drawnWith.context, drawnWith.own).catch(
       (error: unknown) => {
         reportFailure("style.preview", error);
         return undefined;
@@ -400,10 +412,11 @@ export function createItemPreviews(
       draw={draw}
       node={node}
       device={device}
-      fit={itemFit(source.library, node.type)}
+      fit={itemFit(source.library(), node.type)}
       theme={theme}
       themePreview={source.themePreview}
       context={contextNow}
+      library={source.library}
       subscribe={source.subscribe}
     />
   );

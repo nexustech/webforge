@@ -1,7 +1,6 @@
 import { toast } from "@webforge/editor-ui";
 import type { ReadonlyStore } from "@webforge/history";
 import { plural, t } from "@webforge/i18n";
-import { catalogueOf } from "@webforge/site-components";
 import { FileCode2Icon } from "lucide-react";
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
@@ -28,7 +27,7 @@ export const STYLESHEET_PANEL_ID = "stylesheet";
 
 /** What the panel works on. */
 export type StylesheetPanelOptions = {
-  readonly session: StylesheetSession & Pick<EditorSession, "history">;
+  readonly session: StylesheetSession & Pick<EditorSession, "history" | "catalogue">;
   readonly panels: PanelRegistry;
   readonly commands: Pick<CommandRegistry, "register" | "update" | "run">;
   readonly preferences: Pick<PreferencesStore, "getState" | "subscribe">;
@@ -116,7 +115,7 @@ export function registerStylesheetPanel(options: StylesheetPanelOptions): () => 
             variables: facts.data.variables,
             used: facts.used,
             allowListConfirmed: options.allowListConfirmed.getState(),
-            components: catalogueOf(session.library),
+            components: session.catalogue(),
           };
         }}
         hasSelection={hasSelection}

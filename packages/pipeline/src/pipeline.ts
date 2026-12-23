@@ -40,12 +40,14 @@ type PipelineBuildOptions = {
 /** Builds one open site, as often as asked, keeping between builds what it can (3.1). */
 export type Pipeline = {
   /**
-   * Builds `snapshot` (architecture §6), as the events it goes through, the last carrying the
-   * site. It throws as `buildSite` does. Tailwind's stylesheets and plugins in `resources` must be
-   * the same for every build.
+   * Builds `snapshot` (architecture §6) with `library`, the site's components, as the events it
+   * goes through, the last carrying the site. It throws as `buildSite` does. Tailwind's
+   * stylesheets and plugins in `resources` must be the same for every build. The list may differ
+   * from one build to the next (#2158): a page drawn with another is never taken from the cache.
    */
   build(
     snapshot: SiteSnapshot,
+    library: ComponentLibrary,
     resources: PipelineResources,
     options: PipelineBuildOptions,
   ): AsyncIterable<PipelineEvent>;
@@ -68,11 +70,16 @@ const IMAGE_CACHE_BYTES = 256 * 1024 * 1024;
  * An export's files are always those `buildSite` would write; only a preview's stylesheet may keep
  * classes a page no longer uses. Drop the pipeline when the site closes, and its caches go with it.
  */
-export function createPipeline(library: ComponentLibrary, options: PipelineOptions = {}): Pipeline {
+export function createPipeline(options: PipelineOptions = {}): Pipeline {
   const images = createMemoryImageCache(options.imageCacheBytes ?? IMAGE_CACHE_BYTES);
   let caches: BuildCaches | undefined;
   return {
-    async *build(snapshot, resources, { mode, signal, output, year, runsCode, host, pictureOnly }) {
+    async *build(
+      snapshot,
+      library,
+      resources,
+      { mode, signal, output, year, runsCode, host, pictureOnly },
+    ) {
       caches ??= {
         styles: createStyleCompiler(resources),
         pages: { preview: new Map(), export: new Map() },

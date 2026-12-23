@@ -443,6 +443,12 @@ export interface CanvasEngine {
     pageLinks?: RenderContext["pageLinks"],
   ): void;
   setMode(mode: EditorMode): void;
+  /**
+   * Draws the canvas with `library`'s components from now on (#2158): the site's list, which
+   * changes as its own components do (ADR 0028). The page shown and the selection stay; the same
+   * list as before draws nothing again. Before {@link mount}, nothing.
+   */
+  setLibrary(library: ComponentLibrary): void;
   /** Shows the View menu's options on the canvas (F-ED-25); none until called. */
   setViewOptions(options: ViewOptions): void;
   /**

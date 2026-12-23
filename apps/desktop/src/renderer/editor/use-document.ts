@@ -1,5 +1,7 @@
 import type { ReadonlyStore } from "@webforge/history";
 import type { PageEntry, PageId, SiteDoc } from "@webforge/model";
+import type { ComponentLibrary } from "@webforge/site-components";
+import { useStore } from "zustand";
 import { useStoreWithEqualityFn } from "zustand/traditional";
 import type { EditorSelection, EditorSession } from "./editor-session.js";
 
@@ -27,6 +29,14 @@ export function useUi<T>(
   equals?: (a: T, b: T) => boolean,
 ): T {
   return useStoreWithEqualityFn(session.ui, selector, equals);
+}
+
+/**
+ * The site's components as they are now (#2158), for a component that draws by them: it redraws
+ * when the list is another, as a site's own components change.
+ */
+export function useComponents(session: Pick<EditorSession, "components">): ComponentLibrary {
+  return useStore(session.components);
 }
 
 /** A page as lists of pages show it: in the toolbar, the command palette, the Pages panel. */

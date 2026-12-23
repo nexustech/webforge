@@ -720,7 +720,7 @@ describe("copy and paste (1.25)", () => {
       },
     };
     const withBanner = () => {
-      const session = createEditorSession(library, starterSite());
+      const session = createEditorSession(() => library, starterSite());
       session.edit("page", "Added a banner", (draft) => {
         draft.layout.header.push({
           type: "Banner",

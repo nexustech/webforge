@@ -216,6 +216,12 @@ export function fieldsHiddenBy(
 /** The components available on the canvas and in exported sites, by component type. */
 export type ComponentLibrary = {
   readonly components: Readonly<Record<string, ComponentDef>>;
+  /**
+   * Names the list for the export's page cache (#2158): two lists with the same key draw every
+   * component alike, so a page drawn with one is kept for the other. Left out, a list is known by
+   * itself only, the same object. A site's own list (C2, #2160) gives a hash of its components.
+   */
+  readonly key?: string | undefined;
 };
 
 /**

@@ -39,7 +39,7 @@ function setUp(
       layout: { $responsive: { desktop: "equal", mobile: "stacked" } },
     },
   });
-  const session = createEditorSession(siteLibrary, site);
+  const session = createEditorSession(() => siteLibrary, site);
   const flush = vi.fn();
   const previews = createPreviewStore();
   const toolbars = createContextualToolbars();

@@ -1,5 +1,6 @@
 import type { Pipeline, PipelineResources, StoredMedia } from "@webforge/pipeline";
 import { BuildError, RUNS_ALL_CODE } from "@webforge/pipeline";
+import type { ComponentLibrary } from "@webforge/site-components";
 import type { PreviewJob, PreviewOutcome } from "../shared/export-worker-protocol.js";
 import { resourcesFor } from "./build-resources.js";
 
@@ -9,10 +10,12 @@ export type PreviewChannel = {
   readonly pipeline: Pipeline;
 };
 
-/** What one build reaches outside the worker: the site's stored bytes. */
+/** What one build reaches outside the worker: the site's stored bytes, and its components. */
 export type PreviewReads = {
   /** The bytes the open site stores under a hash, asked of the main process one at a time (R15). */
   readonly readMedia: (hash: string) => Promise<StoredMedia | undefined>;
+  /** The components the site is made of, which it's built with (#2158). */
+  readonly library: ComponentLibrary;
 };
 
 /** Whether two files hold the same bytes. */
@@ -36,7 +39,7 @@ export function createPreviewBuilds(
   return async (job, reads) => {
     try {
       const resources = await resourcesFor(job, loadResources, reads.readMedia);
-      for await (const event of channel.pipeline.build(job.snapshot, resources, {
+      for await (const event of channel.pipeline.build(job.snapshot, reads.library, resources, {
         mode: "preview",
         // What the main process sent: it has left out the code the owner doesn't trust (#649).
         runsCode: RUNS_ALL_CODE,

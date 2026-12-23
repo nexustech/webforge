@@ -1,4 +1,5 @@
 import type { SiteSnapshot } from "@webforge/model";
+import { siteLibrary } from "@webforge/site-components";
 import { sampleSite } from "@webforge/test-utils";
 import { describe, expect, it } from "vitest";
 import { itemHtmlFor } from "./item-html.js";
@@ -13,9 +14,12 @@ const job = (pageId: string, nodeId: string, snapshot: SiteSnapshot = sampleSite
 
 describe("itemHtmlFor (3.14)", () => {
   it("answers with the item as the export writes it, or null when it isn't there", () => {
-    const hero = itemHtmlFor(job("home", "hero"));
+    const hero = itemHtmlFor(job("home", "hero"), siteLibrary);
     expect(hero.type === "item-html" && hero.html).toContain("assets/img/hero-1600.webp");
-    expect(itemHtmlFor(job("home", "nothing"))).toEqual({ type: "item-html", html: null });
+    expect(itemHtmlFor(job("home", "nothing"), siteLibrary)).toEqual({
+      type: "item-html",
+      html: null,
+    });
   });
 
   it("fails without details when the item can't be drawn", () => {
@@ -25,6 +29,8 @@ describe("itemHtmlFor (3.14)", () => {
       layout: { ...site.layout, header: [{ type: "NoSuchThing", props: { id: "x" } }] },
     };
 
-    expect(itemHtmlFor(job("home", "x", broken))).toEqual({ type: "item-html-failed" });
+    expect(itemHtmlFor(job("home", "x", broken), siteLibrary)).toEqual({
+      type: "item-html-failed",
+    });
   });
 });

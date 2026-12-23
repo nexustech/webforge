@@ -6,6 +6,7 @@ import {
   writeSiteFolder,
   writeSiteZip,
 } from "@webforge/pipeline";
+import type { ComponentLibrary } from "@webforge/site-components";
 import type { ExportJob, ExportOutcome } from "../shared/export-worker-protocol.js";
 import { type ExportProgress, MAX_REPORTED_WARNINGS } from "../shared/ipc/site.js";
 import { buildFailureOf } from "./build-failure.js";
@@ -19,6 +20,8 @@ export type ExportChannel = {
   readonly signal: AbortSignal;
   /** The open site's pipeline, which keeps what earlier exports made that this one can use (3.1). */
   readonly pipeline: Pipeline;
+  /** The components the site is made of, which it's built with (#2158). */
+  readonly library: ComponentLibrary;
   /** Told as the export reaches each stage. */
   readonly onProgress?: ((progress: ExportProgress) => void) | undefined;
 };
@@ -32,7 +35,7 @@ export async function runExport(
   const started = performance.now();
   try {
     const resources = await resourcesFor(job, loadResources, channel.readMedia);
-    const events = channel.pipeline.build(job.snapshot, resources, {
+    const events = channel.pipeline.build(job.snapshot, channel.library, resources, {
       mode: "export",
       signal: channel.signal,
       output: job.output,

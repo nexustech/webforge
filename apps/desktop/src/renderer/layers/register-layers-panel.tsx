@@ -76,7 +76,7 @@ export function registerLayersPanel(
     readonly canvas: CanvasPointer;
   },
 ): () => void {
-  const { history, ui, library } = session;
+  const { history, ui } = session;
   // The tree as last shown, for the page (its content and settings), the shared sections, the
   // Header and Footer and the theme's Animations (which sections move, 5.46) it was made from:
   // rebuilt only when they change, and kept (same object) when the rebuilt tree is the same, e.g.
@@ -87,6 +87,7 @@ export function registerLayersPanel(
     layout: unknown;
     collections: unknown;
     animations: unknown;
+    library: unknown;
     layers: readonly Layer[];
   } = {
     page: undefined,
@@ -94,6 +95,7 @@ export function registerLayersPanel(
     layout: undefined,
     collections: undefined,
     animations: undefined,
+    library: undefined,
     layers: [],
   };
   const currentLayers = () => {
@@ -105,12 +107,15 @@ export function registerLayersPanel(
     // A post's Blog design is in its tree too (#936).
     const { collections } = site;
     const { animations } = site.theme;
+    // The site's components as they are now: a type's name and slots are the list's (#2158).
+    const { library } = session;
     if (
       page === shown.page &&
       shared === shown.shared &&
       layout === shown.layout &&
       collections === shown.collections &&
-      animations === shown.animations
+      animations === shown.animations &&
+      library === shown.library
     ) {
       return shown.layers;
     }
@@ -120,13 +125,14 @@ export function registerLayersPanel(
       shown.layers,
       page === undefined ? [] : pageLayers(site, pageId, library),
     );
-    shown = { page, shared, layout, collections, animations, layers };
+    shown = { page, shared, layout, collections, animations, library, layers };
     return shown.layers;
   };
 
   const subscribe = (listener: () => void) => {
     const stopDocument = history.document.subscribe(listener);
     const stopUi = ui.subscribe(listener);
+    // The site's components change only with the site, and are the new ones by then (#2158).
     return disposers(stopUi, stopDocument).dispose;
   };
 

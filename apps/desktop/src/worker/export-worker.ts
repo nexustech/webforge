@@ -1,5 +1,5 @@
 import { createPipeline } from "@webforge/pipeline";
-import { siteLibrary } from "@webforge/site-components";
+import { builtInComponents } from "../shared/component-list.js";
 import { loadBundledResources, loadStyleResources } from "./bundled-resources.js";
 import { createClassCatalogues } from "./class-catalogue.js";
 import { createCompileCss } from "./compile-css.js";
@@ -33,7 +33,9 @@ const compileCss = createCompileCss(loadStyleResources);
 // (R15), tells it how far it has come, and stops when the main process cancels it. The worker
 // lives while the site is open, its pipeline keeping the images it encoded, the pages it rendered
 // and its Tailwind compiler in memory for the next export, and never on disk (R13d, 3.1).
-const pipeline = createPipeline(siteLibrary);
+// Each job's site is built with its own list of components (#2158), `builtInComponents`', taken as
+// the job starts.
+const pipeline = createPipeline();
 // The preview server's builds (3.2), each answering with what changed since the last.
 const preview = createPreviewBuilds(loadBundledResources, { pipeline });
 
@@ -41,21 +43,28 @@ const preview = createPreviewBuilds(loadBundledResources, { pipeline });
 const dispatch = createJobDispatch(
   {
     export: (job, { readMedia, signal, onProgress }) =>
-      runExport(job, loadBundledResources, { readMedia, signal, pipeline, onProgress }),
-    preview: (job, { readMedia }) => preview(job, { readMedia }),
+      runExport(job, loadBundledResources, {
+        readMedia,
+        signal,
+        pipeline,
+        library: builtInComponents(job.snapshot),
+        onProgress,
+      }),
+    preview: (job, { readMedia }) =>
+      preview(job, { readMedia, library: builtInComponents(job.snapshot) }),
     // A publish (4.5, ADR 0018 §1): built here, where an export is, and sent from here.
     publish: (job, { readMedia, signal, onProgress }) =>
       runPublish(job, loadBundledResources, {
         readMedia,
         signal,
         pipeline,
-        library: siteLibrary,
+        library: builtInComponents(job.site),
         onProgress,
       }),
     thumbnail: (job) => thumbnailFor(job, loadBundledResources),
     "class-catalogue": (job) => classes.catalogue(job),
     "class-css": (job) => classes.css(job),
-    "item-html": (job) => itemHtmlFor(job),
+    "item-html": (job) => itemHtmlFor(job, builtInComponents(job.snapshot)),
     "compile-css": compileCss,
   },
   (message) => process.parentPort.postMessage(message),
