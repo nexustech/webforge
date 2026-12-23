@@ -4,12 +4,13 @@ import { sampleSite } from "@webforge/test-utils";
 import { scaledTestTimeout } from "@webforge/test-utils/vitest";
 import * as tailwind from "tailwindcss";
 import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
-import { type BuiltSite, buildSite } from "../src/build.js";
 import { createMemoryImageCache } from "../src/memory-image-cache.js";
 import { loadNodeResources } from "../src/node-resources.js";
 import { createPipeline, type Pipeline, type PipelineEvent } from "../src/pipeline.js";
 import { PREVIEW_STYLESHEET } from "../src/preview-stylesheet.js";
 import type { PipelineResources } from "../src/resources.js";
+import { buildSite } from "../src/site-build/run.js";
+import type { BuiltSite } from "../src/site-build/types.js";
 import { headerOf } from "./built-header.js";
 
 // Timeouts (#1052): these tests load the pipeline's Node resources (Tailwind, the image codecs, the

@@ -1,4 +1,3 @@
-export { BuildError, buildSite, renderKeyOf } from "./build.js";
 export { type ClassCatalogue, loadClassCatalogue } from "./class-catalogue.js";
 export type { StyleCompiler, StyleResources } from "./css.js";
 export { buildSiteCss, createStyleCompiler } from "./css.js";
@@ -17,6 +16,9 @@ export type {
   StoredMedia,
 } from "./resources.js";
 export { compileCodecs } from "./resources.js";
+export { renderKeyOf } from "./site-build/render-stage.js";
+export { buildSite } from "./site-build/run.js";
+export { BuildError } from "./site-build/types.js";
 export {
   codeHash,
   RUNS_ALL_CODE,

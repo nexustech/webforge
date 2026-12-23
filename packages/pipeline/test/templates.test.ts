@@ -9,11 +9,11 @@ import { scaledTestTimeout } from "@webforge/test-utils/vitest";
 import { THEME_PRESETS, themePreset } from "@webforge/themes";
 import { transform } from "lightningcss";
 import { beforeAll, describe, expect, it } from "vitest";
-import { buildSite } from "../src/build.js";
 import { buildSiteCss, classCandidates } from "../src/css.js";
 import { minifiedCss } from "../src/minify.js";
 import { loadNodeResources } from "../src/node-resources.js";
 import type { ImageCache, PipelineResources } from "../src/resources.js";
+import { buildSite } from "../src/site-build/run.js";
 import { businessDataSchema, websiteDataSchema } from "../src/structured-data.js";
 
 // Timeouts (#1052): these tests load the pipeline's Node resources (Tailwind, the image codecs, the
