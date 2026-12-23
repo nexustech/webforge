@@ -14,8 +14,8 @@ import {
 import type { Catalogue } from "@webforge/site-components/catalogue-data";
 import { TEMPLATE_IMAGE_HASHES } from "@webforge/templates";
 import { createStore } from "zustand/vanilla";
+import { localDay } from "../../shared/local-day.js";
 import { createGenerations } from "../editor/generations.js";
-import { localDay } from "../editor/page-updated.js";
 
 /** How long the site has to stay unchanged before it's checked again: typing doesn't recheck it. */
 const RECHECK_DELAY_MS = 400;

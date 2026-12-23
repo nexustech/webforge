@@ -3,6 +3,7 @@ import type Database from "better-sqlite3";
 import { z } from "zod";
 import { hasVersionFacts } from "./blob-reach.js";
 import { ProjectFileError } from "./errors.js";
+import { sha256 } from "./hash.js";
 
 // A .wforge copied while Webforge writes to it (a sync client, e-mail, a USB stick; ADR 0003) can
 // hold some of a commit's pages and not others: the rollback journal that would undo half a
@@ -145,7 +146,7 @@ export function checkContent(db: Database.Database): void {
       .all(),
   );
   for (const [hash, data] of documentBlobs) {
-    if (createHash("sha256").update(data).digest("hex") !== hash) {
+    if (sha256(data) !== hash) {
       throw corrupt("A document's content is not what its hash names");
     }
   }

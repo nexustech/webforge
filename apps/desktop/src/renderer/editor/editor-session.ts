@@ -22,10 +22,11 @@ import { emitter } from "@webforge/model/emitter";
 import { type ComponentLibrary, catalogueOf } from "@webforge/site-components";
 import type { Catalogue } from "@webforge/site-components/catalogue-data";
 import { createStore } from "zustand/vanilla";
+import { localDay } from "../../shared/local-day.js";
 import { applyPatch, clearEditedIn, markedPlaceOf } from "./apply-patch.js";
 import { disposers } from "./disposers.js";
 import { labelFor } from "./labels.js";
-import { datePages, localDay } from "./page-updated.js";
+import { datePages } from "./page-updated.js";
 import {
   createSelectionStore,
   type EditorSelection,

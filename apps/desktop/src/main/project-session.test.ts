@@ -13,6 +13,7 @@ import {
   type SiteDocumentChange,
   siteDocuments,
 } from "@webforge/model";
+import { pngHeader } from "@webforge/model/testing";
 import {
   FORMAT_VERSION,
   ProjectStore,
@@ -38,16 +39,6 @@ import type { SiteStoreAccess } from "./project-session-events.js";
 import { createStorageWriter, type StorageWriter } from "./storage-writer.js";
 import { inlineStorageWriter } from "./storage-writer.test-helper.js";
 import { createStoreGate } from "./store-gate.js";
-
-/** The first bytes of a PNG of `width` × `height`: enough for Media to take it. */
-function pngOf(width: number, height: number): Uint8Array {
-  const bytes = new Uint8Array(33);
-  bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 73, 72, 68, 82]);
-  const view = new DataView(bytes.buffer);
-  view.setUint32(16, width);
-  view.setUint32(20, height);
-  return bytes;
-}
 
 const tempDir = tempDirFactory("webforge-desktop-");
 let dir: string;
@@ -872,7 +863,7 @@ describe("ProjectSession storeCopiedMedia (1.25)", () => {
 
   it("keeps the site's own item under that id, adding only missing bytes", async () => {
     await session.create(join(dir, "Own.wforge"));
-    await scoped(session).importFile(photo.id, "a.png", { data: pngOf(4, 3) });
+    await scoped(session).importFile(photo.id, "a.png", { data: pngHeader(4, 3) });
 
     await scoped(session).storeCopiedMedia(photo, () => bytes);
 

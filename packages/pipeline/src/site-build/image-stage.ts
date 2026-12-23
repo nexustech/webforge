@@ -1,7 +1,7 @@
 // The site build's images stage (#2637).
 import type { MediaItem, SiteSnapshot } from "@webforge/model";
 import type { ResolvedImage } from "@webforge/site-components";
-import { sha256 } from "../hash.js";
+import { sha256 } from "@webforge/storage/hash";
 import type { SiteIcon } from "../html.js";
 import { type ImageOriginal, processImage, UndecodableImageError } from "../images.js";
 import type { PipelineResources } from "../resources.js";

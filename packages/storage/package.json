@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./hash": "./src/hash.ts",
     "./testing": "./src/testing.ts",
     "./zip-writer": "./src/zip-writer.ts"
   },
