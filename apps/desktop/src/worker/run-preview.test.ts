@@ -51,8 +51,9 @@ describe("createPreviewBuilds (3.2)", () => {
   it(
     "answers with every file first, then only what each change changed",
     async () => {
-      const build = createPreviewBuilds(loadResources, { pipeline: createPipeline(siteLibrary) });
-      const preview = (each: PreviewJob) => build(each, { readMedia: async () => undefined });
+      const build = createPreviewBuilds(loadResources, { pipeline: createPipeline() });
+      const preview = (each: PreviewJob) =>
+        build(each, { readMedia: async () => undefined, library: siteLibrary });
       const site = sampleSite();
 
       const first = paths(await preview(await job(site)));
@@ -108,8 +109,9 @@ describe("createPreviewBuilds (3.2)", () => {
   it(
     "fails with a code, never the site's content",
     async () => {
-      const build = createPreviewBuilds(loadResources, { pipeline: createPipeline(siteLibrary) });
-      const preview = (each: PreviewJob) => build(each, { readMedia: async () => undefined });
+      const build = createPreviewBuilds(loadResources, { pipeline: createPipeline() });
+      const preview = (each: PreviewJob) =>
+        build(each, { readMedia: async () => undefined, library: siteLibrary });
       // No font files sent: the build can't write the site's fonts.
       const site = sampleSite();
 

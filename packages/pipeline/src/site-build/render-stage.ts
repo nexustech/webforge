@@ -12,13 +12,35 @@ import {
 import { stopIfCancelled } from "./shared.js";
 import type { BuildEvent, BuildState, DrawnPage, RenderedRegions } from "./types.js";
 
+/** Each list of components without a `key` of its own, by a name for the page cache's key. */
+const unkeyed = new WeakMap<ComponentLibrary, string>();
+let unkeyedCount = 0;
+
+/**
+ * The name of `library` in the page cache's key (#2158): its `key`, or one of its own for as long
+ * as the list lives, so a page drawn with another list is drawn again.
+ */
+function keyOfList(library: ComponentLibrary): string {
+  if (library.key !== undefined) return `key:${library.key}`;
+  let key = unkeyed.get(library);
+  if (key === undefined) {
+    key = `list:${unkeyedCount++}`;
+    unkeyed.set(library, key);
+  }
+  return key;
+}
+
 /**
  * The page cache's key for every page of one build, before each page's own part (#1996): a hash of
- * all a page's render reads but the page, the {@link RenderSite} and the files it's drawn with. A
- * new field of either is in the key by being there; one of the files that isn't written into
- * `keyed` won't compile.
+ * all a page's render reads but the page, the {@link RenderSite}, the list of components it's
+ * drawn with (#2158) and the files. A new field of the site or the files is in the key by being
+ * there; one of the files that isn't written into `keyed` won't compile.
  */
-export function renderKeyOf(site: RenderSite, files: PageRenderFiles): string {
+export function renderKeyOf(
+  site: RenderSite,
+  library: ComponentLibrary,
+  files: PageRenderFiles,
+): string {
   const keyed: Record<keyof PageRenderFiles, unknown> = {
     images: [...files.images],
     missing: [...files.missing],
@@ -29,7 +51,7 @@ export function renderKeyOf(site: RenderSite, files: PageRenderFiles): string {
     // Forms are drawn for Netlify only in a build for it, each named across the site (4.2).
     netlifyForms: files.netlifyForms === undefined ? null : [...files.netlifyForms],
   };
-  return sha256(JSON.stringify({ site, files: keyed }));
+  return sha256(JSON.stringify({ site, components: keyOfList(library), files: keyed }));
 }
 
 /** What the render stage draws pages with, beyond the site and its components. */
@@ -66,7 +88,7 @@ export async function* renderStage(
     return { ...renderPage(regions, library, context), warnings: found };
   };
   // No page cache (a picture's build, #2129): no keys to work out.
-  const sharedKey = pageCache === undefined ? "" : renderKeyOf(renderSite, files);
+  const sharedKey = pageCache === undefined ? "" : renderKeyOf(renderSite, library, files);
   // A page links to the others and its files `../` per folder up. The "Page not found" page is
   // served at any missing address, folders deep too, so its links start at the site's root, `/`
   // (F-ED-20): never the web address, so it works on whatever host serves it (a host's own

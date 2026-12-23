@@ -22,7 +22,7 @@ import { elementPlaceName } from "../../editor/element-place.js";
 import type { OwnThemes } from "../../editor/own-themes.js";
 import { canShowElement, showElement } from "../../editor/show-element.js";
 import { endThemePreview, followThemeChange, previewTheme } from "../../editor/theme-preview.js";
-import { useDocument } from "../../editor/use-document.js";
+import { useComponents, useDocument } from "../../editor/use-document.js";
 import { addFontPreviews, ColourField, type ThemeColorPreview } from "../../fields/index.js";
 import { SavingFirstNote, SavingFirstShownAbove } from "../../shell/SavingFirstNote.js";
 import {
@@ -154,7 +154,8 @@ export function ThemeStudio({
   const media = useDocument(session, (site) => site.media);
   const advanced = useEditorLevel() === "advanced";
   const own = useOwnThemeList(ownThemes, theme);
-  const { library } = session;
+  // Drawn again when the site's list of components is another (#2158).
+  const library = useComponents(session);
   const groups = useMemo(() => lookKinds(library), [library]);
   const shown = shownKind(groups, kind);
   // A change cancelled at a question says so (#614).

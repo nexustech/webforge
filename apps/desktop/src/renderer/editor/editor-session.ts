@@ -19,7 +19,9 @@ import {
 import { t } from "@webforge/i18n";
 import type { PageDoc, PageEntry, PageId, SiteDoc } from "@webforge/model";
 import { emitter } from "@webforge/model/emitter";
-import type { ComponentLibrary } from "@webforge/site-components";
+import { type ComponentLibrary, catalogueOf } from "@webforge/site-components";
+import type { Catalogue } from "@webforge/site-components/catalogue-data";
+import { createStore } from "zustand/vanilla";
 import { localDay } from "../../shared/local-day.js";
 import { applyPatch, clearEditedIn, markedPlaceOf } from "./apply-patch.js";
 import { disposers } from "./disposers.js";
@@ -104,7 +106,19 @@ type EditOptions = RunOptions<EditorSelection> & {
 export type EditorSession = {
   readonly history: HistoryManager<SiteDoc, EditorSelection>;
   readonly ui: ReadonlyStore<EditorSelection>;
+  /**
+   * The site's components, which change with the site (#2158): Webforge's own, and a site's own
+   * once its file can hold them (ADR 0028). Set only when the list is another, so each change is
+   * one to follow.
+   */
+  readonly components: ReadonlyStore<ComponentLibrary>;
+  /**
+   * {@link components}' list as it is now. Read it when called, or follow `components`; never
+   * keep it, as it can change while the site is open (#2158).
+   */
   readonly library: ComponentLibrary;
+  /** {@link library}'s components as data (`catalogueOf`), for what reads the catalogue (#2158). */
+  catalogue(): Catalogue;
   /** Changes the document as one labelled undo step and tells {@link onEntryAdded} listeners. */
   edit(kind: EditKind, label: string, recipe: Recipe<SiteDoc>, options?: EditOptions): void;
   /** Starts a gesture. A gesture still open from before is committed first. */
@@ -195,11 +209,18 @@ export function currentPage(session: Pick<EditorSession, "history" | "ui">): Pag
 }
 
 /**
+ * The site's list of components, from the site (#2158): the same list for a site whose components
+ * haven't changed, so a list that changes is another list.
+ */
+export type ComponentListFor = (site: SiteDoc) => ComponentLibrary;
+
+/**
  * Creates the history and UI store for `site`, showing `pageId` (the home page by default). Undo
- * restores the page, selection and device view in the UI store (U3).
+ * restores the page, selection and device view in the UI store (U3). `listFor` gives the site's
+ * components, asked again with each change to the document (#2158).
  */
 export function createEditorSession(
-  library: ComponentLibrary,
+  listFor: ComponentListFor,
   site: SiteDoc,
   pageId: PageId = site.homePageId,
   /** Today, as a page's last-changed date is written (3.15); injectable for tests. */
@@ -211,6 +232,12 @@ export function createEditorSession(
     selection: { get: () => ui.getState(), restore: (selection) => ui.setState(selection, true) },
     // Each change to a page dates it, in its own step (the sitemap's lastmod, 3.15).
     finish: datePages(today),
+  });
+  const components = createStore<ComponentLibrary>()(() => listFor(site));
+  // Asked again with each change to the site, an undo's too, and set only when it's another list.
+  history.document.subscribe((next) => {
+    const list = listFor(next);
+    if (list !== components.getState()) components.setState(list, true);
   });
   const listeners = new Set<EntryListener>();
   const codeListeners = new Set<CodeListener>();
@@ -268,7 +295,11 @@ export function createEditorSession(
   return {
     history,
     ui,
-    library,
+    components,
+    get library() {
+      return components.getState();
+    },
+    catalogue: () => catalogueOf(components.getState()),
     edit(kind, label, recipe, options) {
       commitGesture();
       const { apply, announce, ...runOptions } = options ?? {};
@@ -419,7 +450,7 @@ export type EngineConnection = {
  * - document changes (undo, redo, jumps) and restored selections go back to the canvas.
  */
 export function connectEngine(engine: CanvasEngine, session: EditorSession): EngineConnection {
-  const { history, ui, library } = session;
+  const { history, ui } = session;
   let textSession: string | null = null;
   let pendingEnd: ReturnType<typeof setTimeout> | null = null;
   /** True while the engine loads another page: its selection reset is not the user's. */
@@ -507,7 +538,7 @@ export function connectEngine(engine: CanvasEngine, session: EditorSession): Eng
         design !== undefined
           ? design
           : sharedName === undefined
-            ? labelFor(edit, library, page, history.document.getState().sharedSections)
+            ? labelFor(edit, session.library, page, history.document.getState().sharedSections)
             : copyOf === undefined
               ? t("history.editedSharedSection", { name: sharedName })
               : t("history.addedSharedCopy", { name: sharedName }),
@@ -569,6 +600,9 @@ export function connectEngine(engine: CanvasEngine, session: EditorSession): Eng
     // Undo restores the document before the selection, so this shows the change on the page the
     // canvas has; a change on another page arrives with the page switch below.
     history.document.subscribe((site) => {
+      // The site's components first (#2158), as the page may have components only they have: the
+      // session's own listener has the new list by now. The engine draws nothing for the same one.
+      engine.setLibrary(session.library);
       const page = pageDoc(site, ui.getState().pageId);
       if (page !== undefined) {
         // With the shared Header and Footer: undoing an edit of one shows on every page (F-ED-7).

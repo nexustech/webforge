@@ -61,16 +61,18 @@ export function linkTargets(site: SiteDoc, library: ComponentLibrary): PageTarge
  * {@link linkTargets} for the documents of one open site (R9): worked out once per document, and
  * the same list (by reference) while the pages and sections it names read the same, so the link
  * fields showing it redraw only when one of those changes. Make one for each editor session.
+ * `library` gives the site's components as they are (#2158), which only a change to the document
+ * changes, so a document's list stays its own.
  */
 export function createLinkTargets(
-  library: ComponentLibrary,
+  library: () => ComponentLibrary,
 ): (site: SiteDoc) => readonly PageTarget[] {
   const lists = new WeakMap<SiteDoc, readonly PageTarget[]>();
   let last: readonly PageTarget[] = [];
   return (site) => {
     const known = lists.get(site);
     if (known !== undefined) return known;
-    const next = linkTargets(site, library);
+    const next = linkTargets(site, library());
     last = sameJson(next, last) ? last : next;
     lists.set(site, last);
     return last;

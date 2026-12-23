@@ -14,6 +14,7 @@ import {
   BOX_CLASS_SAFELIST,
   boxFieldClasses,
   boxPxRules,
+  type ComponentLibrary,
   EDITOR_RENDER_CONTEXT,
   FIRST_SCREEN_CLASSES,
   type RenderContext,
@@ -79,11 +80,13 @@ export function createSiteCssStatus(): SiteCssStatus {
 
 /**
  * The classes of each list of nodes rendered so far. The document shares unchanged lists between
- * versions, so after an edit only the changed page is rendered again.
+ * versions, so after an edit only the changed page is rendered again; after another list of
+ * components (#2158), every page.
  */
 const classesOfList = new WeakMap<
   readonly NodeDoc[],
   {
+    readonly library: ComponentLibrary;
     readonly looks: RenderContext["looks"];
     readonly classes: readonly string[];
     readonly ids: readonly string[];
@@ -168,19 +171,19 @@ function listCollect(
   session: Pick<EditorSession, "library">,
   looks: RenderContext["looks"],
 ): { readonly classes: readonly string[]; readonly ids: readonly string[] } {
+  const { library } = session;
+  // Drawn with the theme's looks (3.12) and the site's components: a change to either collects the
+  // list's classes again.
   const kept = classesOfList.get(nodes);
-  // Drawn with the theme's looks (3.12): a change to them collects the list's classes again.
-  if (kept !== undefined && kept.looks === looks) return kept;
+  if (kept !== undefined && kept.library === library && kept.looks === looks) return kept;
   // Hidden elements too: the canvas shows them, dimmed, so it needs their styles (#142).
   const html = CLASS_CONTEXTS.map((context) =>
-    renderNodesToHtml(
-      nodes,
-      session.library,
-      looks === undefined ? context : { ...context, looks },
-      { includeHidden: true },
-    ),
+    renderNodesToHtml(nodes, library, looks === undefined ? context : { ...context, looks }, {
+      includeHidden: true,
+    }),
   );
   const collected = {
+    library,
     looks,
     classes: html.flatMap(classesOfHtml),
     ids: html.flatMap(idsOfHtml),
@@ -333,7 +336,10 @@ function shownClasses(site: SiteDoc, session: EditorSession, pageId: PageId): st
 }
 
 /** The px sides' classes of each list of nodes (#1944), kept as {@link classesOfList} keeps its. */
-const pxClassesOfList = new WeakMap<readonly NodeDoc[], readonly string[]>();
+const pxClassesOfList = new WeakMap<
+  readonly NodeDoc[],
+  { readonly library: ComponentLibrary; readonly classes: readonly string[] }
+>();
 
 /**
  * The classes `nodes`' sides set in px draw with (C4a), found from their `box` fields with no
@@ -343,12 +349,13 @@ function listPxClasses(
   nodes: readonly NodeDoc[],
   session: Pick<EditorSession, "library">,
 ): readonly string[] {
+  const { library } = session;
   const kept = pxClassesOfList.get(nodes);
-  if (kept !== undefined) return kept;
+  if (kept !== undefined && kept.library === library) return kept.classes;
   const found = new Set<string>();
   walkNodes(
     nodes,
-    session.library,
+    library,
     (node, def) => {
       for (const [name, field] of Object.entries(def.fields)) {
         if (field.kind !== "box") continue;
@@ -360,7 +367,7 @@ function listPxClasses(
     { includeHidden: true },
   );
   const classes = [...found];
-  pxClassesOfList.set(nodes, classes);
+  pxClassesOfList.set(nodes, { library, classes });
   return classes;
 }
 

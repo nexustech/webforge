@@ -12,7 +12,7 @@ const KEY = "text:home:text-1:text";
 
 /** A session, and a text edit in the starter text's field, as typing records one. */
 function setUp() {
-  const session = createEditorSession(siteLibrary, starterSite());
+  const session = createEditorSession(() => siteLibrary, starterSite());
   const type = (name: string) =>
     session.edit(
       "text",

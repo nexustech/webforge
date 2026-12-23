@@ -40,7 +40,7 @@ function setUp() {
     { type: "Section", props: { id: "times", layerName: "Opening times", content: [] } },
     { type: "Columns", props: { id: "columns", left: "<p>Left</p>", right: "<p>Right</p>" } },
   );
-  const session = createEditorSession(library, site);
+  const session = createEditorSession(() => library, site);
   // The starter text is being edited.
   session.select("text-1");
   const engine = createFakeEngine();

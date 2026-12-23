@@ -38,7 +38,8 @@ export const themePanelArea: Area<WindowContext> = {
     // The previews at the top of *Style this ‹kind›…* and Theme Studio (3.13a, CT-11), drawn by the
     // canvas's CSS compiler, as the Add panel's are: made once, as the window's areas register once.
     const previewSource: Parameters<typeof createItemPreviews>[0] = {
-      library: session.library,
+      // The site's components when a preview is drawn (#2158).
+      library: () => session.library,
       theme: () => session.history.document.getState().theme,
       compileCss: (request) => api.canvas.compileCss(request),
       // A preview shown draws again as the theme changes (#613).

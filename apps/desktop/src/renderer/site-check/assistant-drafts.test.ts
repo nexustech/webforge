@@ -142,7 +142,7 @@ describe("Site Check's drafts by the assistant (#873)", () => {
 
   it("keeps what the person used as one undo step labelled as the assistant's", () => {
     const { site, home } = bakery();
-    const session = createEditorSession(library, site);
+    const session = createEditorSession(() => library, site);
     keepDraftText(session, { kind: "description", pageId: home }, site, "Fresh sourdough daily.");
     const ask = draftAskFor("altText", altFinding(home), site) as DraftAsk;
     keepDraftText(session, ask, site, "A sourdough loaf on a board");

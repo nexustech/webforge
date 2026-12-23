@@ -262,9 +262,10 @@ type SiteStore = {
 
 // packages/pipeline: pipeline.ts and site-build/ (run.ts runs its stages, one module each)
 type Pipeline = {
-  // createPipeline(library, options?): keeps caches between builds (3.1, R15)
+  // createPipeline(options?): keeps caches between builds (3.1, R15)
   build(
     snapshot: SiteSnapshot,
+    library: ComponentLibrary, // the site's components, per build (#2158): part of the page cache's key
     resources: PipelineResources,
     options: PipelineBuildOptions,
   ): AsyncIterable<PipelineEvent>;
